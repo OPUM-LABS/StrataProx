@@ -21,7 +21,8 @@ import { readsBare } from '../../lib/service.ts';
 import { nodeCompute, roomName, twoRoomsInUse } from '../../model/derive.ts';
 import { differs } from '../../model/hardware.ts';
 import { patternName } from '../../model/naming.ts';
-import { withDeviceRoom } from '../../model/roomEdit.ts';
+import { withDeviceRoom, withOneRoom } from '../../model/roomEdit.ts';
+import { splitRooms } from '../../model/rooms.ts';
 import { ClusterSchema, HostLabelSchema, MAX_NODES } from '../../model/schema.ts';
 import { serverParts } from '../../model/serverEdit.ts';
 import { followsCount } from '../../model/suggested.ts';
@@ -36,6 +37,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Info } from '../ui/Info.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { OutcomeTags } from '../ui/Outcomes.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { BareServers } from '../reading/BareServers.tsx';
 import { RaidMark } from '../reading/RaidMark.tsx';
 import { NetworkQuestion } from '../reading/NetworkQuestion.tsx';
@@ -59,6 +61,7 @@ export function ServersSection() {
   const config = useProject((s) => s.config);
   const reads = useProject((s) => s.servers);
   const update = useProject((s) => s.updateCluster);
+  const changeRooms = useProject((s) => s.changeRooms);
   const removeServers = useProject((s) => s.removeServers);
   const inUse = useProject(isInUse);
   const changing = useProject((s) => !!s.change || !!s.preparing);
@@ -178,6 +181,26 @@ export function ServersSection() {
           )}
           <OutcomeTags items={outcomes.servers} />
         </div>
+        {isCluster && !inUse && (
+          <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+            <Segmented
+              label={c.sites.howMany}
+              hint={c.sites.howManyHint}
+              value={twoRoomsInUse(config) || config.rooms.both ? 'two' : 'one'}
+              onChange={(rooms) =>
+                changeRooms((x) =>
+                  rooms === 'one'
+                    ? withOneRoom(x)
+                    : { ...x, rooms: { ...x.rooms, ...splitRooms(x), both: true } },
+                )
+              }
+              options={(['one', 'two'] as const).map((value) => ({
+                value,
+                label: c.sites.howManyOf[value],
+              }))}
+            />
+          </div>
+        )}
         {bare && (
           <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
             <BareServers project={activeId} link={link} open={places.open} />

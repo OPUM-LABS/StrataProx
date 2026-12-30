@@ -63,8 +63,7 @@ export function useSecurity(): Security {
         ),
       );
       const known = all.flat();
-      // Only when every one of them is gone there is something to say about it here.
-      if (known.length === 0) throw new ServiceFailure('notFound');
+      // With every one of them gone it is as before any was connected.
       setFound({ key, ids: known.map((k) => k.id), states: known.map((k) => k.state) });
       setError(null);
     } catch (e) {
@@ -132,5 +131,14 @@ export function useSecurity(): Security {
     const timer = window.setInterval(() => void refresh(), POLL_MS);
     return () => window.clearInterval(timer);
   }, [busy, refresh]);
-  return { ids, any: key !== '', states, error, refresh, check, accept, takeBack };
+  return {
+    ids,
+    any: key !== '' && states?.length !== 0,
+    states,
+    error,
+    refresh,
+    check,
+    accept,
+    takeBack,
+  };
 }

@@ -3,7 +3,12 @@ import { withoutServers } from '../../model/serverEdit.ts';
 import { pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
 import { zfsOnHdd } from '../zfsAdvice.ts';
 import { asksBootSsd, consumerCeph, consumerZfsPools } from '../ssdWear.ts';
-import { storageDualHomed, switchCount, switchedStorages } from '../switchFailure.ts';
+import {
+  storageDualHomed,
+  storageNetwork,
+  switchCount,
+  switchedStorages,
+} from '../switchFailure.ts';
 import { hostName } from '../../model/naming.ts';
 import { namedNics, nodesWithOwnPorts } from '../../model/nicNames.ts';
 import { portCable } from '../cables.ts';
@@ -56,6 +61,12 @@ const cephWithGuests = (plan: NetworkPlan): boolean => {
     (a) => (a.role === 'cephPublic' || a.role === 'cephCluster') && a.link === guests,
   );
 };
+
+/** Whether ports of its own for the storage traffic are there once they are asked for. */
+function portsForStorage(config: ProjectConfig): boolean {
+  const next = { ...config, storage: { ...config.storage, dedicatedStorageNetwork: true } };
+  return storageNetwork(next, planNetwork(next)).shared === null;
+}
 
 export const storageRules: Rule[] = [
   // --- Ceph ----------------------------------------------------------------
@@ -137,6 +148,8 @@ export const storageRules: Rule[] = [
             title: t.storage['ceph.dedicated-network'].title,
             detail: t.storage['ceph.dedicated-network'].detail,
             inputs: { dedicated: false },
+            // Without a free port the switch alone only brings the next warning.
+            ...(portsForStorage(config) ? {} : { field: 'network.nicGroups' }),
           }
         : null,
   },
@@ -551,7 +564,8 @@ export const storageRules: Rule[] = [
       if (need <= planned * 1.05 + 0.1) return null;
       const r = t.storage['storage.guest-data'];
       return {
-        severity: planned > 0 ? 'warning' : 'info',
+        // Without it nobody checks whether they have room at all.
+        severity: 'warning',
         title: planned > 0 ? r.title(formatTb(need), formatTb(planned)) : r.titleNone(formatTb(need)), // prettier-ignore
         detail: r.detail,
         ...(ceph && { field: 'storage.ceph.plannedDataTb' }),

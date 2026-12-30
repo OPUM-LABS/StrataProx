@@ -378,6 +378,8 @@ export const report = {
     rooms: (a: string, b: string) => `The servers stand in two separate rooms: ${a} and ${b}.`,
     ha: 'If a server fails, its virtual machines restart on the other servers on their own.',
     noHa: 'If a server fails, its virtual machines are started on another server by hand.',
+    apart: (names: string) =>
+      `The networks are kept apart, and only the firewall connects them: ${names}.`,
     onOne: (guests: string) =>
       `Not so for these: they lie on the disks of one server only, and stand still or are lost if it fails: ${guests}.`,
     storage: {
@@ -434,6 +436,7 @@ export const report = {
       back: 'Until the old environment is dismantled, every system can go back. What was changed since would then be lost.',
       risk: 'What can go wrong: a system does not start at once, a licence is bound to the old hardware, or the people who know it are away. That is why somebody confirms each one.',
     },
+    accepted: (titles: string) => `Known and accepted: ${titles}.`,
     findings: (n: number) =>
       n === 1
         ? 'Decide on 1 open point of the design.'
@@ -472,8 +475,7 @@ export const report = {
       'The virtual machines of this server stop. They are started on another server by hand.',
     serverLocal:
       'The virtual machines of this server stop until it is repaired, or are restored from the backup on another server.',
-    serverStop:
-      'The remaining servers cannot take over everything: some or all systems stop until the server is repaired.',
+    serverStop: 'Some or all systems stop until the server is repaired.',
     replicaLoss: 'Changes made since the last copy, usually a few minutes, are lost.',
     localDisks: (names: string) =>
       `Virtual machines on the server’s own extra storage (${names}) stay off until it is back.`,
@@ -494,6 +496,10 @@ export const report = {
       'If it is the one with the management network, nobody can administer the servers until it is replaced; the virtual machines are not affected.',
     switchOwn: (names: string) =>
       `Connected to one switch only, so without a network if that one fails: ${names}.`,
+    wayOut: { router: 'The internet router', firewall: 'The firewall' },
+    wayOutText:
+      'There is no internet, and nothing passes from one network to another, until it is replaced. The virtual machines themselves run on.',
+    wayOutPair: 'The second one takes over.',
     switchStop: 'Connections are lost: some or all systems cannot be reached until it is replaced.',
     storage: 'The central storage',
     storageStop: 'All virtual machines on it stop until it is repaired or restored elsewhere.',

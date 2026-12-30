@@ -185,6 +185,12 @@ export const network = {
     detail: (port: string) =>
       `${port} goes straight to the internet router, not to a switch: over it the servers do not find each other, and their network is open to the internet line. Put it on another port, or plug this one into a switch.`,
   },
+  'network.router-many': {
+    label: 'The internet router can keep the networks apart',
+    title: (n: number) => `The internet router has to connect ${n} networks`,
+    detail: (nets: string) =>
+      `${nets}: look first whether yours knows VLANs, and rules between them. The box of an internet line often knows one network only. A firewall does both; choose it under “Routed by”.`,
+  },
   'network.plain-together': {
     label: 'Networks without a VLAN number do not meet on a switch',
     title: (nets: string) => `One network on the switch: ${nets}`,
@@ -253,8 +259,8 @@ export const network = {
       `The plan needs ${[fibres ? `${fibres} fibres` : '', other ? `${other} copper or ready-made cables` : ''].filter(Boolean).join(' and ')} between them. Between two buildings, laying them takes weeks: settle it before you order anything.`,
     fewFibres: (need: number, have: number) =>
       `The plan needs ${need} single fibres, and ${have} are free. Put both switches where most servers stand, use the faster ports, or have more fibres laid.`,
-    copper: (n: number) =>
-      `${n === 1 ? '1 cable does' : `${n} cables do`} not go over the fibres of the building: RJ45, DAC and AOC. Between buildings copper also brings lightning and different earths into the servers. Choose fibre for these cables, or a switch in each room.`,
+    copper: (n: number, bothRooms: boolean) =>
+      `${n === 1 ? '1 cable does' : `${n} cables do`} not go over the fibres of the building: RJ45, DAC and AOC. Between buildings copper also brings lightning and different earths into the servers. ${bothRooms ? 'Each room has a switch already, and every server has a cable to both: choose fibre for those that go across. Two switches in each room would avoid them, but StrataProx plans two in all, so ask your network supplier for that' : 'Choose fibre for these cables, or a switch in each room'}.`,
   },
   'network.switches-apart': {
     label: 'All switches reach each other',
@@ -314,7 +320,7 @@ export const network = {
       router: 'The router has no cable to remote maintenance',
     },
     detail: (name: string) =>
-      `It is to connect that network with the others, but nothing goes to Switch ${name}. Plug in one of its ports there (click a free port, “One more cable of a device”), or say under “Who routes between the networks?” that nothing does: then one reaches the consoles only on site.`,
+      `It is to connect that network with the others, but nothing goes to Switch ${name}. Plug in one of its ports there (click a free port, “One more cable of a device”), or say under “Routed by” (Networks → Management) that nothing does: then one reaches the consoles only on site.`,
   },
   'network.plug-fits': {
     label: 'Every cable fits its port',

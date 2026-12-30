@@ -1,3 +1,4 @@
+import { guestVlans } from './guestVlans.ts';
 import { mainBridge } from './mainBridge.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -315,6 +316,13 @@ function networkChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
           text: by((p) => p.bridges.find((y) => y.name === x.name)?.port || t.wizard.bridges.noPort), // prettier-ignore
         },
       ]),
+      ...base.bridges.map((x): [string, Fact] => [
+        `aware ${s === b ? old(x.name) : x.name}`,
+        {
+          label: `${x.name}: ${t.wizard.bridges.aware}`,
+          text: x.vlanAware ? t.engine.report.yes : t.engine.report.no,
+        },
+      ]),
       ...[...new Set([...plans.values()].flatMap((p) => routerLinks(p).map((l) => l.name)))].map(
         (name): [string, Fact] => [
           // prettier-ignore
@@ -406,6 +414,20 @@ const AREAS: {
     paths: ['network.portLayout', 'network.nodePorts', 'network.serverNets', 'network.bridges'],
     field: 'network.addressing.networks',
     changes: networkChanges,
+  },
+  {
+    paths: ['network.guestVlans'],
+    field: 'network.guestVlans',
+    changes: (a, b) => {
+      const nets = (s: Seen): Facts =>
+        new Map(
+          guestVlans(s.config).map((v) => [
+            String(v.vlan),
+            { label: v.name || `VLAN ${v.vlan}`, text: [`VLAN ${v.vlan}`, v.subnet].filter(Boolean).join(', ') }, // prettier-ignore
+          ]),
+        );
+      return differing(nets(a), nets(b));
+    },
   },
   { paths: ['racks'], field: 'racks.use', changes: rackChanges },
   { paths: ['power.ups', 'power.rooms', 'power.watts'], field: 'power.ups', changes: powerChanges },

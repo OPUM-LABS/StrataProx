@@ -1,3 +1,4 @@
+import { stillToCome } from '../engine/moves.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
 import { approvedBy } from '../engine/approval.ts';
 import type { OpenItem } from '../engine/openItems.ts';
@@ -263,6 +264,8 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   const live = liveGuests(reads, count)?.guests ?? null;
   const totals = guestTotals(project.guests);
+  // Those on the list to move here are planned too, though none has its own page yet.
+  const coming = stillToCome(project.moves ?? [], new Set(project.guests.map((g) => g.id)));
   const stores = newest
     .flatMap((f) => f.live.storageStatus ?? [])
     .flatMap((s) =>
@@ -279,7 +282,8 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
     servers: count,
     online: newest.find((f) => f.live.online !== null)?.live.online?.length ?? null,
     guests: {
-      ...{ planned: totals.count, memoryGb: totals.memoryGb },
+      planned: totals.count + coming.length,
+      memoryGb: totals.memoryGb + coming.reduce((sum, m) => sum + m.memoryGb, 0),
       ...{ all: live?.length ?? null, on: live?.filter((g) => g.running).length ?? 0 },
     },
     fullest: stores.sort((a, b) => b.share - a.share)[0] ?? null,

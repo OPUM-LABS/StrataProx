@@ -1,3 +1,4 @@
+import { firewallPlan } from './firewall.ts';
 import {
   JOURNALD_CONF,
   JOURNALD_FILE,
@@ -1366,7 +1367,7 @@ export function renderClusterScript(
     `  ${msg(m.firewallAsks)}`,
     `elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then`,
     `  ${msg(m.firewallNotOurs)}`,
-    `elif ! confirm ${sq(m.askFirewall)}; then`,
+    `elif ! confirm ${sq(m.askFirewall(firewallPlan(config, plan, locale).adminSources.join(', ')))}; then`,
     `  ${msg(m.firewallStaysOff)}`,
     'else',
     `  systemctl stop ${FIREWALL_BACK}.timer 2>/dev/null || true`,

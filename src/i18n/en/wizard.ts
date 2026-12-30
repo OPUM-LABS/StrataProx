@@ -52,6 +52,10 @@ export const wizard = {
       /** The place of the copy, while nobody has given it a name. */
       elsewhere: 'Another place',
       roomOption: (name: string) => (name.length === 1 ? `Room ${name}` : name),
+      howMany: 'In how many rooms do the servers stand?',
+      howManyHint:
+        'Two also when they are two buildings. The switches, the cables, the QDevice and the backup server follow from it. Which device stands where is said under Rooms & power.',
+      howManyOf: { one: 'One', two: 'Two' },
       placeTitle: 'What stands where?',
       parts: {
         switch: 'Switch',
@@ -671,6 +675,9 @@ export const wizard = {
     status: {
       open: (n: number) =>
         n === 1 ? '1 thing open in this step' : `${n} things open in this step`,
+      also: 'Open besides',
+      troubles: (n: number) =>
+        `Nothing to enter here, but the servers report ${n === 1 ? 'a problem' : `${n} problems`}`,
       clear: 'Nothing is open in this step.',
       complete: 'The design is complete: nothing is open.',
       goOn: (step: string, n: number) => `Go on: ${step} (${n} open)`,
@@ -723,6 +730,11 @@ export const wizard = {
           title: 'Check the disks for the VMs',
           text: 'They are still the examples of a new design. The space, the parts to order and the price come from them.',
           right: 'They are right',
+        },
+        rack: {
+          title: 'Is there a rack?',
+          text: 'Rails, power cables and power strips come onto the list to order only once this is said.',
+          right: 'There is none',
         },
         ports: {
           title: 'Check the network ports of the servers',
@@ -901,7 +913,8 @@ export const wizard = {
     nameDone: 'Done',
     guessed: 'Ports assumed',
     guessedText:
-      'StrataProx took ports that would do for this design. Enter above how many your switch has.',
+      'StrataProx took ports that would do for this design. Enter above how many your switch has, or say that it has these.',
+    guessedRight: 'It has these ports',
     maintained: 'Remote maintenance is plugged in here',
     modules: 'Management ports need modules here',
     portsOf: (name: string) => `${name}: number of ports`,

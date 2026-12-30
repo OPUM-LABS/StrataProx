@@ -1,3 +1,6 @@
+import { portInWords } from './installSheet.ts';
+import { portSets } from './serverPorts.ts';
+import { gatewayIsVm, keptApart, networkLabel, routedNetworks } from './router.ts';
 import { deviceName } from '../model/naming.ts';
 import { pathedSans, twoStorageNetworks } from '../model/inactive.ts';
 import { cableTables, cableTablesText } from './cableTable.ts';
@@ -57,8 +60,15 @@ import { derive, pbsStore, qdeviceSetupCommand, siteName } from '../model/derive
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
-import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
-import { allNodes, nextIdOption, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
+import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import {
+  nodeInfo,
+  allNodes,
+  nextIdOption,
+  roleIp,
+  roleSubnet,
+  type NodeInfo,
+} from './networkRenderer.ts';
 import { TIME_FILE, timeServers, timeSources } from './timeServers.ts';
 import { cephCapacity, describeHosts, describeLayout, cephRelease } from './cephCapacity.ts';
 import { describeZfs, otherDisks, zpoolCreate } from './storageCapacity.ts';
@@ -115,6 +125,27 @@ const sanPaths = (c: ProjectConfig): number =>
  * are defined declaratively below; `when` decides whether a step applies to the project.
  * To add a step, append it to the right phase in STEPS.
  */
+
+/** Which hole at the back is `nic0`: by speed and place, once for each kind of server. */
+const portNamesText = (c: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
+  portSets(c)
+    .flatMap(({ nodes }) => {
+      const slots = planForNode(c, nodes[0]!, plan).links.flatMap((l) => l.members.map((m) => m.slot)); // prettier-ignore
+      const hosts = nodes.map((n) => nodeInfo(c, n).hostname).join(', ');
+      return [
+        `# ${hosts}:`,
+        ...[...new Set(slots)]
+          .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+          .map((s) => `#   ${portInWords(c, plan, nodes[0]!, s, locale)}`),
+      ];
+    })
+    .join('\n');
+
+/** The installer uses one port of a bond, which does not speak LACP before the server is set up. */
+const openBeforeLacp = (plan: NetworkPlan): boolean => {
+  const link = plan.assignments.find((a) => a.role === 'management')?.link;
+  return plan.links.some((l) => l.name === link && l.bondMode === '802.3ad');
+};
 
 export const PHASES = [
   { id: 'prep', title: 'Preparation & hardware' },
@@ -338,7 +369,7 @@ const STEPS: StepDef[] = [
         x.c.network.switch.vlan8021q && t.vlanTrunks,
         x.c.network.switch.lacp8023ad &&
           x.plan.links.some((l) => l.bondMode === '802.3ad') &&
-          t.lacp,
+          (openBeforeLacp(x.plan) ? `${t.lacp}, ${t.lacpFirst}` : t.lacp),
         switchesActAsOne(x.c) && t.mlag,
         tables.some((s) => s.rows.some((r) => r.node === 0 && r.lag)) && t.links,
         x.plan.links.some((l) => l.mtu === 9000) && t.jumbo,
@@ -347,7 +378,7 @@ const STEPS: StepDef[] = [
       return {
         title: t.title,
         detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${x.c.meta.running ? t.assumed : t.suggested}` : ''}`,
-        commands: cableTablesText(tables, t.ports),
+        commands: `${cableTablesText(tables, t.ports)}\n\n${portNamesText(x.c, x.plan, x.locale)}`,
         listing: { title: t.listingTitle, download: 'strataprox-switch-ports.txt' },
       };
     },
@@ -384,6 +415,16 @@ const STEPS: StepDef[] = [
         x.ceph,
         timeServers(x.c),
       ),
+    }),
+  },
+  {
+    // The servers need it for their updates, and it comes only after the cluster.
+    id: 'prep.gateway',
+    phase: 'prep',
+    when: (x) => !x.c.meta.running && gatewayIsVm(x.c, x.plan),
+    build: ({ t, c }) => ({
+      title: t['prep.gateway'].title,
+      detail: t['prep.gateway'].detail(c.network.addressing.gateway),
     }),
   },
   {
@@ -1755,6 +1796,31 @@ const STEPS: StepDef[] = [
           'pve-firewall stop',
           'pvesh set /cluster/firewall/options --enable 0',
         ].join('\n'),
+      };
+    },
+  },
+  {
+    // Networks apart from each other stay so only by what the firewall lets through.
+    id: 'operate.router-rules',
+    phase: 'operate',
+    when: (x) => !x.c.meta.running && keptApart(x.c, x.plan).length > 0,
+    build: (x) => {
+      const t = x.t['operate.router-rules'];
+      const nets = keptApart(x.c, x.plan);
+      const servers = routedNetworks(x.c, x.plan).find((n) => n.key === 'management');
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: nets
+          .map((n) =>
+            t.line(
+              [networkLabel(n, x.locale), n.vlan === null ? '' : `VLAN ${n.vlan}`, n.subnet]
+                .filter(Boolean)
+                .join(', '),
+              servers?.subnet ?? '',
+            ),
+          ) // prettier-ignore
+          .join('\n'),
       };
     },
   },

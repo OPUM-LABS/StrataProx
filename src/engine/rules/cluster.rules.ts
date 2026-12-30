@@ -137,6 +137,20 @@ export const clusterRules: Rule[] = [
         : null,
   },
   {
+    // The storage would let the VMs start elsewhere, and nobody has asked for it.
+    id: 'cluster.ha-off',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.haRequired',
+    docs: DOCS.haRequirements,
+    evaluate: ({ config, d, t }) => {
+      if (!d.isCluster || d.survives === 0 || config.storage.primary === 'local') return undefined;
+      if (config.cluster.haRequired) return null;
+      const r = t.cluster['cluster.ha-off'];
+      return { severity: 'info', title: r.title, detail: r.detail, inputs: { ha: false } };
+    },
+  },
+  {
     id: 'quorum.two-node-no-qdevice',
     category: 'quorum',
     step: 'cluster',
@@ -427,6 +441,27 @@ export const clusterRules: Rule[] = [
             inputs: { vms },
           }
         : null;
+    },
+  },
+  {
+    // Two VMs a set: with many of them the same cores are bought again and again.
+    id: 'windows.edition',
+    category: 'operations',
+    step: 'cluster',
+    field: 'windows.edition',
+    docs: DOCS.windows,
+    evaluate: ({ config, t }) => {
+      const lic = windowsLicensing(config);
+      if (!lic || lic.byVm || config.windows.channel === 'oem') return null;
+      if (config.windows.edition === 'datacenter' || lic.cheaper !== 'datacenter' || !lic.total) return null; // prettier-ignore
+      const r = t.cluster['windows.edition'];
+      const other = lic.total / lic.sets;
+      return {
+        severity: config.meta.running ? 'info' : 'warning',
+        title: r.title,
+        detail: r.detail(lic.perServer, lic.total, other),
+        inputs: { perServer: lic.perServer, sets: lic.sets },
+      };
     },
   },
   {

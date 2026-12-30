@@ -94,12 +94,12 @@ function Aware({
         <input
           type="checkbox"
           checked={checked || needed}
-          disabled={needed && !checked}
+          disabled={needed}
           onChange={(e) => onChange(e.target.checked)}
           className="h-4 w-4 accent-accent-500"
         />
         {T.wizard.bridges.aware}
-        {needed && !checked && (
+        {needed && (
           <span className="text-xs text-slate-600 dark:text-slate-400">
             ({T.wizard.bridges.awareNeeded})
           </span>

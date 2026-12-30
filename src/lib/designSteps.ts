@@ -14,6 +14,8 @@ const SHOWN_IN: readonly [RegExp, WizardStep][] = [
   [/^rooms\.offsite$/, 'backup'],
   [/^storage\.(dedicatedStorageNetwork|storageTopology|meshMode)$/, 'network'],
   [/^backup\.features\.vlanAwareBridges$/, 'network'],
+  // Where a finding about the storage is solved with more ports.
+  [/^network\.nicGroups$/, 'network'],
   [/^((backup\.features|migration)\.|cluster\.vmIds$)/, 'cluster'],
   [/^storage\.extra\.\d+\.room$/, 'rooms'],
   [/^(rooms|racks|power)\./, 'rooms'],

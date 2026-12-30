@@ -135,6 +135,8 @@ export function createDesignHistory(
   step: () => DesignPage | null,
   now: () => Date = () => new Date(),
   shelf: Shelf = { read: () => null, write: () => undefined },
+  /** Which project it is, where there are several: one made from a file has the dates of the other. */
+  which: () => string = () => '',
 ) {
   let done: Edit[] = [];
   let undone: Edit[] = [];
@@ -142,7 +144,7 @@ export function createDesignHistory(
   /** Which project it is about, and in which state: another one has another way back. */
   const print = () => {
     const { createdAt, updatedAt } = store.getState().config.meta;
-    return `${createdAt} ${updatedAt}`;
+    return `${which()} ${createdAt} ${updatedAt}`;
   };
   /** It is this history that changes the project. */
   let busy = false;

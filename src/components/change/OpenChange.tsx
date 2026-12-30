@@ -1,6 +1,6 @@
 import { GuestsInChange } from './GuestsInChange.tsx';
 import { useGuestRows } from '../guests/useGuestRows.ts';
-import { CircleCheck, ListPlus, Pencil, Undo2 } from 'lucide-react';
+import { ArrowUp, CircleCheck, ListPlus, Pencil, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
@@ -70,7 +70,7 @@ export function OpenChange({
     (f) => Date.parse(f.collectedAt) > opened - FRESH_MS && !f.outdated,
   );
   const picture = useMemo(
-    () => changePicture(change.before, config, plan.items, change, locale),
+    () => changePicture(change.before, config, plan.items, change, locale, plan.change),
     [change, config, plan, locale],
   );
   /** Guests to create or to change have pages of their own. */
@@ -263,6 +263,15 @@ export function OpenChange({
                     <p className="text-sm text-slate-600 dark:text-slate-400">{intro[s.id]}</p>
                   </div>
                 </div>
+                {s.id === 'after' && (
+                  <Button
+                    className="mb-3"
+                    icon={<ArrowUp className="h-4 w-4" aria-hidden />}
+                    onClick={() => goToSection('change-check')}
+                  >
+                    {t.projects.change.check.title}
+                  </Button>
+                )}
                 <PlanSteps steps={s.steps} level={3} now={next.step?.key ?? null} />
               </section>
             ),

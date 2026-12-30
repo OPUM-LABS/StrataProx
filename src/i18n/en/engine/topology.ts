@@ -209,6 +209,8 @@ export const topology = {
       `${link} is down: Ceph's cluster network is gone, OSDs cannot replicate and I/O stops.`,
     storageDown: (link: string, ids: string) =>
       `${link} is down: the storage network to ${ids} is gone, VM disks there stall.`,
+    storageNetFiles: (link: string, ids: string) =>
+      `${link} is down: the storage network to ${ids} is gone, and the backups and files there are away until it is back. The guests go on running.`,
     corosyncDown: (ha: boolean) =>
       `All Corosync links are down: the servers lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
     corosyncOneLeft: (links: string) => `Corosync keeps quorum over ${links}.`,

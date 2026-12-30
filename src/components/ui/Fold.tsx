@@ -16,11 +16,19 @@ interface FoldProps {
  * Settings of a section that few designs need: one line that says how they are set. A dot marks
  * an open finding in it; links to a setting open it (lib/focusField.ts).
  */
+/** Those somebody has opened, as long as the page is there: whoever comes back finds them so. */
+const leftOpen = new Set<string>();
+
 export function Fold({ id, title, text, startsOpen = false, children }: FoldProps) {
   return (
     <details
       id={id}
-      open={startsOpen || undefined}
+      open={startsOpen || (id !== undefined && leftOpen.has(id)) || undefined}
+      onToggle={(e) => {
+        if (!id) return;
+        if (e.currentTarget.open) leftOpen.add(id);
+        else leftOpen.delete(id);
+      }}
       className="group/fold bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800"
     >
       <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-2.5 focus-visible:outline-2 focus-visible:outline-accent-500">

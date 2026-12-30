@@ -81,6 +81,18 @@ export const cluster = {
     detail:
       'Corosync traffic and membership changes grow with every server. Beyond ~16 servers use dedicated, redundant Corosync links on their own switches and consider splitting into several clusters.',
   },
+  'cluster.ha-off': {
+    label: 'VMs start on another server by themselves',
+    title: 'High availability is off',
+    detail:
+      'When a server fails, its VMs stand still until somebody starts them on another one by hand. The storage of this design would let them start there by themselves within minutes: switch it on for the important ones, or accept this if somebody is always reachable.',
+  },
+  'windows.edition': {
+    label: 'The edition of Windows Server fits the number of VMs',
+    title: 'Windows Server Datacenter would be cheaper',
+    detail: (perServer: number, standard: number, datacenter: number) =>
+      `Standard covers two VMs per set of core licences. For up to ${perServer} on one server that makes ${standard} licences; Datacenter covers any number with ${datacenter}. By Microsoft’s list prices Datacenter is the cheaper one here. Ask your supplier for both before you order.`,
+  },
   'windows.kms-count': {
     label: 'Enough Windows servers for KMS',
     title: (vms: number) =>

@@ -223,7 +223,9 @@ describe('projects kept by the service', () => {
     }
     const id = projects.list().projects[0]!.id;
     // Within ten minutes: the newest ones.
-    expect(projects.revisions(id)).toHaveLength(KEPT_NEWEST);
+    // … and the very first one.
+    expect(projects.revisions(id)).toHaveLength(KEPT_NEWEST + 1);
+    expect(projects.revisions(id).at(-1)!.revision).toBe(1);
     expect(projects.revisions(id)[0]!.revision).toBe(projects.get(id).revision - 1);
     // A save with an older revision is refused and names the current one.
     const old = projects.get(id);

@@ -49,7 +49,7 @@ function sample(
       config.security.sshKeysOnly = true;
       config.notifications.mailto = 'admin@example.com';
       // A finished sample asks nothing: its addresses are meant to be so.
-      config.meta.confirmed = ['addresses'];
+      config.meta.confirmed = ['addresses', 'rack'];
       config.backup.pbsAddress = '10.10.10.9';
       patch(config);
       if (config.backup.repository === 'no-subscription')

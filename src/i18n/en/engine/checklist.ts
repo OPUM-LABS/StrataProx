@@ -97,6 +97,8 @@ export const checklist = {
     title: 'Configure switch ports',
     vlanTrunks: 'VLAN trunks with the VLANs from the port and VLAN plan',
     lacp: 'LACP port-channels (802.3ad) for each bond',
+    lacpFirst:
+      'and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up)',
     mlag: 'MLAG/MC-LAG or stacking across both switches',
     links: 'the cables between switches bundled as in the column “LAG” (a stack does that itself)',
     jumbo: 'MTU 9000 (jumbo frames) on all storage ports',
@@ -153,6 +155,11 @@ export const checklist = {
     title: 'Reserve IPs, create DNS records, provide NTP',
     detail: (nodes: string, domain: string, ceph: boolean, time: string[]) =>
       `Create A/PTR records for ${nodes} in ${domain}. Corosync${ceph ? ' and Ceph need' : ' needs'} accurate time: ${time.length > 0 ? `make sure ${time.join(', ')} ${time.length === 1 ? 'answers' : 'answer'} on UDP port 123.` : 'the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.'}`,
+  },
+  'prep.gateway': {
+    title: 'Have a gateway until the firewall VM runs',
+    detail: (gateway: string) =>
+      `The servers ask ${gateway} for their way to the internet, and in this design that is the firewall VM, which comes only once the cluster is there. Until then something else has to have this address: the router of the internet line, the firewall you had so far, or a small computer that passes the traffic on. It gives the address back when the VM starts.`,
   },
   'prep.qdevice-host': {
     title: 'Prepare the QDevice host',
@@ -918,6 +925,13 @@ export const checklist = {
     testComment: '# mails the current health as a test',
   },
 
+  'operate.router-rules': {
+    title: 'Keep the networks apart in the firewall',
+    detail:
+      'VLANs alone do not separate them: the firewall connects them, and only its rules decide what passes. Block the way to the network of the servers first, then allow what is needed one by one, and try it from a device in each network.',
+    line: (network: string, servers: string) =>
+      `# ${network}: to the internet as needed${servers ? `, not to the servers (${servers})` : ''}`,
+  },
   'operate.root-password': {
     title: 'Give every server a root password of its own',
     detail:

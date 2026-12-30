@@ -1,3 +1,4 @@
+import { rackOpen } from '../../engine/openItems.ts';
 import { priceOf } from '../../lib/price.ts';
 import { ArrowDown, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -20,7 +21,7 @@ import { openPage } from '../../lib/hashNav.ts';
 import { budget, isYearly, money } from '../../engine/budget.ts';
 import { Segmented } from '../ui/Segmented.tsx';
 import { goToSection } from '../../lib/sections.ts';
-import { isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
   CURRENCIES,
   MAX_OWN_PARTS,
@@ -120,7 +121,7 @@ export function OrderView() {
         )}
       </div>
 
-      {config.racks === undefined && !config.meta.running && !isHomelab(config) && (
+      {rackOpen(config) && (
         <Banner tone="info" title={t.wizard.racks.orderHint}>
           <Button
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}

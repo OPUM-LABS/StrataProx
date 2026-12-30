@@ -237,7 +237,8 @@ describe('moving a network', () => {
     const c = design();
     const t = MESSAGES.en;
     const next = withSeat(c, 'migration', { bridge: 'vmbr1' });
-    expect(networkMoves(c, next, t)).toMatchObject([{ label: 'Migration', to: 'vmbr1.40' }]);
+    // The bridge has to let the tag through now, which is told too.
+    expect(networkMoves(c, next, t)[0]).toMatchObject({ label: 'Migration', to: 'vmbr1.40' });
     expect(networkMoves(c, changeBridge(c, 'vmbr1', { name: 'vmbr9' }), t)).toMatchObject([
       { from: 'vmbr1', to: 'vmbr9' },
     ]);

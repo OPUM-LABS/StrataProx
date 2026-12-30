@@ -66,6 +66,8 @@ export const bom = {
     `${switches === 1 ? '' : 'each '}${ports} for the servers (see the port plan)`,
   switchOthers: (n: number, switches: number) =>
     `${n} for the backup server, storage and the like${switches === 1 ? '' : ', on both together'}`,
+  switchRouter: (n: number, switches: number) =>
+    `${n} for the firewall or router${switches === 1 ? '' : ', on both together'}`,
   switchCopper: (n: number) =>
     `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or plan them on another switch that has them`,
   switchUplinks: 'plus uplinks',
@@ -123,6 +125,7 @@ export const bom = {
   osdEven: (perNode: number) => `${perNode} per server`,
   osdServers: (servers: number) => `on ${servers} server${servers === 1 ? '' : 's'}`,
   switch: 'Switch',
+  switchRoutes: 'has to route between the VLANs: take a layer 3 switch',
   switchesRedundant: 'Switch with MLAG/MC-LAG or stacking',
   oobPorts: (n: number) => `plus ${n} out-of-band port${n === 1 ? '' : 's'} (BMCs, controllers)`,
   oobSwitch: 'Switch for remote maintenance, 1 GbE',

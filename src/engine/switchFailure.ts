@@ -507,9 +507,11 @@ export function simulateSwitchFailure(
   const paths = pathedSans(config).map((p) => p.id);
   const cut = planStorages(config)
     .filter(onEthernet)
-    .map((p) => p.id)
-    .filter((id) => !(second && !path2 && paths.includes(id)));
-  if (link && cut.length > 0) add('critical', t.storageDown(link, cut.join(', ')));
+    .filter((p) => !(second && !path2 && paths.includes(p.id)));
+  // The guests go on where only backups and files are.
+  const [disks, files] = [true, false].map((x) => cut.filter((p) => holdsDisks(p) === x).map((p) => p.id)); // prettier-ignore
+  if (link && disks!.length > 0) add('critical', t.storageDown(link, disks!.join(', ')));
+  if (link && files!.length > 0) add('warning', t.storageNetFiles(link, files!.join(', ')), true);
   if (second && Boolean(link) !== Boolean(path2))
     add('info', t.storageOtherPath((link ?? path2)!, paths.join(', ')));
 

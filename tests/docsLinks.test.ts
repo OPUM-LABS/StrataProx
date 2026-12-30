@@ -15,7 +15,9 @@ const SOURCES = import.meta.glob<string>('../src/**/*.{ts,tsx}', {
 describe('documentation links', () => {
   it('every DOCS entry points to a section', () => {
     expect(
-      Object.entries(DOCS).filter(([, url]) => !hasSection(url) && !url.includes('veeam.com')),
+      Object.entries(DOCS).filter(
+        ([, url]) => !hasSection(url) && !/veeam\.com|microsoft\.com\/licensing/.test(url),
+      ),
     ).toEqual([]);
   });
 

@@ -119,7 +119,13 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     const say = [a, b].every(
       (v) => v === undefined || v === '' || (valueText(v, t) !== '' && !isCode(v)),
     );
-    const [from, to] = say ? [valueText(a, t), valueText(b, t)] : ['', ''];
+    // A number that is kept as a yes or no: two switches, or one.
+    const count = field === 'network.switch.redundantSwitches' ? (v: unknown) => (v ? '2' : '1') : null; // prettier-ignore
+    const [from, to] = count
+      ? [count(a), count(b)]
+      : say
+        ? [valueText(a, t), valueText(b, t)]
+        : ['', ''];
     const known = out.get(label);
     // Several values of one setting: that it changed is enough.
     if (known) Object.assign(known, { from: '', to: '' });

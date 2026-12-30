@@ -91,6 +91,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Switch-Ports konfigurieren',
     vlanTrunks: 'VLAN-Trunks mit den VLANs aus dem Port- und VLAN-Plan',
     lacp: 'LACP-Port-Channels (802.3ad) für jeden Bond',
+    lacpFirst:
+      'und bis ein Server eingerichtet ist, muss sein Port auch ohne LACP gehen, denn der Installer kennt keines (oft LACP-Fallback oder Force-up genannt)',
     mlag: 'MLAG/MC-LAG oder Stacking über beide Switches',
     links:
       'die Kabel zwischen Switches gebündelt wie in der Spalte „LAG“ (ein Stack macht das selbst)',
@@ -148,6 +150,11 @@ export const checklist: Translation<typeof en> = {
     title: 'IPs reservieren, DNS-Einträge anlegen, NTP bereitstellen',
     detail: (nodes, domain, ceph, time) =>
       `A/PTR-Einträge für ${nodes} in ${domain} anlegen. Corosync${ceph ? ' und Ceph brauchen' : ' braucht'} eine genaue Uhrzeit: ${time.length > 0 ? `Stell sicher, dass ${time.join(', ')} auf UDP-Port 123 ${time.length === 1 ? 'antwortet' : 'antworten'}.` : 'Die Server holen sie aus dem Internet, also muss der UDP-Port 123 nach draussen offen sein. Ohne Internet trägst du unter Netzwerk → Netze einen Zeitserver ein.'}`,
+  },
+  'prep.gateway': {
+    title: 'Bis die Firewall-VM läuft, ein Gateway bereithalten',
+    detail: (gateway) =>
+      `Die Server fragen ${gateway} nach dem Weg ins Internet, und das ist in dieser Planung die Firewall-VM, die es erst gibt, wenn der Cluster steht. Bis dahin muss etwas anderes diese Adresse haben: der Router des Internetanschlusses, die bisherige Firewall oder ein kleiner Computer, der den Verkehr weitergibt. Wenn die VM startet, gibt er die Adresse zurück.`,
   },
   'prep.qdevice-host': {
     title: 'QDevice-Host vorbereiten',
@@ -914,6 +921,13 @@ export const checklist: Translation<typeof en> = {
     testComment: '# mailt den aktuellen Zustand als Test',
   },
 
+  'operate.router-rules': {
+    title: 'Die Netze in der Firewall auseinanderhalten',
+    detail:
+      'VLANs allein trennen sie nicht: Die Firewall verbindet sie, und nur ihre Regeln entscheiden, was durchkommt. Sperr zuerst den Weg ins Netz der Server, erlaub dann einzeln, was nötig ist, und probier es von einem Gerät in jedem Netz aus.',
+    line: (network, servers) =>
+      `# ${network}: ins Internet nach Bedarf${servers ? `, nicht zu den Servern (${servers})` : ''}`,
+  },
   'operate.root-password': {
     title: 'Jedem Server ein eigenes Root-Passwort geben',
     detail:

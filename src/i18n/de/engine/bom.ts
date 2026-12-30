@@ -71,6 +71,8 @@ export const bom: Translation<typeof en> = {
     `${switches === 1 ? '' : 'je '}${ports} für die Server (siehe Port-Plan)`,
   switchOthers: (n, switches) =>
     `${n} für Backup-Server, Speicher und Ähnliches${switches === 1 ? '' : ', auf beiden zusammen'}`,
+  switchRouter: (n, switches) =>
+    `${n} für die Firewall oder den Router${switches === 1 ? '' : ', auf beiden zusammen'}`,
   switchCopper: (n) =>
     `${n} davon sind Kupfer (RJ45): Nimm einen Switch, der auch solche Ports hat, ein Kupfermodul für jeden, oder plane sie auf einem anderen Switch, der sie hat`,
   switchUplinks: 'dazu Uplinks',
@@ -128,6 +130,7 @@ export const bom: Translation<typeof en> = {
   osdEven: (perNode) => `${perNode} pro Server`,
   osdServers: (servers) => `auf ${servers} Server${servers === 1 ? '' : 'n'}`,
   switch: 'Switch',
+  switchRoutes: 'muss zwischen den VLANs routen: nimm einen Layer-3-Switch',
   switchesRedundant: 'Switch mit MLAG/MC-LAG oder Stacking',
   oobPorts: (n) => `dazu ${n} Out-of-Band-Port${n === 1 ? '' : 's'} (BMCs, Controller)`,
   oobSwitch: 'Switch für die Fernwartung, 1 GbE',

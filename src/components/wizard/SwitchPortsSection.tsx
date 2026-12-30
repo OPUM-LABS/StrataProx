@@ -667,6 +667,16 @@ function Face({
             <Info of={face.title}>
               {face.guessed ? s.guessedText : face.byUser ? s.byYouText : s.byAppText}
             </Info>
+            {face.guessed && (
+              <Button
+                className="px-2! py-1! text-xs!"
+                icon={<Check className="h-3.5 w-3.5" aria-hidden />}
+                onClick={() => set(withDrawn(all, face))}
+              >
+                {s.guessedRight}
+                <span className="sr-only">: {face.title}</span>
+              </Button>
+            )}
             {!face.guessed && (
               <Button
                 className="px-2! py-1! text-xs!"

@@ -1,11 +1,14 @@
 import { X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
+import { scrollerOf } from '../../lib/foldMotion.ts';
 import { scrollBehavior } from '../../lib/scroll.ts';
 import { Button } from './Button.tsx';
 
 /** Pixels between the card and what it belongs to, and to the edge of the window. */
 const GAP = 8;
+/** What stays at the top of the page while it scrolls. */
+const HEADER = 128;
 
 const find = (anchor: Element | string, frame: Element | null | undefined) =>
   typeof anchor === 'string' ? (frame?.querySelector(anchor) ?? null) : anchor;
@@ -76,9 +79,21 @@ export function FloatingCard({
       el.style.top = `${y - f.top}px`;
     };
     place();
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: scrollBehavior() });
+    // As far up as the card needs, but what it belongs to stays to be seen.
+    const to = find(anchor, el.offsetParent);
+    const scroller = scrollerOf(el);
+    const at = () => (scroller instanceof Window ? scroller.scrollY : scroller.scrollTop);
+    const was = at();
+    const top = to?.getBoundingClientRect().top ?? 0;
+    const below = el.getBoundingClientRect().bottom + GAP - window.innerHeight;
+    const by = top < HEADER ? top - HEADER : Math.min(Math.max(0, below), top - HEADER);
+    if (by !== 0) scroller.scrollBy({ top: by, behavior: scrollBehavior() });
     window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      // Back to where it was opened, as long as nobody has gone elsewhere since.
+      if (by !== 0 && Math.abs(at() - was - by) < 2) scroller.scrollBy({ top: -by, behavior: scrollBehavior() }); // prettier-ignore
+    };
   }, [anchor, side, spot]);
 
   useEffect(() => {

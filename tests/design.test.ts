@@ -33,7 +33,7 @@ const items = (c: ProjectConfig, read = 0) =>
 /** Everything a new design is asked for. */
 const answered = (): ProjectConfig => {
   const c = createDefaultConfig();
-  c.meta.confirmed = ['subscription', 'disks', 'ports'];
+  c.meta.confirmed = ['subscription', 'disks', 'ports', 'rack'];
   Object.assign(c.cluster.compute, { coresPerSocket: 32, ramPerNodeGb: 256 });
   c.notifications.mailto = 'it@example.com';
   c.backup.pbsAddress = '192.0.2.60';
@@ -50,10 +50,11 @@ describe('what is open in the design', () => {
     expect(list).toContain('network confirm addresses');
     expect(list.filter((x) => x.endsWith('warning')).length).toBeGreaterThan(0);
     // The most important first.
-    expect(list.slice(-3)).toEqual([
+    expect(list.slice(-4)).toEqual([
       'network confirm addresses',
       'storage confirm disks',
       'network confirm ports',
+      'rooms confirm rack',
     ]);
     const rest = items(answered());
     expect(rest.every((x) => x.endsWith('warning'))).toBe(true);

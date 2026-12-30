@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { openPage } from '../../lib/hashNav.ts';
+import { goToSection } from '../../lib/sections.ts';
 import { isSettled } from '../../lib/inUse.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
@@ -22,7 +23,14 @@ export function DesignInUse() {
         <p className="font-semibold">{t.inUse.title}</p>
         <p className="text-slate-600 dark:text-slate-400">{t.inUse.text}</p>
       </div>
-      <Button onClick={() => openPage({ view: 'change' })}>{t.inUse.start}</Button>
+      <Button
+        onClick={() => {
+          openPage({ view: 'change' });
+          goToSection('change-own');
+        }}
+      >
+        {t.inUse.start}
+      </Button>
     </section>
   );
 }

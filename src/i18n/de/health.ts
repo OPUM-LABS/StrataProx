@@ -182,7 +182,7 @@ export const health: Translation<typeof en> = {
       step: 'Was hier bisher eingetragen ist, ist in Ordnung.',
     },
     toSay: (n) =>
-      n === 1 ? 'Eine Frage ist noch offen: Sie steht oben auf der Seite.' : `${n} Fragen sind noch offen: Sie stehen oben auf der Seite.`, // prettier-ignore
+      n === 1 ? 'Eine Frage ist noch offen: Sie steht im Kasten oben auf der Seite.' : `${n} Fragen sind noch offen: Sie stehen im Kasten oben auf der Seite.`, // prettier-ignore
     ports: 'Ports pro Server',
     portsHint:
       'Zahl und Breite = Geschwindigkeit in Gbit/s. Die Farben sind die der Live-Topologie: was ein Port trägt.',

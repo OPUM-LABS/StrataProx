@@ -125,6 +125,8 @@ function rank(text: string, token: string): number {
 /** Whether two words differ by one letter: changed, missing, added or swapped. */
 function nearly(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
+  // Of a short word another first letter makes another word: wlan is not plan.
+  if (b.length < 6 && a[0] !== b[0]) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
   const [x, y] = [a.slice(i), b.slice(i)];
@@ -159,6 +161,8 @@ export function search(entries: readonly SearchEntry[], query: string, limit = 4
   if (tokens.length === 0) return [];
   const find = (loose: boolean) =>
     entries
+      // Something is done only when somebody has asked for it, not by a guess.
+      .filter((e) => !loose || e.group !== 'action')
       .map((entry, i) => {
         const title = fold(entry.title);
         const words = fold(`${entry.words} ${entry.place}`);
@@ -388,6 +392,19 @@ export function searchEntries(
       place,
       target: { kind: 'page', hash, selectors },
     });
+
+  // What somebody has plugged in beside the plan, by the name it has.
+  for (const o of config.switchFaces?.own ?? [])
+    if (o.name)
+      page(
+        `own-${o.id}`,
+        'server',
+        [o.name, o.note ?? ''],
+        `${t.common.steps.network.title} · ${t.wizard.guide.titles.switchPorts}`,
+        '#/design/network',
+        [`[data-cables~="${o.id}"]`, section('switch-ports')],
+        'device cable switch port gerät kabel',
+      );
 
   const serverPage = t.servers.title;
   for (const h of hosts) {

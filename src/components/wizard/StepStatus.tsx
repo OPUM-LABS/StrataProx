@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowRight, Check } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, TriangleAlert } from 'lucide-react';
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -26,6 +28,8 @@ export function StepStatus({
   const here = all.filter((i) => i.step === step);
   const first = here[0];
   const name = (id: WizardStep) => t.common.steps[id].title;
+  // What the servers themselves report is nothing to enter, and still not in order.
+  const troubles = useEvaluation().findings.filter((f) => f.step === step && f.live && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
 
   if (first) {
     const { title, text } = openItemText(first, t);
@@ -47,9 +51,48 @@ export function StepStatus({
             {t.service.deploy.guide.go}
           </Button>
         </div>
+        {here.length > 1 && (
+          <ul aria-label={s.also} className="w-full text-sm">
+            {here.slice(1).map((item) => (
+              <li key={`${item.kind} ${item.kind === 'finding' ? item.finding.ruleId : item.id}`}>
+                <button
+                  type="button"
+                  className="cursor-pointer py-0.5 text-left underline underline-offset-2 hover:text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:text-accent-400"
+                  onClick={() => goToOpenItem(item)}
+                >
+                  {openItemText(item, t).title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     );
   }
+  const [worst] = troubles;
+  if (worst)
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 print:hidden">
+        <div className="flex min-w-0 flex-1 basis-72 items-start gap-2" role="status">
+          <TriangleAlert
+            aria-hidden
+            className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400"
+          />
+          <div className="min-w-0">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {s.troubles(troubles.length)}
+            </p>
+            <p className="text-sm font-semibold">{worst.title}</p>
+          </div>
+        </div>
+        <Button
+          icon={<ArrowDown className="h-4 w-4" aria-hidden />}
+          onClick={() => goToField(worst.step, worst.field)}
+        >
+          {t.service.deploy.guide.go}
+        </Button>
+      </div>
+    );
   // The next step in order that still needs something, from here on and then from the start.
   const at = steps.findIndex((x) => x.id === step);
   const order = [...steps.slice(at + 1), ...steps.slice(0, at)];

@@ -403,7 +403,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'network.addressing.domain',
     step: 'servers',
     label: (t) => t.wizard.network.dnsDomain,
-    words: 'dns fqdn',
+    words: 'dns fqdn domain domäne home.arpa',
   },
   {
     field: 'network.addressing.gateway',

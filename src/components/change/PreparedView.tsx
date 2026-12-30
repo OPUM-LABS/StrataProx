@@ -35,7 +35,7 @@ export function PreparedView({ onEditTarget }: { onEditTarget: () => void }) {
     [config, change, locale, guests],
   );
   const picture = useMemo(
-    () => changePicture(change.before, config, plan.items, change, locale),
+    () => changePicture(change.before, config, plan.items, change, locale, plan.change),
     [change, config, plan, locale],
   );
   const riskier = plan.rules.added.filter((f) => f.severity !== 'info');

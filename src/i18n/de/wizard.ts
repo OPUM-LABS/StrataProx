@@ -49,6 +49,10 @@ export const wizard: Translation<typeof en> = {
       /** The place of the copy, while nobody has given it a name. */
       elsewhere: 'Anderer Ort',
       roomOption: (name) => (name.length === 1 ? `Raum ${name}` : name),
+      howMany: 'In wie vielen Räumen stehen die Server?',
+      howManyHint:
+        'Zwei auch dann, wenn es zwei Gebäude sind. Die Switches, die Kabel, das QDevice und der Backup-Server richten sich danach. Welches Gerät wo steht, sagst du unter Räume & Strom.',
+      howManyOf: { one: 'In einem', two: 'In zwei' },
       placeTitle: 'Was steht wo?',
       parts: {
         switch: 'Switch',
@@ -559,10 +563,10 @@ export const wizard: Translation<typeof en> = {
     colSubnet: 'Subnetz',
     untagged: 'ungetaggt',
     tagBy: {
-      label: 'Tag setzt',
+      label: 'VLAN-Tag kommt',
       hint: 'Der Server: Seine Schnittstelle ist ein Linux VLAN wie nic1.10, und der Switch-Port lässt das VLAN getaggt durch. Der Switch: Der Server sendet ohne Tag, und der Switch-Port legt es in dieses VLAN (Access- oder Native-VLAN).',
-      server: 'der Server (getaggt)',
-      switch: 'der Switch (ungetaggt)',
+      server: 'vom Server (getaggt)',
+      switch: 'vom Switch (ungetaggt)',
       number:
         'Das VLAN, in dem dieses Netz ist. Solange der Switch das Tag setzt, ändert die Nummer nichts auf den Servern: Sie steht dann für die Switch-Ports und die Dokumente da. Lass sie leer, wenn du sie nicht kennst.',
       gives: (other) =>
@@ -652,6 +656,9 @@ export const wizard: Translation<typeof en> = {
     status: {
       open: (n) =>
         n === 1 ? '1 Punkt offen in diesem Schritt' : `${n} Punkte offen in diesem Schritt`,
+      also: 'Ausserdem offen',
+      troubles: (n) =>
+        `Einzutragen ist hier nichts, aber die Server melden ${n === 1 ? 'ein Problem' : `${n} Probleme`}`,
       clear: 'In diesem Schritt ist nichts offen.',
       complete: 'Die Planung ist vollständig: Nichts ist offen.',
       goOn: (step, n) => `Weiter: ${step} (${n} offen)`,
@@ -704,6 +711,11 @@ export const wizard: Translation<typeof en> = {
           title: 'Prüfe die Disks für die VMs',
           text: 'Es sind noch die Beispiele einer neuen Planung. Der Platz, die Bestellung und der Preis kommen von ihnen.',
           right: 'Sie stimmen',
+        },
+        rack: {
+          title: 'Gibt es ein Rack?',
+          text: 'Schienen, Stromkabel und Steckdosenleisten kommen erst auf die Bestellliste, wenn das gesagt ist.',
+          right: 'Es gibt keines',
         },
         ports: {
           title: 'Prüfe die Netzwerk-Ports der Server',
@@ -873,7 +885,8 @@ export const wizard: Translation<typeof en> = {
     nameDone: 'Fertig',
     guessed: 'Ports angenommen',
     guessedText:
-      'StrataProx hat Ports genommen, die für diese Planung reichen. Trag oben ein, wie viele dein Switch hat.',
+      'StrataProx hat Ports genommen, die für diese Planung reichen. Trag oben ein, wie viele dein Switch hat, oder sag, dass er diese hat.',
+    guessedRight: 'Er hat diese Ports',
     maintained: 'Hier steckt die Fernwartung',
     modules: 'Management-Ports brauchen hier Module',
     portsOf: (name) => `${name}: Anzahl Ports`,
@@ -1327,7 +1340,7 @@ export const wizard: Translation<typeof en> = {
     createBond: 'Bond erstellen',
     vmsOn: (bridge) => `VMs auf ${bridge}`,
     jumboNot: (link, hosts, numbered) =>
-      `Nicht auf ${link}${hosts && ` von ${hosts}`}: Dort läuft das Management ungetaggt, und es braucht normale Pakete. Leg es auf einen anderen Port, oder ${numbered ? 'lass den Server das Tag setzen (Netze → Management → „Tag setzt“)' : 'gib ihm eine VLAN-ID und lass den Server das Tag setzen'}.`,
+      `Nicht auf ${link}${hosts && ` von ${hosts}`}: Dort läuft das Management ungetaggt, und es braucht normale Pakete. Leg es auf einen anderen Port, oder ${numbered ? 'lass den Server das Tag setzen (Netze → Management → „VLAN-Tag kommt“)' : 'gib ihm eine VLAN-ID und lass den Server das Tag setzen'}.`,
     bondText: {
       lacp: 'Sie arbeiten dann als ein Port, beide gleichzeitig (LACP). Die Switch-Ports werden zu einer LAG.',
       speeds:

@@ -170,6 +170,12 @@ const titleOf = (entry: unknown): string | undefined =>
     ? entry.title
     : undefined;
 
+/** Amounts as they are written in the language: 8,5 TB in German. Addresses and versions stay. */
+const inWords = (text: string, locale: Locale): string =>
+  locale === 'de'
+    ? text.replace(/(?<![\d.])(\d+)\.(\d+)(?=\s?(?:TB|GB|GbE|Gbit|kW|%))/g, '$1,$2')
+    : text;
+
 export function evaluate(
   config: ProjectConfig,
   acceptances: Record<string, RiskAcceptance> = {},
@@ -259,8 +265,8 @@ export function evaluate(
       ruleId: rule.id,
       category: rule.category,
       severity: hit.severity,
-      title: hit.title,
-      detail: hit.detail,
+      title: inWords(hit.title, locale),
+      detail: inWords(hit.detail, locale),
       items: hit.items ?? [],
       step: stepOfField(rule.step, hit.field ?? rule.field),
       field: hit.field ?? rule.field,

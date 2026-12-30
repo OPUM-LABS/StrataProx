@@ -29,6 +29,8 @@ export function changePicture(
   items: readonly ChangeItem[],
   { repair, moved }: Pick<Change, 'repair' | 'moved'>,
   locale: Locale,
+  /** The steps of the plan: only a server that has one of its own is worked on. */
+  steps?: readonly { id: string }[],
 ): ChangePicture {
   const was = allNodes(before);
   const is = allNodes(target);
@@ -37,7 +39,8 @@ export function changePicture(
     if (i.kind === 'hardware' || i.kind === 'osd') touched.add(i.index);
     // Every server gets its new network or version, one after the other.
     if (i.kind === 'upgrade' || (i.kind === 'network' && i.risk !== 'none'))
-      for (const n of is) touched.add(n.index);
+      for (const n of is)
+        if (i.kind === 'upgrade' || !steps || steps.some((s) => s.id === `change.net.${n.hostname}`)) touched.add(n.index); // prettier-ignore
     if (i.kind === 'sites') for (const m of i.moves) touched.add(m.index);
   }
   const fate = (index: number): ServerFate =>

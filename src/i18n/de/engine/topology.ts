@@ -208,6 +208,8 @@ export const topology: Translation<typeof en> = {
       `${link} ist ausgefallen: Das Cluster-Netz von Ceph fehlt, OSDs können nicht replizieren und I/O steht.`,
     storageDown: (link, ids) =>
       `${link} ist ausgefallen: Das Speichernetz zu ${ids} fehlt, VM-Disks dort hängen.`,
+    storageNetFiles: (link, ids) =>
+      `${link} ist ausgefallen: Das Speichernetz zu ${ids} fehlt, Backups und Dateien dort sind weg, bis es wieder da ist. Die Gäste laufen weiter.`,
     corosyncDown: (ha) =>
       `Alle Corosync-Links sind ausgefallen: Die Server verlieren das Quorum${ha ? ' und HA fenct (rebootet) sie' : ''}.`,
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,

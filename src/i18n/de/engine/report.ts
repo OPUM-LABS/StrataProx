@@ -394,6 +394,8 @@ export const report: Translation<typeof en> = {
     rooms: (a, b) => `Die Server stehen in zwei getrennten Räumen: ${a} und ${b}.`,
     ha: 'Fällt ein Server aus, starten seine virtuellen Maschinen von selbst auf den anderen Servern neu.',
     noHa: 'Fällt ein Server aus, werden seine virtuellen Maschinen von Hand auf einem anderen Server gestartet.',
+    apart: (names) =>
+      `Die Netze sind voneinander getrennt, und nur die Firewall verbindet sie: ${names}.`,
     onOne: (guests) =>
       `Nicht so bei diesen: Sie liegen nur auf den Disks eines einzigen Servers und stehen still oder sind verloren, wenn er ausfällt: ${guests}.`,
     storage: {
@@ -452,6 +454,7 @@ export const report: Translation<typeof en> = {
       back: 'Bis die alte Umgebung abgebaut ist, kann jedes System zurück. Was seither geändert wurde, wäre dann verloren.',
       risk: 'Was schiefgehen kann: Ein System startet nicht sofort, eine Lizenz hängt an der alten Hardware, oder wer es kennt, ist nicht da. Darum bestätigt jemand jedes einzelne.',
     },
+    accepted: (titles) => `Bekannt und in Kauf genommen: ${titles}.`,
     findings: (n) =>
       n === 1
         ? 'Über einen offenen Punkt der Planung entscheiden.'
@@ -492,8 +495,7 @@ export const report: Translation<typeof en> = {
       'Die virtuellen Maschinen dieses Servers stehen still. Sie werden von Hand auf einem anderen Server gestartet.',
     serverLocal:
       'Die virtuellen Maschinen dieses Servers stehen still, bis er repariert ist, oder werden auf einem anderen Server aus dem Backup wiederhergestellt.',
-    serverStop:
-      'Die übrigen Server können nicht alles übernehmen: Einige oder alle Systeme stehen still, bis der Server repariert ist.',
+    serverStop: 'Einige oder alle Systeme stehen still, bis der Server repariert ist.',
     replicaLoss: 'Änderungen seit der letzten Kopie, meist wenige Minuten, gehen verloren.',
     localDisks: (names) =>
       `Virtuelle Maschinen auf dem eigenen Zusatzspeicher des Servers (${names}) bleiben aus, bis er zurück ist.`,
@@ -515,6 +517,10 @@ export const report: Translation<typeof en> = {
       'Ist es der mit dem Management-Netz, kann bis zum Ersatz niemand die Server verwalten; die virtuellen Maschinen betrifft das nicht.',
     switchOwn: (names) =>
       `Nur an einem Switch angeschlossen, also ohne Netz, wenn dieser ausfällt: ${names}.`,
+    wayOut: { router: 'Der Internet-Router', firewall: 'Die Firewall' },
+    wayOutText:
+      'Es gibt kein Internet, und von einem Netz ins andere kommt nichts, bis sie ersetzt ist. Die virtuellen Maschinen selbst laufen weiter.',
+    wayOutPair: 'Die zweite übernimmt.',
     switchStop:
       'Verbindungen gehen verloren: Einige oder alle Systeme sind nicht erreichbar, bis er ersetzt ist.',
     storage: 'Der zentrale Speicher',

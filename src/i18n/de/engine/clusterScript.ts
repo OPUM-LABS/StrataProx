@@ -192,8 +192,8 @@ export const clusterScript: Translation<typeof en> = {
     osdsEnough: '= %s: alle %s geplanten OSDs sind da, darum bleibt jede andere Disk unberührt',
     osdExists: '= %s: /dev/%s ist ein OSD',
     osdNotPicked: '  %s: /dev/%s wurde nicht gewählt',
-    askFirewall:
-      'Die Firewall jetzt einschalten? Dann erreichen nur noch die Netze des Plans die Weboberfläche und SSH. Sperrst du dich aus, geht sie von selbst wieder aus.',
+    askFirewall: (from) =>
+      `Die Firewall jetzt einschalten? Nur Computer in ${from} erreichen dann noch die Weboberfläche und SSH. Ist deiner nicht darin, bist du ausgesperrt, und sie geht von selbst wieder aus.`,
     askFirewallKeep:
       'Die Firewall ist an. Öffnet sich %s auf deinem Computer noch, auch nach dem Neuladen? Dann bleibt sie an; ohne Antwort geht sie wieder aus.',
     firewallIsOn: '= Die Firewall ist eingeschaltet.',

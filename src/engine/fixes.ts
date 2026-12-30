@@ -156,7 +156,8 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     c.cluster.nodeCount < 3 ? withCluster(servers(c, 3), { qdevice: 'none' }) : null,
   // An even number needs the tie-breaker.
   fourthServer: (c) => withCluster(withQdeviceRoom(servers(c, 4)), { qdevice: 'available' }),
-  qdevice: (c) => withWay(withCluster(withQdeviceRoom(c), { qdevice: 'available' })),
+  // One that is there already only gets another room: that is the next solution.
+  qdevice: (c) => (c.cluster.qdevice === 'available' ? null : withWay(withCluster(withQdeviceRoom(c), { qdevice: 'available' }))), // prettier-ignore
   noQdevice: (c) => withCluster(c, { qdevice: 'none' }),
   qdeviceRoomC: (c) => withWay(withRooms(c, { qdevice: 'c' })),
   qdeviceBoth: (c) => withCluster(c, { qdeviceDualUplink: true }),

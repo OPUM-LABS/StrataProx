@@ -186,8 +186,8 @@ export const clusterScript = {
     osdsEnough: '= %s: all %s planned OSDs exist, so no other disk is used',
     osdExists: '= %s: /dev/%s is an OSD',
     osdNotPicked: '  %s: /dev/%s was not chosen',
-    askFirewall:
-      'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.',
+    askFirewall: (from: string) =>
+      `Switch the firewall on now? Only computers in ${from} then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.`,
     askFirewallKeep:
       'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.',
     firewallIsOn: '= The firewall is switched on.',

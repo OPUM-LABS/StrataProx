@@ -107,6 +107,7 @@ export const output: Translation<typeof en> = {
       title: 'Wo der Plan steht',
       now: (what) => `Jetzt: ${what}`,
       open: 'noch etwas offen',
+      orderFirst: 'Bestell die Teile',
       stillOpen: 'Noch offen von vorher:',
       inStage: (stage) => `In der Stufe „${stage}“. Hake es ab, wenn es erledigt ist.`,
       answerIn: (stage) => `In der Stufe „${stage}“. Die Schritte danach folgen aus der Antwort.`,

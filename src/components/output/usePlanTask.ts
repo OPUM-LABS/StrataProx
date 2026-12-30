@@ -6,6 +6,7 @@ import { chosenPath } from '../../lib/deployGuide.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { planNext, stepTitleIn, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
+import { serverState } from '../../lib/serverState.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { stageText } from './planStages.ts';
 
@@ -45,6 +46,7 @@ export function usePlanTask({
       useProject((s) => s.config.install),
       useProject((s) => s.config.meta.mode),
     ) === null;
+  const toBuy = useProject((s) => serverState(s.config) === 'planned' && !s.config.meta.running && !Object.entries(s.checklistState).some(([k, done]) => done && k.startsWith('prep.'))); // prettier-ignore
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
   const deployed = useProject((s) => s.deployed?.complete === true);
   const routinesDone = useProject((s) => s.routinesDone);
@@ -111,6 +113,13 @@ export function usePlanTask({
             title: t.service.deploy.guide.path.label,
             text: g.answerIn(stage(at)),
             go: () => onGo(at, 'plan-install'),
+          };
+        // Nobody can prepare what nobody has bought.
+        if (toBuy && task.step.phase === 'prep')
+          return {
+            title: g.orderFirst,
+            text: t.home.next.toOrder.text,
+            go: () => onGo('order'),
           };
         if (task.step.every || task.step.own)
           return {

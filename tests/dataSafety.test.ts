@@ -395,8 +395,9 @@ describe('older versions', () => {
       ...Array.from({ length: 360 }, (_, i) => ({ revision: 5 + i, savedAt: at(60 - i / 6) })),
     ];
     const kept = keptRevisions(all, now);
-    for (const r of [2, 3, 4, 364, 363, 362, 361, 360]) expect(kept).toContain(r);
-    expect(kept).not.toContain(1);
+    // The first one too, however old: how it was right after an import.
+    for (const r of [1, 2, 3, 4, 364, 363, 362, 361, 360]) expect(kept).toContain(r);
+    expect(kept).not.toContain(5);
     expect(kept.size).toBeLessThan(16);
   });
 

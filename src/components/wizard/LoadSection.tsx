@@ -68,9 +68,9 @@ export function LoadSection() {
           />
           {compute.loadFrom === 'guests' && <GuestSum />}
         </PanelRow>
-        {compute.loadFrom !== 'guests' && !compute.plannedRamGb && !compute.plannedVcpu && (
+        {compute.loadFrom !== 'guests' && vmsOf(compute) !== null && (
           <PanelRow cols={1}>
-            <ByCount />
+            <ByCount now={vmsOf(compute)!} />
           </PanelRow>
         )}
         {compute.loadFrom !== 'guests' && (
@@ -160,8 +160,16 @@ export function LoadSection() {
 const USUAL_VM = { ramGb: 8, vcpus: 2 };
 const parseCount = integerParser(0, 5000, { emptyAs: 0 });
 
+/** How many usual VMs the two sums stand for; null = somebody has entered sums of their own. */
+const vmsOf = ({ plannedRamGb, plannedVcpu }: { plannedRamGb: number; plannedVcpu: number }) => {
+  const n = plannedRamGb / USUAL_VM.ramGb;
+  return Number.isInteger(n) && plannedVcpu === n * USUAL_VM.vcpus ? n : null;
+};
+
 /** Nobody has the sums yet, but everybody knows how many VMs there are. */
-function ByCount() {
+function ByCount({ now }: { now: number }) {
+  const updateMigration = useProject((s) => s.updateMigration);
+  const vms = useProject((s) => s.config.migration.vms);
   const c = useT().wizard.compute;
   const updateCompute = useProject((s) => s.updateCompute);
   return (
@@ -170,15 +178,16 @@ function ByCount() {
         <ValidatedInput
           id={id}
           describedBy={hint}
-          value={0}
+          value={now}
           parse={parseCount}
           format={optional}
           onCommit={(n) => {
-            if (n > 0)
-              updateCompute({
-                plannedRamGb: n * USUAL_VM.ramGb,
-                plannedVcpu: n * USUAL_VM.vcpus,
-              });
+            updateCompute({
+              plannedRamGb: n * USUAL_VM.ramGb,
+              plannedVcpu: n * USUAL_VM.vcpus,
+            });
+            // Those that move here are the same ones, as long as nobody has said otherwise.
+            if (vms === 0 || vms === now) updateMigration({ vms: n });
           }}
           className="max-w-40"
           mono

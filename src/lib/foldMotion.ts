@@ -56,7 +56,7 @@ export function fold(el: HTMLElement, open: boolean, done: () => void): void {
 }
 
 /** The part of the page that scrolls around an element. */
-function scrollerOf(el: Element): Element | Window {
+export function scrollerOf(el: Element): Element | Window {
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
     if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1)
       return p;
@@ -69,8 +69,18 @@ const sticks = (el: Element): boolean => {
   return false;
 };
 
+/** So much of what has just been opened is to be seen, unless there is less of it. */
+const SHOWN_PX = 180;
+/** A line at the lower edge opens below the window: then the page goes up by what is missing. */
+function reveal(el: Element, scroller: Element | Window): void {
+  const body = document.getElementById(el.getAttribute('aria-controls') ?? '') ?? el.closest('details, li, section') ?? el.parentElement; // prettier-ignore
+  const wants = Math.min(body?.getBoundingClientRect().bottom ?? 0, el.getBoundingClientRect().bottom + SHOWN_PX); // prettier-ignore
+  const missing = wants - window.innerHeight + 8;
+  if (missing > 0) scroller.scrollBy({ top: missing, behavior: calm() ? 'instant' : 'smooth' });
+}
+
 /** Keeps an element at its place in the window while things around it fold. */
-function hold(el: Element): void {
+function hold(el: Element, opens = false): void {
   const top = el.getBoundingClientRect().top;
   const scroller = scrollerOf(el);
   /** From the first picture on: before it, the page may take a moment to draw what opens. */
@@ -83,8 +93,9 @@ function hold(el: Element): void {
     until ||= Date.now() + 460;
     const off = el.getBoundingClientRect().top - top;
     if (Math.abs(off) > 0.5) scroller.scrollBy({ top: off, behavior: 'instant' });
-    if (Date.now() < until) requestAnimationFrame(step);
-    else own.abort();
+    if (Date.now() < until) return void requestAnimationFrame(step);
+    own.abort();
+    if (opens) reveal(el, scroller);
   };
   requestAnimationFrame(step);
 }
@@ -116,19 +127,21 @@ export function startFoldMotion(): void {
   document.addEventListener(
     'click',
     (e) => {
-      if (!e.isTrusted || e.defaultPrevented || calm() || !(e.target instanceof Element)) return;
+      if (!e.isTrusted || e.defaultPrevented || !(e.target instanceof Element)) return;
       const summary = e.target.closest<HTMLElement>('summary');
       const details = summary?.parentElement;
       // A link or button in the line has a job of its own.
       const other = e.target.closest('a, button, input, select, textarea, label');
       if (summary && details instanceof HTMLDetailsElement && !(other && summary.contains(other))) {
+        if (!sticks(summary)) hold(summary, !details.open);
+        // With less motion asked for the browser opens it at once; the line stays all the same.
+        if (calm()) return;
         e.preventDefault();
-        if (!sticks(summary)) hold(summary);
         foldDetails(details, summary);
         return;
       }
       const button = e.target.closest('[aria-expanded]:not([aria-haspopup])');
-      if (button && !sticks(button)) hold(button);
+      if (button && !sticks(button)) hold(button, button.getAttribute('aria-expanded') === 'false');
     },
     true,
   );

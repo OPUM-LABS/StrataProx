@@ -125,7 +125,12 @@ export interface DeploymentPlan {
 
 export const PREPARE_GROUPS = ['hardware', 'network', 'install'] as const;
 export type PrepareGroup = (typeof PREPARE_GROUPS)[number];
-const PREPARE_NETWORK = new Set(['prep.switches', 'prep.mesh-cabling', 'prep.dns-ntp']);
+const PREPARE_NETWORK = new Set([
+  'prep.switches',
+  'prep.mesh-cabling',
+  'prep.dns-ntp',
+  'prep.gateway',
+]);
 
 /** Which part of the preparation a step belongs to. */
 export const prepareGroup = (s: PlanStep): PrepareGroup =>

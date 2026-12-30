@@ -16,7 +16,7 @@ export type OpenItem =
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
   | { kind: 'confirm'; step: WizardStep; id: ConfirmId; field: string };
-export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports';
+export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports' | 'rack';
 export type MissingId =
   | 'inventory'
   | 'hardware'
@@ -50,6 +50,15 @@ export const subscriptionOpen = (config: ProjectConfig): boolean =>
   !isHomelab(config) &&
   config.backup.repository === 'no-subscription' &&
   !config.meta.confirmed?.includes('subscription');
+
+/** Whether there is a rack decides about rails, power cables and strips: nobody has said it. */
+export const rackOpen = (config: ProjectConfig): boolean =>
+  config.racks === undefined &&
+  // Whoever has the servers already orders no rails for them.
+  config.meta.mode === 'new' &&
+  !config.meta.running &&
+  !isHomelab(config) &&
+  !config.meta.confirmed?.includes('rack');
 
 /** All that is open in the design, the most important first (pure; tested). */
 export function openItems(
@@ -144,6 +153,9 @@ export function openItems(
     )
       out.push({ kind: 'confirm', step: 'network', id: 'ports', field: 'network.nicGroups' });
   }
+  // Last: it only decides what is ordered.
+  if (rackOpen(config))
+    out.push({ kind: 'confirm', step: 'rooms', id: 'rack', field: 'racks.use' });
   return out.sort((a, b) => rank(a) - rank(b));
 }
 

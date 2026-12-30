@@ -3,6 +3,7 @@ import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { SIGNED_OUT } from '../lib/service.ts';
 import { parseHash } from '../lib/routes.ts';
 import { createDesignHistory } from './designHistory.ts';
+import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
 
 const KEPT = `${STORAGE_PREFIX}:undo`;
@@ -26,7 +27,15 @@ export const designHistory = createDesignHistory(
       }
     },
   },
+  () => projectLibrary().getIndex().activeId,
 );
+let open = projectLibrary().getIndex().activeId;
+projectLibrary().subscribe(() => {
+  const { activeId } = projectLibrary().getIndex();
+  if (activeId === open) return;
+  open = activeId;
+  designHistory.clear();
+});
 // Not on every edit: a phone hides the page before it throws it away, too.
 window.addEventListener('pagehide', designHistory.keep);
 

@@ -653,6 +653,9 @@ export function keptRevisions(
   const stay = new Set(newest.slice(0, KEPT_NEWEST).map((r) => r.revision));
   for (const r of newest.filter((x) => x.marked).slice(0, KEPT_MARKED)) stay.add(r.revision);
   for (const r of newest.filter((x) => x.label).slice(0, KEPT_NAMED)) stay.add(r.revision);
+  // How it was at the very beginning, such as right after an import.
+  const first = newest.at(-1);
+  if (first) stay.add(first.revision);
   for (const step of KEPT_STEPS) {
     const seen = new Set<number>();
     for (const r of newest) {

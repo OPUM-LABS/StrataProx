@@ -237,3 +237,17 @@ export function routingFact(config: ProjectConfig, plan: NetworkPlan, locale: Lo
   );
   return main + (list.length > 0 ? t.fact.but(list.join(', ')) : '');
 }
+
+/** The gateway of the servers is a VM on this cluster: before it is set up, nobody answers there. */
+export function gatewayIsVm(config: ProjectConfig, plan: NetworkPlan): boolean {
+  const router = routerOf(config);
+  if (!router || isRouterDevice(router)) return false;
+  return routedNetworks(config, plan).find((n) => n.key === 'management')?.by === 'router';
+}
+
+/** The networks of the VMs a firewall connects with that of the servers: its rules keep them apart. */
+export function keptApart(config: ProjectConfig, plan: NetworkPlan): RoutedNetwork[] {
+  if (config.network.router?.kind !== 'firewall') return [];
+  const all = routedNetworks(config, plan).filter((n) => n.by === 'router');
+  return all.some((n) => n.key === 'management') ? all.filter((n) => !['management', 'oob'].includes(n.key)) : []; // prettier-ignore
+}

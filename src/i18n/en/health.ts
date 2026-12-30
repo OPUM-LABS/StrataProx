@@ -185,7 +185,7 @@ export const health = {
       step: 'Nothing wrong in what is entered here so far.',
     },
     toSay: (n: number) =>
-      n === 1 ? 'One question is still open: it stands at the top of the page.' : `${n} questions are still open: they stand at the top of the page.`, // prettier-ignore
+      n === 1 ? 'One question is still open: it stands in the box at the top of the page.' : `${n} questions are still open: they stand in the box at the top of the page.`, // prettier-ignore
     ports: 'Ports per server',
     portsHint:
       'Number and width = speed in Gbit/s. The colours are those of the live topology: what a port carries.',

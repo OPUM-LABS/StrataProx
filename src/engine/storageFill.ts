@@ -100,7 +100,8 @@ export function fillLines(
   // Pools and folders Proxmox VE knows nothing of: it does not say how full they are.
   const beside = Object.values(currentReads(servers)).flatMap((f) =>
     (f.diskUse ?? []).flatMap((u): CheckLine[] => {
-      if (u.kind === 'system' || u.storages.length > 0 || !u.sizeBytes) return [];
+      const told = (f.live.storageStatus ?? []).some((s) => u.storages.includes(s.id));
+      if (u.kind === 'system' || told || !u.sizeBytes) return [];
       const share = (u.usedBytes ?? 0) / u.sizeBytes;
       if (share < (u.kind === 'zfs' ? POOL_FULL : STORE_FULL)) return [];
       return [

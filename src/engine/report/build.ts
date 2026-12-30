@@ -1,9 +1,11 @@
+import { keptApart, networkLabel } from '../router.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { sizeGb, stillToCome } from '../moves.ts';
 import { socketTable } from '../socketTable.ts';
 import { addressFacts } from '../summaryFacts.ts';
 import { upsForServers } from '../../model/ups.ts';
 import { powerPlan } from '../power.ts';
-import { cableCells, cableHeading, cableTables } from '../cableTable.ts';
+import { cableCells, cableHeading, cableTables, portCell } from '../cableTable.ts';
 import { isWithoutCable } from '../../model/noCable.ts';
 import { backupsAway } from '../../model/backupTargets.ts';
 import { OWN_REALM, peopleOf, sourcesOf } from '../../model/people.ts';
@@ -496,10 +498,17 @@ function summary(c: Context): Block[] {
             : storage.primary === 'shared-block'
               ? t.storage.san
               : t.storage.nas,
+    ...apartNets(c),
     ...elsewhere(c),
     ...(d.hasBackup ? [t.backup, restoreText(c)] : [c.imported ? r.noBackup : t.noBackup]),
   );
   return [list(lines)];
+}
+
+/** The networks of the VMs that a firewall keeps from each other, by name. */
+function apartNets({ config, plan, locale }: Context): string[] {
+  const nets = keptApart(config, plan).map((n) => networkLabel(n, locale));
+  return nets.length > 1 ? [MESSAGES[locale].engine.report.summary.apart(nets.join(', '))] : [];
 }
 
 const worst = (verdicts: Verdict[]): Verdict =>
@@ -508,6 +517,12 @@ const verdictOf = (config: ProjectConfig, plan: NetworkPlan, s: FailureScenario)
   simulateFailure(config, plan, s).verdict;
 const serverVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
   verdictOf(config, plan, { kind: 'server', node: worstServer(config) });
+
+/** Why the others cannot take over, in the words of the failure simulation. */
+const serverReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
+  simulateFailure(config, plan, { kind: 'server', node: worstServer(config) }, locale)
+    .effects.flatMap((e) => (e.severity === 'critical' ? [e.text] : []))
+    .join(' ');
 
 /** What the worst failure of a switch does. */
 const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
@@ -533,6 +548,8 @@ function pageBrings(c: Context): Block[] {
   const rows = failureRows(c);
   // Two columns have no room for it, but whoever decides has to know it.
   const { replicaLoss } = MESSAGES[c.locale].engine.report.failures;
+  const alone = switchCount(c.config) > 1 ? aloneItems(c) : [];
+  const accepted = c.evaluation.findings.filter((f) => f.status === 'accepted').map((f) => f.title);
   return [
     text(brings),
     table(
@@ -540,6 +557,8 @@ function pageBrings(c: Context): Block[] {
       rows.map(([what, effect]) => [[{ text: what, bold: true }], effect]),
     ),
     ...(rows.some(([, , happens]) => happens.includes(replicaLoss)) ? [text(replicaLoss)] : []),
+    ...(alone.length > 0 ? [text(MESSAGES[c.locale].engine.report.failures.switchOwn(alone.join(', ')))] : []), // prettier-ignore
+    ...(accepted.length > 0 ? [text(MESSAGES[c.locale].engine.report.page.accepted(accepted.join(', ')))] : []), // prettier-ignore
   ];
 }
 
@@ -629,6 +648,11 @@ function pageNext({ config, plan, locale, running, evaluation }: Context): Block
   ];
 }
 
+/** What somebody has plugged in that is on one switch only. */
+const aloneItems = ({ config, locale }: Context): string[] => [
+  ...new Set(itemsAlone(config, locale).flatMap((o) => (o.name && ownAlone(config, o.item) ? o.name : []))), // prettier-ignore
+];
+
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
   const { config, plan, locale, running, imported, open } = c;
@@ -651,7 +675,8 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const server = serverVerdict(config, plan);
   if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
   else if (storage.primary === 'local') add(t.server, 'stop', t.serverLocal);
-  else if (server === 'outage') add(t.server, 'stop', t.serverStop);
+  else if (server === 'outage')
+    add(t.server, 'stop', t.serverStop, serverReasons(config, plan, locale));
   else if (ha)
     // Those started by hand stay off until someone does it.
     add(
@@ -694,7 +719,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       simulateFailure(config, plan, { kind: 'switch', index }, locale),
     );
     const management = plan.assignments.find((a) => a.role === 'management')?.link;
-    const names = [...new Set(itemsAlone(config, locale).flatMap((o) => (o.name && ownAlone(config, o.item) ? o.name : [])))]; // prettier-ignore
+    const names = aloneItems(c);
     add(
       what,
       'none',
@@ -704,6 +729,11 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       names.length > 0 && t.switchOwn(names.join(', ')),
     );
   }
+
+  // The virtual machines run on, but for whoever works with them everything stands still.
+  const router = routerOf(config);
+  if (router && isRouterDevice(router))
+    add(t.wayOut[router.kind], isRouterPair(router) ? 'none' : 'stop', isRouterPair(router) ? t.wayOutPair : t.wayOutText); // prettier-ignore
 
   if (isMetro(storage))
     add(
@@ -1321,10 +1351,15 @@ function handover(c: Context): Block[] {
 }
 
 /** What the page lists under a finding stands in its sentence. */
-const detailOf = (f: Finding): string =>
-  f.detail.endsWith(':') && f.items.length > 0
-    ? `${f.detail} ${f.items.map((i) => i.name).join(', ')}.`
-    : f.detail;
+/** So many are named one by one. */
+const NAMED = 12;
+/** What it is about, by name: a document has nothing to click. */
+const detailOf = (f: Finding): string => {
+  if (f.items.length === 0) return f.detail;
+  const names = f.items.slice(0, NAMED).map((i) => (i.note && !f.detail.endsWith(':') ? `${i.name}: ${i.note}` : i.name)); // prettier-ignore
+  const more = f.items.length > NAMED ? ` … (${f.items.length})` : '';
+  return f.detail.endsWith(':') ? `${f.detail} ${names.join(', ')}${more}.` : `${names.join('; ')}${more}. ${f.detail}`; // prettier-ignore
+};
 
 function risks({ evaluation, locale, level }: Context): Block[] {
   const t = MESSAGES[locale].engine;
@@ -1637,8 +1672,8 @@ function switchPorts(context: Context): Block[] {
       heading(2, num(cableHeading(x, t.ports))),
       // The description only repeats what is connected.
       table(
-        t.ports.columns.slice(1, 9),
-        x.rows.map((r) => cableCells(r, t.ports.native).slice(1, 9).map(num)),
+        t.ports.columns.slice(x.rows.some((r) => portCell(r)) ? 0 : 1, 9),
+        x.rows.map((r) => cableCells(r, t.ports.native).slice(x.rows.some(portCell) ? 0 : 1, 9).map(num)), // prettier-ignore
         true,
       ),
     ];

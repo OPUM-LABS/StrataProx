@@ -84,7 +84,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-63 of 71 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+64 of 72 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
@@ -313,6 +313,12 @@ _Before any server is installed._
   (3)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
   (4)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
   (5)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
+  #   nic2: the 1st 2.5 GbE port (of 2)
+  #   nic3: the 2nd 2.5 GbE port (of 2)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -2760,7 +2766,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -3337,7 +3343,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-66 of 74 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+67 of 75 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -3441,6 +3447,14 @@ _Before any server is installed._
   (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
   (5)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
   (6)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2, pve3:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
+  #   nic2: the 1st 25 GbE port (of 4)
+  #   nic3: the 2nd 25 GbE port (of 4)
+  #   nic4: the 3rd 25 GbE port (of 4)
+  #   nic5: the 4th 25 GbE port (of 4)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -6903,7 +6917,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -7496,7 +7510,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-69 of 77 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+70 of 78 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -7567,7 +7581,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
 
   \`\`\`text
   # Switch A: 9 ports (9× 1 GbE)
@@ -7602,6 +7616,12 @@ _Before any server is installed._
   (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
   (5)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
   (6)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2, pve3:
+  #   nic0: the 1st 1 GbE port (of 4)
+  #   nic1: the 2nd 1 GbE port (of 4)
+  #   nic2: the 3rd 1 GbE port (of 4)
+  #   nic3: the 4th 1 GbE port (of 4)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -11162,7 +11182,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -11786,7 +11806,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-62 of 69 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
+63 of 70 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -11901,6 +11921,14 @@ _Before any server is installed._
   (5)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
   (6)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
   (7)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2, pve3:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
+  #   nic2: the 1st 10 GbE port (of 4)
+  #   nic3: the 2nd 10 GbE port (of 4)
+  #   nic4: the 3rd 10 GbE port (of 4)
+  #   nic5: the 4th 10 GbE port (of 4)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -15130,7 +15158,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -15663,7 +15691,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-60 of 67 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+61 of 68 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -15764,6 +15792,14 @@ _Before any server is installed._
   (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
   (5)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
   (6)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2, pve3:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
+  #   nic2: the 1st 10 GbE port (of 4)
+  #   nic3: the 2nd 10 GbE port (of 4)
+  #   nic4: the 3rd 10 GbE port (of 4)
+  #   nic5: the 4th 10 GbE port (of 4)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -18944,7 +18980,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -19516,7 +19552,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-77 of 84 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+78 of 85 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -19726,7 +19762,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
@@ -19784,6 +19820,14 @@ _Before any server is installed._
   (9)          Proxmox Backup Server  BMC           –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
   (10)         Switch A               Management    –     –    1 GbE  no number  –       1500  Switch A Management
   (11)         Switch B               Management    –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2, pve3, pve4:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
+  #   nic2: the 1st 25 GbE port (of 4)
+  #   nic3: the 2nd 25 GbE port (of 4)
+  #   nic4: the 3rd 25 GbE port (of 4)
+  #   nic5: the 4th 25 GbE port (of 4)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -23764,7 +23808,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -24393,7 +24437,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-66 of 77 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
+67 of 78 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -24671,6 +24715,14 @@ _Before any server is installed._
   (8)          Veeam server           BMC           –     –    1 GbE  no number  –       1500  Veeam server BMC
   (9)          Switch A               Management    –     –    1 GbE  no number  –       1500  Switch A Management
   (10)         Switch B               Management    –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1, pve2, pve3, pve4:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
+  #   nic2: the 1st 10 GbE port (of 4)
+  #   nic3: the 2nd 10 GbE port (of 4)
+  #   nic4: the 3rd 10 GbE port (of 4)
+  #   nic5: the 4th 10 GbE port (of 4)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -28654,7 +28706,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true
@@ -29262,7 +29314,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
 
   \`\`\`text
   # Switch A: 3 ports (3× 1 GbE)
@@ -29282,6 +29334,10 @@ _Before any server is installed._
   (1)          pve1       BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
   (2)          Switch A   Management  –     –    1 GbE  no number  –       1500  Switch A Management
   (3)          Switch B   Management  –     –    1 GbE  no number  –       1500  Switch B Management
+
+  # pve1:
+  #   nic0: the 1st 1 GbE port (of 2)
+  #   nic1: the 2nd 1 GbE port (of 2)
   \`\`\`
 
   \`switch-ports.csv\`
@@ -30721,7 +30777,7 @@ elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
 elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then
   msg 'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.'
-elif ! confirm 'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.'; then
+elif ! confirm 'Switch the firewall on now? Only computers in 10.10.10.0/24 then reach the web interface and SSH. If yours is not in there you are locked out, and it goes off again by itself.'; then
   msg 'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.'
 else
   systemctl stop strataprox-firewall.timer 2>/dev/null || true

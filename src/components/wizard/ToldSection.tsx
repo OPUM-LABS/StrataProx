@@ -47,7 +47,8 @@ const TOLD: readonly Told[] = ['both', 'failures', 'updates'];
 export function ToldSection() {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeAdmin);
-  const [open, setOpen] = useState<string | null>(null);
+  /** undefined = nobody has opened or closed one yet: then the one that lacks its address is open. */
+  const [chosen, setOpen] = useState<string | null | undefined>(undefined);
   const t = useT();
   const a = t.admin.told;
   const running = config.meta.running === true;
@@ -56,6 +57,7 @@ export function ToldSection() {
   const targets = targetsOf(config).toSorted(
     (x, y) => kinds.indexOf(x.kind) - kinds.indexOf(y.kind),
   );
+  const open = chosen === undefined ? (targets.find((x) => x.kind === 'smtp' && x.to.length === 0)?.name ?? null) : chosen; // prettier-ignore
   const edit = (f: (n: typeof config.notifications) => typeof config.notifications) =>
     change((c) => ({ ...c, notifications: f(c.notifications) }));
   // The place to fill in, for the one that lacks it.
@@ -82,13 +84,18 @@ export function ToldSection() {
                 editor={
                   <TargetEditor
                     target={x}
-                    onChange={(patch) => edit((n) => withTarget(n, x.name, patch))}
+                    asked={x.name === mailAt}
+                    onChange={(patch) => {
+                      // It stays open once it has what it lacked.
+                      setOpen(x.name);
+                      edit((n) => withTarget(n, x.name, patch));
+                    }}
                   />
                 }
               >
                 <span className="min-w-20 font-medium">{a.kinds[x.kind]}</span>
                 <span className="min-w-52 flex-1 font-mono text-[13px] break-all">
-                  {x.name === mailAt ? (
+                  {x.name === mailAt && open !== x.name ? (
                     <span data-field="notifications.mailto">
                       <Address target={x} />
                     </span>
@@ -148,9 +155,12 @@ function Address({ target: x }: { target: Target }) {
 
 function TargetEditor({
   target: x,
+  asked,
   onChange,
 }: {
   target: Target;
+  /** A link to who gets the messages leads here. */
+  asked: boolean;
   onChange: (patch: Partial<Pick<Target, 'to' | 'told'>>) => void;
 }) {
   const url = useProject((s) => s.config.notifications.gotifyUrl);
@@ -163,7 +173,11 @@ function TargetEditor({
   return (
     <PanelRow cols={1}>
       {x.kind === 'smtp' && (
-        <Field label={b.alertMailto} hint={a.toHint}>
+        <Field
+          label={b.alertMailto}
+          hint={a.toHint}
+          {...(asked && { field: 'notifications.mailto' })}
+        >
           {(id, hint) => (
             <ValidatedInput
               id={id}

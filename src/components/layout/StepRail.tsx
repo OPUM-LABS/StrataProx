@@ -29,6 +29,7 @@ interface StepRailProps {
 /** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
 export function StepRail({ current, page, connections = false, onSelect }: StepRailProps) {
   const open = useOpenItems();
+  const { findings } = useEvaluation();
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current ?? page);
   const t = useT();
   const { rail } = useOutcomes();
@@ -56,27 +57,35 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
       ? `${rail[id]} · ${t.wizard.inventory.railRead(read, nodeCount)}`
       : rail[id];
   return (
-    <nav aria-label={t.app.wizardSteps} className="print:hidden">
+    <nav
+      aria-label={t.app.wizardSteps}
+      className="lg:flex lg:max-h-[calc(100vh-var(--header-h,4rem)-1.5rem)] lg:flex-col print:hidden"
+    >
       {(current || page === 'health') && <DesignUndo current={current ?? 'health'} />}
       <ol
         ref={listRef}
         // On a phone all of them are in sight: what is beside the screen, nobody looks for.
-        className={`flex gap-1 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col ${goesOn}`}
+        className={`flex gap-1 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible lg:min-h-0 lg:flex-col ${goesOn}`}
       >
         {STEP_META.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;
           const items = open.filter((x) => x.step === step.id);
-          const unsure = items.length === 0 && assumed.has(step.id);
+          // What the servers report counts too: a tick beside a broken disk would be wrong.
+          const reported = findings.filter((f) => f.live && f.step === step.id && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
+          const n = items.length + reported.length;
+          const unsure = n === 0 && assumed.has(step.id);
           const badge =
-            items.length === 0
+            n === 0
               ? null
               : {
-                  n: items.length,
-                  cls: items.some((x) => x.kind === 'finding' && x.severity === 'critical')
-                    ? 'bg-red-600 text-white'
-                    : 'bg-amber-500 text-slate-950',
-                  label: t.app.openCount(items.length),
+                  n,
+                  cls:
+                    items.some((x) => x.kind === 'finding' && x.severity === 'critical') ||
+                    reported.some((f) => f.severity === 'critical')
+                      ? 'bg-red-600 text-white'
+                      : 'bg-amber-500 text-slate-950',
+                  label: t.app.openCount(n),
                 };
           return (
             <li key={step.id} className="shrink-0">
@@ -121,7 +130,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
 
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
-                    <Icon className="h-3.5 w-3.5 opacity-70 max-sm:hidden" aria-hidden />
+                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-70 max-sm:hidden" aria-hidden />
                     {t.common.steps[step.id].title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">

@@ -1,8 +1,9 @@
+import { networkLabel, routedNetworks } from '../router.ts';
 import { mtuDiffers } from '../perServer.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { switchWord } from '../switchNames.ts';
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
-import { isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { switchRoom, isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
@@ -967,9 +968,14 @@ export const networkRules: Rule[] = [
           gap === 'fibres'
             ? r.fewFibres(links.fibres, between.fibres)
             : gap === 'copper'
-              ? r.copper(links.copper + links.fixed)
+              ? r.copper(
+                  links.copper + links.fixed,
+                  switchCount(config) > 1 && switchRoom(config, 0) !== switchRoom(config, 1),
+                )
               : r.none(links.fibres, links.copper + links.fixed),
         inputs: { gap, fibres: links.fibres, copper: links.copper + links.fixed },
+        // Where the kind of a cable is chosen, not where the rooms are.
+        ...(gap === 'copper' ? { field: 'network.nicGroups' } : {}),
       };
     },
   },
@@ -1022,6 +1028,27 @@ export const networkRules: Rule[] = [
         title: r.title[router.kind],
         detail: r.detail[router.kind],
         inputs: { kind: router.kind, ha },
+      };
+    },
+  },
+  {
+    // The box of an internet line often knows one network only, and lets everything pass.
+    id: 'network.router-many',
+    category: 'network',
+    step: 'network',
+    field: 'network.router',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t, locale }) => {
+      const router = routerOf(config);
+      if (router?.kind !== 'router') return undefined;
+      const nets = routedNetworks(config, planNetwork(config)).filter((n) => n.by === 'router' && n.key !== 'oob'); // prettier-ignore
+      if (nets.length < 2) return null;
+      const r = t.network['network.router-many'];
+      return {
+        severity: config.meta.running ? 'info' : 'warning',
+        title: r.title(nets.length),
+        detail: r.detail(nets.map((n) => networkLabel(n, locale)).join(', ')),
+        inputs: { nets: nets.map((n) => n.key).join() },
       };
     },
   },

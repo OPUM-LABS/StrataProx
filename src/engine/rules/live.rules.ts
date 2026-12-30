@@ -527,7 +527,8 @@ export const liveRules: Rule[] = [
       const r = t.live['live.ssd-wear'];
       const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n * 10) / 10));
       const items = hit.map(({ host, disk, wear, state, years }) => {
-        const now = wear && writesPerDay(wear).now;
+        // Without what was written in all, the years come from the whole life, not from today's load.
+        const now = wear?.written ? writesPerDay(wear).now : null;
         // An SSD with errors or a problem of its own does not suffer from the writes.
         const writers =
           !disk.rotational && ['worn', 'soon', 'watch'].includes(state)

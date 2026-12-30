@@ -110,6 +110,7 @@ export const output = {
     guide: {
       title: 'Where the plan stands',
       now: (what: string) => `Now: ${what}`,
+      orderFirst: 'Order the parts',
       open: 'something left',
       stillOpen: 'Still open from before:',
       inStage: (stage: string) => `In the stage “${stage}”. Tick it once it is done.`,

@@ -170,6 +170,7 @@ export const DOCS = {
   sshCluster: `${PVE}chapter-pvecm.html#_role_of_ssh_in_proxmox_ve_clusters`,
   certificates: `${PVE}chapter-sysadmin.html#sysadmin_certificate_management`,
   firewallIpSets: `${PVE}chapter-pve-firewall.html#pve_firewall_ip_sets`,
+  windows: 'https://www.microsoft.com/licensing/guidance/Windows-Server-2025',
   kms: 'https://learn.microsoft.com/en-us/windows-server/get-started/kms-create-host#complete-the-configuration',
   haRules: `${PVE}chapter-ha-manager.html#ha_manager_rules`,
   migrate: 'https://pve.proxmox.com/wiki/Migrate_to_Proxmox_VE#Migration',

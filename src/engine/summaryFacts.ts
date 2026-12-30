@@ -55,10 +55,11 @@ export function addressFacts(config: ProjectConfig, locale: Locale = 'en'): Fact
     facts: [
       [sheet.gateway, gateway],
       [sheet.dns, dnsServer],
-      // Of a cluster that runs, nobody knows what it asks.
+      // Of a cluster that runs, nobody knows what it asks, unless StrataProx has set it up.
       [
         labels.timeServers,
-        time.join(', ') || (config.meta.running ? values.timeOpen : values.timeDebian),
+        time.join(', ') ||
+          (config.meta.running && !config.meta.built ? values.timeOpen : values.timeDebian),
       ],
     ],
   };
@@ -249,7 +250,8 @@ export function summaryFacts(
                 : v.no,
         ],
         [L.features, features.join(', ') || v.none],
-        [L.security, security.join(', ') || v.none],
+        // What is not switched on has a chapter of its own; “none” would only sound careless.
+        ...(security.length > 0 ? [[L.security, security.join(', ')] as [string, string]] : []),
         ...(powerPlan(config) === null
           ? []
           : ([[L.ups, v.ups(powerPlan(config)!.count, leastRuntime(config))]] as [

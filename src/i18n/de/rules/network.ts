@@ -163,6 +163,12 @@ export const network: Translation<typeof en> = {
     detail: (port) =>
       `${port} geht direkt zum Internet-Router, nicht zu einem Switch: Darüber finden sich die Server nicht, und ihr Netz ist zur Internetleitung hin offen. Leg es auf einen anderen Port, oder steck diesen in einen Switch.`,
   },
+  'network.router-many': {
+    label: 'Der Internet-Router kann die Netze auseinanderhalten',
+    title: (n) => `Der Internet-Router muss ${n} Netze verbinden`,
+    detail: (nets) =>
+      `${nets}: Schau zuerst, ob deiner VLANs kennt, und Regeln zwischen ihnen. Das Gerät eines Internetanschlusses kennt oft nur ein Netz. Eine Firewall kann beides; wähl sie unter „Geroutet von“.`,
+  },
   'network.plain-together': {
     label: 'Netze ohne VLAN-Nummer treffen sich nicht auf einem Switch',
     title: (nets) => `Auf dem Switch ein einziges Netz: ${nets}`,
@@ -228,8 +234,8 @@ export const network: Translation<typeof en> = {
       `Der Plan braucht dazwischen ${[fibres ? `${fibres} Fasern` : '', other ? `${other} Kupfer- oder fertige Kabel` : ''].filter(Boolean).join(' und ')}. Zwischen zwei Gebäuden dauert das Verlegen Wochen: Kläre es, bevor du etwas bestellst.`,
     fewFibres: (need, have) =>
       `Der Plan braucht ${need} einzelne Fasern, und ${have} sind frei. Stelle beide Switches dorthin, wo die meisten Server stehen, nimm die schnelleren Ports, oder lass mehr Fasern verlegen.`,
-    copper: (n) =>
-      `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} nicht über die Fasern des Gebäudes: RJ45, DAC und AOC. Zwischen Gebäuden bringt Kupfer ausserdem Blitze und unterschiedliche Erdungen in die Server. Wähle für diese Kabel Glasfaser, oder stelle in jeden Raum einen Switch.`,
+    copper: (n, bothRooms) =>
+      `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} nicht über die Fasern des Gebäudes: RJ45, DAC und AOC. Zwischen Gebäuden bringt Kupfer ausserdem Blitze und unterschiedliche Erdungen in die Server. ${bothRooms ? 'In jedem Raum steht schon ein Switch, und jeder Server hat ein Kabel zu beiden: Wähle Glasfaser für die, die hinübergehen. Mit zwei Switches in jedem Raum bräuchte es sie nicht, aber StrataProx plant insgesamt zwei, frag dafür deinen Netzwerklieferanten' : 'Wähle für diese Kabel Glasfaser, oder stelle in jeden Raum einen Switch'}.`,
   },
   'network.switches-apart': {
     label: 'Alle Switches erreichen einander',
@@ -289,7 +295,7 @@ export const network: Translation<typeof en> = {
       router: 'Der Router hat kein Kabel zur Fernwartung',
     },
     detail: (name) =>
-      `Dieses Netz soll darüber mit den anderen verbunden sein, aber kein Kabel geht zu Switch ${name}. Steck dort einen Port davon ein (freien Port anklicken, „Ein weiteres Kabel eines Geräts“), oder sag unter „Wer routet zwischen den Netzen?“, dass es nichts tut: Dann erreicht man die Konsolen nur vor Ort.`,
+      `Dieses Netz soll darüber mit den anderen verbunden sein, aber kein Kabel geht zu Switch ${name}. Steck dort einen Port davon ein (freien Port anklicken, „Ein weiteres Kabel eines Geräts“), oder sag unter „Geroutet von“ (Netze → Management), dass es nichts tut: Dann erreicht man die Konsolen nur vor Ort.`,
   },
   'network.plug-fits': {
     label: 'Jedes Kabel passt in seinen Port',

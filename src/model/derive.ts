@@ -338,8 +338,12 @@ export function derive(config: ProjectConfig): Derived {
 
 export function describeNics(config: ProjectConfig, locale: Locale = 'en'): string {
   const m = MESSAGES[locale];
-  return config.network.nicGroups
-    .map((g) => m.engine.network.nicGroup(g.count, m.common.num(NIC_SPEED_LABEL[g.speed])))
+  // Ports of one speed are one number, however many cards they are on.
+  const counts = new Map<NicSpeed, number>();
+  for (const g of config.network.nicGroups)
+    counts.set(g.speed, (counts.get(g.speed) ?? 0) + g.count);
+  return [...counts]
+    .map(([speed, count]) => m.engine.network.nicGroup(count, m.common.num(NIC_SPEED_LABEL[speed])))
     .join(' + ');
 }
 

@@ -169,7 +169,7 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
       cluster: true,
     },
     route: { view: 'trouble' },
-    words: 'emergency help down offline broken broke work working problem crash crashes crashed hangs slow stops unreachable reach respond troubleshoot error failure outage server guest vm network storage notfall hilfe ausgefallen kaputt geht defekt problem absturz hängt langsam erreichbar störung fehler', // prettier-ignore
+    words: 'emergency help down offline broken broke work working mail email problem crash crashes crashed hangs slow stops unreachable reach respond troubleshoot error failure outage server guest vm network storage notfall hilfe ausgefallen kaputt geht defekt problem absturz hängt langsam erreichbar störung fehler', // prettier-ignore
   },
   {
     ...{ id: 'trouble-now', title: (t) => t.trouble.live.title, place: (t) => t.trouble.title },

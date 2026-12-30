@@ -58,7 +58,10 @@ export function LookPanel() {
             ? t.empty
             : said in kinds
               ? kinds[said as keyof typeof kinds]
-              : T.service.failures[said as ServiceFailure['code']];
+              : // The connection was removed since: nobody did anything wrong.
+                said === 'notFound'
+                ? t.notConnected
+                : T.service.failures[said as ServiceFailure['code']];
   const time = result && new Date(result.at).toLocaleTimeString(dates, { timeStyle: 'medium' });
   return (
     <div className="flex flex-col gap-3">

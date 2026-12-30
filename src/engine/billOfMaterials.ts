@@ -368,9 +368,9 @@ export function billOfMaterials(
     const fast = [...kinds.keys()].some((k) => !/RJ45/.test(k));
     const oobMost = Math.max(...alike.map((s) => s.oob));
     /** Cables of the devices beside the servers, by the switch they go to. */
-    const devices = (at: (index: number) => boolean) =>
+    const devices = (at: (index: number) => boolean, router = false) =>
       cableRuns(config, plan).reduce((n, run) => {
-        if (run.use !== 'device' || !run.device) return n;
+        if (run.use !== 'device' || !run.device || (run.device === 'router') !== router) return n;
         const homes =
           run.device === 'router'
             ? routerCables(config).map((c) => c.switch)
@@ -385,9 +385,12 @@ export function billOfMaterials(
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
       [
         t.switchPorts(listed(kinds), swCount),
+        // One that cannot route would be the wrong one, whatever ports it has.
+        ...(config.network.router?.kind === 'switch' ? [t.switchRoutes] : []),
         // Where the ports are entered, each cable is looked at by itself.
         ...(copper && fast && !alike.every((s) => config.switchFaces?.faces[switchId(s.index)]) ? [t.switchCopper(copper)] : []), // prettier-ignore
         ...(others ? [t.switchOthers(others, swCount)] : []),
+        ...(devices((i) => i < 2, true) ? [t.switchRouter(devices((i) => i < 2, true), swCount)] : []), // prettier-ignore
         ...(oobMost ? [t.oobPorts(oobMost)] : []),
         t.switchUplinks,
         ...alike.flatMap((s) => entered(s.index, swCount > 1)),
@@ -405,6 +408,7 @@ export function billOfMaterials(
           switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)),
           ...(mine.size > 0 ? [t.switchPorts(listed(mine), 1)] : []),
           ...(devices((i) => i === sw.index) ? [t.switchOthers(devices((i) => i === sw.index), 1)] : []), // prettier-ignore
+          ...(devices((i) => i === sw.index, true) ? [t.switchRouter(devices((i) => i === sw.index, true), 1)] : []), // prettier-ignore
           ...(sw.oob ? [t.oobPorts(sw.oob)] : []),
           t.switchUplinks,
           ...entered(sw.index, false),
