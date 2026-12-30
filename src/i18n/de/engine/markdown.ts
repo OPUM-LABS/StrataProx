@@ -76,6 +76,7 @@ export const markdown: Translation<typeof en> = {
   untagged: 'untagged',
   shares: (role) => `teilt ${role}`,
   ports: 'Physische Ports (pro Server)',
+  shared: 'Gateway, DNS und Zeitserver',
   portsHead: ['Port', 'Geschwindigkeit', 'Teil von', 'MTU'],
   mesh: (mode) => `Mesh-Verkabelung — ${mode}`,
   meshHead: ['Kabel', 'Von', 'Nach'],

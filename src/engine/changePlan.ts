@@ -1,4 +1,6 @@
+import { upsForServers } from '../model/ups.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
+import { cableChange, type CableAt } from './cableChange.ts';
 import { cablesOfHost, cableTables, cableTablesText } from './cableTable.ts';
 import { pbsStorageId, plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { hostName } from '../model/naming.ts';
@@ -44,7 +46,7 @@ import {
 import { configForNode } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
-import { CEPH_MIN_SIZE, osdLayout, cephRelease } from './cephCapacity.ts';
+import { CEPH_MIN_SIZE, osdLayout, cephRelease, formatTb } from './cephCapacity.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
 import { namespaceCommands, pbsSpace } from '../model/pbsNamespace.ts';
@@ -120,6 +122,8 @@ export type ChangeItem =
   | { kind: 'qdevice'; setup: boolean }
   /** Servers that move to the other site, or a cluster split onto two sites (v1.12 item 6). */
   | { kind: 'sites'; split: boolean; moves: { host: string; index: number; to: 0 | 1 }[] }
+  /** Cables that come, go or get another port, where nothing else of the change says so. */
+  | { kind: 'cables'; added: number; removed: number; moved: number }
   | { kind: 'update'; stepId: string; title: string }
   /** A setting switched off, or one set on every server (settingsChange.ts). */
   | { kind: 'setting'; area: SettingArea }
@@ -496,11 +500,12 @@ export function diffProjects(was0: ProjectConfig, is0: ProjectConfig): ChangeDif
     items.push({ kind: 'qdevice', setup: after.cluster.qdevice === 'available' });
   if (!isCluster(before) && isCluster(after))
     items.push({ kind: 'create-cluster', host: now[0]!.hostname });
-  if (isTwoSites(before) || isTwoSites(after)) {
-    const moves = now
-      .slice(0, Math.min(was.length, now.length))
-      .filter((n) => siteOf(before, n.index) !== siteOf(after, n.index))
-      .map((n) => ({ host: n.hostname, index: n.index, to: siteOf(after, n.index) }));
+  // All of them can move as well: the cluster stands in one room before and after.
+  const moves = now
+    .slice(0, Math.min(was.length, now.length))
+    .filter((n) => siteOf(before, n.index) !== siteOf(after, n.index))
+    .map((n) => ({ host: n.hostname, index: n.index, to: siteOf(after, n.index) }));
+  if (isTwoSites(before) || isTwoSites(after) || moves.length > 0) {
     const split = !isTwoSites(before) && isTwoSites(after);
     if (moves.length || split || (isTwoSites(before) && !isTwoSites(after)))
       items.push({ kind: 'sites', split, moves });
@@ -544,8 +549,37 @@ export function diffProjects(was0: ProjectConfig, is0: ProjectConfig): ChangeDif
     items.push({ kind: 'update', stepId: s.id, title: s.title });
   }
   items.push(...settings.changes.map((area) => ({ kind: 'setting' as const, area })));
+  const cables = ownCableChange(was0, is0);
+  if (cables) items.push(cables);
   return { items, unplanned };
 }
+
+/**
+ * Cables between switches, to devices somebody added, and those that get another port: no other
+ * difference names them. Null = none; everything else a change brings has its cables with it.
+ */
+function ownCableChange(
+  before: ProjectConfig,
+  after: ProjectConfig,
+): Extract<ChangeItem, { kind: 'cables' }> | null {
+  // The same switches with the same things on them: nothing to look for.
+  const on = (c: ProjectConfig) => [c.switchFaces ?? null, c.network.switch, c.network.portSwitch ?? null, c.network.nodeSwitches ?? null]; // prettier-ignore
+  if (same(on(before), on(after))) return null;
+  const c = cableChange(planOf(before), planOf(after));
+  const own = new Set([before, after].flatMap((x) => (x.switchFaces?.own ?? []).map((o) => o.id)));
+  const mine = ({ row }: CableAt) => row.to !== undefined || own.has(row.key);
+  const [added, removed] = [c.added.filter(mine).length, c.removed.filter(mine).length];
+  const moved = c.moved.length;
+  return added + removed + moved > 0 ? { kind: 'cables', added, removed, moved } : null;
+}
+/** Cables between two switches that come or go. */
+export function switchLinkChange(before: ProjectConfig, after: ProjectConfig) {
+  if (same(before.switchFaces ?? null, after.switchFaces ?? null)) return { added: 0, removed: 0 };
+  const c = cableChange(planOf(before), planOf(after));
+  const links = (list: readonly CableAt[]) => list.filter(({ row }) => row.to !== undefined).length;
+  return { added: links(c.added), removed: links(c.removed) };
+}
+const planOf = (config: ProjectConfig) => ({ config, plan: planNetwork(config) });
 
 /** Why a change cannot work, and the ways out. */
 export function blockerText(
@@ -588,7 +622,7 @@ export type Interruption = 'none' | 'guestNetwork' | 'servers' | 'reload' | 'rep
 export function interruptionOf({ change }: Pick<ChangePlan, 'change'>): Interruption {
   const has = (re: RegExp) => change.some((s) => re.test(s.id));
   if (has(/^change\.repair\./)) return 'repair';
-  if (has(/^change\.(upgrade|hardware|remove|sites\.move)\./)) return 'servers';
+  if (has(/^change\.((upgrade|hardware|remove|sites\.move)\.|prep\.power$)/)) return 'servers';
   if (has(/^change\.net(-last)?\./)) return 'reload';
   return has(/^change\.vnets$/) ? 'guestNetwork' : 'none';
 }
@@ -908,8 +942,9 @@ export function buildChangePlan(
           commands: lines.length ? lines.join('\n') : undefined,
           id: `change.update.${s.id}`,
           key: `change.update.${s.id}`,
-          title: t.update.title(s.title),
-          detail: `${told}${t.update.detail(s.detail)}`,
+          // What the cluster has none of yet is no update.
+          title: oldSteps.has(item.stepId) ? t.update.title(s.title) : s.title,
+          detail: `${told}${oldSteps.has(item.stepId) ? t.update.detail(s.detail) : s.detail}`,
           kind: 'hand',
           script: undefined,
         });
@@ -985,11 +1020,16 @@ export function buildChangePlan(
   const lastNetwork = networkSteps('last');
   const siteWork = siteSteps();
   const cables = cableSteps();
+  /** The servers get their first UPS: their power supplies are plugged over, and it is tried. */
+  const newUps = upsForServers(before).length === 0 && upsForServers(target).length > 0;
+  const cephGoes = hasCeph(before) && !hasCeph(target) && isCluster(target);
   const changeSteps = [
     ...repair,
     ...(qdeviceEarly ? qdeviceOn : []),
     ...firewall,
     ...cables.add,
+    ...cables.move,
+    ...(newUps ? fromChecklist('prep.power') : []),
     ...runningSteps(),
     ...mtu.check,
     ...vlanSteps(),
@@ -1002,6 +1042,7 @@ export function buildChangePlan(
     ...cephAdd,
     ...newDisksFirst,
     ...(copiesFirst ? replicas : []),
+    ...extra.leaving,
     ...removes,
     ...disks,
     ...(copiesFirst ? [] : replicas),
@@ -1017,15 +1058,18 @@ export function buildChangePlan(
     ...(lonelyAfter && hadHa && siteWork.some((s) => s.id.startsWith('change.sites.move'))
       ? [pause('sites', t.corosync.whyLonely), ...siteWork, resume('sites')]
       : siteWork),
+    ...(cephGoes && (lastNetwork.length > 0 || trunks.remove.length > 0) ? [cephApart()] : []),
     ...meshOff(),
     // Nothing uses the old networks any more: they go from the servers, then from the switches.
     ...(lastNetwork.length > 0 && hadHa && isCluster(target)
       ? [pause('net-last', t.corosync.whyNetwork), ...lastNetwork, resume('net-last')]
       : lastNetwork),
     ...trunks.remove,
-    ...cables.remove,
     ...firewallLast,
     ...updates,
+    ...(newUps ? fromChecklist('validate.power') : []),
+    // Whatever still talks over a cable has been switched off or moved by now.
+    ...cables.remove,
   ];
 
   /**
@@ -1073,6 +1117,31 @@ export function buildChangePlan(
             ...(coro.first ? [] : conf(coro.conf)),
           ]),
     ];
+  }
+
+  /** A step of a new cluster that this change needs as well, as it is there. */
+  function fromChecklist(id: string): PlanStep[] {
+    const s = generateChecklist(target, plan, locale).find((c) => c.id === id);
+    if (!s) return [];
+    const made = step(`change.${id}`, s.phase as PlanStep['phase'], s.title, s.detail, s.commands ? [s.commands] : []); // prettier-ignore
+    return [{ ...made, ...(s.listing && { listing: s.listing }) }];
+  }
+
+  /** Its monitors and OSDs talk over the network that goes next: they have to be gone by then. */
+  function cephApart(): PlanStep {
+    const x = t.cephApart;
+    const hosts = cephNodes(before).map((i) => allNodes(before).find((n) => n.index === i)!);
+    return step('change.ceph-apart', 'storage', x.title, x.detail, [
+      `ceph df   ${x.empty}`,
+      ...hosts.flatMap((h) => [
+        t.shared.onHost(h.hostname),
+        `ceph osd ls-tree ${h.hostname}   ${t.removeServer.osdList}`,
+        `pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup   ${t.removeServer.osdDestroy}`,
+      ]),
+      x.monitors,
+      `pveceph mon destroy <${x.server}>`,
+      `pveceph purge   ${x.purge}`,
+    ]);
   }
 
   /** The routing of a full mesh that nothing uses any more. */
@@ -1171,6 +1240,11 @@ export function buildChangePlan(
     });
   }
 
+  /** Whether the servers follow the new clock, a minute later. */
+  function withTimeCheck(s: PlanStep): PlanStep {
+    return { ...s, commands: `${s.commands}\nchronyc sources   ${t.settings.timeCheck}` };
+  }
+
   /** A setting switched off, or one set on every server. */
   function settingStep(area: SettingArea): PlanStep {
     const x = t.settings;
@@ -1216,11 +1290,17 @@ export function buildChangePlan(
         return s;
       }
       case 'timeOn':
-        return perServer('repos.time-servers');
+        return withTimeCheck(perServer('repos.time-servers'));
       case 'timeOff':
-        return step(id, 'repos', x.timeOff.title, x.timeOff.detail, [
-          `rm -f ${TIME_FILE} && chronyc reload sources   ${x.onEvery}`,
-        ]);
+        return withTimeCheck(
+          step(
+            id,
+            'repos',
+            x.timeOff.title,
+            `${x.timeOff.detail}${usesPbs(target) ? ` ${x.timeOff.pbs}` : ''}`,
+            [`rm -f ${TIME_FILE} && chronyc reload sources   ${x.onEvery}`],
+          ),
+        );
       case 'lldpOn':
         return perServer('features.lldp');
       case 'lldpOff':
@@ -1495,11 +1575,27 @@ export function buildChangePlan(
   function siteSteps(): PlanStep[] {
     if (!sites) return [];
     const x = t.sites;
-    const out = isTwoSites(target)
-      ? from('cluster.sites-latency', 'change.sites.latency', x.latency)
-      : [];
+    const out: PlanStep[] = [];
+    // Between two servers that stand in different rooms: only one that has moved can tell.
+    const old = allNodes(before);
+    const there = (n: NodeInfo) => siteOf(before, n.index);
+    const across = old.find((n) => there(n) !== there(old[0]!));
+    const latency = (a: NodeInfo, b: NodeInfo, room: 0 | 1, detail: string) =>
+      step(
+        'change.sites.latency',
+        'cluster',
+        MESSAGES[locale].engine.checklist['cluster.sites-latency'].title,
+        detail,
+        corosyncLinks(planNetwork(before), b).flatMap((ip) =>
+          ip
+            ? [`ping -c 100 -i 0.2 ${ip}   ${MESSAGES[locale].engine.checklist['cluster.sites-latency'].fromTo(a.hostname, b.hostname, siteName(target, room))}`] // prettier-ignore
+            : [],
+        ),
+      );
+    if (across && isTwoSites(target))
+      out.push(latency(old[0]!, across, there(across), x.latencyFirst));
     const ha = target.cluster.haRequired && !lonelyAfter;
-    for (const m of sites.moves) {
+    for (const [i, m] of sites.moves.entries()) {
       const letter = siteName(target, m.to);
       out.push(
         step(
@@ -1523,6 +1619,10 @@ export function buildChangePlan(
           ],
         ),
       );
+      const moved = old.find((n) => n.index === m.index);
+      const other = old.find((n) => n.index !== m.index && there(n) !== m.to);
+      if (i === 0 && !across && moved && other)
+        out.push(latency(other, moved, m.to, x.latencyMoved(m.host, sites.moves.length > 1)));
     }
     if (isMetro(target.storage) && isTwoSites(target))
       out.push(...from('storage.metro-arrays', 'change.sites.prefer'));
@@ -1553,34 +1653,55 @@ export function buildChangePlan(
    * The cables a change brings and those nothing uses any more, with their ports at both ends: the
    * order list only says how many there are.
    */
-  function cableSteps(): { add: PlanStep[]; remove: PlanStep[] } {
+  function cableSteps(): { add: PlanStep[]; move: PlanStep[]; remove: PlanStep[] } {
     const x = t.cables;
-    const all = (c: ProjectConfig, p: NetworkPlan) =>
-      new Map(
-        cableTables(c, p, {}, locale).flatMap((table) =>
-          table.rows.map((r) => [`${table.title}|${r.host}|${r.key}`, { table, r }] as const),
-        ),
-      );
-    const was = all(before, planNetwork(before));
-    const now = all(target, plan);
+    const all = cableChange(planOf(before), { config: target, plan }, locale);
     // The step that prepares a new server lists its ports already.
-    const listed = new Set(diff.items.flatMap((x) => (x.kind === 'add-server' ? [x.host] : [])));
-    const lines = (from: typeof was, to: typeof was) =>
-      [...to].flatMap(([k, { table, r }], i, all) => {
-        if (from.has(k) || listed.has(r.host)) return [];
-        // One between two switches is in the table of both.
-        const twin = all.findIndex(
-          ([, x]) => x.table.title === r.host && x.r.host === table.title && x.r.key === r.key,
-        );
-        if (r.key.startsWith('peer/') && twin >= 0 && twin < i) return [];
-        return [x.line(table.title, r.at, [r.host, r.port].filter(Boolean).join(' '))];
-      });
-    const adds = lines(was, now);
-    const removes = lines(now, was);
+    const listed = new Set(diff.items.flatMap((i) => (i.kind === 'add-server' ? [i.host] : [])));
+    // What stays as long as the change itself is not planned: nothing has taken its place yet.
+    const waits = (row: CableAt['row']) =>
+      diff.unplanned.includes('pbsPlacement') && /^(oob\/bmc-)?pbs(\/|$)/.test(row.key);
+    const added = all.added.filter(({ row }) => !listed.has(row.host));
+    const removed = all.removed.filter(({ row }) => !waits(row));
+    const line = ({ table, row }: CableAt) => {
+      const text = x.line(table.title, row.at, [row.host, row.port].filter(Boolean).join(' '));
+      // A server's ports are in the steps about its network; of a device nothing else says it.
+      const vlan = row.node === 0 && row.to === undefined && typeof row.untagged === 'number';
+      return vlan ? `${text} · ${x.access(row.untagged as number, row.mtu)}` : text;
+    };
+    const bundled = added.some(({ row }) => row.to !== undefined && row.lag);
     return {
-      add: adds.length ? [step('change.cables.add', 'prep', x.addTitle, x.addDetail, adds)] : [],
-      remove: removes.length
-        ? [step('change.cables.remove', 'prep', x.removeTitle, x.removeDetail, removes)]
+      add: added.length
+        ? [
+            step(
+              'change.cables.add',
+              'prep',
+              x.addTitle,
+              `${x.addDetail}${bundled ? ` ${x.lagFirst}` : ''}`,
+              added.map(line),
+            ),
+          ]
+        : [],
+      move: all.moved.length
+        ? [
+            step(
+              'change.cables.move',
+              'prep',
+              x.moveTitle,
+              x.moveDetail,
+              all.moved.map(({ from, to }) =>
+                x.moveLine(
+                  to.table.title,
+                  from.row.at,
+                  to.row.at,
+                  [to.row.host, to.row.port].filter(Boolean).join(' '),
+                ),
+              ),
+            ),
+          ]
+        : [],
+      remove: removed.length
+        ? [step('change.cables.remove', 'prep', x.removeTitle, x.removeDetail, removed.map(line))]
         : [],
     };
   }
@@ -2736,11 +2857,19 @@ export function buildChangePlan(
     const fromZfs = before.storage.primary === 'zfs-replication';
     const toZfs = target.storage.primary === 'zfs-replication';
     const other = nodes[1]?.hostname ?? '<server>';
+    const known = guestsOn(from);
     return [
-      step('change.moves.list', 'storage', x.listTitle(from), x.listDetail, [
-        `pvesm list ${from}   ${x.volumes}`,
-        `pvesh get /cluster/resources --type vm   ${x.which}`,
-      ]),
+      step(
+        'change.moves.list',
+        'storage',
+        x.listTitle(from),
+        known.length > 0 ? x.listKnown : x.listDetail,
+        [
+          ...known.map((g) => `# ${g.name}: ${formatTb(g.gb / 1000)}`),
+          `pvesm list ${from}   ${x.volumes}`,
+          `pvesh get /cluster/resources --type vm   ${x.which}`,
+        ],
+      ),
       step('change.moves.guest', 'storage', x.guestTitle(from, to), x.guestDetail, [
         ...(fromZfs ? [`pvesr list   ${x.jobs}`, `pvesr delete <VMID>-0   ${x.jobDelete}`] : []),
         x.vm,
@@ -2772,7 +2901,7 @@ export function buildChangePlan(
    * its guests, files and backups moved away, then it leaves Proxmox VE and the servers,
    * with a check at every step.
    */
-  function extraSteps(): { add: PlanStep[]; settings: PlanStep[]; remove: PlanStep[] } {
+  function extraSteps(): Record<'add' | 'settings' | 'remove' | 'leaving', PlanStep[]> {
     const x = t.extra;
     const items = diff.items.flatMap((i) => (i.kind === 'storage' ? [i.change] : []));
     const hosts = allNodes(target).map((n) => n.hostname);
@@ -2781,6 +2910,8 @@ export function buildChangePlan(
     const add: PlanStep[] = [];
     const settings: PlanStep[] = [];
     const remove: PlanStep[] = [];
+    /** On servers that leave only: emptied before the first of them is switched off. */
+    const leaving: PlanStep[] = [];
     const after = planStorages(target);
     const was = planStorages(before);
     const added = new Set(
@@ -2875,10 +3006,21 @@ export function buildChangePlan(
         );
       } else if (c.area === 'extra' && c.op === 'remove') {
         const p = was.find((y) => y.id === c.id);
-        if (p) remove.push(...removeExtra(p, home));
+        if (p) (leavesWith(p) ? leaving : remove).push(...removeExtra(p, home));
       }
     }
-    return { add, settings, remove };
+    return { add, settings, remove, leaving };
+  }
+
+  /** The guests with disks on a storage, as they were when the change began, and how much it is. */
+  function guestsOn(id: string): { name: string; gb: number }[] {
+    return (change.guests ?? []).flatMap((g) => {
+      const gb = [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks].reduce(
+        (sum, d) => sum + (d.storage === id ? d.sizeGb : 0),
+        0,
+      );
+      return gb > 0 ? [{ name: `${g.name} (${g.id})`.trim(), gb }] : [];
+    });
   }
 
   /** An extra storage taken away: what uses it, moved away, then removed and checked. */
@@ -2889,8 +3031,8 @@ export function buildChangePlan(
     const x = t.extra;
     const m = t.moves;
     const id = p.id;
-    const there = storageNodes(target, p);
-    const hosts = allNodes(target)
+    const there = storageNodes(before, p);
+    const hosts = allNodes(leavesWith(p) ? before : target)
       .filter((n) => there.includes(n.index))
       .map((n) => n.hostname);
     const onEvery = (cmd: string) => hosts.map((h) => `${t.shared.onHost(h)}\n${cmd}`);
@@ -2903,8 +3045,13 @@ export function buildChangePlan(
     ];
     if (holdsDisks(p)) {
       const to = home('images', id) ?? home('rootdir', id) ?? '<STORAGE>';
+      const inIt = guestsOn(id);
       out.push(
         step(`change.extra.${id}.guests`, 'storage', m.guestTitle(id, to), m.guestDetail, [
+          ...inIt.map((g) => `# ${g.name}: ${formatTb(g.gb / 1000)}`),
+          ...(inIt.length > 0
+            ? [`pvesm status --storage ${to}   ${x.room(formatTb(inIt.reduce((sum, g) => sum + g.gb, 0) / 1000))}`] // prettier-ignore
+            : []),
           m.vm,
           `qm config <VMID> | grep '${id}:'   ${m.disks}`,
           `qm disk move <VMID> <DISK> ${to} --delete 0   ${m.perDisk}`,
@@ -3072,10 +3219,17 @@ export function buildChangePlan(
     const known = change.guests?.find((x) => x.id === g.id);
     if (!known) return [];
     const ids = guestStorageIds(known);
-    return planStorages(before)
-      .filter((p) => (isLocal(p) || p.kind === 'local-zfs') && ids.includes(p.id))
-      .filter((p) => storageNodes(before, p).length === 1)
-      .map((p) => p.id);
+    return (
+      planStorages(before)
+        .filter((p) => (isLocal(p) || p.kind === 'local-zfs') && ids.includes(p.id))
+        // Emptied by a step before its server goes.
+        .filter((p) => storageNodes(before, p).length === 1 && !leavesWith(p))
+        .map((p) => p.id)
+    );
+  }
+  /** A storage only on servers that leave the cluster: it goes with them. */
+  function leavesWith(p: PlanStorage): boolean {
+    return isLocal(p) && storageNodes(before, p).every((n) => gone.some((g) => g.index === n));
   }
 
   /** The guests that go elsewhere for a while and come back, and those that have to wait: by name. */
@@ -3183,7 +3337,8 @@ export function buildChangePlan(
   const isKeys = new Set(is.map(key));
   const rules = {
     added: is.filter((f) => !wasKeys.has(key(f))),
-    resolved: was.filter((f) => !isKeys.has(key(f))),
+    // One that only names something else now is no longer reported by nobody: it stands above.
+    resolved: was.filter((f) => !isKeys.has(key(f)) && !is.some((x) => x.ruleId === f.ruleId)),
   };
 
   const order = changeOrder(before, target, locale).map(({ id, count, item }) => ({

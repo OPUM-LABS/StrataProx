@@ -1,4 +1,8 @@
 import { currentLocale, MESSAGES } from '../../i18n/index.ts';
+import { freeStart } from '../../engine/clusterFit.ts';
+import { createDefaultConfig } from '../../model/defaults.ts';
+import { withStartValues } from '../../model/startValues.ts';
+import { fitClusters } from '../customers/useFitClusters.ts';
 import { getAccess, startValuesOf } from '../../store/access.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore } from '../../store/projectStore.ts';
@@ -14,8 +18,14 @@ export async function resetOpenProject(): Promise<void> {
   const { activeId } = projectLibrary().getIndex();
   const access = getAccess();
   const kept = status === 'synced' && !local.includes(activeId);
-  if (window.confirm(kept ? t.resetConfirmKept : t.resetConfirm))
-    projectStore
-      .getState()
-      .resetProject(startValuesOf(access.projects[activeId]?.customer ?? null));
+  if (!window.confirm(kept ? t.resetConfirmKept : t.resetConfirm)) return;
+  const customer = access.projects[activeId]?.customer ?? null;
+  const start = startValuesOf(customer);
+  const others = customer
+    ? fitClusters(access, projectLibrary().list(), activeId, customer, activeId)
+    : [];
+  const free =
+    others.length > 0 ? freeStart(others, withStartValues(createDefaultConfig(), start)) : null;
+  const { name } = projectStore.getState().config.meta;
+  projectStore.getState().resetProject(start, { name, free });
 }

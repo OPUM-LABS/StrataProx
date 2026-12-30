@@ -40,6 +40,13 @@ export function startFor(company: StartValues = {}, own: StartValues = {}): Star
   return tidyStart({ ...company, ...own, types: { ...company.types, ...own.types } });
 }
 
+/** The short names of the kinds that get one: where devices have none, theirs are nobody's business. */
+function typesInUse({ pattern, devicePattern, types }: StartValues): StartValues['types'] {
+  const forDevices = devicePattern === undefined || devicePattern.includes('{type}');
+  if (forDevices || !types) return types;
+  return pattern?.includes('{type}') && types.pve ? { pve: types.pve } : {};
+}
+
 /** The design with these values; what they do not name stays. */
 export function withStartValues(config: ProjectConfig, v: StartValues): ProjectConfig {
   const network =
@@ -59,7 +66,7 @@ export function withStartValues(config: ProjectConfig, v: StartValues): ProjectC
         ...network.naming,
         ...(v.start !== undefined && { start: v.start }),
         ...(v.devicePattern !== undefined && { devicePattern: v.devicePattern }),
-        types: { ...network.naming.types, ...v.types },
+        types: { ...network.naming.types, ...typesInUse(v) },
       },
     },
   };

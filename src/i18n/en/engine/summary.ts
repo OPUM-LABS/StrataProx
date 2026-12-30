@@ -157,7 +157,7 @@ export const summary = {
     readyWithWarnings: {
       label: 'HA ready, with warnings',
       detail: (failures: number, warnings: number) =>
-        `Survives ${failures} server failure${failures === 1 ? '' : 's'}; ${warnings} warning${warnings === 1 ? '' : 's'} remain.`,
+        `Survives ${failures} server failure${failures === 1 ? '' : 's'}; ${warnings} ${warnings === 1 ? 'warning remains' : 'warnings remain'}.`,
     },
     ready: {
       label: 'HA ready',

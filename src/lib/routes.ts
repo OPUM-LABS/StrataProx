@@ -132,7 +132,12 @@ export type Route =
   /** Which guests are one thing for those who work with them. */
   | { view: 'services' }
   /** A change to the running cluster (v1.8 item 4). */
-  | { view: 'change'; repair?: Repair }
+  | {
+      view: 'change';
+      repair?: Repair;
+      /** The server (1-based) somebody wants to take out: it is chosen already. */
+      remove?: number;
+    }
   /** A shared project in the link (see lib/shareLink.ts). */
   | { view: 'open'; payload: string };
 
@@ -148,6 +153,8 @@ export function parseHash(hash: string): Route {
   if ((view === 'design' || view === 'wizard') && isOneOf(WIZARD_STEPS, sub))
     return { view: 'wizard', step: sub };
   if (view === 'change') {
+    const out = /^remove-(\d{1,2})$/.exec(sub ?? '');
+    if (out) return { view, remove: Number(out[1]) };
     const m = /^(osd|boot-disk|server)-(\d+)$/.exec(sub ?? '');
     const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
     return r?.success ? { view, repair: r.data } : { view };
@@ -204,7 +211,11 @@ export function toHash(route: Route): string {
     return route.customer ? `#/customers/${route.customer}` : '#/customers';
   if (route.view === 'servers') return route.node ? `#/servers/${route.node}` : '#/servers';
   if (route.view === 'change')
-    return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
+    return route.repair
+      ? `#/change/${route.repair.kind}-${route.repair.node}`
+      : route.remove
+        ? `#/change/remove-${route.remove}`
+        : '#/change';
   if (route.view === 'compare')
     return route.a && route.b ? `#/compare/${refText(route.a)}/${refText(route.b)}` : '#/compare';
   if (route.view === 'start') return route.with ? `#/start/${route.with}` : '#/start';

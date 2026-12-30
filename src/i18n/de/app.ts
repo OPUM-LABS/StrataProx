@@ -7,8 +7,9 @@ export const app: Translation<typeof en> = {
     undo: 'Rückgängig',
     undoIn: (step) => `Rückgängig in ${step}`,
     redo: 'Wiederholen',
-    nothing:
-      'Nichts rückgängig zu machen, seit das Projekt hier geöffnet oder die Seite neu geladen wurde. Selbst gehostet findest du ältere Stände unter Projekte → Versionen dieses Projekts.',
+    nothing: 'Nichts rückgängig zu machen, seit das Projekt hier geöffnet wurde.',
+    /** In place of the edits, while there are none. */
+    versions: 'Ältere Versionen',
     undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,
     redoOf: (step) => `Änderung unter ${step} wiederholen`,
     discard: (n) => (n === 1 ? '1 Änderung verwerfen' : `${n} Änderungen verwerfen`),
@@ -93,9 +94,9 @@ export const app: Translation<typeof en> = {
     menu: 'Sprache, Darstellung und Einstellungen',
     reset: 'Projekt zurücksetzen',
     resetConfirm:
-      'Projekt auf die Vorgaben zurücksetzen? Alle Änderungen gehen verloren – bei Bedarf vorher exportieren.',
+      'Projekt auf die Vorgaben zurücksetzen? Sein Name bleibt. Alle Änderungen gehen verloren – bei Bedarf vorher exportieren.',
     resetConfirmKept:
-      'Projekt auf die Vorgaben zurücksetzen? Der jetzige Stand bleibt unter seinen Versionen auf der Seite Projekte, du kannst ihn also wiederherstellen.',
+      'Projekt auf die Vorgaben zurücksetzen? Sein Name bleibt. Der jetzige Stand bleibt unter seinen Versionen auf der Seite Projekte, du kannst ihn also wiederherstellen.',
   },
   samples: {
     tags: {

@@ -422,7 +422,7 @@ const USUAL_PATTERN = 'pve#';
  * Where a company has a pattern of its own, the next cluster keeps to it and counts on from the
  * highest number. Null = the names are those StrataProx begins with: they get another prefix.
  */
-function nextStart(others: readonly FitCluster[], fresh: ProjectConfig): number | null {
+export function nextStart(others: readonly FitCluster[], fresh: ProjectConfig): number | null {
   const pattern = namePattern(fresh);
   if (pattern === USUAL_PATTERN) return null;
   const { start, types } = fresh.network.naming;

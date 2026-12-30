@@ -201,6 +201,7 @@ export const DOCS = {
   services:
     'https://manpages.debian.org/trixie/systemd/systemctl.1.en.html#Unit_Commands_(Introspection_and_Modification)',
   updates: `${PVE}chapter-sysadmin.html#system_software_updates`,
+  timeSync: `${PVE}chapter-sysadmin.html#_time_synchronization`,
   /** The table of supported versions and their end of life. */
   pveSupport: `${WIKI}FAQ#faq-support-table`,
   qmCpu: `${PVE}chapter-qm.html#qm_cpu`,

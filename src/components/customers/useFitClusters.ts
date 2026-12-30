@@ -14,11 +14,13 @@ export function fitClusters(
   activeId: string,
   customer: string,
   but?: string,
+  /** Also those nobody compares, such as one's own. */
+  every = false,
 ): FitCluster[] {
   const fit = access.customers.find((c) => c.id === customer)?.fit;
   return projects.flatMap(({ id, name }): FitCluster[] => {
     if (id === but || access.projects[id]?.customer !== customer) return [];
-    if (!isCompared(fit, customer, id)) return [];
+    if (!every && !isCompared(fit, customer, id)) return [];
     const active = id === activeId;
     const data = active ? pickProjectData(projectStore.getState()) : projectLibrary().read(id);
     // The state before a change is no cluster of its own.
@@ -39,6 +41,17 @@ export function useOtherClusters(
       others: customer ? fitClusters(access, index.projects, index.activeId, customer, but) : [],
       link: access.customers.find((c) => c.id === customer)?.fit?.link ?? null,
     }),
+    [access, index, customer, but],
+  );
+}
+
+/** Every cluster of a customer, for a name that none of them has yet. */
+export function useAllClusters(customer: string, but?: string): FitCluster[] {
+  const access = useAccess();
+  const index = useLibraryIndex();
+  return useMemo(
+    () =>
+      customer ? fitClusters(access, index.projects, index.activeId, customer, but, true) : [],
     [access, index, customer, but],
   );
 }

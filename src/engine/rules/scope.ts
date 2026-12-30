@@ -7,7 +7,7 @@ import { roomForBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
 import { hasCeph, planStorages } from '../../model/extraStorage.ts';
 import { isMetro, isNvme, isTwoSites, qdeviceRoom, type Derived } from '../../model/derive.ts';
-import { dedicatedStorageInEffect, pathedSans } from '../../model/inactive.ts';
+import { dedicatedStorageInEffect, pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { backupDataTb } from '../backupSize.ts';
 import { channelsOf } from '../notifications.ts';
@@ -115,6 +115,11 @@ const APPLIES: Record<string, Applies> = {
     c.storage.primary !== 'ceph' || c.storage.extra.some((e) => e.kind !== 'ceph' && e.dataTb),
   'storage.multipath': san,
   'storage.san-one-network': (c) => pathedSans(c).length > 0,
+  'storage.paths-one-bond': (c) => twoStorageNetworks(c),
+  'network.switch-loop': (c) => networkSwitches(c).length > 1,
+  'network.time-server-here': (c) => (c.network.addressing.timeServers ?? []).length > 0,
+  'network.storage-beside': (c) =>
+    planStorages(c).some((p) => p.kind === 'shared-file' || p.kind === 'shared-block'),
   'storage.shared-lvm': san,
   'spof.nas': shared,
   'mesh.port-count': mesh,

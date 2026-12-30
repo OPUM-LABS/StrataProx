@@ -1,8 +1,17 @@
+import type { CableKind } from '../../../model/schema.ts';
 import type { SubnetProblem } from '../../../engine/addressPlan.ts';
 import type { TrafficRole } from '../../../model/schema.ts';
 import type { PortLayoutProblem } from '../../../engine/networkGenerator.ts';
 import type { SdnProblemText } from '../../../engine/sdnGenerator.ts';
 import type { SdnZoneType } from '../../../model/schema.ts';
+
+const CABLE: Record<CableKind, string> = {
+  copper: 'copper cable (RJ45)',
+  dac: 'DAC',
+  aoc: 'AOC',
+  multimode: 'fibre multimode',
+  singlemode: 'fibre single-mode',
+};
 
 const ZONE: Record<SdnZoneType, string> = {
   vlan: 'VLAN',
@@ -84,6 +93,8 @@ export const network = {
     /** `problems`: sentences from subnetProblem(), joined with "; ". */
     detail: (problems: string) =>
       `${problems[0]!.toUpperCase()}${problems.slice(1)}. Change this under Networking → Networks.`,
+    detailServers: (problems: string) =>
+      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Change this under Networking → Addresses, at the server.`,
   },
   'network.collision': {
     label: 'Networks on one port can be told apart',
@@ -101,6 +112,32 @@ export const network = {
     detail: (conflicts: string) =>
       `${conflicts}. Two devices with the same address disturb each other. Change it under Networking → Addresses.`,
   },
+  'network.cable-too-long': {
+    label: 'Every cable reaches as far as it has to',
+    title: 'A cable is longer than its kind is made',
+    cable: (kind: CableKind, speed: string, length: number, reach: number) =>
+      `${CABLE[kind]}, ${speed}, ${length} m (reaches ${reach} m)`,
+    detail: (cables: string) =>
+      `${cables}. It would be on the order list like this. Take fibre for the long way, or correct the length: at the server ports, or on the card of the switch port.`,
+  },
+  'network.switch-loop': {
+    label: 'The cables between the switches make no loop',
+    title: (switches: string) => `${switches}: more than one way between them`,
+    detail:
+      'These cables are not one LAG, so they are a loop: spanning tree has to block one of them, or the network stands still.',
+    why: {
+      lacp: 'One of the switches is without LACP. With it, the cables work as one; else take the second one out.',
+      speed: 'A LAG takes only cables of one speed. Give both the same, or take one out.',
+      ring: 'Make two of the switches act as one, take one cable out, or check that spanning tree is on at every one of them.',
+    },
+  },
+  'network.time-server-here': {
+    label: 'The time comes from outside the cluster',
+    title: 'A time server has the address of a server',
+    one: (address: string, host: string) => `${address} is ${host}`,
+    detail: (list: string) =>
+      `${list}. That server would ask itself, and the others would follow a clock nobody sets. Enter another one under Networking → Networks.`,
+  },
   'network.address-outside': {
     label: 'Devices are in their network',
     title: 'Device is outside its network',
@@ -111,6 +148,12 @@ export const network = {
       `${device} (${address}) is not in ${subnet}`,
     detail: (devices: string) =>
       `${devices}. Its traffic then goes through the gateway instead of directly: slower, and dependent on the router.`,
+  },
+  'network.storage-beside': {
+    label: 'Storages are in the storage network',
+    title: 'A storage is not in the storage network',
+    detail: (devices: string) =>
+      `${devices}. It keeps working where it is, but its traffic does not go over the storage network. To move it, give it an address there, then change the VLAN of its switch ports and its entry in Proxmox VE.`,
   },
   'network.switch-more-ports': {
     label: 'The switches have ports for the new cables',

@@ -1,5 +1,6 @@
 import { BatteryCharging, Plus, Trash2 } from 'lucide-react';
 import { deviceLabel } from '../../engine/deviceList.ts';
+import { withUpsMoved, withUpsRemoved } from '../../model/upsKept.ts';
 import {
   outletsDo,
   plugsOn,
@@ -19,9 +20,7 @@ import {
   POWER_ROOMS,
   upsRooms,
   withNewUps,
-  withoutUps,
   withUps,
-  withUpsRoom,
   type Ups,
 } from '../../model/ups.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -139,7 +138,7 @@ function OneUps({
           icon={<Trash2 className="h-4 w-4" aria-hidden />}
           aria-label={u.remove(name)}
           title={u.remove(name)}
-          onClick={() => change((c) => withoutUps(c, room, at))}
+          onClick={() => change((c) => withUpsRemoved(c, room, at))}
         />
       </header>
       <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
@@ -150,7 +149,7 @@ function OneUps({
               value={room}
               onChange={(e) => {
                 const to = e.target.value as ServerRoom;
-                change((c) => withUpsRoom(c, room, at, to));
+                change((c) => withUpsMoved(c, room, at, to));
               }}
               className={`${inputClass} w-fit! max-w-full`}
             >
@@ -240,7 +239,7 @@ function OneUps({
             {watts === null
               ? u.open
               : max === null
-                ? u.needs(num(watts), num(need!))
+                ? u.needs(num(watts), num(need!), config.power.otherWatts > 0)
                 : state === 'ok'
                   ? u.load(num(watts), num(max))
                   : u.small(num(watts), num(max), num(vaFor(watts)))}

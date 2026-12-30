@@ -30,6 +30,11 @@ export const rooms = {
   wattsOther: 'Empty: it counts with the rest of the room.',
   sameWatts: 'The same watts for every server',
   third: 'Only for the QDevice: it decides when the other two rooms lose sight of each other.',
+  thirdAlone: 'Only for the QDevice: away from the servers, so that nothing takes both along.',
+  oneRoom: 'Everything into one room',
+  cephApart:
+    'Ceph over two rooms: losing one of them can stop it. For two rooms, copying the VMs with ZFS needs nothing more; a mirrored pair of SANs loses nothing and costs more.',
+  cephTo: 'To the storage',
   offsite: 'The copy of the backups',
   offsiteServer: 'The backup server',
   offsiteWhere: { building: 'In this building', external: 'In another building' },
@@ -63,11 +68,16 @@ export const rooms = {
     load: (watts: string, max: string) => `The room draws ${watts} of ${max} W.`,
     small: (watts: string, max: string, va: string) =>
       `The room draws ${watts} W, this one carries ${max} W: about ${va} VA are right.`,
-    needs: (watts: string, va: string) => `The room draws ${watts} W, so at least ${va} VA.`,
+    /** `rest`: the other devices are counted as well. */
+    needs: (watts: string, va: string, rest: boolean) =>
+      `The room draws ${watts} W, so at least ${va} VA.${rest ? '' : ' Only the devices with a number of their own are counted: enter “Everything else” below.'}`,
     draws: (watts: string) => `draws ${watts} W`,
     open: 'How large it has to be shows once the watts per server are entered under Power.',
   },
   between: {
+    distance: 'How far is it from one to the other? (m)',
+    distanceHint:
+      'The length of a cable from room to room, with its way through walls and trays. It counts for every cable that goes there, on the order list too.',
     title: 'Between the rooms',
     more: 'Which cables',
   },

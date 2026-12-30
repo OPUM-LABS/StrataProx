@@ -23,6 +23,20 @@ import { useReadingState } from './useReadingState.ts';
 
 /** So long a port that changed is the one somebody is just looking for. */
 const JUST_NOW = 20;
+/** Moved from one port to another in one go: the port it went into is the one that counts. */
+const ONE_GO = 4;
+/** The port that changed last, while that is news. */
+function latestOf({ ports, silent }: LiveMachine): LivePort | undefined {
+  if (silent > SILENT) return undefined;
+  const now = ports
+    .filter((p) => p.ago !== null && p.ago <= JUST_NOW)
+    .sort((a, b) => a.ago! - b.ago!);
+  return now.find((p) => p.up && p.ago! - now[0]!.ago! <= ONE_GO) ?? now[0];
+}
+/** So many seconds without a word: what it told last is no longer how it is. */
+const SILENT = 6;
+/** After that many somebody has to look at the server. */
+const LOST = 30;
 /** eno2 before eno10. */
 const natural = new Intl.Collator('en', { numeric: true });
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
@@ -85,7 +99,10 @@ export function PortFinder() {
       {placed.length > 1 && (
         <ServerPick
           label={t.server}
-          choices={placed.map((x, i) => ({ key: i, label: x.host }))}
+          choices={placed.map((x, i) => ({
+            key: i,
+            label: x !== shown && latestOf(x.machine) ? `${x.host} · ${t.here}` : x.host,
+          }))}
           value={placed.indexOf(shown!)}
           onChange={(i) => setChosen(placed[i]!.machine.id)}
         />
@@ -150,11 +167,9 @@ function Ports({
   const base = useNetworkPlan();
   const plan = useMemo(() => planForNode(config, node, base), [config, node, base]);
   const nics = useMemo(() => namedNics(config, node), [config, node]);
-  const away = m.silent > 6;
+  const away = m.silent > SILENT;
   // The last one that changed: the one somebody has in the hand.
-  const latest = m.ports
-    .filter((p) => p.ago !== null && p.ago <= JUST_NOW)
-    .sort((a, b) => a.ago! - b.ago!)[0];
+  const latest = latestOf(m);
   const at = (n: { group: number; position: number }) => `${n.group}.${n.position}`;
   const speed = (p: LivePort) => {
     const known = nics.find((n) => n.name === p.name)?.speed;
@@ -175,13 +190,13 @@ function Ports({
         <Button
           className="ml-auto"
           icon={<Power className="h-4 w-4" aria-hidden />}
-          disabled={m.leaving}
+          disabled={m.leaving || away}
           onClick={() => void act(() => letGo(m.id))}
         >
           {m.leaving ? t.leaving : installs ? t.goOn : t.off}
         </Button>
       </div>
-      <p className="text-sm">{t.how}</p>
+      <p className="text-sm">{m.silent > LOST ? t.lost : t.how}</p>
       {/* It stands in its place all the time, so the list below never jumps under the finger. */}
       <p role="status" className="min-h-5 text-sm font-medium">
         {latest ? (latest.up ? t.pluggedIn : t.pulled)(latest.name) : ''}
@@ -204,7 +219,7 @@ function Ports({
                   <span className="flex items-center gap-2">
                     <span
                       aria-hidden
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full border ${p.up ? 'border-emerald-600 bg-emerald-500' : 'border-slate-500'}`}
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full border ${p.up && !away ? 'border-emerald-600 bg-emerald-500' : 'border-slate-500'}`}
                     />
                     <span translate="no" className="font-mono font-medium">
                       {p.name}
@@ -213,9 +228,9 @@ function Ports({
                   </span>
                   <span className={`block ${muted}`}>
                     {[
-                      p.up ? t.up : t.down,
+                      away ? t.lastKnown(p.up ? t.up : t.down) : p.up ? t.up : t.down,
                       p.neighbour && t.neighbour(p.neighbour.name, p.neighbour.port),
-                      p.name === m.via && t.via,
+                      p.name === m.via && !away && t.via,
                     ]
                       .filter(Boolean)
                       .join(' · ')}

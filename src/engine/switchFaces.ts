@@ -31,7 +31,7 @@ import { readPlugs } from './cabling.ts';
 import { deviceLabel } from './deviceList.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { switchesInOrder } from './rackPlan.ts';
-import { planDevices } from './addressPlan.ts';
+import { networkOfDevice, planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceSwitches } from './switchFailure.ts';
 import {
@@ -263,7 +263,8 @@ function cablesOf(
     const key = at ? (at.main ? 'main' : `extra-${at.index}`) : run.key;
     // The paths of a SAN can be in two networks, by turns.
     const mine = devices.filter((d) => d.key === key || d.key.startsWith(`${key}-`));
-    return mine[cable % Math.max(1, mine.length)]?.network ?? null;
+    const d = mine[cable % Math.max(1, mine.length)];
+    return d ? networkOfDevice(plan, d) : null;
   };
   for (const run of deviceCables(config, plan)) {
     if (run.device === 'router') continue;

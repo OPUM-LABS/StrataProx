@@ -1,13 +1,37 @@
 import { useSyncExternalStore } from 'react';
+import { STORAGE_PREFIX } from '../lib/appInfo.ts';
+import { SIGNED_OUT } from '../lib/service.ts';
 import { parseHash } from '../lib/routes.ts';
 import { createDesignHistory } from './designHistory.ts';
 import { projectStore } from './projectStore.ts';
 
-/** The history of the open project, from when the page was loaded. */
-export const designHistory = createDesignHistory(projectStore, () => {
-  const route = parseHash(window.location.hash);
-  return route.view === 'wizard' ? route.step : route.view === 'health' ? 'health' : null;
-});
+const KEPT = `${STORAGE_PREFIX}:undo`;
+
+/** The history of the open project in this tab; it outlives loading the page again. */
+export const designHistory = createDesignHistory(
+  projectStore,
+  () => {
+    const route = parseHash(window.location.hash);
+    return route.view === 'wizard' ? route.step : route.view === 'health' ? 'health' : null;
+  },
+  undefined,
+  {
+    read: () => sessionStorage.getItem(KEPT),
+    write: (text) => {
+      try {
+        if (text === null) sessionStorage.removeItem(KEPT);
+        else sessionStorage.setItem(KEPT, text);
+      } catch {
+        // Full or blocked: the way back ends with the page then.
+      }
+    },
+  },
+);
+// Not on every edit: a phone hides the page before it throws it away, too.
+window.addEventListener('pagehide', designHistory.keep);
+
+// Whoever signs in next in this tab must not find it.
+window.addEventListener(SIGNED_OUT, designHistory.clear);
 
 export const useDesignHistory = () =>
   useSyncExternalStore(designHistory.subscribe, designHistory.view);

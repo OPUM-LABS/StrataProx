@@ -1350,9 +1350,12 @@ function FailureReport({ failure }: { failure: FailureSim }) {
   const box =
     failure.verdict === 'outage'
       ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40'
-      : failure.verdict === 'degraded'
-        ? 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40'
-        : 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40';
+      : ok
+        ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40'
+        : failure.verdict === 'degraded'
+          ? // Milder than an interruption: everything goes on.
+            'border-blue-300 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/40'
+          : 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40';
   const Head = ok ? CircleCheck : failure.verdict === 'outage' ? CircleAlert : TriangleAlert;
   return (
     <div className={`rounded-lg border px-3 py-2 text-xs ${box}`}>

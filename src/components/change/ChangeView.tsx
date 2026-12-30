@@ -16,13 +16,15 @@ interface ChangeViewProps {
   onDone: (result: LibraryResult) => void;
   /** What failed, from a failure simulation's link: preselected in the start form. */
   repair?: Repair;
+  /** The server somebody wants to take out, from its bin in the design. */
+  removing?: number | undefined;
 }
 
 /**
  * A change to the running cluster (PLAN.md v1.8 item 4): start one, see what the target
  * changes and the plan from Before to After, and finish or cancel it.
  */
-export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
+export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeViewProps) {
   const change = useProject((s) => s.change);
   const t = useT();
   const c = t.projects.change;
@@ -84,8 +86,9 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
         />
       ) : (
         <StartChange
-          key={repair ? `${repair.kind}-${repair.node}` : 'plan'}
+          key={repair ? `${repair.kind}-${repair.node}` : `plan-${removing ?? ''}`}
           initial={repair}
+          removing={removing}
           onEditTarget={onEditTarget}
         />
       )}

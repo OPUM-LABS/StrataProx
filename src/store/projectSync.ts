@@ -107,6 +107,8 @@ interface SyncState {
   service: string;
   /** Whose copies these are: the next one who signs in here may see others. */
   user?: string;
+  /** By project, its customer as last told: what is kept of one that is gone stays with them. */
+  owners?: Record<string, string>;
 }
 
 /** `outdated`: the page is of another build than the service. `failed`: see `problem`. */
@@ -162,6 +164,8 @@ export const hashOf = (project: ProjectData): string => shortHash(JSON.stringify
 
 export class Offline extends Error {}
 export class SignedOut extends Error {}
+/** The service says that they may not do this. */
+export class Refused extends Error {}
 
 export function createProjectSync({
   library,
@@ -190,6 +194,12 @@ export function createProjectSync({
   /** For whom a new project is; null = as the service has it, or nobody. */
   customerForNew?: () => string | null;
 }) {
+  /** The customer of a project, also of one that only waits here or is gone from the service. */
+  const ownerOf = (id: string): string | undefined =>
+    access.projects[id]?.customer ??
+    library.list().find((p) => p.id === id)?.customer ??
+    readState()?.owners?.[id];
+  library.askWhose((of) => (of ? ownerOf(of) : (customerForNew() ?? undefined)));
   let access: Access = { customers: [], projects: {}, known: false };
   let view: SyncView = {
     status: 'starting',
@@ -315,6 +325,7 @@ export function createProjectSync({
    */
   function keepVariant(
     s: SyncState,
+    of: string,
     data: ProjectData,
     kind: SyncNotice['kind'],
     here = false,
@@ -324,7 +335,7 @@ export function createProjectSync({
     const copy = structuredClone(data);
     copy.config.meta.name = name;
     const before = new Set(ids());
-    const r = library.keep(copy);
+    const r = library.keep(copy, of);
     if (!r.ok) throw new Error(r.error);
     if (here) s.local.push(...ids().filter((id) => !before.has(id)));
     notice({ kind, name: as, variant: name });
@@ -373,7 +384,7 @@ export function createProjectSync({
       const theirs = parseProjectFile(stored.text);
       if (mine && theirs.ok && hashOf(theirs.project) !== mine.hash) {
         const data = mine.data();
-        if (data && !isEmptyProject(data)) keepVariant(s, data, 'older', true);
+        if (data && !isEmptyProject(data)) keepVariant(s, p.id, data, 'older', true);
       }
       take(s, stored);
     }
@@ -397,7 +408,7 @@ export function createProjectSync({
       const data = mine?.data();
       const { activeId } = library.getIndex();
       const other = data && theirs.ok && hashOf(theirs.project) !== mine!.hash;
-      if (other) keepVariant(s, data, 'repaired', true, theirs.project.config.meta.name);
+      if (other) keepVariant(s, id, data, 'repaired', true, theirs.project.config.meta.name);
       if (!take(s, stored)) continue;
       const name = library.list().find((p) => p.id === id)?.name ?? '';
       if (!other) notice({ kind: 'repaired', name, variant: '' });
@@ -425,7 +436,8 @@ export function createProjectSync({
     }
   }
 
-  async function send(s: SyncState, deleted: string[]) {
+  /** `others`: the service has projects already. */
+  async function send(s: SyncState, deleted: string[], others: boolean) {
     for (const id of ids()) {
       if (s.local.includes(id)) continue;
       const now = current(id);
@@ -439,9 +451,12 @@ export function createProjectSync({
       }
       if (refused.get(id)?.at === hash) continue;
       const data = now.data()!;
-      const customer = k ? null : customerForNew();
-      if (!k && access.known && !customer) {
-        // They may make none anywhere: it stays in this browser.
+      // It only stands in for one that is gone; nobody made it.
+      const alone = library.list().find((p) => p.id === id)?.standsIn;
+      if (!k && others && alone && isEmptyProject(data)) continue;
+      const customer = k ? null : (ownerOf(id) ?? customerForNew());
+      if (!k && access.known && !mayMakeFor(customer)) {
+        // They may make none for this customer: it stays in this browser, and goes to no other.
         s.local.push(id);
         writeState(s);
         continue;
@@ -461,11 +476,11 @@ export function createProjectSync({
         s.known[id] = { revision: r.revision, hash, ...(r.tag && { tag: r.tag }) };
       else if ('conflict' in r) {
         if (!(await merge(s, r.conflict))) {
-          keepVariant(s, latest(), 'conflict');
+          keepVariant(s, id, latest(), 'conflict');
           take(s, r.conflict);
         }
       } else if (deleted.includes(id)) {
-        keepVariant(s, latest(), 'deleted');
+        keepVariant(s, id, latest(), 'deleted');
         dropGone(s, id);
       } else keepHere(s, id);
       writeState(s);
@@ -516,7 +531,7 @@ export function createProjectSync({
         const theirs = parseProjectFile(stored.text);
         const data = mine.data();
         if (data && theirs.ok && hashOf(theirs.project) !== mine.hash)
-          keepVariant(s, data, 'older', true);
+          keepVariant(s, p.id, data, 'older', true);
       }
       const open = library.getIndex().activeId === p.id;
       const before = open && k && stored.by && stored.by !== view.me ? library.read(p.id) : null;
@@ -551,6 +566,8 @@ export function createProjectSync({
     take(s, await api.get(id));
     writeState(s);
   }
+  const mayMakeFor = (customer: string | null) =>
+    customer !== null && access.customers.some((c) => c.id === customer && c.right === 'edit');
   const looksOnly = (id: string) => access.projects[id]?.right === 'view';
 
   /** The list, and what it says about whoever is signed in. */
@@ -583,6 +600,7 @@ export function createProjectSync({
     for (const id of ids()) library.drop(id);
     storage.removeItem(SYNC_KEY);
     s.known = {};
+    s.owners = {};
   }
 
   /** The list this page has worked through, with what it could not take. */
@@ -610,10 +628,12 @@ export function createProjectSync({
         if (known) await repair(before!, list);
         const s = known ? before! : await begin(list);
         if (list.me) s.user = list.me.name;
+        const told = Object.entries(access.projects).filter(([, p]) => p.customer);
+        s.owners = { ...s.owners, ...Object.fromEntries(told.map(([id, p]) => [id, p.customer])) };
         library.repaired();
         if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
         takeAway(s, list);
-        await send(s, list.deleted ?? []);
+        await send(s, list.deleted ?? [], list.projects.length > 0);
         await fetchChanges(s);
         showProblems();
         show({ status: 'synced', problem: '' });
@@ -644,7 +664,8 @@ export function createProjectSync({
     /**
      * Makes an older revision of a project the current one. What changed here is sent first,
      * so it is kept among the revisions too. False when the project changed elsewhere in
-     * between: it then shows that version, and nothing was restored.
+     * between: it then shows that version, and nothing was restored. Throws `Refused` when they may
+     * only look at it.
      */
     async restore(id: string, revision: number): Promise<boolean> {
       // One that was under way may have begun before the last change; the next one sends it.
@@ -677,6 +698,8 @@ export function createProjectSync({
     moveIn(id: string) {
       const s = readState();
       if (!s) return;
+      const customer = ownerOf(id) ?? customerForNew();
+      if (customer) library.belongsTo(id, customer);
       writeState({ ...s, local: s.local.filter((l) => l !== id) });
       void pass();
     },

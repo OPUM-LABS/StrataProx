@@ -50,13 +50,28 @@ export const makesFor = (a: Access = access) => a.customers.filter((c) => c.righ
 export const mayMake = (a: Access = access): boolean =>
   !hasService || !a.known || me.role === 'admin' || makesFor(a).length > 0;
 
-/** Chooses for whom the next project is made. */
+/** Whether they may make a copy of this project: it stays with the same customer. */
+export const mayCopy = (
+  id: string,
+  a: Access = access,
+  customer = a.projects[id]?.customer,
+): boolean => {
+  return customer ? makesFor(a).some((c) => c.id === customer) : mayMake(a);
+};
+
+/**
+ * Chooses for whom the next project is made. It counts for the pages where one is made, and is
+ * forgotten with them: the next project is no longer about this customer.
+ */
 export function workFor(customer: string | null) {
   chosen = customer;
 }
 /** For whom a new project is: as chosen, else as the open one, else the first possible. */
-export function customerForNew(open: string, a: Access = access): string | null {
+export function customerForNew(
+  open: string,
+  a: Access = access,
+  own = a.projects[open]?.customer,
+): string | null {
   const may = makesFor(a).map((c) => c.id);
-  const own = a.projects[open]?.customer;
   return [chosen, own, OWN_CUSTOMER].find((c) => c && may.includes(c)) ?? may[0] ?? null;
 }

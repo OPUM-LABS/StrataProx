@@ -91,14 +91,18 @@ describe('the enterprise SAN on a running cluster (v1.12 item 6)', () => {
     const steps = plan(before, target);
     const list = steps.map((s) => s.id).filter((id) => id.startsWith('change.sites'));
     expect(list).toEqual([
-      'change.sites.latency',
+      // Nothing stood in room B yet: only the first one there can tell how far it is.
       'change.sites.move.pve3',
+      'change.sites.latency',
       'change.sites.move.pve4',
       'change.sites.prefer',
     ]);
     const move = steps.find((s) => s.id === 'change.sites.move.pve3')!.commands!;
     expect(move).toContain('ha-manager crm-command node-maintenance enable pve3');
     expect(move).toContain('pvecm status');
+    // From one that stays to the one that moved, never to itself.
+    const latency = steps.find((s) => s.id === 'change.sites.latency')!.commands!;
+    expect(latency).toMatch(/ping .*# on pve1, to pve3 in room B/);
   });
 
   it('moves only the servers whose site changes', () => {

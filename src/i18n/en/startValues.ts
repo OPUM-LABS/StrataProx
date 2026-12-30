@@ -6,6 +6,8 @@ export const startValues = {
   customer: 'Defaults for new projects',
   customerText:
     'Only what is different for this customer. An empty field shows in grey what counts for all customers.',
+  timeHint:
+    'Cluster and Ceph need the same time on every server. Empty: what stands in grey counts. Separate several with commas.',
   example: 'A new project begins with:',
   pattern: 'Name pattern of the servers',
   startWrong: (max: number) => `A number from 0 to ${max}, or empty`,

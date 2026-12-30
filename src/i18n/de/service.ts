@@ -1315,7 +1315,7 @@ export const service: Translation<typeof en> = {
       notConnected: 'Nicht verbunden',
       serial: (serial) => `Seriennummer ${serial}`,
       dryAgain:
-        'Der Plan hat sich seit dem Probelauf geändert, darum wiederholt ihn StrataProx jetzt. Drück danach noch einmal auf den Knopf.',
+        'Seit dem Probelauf hat sich etwas geändert: der Plan oder die Disks eines Servers. Darum wiederholt ihn StrataProx jetzt. Drück danach noch einmal auf den Knopf.',
       connected: (fingerprint) => `Verbunden, ${fingerprint}`,
       noAccess: (fingerprint) => `Nicht verbunden, Fingerabdruck bestätigt: ${fingerprint}`,
       connect: 'Verbinden',

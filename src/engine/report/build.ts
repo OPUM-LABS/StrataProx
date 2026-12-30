@@ -1,3 +1,4 @@
+import { addressFacts } from '../summaryFacts.ts';
 import { upsForServers } from '../../model/ups.ts';
 import { powerPlan } from '../power.ts';
 import { cableCells, cableHeading, cableTables } from '../cableTable.ts';
@@ -1401,6 +1402,8 @@ function network({ config, plan, locale, project }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   const out: Block[] = [
+    heading(2, t.shared),
+    table(['', ''], addressFacts(config, locale).facts),
     ...portGroups(config, plan, true).flatMap((g) => [
       heading(2, groupTitle(t.ports, g)),
       table(
@@ -1686,8 +1689,8 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
 function qdevice({ config, plan, locale }: Context): Block[] {
   const t = MESSAGES[locale].engine.markdown;
   const guide = qdeviceGuide(config, plan, locale);
-  const wanted = guide.applicability === 'required' || guide.applicability === 'recommended';
-  if (!wanted && !plan.derived.hasQDevice) return [];
+  // Of one that would only be better the design check speaks; a guide would look like a step.
+  if (!plan.derived.hasQDevice && guide.applicability !== 'required') return [];
   return [
     note(guide.verdict),
     ...guide.sections.flatMap((s, i) => [

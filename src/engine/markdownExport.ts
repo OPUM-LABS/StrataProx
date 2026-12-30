@@ -289,7 +289,8 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   }
 
   const guide = qdeviceGuide(config, plan, locale);
-  if (guide.applicability === 'required' || guide.applicability === 'recommended' || d.hasQDevice) {
+  // Of one that would only be better the design check speaks; a guide would look like a step.
+  if (d.hasQDevice || guide.applicability === 'required') {
     h(3, t.qdevice);
     p(`> ${guide.verdict}`);
     guide.sections.forEach((s, i) => {

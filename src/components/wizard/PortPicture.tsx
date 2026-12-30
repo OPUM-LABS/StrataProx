@@ -1,7 +1,7 @@
 import { openQuestions } from '../../engine/confirm.ts';
 import { switchWord } from '../../engine/switchNames.ts';
 import { TriangleAlert, Unplug, WandSparkles } from 'lucide-react';
-import { portCable } from '../../engine/cables.ts';
+import { portCable, serversApart } from '../../engine/cables.ts';
 import {
   Fragment,
   useCallback,
@@ -662,15 +662,24 @@ function PortSettings({
   const { link, ports } = card;
   const change = useProject((x) => x.changeSwitches);
   const setCables = useProject((x) => x.setPortCables);
+  // The way to the other room is entered once, for all cables: here it is the one within a room.
+  const metres = serversApart(config) ? config.rooms.distanceM : undefined;
+  const fieldCable = {
+    ...portCable(config, ports[0]!.ref, ports[0]!.speed),
+    ...(metres && {
+      lengthM: portCable(config, ports[0]!.ref, ports[0]!.speed, undefined, false).lengthM,
+    }),
+  };
   const cable = (
     <div className="flex flex-col gap-1.5">
       <p className="text-sm font-medium">{s.lanes.cable}</p>
       <CableField
         name={link?.name ?? s.meshTitle}
-        cable={portCable(config, ports[0]!.ref, ports[0]!.speed)}
+        cable={fieldCable}
         speeds={ports.map((p) => p.speed)}
         onChange={(patch) => setCables(ports.map((p) => p.ref), patch, node)} // prettier-ignore
       />
+      {metres && <p className={muted}>{s.lanes.betweenRooms(metres)}</p>}
     </div>
   );
   if (!link)

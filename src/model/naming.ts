@@ -188,11 +188,13 @@ export function nameableDevices(
 
 /** The names a pattern gives, by key; each kind of device is counted by itself. */
 export function namesByPattern(config: ProjectConfig, pattern: string): Map<string, string> {
-  const counts = new Map<DeviceType, number>();
+  // Two kinds with one short name are counted together: no two get the same name.
+  const counts = new Map<string, number>();
   return new Map(
     nameableDevices(config).map(({ key, type, room }) => {
-      const n = (counts.get(type) ?? 0) + 1;
-      counts.set(type, n);
+      const word = config.network.naming.types[type];
+      const n = (counts.get(word) ?? 0) + 1;
+      counts.set(word, n);
       return [key, numbered(filledIn(config, pattern, type, room), n)];
     }),
   );

@@ -76,14 +76,15 @@ Everything this design needs, with the reason. Prices are up to you.
 | 4× | NVMe SSD, 1.92 TB (ZFS pool), consumer class | 2 per server |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 2 × 2.5 GbE RJ45, 2 × 1 GbE RJ45 for the servers (see the port plan); 4 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 5 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 19× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 5 × remote maintenance (BMCs and management ports); 2 × backup server to switch; 2 × QDevice to switch |
+| 17× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 5 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
+| 2× | Patch cable RJ45 Cat 6, length open | QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server, datastore 4 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 4 TB usable | second PBS or storage for the offsite copy |
 
 ### Design check
 
-57 of 65 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+59 of 67 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
@@ -3336,7 +3337,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-60 of 68 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+62 of 70 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -7495,7 +7496,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-63 of 71 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+65 of 73 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -11785,7 +11786,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-55 of 62 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
+58 of 65 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -15662,7 +15663,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-54 of 61 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+56 of 63 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -19498,11 +19499,13 @@ Everything this design needs, with the reason. Prices are up to you.
 | 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 25 GbE SFP28, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 11 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 12× | DAC cable SFP28, 25 GbE, 3 m | 8 × server to switch; 4 × SAN san-lvm to switch |
-| 6× | Patch cable RJ45 Cat 6, 3 m | 4 × server to switch; 2 × QDevice to switch |
-| 12× | Fibre patch cable LC, multimode OM4, length open | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch |
-| 15× | Patch cable RJ45 Cat 6, length open | 4 × server to switch; 11 × remote maintenance (BMCs and management ports) |
+| 9× | Patch cable RJ45 Cat 6, 3 m | 4 × server to switch; 5 × remote maintenance (BMCs and management ports) |
+| 11× | Fibre patch cable LC, multimode OM4, 60 m | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 1 × backup server to switch |
+| 10× | Patch cable RJ45 Cat 6, 60 m | 4 × server to switch; 6 × remote maintenance (BMCs and management ports) |
+| 1× | DAC cable SFP+, 10 GbE, 3 m | backup server to switch |
+| 2× | Patch cable RJ45 Cat 6, 80 m | QDevice to switch |
 | 20× | Transceiver SFP28 25GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
-| 4× | Transceiver SFP+ 10GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
+| 2× | Transceiver SFP+ 10GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server, datastore 50 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 50 TB usable | second PBS or storage for the offsite copy |
@@ -19513,7 +19516,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-68 of 77 checks passed · 0 critical · 0 warnings · 8 recommendations · 1 accepted risk
+71 of 80 checks passed · 0 critical · 0 warnings · 8 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -19521,7 +19524,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
-- **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
+- **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. With one address on each side, iSCSI has only one path, whatever stands under “Paths”. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
@@ -23846,6 +23849,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
   \`\`\`sh
   ping -c 100 -i 0.2 10.10.20.13   # on pve1, to pve3 in room B: avg and max, 0 % loss
+  ping -c 100 -i 0.2 10.10.21.13   # on pve1, to pve3 in room B: avg and max, 0 % loss
   \`\`\`
 
 - [ ] **2. Create the cluster on pve1** (script) — Create it before any guests exist on the joining servers — a server with guests cannot join.
@@ -24399,7 +24403,8 @@ Everything this design needs, with the reason. Prices are up to you.
 | 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 10 GbE SFP+, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 10 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 24× | DAC cable SFP+, 10 GbE, 3 m | 16 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × Veeam server to switch; 2 × SAN san-lvm to switch |
-| 20× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 10 × remote maintenance (BMCs and management ports); 2 × QDevice to switch |
+| 18× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 10 × remote maintenance (BMCs and management ports) |
+| 2× | Patch cable RJ45 Cat 6, length open | QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server, datastore 40 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Veeam Backup & Replication server | runs Veeam and its Proxmox VE worker VMs; two NICs, one per switch |
@@ -24410,7 +24415,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-59 of 70 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
+62 of 73 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -24418,7 +24423,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
-- **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
+- **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. With one address on each side, iSCSI has only one path, whatever stands under “Paths”. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
@@ -29234,7 +29239,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-39 of 42 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
+41 of 44 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
 
 #### Recommendations
 

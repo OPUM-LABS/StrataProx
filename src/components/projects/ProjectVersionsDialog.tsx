@@ -5,7 +5,10 @@ import { whatChanged } from '../../engine/whatChanged.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import type { ProjectInfo } from '../../lib/serviceTypes.ts';
 import { parseProjectFile } from '../../model/projectFile.ts';
+import { customerName } from '../../lib/rightsText.ts';
+import { mayCopy, rightOf, useAccess } from '../../store/access.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
+import { Refused } from '../../store/projectSync.ts';
 import {
   nameVersion,
   projectRevision,
@@ -37,6 +40,10 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
   const messages = useT();
   const t = messages.projects.versions;
   const w = messages.projects.whatChanged;
+  const access = useAccess();
+  const edits = rightOf(id, access) === 'edit';
+  const copies = mayCopy(id, access);
+  const customer = access.customers.find((c) => c.id === access.projects[id]?.customer);
   const [told, setTold] = useState<{ revision: number; text: string } | null>(null);
   // With seconds: versions often come within a minute.
   const date = new Intl.DateTimeFormat(useDateLocale(), {
@@ -79,7 +86,8 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
           setMessage({ tone: 'success', text });
           setLoaded((n) => n + 1);
         },
-        () => setMessage({ tone: 'error', text: t.unreachable }),
+        (e) =>
+          setMessage({ tone: 'error', text: e instanceof Refused ? t.viewOnly : t.unreachable }),
       )
       .finally(() => setBusy(null));
   };
@@ -121,9 +129,10 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
       if (!read.ok) throw new Error(read.errors.join('; '));
       const at = date.format(new Date(r.savedAt));
       read.project.config.meta.name = t.copyName(r.name, at);
-      const added = projectLibrary().keep(read.project);
+      const added = projectLibrary().keep(read.project, id);
       if (!added.ok) throw new Error(added.error);
-      return t.copied(t.copyName(r.name, at));
+      const whose = access.customers.length > 1 && customer ? customerName(customer, messages) : '';
+      return t.copied(t.copyName(r.name, at), whose);
     });
 
   return (
@@ -151,41 +160,43 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
         {message && <Banner tone={message.tone} title={message.text} />}
         <section className="flex flex-col gap-2">
           <p className="text-slate-600 dark:text-slate-400">{t.intro}</p>
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const name = label.trim();
-              if (!name) return;
-              run('save', async () => {
-                // What was changed a moment ago belongs to it.
-                await serviceProjects()?.pass();
-                await nameVersion(id, name);
-                setLabel('');
-                return t.savedAs(name);
-              });
-            }}
-          >
-            <Field label={t.saveName} className="min-w-52 flex-1">
-              {(field) => (
-                <input
-                  id={field}
-                  maxLength={80}
-                  placeholder={t.savePlaceholder}
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  className={inputClass}
-                />
-              )}
-            </Field>
-            <Button
-              type="submit"
-              busy={busy === 'save'}
-              disabled={busy !== null || label.trim() === ''}
+          {edits && (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = label.trim();
+                if (!name) return;
+                run('save', async () => {
+                  // What was changed a moment ago belongs to it.
+                  await serviceProjects()?.pass();
+                  await nameVersion(id, name);
+                  setLabel('');
+                  return t.savedAs(name);
+                });
+              }}
             >
-              {t.save}
-            </Button>
-          </form>
+              <Field label={t.saveName} className="min-w-52 flex-1">
+                {(field) => (
+                  <input
+                    id={field}
+                    maxLength={80}
+                    placeholder={t.savePlaceholder}
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                    className={inputClass}
+                  />
+                )}
+              </Field>
+              <Button
+                type="submit"
+                busy={busy === 'save'}
+                disabled={busy !== null || label.trim() === ''}
+              >
+                {t.save}
+              </Button>
+            </form>
+          )}
           {revisions === null ? (
             <p className="text-slate-600 dark:text-slate-400">{t.loading}</p>
           ) : revisions.length === 0 ? (
@@ -228,23 +239,27 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                   >
                     {told?.revision === r.revision ? w.hide : w.after}
                   </Button>
-                  <Button
-                    busy={busy === `c${r.revision}`}
-                    disabled={busy !== null}
-                    onClick={() => copy(r)}
-                  >
-                    {t.openCopy}
-                  </Button>
-                  <Button
-                    busy={busy === `r${r.revision}`}
-                    disabled={busy !== null}
-                    onClick={() => {
-                      if (window.confirm(t.restoreConfirm(date.format(new Date(r.savedAt)))))
-                        restore(r);
-                    }}
-                  >
-                    {t.restore}
-                  </Button>
+                  {copies && (
+                    <Button
+                      busy={busy === `c${r.revision}`}
+                      disabled={busy !== null}
+                      onClick={() => copy(r)}
+                    >
+                      {t.openCopy}
+                    </Button>
+                  )}
+                  {edits && (
+                    <Button
+                      busy={busy === `r${r.revision}`}
+                      disabled={busy !== null}
+                      onClick={() => {
+                        if (window.confirm(t.restoreConfirm(date.format(new Date(r.savedAt)))))
+                          restore(r);
+                      }}
+                    >
+                      {t.restore}
+                    </Button>
+                  )}
                   {told?.revision === r.revision && (
                     <p className="basis-full rounded-sm bg-slate-500/10 px-3 py-2">{told.text}</p>
                   )}

@@ -278,7 +278,8 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'network.nicNames',
     step: 'network',
     label: (t) => t.wizard.nicNames.title,
-    words: 'nic interface names namen eno1 enp schnittstelle',
+    words:
+      'nic interface names namen eno1 enp schnittstelle which port is which find blink socket light welcher port ist welcher blinken buchse finden',
   },
   {
     field: 'network.lldp',
@@ -1054,5 +1055,6 @@ export const NOT_SEARCHED: Record<string, string> = {
   'storage.sanMirror.witness': 'a follow-up question',
   'windows.basis': 'a follow-up question',
   'rooms.between': 'only with two rooms',
+  'rooms.distanceM': 'only with two rooms',
   'rooms.offsite': 'part of the offsite copy',
 };

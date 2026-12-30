@@ -78,7 +78,13 @@ export function ValidatedInput<T>({
         autoComplete="off"
         onFocus={() => (before.current = value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') settle();
+          if (e.key !== 'Enter') return;
+          if (late) {
+            // What it opens takes the focus at once: the same key would press its first button.
+            e.preventDefault();
+            settle();
+            e.currentTarget.form?.requestSubmit();
+          }
         }}
         onBlur={() => {
           settle();

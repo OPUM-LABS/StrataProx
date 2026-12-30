@@ -1,3 +1,4 @@
+import { StartValuesSchema, type StartValues } from '../src/model/startValues.ts';
 import { fileDeed } from './fileApi.ts';
 import { changedKeys } from '../src/engine/whatChanged.ts';
 import { readLicence } from '../src/lib/licence.ts';
@@ -177,10 +178,23 @@ function customerDeed({ customers, projects, servers }: Asked, path: string, giv
     case 'logo':
       return { event: 'customerLogo', customer: id };
     case 'start':
-      return id ? { event: 'customerStart', customer: id } : { event: 'startChanged' };
+      return {
+        ...(id ? { event: 'customerStart' as const, customer: id } : { event: 'startChanged' as const }), // prettier-ignore
+        detail: startDetail(id ? customers.startOf(id) : customers.start, given.values),
+      };
     default:
       return undefined;
   }
+}
+
+/** Which fields are different, `pattern,domain`; never what stands in them. */
+function startDetail(was: StartValues, given: unknown): string {
+  const now = (given ?? {}) as Record<string, unknown>;
+  const before = was as Record<string, unknown>;
+  const print = (v: unknown) => JSON.stringify(v ?? '');
+  return Object.keys(StartValuesSchema.shape)
+    .filter((k) => print(before[k]) !== print(now[k]))
+    .join(',');
 }
 
 function serverName(servers: Asked['servers'], id: string): string {

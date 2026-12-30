@@ -164,9 +164,9 @@ describe('the defaults in StrataProx', () => {
 
   it('are in the log, without what they say', () => {
     const a = asked({ customers });
-    expect(deedOf(a, '/api/customers/start', { id: '', values: COMPANY })).toEqual({ event: 'startChanged' }); // prettier-ignore
+    expect(deedOf(a, '/api/customers/start', { id: '', values: COMPANY })).toMatchObject({ event: 'startChanged', detail: expect.stringMatching(/^[a-zA-Z,]+$/) }); // prettier-ignore
     expect(deedOf(a, '/api/customers/start', { id: OWN_CUSTOMER, values: {} })).toEqual({
-      ...{ event: 'customerStart', customer: OWN_CUSTOMER },
+      ...{ event: 'customerStart', customer: OWN_CUSTOMER, detail: '' },
     });
   });
 

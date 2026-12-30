@@ -13,6 +13,8 @@ export const serverList: Translation<typeof en> = {
   clusterName: 'Cluster-Namen ändern',
   single: 'Ein Server, kein Cluster',
   add: 'Server hinzufügen',
+  nameTaken: (list) =>
+    `Ein anderer Cluster dieses Kunden hat schon einen Server mit diesem Namen: ${list}. Gib ihm mit dem Stift einen anderen, damit niemand die beiden verwechselt.`,
   showEach: 'Einzeln zeigen',
   hardware: (cores, ramGb) =>
     [cores > 0 && `${cores} Kerne`, ramGb > 0 && `${ramGb} GB RAM`].filter(Boolean).join(', '),

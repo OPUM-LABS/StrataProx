@@ -30,6 +30,10 @@ export interface ProjectEntry {
   /** Name and last change as of the last save; the open project shows its live values. */
   name: string;
   updatedAt: string;
+  /** Whose it is, settled when it was made: the service is only told a moment later. */
+  customer?: string;
+  /** Nobody made it: there only has to be one while no other is left. */
+  standsIn?: true;
 }
 
 export interface LibraryIndex {
@@ -53,6 +57,8 @@ export function createProjectLibrary(
   now: () => Date = () => new Date(),
 ) {
   const listeners = new Set<() => void>();
+  /** Whose a new project is; `of`: the one it is a copy of. Undefined = nobody can tell yet. */
+  let whose: (of?: string) => string | undefined = () => undefined;
   let index: LibraryIndex = load();
   if (store.getState().restoreError !== null) recover();
 
@@ -86,8 +92,9 @@ export function createProjectLibrary(
     });
   }
 
-  function entryOf(id: string, data: ProjectData): ProjectEntry {
-    return { id, name: data.config.meta.name, updatedAt: data.config.meta.updatedAt };
+  function entryOf(id: string, data: ProjectData, customer?: string): ProjectEntry {
+    const { name, updatedAt } = data.config.meta;
+    return { id, name, updatedAt, ...(customer && { customer }) };
   }
 
   function load(): LibraryIndex {
@@ -170,19 +177,38 @@ export function createProjectLibrary(
   /** Projects with the open one's live name and date. */
   function withLive(i: LibraryIndex): ProjectEntry[] {
     const data = pickProjectData(store.getState());
-    return i.projects.map((p) => (p.id === i.activeId ? entryOf(p.id, data) : p));
+    return i.projects.map((p) =>
+      p.id === i.activeId ? { ...p, ...entryOf(p.id, data, p.customer) } : p,
+    );
   }
 
-  /** Saves the open project, then opens `project` under `id` (new or existing entry). */
-  function open(id: string, project: ProjectData, isNew: boolean): LibraryResult {
+  /**
+   * Saves the open project, then opens `project` under `id` (new or existing entry); `of`: the one
+   * a new one is a copy of.
+   */
+  function open(
+    id: string,
+    project: ProjectData,
+    isNew: boolean,
+    of?: string,
+    nobodys = false,
+  ): LibraryResult {
     const before = pickProjectData(store.getState());
+    const customer = nobodys
+      ? undefined
+      : isNew
+        ? whose(of)
+        : index.projects.find((p) => p.id === id)?.customer;
     const projects = withLive(index);
     try {
       saveActive();
       if (isNew) storage.setItem(projectKey(id), compact(project, now()));
       store.getState().loadProject(project);
       saved();
-      const entry = entryOf(id, project);
+      const entry: ProjectEntry = {
+        ...entryOf(id, project, customer),
+        ...(nobodys && { standsIn: true }),
+      };
       commit({
         ...index,
         activeId: id,
@@ -240,6 +266,15 @@ export function createProjectLibrary(
       return () => listeners.delete(listener);
     },
     getIndex: () => index,
+    /** Who tells whose a new project is (with the service, which knows the customers). */
+    askWhose(tell: typeof whose) {
+      whose = tell;
+    },
+    /** Settles whose a project is that only waits here. */
+    belongsTo(id: string, customer: string) {
+      const projects = withLive(index).map((p) => (p.id === id ? { ...p, customer } : p));
+      commit({ ...index, projects });
+    },
     /** Projects whose copy here could not be read, until the service's copy took its place. */
     damaged: (): string[] => index.damaged ?? [],
     repaired() {
@@ -252,15 +287,18 @@ export function createProjectLibrary(
     /** Opens project `id`. Its saved data is checked first; on failure nothing changes. */
     switchTo,
 
-    /** A new, empty project with a name of its own, opened right away. */
-    create(): LibraryResult {
+    /**
+     * A new, empty project with a name of its own, opened right away. `standsIn`: nobody asked for
+     * it, there only has to be one; it is no customer's.
+     */
+    create(standsIn = false): LibraryResult {
       const project = newProject(now());
       const { meta } = project.config;
       meta.name = freeName(
         meta.name,
         withLive(index).map((p) => p.name),
       );
-      return open(newId(), project, true);
+      return open(newId(), project, true, undefined, standsIn);
     },
 
     /** `name`, or with a number when a project has it; the empty one that is open does not count. */
@@ -278,10 +316,21 @@ export function createProjectLibrary(
      */
     begin(project: ProjectData): LibraryResult {
       if (!isEmptyProject(pickProjectData(store.getState()))) return this.add(project);
+      const { activeId } = index;
+      const customer = whose();
+      const now = whose(activeId);
+      if (customer && now && customer !== now) {
+        // The empty one is of another customer: this one must not become theirs.
+        const added = this.add(project);
+        return added.ok ? this.remove(activeId) : added;
+      }
       try {
         store.getState().loadProject(project);
         saveActive();
-        commit({ ...index, projects: withLive(index) });
+        const projects = withLive(index).map((p) =>
+          p.id === activeId && customer ? { ...p, customer } : p,
+        );
+        commit({ ...index, projects });
         return { ok: true };
       } catch (e) {
         return fail(e);
@@ -293,12 +342,16 @@ export function createProjectLibrary(
       return open(newId(), project, true);
     },
 
-    /** Adds a project as a new entry without opening it (the state before a change). */
-    keep(project: ProjectData): LibraryResult {
+    /**
+     * Adds a project as a new entry without opening it: the state before a change, a copy or a
+     * version of project `of`, whose customer it stays with.
+     */
+    keep(project: ProjectData, of: string): LibraryResult {
       try {
         const id = newId();
+        const customer = whose(of);
         storage.setItem(projectKey(id), compact(project, now()));
-        commit({ ...index, projects: [...withLive(index), entryOf(id, project)] });
+        commit({ ...index, projects: [...withLive(index), entryOf(id, project, customer)] });
         return { ok: true };
       } catch (e) {
         return fail(e);
@@ -312,18 +365,18 @@ export function createProjectLibrary(
     finishChange(beforeName: string, open = 0, facts: string[] = []): LibraryResult {
       const before = store.getState().finishChange(beforeName, open, facts);
       if (!before) return { ok: false, error: 'No change is open' };
-      return this.keep(before);
+      return this.keep(before, index.activeId);
     },
 
     /** A copy of the open project under `name` (a variant to compare), opened right away. */
     duplicate(name: string): LibraryResult {
-      return open(newId(), renewed(pickProjectData(store.getState()), name), true);
+      return open(newId(), renewed(pickProjectData(store.getState()), name), true, index.activeId);
     },
 
     /** A copy of project `id` under `name`; the open project stays open. */
     copy(id: string, name: string): LibraryResult {
       const data = this.read(id);
-      return data ? this.keep(renewed(data, name)) : fail(`No saved data for project ${id}`);
+      return data ? this.keep(renewed(data, name), id) : fail(`No saved data for project ${id}`);
     },
 
     /** Renames a project that is not open (the open one is renamed in the top bar). */
@@ -400,7 +453,7 @@ export function createProjectLibrary(
     drop(id: string): LibraryResult {
       if (!index.projects.some((p) => p.id === id)) return { ok: true };
       if (index.projects.length <= 1) {
-        const made = this.create();
+        const made = this.create(true);
         if (!made.ok) return made;
       }
       return this.remove(id);

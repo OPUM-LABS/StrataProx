@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { roomLinks, type RoomLine } from '../../engine/roomLinks.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { integerParser } from '../../lib/parsers.ts';
+import { decimalParser, integerParser } from '../../lib/parsers.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { More } from '../ui/Info.tsx';
@@ -11,11 +11,13 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 const parseFibres = integerParser(0, 9999, { emptyAs: 0 });
+const parseMetres = decimalParser(0, 40_000, { unit: 'm', emptyAs: 0 });
 
 /** The cables of the plan between room A and B, and what there is to carry them. */
 export function RoomsBetween() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateRooms);
+  const change = useProject((s) => s.changeRooms);
   const plan = useNetworkPlan();
   const links = useMemo(() => roomLinks(config, plan), [config, plan]);
   const t = useT();
@@ -32,6 +34,12 @@ export function RoomsBetween() {
           ? bom.device[l.device!]('').replace(/ {2,}/g, ' ')
           : bom.use[l.use];
   const r = t.rooms.between;
+  const setDistance = (metres: number) =>
+    change((c) => {
+      const rooms = { ...c.rooms, distanceM: metres };
+      if (metres === 0) delete (rooms as Partial<typeof rooms>).distanceM;
+      return { ...c, rooms };
+    }, true);
   return (
     <div
       data-field="rooms.between"
@@ -60,6 +68,24 @@ export function RoomsBetween() {
       </p>
       {links.lines.length > 0 && (
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <Field
+            label={r.distance}
+            hint={r.distanceHint}
+            field="rooms.distanceM"
+            className="w-full max-w-sm"
+          >
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={config.rooms.distanceM ?? 0}
+                parse={parseMetres}
+                format={(n) => (n === 0 ? '' : String(n))}
+                onCommit={setDistance}
+                mono
+              />
+            )}
+          </Field>
           <Segmented
             label={b.title}
             value={between?.way ?? null}

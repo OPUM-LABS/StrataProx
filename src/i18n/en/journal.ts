@@ -4,6 +4,23 @@ import type { RoundStep } from '../../lib/serviceTypes.ts';
 const about = (what: string) => (what ? `: ${what}` : '');
 const on = (server: string) => (server ? ` on ${server}` : '');
 
+/** Which defaults: the log has their names in the code, never what stands in them. */
+const START: Record<string, string> = {
+  pattern: 'name pattern of the servers',
+  start: 'first number',
+  domain: 'domain',
+  devicePattern: 'names of the devices',
+  types: 'short names',
+  timeServers: 'time servers',
+};
+const startFields = (d: string): string =>
+  d
+    ? `: ${d
+        .split(',')
+        .map((k) => START[k] ?? k)
+        .join(', ')}`
+    : '';
+
 /** The log of who did what (self-hosted only). `a` = what it was about, `d` = a detail of it. */
 export const journal = {
   title: 'Log',
@@ -110,8 +127,10 @@ export const journal = {
       `Changed the number of the customer${about(a)}, now ${d}`,
     customerMail: () => 'Changed who gets the nightly report of the customer',
     customerLogo: () => 'Changed the logo of the customer',
-    customerStart: () => 'Changed what new projects of the customer begin with',
-    startChanged: () => 'Changed what new projects begin with',
+    customerStart: (_: string, d: string) =>
+      `Changed the defaults for new projects of the customer${startFields(d)}`,
+    startChanged: (_: string, d: string) =>
+      `Changed the defaults for new projects${startFields(d)}`,
     fitChanged: () =>
       'Changed which clusters of the customer are compared, or how they are connected',
     fitAccepted: () => 'Accepted that two clusters of the customer get in each other’s way',

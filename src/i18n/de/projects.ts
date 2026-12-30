@@ -124,8 +124,12 @@ export const projects: Translation<typeof en> = {
     restored: (at) => `Die Version vom ${at} ist jetzt die aktuelle.`,
     changedMeanwhile:
       'Das Projekt wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; nichts wurde wiederhergestellt.',
+    viewOnly: 'Nichts wurde wiederhergestellt: Du darfst dieses Projekt nur ansehen.',
     copyName: (name, at) => `${name} (${at})`,
-    copied: (name) => `„${name}“ wurde zu deinen Projekten hinzugefügt.`,
+    copied: (name, customer) =>
+      customer
+        ? `„${name}“ wurde zu den Projekten von ${customer} hinzugefügt.`
+        : `„${name}“ wurde zu deinen Projekten hinzugefügt.`,
     deletedTitle: 'Gelöschte Projekte',
     noneDeleted: 'Keine. StrataProx behält die letzten 50 gelöschten Projekte.',
     deletedAt: (at) => `gelöscht ${at}`,
@@ -345,7 +349,9 @@ export const projects: Translation<typeof en> = {
     localTitle: (n) =>
       n === 1 ? 'Ein Projekt nur in diesem Browser' : `${n} Projekte nur in diesem Browser`,
     localText:
-      'Dieser Browser hatte sie, bevor er StrataProx kannte. Übernimm sie in StrataProx, damit andere Browser sie auch sehen; oder lösche, was du nicht mehr brauchst.',
+      'Andere Browser sehen sie nicht. Übernimm sie in StrataProx, oder lösche, was du nicht mehr brauchst.',
+    localStays:
+      'Andere Browser sehen sie nicht. Du darfst für diesen Kunden keine Projekte anlegen, darum lassen sie sich nicht übernehmen.',
     onlyHere: 'nur in diesem Browser',
     show: 'Auf der Seite Projekte zeigen',
     moveInAll: (n) => `Alle ${n} übernehmen`,

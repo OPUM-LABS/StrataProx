@@ -1,12 +1,12 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { freeStart } from '../../engine/clusterFit.ts';
+import { freeStart, nextStart } from '../../engine/clusterFit.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
 import { withFreeStart, type FreeStart } from '../../model/freeStart.ts';
 import { patternName } from '../../model/naming.ts';
 import { hasStart, withStartValues, type StartValues } from '../../model/startValues.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
-import { useOtherClusters } from '../customers/useFitClusters.ts';
+import { useAllClusters, useOtherClusters } from '../customers/useFitClusters.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { toHash, type StartWith } from '../../lib/routes.ts';
@@ -203,7 +203,14 @@ function NewCluster({
   const t = T.projects.start;
   const { others } = useOtherClusters(customer);
   const access = useAccess();
-  const start = useMemo(() => startValuesOf(customer, access), [customer, access]);
+  const all = useAllClusters(customer);
+  const start = useMemo(() => {
+    const values = startValuesOf(customer, access);
+    // One's own projects are often tests, so their networks do not count; a name exists only once.
+    if (others.length > 0) return values;
+    const next = nextStart(all, withStartValues(createDefaultConfig(), values));
+    return next === null ? values : { ...values, start: next };
+  }, [customer, access, others, all]);
   const free = useMemo(
     () =>
       others.length > 0 ? freeStart(others, withStartValues(createDefaultConfig(), start)) : null,

@@ -20,6 +20,8 @@ import type { SwitchPortRow } from './switchPortPlan.ts';
 export interface CableRow extends SwitchPortRow {
   /** The port on the switch; '' while nobody has said which ports it has. */
   at: string;
+  /** The other switch, by its number, where it goes to one. */
+  to?: number;
 }
 export interface CableTable {
   /** The number of the switch. */
@@ -45,6 +47,8 @@ export function cableTables(
   const lags = switchLags(config, faces);
   const word = MESSAGES[locale].engine.switchFaces;
   const nth = (c: Plugged) => Number(/(\d+)$/.exec(c.key)?.[1] ?? 1);
+  const largest = (tagged: readonly number[] = []) =>
+    Math.max(1500, ...plan.assignments.flatMap((a) => (a.vlan !== null && tagged.includes(a.vlan) ? [a.mtu] : []))); // prettier-ignore
   const most = (f: SwitchFace) => Math.max(1500, ...f.cables.map((c) => c.row?.mtu ?? 0));
   return faces.map((f) => {
     const portOf = (c: Plugged) => f.ports.find((p) => p.cable?.key === c.key);
@@ -62,14 +66,15 @@ export function cableTables(
           untagged: null,
           tagged: [],
         },
-        // What goes through has to fit: as large as on the ports of both switches.
-        mtu: there ? Math.min(most(f), most(there)) : 1500,
+        // What goes through has to fit: as large as on the ports of both switches, or as what a
+        // network on the cable has.
+        mtu: there ? Math.max(Math.min(most(f), most(there)), largest(v?.tagged)) : 1500,
         description: [c.device, there?.guessed ? word.cable(nth(c)) : c.port, c.note]
           .filter(Boolean)
           .join(' '),
       };
       return {
-        row: { ...(c.row ?? usual), ...(v ?? {}), at: f.guessed ? '' : (port?.label ?? '') },
+        row: { ...(c.row ?? usual), ...(v ?? {}), at: f.guessed ? '' : (port?.label ?? ''), ...(there && { to: switchIndex(there.id) }) }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
         rank: f.guessed ? ORDER[c.of] : (port?.number ?? 999),
       };

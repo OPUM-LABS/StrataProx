@@ -49,7 +49,9 @@ export function settingAt(path: Path): { field: string; label: (t: Messages) => 
 export function valueText(v: unknown, t: Messages): string {
   if (typeof v === 'boolean') return v ? t.engine.report.yes : t.engine.report.no;
   if (typeof v === 'number') return t.common.num(String(v));
-  return typeof v === 'string' && v.length <= 60 ? v : '';
+  // A short list of names or addresses, such as the time servers.
+  const text = Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.join(', ') : v;
+  return typeof text === 'string' && text.length <= 60 ? text : '';
 }
 
 /** Part of an area with a name of its own: `network.switch`. */

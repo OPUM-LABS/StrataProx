@@ -4,7 +4,7 @@ import { useT } from '../../i18n/index.ts';
 import { OWN_CUSTOMER } from '../../lib/rights.ts';
 import { customerLabel, customerName } from '../../lib/rightsText.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
-import { mayMake, useAccess, workFor } from '../../store/access.ts';
+import { mayCopy, mayMake, useAccess, workFor } from '../../store/access.ts';
 import { toHash, type Route } from '../../lib/routes.ts';
 import {
   projectLibrary,
@@ -21,6 +21,7 @@ import { inputClass } from '../ui/Field.tsx';
 import { CustomerLogo } from '../customers/CustomerLogo.tsx';
 import { OwnNumber } from '../customers/OwnNumber.tsx';
 import { NewCustomer } from '../customers/NewCustomer.tsx';
+import { ForCustomer } from './ForCustomer.tsx';
 import { DeletedProjects } from './DeletedProjects.tsx';
 import { OrphanDeployments } from './OrphanDeployments.tsx';
 import { ProjectTile } from './ProjectTile.tsx';
@@ -88,6 +89,8 @@ export function ProjectsView({
       )
     : projects;
   const here = projects.filter((e) => local.includes(e.id));
+  /** One of a customer for whom they may make none stays where it is. */
+  const movable = here.filter((e) => mayCopy(e.id, access, e.customer));
   const orphans = deploying.filter((d) => !projects.some((e) => e.id === d.projectId));
 
   /** The state before a change: no cluster of its own that could be well or not. */
@@ -165,13 +168,16 @@ export function ProjectsView({
       <FirstStepsHint />
       {here.length > 0 && (
         <Banner tone="info" title={p.sync.localTitle(here.length)}>
-          <p>{p.sync.localText}</p>
-          <Button
-            className="mt-2"
-            onClick={() => here.forEach((e) => serviceProjects()?.moveIn(e.id))}
-          >
-            {here.length === 1 ? p.sync.moveIn : p.sync.moveInAll(here.length)}
-          </Button>
+          <p>{movable.length > 0 ? p.sync.localText : p.sync.localStays}</p>
+          {movable.some((e) => !e.customer) && <ForCustomer />}
+          {movable.length > 0 && (
+            <Button
+              className="mt-2"
+              onClick={() => movable.forEach((e) => serviceProjects()?.moveIn(e.id))}
+            >
+              {movable.length === 1 ? p.sync.moveIn : p.sync.moveInAll(movable.length)}
+            </Button>
+          )}
         </Banner>
       )}
 

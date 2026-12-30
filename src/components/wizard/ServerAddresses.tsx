@@ -28,6 +28,8 @@ export function ServerAddresses() {
   const servers = allNodes(config);
   // One that differs is not to be missed.
   const [open, setOpen] = useState(a.own !== undefined || a.hostIds !== undefined);
+  /** One has the address of the gateway: the finding about it leads here. */
+  const clash = servers.some((s) => hostIp(subnet, s.hostId) === a.gateway || a.own?.[String(s.index)]?.management === a.gateway); // prettier-ignore
   const ends = servers.map((x) => x.hostId).sort((x, y) => x - y);
   // One after the other, or one that was taken out of the middle.
   const inRow = ends.every((x, i) => x === ends[0]! + i);
@@ -75,7 +77,7 @@ export function ServerAddresses() {
           </div>
         </AddressLine>
       </li>
-      {open && servers.length > 1 && (
+      {(open || clash) && servers.length > 1 && (
         <li className="py-2 pl-3" data-field="network.addressing.own">
           <ul className="flex flex-col gap-2 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
             {servers.map((s) => (

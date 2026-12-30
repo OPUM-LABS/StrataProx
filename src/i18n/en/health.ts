@@ -94,6 +94,9 @@ export const health = {
       adActivation: 'Activate through Active Directory',
       adminNetwork: 'Allow only the management network',
       switchLink: 'Plug in a cable between the switches',
+      rackLengths: 'Take the lengths out that are too long for a rack',
+      fibre: 'Take fibre for the long cables',
+      oneNetwork: 'Use one network for both paths',
       twoNetworks: 'Two networks for the SAN, one for each path',
       fastStorage: 'Give the storage the faster ports',
       freeVlans: 'Give each network a VLAN of its own',
@@ -112,6 +115,8 @@ export const health = {
     } satisfies Record<CountedFix, (from: number, to: number) => string>,
     /** What the list of parts does not say. */
     notes: {
+      fibre: 'Each end needs a transceiver; both are on the order list then.',
+      rackLengths: 'Within a rack StrataProx reckons with 3 m.',
       twoNetworks:
         'The two ports of the storage leave their bond: one goes to each switch. The SAN needs an address in both networks.',
       fourthServer:
@@ -175,7 +180,7 @@ export const health = {
       guests: 'About the guests',
     },
     clear: {
-      step: 'The check finds nothing to fix in this step.',
+      step: 'Nothing wrong in what is entered here so far.',
     },
     ports: 'Ports per server',
     portsHint:

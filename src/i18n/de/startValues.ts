@@ -8,6 +8,8 @@ export const startValues: Translation<typeof en> = {
   customer: 'Vorgaben für neue Projekte',
   customerText:
     'Nur was bei diesem Kunden anders ist. Ein leeres Feld zeigt in Grau, was für alle Kunden gilt.',
+  timeHint:
+    'Cluster und Ceph brauchen auf jedem Server dieselbe Zeit. Leer: Es gilt, was grau dasteht. Trenn mehrere mit Kommas.',
   example: 'Ein neues Projekt beginnt mit:',
   pattern: 'Namensmuster der Server',
   startWrong: (max) => `Eine Zahl von 0 bis ${max}, oder leer`,

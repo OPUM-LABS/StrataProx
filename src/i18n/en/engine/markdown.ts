@@ -83,6 +83,7 @@ export const markdown = {
   untagged: 'untagged',
   shares: (role: string) => `shares ${role}`,
   ports: 'Physical ports (per server)',
+  shared: 'Gateway, DNS and time servers',
   portsHead: ['Port', 'Speed', 'Member of', 'MTU'],
   mesh: (mode: string) => `Mesh cabling — ${mode}`,
   meshHead: ['Cable', 'From', 'To'],

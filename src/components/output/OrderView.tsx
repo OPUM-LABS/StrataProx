@@ -70,6 +70,8 @@ export function OrderView() {
   const wanted = toOrder(lines);
   const ticks = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
+  /** The parts of a change are listed there; who gets them, and when, is entered here. */
+  const changing = useProject((s) => s.change !== undefined);
   const there = lines.filter((l) => l.there);
   const open = wanted.filter((l) => l.open);
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
@@ -157,7 +159,7 @@ export function OrderView() {
       {groups(rest)}
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
-      {wanted.length > 0 && <OrderDocumentSection lines={lines} />}
+      {(wanted.length > 0 || changing) && <OrderDocumentSection lines={lines} />}
       <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
@@ -420,6 +422,13 @@ function DeviceCables() {
       ...{ speed: null, kinds: ['multimode', 'singlemode'] as const },
     })),
   ];
+  // Some can stay in the room while others leave it: it is one device all the same, and one row.
+  const each = rows.flatMap((r) => {
+    const same = rows.filter((x) => x.key === r.key);
+    if (same[0] !== r) return [];
+    const far = same.reduce((a, b) => (b.cable.lengthM > a.cable.lengthM ? b : a));
+    return [{ ...far, count: same.reduce((n, x) => n + x.count, 0) }];
+  });
   return (
     <>
       <Button
@@ -429,10 +438,10 @@ function DeviceCables() {
       >
         {o.serverCables}
       </Button>
-      {rows.length > 0 && (
+      {each.length > 0 && (
         <Fold title={o.deviceCables} text={o.deviceCablesText}>
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-            {rows.map((r) => (
+            {each.map((r) => (
               <li
                 key={r.key}
                 data-cable={r.key}

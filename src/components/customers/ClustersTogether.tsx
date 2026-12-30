@@ -19,7 +19,7 @@ import { goToField } from '../../lib/focusField.ts';
 import { changeFit } from '../../lib/serviceApi.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
 import { withStartValues } from '../../model/startValues.ts';
-import { startValuesOf, useAccess, type Access } from '../../store/access.ts';
+import { makesFor, startValuesOf, useAccess, type Access } from '../../store/access.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -309,6 +309,8 @@ function SideBySide({
   const access = useAccess();
   const fresh = withStartValues(createDefaultConfig(), startValuesOf(customer, access));
   const f = useT().fit.table;
+  // Only they make the next one, and only they are told what it begins with.
+  const makes = makesFor(access).some((c) => c.id === customer);
   const free = freeStart(clusters, fresh);
   const cell = 'px-3 py-2 text-left align-top';
   const wrong = (row: (typeof FIT_ROWS)[number], project: string) =>
@@ -330,9 +332,11 @@ function SideBySide({
                 {c.name}
               </th>
             ))}
-            <th scope="col" className={`${cell} font-semibold`}>
-              {f.free}
-            </th>
+            {makes && (
+              <th scope="col" className={`${cell} font-semibold`}>
+                {f.free}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -350,9 +354,11 @@ function SideBySide({
                   {fitCell(c, row) || f.nothing}
                 </td>
               ))}
-              <td translate="no" className={`${cell} max-w-64 font-mono wrap-anywhere`}>
-                {freeCell(free, clusters, fresh, row) || f.nothing}
-              </td>
+              {makes && (
+                <td translate="no" className={`${cell} max-w-64 font-mono wrap-anywhere`}>
+                  {freeCell(free, clusters, fresh, row) || f.nothing}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

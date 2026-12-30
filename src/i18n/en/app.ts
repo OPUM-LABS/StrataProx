@@ -7,8 +7,9 @@ export const app = {
     /** The last edit was made on another page: it says so before anybody clicks. */
     undoIn: (step: string) => `Undo in ${step}`,
     redo: 'Redo',
-    nothing:
-      'Nothing to undo since the project was opened here, or the page loaded again. Self-hosted, older states are under Projects → Versions of this project.',
+    nothing: 'Nothing to undo since the project was opened here.',
+    /** In place of the edits, while there are none. */
+    versions: 'Older versions',
     undoOf: (step: string) => `Undo the last change under ${step}`,
     redoOf: (step: string) => `Make the change under ${step} again`,
     discard: (n: number) => (n === 1 ? 'Discard 1 change' : `Discard ${n} changes`),
@@ -89,9 +90,10 @@ export const app = {
     expertOff: 'Switch off the expert view',
     menu: 'Language, appearance and settings',
     reset: 'Reset project',
-    resetConfirm: 'Reset the project to defaults? Your changes are lost — export first if needed.',
+    resetConfirm:
+      'Reset the project to defaults? Its name stays. Your changes are lost — export first if needed.',
     resetConfirmKept:
-      'Reset the project to defaults? What it is now stays among its versions on the Projects page, so you can restore it.',
+      'Reset the project to defaults? Its name stays. What it is now stays among its versions on the Projects page, so you can restore it.',
   },
   samples: {
     /** Tags that are words and no names. */

@@ -99,7 +99,7 @@ export const storage: Translation<typeof en> = {
     label: 'Der Speicher übersteht den Verlust eines Raums',
     title: (kind) => `Ein ${kind} für zwei Räume`,
     detail: (kind, site) =>
-      `Das ${kind} steht in einem Raum (in diesem Plan Raum ${site}): Fällt dieser aus, stehen alle Gäste in beiden Räumen. Ein gespiegeltes Array-Paar einplanen, eines pro Raum.`,
+      `Das ${kind} steht in einem Raum (in diesem Plan Raum ${site}): Fällt dieser aus, stehen alle Gäste in beiden Räumen. ${kind === 'NAS' ? 'Ein NAS-Paar plant StrataProx nicht: Nimm für zwei Räume ZFS auf den Servern mit Kopien, oder ein gespiegeltes SAN-Paar.' : 'Plane ein gespiegeltes Array-Paar ein, eines pro Raum.'}`,
   },
   'storage.sites-sas': {
     label: 'SAS bleibt in einem Raum',
@@ -267,7 +267,13 @@ export const storage: Translation<typeof en> = {
     label: 'Jeder Pfad zu einem SAN hat ein eigenes Netz',
     title: (ids) => `${ids}: beide Pfade über ein Netz`,
     detail:
-      'Multipath soll auch einen Fehler im Netz überstehen. Proxmox empfiehlt für zwei Pfade zwei Ports, zwei Netze und zwei Switches, damit eine Adresse, ein Kabel oder ein Switch nur einen davon mitnimmt.',
+      'Multipath soll auch einen Fehler im Netz überstehen. Proxmox empfiehlt für zwei Pfade zwei Ports, zwei Netze und zwei Switches, damit eine Adresse, ein Kabel oder ein Switch nur einen davon mitnimmt. Mit einer Adresse auf jeder Seite hat iSCSI nur einen Pfad, was auch immer unter „Pfade“ steht.',
+  },
+  'storage.paths-one-bond': {
+    label: 'Die zwei Pfade zu einem SAN haben eigene Ports',
+    title: (ids) => `${ids}: beide Pfade über einen Bond`,
+    detail: (others) =>
+      `${others ? `${others} nutzt dieselben Ports und hat keinen zweiten Pfad, darum bleiben die zwei Ports ein Bond, und beide Netze des SAN laufen darüber.` : 'Beide Netze des SAN laufen über dieselben Ports.'} Ein Kabel oder ein Switch darf weiterhin ausfallen, aber Multipath hat nur einen Weg zur Auswahl. Für zwei echte Pfade gib den Servern zwei Ports mehr, oder nutze ein Netz.`,
   },
   'storage.shared-lvm': {
     label: 'Einschränkungen von Shared LVM',

@@ -1,3 +1,4 @@
+import { withNewStorage } from '../src/model/storageEdit.ts';
 import { withAbility } from '../src/model/switchEdit.ts';
 import { moveNetwork, movePort, portCards } from '../src/engine/portPlan.ts';
 import { describe, expect, it } from 'vitest';
@@ -104,6 +105,19 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
       c.network.addressing.vlans.corosync0.id = null;
     },
     ['freeVlans', 'shareNetworks'],
+  ],
+  'network.cable-too-long': [
+    (c) => void (c.network.cables = { '1.0': { kind: 'dac', lengthM: 20 } }),
+    ['fibre', 'rackLengths'],
+  ],
+  'storage.paths-one-bond': [
+    (c) => {
+      san(c);
+      c.storage.sharedBlockProtocol = 'iscsi';
+      c.storage.twoNetworks = true;
+      c.storage.extra = withNewStorage(c, 'shared-file').storage.extra;
+    },
+    ['oneNetwork'],
   ],
   'network.switches-apart': [
     (c) => void (c.network = withAbility(c, 0, { with: null }).network),

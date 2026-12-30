@@ -1,10 +1,15 @@
 import { tellUndone } from '../../lib/undone.ts';
-import { ListChecks, Redo2, Undo2 } from 'lucide-react';
+import { History, ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { useRoute } from '../../lib/hashNav.ts';
 import { APPLE } from '../../lib/platform.ts';
 import type { DesignPage } from '../../store/designHistory.ts';
+import { hasService } from '../../lib/service.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { useProjectSync } from '../../store/serviceProjects.ts';
+import { ProjectVersionsDialog } from '../projects/ProjectVersionsDialog.tsx';
 import { designHistory, useDesignHistory } from '../../store/useDesignHistory.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
@@ -19,6 +24,12 @@ export function DesignUndo({ current }: { current: DesignPage }) {
   const { count, undo, redo } = useDesignHistory();
   const [, navigate] = useRoute();
   const [said, setSaid] = useState('');
+  const { activeId } = useLibraryIndex();
+  const name = useProject((x) => x.config.meta.name);
+  /** Where StrataProx keeps them. */
+  const { local } = useProjectSync();
+  const versions = hasService && !local.includes(activeId);
+  const [older, setOlder] = useState(false);
   /** The design before the edits, while the window with them is open. */
   const [before, setBefore] = useState<ProjectConfig | null>(null);
   const title = useCallback(
@@ -76,9 +87,20 @@ export function DesignUndo({ current }: { current: DesignPage }) {
           onClick={() => go(false)}
         />
       </div>
+      {count === 0 && !redo && versions && (
+        <Button
+          variant="ghost"
+          className="max-w-full px-2! py-1! text-xs! whitespace-nowrap"
+          icon={<History className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+          onClick={() => setOlder(true)}
+        >
+          {s.versions}
+        </Button>
+      )}
+      {older && <ProjectVersionsDialog id={activeId} name={name} onClose={() => setOlder(false)} />}
       <Button
         variant="ghost"
-        className="max-w-full px-2! py-1! text-xs! whitespace-nowrap"
+        className={`max-w-full px-2! py-1! text-xs! whitespace-nowrap ${count === 0 && !redo && versions ? 'hidden!' : ''}`}
         disabled={count === 0}
         title={count > 0 ? s.changesHint : s.nothing}
         icon={<ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden />}

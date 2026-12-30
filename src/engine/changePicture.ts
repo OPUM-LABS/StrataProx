@@ -4,6 +4,9 @@ import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import type { Change, ProjectConfig } from '../model/schema.ts';
 import { orderBefore } from '../model/serverOrder.ts';
 import type { ChangeItem } from './changePlan.ts';
+import { roomName, siteOf, siteRoom, type Room } from '../model/derive.ts';
+import { nameableDevices } from '../model/naming.ts';
+import { deviceList } from './deviceList.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { sameMain } from './storageChange.ts';
@@ -61,6 +64,24 @@ export function changePicture(
   const a = facts(same.before);
   const b = facts(same.after);
   const t = MESSAGES[locale].engine.summary;
+  const places = (c: ProjectConfig) =>
+    new Map([
+      ...allNodes(c).map((n) => [`server-${n.index}`, [n.hostname, siteRoom(siteOf(c, n.index))]] as const), // prettier-ignore
+      ...deviceList(c, locale).flatMap(({ key, name }) => {
+        const room = nameableDevices(c).find((d) => d.key === key)?.room;
+        return room ? [[key, [name, room]] as const] : [];
+      }),
+    ]);
+  const [stood, stands] = [places(before), places(target)];
+  const roomOf = (c: ProjectConfig, r: Room) =>
+    MESSAGES[locale].wizard.cluster.sites.roomOption(roomName(c, r));
+  /** Whatever stands in another room now. */
+  const moves = [...stands].flatMap(([key, [name, room]]) => {
+    const old = stood.get(key)?.[1];
+    return old && old !== room
+      ? [{ group: MESSAGES[locale].common.steps.rooms.title, label: name as string, from: roomOf(before, old as Room), to: roomOf(target, room as Room) }] // prettier-ignore
+      : [];
+  });
   const mark = same.mark && [{ group: t.groups.storage, label: t.labels.primary, ...same.mark }];
   return {
     before: orderBefore(was.length, moved)
@@ -73,6 +94,7 @@ export function changePicture(
     after: is.map((n) => ({ host: n.hostname, fate: fate(n.index) })),
     facts: [
       ...(mark ?? []),
+      ...moves,
       ...[...new Set([...a.keys(), ...b.keys()])]
         .filter((k) => a.get(k) !== b.get(k))
         .map((k) => {

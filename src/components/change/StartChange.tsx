@@ -74,9 +74,12 @@ const QUICK_ICON: Record<QuickChange, LucideIcon> = {
 /** No change is open: what has failed first, then the common changes, then any other. */
 export function StartChange({
   initial,
+  removing,
   onEditTarget,
 }: {
   initial?: Repair | undefined;
+  /** The server that is chosen to leave already. */
+  removing?: number | undefined;
   onEditTarget: () => void;
 }) {
   const config = useProject((s) => s.config);
@@ -109,7 +112,7 @@ export function StartChange({
       )}
       {!there && !pending && <NotInUse formed={built} onEditTarget={onEditTarget} />}
       <Repairs initial={initial} locked={failed} folded={!built && !initial} />
-      <CommonChanges locked={locked} folded={!built} />
+      <CommonChanges locked={locked} folded={!built} removing={removing} />
       <PreparedList locked={locked} />
       <Moving />
       <OwnChange locked={locked} folded={!built} />
@@ -383,7 +386,9 @@ function CommonChanges({
   locked,
   folded,
   prepares,
+  removing,
 }: Partial<SectionProps> & {
+  removing?: number | undefined;
   folded?: boolean;
   /** The change that runs: these are only prepared then. */
   prepares?: string;
@@ -411,7 +416,7 @@ function CommonChanges({
   );
   const n = config.cluster.nodeCount;
   const can = removable(config);
-  const [chosen, setLeaving] = useState<number | null>(null);
+  const [chosen, setLeaving] = useState<number | null>(removing ?? null);
   const leaving = chosen !== null && can.includes(chosen) ? chosen : can.at(-1)!;
   const grown = {
     ...config,

@@ -138,7 +138,7 @@ export function StartValuesForm({
               />
             )}
           </Field>
-          <Field label={n.timeServers} hint={n.timeServersHint}>
+          <Field label={n.timeServers} hint={T.startValues.timeHint}>
             {(id, hint) => (
               <ValidatedInput
                 id={id}

@@ -97,7 +97,7 @@ import {
   newProject,
   type FirstAnswers,
 } from './store/newProject.ts';
-import { useAccess } from './store/access.ts';
+import { useAccess, workFor } from './store/access.ts';
 import { useProjectSync } from './store/serviceProjects.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
 import {
@@ -178,6 +178,11 @@ export default function App() {
   useEffect(() => {
     if (unborn && !arriving && route.view === 'home') replaceRoute({ view: 'start' });
   }, [unborn, arriving, route.view]);
+  // For whom a project is made was chosen for these pages; the next one asks again.
+  const makes = route.view === 'start' || route.view === 'import';
+  useEffect(() => {
+    if (!makes) workFor(null);
+  }, [makes]);
   /** Opens a project that was just made or loaded. */
   const openNew = (project: ProjectData): LibraryResult => {
     const r = projectLibrary().begin(project);
@@ -565,6 +570,7 @@ export default function App() {
                   onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
                   onDone={(r) => setLibraryError(r.ok ? null : r.error)}
                   repair={route.repair}
+                  removing={route.remove}
                 />
               ) : route.view === 'start' ? (
                 <StartView

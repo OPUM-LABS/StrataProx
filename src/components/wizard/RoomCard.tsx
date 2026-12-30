@@ -1,4 +1,4 @@
-import { Ban, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { Merge, Ban, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import {
   freeUnits,
@@ -52,6 +52,8 @@ interface RoomCardProps {
   onStep: (device: PlacedDevice, rack: Rack, at: number) => void;
   /** Nothing stands in it: it can go again. */
   onRemove?: () => void;
+  /** Everything in it goes to the other room, and this one is no longer there. */
+  onEmpty?: () => void;
 }
 
 /** One room with its racks, or its devices as a list. */
@@ -66,6 +68,7 @@ export function RoomCard({
   onChoose,
   onStep,
   onRemove,
+  onEmpty,
 }: RoomCardProps) {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateRacks);
@@ -119,6 +122,15 @@ export function RoomCard({
             onClick={onRemove}
           />
         )}
+        {onEmpty && (
+          <Button
+            className="px-2! py-1!"
+            icon={<Merge className="h-4 w-4" aria-hidden />}
+            onClick={onEmpty}
+          >
+            {t.rooms.oneRoom}
+          </Button>
+        )}
       </header>
       <div className="flex flex-1 flex-col gap-3 px-4 pb-4">
         {devices.length === 0 && (
@@ -162,7 +174,7 @@ export function RoomCard({
             />
           </div>
         )}
-        {watts !== null && (
+        {watts !== null && devices.length > 0 && (
           <p className={muted}>{t.rooms.ups.draws(t.common.num(String(watts)))}</p>
         )}
         {plan && (

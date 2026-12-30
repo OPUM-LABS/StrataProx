@@ -11,6 +11,12 @@ export const home = {
       text: 'The first question is how many servers there will be. Everything else follows from the answers.',
       go: 'Begin with the servers',
     },
+    /** The servers are not bought yet. */
+    toOrder: {
+      title: 'The design is finished: order the parts',
+      text: 'The list says what to buy, for the supplier as an Excel or Word file. Once the servers are there, say so under Design → Servers; then it goes on with setting them up.',
+      go: 'To the order list',
+    },
     toPlan: {
       title: 'The design is finished: set up the servers',
       text: 'The deployment plan says what to do, step by step.',
@@ -42,9 +48,7 @@ export const home = {
     title: 'Still open',
     none: 'Nothing else.',
     sizes: (n: number) =>
-      n === 1
-        ? 'The size of 1 part on the order list is open'
-        : `The size of ${n} parts on the order list is open`,
+      n === 1 ? '1 thing on the order list is open' : `${n} things on the order list are open`,
     asOf: (when: string) => `As of the last read, ${when}. It may have changed since.`,
     more: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
     toDesign: 'All of the design check',

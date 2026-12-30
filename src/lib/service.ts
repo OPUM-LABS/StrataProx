@@ -66,7 +66,11 @@ export function toLogin(): void {
   window.location.assign(`./login?lang=${currentLocale()}${window.location.hash}`);
 }
 
+/** Told to the page before it goes: what one person did is nothing for the next. */
+export const SIGNED_OUT = 'strataprox:signed-out';
+
 export async function signOut(): Promise<void> {
+  window.dispatchEvent(new Event(SIGNED_OUT));
   try {
     await fetch('./api/logout', { method: 'POST' });
   } finally {

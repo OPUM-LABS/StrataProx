@@ -37,6 +37,20 @@ export const portFinder = {
   cannotBlink: 'This card cannot blink',
   off: 'Switch it off',
   goOn: 'Go on with the installation',
+  first: 'Take them into the design below; then you can find out which port is which.',
+  here: 'something happens here',
+  lost: 'It does not answer. Is the cable in that it reports through, and is the server on? If it was switched off, start it from the stick again: your choices stay.',
+  lastKnown: (what: string) => `last: ${what}`,
+  /** On the page that installs: servers that are on since they were read. */
+  still: {
+    title: (hosts: string, n: number) =>
+      n === 1
+        ? `${hosts} is still on since it was read`
+        : `${hosts} are still on since they were read`,
+    text: 'No restart and no stick: let them go on, and they appear here for the installation within a minute.',
+    goOn: (n: number) => (n === 1 ? 'Go on with the installation' : `Let all ${n} go on`),
+    unnamed: 'A server',
+  },
   leaving: 'It goes …',
   byHand: 'By hand, with commands on the server',
 };

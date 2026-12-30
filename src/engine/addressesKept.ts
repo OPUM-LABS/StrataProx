@@ -3,6 +3,7 @@ import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { indexOfKey, letterOf } from '../model/switches.ts';
 import { planDevices, withDeviceAddresses } from './addressPlan.ts';
 import { planNetwork } from './networkGenerator.ts';
+import { allNodes, roleIp } from './networkRenderer.ts';
 import { oobPlan } from './oobPlan.ts';
 
 /**
@@ -70,6 +71,17 @@ export function withNetworkMoved(
   const to = after.network.addressing.vlans[role].subnet;
   if (networkCidr(from) === networkCidr(to)) return after;
   const to2 = (ip: string) => follow(ip, from, to);
+  /** What stands outside of the design, such as a time server: never onto something in it. */
+  const beside = (ip: string) => {
+    const at = to2(ip);
+    if (at === ip) return ip;
+    const plan = planNetwork(after);
+    const taken = new Set([
+      ...allNodes(after).map((n) => roleIp(plan, 'management', n)),
+      ...planDevices(next, plan).map((d) => d.address),
+    ]);
+    return taken.has(at) ? ip : at;
+  };
   const moved = planDevices(before, planNetwork(before)).flatMap((d) => {
     const at = d.address && d.network?.role === role ? to2(d.address) : d.address;
     return at === d.address ? [] : [{ ref: d.ref, address: at }];
@@ -95,14 +107,14 @@ export function withNetworkMoved(
         gateway: to2(addressing.gateway),
         dnsServer: to2(addressing.dnsServer),
         ...(addressing.timeServers && {
-          timeServers: addressing.timeServers.map((x) => (/^[\d.]+$/.test(x) ? to2(x) : x)),
+          timeServers: addressing.timeServers.map((x) => (/^[\d.]+$/.test(x) ? beside(x) : x)),
         }),
       },
     },
-    monitoring: { ...next.monitoring, server: to2(next.monitoring.server) },
+    monitoring: { ...next.monitoring, server: beside(next.monitoring.server) },
     security: {
       ...security,
-      syslogServer: to2(security.syslogServer),
+      syslogServer: beside(security.syslogServer),
       adminSources: [...new Set(security.adminSources.map(source))],
       ...(security.sourceNames && {
         sourceNames: Object.fromEntries(Object.entries(named).map(([k, v]) => [source(k), v])),

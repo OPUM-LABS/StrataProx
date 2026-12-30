@@ -21,6 +21,7 @@ import { ANSWER_MINUTES, type Deployment, type InstallMachine } from '../../lib/
 import { serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
+import { StillOn } from '../reading/StillOn.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { Fold } from '../ui/Fold.tsx';
@@ -76,6 +77,7 @@ export function NewMachines({
       <h3 id="deploy-machines" className="text-sm font-semibold">
         {waiting.length > 0 ? t.machines : t.startNext}
       </h3>
+      <StillOn />
       {waiting.map((m, i) => (
         <div
           key={m.id}

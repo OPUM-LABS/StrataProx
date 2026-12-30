@@ -1,3 +1,4 @@
+import { cableRuns } from './cables.ts';
 import { channelsOf, targetsOf } from './notifications.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { Finding } from './rules/types.ts';
@@ -17,7 +18,14 @@ export type OpenItem =
   | { kind: 'confirm'; step: WizardStep; id: ConfirmId; field: string };
 export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports';
 export type MissingId =
-  'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription' | 'backupAddress' | 'roomLink';
+  | 'inventory'
+  | 'hardware'
+  | 'mailto'
+  | 'gotify'
+  | 'subscription'
+  | 'backupAddress'
+  | 'roomLink'
+  | 'roomDistance';
 
 const EXAMPLE_CONFIG = createDefaultConfig(new Date(0));
 const EXAMPLE = EXAMPLE_CONFIG.network.addressing;
@@ -88,6 +96,17 @@ export function openItems(
         ...{ kind: 'missing', step: 'rooms', id: 'roomLink' },
         field: 'rooms.between',
       });
+  if (!meta.running && !config.rooms.distanceM) {
+    const plan = planNetwork(config);
+    if (
+      roomLinks(config, plan)?.lines.length &&
+      cableRuns(config, plan).some((r) => r.cable.lengthM === 0)
+    )
+      out.push({
+        ...{ kind: 'missing', step: 'rooms', id: 'roomDistance' },
+        field: 'rooms.distanceM',
+      });
+  }
   if (targetsOf(config).some((t) => t.kind === 'smtp' && t.to.length === 0))
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
   if (channels.includes('gotify') && !notifications.gotifyUrl && !meta.running)

@@ -305,10 +305,39 @@ export function withWaysKept(before: ProjectConfig, after: ProjectConfig): Proje
     extra.length > 0 && after.switchFaces
       ? { ...after, switchFaces: withoutItems(after.switchFaces, extra.flatMap((l) => l.ends)) } // prettier-ignore
       : after;
+  const kept = withPairsLinked(before, base);
   const isApart = (x: ProjectConfig) => {
     const plan = planNetwork(x);
     const faces = switchFaces(x, plan, {}, 'en', true);
     return switchesApart(x, faces, portVlans(x, plan, faces)).length > 0;
   };
-  return isApart(base) && !isApart(before) ? withSwitchesLinked(base) : base;
+  return isApart(kept) && !isApart(before) ? withSwitchesLinked(kept) : kept;
+}
+
+/**
+ * Two that acted as one and no longer do: one of their cables stays, as a plain one in its port.
+ * Over a third switch they would only have its way, often a slower one.
+ */
+function withPairsLinked(before: ProjectConfig, after: ProjectConfig): ProjectConfig {
+  const pairs = peerPairs(after).map((p) => p.toSorted().join());
+  const linked = plainLinks(after).map((l) => l.pair.toSorted().join());
+  const there = allSwitches(after);
+  const lost = peerPairs(before).filter(
+    (p) =>
+      p.every((i) => there.includes(i)) &&
+      !pairs.includes(p.toSorted().join()) &&
+      !linked.includes(p.toSorted().join()),
+  );
+  if (lost.length === 0) return after;
+  const was = switchFaces(before, planNetwork(before), {}, 'en', true);
+  return lost.reduce((next, [x, y]) => {
+    const faces = switchFaces(next, planNetwork(next), {}, 'en', true);
+    const [a, b] = [x, y].map((i) => faces.find((f) => f.id === switchId(i)));
+    const old = was
+      .find((f) => f.id === switchId(x))
+      ?.ports.findLast((p) => p.cable?.far?.on === switchId(y));
+    const port = a?.ports.find((p) => p.number === old?.number && !p.cable);
+    if (!a || !b || !port) return next;
+    return { ...next, switchFaces: withLinkAt(withDrawn(next.switchFaces, a), a, port, b) };
+  }, after);
 }

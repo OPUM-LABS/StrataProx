@@ -1,6 +1,6 @@
 import { guestsBack } from '../engine/changeGuests.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
-import { diffProjects } from '../engine/changePlan.ts';
+import { diffProjects, switchLinkChange } from '../engine/changePlan.ts';
 import { isDone, type DeploymentPlan } from '../engine/deploymentPlan.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import { FILED } from './handover.ts';
@@ -43,6 +43,12 @@ export const isSettled = (
 export function isWork(before: ProjectConfig, after: ProjectConfig): boolean {
   const { items, unplanned } = diffProjects(before, after);
   return items.length + unplanned.length > 0;
+}
+
+/** Whether a cable between two switches comes or goes: that is work, a label or a port is not. */
+export function linksSwitches(before: ProjectConfig, after: ProjectConfig): boolean {
+  const { added, removed } = switchLinkChange(before, after);
+  return added + removed > 0;
 }
 
 /** Everything that sets the servers and the cluster up is ticked; the checks come after it. */

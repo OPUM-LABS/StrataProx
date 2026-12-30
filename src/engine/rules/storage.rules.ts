@@ -9,6 +9,7 @@ import { portCable } from '../cables.ts';
 import { misfitOf, plugName, plugOf } from '../plugs.ts';
 import {
   meshEnds,
+  pathsApart,
   planNetwork,
   type Link,
   type NetworkPlan,
@@ -570,6 +571,25 @@ export const storageRules: Rule[] = [
       return {
         ...{ severity: 'info', title: r.title(ids), detail: r.detail },
         inputs: { ids },
+      };
+    },
+  },
+  {
+    // Something else on the storage ports needs their bond, so the paths are not apart any more.
+    id: 'storage.paths-one-bond',
+    category: 'storage',
+    step: 'network',
+    field: 'storage.twoNetworks',
+    docs: DOCS.multipath,
+    evaluate: ({ config, t }) => {
+      const plan = planNetwork(config);
+      if (!twoStorageNetworks(config) || pathsApart(plan)) return null;
+      const r = t.storage['storage.paths-one-bond'];
+      const others = planStorages(config).filter((p) => p.kind === 'shared-file' || p.kind === 'ceph').map((p) => p.id).join(', '); // prettier-ignore
+      return {
+        ...{ severity: 'warning', title: r.title(pathedSans(config).map((p) => p.id).join(', ')) }, // prettier-ignore
+        detail: r.detail(others),
+        inputs: { others },
       };
     },
   },

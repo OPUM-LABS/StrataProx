@@ -7,7 +7,7 @@ import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { rackPlan } from '../src/engine/rackPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
-import { withUpsKept } from '../src/engine/upsKept.ts';
+import { withUpsKept } from '../src/model/upsKept.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { withDeviceRoom } from '../src/model/roomEdit.ts';
 import { ProjectConfigSchema, TimeServerSchema, type ProjectConfig } from '../src/model/schema.ts';

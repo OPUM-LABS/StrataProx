@@ -142,8 +142,8 @@ describe('change plan (v1.8 item 4)', () => {
       'change.remove.ceph.pve4',
       'change.remove.pve4',
       'change.remove.pve4.cleanup',
-      'change.cables.remove',
       'change.update.security.firewall-old',
+      'change.cables.remove',
     ]);
     const [guests, ceph, leave, cleanup] = p.change;
     expect(guests!.commands).toMatch(/^ha-manager crm-command node-maintenance enable pve4/);

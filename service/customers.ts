@@ -239,6 +239,8 @@ export class Customers {
   get start(): StartValues {
     return this.data.start ?? {};
   }
+  /** Only what is different for this customer. */
+  startOf = (id: string): StartValues => this.list().find((c) => c.id === id)?.start ?? {};
   /** What new projects begin with: for all with `id` '', else for this customer. */
   setStart(id: string, given: unknown) {
     const parsed = StartValuesSchema.safeParse(given);

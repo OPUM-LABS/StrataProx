@@ -53,6 +53,17 @@ export interface HistoryView {
   redo: DesignPage | null;
 }
 
+/** Where the way back waits while the page is loaded again; null = nowhere. */
+export interface Shelf {
+  read: () => string | null;
+  /** null = there is nothing to keep. */
+  write: (text: string | null) => void;
+}
+/** Of the newest edits only: a browser keeps no more than a few megabytes for a tab. */
+const KEPT_EDITS = 60;
+const KEPT_CHARS = 2_000_000;
+type KeptEdit = Omit<Edit, 'parts'> & { parts: [string, Part][] };
+
 const EMPTY: HistoryView = { count: 0, undo: null, redo: null };
 const MAX_EDITS = 200;
 /** One click can change the project in several goes. */
@@ -67,8 +78,21 @@ const same = (key: string, a: unknown, b: unknown): boolean =>
 
 function partsOf(p: ProjectData): Map<string, unknown> {
   const out = new Map<string, unknown>(ALONG.map((k) => [k, p[k]]));
-  for (const [k, v] of Object.entries(p.config)) out.set(`config.${k}`, v);
+  for (const [k, v] of Object.entries(p.config)) if (k !== 'order') out.set(`config.${k}`, v);
+  // The page of what to order writes some of it, the design the cables: neither ends the way back
+  // of the other.
+  for (const [k, v] of Object.entries(p.config.order ?? {})) out.set(`config.order/${k}`, v);
   return out;
+}
+
+/** Puts a part in its place in the config; undefined = it was not there. */
+function setPart(config: Record<string, unknown>, key: string, value: unknown) {
+  const [own, inner] = key.slice(7).split('/') as [string, string | undefined];
+  const within = inner === undefined ? value : { ...(config[own] as object), [inner]: value };
+  if (inner !== undefined && value === undefined) delete (within as Record<string, unknown>)[inner];
+  const empty = inner !== undefined && Object.keys(within as object).length === 0;
+  if (within === undefined || empty) delete config[own];
+  else config[own] = within;
 }
 
 function changed(was: ProjectData, now: ProjectData): Map<string, Part> {
@@ -107,10 +131,16 @@ export function createDesignHistory(
   /** The page of the design that is open; null = another page. */
   step: () => DesignPage | null,
   now: () => Date = () => new Date(),
+  shelf: Shelf = { read: () => null, write: () => undefined },
 ) {
   let done: Edit[] = [];
   let undone: Edit[] = [];
   let view = EMPTY;
+  /** Which project it is about, and in which state: another one has another way back. */
+  const print = () => {
+    const { createdAt, updatedAt } = store.getState().config.meta;
+    return `${createdAt} ${updatedAt}`;
+  };
   /** It is this history that changes the project. */
   let busy = false;
   /** When something came that is no edit; what follows from it comes right after. */
@@ -132,6 +162,34 @@ export function createDesignHistory(
     undone = [];
     tell();
   };
+
+  /** The page goes: the next one takes it up again. */
+  const keep = () => {
+    if (done.length + undone.length === 0) return shelf.write(null);
+    const flat = (list: Edit[]) =>
+      list.slice(-KEPT_EDITS).map((e): KeptEdit => ({ ...e, at: 0, parts: [...e.parts] }));
+    const text = JSON.stringify({ print: print(), done: flat(done), undone: flat(undone) });
+    shelf.write(text.length <= KEPT_CHARS ? text : null);
+  };
+  const takeUp = () => {
+    try {
+      const kept = JSON.parse(shelf.read() ?? 'null') as {
+        print: string;
+        done: KeptEdit[];
+        undone: KeptEdit[];
+      } | null;
+      // It is taken once: the state it is about is gone with the next edit.
+      shelf.write(null);
+      if (!kept || kept.print !== print()) return;
+      const full = (list: KeptEdit[]) => list.map((e): Edit => ({ ...e, parts: new Map(e.parts) }));
+      done = full(kept.done);
+      undone = full(kept.undone);
+      tell();
+    } catch {
+      // Damaged, or no storage: then there is no way back, as on the first visit.
+    }
+  };
+  takeUp();
 
   const stop = store.subscribe((to, from) => {
     if (busy || to === from) return;
@@ -185,10 +243,8 @@ export function createDesignHistory(
     const config = { ...state.config } as Record<string, unknown>;
     const patch: Record<string, unknown> = {};
     for (const [key, part] of edit.parts) {
-      const own = key.startsWith('config.') ? key.slice(7) : null;
-      if (own === null) patch[key] = part[side];
-      else if (part[side] === undefined) delete config[own];
-      else config[own] = part[side];
+      if (key.startsWith('config.')) setPart(config, key, part[side]);
+      else patch[key] = part[side];
     }
     config.meta = { ...(config.meta as ProjectConfig['meta']), updatedAt: now().toISOString() };
     busy = true;
@@ -239,12 +295,12 @@ export function createDesignHistory(
       const config = { ...store.getState().config } as Record<string, unknown>;
       for (const edit of [...edits].reverse())
         for (const [key, part] of edit.parts) {
-          if (!key.startsWith('config.')) continue;
-          if (part.before === undefined) delete config[key.slice(7)];
-          else config[key.slice(7)] = part.before;
+          if (key.startsWith('config.')) setPart(config, key, part.before);
         }
       return config as unknown as ProjectConfig;
     },
+    keep,
+    clear,
     view: () => view,
     subscribe: (l: () => void) => {
       listeners.add(l);

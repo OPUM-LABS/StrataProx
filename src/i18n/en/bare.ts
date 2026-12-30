@@ -4,7 +4,7 @@ export const bare = {
   offer:
     'Start each server once from a USB stick: StrataProx then fills in its processors, memory, ports and disks.',
   offerMore:
-    'Nothing on the servers is changed, and each one switches itself off again. The same stick installs Proxmox VE later. You can also enter everything by hand below.',
+    'Nothing on the servers is changed, and each one switches itself off again, unless you want them to stay on for “Which port is which?”. The same stick installs Proxmox VE later. You can also enter everything by hand below.',
   begin: 'Read the servers',
   installs:
     'This project is being deployed already. A server that starts from its ISO is read first, then it waits there until it is assigned.',
@@ -28,6 +28,9 @@ export const bare = {
     'Start the server from the stick, for example with the boot menu (often F11 or F12).',
     'After a few minutes it appears in the list of the servers below and switches itself off. Take the stick to the next one.',
   ],
+  /** In place of the last one, where they stay on. */
+  staysOn:
+    'After a few minutes it appears in the list of the servers below and stays on. Take the stick to the next one.',
   waiting: 'No server has reported yet. This page looks for them by itself.',
   silent: {
     title: 'A server does not appear?',

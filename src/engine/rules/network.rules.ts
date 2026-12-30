@@ -13,7 +13,7 @@ import {
   outsideDevices,
   subnetProblems,
 } from '../addressPlan.ts';
-import { allNodes } from '../networkRenderer.ts';
+import { allNodes, roleIp } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems, type SdnProblemText } from '../sdnGenerator.ts';
 import {
@@ -604,10 +604,15 @@ export const networkRules: Rule[] = [
       const name = (n: TrafficRole | 'oob') =>
         n === 'oob' ? M.engine.network.ipPlan.oob : M.common.labels.trafficRole[n];
       const r = t.network['network.subnets'];
+      // An address of a server, not the network: it is entered in the list of the servers.
+      const onServers = problems.every(
+        (p) => p.code === 'gatewayIsServer' || p.code === 'sameAddress',
+      );
       return {
         severity: 'critical',
         title: r.title,
-        detail: r.detail(problems.map((p) => t.network.subnetProblem(p, name)).join('; ')),
+        detail: (onServers ? r.detailServers : r.detail)(problems.map((p) => t.network.subnetProblem(p, name)).join('; ')), // prettier-ignore
+        ...(onServers && { field: 'network.addressing.own' }),
         inputs: { problems: problems.map((p) => Object.values(p).join(' ')).join('|') },
       };
     },
@@ -662,6 +667,29 @@ export const networkRules: Rule[] = [
     },
   },
   {
+    // It would ask itself, and the others a server that has the time from nobody.
+    id: 'network.time-server-here',
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.timeServers',
+    docs: DOCS.timeSync,
+    evaluate: ({ config, t }) => {
+      const plan = planNetwork(config);
+      const list = config.network.addressing.timeServers ?? [];
+      const wrong = allNodes(config).flatMap((n) => {
+        const own = plan.assignments.map((a) => roleIp(plan, a.role, n));
+        return list.filter((x) => own.includes(x)).map((x) => ({ x, host: n.hostname }));
+      });
+      if (wrong.length === 0) return null;
+      const r = t.network['network.time-server-here'];
+      return {
+        ...{ severity: 'warning', title: r.title },
+        detail: r.detail(wrong.map((w) => r.one(w.x, w.host)).join('; ')),
+        inputs: { wrong: wrong.map((w) => `${w.x}=${w.host}`).join('|') },
+      };
+    },
+  },
+  {
     id: 'network.address-outside',
     category: 'network',
     step: 'network',
@@ -687,8 +715,8 @@ export const networkRules: Rule[] = [
           field: deviceField(far[0]!.key),
         };
       }
-      if (!devices.length) return null;
       const r = t.network['network.address-outside'];
+      if (!devices.length) return null;
       return {
         severity: 'warning',
         title: r.title,
@@ -697,6 +725,36 @@ export const networkRules: Rule[] = [
         ),
         inputs: { addresses: devices.map((d) => `${d.key}=${d.address}`).join('|') },
         field: deviceField(devices[0]!.key),
+      };
+    },
+  },
+  {
+    // A rule of its own: whoever accepted another device outside its network must still hear of it.
+    id: 'network.storage-beside',
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.devices',
+    docs: DOCS.networkConfig,
+    evaluate: ({ config, t, locale }): RuleHit | null => {
+      const beside = outsideDevices(config, planNetwork(config), locale).filter(
+        (x) =>
+          (x.ref.kind === 'nas' || x.ref.kind === 'portal') &&
+          x.network !== null &&
+          x.network.role !== 'management',
+      );
+      if (beside.length === 0) return null;
+      const r = t.network['network.storage-beside'];
+      return {
+        ...{ severity: 'info', title: r.title },
+        detail: r.detail(
+          beside
+            .map((d) =>
+              t.network['network.address-outside'].device(d.label, d.address, d.network!.subnet),
+            ) // prettier-ignore
+            .join('; '),
+        ),
+        inputs: { beside: beside.map((d) => `${d.key}=${d.address}`).join('|') },
+        field: deviceField(beside[0]!.key),
       };
     },
   },

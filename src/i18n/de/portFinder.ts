@@ -39,6 +39,20 @@ export const portFinder: Translation<typeof en> = {
   cannotBlink: 'Diese Karte kann nicht blinken',
   off: 'Ausschalten',
   goOn: 'Mit der Installation weitermachen',
+  first:
+    'Übernimm sie unten in die Planung; dann lässt sich herausfinden, welcher Port welcher ist.',
+  here: 'hier tut sich etwas',
+  lost: 'Er antwortet nicht. Steckt das Kabel, über das er sich meldet, und ist der Server an? War er aus, starte ihn noch einmal vom Stick: Deine Auswahl bleibt.',
+  lastKnown: (what) => `zuletzt: ${what}`,
+  still: {
+    title: (hosts, n) =>
+      n === 1
+        ? `${hosts} ist seit dem Auslesen noch an`
+        : `${hosts} sind seit dem Auslesen noch an`,
+    text: 'Ohne Neustart und ohne Stick: Lass sie weitermachen, dann erscheinen sie innerhalb einer Minute hier für die Installation.',
+    goOn: (n) => (n === 1 ? 'Mit der Installation weitermachen' : `Alle ${n} weitermachen lassen`),
+    unnamed: 'Ein Server',
+  },
   leaving: 'Er geht …',
   byHand: 'Von Hand, mit Befehlen auf dem Server',
 };

@@ -67,6 +67,11 @@ export function LoadSection() {
           />
           {compute.loadFrom === 'guests' && <GuestSum />}
         </PanelRow>
+        {compute.loadFrom !== 'guests' && !compute.plannedRamGb && !compute.plannedVcpu && (
+          <PanelRow cols={1}>
+            <ByCount />
+          </PanelRow>
+        )}
         {compute.loadFrom !== 'guests' && (
           <PanelRow>
             <Field field="cluster.compute.plannedRamGb" label={c.guestRam} hint={c.guestRamHint}>
@@ -144,6 +149,38 @@ export function LoadSection() {
         </PanelRow>
       </div>
     </FormSection>
+  );
+}
+
+/** A usual VM in an office, for whoever only knows how many there will be. */
+const USUAL_VM = { ramGb: 8, vcpus: 2 };
+const parseCount = integerParser(0, 5000, { emptyAs: 0 });
+
+/** Nobody has the sums yet, but everybody knows how many VMs there are. */
+function ByCount() {
+  const c = useT().wizard.compute;
+  const updateCompute = useProject((s) => s.updateCompute);
+  return (
+    <Field label={c.count} hint={c.countHint(USUAL_VM.ramGb, USUAL_VM.vcpus)}>
+      {(id, hint) => (
+        <ValidatedInput
+          id={id}
+          describedBy={hint}
+          value={0}
+          parse={parseCount}
+          format={optional}
+          onCommit={(n) => {
+            if (n > 0)
+              updateCompute({
+                plannedRamGb: n * USUAL_VM.ramGb,
+                plannedVcpu: n * USUAL_VM.vcpus,
+              });
+          }}
+          className="max-w-40"
+          mono
+        />
+      )}
+    </Field>
   );
 }
 

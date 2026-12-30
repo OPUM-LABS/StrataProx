@@ -471,7 +471,9 @@ export function planNetwork(
   if (
     storages.some((p) => p.kind === 'shared-block' && p.blockProtocol === 'iscsi' && p.paths >= 2)
   ) {
-    notes.push(twoStorageNetworks(config) ? t.iscsiTwoNetworks : t.iscsiMultipath);
+    const linkOf = (role: TrafficRole) => assignments.find((a) => a.role === role)?.link;
+    const apart = twoStorageNetworks(config) && linkOf('storage') !== linkOf('storage2');
+    notes.push(apart ? t.iscsiTwoNetworks : t.iscsiMultipath);
   }
   if (network.stack === 'sdn') {
     notes.push(t.sdnPhysicalLayer);
@@ -1009,3 +1011,9 @@ export function meshEnds(
     planForNode(config, node, plan).nics.find((n) => n.name === port) ?? null;
   return (plan.mesh?.cabling ?? []).map((c) => ({ a: nicOf(c.a), b: nicOf(c.b) }));
 }
+
+/** Whether the two storage networks have ports of their own; a bond of both is one way. */
+export const pathsApart = ({ assignments }: Pick<NetworkPlan, 'assignments'>): boolean => {
+  const [one, two] = (['storage', 'storage2'] as const).map((r) => assignments.find((a) => a.role === r)?.link); // prettier-ignore
+  return two === undefined || one !== two;
+};

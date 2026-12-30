@@ -1,5 +1,4 @@
 import {
-  backupRoom,
   isMetro,
   siteOf,
   siteRoom,
@@ -8,13 +7,11 @@ import {
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, PEER_CABLES, peerPairs, cableToSwitch, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
+import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, PEER_CABLES, peerPairs, cableToSwitch, maintenanceApart, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
-import { nameableDevices } from '../model/naming.ts';
 import { oobPlan } from './oobPlan.ts';
 import { deviceSwitches, switchCount } from './switchFailure.ts';
-import { indexOfKey, THIRD_SWITCH } from '../model/switches.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 
 /**
@@ -105,21 +102,9 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
   }
 
   // The management ports, by where their device stands.
-  const deviceRoom = (id: string): Room | null => {
-    const server = /^bmc-(\d+)$/.exec(id);
-    if (server) return serverRoom(Number(server[1]));
-    const sw = indexOfKey(id);
-    if (sw !== null) return roomOf(sw);
-    if (id.startsWith('bmc-')) return backupRoom(config);
-    // `san-tank-A` is the controller of `san-tank`, `san-tankB-A` that of the array in room B.
-    const key = id.replace(/^(san-.+)-[AB]$/, '$1');
-    return nameableDevices(config).find((d) => d.key === key)?.room ?? null;
-  };
   add({
     ...{ use: 'oob', speed: '1G', kind: 'copper' },
-    count: oobPlan(config).ports.filter(
-      (p) => p.cabled && apart(deviceRoom(p.id), roomOf(p.switch ?? THIRD_SWITCH)),
-    ).length,
+    count: maintenanceApart(config, oobPlan(config)),
   });
 
   const lines = [...out.values()];

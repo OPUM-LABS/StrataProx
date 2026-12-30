@@ -2,12 +2,13 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig, SwitchId, TrafficRole } from '../model/schema.ts';
-import { onlyForMaintenance, switchIndex } from '../model/switches.ts';
+import { indexOfKey, onlyForMaintenance, switchId, switchIndex } from '../model/switches.ts';
 import { vlanKey } from '../model/vlanColors.ts';
-import { planDevices } from './addressPlan.ts';
+import { networkOfDevice, planDevices } from './addressPlan.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { networkRows } from './networks.ts';
 import type { Plugged, SwitchFace, VlanPicture } from './switchFaces.ts';
+import { oobPlan } from './oobPlan.ts';
 import { runsBetween, switchPairs } from './switchNet.ts';
 import { deviceVlan } from './switchPortPlan.ts';
 
@@ -125,7 +126,8 @@ export function portVlans(
     const store = storages.find((p) => new RegExp(`^(?:nas|san)-${p.id}[AB]?$`).test(device));
     const key = mine?.id ?? (store ? (store.main ? 'main' : `extra-${store.index}`) : device);
     const d = devices.find((x) => x.key === key || (store && x.key.startsWith(`${key}-`)));
-    if (d?.network) return access(deviceVlan(config, d.network));
+    const network = d && networkOfDevice(plan, d);
+    if (network) return access(deviceVlan(config, network));
     return d?.place && d.place.network !== 'outside' ? access(d.place.vlan) : null;
   };
   const direct = (c: Plugged, f: SwitchFace): PortVlans | null => {
@@ -146,6 +148,11 @@ export function portVlans(
     at.set(f.id, mine);
     on.set(f.id, new Set([...mine.values()].flatMap(listOf)));
   }
+  // A switch that is managed in-band is in that network itself, also with nothing plugged in.
+  if (oob.placement !== 'none')
+    for (const p of oobPlan(config).ports)
+      if (!p.cabled && p.address && indexOfKey(p.id) !== null)
+        on.get(switchId(indexOfKey(p.id)!))?.add(oob.vlan ?? 'native');
   // Between two switches runs what is needed on both sides, also behind a further switch.
   const pairs = switchPairs(config);
   const everywhere = new Set([...on.values()].flatMap((x) => [...x]));

@@ -11,6 +11,8 @@ export const serverList = {
   clusterName: 'Change the cluster name',
   single: 'One server, no cluster',
   add: 'Add a server',
+  nameTaken: (list: string) =>
+    `Another cluster of this customer has a server of that name: ${list}. Give it another one with the pencil, so that nobody takes one for the other.`,
   showEach: 'Show each',
   hardware: (cores: number, ramGb: number) =>
     [cores > 0 && `${cores} cores`, ramGb > 0 && `${ramGb} GB RAM`].filter(Boolean).join(', '),

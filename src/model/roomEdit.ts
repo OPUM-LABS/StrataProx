@@ -3,7 +3,9 @@ import { isMetro } from './derive.ts';
 import { planStorages } from './extraStorage.ts';
 import { withSwitchRoom } from './switchEdit.ts';
 import { indexOfKey } from './switches.ts';
-import { canAddUps, upsRooms, withUpsRoom } from './ups.ts';
+import { nameableDevices } from './naming.ts';
+import { canAddUps, serversIn, upsRooms } from './ups.ts';
+import { withUpsMoved } from './upsKept.ts';
 
 /**
  * Which room a device stands in, by its key among the devices (`server-1`, `nas-nas`, `pbs` …):
@@ -68,7 +70,7 @@ function placedIn(c: Config, key: string, to: QdeviceRoom): Config {
   if (to === 'c') return c;
   const room: ServerRoom = to;
   const ups = upsAt(c, key);
-  if (ups) return withUpsRoom(c, ups.room, ups.at, room);
+  if (ups) return withUpsMoved(c, ups.room, ups.at, room);
   const server = /^server-(\d+)$/.exec(key);
   if (server) {
     const count = c.cluster.deployment === 'cluster' ? c.cluster.nodeCount : 1;
@@ -96,4 +98,14 @@ function placedIn(c: Config, key: string, to: QdeviceRoom): Config {
       extra: c.storage.extra.map((e, i) => (i === p.index ? { ...e, room } : e)),
     },
   };
+}
+
+/** Everything of room B goes to room A, and the plan has one room. */
+export function withOneRoom(c: Config): Config {
+  const keys = [
+    ...serversIn(c, 'b').map((n) => `server-${n}`),
+    ...nameableDevices(c).flatMap((d) => (d.room === 'b' ? [d.key] : [])),
+  ];
+  const next = keys.reduce((x, key) => withDeviceRoom(x, key, 'a'), c);
+  return withoutRoom(next, 'b');
 }

@@ -34,6 +34,11 @@ export const rooms: Translation<typeof en> = {
   sameWatts: 'Dieselben Watt für jeden Server',
   third:
     'Nur für das QDevice: Es entscheidet, wenn sich die anderen beiden Räume nicht mehr sehen.',
+  thirdAlone: 'Nur für das QDevice: getrennt von den Servern, damit nichts beide mitnimmt.',
+  oneRoom: 'Alles in einen Raum',
+  cephApart:
+    'Ceph über zwei Räume: Der Verlust eines Raums kann es stoppen. Für zwei Räume braucht das Kopieren der VMs mit ZFS nichts weiter; ein gespiegeltes SAN-Paar verliert nichts und kostet mehr.',
+  cephTo: 'Zum Speicher',
   offsite: 'Die Kopie der Backups',
   offsiteServer: 'Der Backup-Server',
   offsiteWhere: { building: 'In diesem Gebäude', external: 'In einem anderen Gebäude' },
@@ -67,11 +72,16 @@ export const rooms: Translation<typeof en> = {
     load: (watts, max) => `Der Raum braucht ${watts} von ${max} W.`,
     small: (watts, max, va) =>
       `Der Raum braucht ${watts} W, diese trägt ${max} W: Richtig sind etwa ${va} VA.`,
-    needs: (watts, va) => `Der Raum braucht ${watts} W, also mindestens ${va} VA.`,
+    /** `rest`: the other devices are counted as well. */
+    needs: (watts, va, rest) =>
+      `Der Raum braucht ${watts} W, also mindestens ${va} VA.${rest ? '' : ' Gezählt sind nur die Geräte mit eigener Zahl: Trag unten „Alles andere“ ein.'}`,
     draws: (watts) => `braucht ${watts} W`,
     open: 'Wie gross sie sein muss, steht hier, sobald die Watt pro Server unter Strom eingetragen sind.',
   },
   between: {
+    distance: 'Wie weit ist es vom einen zum anderen? (m)',
+    distanceHint:
+      'Die Länge eines Kabels von Raum zu Raum, mit seinem Weg durch Wände und Trassen. Sie zählt für jedes Kabel, das dorthin geht, auch auf der Bestellliste.',
     title: 'Zwischen den Räumen',
     more: 'Welche Kabel',
   },

@@ -1308,7 +1308,7 @@ export const service = {
       notConnected: 'Not connected',
       serial: (serial: string) => `Serial number ${serial}`,
       dryAgain:
-        'The plan has changed since the dry run, so StrataProx repeats it now. After that, press the button once more.',
+        'Something has changed since the dry run: the plan, or the disks of a server. StrataProx therefore repeats it now. After that, press the button once more.',
       connected: (fingerprint: string) => `Connected, ${fingerprint}`,
       noAccess: (fingerprint: string) => `Not connected, fingerprint confirmed: ${fingerprint}`,
       connect: 'Connect',

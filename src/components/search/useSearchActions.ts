@@ -7,7 +7,7 @@ import { useTheme } from '../../lib/theme.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { showActivity } from '../../store/activity.ts';
 import { customerLabel } from '../../lib/rightsText.ts';
-import { useAccess } from '../../store/access.ts';
+import { mayCopy, useAccess } from '../../store/access.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { openReadWindow } from '../../store/readWindow.ts';
@@ -112,12 +112,16 @@ export function useSearchActions({
       );
     }),
     action('new', (m) => m.projects.create, 'project start', onCreate),
-    action(
-      'duplicate',
-      (m) => m.projects.duplicate,
-      'copy variant kopie',
-      () => onLibraryResult(projectLibrary().duplicate(t.projects.duplicateName(name))),
-    ),
+    ...(!hasService || mayCopy(activeId, access)
+      ? [
+          action(
+            'duplicate',
+            (m) => m.projects.duplicate,
+            'copy variant kopie',
+            () => onLibraryResult(projectLibrary().duplicate(t.projects.duplicateName(name))),
+          ),
+        ]
+      : []),
     action('samples', (m) => m.app.topBar.samplesTitle, 'example template vorlage', onOpenSamples),
     action(
       'import',

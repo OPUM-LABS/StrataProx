@@ -12,6 +12,12 @@ export const home: Translation<typeof en> = {
       text: 'Die erste Frage ist, wie viele Server es werden. Alles andere folgt aus den Antworten.',
       go: 'Mit den Servern beginnen',
     },
+    /** The servers are not bought yet. */
+    toOrder: {
+      title: 'Die Planung ist fertig: Bestell die Teile',
+      text: 'Die Liste sagt, was zu kaufen ist, für den Lieferanten auch als Excel- oder Word-Datei. Sind die Server da, sag es unter Planung → Server; dann geht es mit dem Einrichten weiter.',
+      go: 'Zur Bestellliste',
+    },
     toPlan: {
       title: 'Die Planung ist fertig: Richte die Server ein',
       text: 'Der Bereitstellungsplan sagt Schritt für Schritt, was zu tun ist.',
@@ -44,8 +50,8 @@ export const home: Translation<typeof en> = {
     none: 'Sonst nichts.',
     sizes: (n) =>
       n === 1
-        ? 'Bei 1 Teil der Bestellliste ist die Grösse offen'
-        : `Bei ${n} Teilen der Bestellliste ist die Grösse offen`,
+        ? '1 Punkt auf der Bestellliste ist offen'
+        : `${n} Punkte auf der Bestellliste sind offen`,
     asOf: (when) => `Stand des letzten Auslesens, ${when}. Seither kann es sich geändert haben.`,
     more: (n) => (n === 1 ? 'und 1 weiterer Punkt' : `und ${n} weitere Punkte`),
     toDesign: 'Die ganze Prüfung der Planung',

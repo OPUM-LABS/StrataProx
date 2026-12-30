@@ -2,7 +2,7 @@ import { ClipboardCheck } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { withStartValues } from '../../model/startValues.ts';
-import { startValuesOf, useAccess } from '../../store/access.ts';
+import { makesFor, startValuesOf, useAccess } from '../../store/access.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { Button } from '../ui/Button.tsx';
@@ -16,9 +16,12 @@ export function TakeStartValues() {
   const config = useProject((s) => s.config);
   const inUse = useProject(isInUse);
   const take = useProject((s) => s.takeStartValues);
-  const values = startValuesOf(access.projects[activeId]?.customer ?? null, access);
+  const customer = access.projects[activeId]?.customer ?? null;
+  const values = startValuesOf(customer, access);
+  // The conventions are only told to those who make projects for this customer.
+  const told = customer !== null && makesFor(access).some((c) => c.id === customer);
   // Servers that are there keep their names.
-  if (inUse || JSON.stringify(withStartValues(config, values)) === JSON.stringify(config))
+  if (inUse || !told || JSON.stringify(withStartValues(config, values)) === JSON.stringify(config))
     return null;
   return (
     <div className="flex items-center gap-1.5">

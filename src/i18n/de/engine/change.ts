@@ -106,6 +106,7 @@ export const change: Translation<typeof en> = {
     paths: (n) => `# ${n} Pfade pro LUN, jeder active ready running`,
   },
   extra: {
+    room: (tb) => `# muss mehr frei haben als ${tb}`,
     checkDetail:
       'Jeder Server muss ihn als aktiv sehen, bevor etwas darauf kommt; ein Server ohne ihn könnte Gäste mit Disks darauf nicht ausführen.',
     copiesOffTitle: 'Die VMs nicht mehr auf einen anderen Server kopieren',
@@ -157,6 +158,15 @@ export const change: Translation<typeof en> = {
     goneDetail: 'Kein Server führt ihn mehr, damit nichts versehentlich darauf landet.',
     nothing: '# keine Ausgabe',
   },
+  cephApart: {
+    title: 'Ceph abbauen, bevor sein Netz wegfällt',
+    detail:
+      'Auf Ceph liegt nichts mehr, aber seine Monitore und OSDs laufen noch, und die nächsten Schritte nehmen das Netz weg, über das sie sprechen. Das löscht die Disks von Ceph. Soll Ceph für etwas anderes bleiben, halte hier an und behalte sein Netz in der Planung.',
+    empty: '# STORED 0 in jedem Pool; sonst hier anhalten',
+    monitors: '# dann die Monitore, einer nach dem anderen, auch der letzte:',
+    server: 'Server',
+    purge: '# auf jedem Server: seine Einstellungen und Schlüssel',
+  },
   retire: {
     newDisks:
       'Nur auf neuen Disks: nie auf denen, auf denen die Gäste noch laufen, denn das Löschen (zap) zerstört, was darauf ist.',
@@ -187,6 +197,8 @@ export const change: Translation<typeof en> = {
     listTitle: (from) => `Die Gäste auf ${from} auflisten`,
     listDetail:
       'StrataProx kennt deine Gäste nicht mit ID: diese zwei Listen zeigen, welche Gäste Disks auf dem alten Speicher haben, ob jeder eine VM oder ein Container ist und wo er läuft. Im nächsten Schritt einen nach dem anderen verschieben.',
+    listKnown:
+      'Laut Planung haben diese Gäste Disks auf dem alten Speicher. Die zwei Listen zeigen, was wirklich da ist, ob jeder eine VM oder ein Container ist und wo er läuft. Im nächsten Schritt einen nach dem anderen verschieben.',
     volumes: '# jede Disk auf dem alten Speicher, mit ihrer VMID',
     which: '# qemu = VM, lxc = Container, und der Server, auf dem jeder läuft',
     guestTitle: (from, to) => `Jeden Gast von ${from} nach ${to} verschieben`,
@@ -619,7 +631,9 @@ export const change: Translation<typeof en> = {
       remove: '# einmal pro Gast; er läuft weiter',
       policy: '# /etc/pve/datacenter.cfg: die Zeile "ha: shutdown_policy=migrate" entfernen',
     },
+    timeCheck: '# nach einer Minute: der mit * ist der, der gilt',
     timeOff: {
+      pbs: 'Der Backup-Server fragt weiter die alten: Nimm sie dort ebenfalls aus /etc/chrony/sources.d und führ chronyc reload sources aus.',
       title: 'Zurück zu den Zeitservern von Debian',
       detail:
         'Die Server holen die Zeit wieder aus dem Internet: Der UDP-Port 123 muss für sie nach draussen offen sein.',
@@ -867,8 +881,10 @@ export const change: Translation<typeof en> = {
       `Ein Server nach dem anderen und nur, solange der Cluster gesund ist: Zuerst ziehen seine Gäste um, dann wird er heruntergefahren, umgezogen, im neuen Raum an dieselben Switch-Ports angeschlossen und gestartet. ${ha ? 'Der Wartungsmodus lässt HA die Gäste verschieben und hält sie fern, bis der Server zurück ist.' : 'Ohne HA seine Gäste selbst migrieren.'} Vor dem nächsten Server auf das Quorum warten.`,
     maintenance: '# seine Gäste ziehen zu den anderen',
     empty: (host) => `# ${host} im Wartungsmodus, keine Gäste mehr`,
-    latency:
-      'Corosync braucht auf jedem Link zwischen den Räumen LAN-Latenz: die Laufzeit hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verluste. Teste das auf jedem Corosync-Link, bevor der erste Server umzieht.',
+    latencyFirst:
+      'Corosync braucht LAN-Latenz auf jedem Link zwischen den Räumen: Hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verlust. Prüfe es auf jedem Corosync-Link, bevor der erste Server umzieht.',
+    latencyMoved: (host, more) =>
+      `Corosync braucht LAN-Latenz auf jedem Link zwischen den Räumen: Hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verlust. ${host} steht als Erster dort, jetzt lässt es sich messen. Ist es langsamer, bring ${host} zurück${more ? ', bevor der nächste Server umzieht' : ''}.`,
     migrate: (host) =>
       `# jeden Gast von ${host} wegbringen: qm migrate <VMID> <Ziel> --online, Container mit pct migrate <CTID> <Ziel> --restart`,
     shutdown: (host, letter) => `# auf ${host}; dann in Raum ${letter} umziehen und starten`,
@@ -948,6 +964,13 @@ export const change: Translation<typeof en> = {
     addTitle: 'Neue Kabel, und wohin jedes gehört',
     addDetail:
       'Jedes einstecken, sobald sein Gerät oder die Netzwerkkarte da ist. Die Ports eines Switches stehen nur dort, wo die Planung sie kennt.',
+    access: (vlan, mtu) => `VLAN ${vlan} untagged${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
+    lagFirst:
+      'Mehrere Kabel zwischen zwei Switches brauchen ihre LAG auf beiden Seiten, bevor das zweite eingesteckt wird: Ohne sie sind sie eine Schleife.',
+    moveTitle: 'Kabel an einen anderen Port umstecken',
+    moveDetail:
+      'Eines nach dem anderen. Gib dem neuen Port zuerst seine VLANs, wie im Portplan; ein Server mit einem Bond bleibt über sein anderes Kabel erreichbar.',
+    moveLine: (sw, from, at, to) => `# ${sw}: ${to} von Port ${from} an Port ${at}`,
     removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
     removeDetail:
       'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',

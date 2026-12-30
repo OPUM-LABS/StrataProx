@@ -355,6 +355,9 @@ export function withAbility(
   if (patch.lacp !== undefined) {
     mine.lacp = patch.lacp;
     if (!patch.lacp) alone(index);
+    // The first two act as one as soon as both can: that is how a design with two begins.
+    else if (index < 2 && network.switch.redundantSwitches && able.get(1 - index)?.lacp)
+      pair = true;
   }
   if (patch.with !== undefined) {
     alone(index);

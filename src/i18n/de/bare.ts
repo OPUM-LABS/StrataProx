@@ -6,7 +6,7 @@ export const bare: Translation<typeof en> = {
   offer:
     'Starte jeden Server einmal von einem USB-Stick: StrataProx trägt dann seine Prozessoren, den Arbeitsspeicher, die Ports und die Disks ein.',
   offerMore:
-    'An den Servern wird nichts verändert, und jeder schaltet sich danach wieder aus. Mit demselben Stick wird später Proxmox VE installiert. Du kannst auch alles unten von Hand eintragen.',
+    'An den Servern wird nichts verändert, und jeder schaltet sich danach wieder aus, ausser du lässt sie für „Welcher Port ist welcher?“ an. Mit demselben Stick wird später Proxmox VE installiert. Du kannst auch alles unten von Hand eintragen.',
   begin: 'Server auslesen',
   installs:
     'Dieses Projekt wird schon bereitgestellt. Ein Server, der von dessen ISO startet, wird zuerst ausgelesen und wartet dann dort, bis er zugewiesen ist.',
@@ -30,6 +30,8 @@ export const bare: Translation<typeof en> = {
     'Starte den Server vom Stick, zum Beispiel über das Boot-Menü (oft F11 oder F12).',
     'Nach ein paar Minuten erscheint er unten in der Liste der Server und schaltet sich aus. Nimm den Stick zum nächsten mit.',
   ],
+  staysOn:
+    'Nach ein paar Minuten erscheint er unten in der Liste der Server und bleibt an. Nimm den Stick zum nächsten mit.',
   waiting: 'Noch hat sich kein Server gemeldet. Diese Seite schaut selbst nach ihnen.',
   silent: {
     title: 'Ein Server erscheint nicht?',

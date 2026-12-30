@@ -239,10 +239,16 @@ const DRAWN = {
     <Rooms>
       <Server x={10} y={12} w={44} />
       <Server x={106} y={12} w={44} />
-      <path d="M32 30v18M128 30v18" className={CABLE.vm} strokeWidth={2} />
-      <rect x={15} y={48} width={34} height={9} className={BODY} />
-      <rect x={111} y={48} width={34} height={9} className={BODY} />
-      <path d="M49 50.5h62M49 54.5h62" className="fill-none stroke-emerald-500" strokeWidth={2} />
+      <path d="M32 30v17h21M128 30v17h-21" className={CABLE.vm} strokeWidth={2} />
+      {/* Sockets in the walls, and the line that is there already between them. */}
+      <path d="M65 43h30M65 51h30" className="fill-none stroke-emerald-500" strokeWidth={2} />
+      {[53, 95].map((x) => (
+        <g key={x}>
+          <rect x={x} y={36} width={12} height={22} rx={2} className={BODY} />
+          <circle cx={x + 6} cy={43} r={2.5} className="fill-emerald-500" />
+          <circle cx={x + 6} cy={51} r={2.5} className="fill-emerald-500" />
+        </g>
+      ))}
     </Rooms>
   ),
   'rooms-none': (
@@ -292,16 +298,17 @@ const DRAWN = {
     <>
       <Server x={10} y={26} w={50} on />
       <rect x={72} y={6} width={78} height={60} rx={2} className={BODY} />
-      <rect
-        x={82}
-        y={13}
-        width={58}
-        height={36}
-        rx={2}
-        className={`fill-none ${LINE}`}
-        strokeDasharray="2 2"
-      />
-      <Disk x={99} y={21} tone="backup" />
+      {/* One of the VMs in it: solid, as it is no plan. */}
+      <rect x={80} y={13} width={62} height={36} rx={2} className={`fill-none ${LINE}`} />
+      <text
+        x={96}
+        y={35}
+        textAnchor="middle"
+        className="fill-slate-700 text-[11px] font-semibold dark:fill-slate-300"
+      >
+        VM
+      </text>
+      <Disk x={111} y={21} tone="backup" />
       <path d="M80 57h18" className={CABLE.plain} strokeWidth={4} />
       <circle cx={142} cy={57} r={2.5} className="fill-emerald-500" />
     </>
@@ -347,13 +354,18 @@ const DRAWN = {
   ),
   'start-sample': (
     <>
-      <rect x={24} y={6} width={48} height={14} rx={2} className={BODY} />
-      <rect x={88} y={6} width={48} height={14} rx={2} className={BODY} />
-      <path d="M40 20v28M96 20v10H28v18M56 20v10h76v18M104 20v28" className={CABLE.vm} />
-      <path d="M72 13h16" className={CABLE.plain} strokeWidth={2} />
-      {THREE.map((x) => (
-        <Server key={x} x={x} y={48} w={42} on />
+      {/* A picture of a cluster, and an eye: nothing of one's own is in it. */}
+      <rect x={8} y={5} width={82} height={52} rx={3} className={`fill-none ${LINE}`} />
+      <path d="M49 57v8M33 66h32" className={CABLE.plain} strokeWidth={2} />
+      {[12, 34].map((y) => (
+        <Server key={y} x={20} y={y} w={58} on />
       ))}
+      <path
+        d="M100 36c12-17 38-17 50 0c-12 17-38 17-50 0z"
+        className="fill-accent-500/20 stroke-accent-600 dark:stroke-accent-500"
+        strokeWidth={2}
+      />
+      <circle cx={125} cy={36} r={6.5} className="fill-accent-600 dark:fill-accent-500" />
     </>
   ),
   'start-file': (

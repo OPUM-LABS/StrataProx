@@ -237,7 +237,7 @@ export const storage: Translation<typeof en> = {
     dedicatedDesc: 'Replikation, Ceph, iSCSI und NFS bremsen dann die VMs nicht aus.',
     twoNetworks: 'Zwei Netze für das SAN, eines je Pfad',
     twoNetworksText:
-      'Jeder Pfad bekommt einen eigenen Port, ein eigenes Netz und einen eigenen Switch, wie Proxmox es für Multipath empfiehlt. Diese Ports sind dann in keinem Bond.',
+      'Jeder Pfad bekommt einen eigenen Port, ein eigenes Netz und einen eigenen Switch, wie Proxmox es für Multipath empfiehlt. Diese Ports sind dann in keinem Bond: Ziehen VMs von Server zu Server um, geht das nur über einen davon.',
     dedicatedSame:
       'Mit diesen Ports macht es keinen Unterschied: Sie sind so oder so gleich verteilt.',
     sharedDualLabel: (nas, san) =>

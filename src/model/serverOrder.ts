@@ -221,6 +221,28 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   return next;
 }
 
+/**
+ * With another number of servers in an open change (`was`: so many before this edit): a storage
+ * that is only on servers which leave goes with them, instead of being on all others. It is back
+ * with its first server. `before`: the cluster as it runs.
+ */
+export function withStoragesOfServers(
+  config: ProjectConfig,
+  before: ProjectConfig,
+  was: number,
+): ProjectConfig {
+  const count = countOf(config);
+  const all = (nodes: number[] | undefined, from: number) =>
+    !!nodes?.length && nodes.every((n) => n > from);
+  const { extra } = config.storage;
+  const left = extra.filter((e) => !all(e.nodes, count));
+  const back = before.storage.extra.filter(
+    (e) => all(e.nodes, was) && !all(e.nodes, count) && !extra.some((x) => x.id === e.id),
+  );
+  if (left.length === extra.length && back.length === 0) return config;
+  return { ...config, storage: { ...config.storage, extra: [...left, ...back] } };
+}
+
 /** Of a /24, the usual size. */
 const MAX_HOST_ID = 254;
 

@@ -509,6 +509,12 @@ export function billOfMaterials(
     }
   }
 
+  // The way between the rooms is asked once, for all of them.
+  const between = roomLinks(config, plan);
+  const openAt: BomLine['open'] =
+    between?.lines.length && !config.rooms.distanceM
+      ? { step: 'rooms', field: 'rooms.distanceM' }
+      : 'cable';
   for (const [id, { item, open, uses }] of cables)
     add(
       id,
@@ -516,13 +522,12 @@ export function billOfMaterials(
       sum(uses.map(([c]) => c)),
       item,
       uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)).join('; '),
-      open ? { open: 'cable' } : {},
+      open ? { open: openAt } : {},
     );
   for (const [name, { count, reason }] of modules)
     add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason); // prettier-ignore
 
   // ---- What goes from one room to the other: more than patch cables where these are buildings
-  const between = roomLinks(config, plan);
   if (between?.lines.length && config.rooms.between?.way !== 'direct') {
     const { way, fibres } = config.rooms.between ?? {};
     const enough = way === 'fibre' && fibres !== undefined && fibres >= between.fibres;

@@ -12,6 +12,7 @@ import { withAbility, withMaintenance, withOneMore } from '../model/switchEdit.t
 import { allSwitches } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
+import { withFibreForLong, withRackLengths } from './cables.ts';
 import { diffProjects } from './changePlan.ts';
 import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
@@ -60,6 +61,9 @@ export const FIX_IDS = [
     'switchLink',
     'fastStorage',
     'twoNetworks',
+    'rackLengths',
+    'fibre',
+    'oneNetwork',
   ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
@@ -243,6 +247,9 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   ownDisks: (c) => withStorage(c, { zfs: { ...c.storage.zfs, place: 'own' } }),
   replication: (c) =>
     withStorage(c, {
+      // What the VMs need stays the same.
+      ...(c.storage.primary === 'ceph' &&
+        c.storage.ceph.plannedDataTb > 0 && { plannedDataTb: c.storage.ceph.plannedDataTb }),
       primary: 'zfs-replication',
       zfs: { ...c.storage.zfs, place: 'own' },
     }),
@@ -302,6 +309,13 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   adActivation: (c) => ({ ...c, windows: { ...c.windows, activation: 'ad' } }),
   // None named = the management network.
   twoNetworks: (c) => withStorage(c, { twoNetworks: true }),
+  oneNetwork: (c) => {
+    const storage = { ...c.storage };
+    delete storage.twoNetworks;
+    return { ...c, storage };
+  },
+  rackLengths: withRackLengths,
+  fibre: withFibreForLong,
   adminNetwork: (c) => ({ ...c, security: { ...c.security, adminSources: [] } }),
 };
 
@@ -309,6 +323,8 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
 const FIXES: Record<string, readonly FixId[]> = {
   'network.vm-cut-off': ['fastManagement'],
   'storage.san-one-network': ['twoNetworks'],
+  'storage.paths-one-bond': ['oneNetwork'],
+  'network.cable-too-long': ['fibre', 'rackLengths'],
   'cluster.pve-eol': ['pve9'],
   'quorum.site-loss': ['qdevice', 'qdeviceRoomC'],
   'quorum.ha-single-node': ['threeServers', 'haOff'],

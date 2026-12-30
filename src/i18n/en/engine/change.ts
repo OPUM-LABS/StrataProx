@@ -108,6 +108,7 @@ export const change = {
     paths: (n: number) => `# ${n} paths per LUN, each active ready running`,
   },
   extra: {
+    room: (tb: string) => `# must have more free than ${tb}`,
     checkDetail:
       'Every server must see it as active before anything is put on it; a server without it could not run guests whose disks are there.',
     copiesOffTitle: 'Stop copying the VMs to another server',
@@ -159,6 +160,15 @@ export const change = {
     goneDetail: 'No server lists it any more, so nothing can be put on it by mistake.',
     nothing: '# no output',
   },
+  cephApart: {
+    title: 'Take Ceph apart before its network goes',
+    detail:
+      'Nothing is on Ceph any more, but its monitors and OSDs still run, and the next steps take away the network they talk over. This erases the disks of Ceph. If Ceph is to stay for something else, stop here and keep its network in the design.',
+    empty: '# STORED 0 in every pool; else stop here',
+    monitors: '# then the monitors, one after the other, the last one too:',
+    server: 'server',
+    purge: '# on every server: its settings and keys',
+  },
   retire: {
     newDisks:
       'On new disks only: never the disks the guests still run on, as zapping a disk destroys what is on it.',
@@ -189,6 +199,8 @@ export const change = {
     listTitle: (from: string) => `List the guests on ${from}`,
     listDetail:
       'StrataProx does not know your guests by ID: these two lists show which guests have disks on the old storage, whether each is a VM or a container, and where it runs. Move them in the next step, one at a time.',
+    listKnown:
+      'As planned, these guests have disks on the old storage. The two lists show what is really there, whether each is a VM or a container, and where it runs. Move them in the next step, one at a time.',
     volumes: '# every disk on the old storage, with its VMID',
     which: '# qemu = VM, lxc = container, and the server each runs on',
     guestTitle: (from: string, to: string) => `Move each guest from ${from} to ${to}`,
@@ -617,7 +629,9 @@ export const change = {
       remove: '# once per guest; it keeps running',
       policy: '# /etc/pve/datacenter.cfg: remove the line "ha: shutdown_policy=migrate"',
     },
+    timeCheck: '# after a minute: the one with * is the one in use',
     timeOff: {
+      pbs: 'The backup server keeps asking the old ones: take them out of /etc/chrony/sources.d there as well, and run chronyc reload sources.',
       title: 'Back to the time servers of Debian',
       detail:
         'The servers get the time from the internet again: UDP port 123 has to be open for them on the way out.',
@@ -860,8 +874,10 @@ export const change = {
       `One server at a time, and only while the cluster is healthy: its guests move away first, then it is shut down, moved, cabled to the same switch ports in its new room, and started. ${ha ? 'Maintenance mode lets HA move the guests and keeps them away until the server is back.' : 'Without HA, migrate its guests yourself.'} Wait for quorum before the next server.`,
     maintenance: '# its guests move to the others',
     empty: (host: string) => `# ${host} in maintenance, no guests left`,
-    latency:
+    latencyFirst:
       'Corosync needs LAN latency on every link between the rooms: keep the round trip well below 5 ms, ideally under 2 ms, with no loss. Test it on every Corosync link before the first server moves.',
+    latencyMoved: (host: string, more: boolean) =>
+      `Corosync needs LAN latency on every link between the rooms: keep the round trip well below 5 ms, ideally under 2 ms, with no loss. ${host} is the first one there, so now it can be measured. If it is slower, bring ${host} back${more ? ' before the next server moves' : ''}.`,
     migrate: (host: string) =>
       `# move every guest off ${host}: qm migrate <VMID> <target> --online, containers with pct migrate <CTID> <target> --restart`,
     shutdown: (host: string, letter: string) =>
@@ -950,6 +966,15 @@ export const change = {
     addTitle: 'New cables, and where each one goes',
     addDetail:
       'Plug each one in as soon as its device or network card is there. The ports of a switch are only named where the design knows them.',
+    access: (vlan: number, mtu: number) =>
+      `untagged VLAN ${vlan}${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
+    lagFirst:
+      'Several cables between two switches need their LAG on both sides before the second one is plugged in: without it they are a loop.',
+    moveTitle: 'Move cables to another port',
+    moveDetail:
+      'One at a time. Give the new port its VLANs first, as in the port plan; a server with a bond stays reachable over its other cable meanwhile.',
+    moveLine: (sw: string, from: string, at: string, to: string) =>
+      `# ${sw}: ${to} from port ${from} to port ${at}`,
     removeTitle: 'Pull the cables nothing uses any more',
     removeDetail:
       'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',

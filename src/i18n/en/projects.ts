@@ -124,8 +124,12 @@ export const projects = {
     restored: (at: string) => `The version of ${at} is the current one now.`,
     changedMeanwhile:
       'The project was changed in another browser meanwhile. It now shows that version; nothing was restored.',
+    viewOnly: 'Nothing was restored: you may only look at this project.',
     copyName: (name: string, at: string) => `${name} (${at})`,
-    copied: (name: string) => `“${name}” was added to your projects.`,
+    copied: (name: string, customer: string) =>
+      customer
+        ? `“${name}” was added to the projects of ${customer}.`
+        : `“${name}” was added to your projects.`,
     deletedTitle: 'Deleted projects',
     noneDeleted: 'None. StrataProx keeps the last 50 deleted projects.',
     deletedAt: (at: string) => `deleted ${at}`,
@@ -350,7 +354,9 @@ export const projects = {
     localTitle: (n: number) =>
       n === 1 ? 'A project only in this browser' : `${n} projects only in this browser`,
     localText:
-      'This browser had them before it knew StrataProx. Move them in to keep them there, so other browsers see them too; or delete what you no longer need.',
+      'Other browsers do not see them. Move them in to keep them in StrataProx, or delete what you no longer need.',
+    localStays:
+      'Other browsers do not see them. You may not make projects for this customer, so they cannot be moved in.',
     onlyHere: 'only in this browser',
     show: 'Show on the Projects page',
     moveInAll: (n: number) => `Move all ${n} in`,

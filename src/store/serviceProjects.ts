@@ -10,6 +10,7 @@ import { projectStore } from './projectStore.ts';
 import {
   createProjectSync,
   Offline,
+  Refused,
   SEND_AFTER_MS,
   SignedOut,
   SYNC_EVERY_MS,
@@ -72,6 +73,7 @@ export const serviceProjectApi: ProjectApi = {
   async restore(id, base, revision) {
     const r = await ask(`/${id}/restore`, { base, revision });
     if (r.status === 404) return { gone: true };
+    if (r.status === 403) throw new Refused();
     if (r.status === 400) throw new Error('refused');
     return r.status === 409 ? conflictOf(r.value) : (r.value as { revision: number });
   },

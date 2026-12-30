@@ -373,6 +373,8 @@ export const RoomsSchema = z.object({
       fibres: z.int().min(0).max(9999).default(0),
     })
     .optional(),
+  /** Length of a cable from room A to room B, in metres; missing = nobody has said. */
+  distanceM: z.number().min(1).max(40_000).optional(),
 });
 export type Rooms = z.infer<typeof RoomsSchema>;
 export const DEFAULT_ROOMS: Rooms = {

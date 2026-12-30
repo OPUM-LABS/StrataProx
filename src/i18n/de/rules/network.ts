@@ -1,6 +1,15 @@
+import type { CableKind } from '../../../model/schema.ts';
 import type { network as en } from '../../en/rules/network.ts';
 import type { Translation } from '../../types.ts';
 import { common } from '../common.ts';
+
+const CABLE: Record<CableKind, string> = {
+  copper: 'Kupferkabel (RJ45)',
+  dac: 'DAC-Kabel',
+  aoc: 'AOC-Kabel',
+  multimode: 'Glasfaser Multimode',
+  singlemode: 'Glasfaser Singlemode',
+};
 
 const role = (r: keyof typeof common.labels.trafficRole) => common.labels.trafficRole[r];
 
@@ -63,6 +72,8 @@ export const network: Translation<typeof en> = {
     title: 'Subnetze passen nicht zusammen',
     detail: (problems) =>
       `${problems[0]!.toUpperCase()}${problems.slice(1)}. Ändere das unter Netzwerk → Netze.`,
+    detailServers: (problems) =>
+      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Ändere das unter Netzwerk → Adressen, beim Server.`,
   },
   'network.collision': {
     label: 'Netze auf einem Port sind auseinanderzuhalten',
@@ -79,6 +90,33 @@ export const network: Translation<typeof en> = {
     detail: (conflicts) =>
       `${conflicts}. Zwei Geräte mit derselben Adresse stören sich gegenseitig. Ändere sie unter Netzwerk → Adressen.`,
   },
+  'network.cable-too-long': {
+    label: 'Jedes Kabel reicht so weit wie nötig',
+    title: 'Ein Kabel ist länger, als es seine Art gibt',
+    cable: (kind, speed, length, reach) =>
+      `${CABLE[kind]}, ${speed}, ${length} m (reicht ${reach} m)`,
+    detail: (cables) =>
+      `${cables}. So stünde es auf der Bestellliste. Nimm für den langen Weg Glasfaser, oder korrigiere die Länge: bei den Server-Ports oder auf der Karte des Switch-Ports.`,
+  },
+  'network.switch-loop': {
+    label: 'Die Kabel zwischen den Switches bilden keine Schleife',
+    title: (switches) => `${switches}: mehr als ein Weg dazwischen`,
+    detail:
+      'Diese Kabel sind keine gemeinsame LAG, also eine Schleife: Spanning Tree muss eines davon sperren, sonst steht das Netz still.',
+    why: {
+      lacp: 'Einer der Switches ist ohne LACP. Damit arbeiten die Kabel als eines; sonst nimm das zweite heraus.',
+      speed:
+        'Eine LAG nimmt nur Kabel gleicher Geschwindigkeit. Gib beiden die gleiche, oder nimm eines heraus.',
+      ring: 'Lass zwei der Switches als einen arbeiten, nimm ein Kabel heraus, oder prüfe, dass Spanning Tree auf jedem davon eingeschaltet ist.',
+    },
+  },
+  'network.time-server-here': {
+    label: 'Die Zeit kommt von ausserhalb des Clusters',
+    title: 'Ein Zeitserver hat die Adresse eines Servers',
+    one: (address, host) => `${address} ist ${host}`,
+    detail: (list) =>
+      `${list}. Dieser Server würde sich selbst fragen, und die anderen folgten einer Uhr, die niemand stellt. Trag unter Netzwerk → Netze einen anderen ein.`,
+  },
   'network.address-outside': {
     label: 'Geräte liegen in ihrem Netz',
     title: 'Gerät liegt ausserhalb seines Netzes',
@@ -88,6 +126,12 @@ export const network: Translation<typeof en> = {
     device: (device, address, subnet) => `${device} (${address}) liegt nicht in ${subnet}`,
     detail: (devices) =>
       `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.`,
+  },
+  'network.storage-beside': {
+    label: 'Speicher liegen im Speichernetz',
+    title: 'Ein Speicher ist nicht im Speichernetz',
+    detail: (devices) =>
+      `${devices}. Er läuft weiter, wo er ist, aber sein Verkehr geht nicht über das Speichernetz. Um ihn umzuziehen, gib ihm dort eine Adresse, dann ändere das VLAN seiner Switch-Ports und seinen Eintrag in Proxmox VE.`,
   },
   'network.switch-more-ports': {
     label: 'Die Switches haben Ports für die neuen Kabel',

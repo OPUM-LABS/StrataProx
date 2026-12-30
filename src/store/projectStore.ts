@@ -1,6 +1,7 @@
 import { withRacksKept } from '../engine/rackPlan.ts';
+import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import { withStartValues, type StartValues } from '../model/startValues.ts';
-import { withUpsKept } from '../engine/upsKept.ts';
+import { withUpsKept } from '../model/upsKept.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
 import { withPlacesFitting, withPlacesKept, withSwitchesDrawn } from '../engine/placesKept.ts';
@@ -15,7 +16,7 @@ import { FILED } from '../lib/handover.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
-import { isInUse, isSettled, isWork } from '../lib/inUse.ts';
+import { isInUse, isSettled, isWork, linksSwitches } from '../lib/inUse.ts';
 import { withPortSettings, withNodeNicName, withPortNamed } from '../model/nicNames.ts';
 import { chosenPath, installChoice } from '../lib/deployGuide.ts';
 import { withCovered, type CoverWay } from '../engine/coverGuests.ts';
@@ -139,6 +140,7 @@ import {
   withFreeServers,
   withoutGoneKeys,
   withoutGoneServers,
+  withStoragesOfServers,
 } from '../model/serverOrder.ts';
 import { goneLast, goneServers, serverCount, withoutServers } from '../model/serverEdit.ts';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
@@ -267,7 +269,7 @@ export interface ProjectState extends ProjectData {
   /** Another edit of the switches (model/switchEdit.ts); `quiet` = nothing on the servers changes. */
   changeSwitches: (edit: (c: Config) => Config, quiet?: boolean) => void;
   /** An edit of model/storageEdit.ts. */
-  changeStorages: (edit: (c: Config) => Config, quiet?: boolean) => void;
+  changeStorages: (edit: (c: Config) => Config, quiet?: boolean | 'fact') => void;
   /** An edit of model/hardware.ts. */
   changeHardware: (edit: (c: Config) => Config) => void;
   setPortCables: (refs: readonly string[], patch: CableChoice, node?: number) => void;
@@ -424,8 +426,11 @@ export interface ProjectState extends ProjectData {
   setDeployed: (deployed: ProjectData['deployed']) => void;
   /** What the scripts ran with, by hand. */
   setRanWith: (ranWith: ProjectData['ranWith']) => void;
-  /** `start`: what new projects of this customer begin with. */
-  resetProject: (start?: StartValues) => void;
+  /**
+   * `start`: what new projects of this customer begin with; `keep`: its name, and values no other
+   * cluster of the customer has. Both say which project it is, so they are not reset.
+   */
+  resetProject: (start?: StartValues, keep?: { name: string; free: FreeStart | null }) => void;
   dismissRestoreError: () => void;
 }
 
@@ -561,8 +566,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
          * the edits are. `known`: what the servers or the user say of the cluster as it runs, or
          * nothing of it at all; it is no edit of that kind. Once the cluster is set up, an edit that
          * means work on it is held until somebody has said what it is (`answerHeld`).
+         * `drawn`: names, cables and places in the design. Nobody is asked about them, but with a
+         * change open they are part of it, so that cancelling it takes them back as well.
          */
-        const setConfig = (fn: (c: Config) => Config, known = false) =>
+        const setConfig = (fn: (c: Config) => Config, known: boolean | 'drawn' = false) =>
           set((s) => {
             // Cables on a switch somebody arranged keep their ports, also those that came later.
             const base = withPlacesKept(s.config, s.servers);
@@ -584,13 +591,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   );
             // The cluster is there: nothing changes before somebody has said what the edit is.
             // Also after an edit that was none, such as a number half typed.
-            if (!known && isSettled({ ...s, asRuns: undefined }) && isWork(s.config, own))
-              return { held: { edit: fn } };
+            if (isSettled({ ...s, asRuns: undefined }))
+              if (
+                known === 'drawn' ? linksSwitches(s.config, own) : !known && isWork(s.config, own)
+              )
+                return { held: { edit: fn } };
             const next = withGuestLoad(own, s.guests, s.servers, s.moves);
             // What is written on the documents is no part of the design: nothing gets out of date by it.
             if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
               return { config: next };
             const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
+            if (known === 'drawn' && s.change) return { config, ...touched(s) };
             // No part of an open change either: cancelling that must not take it along.
             if (known)
               return {
@@ -647,7 +658,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const placed = first ? withQdeviceRoom(c) : c;
               const counted = { ...placed, cluster: normalizeCluster(c.cluster, patch) };
               // A change to servers that are there names every step itself.
-              const next = get().change ? counted : withSuggestions(counted, c);
+              const { change } = get();
+              const next = change
+                ? withStoragesOfServers(counted, change.before, count(c))
+                : withSuggestions(counted, c);
               return count(next) > count(c) ? withFreeServers(next, count(c)) : next;
             }),
           updateCompute: (patch) =>
@@ -689,7 +703,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 if (monitoring[k] === undefined) delete monitoring[k];
               return { ...c, monitoring };
             }),
-          changeRooms: (edit, quiet = false) => setConfig(edit, quiet),
+          changeRooms: (edit, quiet = false) => setConfig(edit, quiet && 'drawn'),
           // Nothing on the servers depends on it, so it is no edit of a cluster that runs.
           updateRacks: (patch) =>
             setConfig((c) => {
@@ -700,14 +714,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ),
               ) as RacksConfig;
               return { ...c, racks };
-            }, true),
+            }, 'drawn'),
           coverGuests: (way, ids) => setConfig((c) => withCovered(c, way, ids), true),
           setSwitchFaces: (switchFaces) =>
             setConfig((c) => {
               const next = { ...c, switchFaces: switchFaces! };
               if (!switchFaces) delete (next as Partial<Config>).switchFaces;
               return next;
-            }, true),
+            }, 'drawn'),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           takeStartValues: (values) => setConfig((c) => withStartValues(c, values)),
           updateNetwork: (patch) =>
@@ -783,10 +797,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               // The servers know nothing of a device of one's own.
               entries.every((e) => e.ref.kind === 'own'),
             ),
-          addDevice: (what, address) => setConfig((c) => withAddedDevice(c, what, address), true),
-          renameDevice: (id, name) => setConfig((c) => renameOwnDevice(c, id, name), true),
-          removeDevice: (id) => setConfig((c) => removeOwnDevice(c, id), true),
-          setVlanColor: (key, color) => setConfig((c) => withVlanColor(c, key, color), true),
+          addDevice: (what, address) =>
+            setConfig((c) => withAddedDevice(c, what, address), 'drawn'),
+          renameDevice: (id, name) => setConfig((c) => renameOwnDevice(c, id, name), 'drawn'),
+          removeDevice: (id) => setConfig((c) => removeOwnDevice(c, id), 'drawn'),
+          setVlanColor: (key, color) => setConfig((c) => withVlanColor(c, key, color), 'drawn'),
           setServerAddress: (node, ip) => setConfig((c) => withServerAddress(c, node, ip)),
           setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip)),
           updateVlan: (role, patch) =>
@@ -903,7 +918,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 sdn: { ...c.network.sdn, vnets: c.network.sdn.vnets.filter((_, i) => i !== index) },
               },
             })),
-          setNoCable: (node, ref, on) => setConfig((c) => withoutCable(c, node, ref, on), true),
+          setNoCable: (node, ref, on) => setConfig((c) => withoutCable(c, node, ref, on), 'drawn'),
           removeNicGroup: (index) =>
             setConfig((c) => {
               if (c.network.nicGroups.length <= 1) return c;
@@ -959,15 +974,19 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), true),
           // What a switch is called changes nothing on the servers; a server's own name does.
           setDeviceName: (key, name) =>
-            setConfig((c) => withDeviceName(c, key, name), !key.startsWith('server-')),
+            setConfig(
+              (c) => withDeviceName(c, key, name),
+              key.startsWith('server-') ? false : 'drawn',
+            ),
           setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
-          setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
-          changeSwitches: (edit, quiet = false) => setConfig(edit, quiet),
-          changeStorages: (edit, quiet = false) => setConfig(edit, quiet),
+          setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), 'drawn'),
+          changeSwitches: (edit, quiet = false) => setConfig(edit, quiet && 'drawn'),
+          changeStorages: (edit, quiet = false) =>
+            setConfig(edit, quiet === 'fact' ? true : quiet && 'drawn'),
           changeHardware: (edit) => setConfig(edit),
           setPortCables: (refs, patch, node) =>
-            setConfig((c) => withPortCables(c, refs, patch, node), true),
+            setConfig((c) => withPortCables(c, refs, patch, node), 'drawn'),
           updateStorage: (patch) =>
             setConfig((c) => {
               const storage = { ...c.storage, ...patch };
@@ -1395,10 +1414,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 asRuns: undefined,
               };
             });
-            setConfig((c) => ({
-              ...c,
-              cluster: normalizeCluster(c.cluster, { nodeCount: nodeCount - 1 }),
-            }));
+            setConfig((c) =>
+              withStoragesOfServers(
+                { ...c, cluster: normalizeCluster(c.cluster, { nodeCount: nodeCount - 1 }) },
+                c,
+                nodeCount,
+              ),
+            );
             followGuests();
           },
           acceptEdits: () => set({ asRuns: undefined }),
@@ -1644,8 +1666,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             followGuests();
             opening = false;
           },
-          resetProject: (start) => {
+          resetProject: (start, keep) => {
             useFailure.getState().setScenario(null);
+            const at = now();
+            const fresh = newProject(at, start);
+            if (keep) {
+              if (keep.free) fresh.config = withFreeStart(fresh.config, keep.free);
+              // Somebody named it, so it is no empty one that another may take the place of.
+              const updatedAt = new Date(at.getTime() + 1).toISOString();
+              Object.assign(fresh.config.meta, { name: keep.name, updatedAt });
+            }
             set({
               change: undefined,
               asRuns: undefined,
@@ -1671,7 +1701,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               recordSigned: undefined,
               approval: undefined,
               taskLog: undefined,
-              ...newProject(now(), start),
+              ...fresh,
               restoreError: null,
               restoredFrom: null,
             });

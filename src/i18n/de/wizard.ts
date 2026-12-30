@@ -46,6 +46,8 @@ export const wizard: Translation<typeof en> = {
       name: (letter) => `Raum ${letter}`,
       namePlaceholder: (letter) =>
         `z. B. ${({ A: 'RZ Nord', B: 'RZ Süd', C: 'Technikraum', D: 'Aussenstelle' } as Record<string, string>)[letter] ?? ''}`,
+      /** The place of the copy, while nobody has given it a name. */
+      elsewhere: 'Anderer Ort',
       roomOption: (name) => (name.length === 1 ? `Raum ${name}` : name),
       placeTitle: 'Was steht wo?',
       parts: {
@@ -203,6 +205,9 @@ export const wizard: Translation<typeof en> = {
     ram: 'RAM pro Server (GB)',
     vcpu: 'vCPUs aller Gäste',
     vcpuHint: 'VMs und Container zusammen.',
+    count: 'Wie viele VMs werden es?',
+    countHint: (ram, vcpus) =>
+      `Nur wenn du die Summen noch nicht kennst: StrataProx trägt dann für jede ${ram} GB RAM und ${vcpus} vCPUs ein, wie sie ein Büro-Server meist hat. Korrigiere danach die beiden Summen.`,
     guestRam: 'RAM aller Gäste (GB)',
     guestRamHint: 'Konfigurierter Speicher, VMs und Container zusammen.',
     unit: 'GB',
@@ -640,6 +645,10 @@ export const wizard: Translation<typeof en> = {
           title: 'Trag die Adresse des Backup-Servers ein',
           text: 'Dann richtet StrataProx ihn zusammen mit dem Cluster ein. Ohne sie werden die Backups nachher von Hand verbunden.',
         },
+        roomDistance: {
+          title: 'Wie weit sind die Räume auseinander?',
+          text: 'Die Kabel vom einen zum anderen haben noch keine Länge, so kann sie niemand bestellen.',
+        },
         roomLink: {
           title: 'Sag, was die beiden Räume verbindet',
           text: 'Der Plan hat Kabel dazwischen. Zwischen zwei Gebäuden muss sie erst jemand verlegen oder mieten.',
@@ -945,6 +954,8 @@ export const wizard: Translation<typeof en> = {
       switches: 'Mit einem anderen Switch verbinden',
       devices: 'Ein weiteres Kabel eines Geräts',
     },
+    peerStays:
+      'Dieses Kabel gibt es, weil die beiden Switches als einer arbeiten: StrataProx plant zwei, damit eines ausfallen darf. Es fällt weg, wenn unter „Arbeitet als ein Switch mit“ keiner steht.',
     removeCable: 'Dieses Kabel entfernen',
     otherEnd: 'Das andere Ende steckt dort in einem freien Port. Dort kannst du es umstecken.',
     onSwitch: 'An Switch',
@@ -1223,6 +1234,8 @@ export const wizard: Translation<typeof en> = {
     otherSpeed: 'andere Geschwindigkeit',
     mixed: (speeds) => `${speeds} zusammen laufen mit der tiefsten Geschwindigkeit.`,
     lanes: {
+      betweenRooms: (m) =>
+        `Die Kabel zum anderen Raum sind ${m} m lang, wie unter Räume & Strom eingetragen.`,
       assumed:
         'An welchem Switch jedes Kabel steckt, ist angenommen: Die Server sagen es nicht. Trag es unter Switches ein, bevor du dich darauf verlässt.',
       ceph: 'Ceph',

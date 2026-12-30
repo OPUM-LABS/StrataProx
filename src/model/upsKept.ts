@@ -1,5 +1,5 @@
-import type { ProjectConfig, ServerRoom } from '../model/schema.ts';
-import { POWER_ROOMS, serversIn, upsKind, upsRooms } from '../model/ups.ts';
+import type { ProjectConfig, ServerRoom } from './schema.ts';
+import { POWER_ROOMS, serversIn, upsKind, upsRooms, withoutUps, withUpsRoom } from './ups.ts';
 
 /**
  * A UPS stands where it stands, also when the last server leaves its room: what somebody said about
@@ -28,7 +28,51 @@ export function withUpsKept(before: ProjectConfig, after: ProjectConfig): Projec
   }
   const next =
     Object.keys(rooms).length > 0 ? { ...after, power: { ...after.power, rooms } } : after;
-  return renamed(next, namesOf(before), namesOf(next));
+  return renamed(next, sameplace(namesOf(before), namesOf(next)));
+}
+
+/** By place: the old name of each UPS that has another one now. */
+const sameplace = (was: ReadonlyMap<string, string>, now: ReadonlyMap<string, string>) =>
+  new Map([...was].flatMap(([place, name]) => (now.has(place) ? [[name, now.get(place)!]] : [])));
+
+/**
+ * One UPS goes. Its name, its place in the rack and its cable go with it, and the other one of the
+ * room keeps its own, although it is the first one now.
+ */
+export function withUpsRemoved(c: ProjectConfig, room: ServerRoom, at: number): ProjectConfig {
+  return followed(c, withoutUps(c, room, at), (r, i) =>
+    r !== room || i < at ? [r, i] : i === at ? null : [r, i - 1],
+  );
+}
+
+/** The same UPS in the other room, with its name; it has no place in a rack there yet. */
+export function withUpsMoved(
+  c: ProjectConfig,
+  room: ServerRoom,
+  at: number,
+  to: ServerRoom,
+): ProjectConfig {
+  const next = withUpsRoom(c, room, at, to);
+  if (next === c) return c;
+  const count = upsRooms(c).find((r) => r.room === to)?.names.length ?? 0;
+  return followed(c, next, (r, i) =>
+    r !== room || i < at ? [r, i] : i === at ? [to, count] : [r, i - 1],
+  );
+}
+
+/** `goes`: where the one that was the `i`th of a room is now; null = it is gone. */
+function followed(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  goes: (room: ServerRoom, i: number) => [ServerRoom, number] | null,
+): ProjectConfig {
+  const now = namesOf(after);
+  const newName = (place: [ServerRoom, number] | null) =>
+    (place && now.get(`${place[0]}${place[1]}`)) ?? null;
+  const names = upsRooms(before).flatMap((r) =>
+    r.names.map((name, i): [string, string | null] => [name, newName(goes(r.room, i))]),
+  );
+  return renamed(after, new Map(names));
 }
 
 /** Whether anything is known about one of its UPSs, or they are there: the cluster runs. */
@@ -39,26 +83,20 @@ const isTold = (c: ProjectConfig, room: ServerRoom): boolean =>
     (name) => !!c.network.naming.devices?.[name],
   );
 
-/** What is said about a UPS under its old name goes along to the new one. */
-function renamed(
-  c: ProjectConfig,
-  was: ReadonlyMap<string, string>,
-  now: ReadonlyMap<string, string>,
-): ProjectConfig {
-  const to = new Map(
-    [...was].flatMap(([place, name]) => {
-      const other = now.get(place);
-      return other && other !== name ? [[name, other] as const] : [];
-    }),
-  );
+/** What is said about a UPS under its old name goes along to the new one; null = it goes. */
+function renamed(c: ProjectConfig, names: ReadonlyMap<string, string | null>): ProjectConfig {
+  const to = new Map([...names].filter(([name, other]) => other !== name));
   if (to.size === 0) return c;
+  const isGone = (text: string) => to.get(text.split('/')[0]!) === null;
   /** Also of a cable: `ups1/1`. */
   const called = (text: string) => {
     const [name, ...rest] = text.split('/');
     return [to.get(name!) ?? name, ...rest].join('/');
   };
   const keys = <T extends object>(map: T): T =>
-    Object.fromEntries(Object.entries(map).map(([k, v]) => [called(k), v])) as T;
+    Object.fromEntries(
+      Object.entries(map).flatMap(([k, v]) => (isGone(k) ? [] : [[called(k), v]])),
+    ) as T;
   const { naming, devices, switch: sw } = c.network;
   /** The ports of a switch by cable. */
   const faces = <F extends Partial<Record<string, { place?: Record<string, number> | undefined }>>>(
@@ -73,7 +111,7 @@ function renamed(
       ...c.network,
       ...(sw.drawn ? { switch: { ...sw, drawn: faces(sw.drawn) } } : {}),
       ...(naming.devices ? { naming: { ...naming, devices: keys(naming.devices) } } : {}),
-      ...(devices ? { devices: devices.map((d) => d.device ? { ...d, device: called(d.device) } : d) } : {}), // prettier-ignore
+      ...(devices ? { devices: devices.map((d) => d.device && !isGone(d.device) ? { ...d, device: called(d.device) } : d) } : {}), // prettier-ignore
     },
     ...(c.racks ? { racks: racksWith(c.racks, keys) } : {}),
     ...(c.switchFaces && {
@@ -81,10 +119,13 @@ function renamed(
         ...c.switchFaces,
         faces: faces(c.switchFaces.faces),
         ...(c.switchFaces.own && {
-          own: c.switchFaces.own.map((o) => (o.device ? { ...o, device: called(o.device) } : o)),
+          own: c.switchFaces.own.map((o) =>
+            o.device && !isGone(o.device) ? { ...o, device: called(o.device) } : o,
+          ),
         }),
       },
     }),
+    ...(c.order?.cables ? { order: { ...c.order, cables: keys(c.order.cables) } } : {}),
     ...(c.power.watts ? { power: { ...c.power, watts: keys(c.power.watts) } } : {}),
   };
 }

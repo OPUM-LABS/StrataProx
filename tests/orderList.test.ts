@@ -113,7 +113,10 @@ describe('the cables', () => {
       }
     }
     // Between two rooms nobody knows how far it is.
-    expect(suggestedCable(sample('metro-4-node'), '25G')).toEqual({ kind: 'multimode', lengthM: 0 }); // prettier-ignore
+    const two = sample('metro-4-node');
+    expect(suggestedCable(two, '25G')).toEqual({ kind: 'multimode', lengthM: 60 });
+    delete two.rooms.distanceM;
+    expect(suggestedCable(two, '25G')).toEqual({ kind: 'multimode', lengthM: 0 });
   });
 
   it('are chosen per port, and only as far as the port takes them', () => {

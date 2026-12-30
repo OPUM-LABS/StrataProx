@@ -1,3 +1,4 @@
+import { deviceName } from '../model/naming.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { cableTables, cableTablesText } from './cableTable.ts';
 import { passthroughServers } from '../model/hardware.ts';
@@ -245,6 +246,11 @@ const STEPS: StepDef[] = [
     build: (x) => {
       const t = x.t['prep.power'];
       const { rooms } = powerPlan(x.c)!;
+      /** The commands know it by the other one: `UPS-Basement (ups1)`. */
+      const called = (key: string) => {
+        const own = deviceName(x.c, key);
+        return own ? `${own} (${key})` : key;
+      };
       // Both kinds at once: each room then says its own below.
       const two = rooms.every((r) => r.ups.length === 2);
       return {
@@ -254,16 +260,16 @@ const STEPS: StepDef[] = [
           .flatMap((r) => [
             ...(r.name ? [`# ${t.room(r.name)}`] : []),
             ...(r.need === null && r.units.every((u) => u.va === null)
-              ? [t.unknownSize(r.ups.join(', '))]
+              ? [t.unknownSize(r.ups.map(called).join(', '))]
               : r.units.map((u) =>
                   u.va !== null
-                    ? t.sizeOwn(u.name, u.va, r.watts)
+                    ? t.sizeOwn(called(u.name), u.va, r.watts)
                     : r.need === null
-                      ? t.unknownSize(u.name)
-                      : t.size(u.name, r.need, r.watts!),
+                      ? t.unknownSize(called(u.name))
+                      : t.size(called(u.name), r.need, r.watts!),
                 )),
-            t.supply(1, r.ups[0]!),
-            r.ups[1] ? t.supply(2, r.ups[1]) : t.mains,
+            t.supply(1, called(r.ups[0]!)),
+            r.ups[1] ? t.supply(2, called(r.ups[1])) : t.mains,
           ])
           .join('\n'),
         listing: { title: t.listing, download: 'strataprox-power.txt' },
@@ -588,12 +594,22 @@ const STEPS: StepDef[] = [
     when: (x) => isTwoSites(x.c),
     build: (x) => {
       const b = x.nodes[serversAt(x.c, 1)[0]! - 1]!;
-      const ip = roleIp(x.plan, 'corosync0', b) ?? roleIp(x.plan, 'management', b) ?? '<IP>';
+      const ips = [
+        roleIp(x.plan, 'corosync0', b) ?? roleIp(x.plan, 'management', b) ?? '<IP>',
+        ...(x.plan.assignments.some((a) => a.role === 'corosync1')
+          ? [roleIp(x.plan, 'corosync1', b) ?? '<IP>']
+          : []),
+      ];
       const t = x.t['cluster.sites-latency'];
       return {
         title: t.title,
         detail: t.detail,
-        commands: `ping -c 100 -i 0.2 ${ip}   ${t.fromTo(x.first.hostname, b.hostname, siteName(x.c, 1))}`,
+        commands: ips
+          .map(
+            (ip) =>
+              `ping -c 100 -i 0.2 ${ip}   ${t.fromTo(x.first.hostname, b.hostname, siteName(x.c, 1))}`,
+          )
+          .join('\n'),
       };
     },
   },

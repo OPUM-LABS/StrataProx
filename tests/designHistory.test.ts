@@ -143,6 +143,48 @@ describe('the way back in the design', () => {
     });
   });
 
+  it('stays when the page of what to order ticks something, but for what it wrote itself', () => {
+    const { s, history, open, wait } = setup();
+    s().setPortCables(['0.0'], { kind: 'dac', lengthM: 2 });
+    wait();
+    s().updateCluster({ nodeCount: 5 });
+    wait();
+    s().setDeviceCable('peer', { lengthM: 5 });
+    open.at = null;
+    wait();
+    s().setOrderThere('cable-cat6-3', true, false);
+    expect(history.view().count).toBe(3);
+    history.undo();
+    // The tick is not taken back with it.
+    expect(s().config.order).toEqual({ there: { 'cable-cat6-3': true } });
+    wait();
+    s().setDeviceCable('oob', { lengthM: 9 });
+    expect(history.view().count).toBe(2);
+  });
+
+  it('is there again after the page was loaded once more, for the same project only', () => {
+    const shelf = { text: null as string | null };
+    const on = { read: () => shelf.text, write: (t: string | null) => void (shelf.text = t) };
+    const { store, design, s } = setup();
+    const at = () => 'network' as const;
+    const first = createDesignHistory(store, at, undefined, on);
+    const was = design();
+    s().updateSwitch({ redundantSwitches: false });
+    first.keep();
+    first.stop();
+    const again = createDesignHistory(store, at, undefined, on);
+    expect(again.view().count).toBe(1);
+    expect(shelf.text).toBeNull();
+    again.undo();
+    expect(design()).toEqual(was);
+    // Another project in between: nothing of the first one comes back.
+    again.redo();
+    again.keep();
+    again.stop();
+    s().updateMeta({ name: 'Changed elsewhere' });
+    expect(createDesignHistory(store, at, undefined, on).view().count).toBe(0);
+  });
+
   it('ends with another project and a change of the cluster, not with a read of the servers', () => {
     const { s, history, wait } = setup(true);
     const [read] = readCollectorFile(JSON.stringify(fakeCluster()[0]!));

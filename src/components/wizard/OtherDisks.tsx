@@ -34,7 +34,7 @@ export function OtherDisks() {
         variant="primary"
         icon={<ArrowDownToLine className="h-4 w-4" aria-hidden />}
         // It says what is there and changes nothing on the servers.
-        onClick={() => change((c) => withRealDisks(c, servers), true)}
+        onClick={() => change((c) => withRealDisks(c, servers), 'fact')}
       >
         {r.take}
       </Button>

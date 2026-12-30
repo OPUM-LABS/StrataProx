@@ -342,7 +342,9 @@ export const SAMPLES: Sample[] = [
         backup: 'b',
         qdevice: 'c',
         between: { way: 'direct', fibres: 0 },
+        distanceM: 60,
       };
+      c.order = { cables: { qdevice: { lengthM: 80 } } };
       c.security.syslogServer = '10.10.10.8';
       c.security.certificate = 'custom';
       c.backup.offsiteCopy = true;

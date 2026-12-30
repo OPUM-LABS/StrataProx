@@ -115,6 +115,15 @@ export function placeOf(config: ProjectConfig, plan: NetworkPlan, d: PlanDevice)
   return addressNetworks(config, plan).find((x) => containsIp(x.subnet, d.address)) ?? OUTSIDE;
 }
 
+/**
+ * The network of the servers a device really is in: with an address in another one than it belongs
+ * in, its ports are in that one, whatever the plan would have liked.
+ */
+export function networkOfDevice(plan: NetworkPlan, d: PlanDevice): RoleAssignment | null {
+  if (!d.network || !d.address || containsIp(d.network.subnet, d.address)) return d.network;
+  return ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? d.network;
+}
+
 /** A free host address: from .5 up, leaving room for servers added later. */
 function freeAddress(config: ProjectConfig, subnet: string, taken: Set<number>): string | null {
   const { network, size } = parseCidr(subnet);

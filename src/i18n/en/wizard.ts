@@ -49,6 +49,8 @@ export const wizard = {
       name: (letter: string) => `Room ${letter}`,
       namePlaceholder: (letter: string) =>
         `e.g. ${({ A: 'DC North', B: 'DC South', C: 'Utility room', D: 'Branch office' } as Record<string, string>)[letter] ?? ''}`,
+      /** The place of the copy, while nobody has given it a name. */
+      elsewhere: 'Another place',
       roomOption: (name: string) => (name.length === 1 ? `Room ${name}` : name),
       placeTitle: 'What stands where?',
       parts: {
@@ -207,6 +209,9 @@ export const wizard = {
     ram: 'RAM per server (GB)',
     vcpu: 'vCPUs of all guests',
     vcpuHint: 'VMs and containers together.',
+    count: 'How many VMs will there be?',
+    countHint: (ram: number, vcpus: number) =>
+      `Only if you do not know the sums yet: StrataProx then enters ${ram} GB of RAM and ${vcpus} vCPUs for each, as an office server usually has. Correct the two sums afterwards.`,
     guestRam: 'RAM of all guests (GB)',
     guestRamHint: 'Configured memory, VMs and containers together.',
     unit: 'GB',
@@ -656,6 +661,10 @@ export const wizard = {
           title: 'Enter the address of the backup server',
           text: 'Then StrataProx sets it up together with the cluster. Without it, the backups are connected by hand afterwards.',
         },
+        roomDistance: {
+          title: 'How far apart are the rooms?',
+          text: 'The cables that go from one to the other have no length yet, and nobody can order them like this.',
+        },
         roomLink: {
           title: 'Say what connects the two rooms',
           text: 'The plan has cables between them. Between two buildings somebody has to lay or rent them first.',
@@ -1022,6 +1031,8 @@ export const wizard = {
     itemNote: 'Note',
     itemNoteHint: 'For example the room, or the socket in the wall.',
     removeItem: (name: string) => `Remove ${name}`,
+    peerStays:
+      'This cable is there because the two switches act as one: StrataProx plans two, so that one can fail. It goes when “Acts as one switch with” is none.',
     removeCable: 'Remove this cable',
     slow: (port: string, cable: string) => `The port has ${port}, the cable ${cable}.`,
     noRoom:
@@ -1242,6 +1253,8 @@ export const wizard = {
     otherSpeed: 'other speed',
     mixed: (speeds: string) => `${speeds} together run at the lowest speed.`,
     lanes: {
+      betweenRooms: (m: number) =>
+        `The cables to the other room are ${m} m long, as entered under Rooms & power.`,
       assumed:
         'Which switch each cable goes to is assumed: the servers do not tell it. Say it under Switches before you rely on it.',
       ceph: 'Ceph',

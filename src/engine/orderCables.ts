@@ -38,10 +38,14 @@ export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRu
         : [];
     }),
   );
+  let left = slow;
   return runs.flatMap((run): BoughtRun[] => {
     const choice = config.order?.cables?.[run.key ?? ''];
     if (run.use !== 'device' || choice?.speed) return [run];
-    const mine = slow.filter((s) => s.key.startsWith(`${run.key}/`));
+    // A device can have two runs: one cable that stays in the room, and one that leaves it.
+    const all = left.filter((s) => s.key.startsWith(`${run.key}/`));
+    const mine = all.slice(0, run.count);
+    left = left.filter((s) => !mine.includes(s));
     if (mine.length === 0) return [run];
     const speeds = [...new Set(mine.map((s) => s.speed))].sort((a, b) => NIC_SPEED_GBPS[b] - NIC_SPEED_GBPS[a]); // prettier-ignore
     const kindAt = (speed: NicSpeed) => mine.find((s) => s.speed === speed && s.kind)?.kind;

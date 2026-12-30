@@ -1,7 +1,7 @@
 import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isMetro } from '../model/derive.ts';
+import { isMetro, siteOf, siteRoom, switchRoom, type Room } from '../model/derive.ts';
 import { onHba, planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { containsIp, hostIp, ipToInt, parseCidr } from '../lib/ipv4.ts';
@@ -92,6 +92,16 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
     return next;
   };
   const ip = (id: number) => (placement === 'none' ? null : hostIp(subnet, id));
+  /**
+   * The switch of the `i`th one in a room, by turns: one in the same room, so that a console is
+   * there as long as its device is. Without a switch in the room, any of them.
+   */
+  const near = (room: Room, i: number): number => {
+    const all = Array.from({ length: switches }, (_, k) => k);
+    const here = all.filter((k) => switchRoom(config, k) === room);
+    const from = here.length > 0 ? here : all;
+    return from[i % from.length]!;
+  };
   const ports: OobPort[] = [];
   const add = (id: string, device: string, port: string, hostId: number, sw: number) =>
     ports.push({
@@ -125,9 +135,11 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
       cabled: placement === 'separate' && !inBand,
     });
   }
-  // The servers: the BMC keeps the server's own host number; with `shared` they alternate.
+  // The servers: the BMC keeps the server's own host number; with `shared` they alternate by it, so
+  // that the cables of the others stay where they are when one of them leaves.
+  const first = config.network.addressing.firstHostId;
   for (const n of nodes) {
-    add(`bmc-${n.index}`, n.hostname, t.bmc, n.hostId, (n.index - 1) % switches);
+    add(`bmc-${n.index}`, n.hostname, t.bmc, n.hostId, near(siteRoom(siteOf(config, n.index)), Math.abs(n.hostId - first))); // prettier-ignore
     const ip = own(n.index);
     if (ip && placement !== 'none') ports.at(-1)!.address = ip;
   }

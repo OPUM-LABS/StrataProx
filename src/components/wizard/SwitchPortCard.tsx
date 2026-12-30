@@ -247,6 +247,7 @@ export function SwitchPortCard({
           ) : (
             reason?.stays && <p className={muted}>{s.stays[reason.stays]}</p>
           )}
+          {!own && c.of === 'peer' && <p className={muted}>{s.peerStays}</p>}
           {own && (
             <Button
               variant="danger"

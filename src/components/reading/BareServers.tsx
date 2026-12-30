@@ -100,12 +100,17 @@ export function BareServers({
       {state.live.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <span className="font-medium">{finder.on(state.live.length)}</span>
-          <Button
-            icon={<Cable className="h-4 w-4" aria-hidden />}
-            onClick={() => goToField('network', 'network.nicNames')}
-          >
-            {finder.title}
-          </Button>
+          {read > 0 ? (
+            <Button
+              icon={<Cable className="h-4 w-4" aria-hidden />}
+              onClick={() => goToField('network', 'network.nicNames')}
+            >
+              {finder.title}
+            </Button>
+          ) : (
+            // There it would only say that they have to be taken over first.
+            <span>{finder.first}</span>
+          )}
         </div>
       )}
       {!installs && <StillGiving done={done} act={act} />}
@@ -198,7 +203,7 @@ function Steps({
         <IsoDownload of="reading" seen={seen} />
         <StayOn state={state} act={act} />
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
-          {t.steps.map((x) => (
+          {(state.stay ? [...t.steps.slice(0, -1), t.staysOn] : t.steps).map((x) => (
             <li key={x}>{x}</li>
           ))}
         </ol>

@@ -99,7 +99,7 @@ export const storage = {
     label: 'The storage survives losing a room',
     title: (kind: string) => `One ${kind} for two rooms`,
     detail: (kind: string, site: string) =>
-      `The ${kind} stands in one room (room ${site} in this plan): losing that room stops every guest in both rooms. Plan a mirrored pair of arrays, one per room.`,
+      `The ${kind} stands in one room (room ${site} in this plan): losing that room stops every guest in both rooms. ${kind === 'NAS' ? 'StrataProx plans no pair of NAS: for two rooms take ZFS on the servers with copies, or a mirrored pair of SANs.' : 'Plan a mirrored pair of arrays, one per room.'}`,
   },
   'storage.sites-sas': {
     label: 'SAS stays in one room',
@@ -266,7 +266,13 @@ export const storage = {
     label: 'Each path to a SAN has a network of its own',
     title: (ids: string) => `${ids}: both paths over one network`,
     detail:
-      'Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along.',
+      'Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. With one address on each side, iSCSI has only one path, whatever stands under “Paths”.',
+  },
+  'storage.paths-one-bond': {
+    label: 'The two paths to a SAN have ports of their own',
+    title: (ids: string) => `${ids}: both paths over one bond`,
+    detail: (others: string) =>
+      `${others ? `${others} uses the same ports and has no second path, so the two ports stay a bond, and both networks of the SAN run over it.` : 'Both networks of the SAN run over the same ports.'} It still survives one cable or one switch, but multipath has only one way to choose from. For two real paths, give the servers two more ports, or use one network.`,
   },
   'storage.shared-lvm': {
     label: 'Shared LVM limitations',

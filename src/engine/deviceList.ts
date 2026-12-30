@@ -66,7 +66,7 @@ export function deviceLabel(config: ProjectConfig, key: string, locale: Locale):
       return t.manager;
     case 'offsite':
       return M.wizard.cluster.sites.parts.offsite(
-        M.wizard.cluster.sites.roomOption(roomName(config, 'offsite')),
+        config.rooms.names[3] ? roomName(config, 'offsite') : M.wizard.cluster.sites.elsewhere,
       );
     case 'witness':
       return t.witness;

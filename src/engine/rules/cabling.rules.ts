@@ -12,6 +12,8 @@ import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
 import { routedNetworks } from '../router.ts';
 import { switchFaces } from '../switchFaces.ts';
+import { reach, tooLongCables } from '../cables.ts';
+import { switchLoop } from '../switchLoop.ts';
 import { cutOffServers, islandsOf, switchesApart } from '../switchNet.ts';
 import { allRows, switchPortPlan } from '../switchPortPlan.ts';
 import { switchWord } from '../switchNames.ts';
@@ -50,6 +52,43 @@ const ownVlans = (c: ProjectConfig, plan: NetworkPlan) =>
   );
 
 export const cablingRules: Rule[] = [
+  {
+    // It would be ordered, and nobody makes it.
+    id: 'network.cable-too-long',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.portsPerSwitch',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) => {
+      const long = tooLongCables(config, planNetwork(config));
+      if (long.length === 0) return null;
+      const r = t.network['network.cable-too-long'];
+      const what = [...new Set(long.map((x) => r.cable(x.cable.kind, NIC_SPEED_LABEL[x.speed], x.cable.lengthM, reach(x.cable.kind, x.speed))))]; // prettier-ignore
+      return {
+        ...{ severity: 'warning', title: r.title },
+        detail: r.detail(what.join('; ')),
+        inputs: { cables: what.join('|') },
+      };
+    },
+  },
+  {
+    // Two ways between the same switches that are not one: a loop, or a cable that does nothing.
+    id: 'network.switch-loop',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.portsPerSwitch',
+    docs: DOCS.bond,
+    evaluate: ({ config, t, locale }) => {
+      const loop = switchLoop(config, planNetwork(config), locale);
+      if (!loop) return null;
+      const r = t.network['network.switch-loop'];
+      return {
+        ...{ severity: 'warning', title: r.title(loop.switches.join(', ')) },
+        detail: `${r.detail} ${r.why[loop.why]}`,
+        inputs: { switches: loop.switches.join('|'), why: loop.why },
+      };
+    },
+  },
   {
     // Nobody has said which ports the switches of a running cluster have.
     id: 'network.switch-more-ports',

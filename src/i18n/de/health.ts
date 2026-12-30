@@ -91,6 +91,9 @@ export const health: Translation<typeof en> = {
       adActivation: 'Über Active Directory aktivieren',
       adminNetwork: 'Nur das Management-Netz zulassen',
       switchLink: 'Ein Kabel zwischen den Switches einstecken',
+      rackLengths: 'Die Längen herausnehmen, die für ein Rack zu lang sind',
+      fibre: 'Für die langen Kabel Glasfaser nehmen',
+      oneNetwork: 'Ein Netz für beide Pfade nutzen',
       twoNetworks: 'Zwei Netze für das SAN, eines je Pfad',
       fastStorage: 'Dem Speicher die schnelleren Ports geben',
       freeVlans: 'Jedem Netz ein eigenes VLAN geben',
@@ -108,6 +111,8 @@ export const health: Translation<typeof en> = {
       battery: (from, to) => `Eine Batterie für ${to} Minuten statt ${from}`,
     },
     notes: {
+      fibre: 'Jedes Ende braucht einen Transceiver; beide stehen dann auf der Bestellliste.',
+      rackLengths: 'Innerhalb eines Racks rechnet StrataProx mit 3 m.',
       twoNetworks:
         'Die zwei Ports des Speichers verlassen ihren Bond: Einer geht an jeden Switch. Das SAN braucht eine Adresse in beiden Netzen.',
       fourthServer:
@@ -172,7 +177,7 @@ export const health: Translation<typeof en> = {
       guests: 'Zu den Gästen',
     },
     clear: {
-      step: 'Die Prüfung findet in diesem Schritt nichts zu beheben.',
+      step: 'Was hier bisher eingetragen ist, ist in Ordnung.',
     },
     ports: 'Ports pro Server',
     portsHint:

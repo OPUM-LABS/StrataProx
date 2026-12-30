@@ -1,3 +1,4 @@
+import { serverState } from '../../lib/serverState.ts';
 import { hasBackup } from '../../model/backupTargets.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { ArrowRight, CircleCheck, CircleHelp, Construction, OctagonAlert, TriangleAlert } from 'lucide-react'; // prettier-ignore
@@ -7,7 +8,6 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
-import { MESSAGES } from '../../i18n/messages.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
 import { LINE_GO } from '../../lib/lineHelpGo.ts';
@@ -217,6 +217,7 @@ function Next({ data }: { data: HomeData }) {
   const { home, card } = data;
   const item = home.next;
   const planned = card.state === 'planned' && item?.kind === 'plan';
+  const config = useProject((s) => s.config);
   const { title, text, go, label, fresh } = !item
     ? {
         title: h.done[card.state],
@@ -226,12 +227,19 @@ function Next({ data }: { data: HomeData }) {
         fresh: undefined,
       }
     : planned
-      ? // Nothing of the plan yet: its first page comes first.
-        {
-          ...{ title: h.toPlan.title, text: h.toPlan.text, label: h.toPlan.go },
-          go: () => openPage({ view: 'output', tab: 'overview' }),
-          fresh: undefined,
-        }
+      ? serverState(config) === 'planned'
+        ? // Nobody can set up what nobody has bought.
+          {
+            ...{ title: h.toOrder.title, text: h.toOrder.text, label: h.toOrder.go },
+            go: () => openPage({ view: 'output', tab: 'order' }),
+            fresh: undefined,
+          }
+        : // Nothing of the plan yet: its first page comes first.
+          {
+            ...{ title: h.toPlan.title, text: h.toPlan.text, label: h.toPlan.go },
+            go: () => openPage({ view: 'output', tab: 'overview' }),
+            fresh: undefined,
+          }
       : say(item);
   return (
     <section
@@ -283,9 +291,8 @@ function Open({ data }: { data: HomeData }) {
   const locale = useLocale();
   const sizes = useMemo(() => {
     if (config.meta.running) return 0;
-    const { sizeOpen, ramOpen } = MESSAGES[locale].engine.bom;
     return toOrder(billOfMaterials(config, planNetwork(config), locale, { prices: false })).filter(
-      (l) => l.item.includes(sizeOpen) || l.item === ramOpen,
+      (l) => l.open,
     ).length;
   }, [config, locale]);
   return (

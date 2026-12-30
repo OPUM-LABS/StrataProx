@@ -284,7 +284,7 @@ describe('on a running cluster', () => {
     expect(facts).toEqual([{ group: 'Storage', label: 'For new VMs', from: 'vm-zfs', to: 'nas' }]);
   });
 
-  it('asks nothing when the mark moves on servers that run, and when a change is open', () => {
+  it('asks nothing when the mark moves on servers that run; in a change it is part of it', () => {
     const s = createProjectStore(memory()).getState;
     s().changeStorages((c) => withNewStorage(withKind(c, main(c), 'local-zfs'), 'ceph'));
     s().changeStorages((c) => ({ ...c, meta: { ...c.meta, running: true, unread: [] } }), true);
@@ -293,7 +293,12 @@ describe('on a running cluster', () => {
     expect(ids(s().config)).toEqual(['ceph-vm', 'vm-zfs']);
     s().startChange('More');
     s().changeStorages((c) => withMainNamed(c, 'vm-zfs', true), true);
-    expect(diffProjects(s().change!.before, s().config)).toEqual({ items: [], unplanned: [] });
+    expect(diffProjects(s().change!.before, s().config).items).toMatchObject([
+      { kind: 'storage', class: 'settings', change: { area: 'mark', to: 'vm-zfs' } },
+    ]);
+    // Cancelling takes it back, as everything else of the change.
+    s().cancelChange();
+    expect(ids(s().config)).toEqual(['ceph-vm', 'vm-zfs']);
   });
 
   it('adds a storage, moves the mark there, and keeps the old one', () => {

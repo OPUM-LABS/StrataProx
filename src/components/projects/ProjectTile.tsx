@@ -30,7 +30,7 @@ import { customerLabel } from '../../lib/rightsText.ts';
 import { isNumber } from '../../lib/ownNumbers.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { ServiceFailure } from '../../lib/serviceApi.ts';
-import { mayMake, rightOf, useAccess } from '../../store/access.ts';
+import { mayCopy, rightOf, useAccess } from '../../store/access.ts';
 import { NumberField } from '../customers/NumberField.tsx';
 import { OwnNumber } from '../customers/OwnNumber.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -110,6 +110,8 @@ export function ProjectTile({
   const { name } = entry;
   const access = useAccess();
   const number = access.projects[entry.id]?.number;
+  // It stays with the same customer, so whoever may make none there gets none.
+  const copies = hasService ? mayCopy(entry.id, access, entry.customer) : true;
   const looks = hasService && rightOf(entry.id, access) === 'view';
   const [moving, setMoving] = useState(false);
   const kept = data?.config.meta.kept;
@@ -205,7 +207,7 @@ export function ProjectTile({
                 <span className="sr-only">: {name}</span>
               </Button>
             )}
-            {local && (
+            {local && copies && (
               <Button onClick={() => serviceProjects()?.moveIn(entry.id)}>
                 {p.sync.moveIn}
                 <span className="sr-only">: {name}</span>
@@ -222,7 +224,7 @@ export function ProjectTile({
                     onClick={() => setRenaming(true)}
                   />
                 )}
-                {mayMake(access) && (
+                {copies && (
                   <Tool
                     Icon={Copy}
                     label={c.duplicate(name)}

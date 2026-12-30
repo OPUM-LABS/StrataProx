@@ -1,3 +1,5 @@
+import { isMetro, isTwoSites } from '../../model/derive.ts';
+import { hasCeph } from '../../model/extraStorage.ts';
 import {
   ArrowRight,
   FoldVertical,
@@ -15,7 +17,7 @@ import { MIN_BAND, rackRows } from '../../lib/rackRows.ts';
 import { usesPbs } from '../../model/backupTargets.ts';
 import { derive } from '../../model/derive.ts';
 import { withName } from '../../model/naming.ts';
-import { roomFixed, withoutRoom, withSecondRoom } from '../../model/roomEdit.ts';
+import { roomFixed, withOneRoom, withoutRoom, withSecondRoom } from '../../model/roomEdit.ts';
 import { POWER_ROOMS } from '../../model/ups.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -105,6 +107,18 @@ export function RoomsSection() {
           <p>{t.wizard.racks.noRoom}</p>
         </div>
       )}
+      {isTwoSites(config) && hasCeph(config) && (
+        // The storage was chosen before anybody asked for the rooms.
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-500/10">
+          <span className="min-w-0 flex-1 basis-72">{r.cephApart}</span>
+          <Button
+            icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+            onClick={() => goToField('storage', 'storage.primary')}
+          >
+            {r.cephTo}
+          </Button>
+        </div>
+      )}
       <div ref={root} data-field="rooms.servers" className="relative">
         <div className="@container">
           <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
@@ -123,7 +137,9 @@ export function RoomsSection() {
                   move(device, { room: device.room, place: { rack: rack.index, at } })
                 }
                 {...(used.has(room)
-                  ? {}
+                  ? room === 'b' && used.has('a') && !isMetro(config.storage)
+                    ? { onEmpty: () => change((c) => withOneRoom(c)) }
+                    : {}
                   : {
                       // An empty room means nothing to the servers.
                       onRemove: () => change((c) => withoutRoom(c, room), true),
@@ -142,7 +158,7 @@ export function RoomsSection() {
                   chosen={chosen === 'qdevice'}
                   onChoose={() => choose('qdevice')}
                 />
-                <p className={muted}>{r.third}</p>
+                <p className={muted}>{shown.length > 1 ? r.third : r.thirdAlone}</p>
               </section>
             )}
             {(copy || remote) && (

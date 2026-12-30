@@ -1126,6 +1126,16 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **After the eleventh test round.** Five people played with what is new. A project's customer is settled
+  when it is made (`ProjectLibrary.askWhose`), and a copy, a version or the state before a change stays with
+  the customer of its original. In an open change, names, cables, racks and places are part of it (`'drawn'`
+  in `setConfig`), so cancelling takes them back; cables are compared by what they are, not by names
+  (`engine/cableChange.ts`), and one between two switches is a change. Also in the steps: all servers to
+  another room, a storage only the leaving server has, the first UPS, Ceph before its network goes. A
+  storage keeps the network of its address (`networkOfDevice`), a UPS its name (`model/upsKept.ts`), and two
+  switches that no longer act as one keep a cable. The way between two rooms is asked once
+  (`rooms.distanceM`). New checks: cable too long, loop between switches, both SAN paths on one bond, a
+  storage beside its network, a time server inside the cluster. Undo outlives loading the page again.
 - ✅ **Drawings on the choices.** Where a choice is about how something is built, its card has a drawing on
   top, the name and a few words (`ui/Picture.tsx`, `picture` and `line` of `Segmented`): how far the
   servers are, the kind of storage, racks, what connects two rooms, who routes, where the backup

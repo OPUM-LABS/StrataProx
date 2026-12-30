@@ -21,7 +21,9 @@ export function RoomName({ room }: { room: Room }) {
   const i = INDEX[room];
   const letter = ROOM_LETTER[i]!;
   const own = config.rooms.names[i];
-  const name = c.roomOption(roomName(config, room));
+  // The copy outside is in no room of the plan: a letter would only make somebody look for the others.
+  const outside = room === 'offsite';
+  const name = outside && !own ? c.elsewhere : c.roomOption(roomName(config, room));
   if (open)
     return (
       <form
@@ -53,7 +55,7 @@ export function RoomName({ room }: { room: Room }) {
   return (
     <h3 className="flex items-center gap-1.5 text-base font-semibold">
       <span className="wrap-anywhere">{name}</span>
-      {own && (
+      {own && !outside && (
         <span className="text-[13px] font-normal text-slate-600 dark:text-slate-400">
           {t.rooms.letter(letter)}
         </span>

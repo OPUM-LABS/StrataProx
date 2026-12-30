@@ -1,5 +1,5 @@
-import { ArrowLeftRight, ArrowRight, ChevronDown, Plus, Trash2, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ArrowLeftRight, ArrowRight, ChevronDown, Plus, Trash2, TriangleAlert, X } from 'lucide-react'; // prettier-ignore
+import { useMemo, useState, type ReactNode } from 'react';
 import { removable, removalBlocker } from '../../engine/changePlan.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { identity } from '../../engine/serverImport.ts';
@@ -26,6 +26,8 @@ import { ClusterSchema, HostLabelSchema, MAX_NODES } from '../../model/schema.ts
 import { serverParts } from '../../model/serverEdit.ts';
 import { followsCount } from '../../model/suggested.ts';
 import { useLoadedReads } from '../../store/loadedReads.ts';
+import { useAccess } from '../../store/access.ts';
+import { useOtherClusters } from '../customers/useFitClusters.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -84,7 +86,8 @@ export function ServersSection() {
   const c = t.wizard.cluster;
   const { cluster } = config;
   const isCluster = cluster.deployment === 'cluster';
-  const nodes = allNodes(config);
+  const access = useAccess();
+  const nodes = useMemo(() => allNodes(config), [config]);
   const count = nodes.length;
   const setCount = (n: number) =>
     update(n === 1 ? { deployment: 'standalone' } : { deployment: 'cluster', nodeCount: n });
@@ -103,6 +106,19 @@ export function ServersSection() {
     />
   );
   const beyond = places.placed.filter((x) => x.node === 0 || x.node > count);
+
+  // Another cluster of the customer has a server of that name already.
+  const { others } = useOtherClusters(access.projects[activeId]?.customer ?? '', activeId);
+  const taken = useMemo(
+    () =>
+      nodes.flatMap((n) => {
+        const other = others.find((o) =>
+          allNodes(o.config).some((x) => x.hostname.toLowerCase() === n.hostname.toLowerCase()),
+        );
+        return other ? [{ host: n.hostname, in: other.name }] : [];
+      }),
+    [nodes, others],
+  );
 
   const plain = nodes.filter((n) => !isSet(n.index) && !machineOf(n.index));
   const together = !each && count > LISTED && plain.length > 2 ? plain : [];
@@ -127,7 +143,9 @@ export function ServersSection() {
     if (inUse) {
       // The page of the changes says why it cannot go.
       if (!removable(config).includes(node) || removalBlocker(config, node))
-        return goToElement(toHash({ view: 'change' }), ['[data-section="change-quick"]']);
+        return goToElement(toHash({ view: 'change', remove: node }), [
+          '[data-section="change-quick"]',
+        ]);
       return setGoing({ count: 1, only: node });
     }
     if (isSet(node)) return setGoing({ count: 1, only: node });
@@ -254,6 +272,12 @@ export function ServersSection() {
               />
             </span>
           </div>
+          {taken.length > 0 && (
+            <p className="flex items-start gap-1.5 text-sm text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {l.nameTaken(taken.map((x) => `${x.host} (${x.in})`).join(', '))}
+            </p>
+          )}
           {followsCount(config) && (
             <p className="text-sm">
               {c.suggested[!isCluster ? 'one' : count === 2 ? 'two' : 'more']} {c.suggested.follows}

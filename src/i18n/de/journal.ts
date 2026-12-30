@@ -4,6 +4,23 @@ import type { journal as en } from '../en/journal.ts';
 const about = (what: string) => (what ? `: ${what}` : '');
 const on = (server: string) => (server ? ` auf ${server}` : '');
 
+/** Which defaults: the log has their names in the code, never what stands in them. */
+const START: Record<string, string> = {
+  pattern: 'Namensmuster der Server',
+  start: 'erste Nummer',
+  domain: 'Domain',
+  devicePattern: 'Namen der Geräte',
+  types: 'Kurznamen',
+  timeServers: 'Zeitserver',
+};
+const startFields = (d: string): string =>
+  d
+    ? `: ${d
+        .split(',')
+        .map((k) => START[k] ?? k)
+        .join(', ')}`
+    : '';
+
 export const journal: Translation<typeof en> = {
   title: 'Protokoll',
   intro:
@@ -107,8 +124,9 @@ export const journal: Translation<typeof en> = {
     customerNumbered: (a, d) => `Hat die Nummer des Kunden geändert${about(a)}, jetzt ${d}`,
     customerMail: () => 'Hat geändert, wer den nächtlichen Bericht des Kunden bekommt',
     customerLogo: () => 'Hat das Logo des Kunden geändert',
-    customerStart: () => 'Hat geändert, womit neue Projekte des Kunden beginnen',
-    startChanged: () => 'Hat geändert, womit neue Projekte beginnen',
+    customerStart: (_, d) =>
+      `Hat die Vorgaben für neue Projekte des Kunden geändert${startFields(d)}`,
+    startChanged: (_, d) => `Hat die Vorgaben für neue Projekte geändert${startFields(d)}`,
     fitChanged: () =>
       'Hat geändert, welche Cluster des Kunden verglichen werden oder wie sie verbunden sind',
     fitAccepted: () => 'Hat akzeptiert, dass sich zwei Cluster des Kunden in die Quere kommen',
