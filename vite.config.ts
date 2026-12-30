@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    // The machines of GitHub need about five times as long as a Mac.
+    testTimeout: 60_000,
     // Servers for a test start in one of these, on slow machines too.
     hookTimeout: 40_000,
   },

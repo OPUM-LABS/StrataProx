@@ -1130,7 +1130,6 @@ export const wizard: Translation<typeof en> = {
     title: 'Wer routet zwischen den Netzen?',
     column: 'Geroutet von',
     open: 'noch offen',
-    say: 'Angeben, wer routet',
     text: 'Was den Verkehr zwischen den Netzen und ins Internet weitergibt. StrataProx zeigt, was davon abhängt; die Regeln bleiben im Gerät selbst.',
     kinds: {
       router: {
@@ -1146,6 +1145,10 @@ export const wizard: Translation<typeof en> = {
         text: 'Ein Switch, der routet (Layer 3): schnell, aber er filtert wenig.',
       },
     },
+    /** Of the lists in the table. */
+    this: 'Dieses Netz',
+    all: 'Alle Netze',
+    gatewayTitle: 'Gateway, DNS und Zeitserver',
     known: {
       title: (names) => `Ist es das? ${names}`,
       address: 'Diese VM hat die Adresse des Standard-Gateways.',
@@ -1153,7 +1156,6 @@ export const wizard: Translation<typeof en> = {
       device: 'StrataProx kennt diese Firewall von der Seite Sicherheit.',
       take: 'Ja, übernehmen',
     },
-    unset: 'Noch nicht beantwortet, also wird nichts geprüft.',
     clear: 'Offen lassen',
     place: 'Wo läuft sie?',
     device: 'Ein eigenes Gerät',

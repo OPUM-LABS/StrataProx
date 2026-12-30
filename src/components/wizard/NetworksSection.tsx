@@ -10,11 +10,11 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkTable } from './NetworkTable.tsx';
 import { AddVmNetwork } from './VmNetworkRows.tsx';
 import { parseTimeServers, timeServerList } from './parseTimeServers.ts';
-import { RouterQuestion } from './RouterQuestion.tsx';
+import { FirewallPanel, KnownRouter } from './RouterQuestion.tsx';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
 
-/** “Networks”: all of them in one table, and below who routes between them. */
+/** “Networks”: all of them in one table, with who routes each, and below what belongs to that. */
 export function NetworksSection() {
   const t = useT();
   const config = useProject((s) => s.config);
@@ -23,6 +23,9 @@ export function NetworksSection() {
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const a = config.network.addressing;
+  const r = t.wizard.router;
+  const kinds = [r.kinds.router, r.kinds.firewall, r.kinds.switch];
+  const note = [n.vlanTableNote, r.text, ...kinds.map((k) => `${k.label}: ${k.text}`), r.networksNote].join(' '); // prettier-ignore
   return (
     <FormSection
       id="networks"
@@ -35,11 +38,18 @@ export function NetworksSection() {
         field="network.addressing.networks"
         meta={<AddVmNetwork />}
       >
-        <PanelRow cols={1} note={`${n.vlanTableNote} ${t.wizard.router.networksNote}`}>
-          <NetworkTable />
+        <PanelRow cols={1} note={note}>
+          <KnownRouter />
+          {/* Where the box of the firewall is, a link leads there. */}
+          <div
+            {...(config.network.router?.kind !== 'firewall' && { 'data-field': 'network.router' })}
+          >
+            <NetworkTable />
+          </div>
         </PanelRow>
       </SubPanel>
-      <RouterQuestion>
+      <FirewallPanel />
+      <SubPanel title={t.wizard.router.gatewayTitle}>
         <PanelRow>
           <Field label={n.gateway} field="network.addressing.gateway">
             {(id) => (
@@ -86,7 +96,7 @@ export function NetworksSection() {
             )}
           </Field>
         </PanelRow>
-      </RouterQuestion>
+      </SubPanel>
     </FormSection>
   );
 }

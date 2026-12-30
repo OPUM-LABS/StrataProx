@@ -131,14 +131,6 @@ const Rooms = ({ children }: { children: ReactNode }) => (
     {children}
   </>
 );
-/** Two networks that meet in the device at the right. */
-const Networks = ({ children }: { children: ReactNode }) => (
-  <>
-    <path d="M6 22h66" className={CABLE.vm} strokeWidth={3} />
-    <path d="M6 50h66" className={CABLE.storage} strokeWidth={3} />
-    {children}
-  </>
-);
 const Rack = ({ planned }: { planned?: boolean }) => (
   <>
     <rect
@@ -257,33 +249,6 @@ const DRAWN = {
       <Server x={106} y={27} w={44} />
       <path d="M62 36h36" className={CABLE.plain} strokeDasharray={PLANNED} />
     </Rooms>
-  ),
-  'router-router': (
-    <Networks>
-      <rect x={72} y={16} width={36} height={40} rx={2} className={BODY} />
-      <path d="M81 16V6M99 16V6" className={CABLE.plain} />
-      <path d="M108 36h18" className={CABLE.plain} />
-      <circle cx={140} cy={36} r={14} className={BODY} />
-      <path d="M126 36h28M140 22c-9 8-9 20 0 28M140 22c9 8 9 20 0 28" className={CABLE.plain} />
-    </Networks>
-  ),
-  'router-firewall': (
-    <Networks>
-      <rect x={72} y={8} width={52} height={56} className={BODY} />
-      <path
-        d="M72 22h52M72 36h52M72 50h52M98 8v14M85 22v14M111 22v14M98 36v14M85 50v14M111 50v14"
-        className={CABLE.plain}
-      />
-    </Networks>
-  ),
-  'router-switch': (
-    <Networks>
-      <rect x={72} y={14} width={78} height={44} rx={2} className={BODY} />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <rect key={i} x={79 + i * 11} y={44} width={7} height={7} className={DETAIL} />
-      ))}
-      <path d="M92 24h36M122 19l7 5-7 5M130 35H94M100 30l-7 5 7 5" className={CABLE.plain} />
-    </Networks>
   ),
   'backup-dedicated': (
     <>

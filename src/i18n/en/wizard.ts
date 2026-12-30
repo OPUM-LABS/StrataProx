@@ -1151,7 +1151,6 @@ export const wizard = {
     /** Of the table of the networks. */
     column: 'Routed by',
     open: 'not said yet',
-    say: 'Say who routes',
     text: 'What passes traffic between the networks and to the internet. StrataProx shows what depends on it; its rules stay in the device itself.',
     kinds: {
       router: {
@@ -1167,6 +1166,10 @@ export const wizard = {
         text: 'A switch that routes (layer 3): fast, but it filters little.',
       },
     },
+    /** Of the lists in the table. */
+    this: 'This network',
+    all: 'All networks',
+    gatewayTitle: 'Gateway, DNS and time servers',
     known: {
       title: (names: string) => `Is this it? ${names}`,
       address: 'This VM has the address of the default gateway.',
@@ -1174,7 +1177,6 @@ export const wizard = {
       device: 'StrataProx knows this firewall from the page Security.',
       take: 'Yes, take it over',
     },
-    unset: 'Nobody has said yet, so nothing is checked.',
     clear: 'Leave it open',
     place: 'Where does it run?',
     device: 'A device of its own',

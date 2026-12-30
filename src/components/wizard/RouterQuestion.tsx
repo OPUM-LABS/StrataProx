@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { routerFound, tellsMore } from '../../engine/routerFound.ts';
 import { useT } from '../../i18n/index.ts';
 import type { RouterConfig } from '../../model/schema.ts';
@@ -12,89 +12,55 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 
-const muted = 'text-xs text-slate-600 dark:text-slate-400';
-
 /**
- * Who routes between the networks: the internet router, a firewall or a switch. For which ones is
- * in the table above it (RoutedBy.tsx).
+ * The firewall that routes: where it runs, and whether there are two. That it is one, and for which
+ * networks, is said in the table above (RoutedBy.tsx).
  */
-export function RouterQuestion({ children }: { children: ReactNode }) {
+export function FirewallPanel() {
   const t = useT().wizard.router;
   const router = useProject((s) => s.config.network.router);
   const twoSwitches = useProject((s) => s.config.network.switch.redundantSwitches);
   const setRouter = useProject((s) => s.setRouter);
-  const change = (patch: Partial<RouterConfig>) => router && setRouter({ ...router, ...patch });
+  if (router?.kind !== 'firewall') return null;
+  const change = (patch: Partial<RouterConfig>) => setRouter({ ...router, ...patch });
   return (
-    <SubPanel
-      title={t.title}
-      field="network.router"
-      meta={
-        router ? (
-          <Button variant="ghost" className="text-xs!" onClick={() => setRouter(undefined)}>
-            {t.clear}
-          </Button>
-        ) : (
-          <span className={muted}>{t.unset}</span>
-        )
-      }
-    >
-      <Known router={router} />
-      <PanelRow cols={1} note={t.text}>
+    <SubPanel title={t.by.firewall} field="network.router">
+      <PanelRow cols={1}>
         <Segmented
-          label={t.title}
-          hideLabel
-          variant="cards"
-          columns={3}
-          value={router?.kind ?? null}
-          onChange={(kind) =>
-            setRouter({ place: 'device', pair: false, guests: [], ...router, kind })
-          }
-          options={(['router', 'firewall', 'switch'] as const).map((value) => ({
-            value,
-            label: t.kinds[value].label,
-            description: t.kinds[value].text,
-            picture: `router-${value}` as const,
-          }))}
+          label={t.place}
+          value={router.place}
+          onChange={(place) => change({ place })}
+          options={[
+            { value: 'device', label: t.device },
+            { value: 'vm', label: t.vm },
+          ]}
         />
-      </PanelRow>
-      {router?.kind === 'firewall' && (
-        <PanelRow cols={1}>
-          <Segmented
-            label={t.place}
-            value={router.place}
-            onChange={(place) => change({ place })}
-            options={[
-              { value: 'device', label: t.device },
-              { value: 'vm', label: t.vm },
-            ]}
-          />
+        <Toggle
+          label={t.pair}
+          description={t.pairText}
+          checked={router.pair}
+          onChange={(pair) =>
+            change({ pair, on: undefined, guests: router.guests.slice(0, pair ? 2 : 1) })
+          }
+        />
+        {router.place === 'device' && !router.pair && twoSwitches && (
           <Toggle
-            label={t.pair}
-            description={t.pairText}
-            checked={router.pair}
-            onChange={(pair) =>
-              change({ pair, on: undefined, guests: router.guests.slice(0, pair ? 2 : 1) })
-            }
+            label={t.both}
+            description={t.bothText}
+            checked={router.bothSwitches === true}
+            onChange={(bothSwitches) => change({ bothSwitches, on: undefined })}
           />
-          {router.place === 'device' && !router.pair && twoSwitches && (
-            <Toggle
-              label={t.both}
-              description={t.bothText}
-              checked={router.bothSwitches === true}
-              onChange={(bothSwitches) => change({ bothSwitches, on: undefined })}
-            />
-          )}
-          {router.place === 'vm' && <WhichVm router={router} onChange={change} />}
-        </PanelRow>
-      )}
-      {children}
+        )}
+        {router.place === 'vm' && <WhichVm router={router} onChange={change} />}
+      </PanelRow>
     </SubPanel>
   );
 }
 
-/** A firewall StrataProx has seen already, to be taken over with one click. */
-function Known({ router }: { router: RouterConfig | undefined }) {
+/** A firewall StrataProx has seen already, to be taken over as the one that routes with one click. */
+export function KnownRouter() {
   const t = useT().wizard.router.known;
+  const router = useProject((s) => s.config.network.router);
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const devices = useProject((s) => s.devices);
@@ -113,16 +79,14 @@ function Known({ router }: { router: RouterConfig | undefined }) {
       setDevices(devices.map((d) => (d.connection === found.connection && !d.of ? { ...d, of: 'router' } : d))); // prettier-ignore
   };
   return (
-    <div className="px-4 py-3.5">
-      <Banner tone="info" title={t.title(found.names.join(', '))}>
-        <p>{t[found.by]}</p>
-        <div className="mt-2">
-          <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={take}>
-            {t.take}
-          </Button>
-        </div>
-      </Banner>
-    </div>
+    <Banner tone="info" title={t.title(found.names.join(', '))}>
+      <p>{t[found.by]}</p>
+      <div className="mt-2">
+        <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={take}>
+          {t.take}
+        </Button>
+      </div>
+    </Banner>
   );
 }
 
