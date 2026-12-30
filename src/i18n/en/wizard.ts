@@ -1213,12 +1213,8 @@ export const wizard = {
     wayOf: (network: string) => `Who routes ${network}`,
   },
   portTable: {
-    free: 'Free',
-    view: 'Which view of the ports?',
-    asItRuns: 'All servers, as they are',
-    change: 'Change ports, networks and cables',
-    port: (name: string, port: string) => `${name}, port ${port}`,
     hasNoLink: (ports: string) => `no link on ${ports}`,
+    on: (state: string, hosts: string) => `${state} on ${hosts}`,
     states: {
       up: 'has a link',
       down: 'no link',
@@ -1229,8 +1225,6 @@ export const wizard = {
     takeBack: 'Take it back',
     downText: 'The last read found no link: there is no cable, or the other end is off.',
     noCableText: 'You said that it is to be so. That ends by itself once a read finds a link.',
-    arrange: 'Move or change the cable',
-    toSwitches: 'To the switches',
   },
   /** The VLANs of a port: the default one, and those that go with a tag. */
   portVlans: {

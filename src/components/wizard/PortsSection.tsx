@@ -2,34 +2,29 @@ import { canDeploy } from '../../lib/service.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useReadingState } from '../reading/useReadingState.ts';
 import { useMemo, useRef, useState } from 'react';
+import { portKey } from '../../engine/portStates.ts';
 import { portSets } from '../../engine/serverPorts.ts';
 import { storageNetwork } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { scrollBehavior } from '../../lib/scroll.ts';
 import { derive, isHomelab } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { DevicePorts } from './DevicePorts.tsx';
+import { LooksList } from './LooksList.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { NicNames } from './NicNames.tsx';
 import { OtherPorts, ServerPorts } from './ServerPorts.tsx';
-import { PortsTable } from './PortsTable.tsx';
-import { useNetworkTable } from './useNetworkTable.ts';
+import { usePortStates } from './usePortStates.ts';
 import { nicNamesGiven } from './sectionInfos.ts';
 import { StorageTraffic } from './StorageTraffic.tsx';
 import { useOutcomes } from './useOutcomes.ts';
-
-/** Of a cluster that was read: as its servers are, or the picture to change them. */
-type View = 'servers' | 'change';
-/** Shows the ports to change, for a link that leads to one of them (lib/focusField.ts). */
-const CHANGE = 'ports-change';
 
 /** “Server ports”: which ones there are, what each carries, and the switch it goes to. */
 export function PortsSection() {
@@ -58,43 +53,18 @@ export function PortsSection() {
 
   const sets = useMemo(() => portSets(config), [config]);
 
-  const table = useNetworkTable();
+  const found = usePortStates();
+  /** Of servers that share a picture, the one it is about. */
   const [host, setHost] = useState<string | null>(null);
-  const [view, setView] = useState<View>('servers');
-  const picture = useRef<HTMLDivElement>(null);
-  const arrange = (of: string) => {
+  const pictures = useRef<HTMLDivElement>(null);
+  /** The dialog of a port, once its server is the one in the picture. */
+  const open = (of: string, port: string) => {
     setHost(of);
-    setView('change');
-    window.setTimeout(
-      () => picture.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }),
-      0,
-    );
+    window.setTimeout(() => {
+      const el = pictures.current?.querySelector<HTMLElement>(`[data-cables~="server-${CSS.escape(port)}"]`); // prettier-ignore
+      if (el?.getAttribute('aria-pressed') !== 'true') el?.click();
+    }, 0);
   };
-  const settings = (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <OtherPorts />
-        <div data-section="read-servers" className="scroll-mt-64">
-          <InventoryButton />
-        </div>
-        <ServerMark field="network.nicGroups" />
-      </div>
-      <div ref={picture} data-field="network.portLayout" className="flex flex-col gap-4">
-        {sets.map((at) => (
-          <ServerPorts key={`${at.own} ${at.nodes[0]}`} at={at} host={host} onHost={setHost} />
-        ))}
-      </div>
-      {d.totalNics === 1 && !isHomelab(config) && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
-          {t.wizard.purpose.onePort}
-          <Button onClick={() => updateMeta({ purpose: 'homelab' })}>
-            {t.wizard.purpose.itIsHomelab}
-          </Button>
-        </p>
-      )}
-      <DevicePorts />
-    </>
-  );
   return (
     <FormSection
       id="ports"
@@ -102,42 +72,45 @@ export function PortsSection() {
       question={g.questions.ports}
       terms={['bond', 'lacp']}
     >
-      {table ? (
-        <div className="group/views flex flex-col gap-4">
-          <div className="flex items-center gap-2">
-            <Segmented<View>
-              label={t.wizard.portTable.view}
-              hideLabel
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'servers', label: t.wizard.portTable.asItRuns },
-                { value: 'change', label: t.wizard.portTable.change },
-              ]}
-            />
-            {/* What is marked there would not be seen. */}
-            <span
-              aria-hidden
-              className="hidden h-2 w-2 rounded-full bg-amber-500 group-has-[[data-opened-by][hidden]_[data-finding]]/views:block group-has-[[data-opened-by][hidden]_[data-finding=critical]]/views:bg-red-500"
-            />
-            <button id={CHANGE} type="button" hidden onClick={() => setView('change')} />
+      <div data-field="network.noCable" className="flex flex-col gap-4">
+        {found && (
+          <LooksList
+            looks={found.looks.map((x) => ({
+              where: x.host,
+              what: t.wizard.portTable.hasNoLink(x.names.join(', ')),
+              onChoose: () => open(x.host, portKey(x.node, x.refs[0]!)),
+            }))}
+          />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <OtherPorts />
+          {/* One way to read them: again, or for the first time. */}
+          <div data-section="read-servers" className="scroll-mt-64">
+            {found ? <ReadLine /> : <InventoryButton />}
           </div>
-          <div data-field="network.noCable" hidden={view !== 'servers'}>
-            <PortsTable table={table} onArrange={arrange} />
-          </div>
-          <div
-            data-opened-by={CHANGE}
-            hidden={view !== 'change'}
-            className={view === 'change' ? 'flex flex-col gap-4' : undefined}
-          >
-            {settings}
-          </div>
+          <ServerMark field="network.nicGroups" />
         </div>
-      ) : (
-        <div data-field="network.noCable" className="flex flex-col gap-4">
-          {settings}
+        <div ref={pictures} data-field="network.portLayout" className="flex flex-col gap-4">
+          {sets.map((at) => (
+            <ServerPorts
+              key={`${at.own} ${at.nodes[0]}`}
+              at={at}
+              host={host}
+              onHost={setHost}
+              states={found?.states ?? null}
+            />
+          ))}
         </div>
-      )}
+        {d.totalNics === 1 && !isHomelab(config) && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
+            {t.wizard.purpose.onePort}
+            <Button onClick={() => updateMeta({ purpose: 'homelab' })}>
+              {t.wizard.purpose.itIsHomelab}
+            </Button>
+          </p>
+        )}
+        <DevicePorts />
+      </div>
       <Fold title={t.storage.step.networkTitle} text={storage}>
         <StorageTraffic />
       </Fold>

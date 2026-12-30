@@ -8,7 +8,7 @@ import { exportTopologySvg } from '../src/engine/topologySvg.ts';
 import { switchId } from '../src/model/switches.ts';
 import { simulateFailure } from '../src/engine/failures.ts';
 import { planForNode, planNetwork } from '../src/engine/networkGenerator.ts';
-import { networkTable } from '../src/engine/networkTable.ts';
+import { portKey, portStates, stateOfAll, type PortState } from '../src/engine/portStates.ts';
 import { switchCabling, uplinksOf } from '../src/engine/switchFailure.ts';
 import { liveState } from '../src/engine/topologySigns.ts';
 import { verifyServers } from '../src/engine/verifyServers.ts';
@@ -182,41 +182,35 @@ describe('the switches and the documents', () => {
   });
 });
 
-describe('the networks as a table', () => {
-  it('has a row for each network, and says where there is no link', () => {
-    const t = networkTable(imported, plan, dark())!;
-    expect(t.columns.map((c) => c.servers.length)).toEqual([1, 1, 1]);
-    for (const r of t.rows) expect(r.cells).toHaveLength(3);
-    expect(new Set(t.rows.map((r) => r.key)).size).toBe(t.rows.length);
-    expect(t.looks).toEqual([expect.objectContaining({ node: 2, ports: [port.name] })]);
-    expect(networkTable(said, plan, dark())!.looks).toEqual([]);
-    // Every port of a server stands in it once.
+describe('whether the ports have a link', () => {
+  it('is said for each port that carries something', () => {
+    const { states, looks } = portStates(imported, plan, dark())!;
+    expect(looks).toEqual([expect.objectContaining({ node: 2, names: [port.name] })]);
+    expect(states.get(portKey(2, looks[0]!.refs[0]!))).toBe('down');
+    const then = portStates(said, plan, dark())!;
+    expect(then.looks).toEqual([]);
+    expect(then.states.get(portKey(2, looks[0]!.refs[0]!))).toBe('noCable');
+    // A free port without one is no matter.
     const own = planForNode(imported, 1, plan);
-    const ports = t.rows.flatMap((r) => r.cells[0]!.flatMap((l) => l.ports.map((p) => p.name)));
-    expect(ports.sort()).toEqual(own.nics.map((n) => n.name).sort());
+    const used = own.links.filter((l) => !l.purposes.includes('unused')).flatMap((l) => l.members);
+    for (const m of used) expect(states.has(portKey(1, m.ref))).toBe(true);
   });
 
-  it('says nothing without a read, and marks a server that was not read', () => {
-    expect(networkTable(imported, plan, {})).toBeNull();
+  it('is not known without a read, or of a server that was not read', () => {
+    expect(portStates(imported, plan, {})).toBeNull();
     const { '1': one } = reads();
-    const t = networkTable(imported, plan, { '1': one! })!;
-    expect(t.columns.map((c) => c.unread)).toEqual([false, true, true]);
-    expect(t.looks).toEqual([]);
+    const { states, looks } = portStates(imported, plan, { '1': one! })!;
+    expect(new Set([...states].flatMap(([k, s]) => (k.startsWith('2/') ? [s] : [])))).toEqual(new Set(['unread'])); // prettier-ignore
+    expect(looks).toEqual([]);
   });
 
-  it('puts servers that are alike into one column when there are many', () => {
-    const many = structuredClone(imported);
-    many.cluster.nodeCount = 6;
-    delete many.network.nodePorts;
-    delete many.network.nodeNicNames;
-    const own = planNetwork(many);
-    const facts = reads()['1']!;
-    const all = Object.fromEntries(
-      [1, 2, 3, 4, 5, 6].map((n) => [String(n), structuredClone(facts)]),
-    );
-    expect(networkTable(many, own, all)!.columns.map((c) => c.servers.length)).toEqual([6]);
-    const first = own.links.find((l) => !l.purposes.includes('unused'))!.members[0]!.name;
-    for (const i of all['4']!.live.ifaces) if (i.name === first) i.up = false;
-    expect(networkTable(many, own, all)!.columns.map((c) => c.servers.length)).toEqual([5, 1]);
+  it('of servers in one picture names the one it is about', () => {
+    const nodes = ['a', 'b', 'c'].map((hostname, i) => ({ index: i + 1, hostname }));
+    const of = (...all: PortState[]) => stateOfAll(new Map(all.map((s, i) => [portKey(i + 1, '0.0'), s])), nodes, '0.0'); // prettier-ignore
+    expect(of('up', 'up', 'up')).toEqual({ state: 'up', hosts: '' });
+    expect(of('up', 'down', 'up')).toEqual({ state: 'down', hosts: 'b' });
+    expect(of('down', 'noCable', 'down')).toEqual({ state: 'down', hosts: 'a, c' });
+    expect(of('down', 'down', 'down')).toEqual({ state: 'down', hosts: '' });
+    expect(stateOfAll(new Map(), nodes, '0.0')).toBeNull();
   });
 });

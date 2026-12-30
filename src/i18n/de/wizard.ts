@@ -1186,12 +1186,8 @@ export const wizard: Translation<typeof en> = {
     wayOf: (network) => `Wer routet ${network}`,
   },
   portTable: {
-    free: 'Frei',
-    view: 'Welche Ansicht der Ports?',
-    asItRuns: 'Alle Server, wie sie sind',
-    change: 'Ports, Netze und Kabel ändern',
-    port: (name, port) => `${name}, Port ${port}`,
     hasNoLink: (ports) => `kein Link auf ${ports}`,
+    on: (state, hosts) => `${state} auf ${hosts}`,
     states: {
       up: 'hat einen Link',
       down: 'kein Link',
@@ -1204,8 +1200,6 @@ export const wizard: Translation<typeof en> = {
       'Das letzte Einlesen fand keinen Link: Es steckt kein Kabel, oder die Gegenseite ist aus.',
     noCableText:
       'Du hast gesagt, dass es so sein soll. Das endet von selbst, sobald ein Einlesen einen Link findet.',
-    arrange: 'Verschieben oder Kabel ändern',
-    toSwitches: 'Zu den Switches',
   },
   portVlans: {
     default: 'Standard-VLAN (ungetaggt)',

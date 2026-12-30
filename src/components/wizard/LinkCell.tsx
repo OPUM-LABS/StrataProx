@@ -1,8 +1,16 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { Unplug } from 'lucide-react';
+import type { PortState } from '../../engine/portStates.ts';
 import { RollText } from '../ui/RollText.tsx';
 import { speedColors, type CellPort, type Runs } from './linkCell.ts';
 import { LIT } from './lightCables.ts';
 
+const DOT: Record<PortState, string> = {
+  up: 'bg-emerald-600 dark:bg-emerald-400',
+  down: 'bg-amber-500',
+  noCable: 'border border-slate-500',
+  unread: 'border border-dashed border-slate-500',
+};
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /**
@@ -59,11 +67,28 @@ export function LinkCell({
               />
               <span className="flex justify-between gap-1 px-1.5 pt-1 font-mono text-xs">
                 <RollText text={p.name} className="flex-1 font-medium" />
-                <span className="shrink-0 text-slate-600 dark:text-slate-400">{p.speed}</span>
+                <span className="flex shrink-0 items-center gap-1 text-slate-600 dark:text-slate-400">
+                  {p.state && !p.out && (
+                    <span
+                      title={p.state.text}
+                      aria-hidden
+                      className={`h-2 w-2 rounded-full ${DOT[p.state.is]}`}
+                    />
+                  )}
+                  {p.speed}
+                </span>
               </span>
               <span className={`flex px-1.5 pb-1 ${muted}`}>
                 <RollText text={p.text} className="flex-1" />
               </span>
+              {!p.out && (p.state?.is === 'down' || p.state?.is === 'noCable') && (
+                <span
+                  className={`flex items-center gap-1 px-1.5 pb-1 text-xs ${p.state.is === 'down' ? 'font-medium text-amber-800 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}`}
+                >
+                  <Unplug className="h-3 w-3 shrink-0" aria-hidden />
+                  <RollText text={p.state.text} className="flex-1" />
+                </span>
+              )}
             </span>
           ))}
         </span>

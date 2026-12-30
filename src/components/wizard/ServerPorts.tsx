@@ -12,6 +12,7 @@ import { plugName, plugOf } from '../../engine/plugs.ts';
 import { portCable } from '../../engine/cables.ts';
 import { laneState, linkGbps, portLanes, pullEffects, type PortLanes } from '../../engine/portLanes.ts'; // prettier-ignore
 import { moveNetwork, type PortCard } from '../../engine/portPlan.ts';
+import { portKey, stateOfAll, type PortState } from '../../engine/portStates.ts';
 import { planVlans } from '../../engine/portVlans.ts';
 import {
   bondModeFor,
@@ -49,7 +50,7 @@ import { ServerPick } from '../ui/ServerPick.tsx';
 import { SideScroll } from '../ui/SideScroll.tsx';
 import { lightCables, lights } from './lightCables.ts';
 import { LinkCell } from './LinkCell.tsx';
-import { speedColors, type Runs } from './linkCell.ts';
+import { speedColors, type CellPort, type Runs } from './linkCell.ts';
 import { PortSettings } from './PortSettings.tsx';
 import { useSwitchPorts } from './useSwitchPorts.ts';
 import { VlanPick } from './VlanPick.tsx';
@@ -76,11 +77,14 @@ export function ServerPorts({
   at,
   host,
   onHost,
+  states,
 }: {
   at: PortsOf;
   /** Chosen elsewhere on the page. */
   host: string | null;
   onHost: (host: string) => void;
+  /** Whether each port has a link; null = nobody has read it, or it is a plan. */
+  states: ReadonlyMap<string, PortState> | null;
 }) {
   const T = useT();
   const s = T.wizard.serverPorts;
@@ -142,7 +146,7 @@ export function ServerPorts({
           {T.wizard.portLayout.lanes.assumed}
         </p>
       )}
-      <Front key={view.node} at={at} view={view} names={names}>
+      <Front key={view.node} at={at} view={view} names={names} states={states}>
         {shared.length > 1 && at.own && (
           <select
             aria-label={o.alsoIn(names)}
@@ -266,17 +270,20 @@ function Front({
   at,
   view,
   names,
+  states,
   children,
 }: {
   at: PortsOf;
   view: PortView;
   names: string;
+  states: ReadonlyMap<string, PortState> | null;
   children: React.ReactNode;
 }) {
   const { config, plan, node } = view;
   const T = useT();
   const s = T.wizard.serverPorts;
   const l = T.wizard.portLayout;
+  const locale = useLocale();
   const drawn = useMemo(() => portLanes(config, plan), [config, plan]);
   const { cards } = drawn;
   const runsOn = useRuns(view, drawn);
@@ -293,6 +300,17 @@ function Front({
   const framed = useRef(false);
 
   const place = (ref: string) => placeOf(config, ref);
+  /** The servers in this picture. */
+  const shown = useMemo(() => {
+    const hosts = view.hosts.split(', ');
+    return allNodes(config).filter((n) => hosts.includes(n.hostname));
+  }, [config, view.hosts]);
+  const linkOf = (ref: string): CellPort['state'] => {
+    const all = states && stateOfAll(states, shown, ref, locale);
+    if (!all) return null;
+    const word = T.wizard.portTable.states[all.state];
+    return { is: all.state, text: all.hosts ? T.wizard.portTable.on(word, all.hosts) : word };
+  };
   const placesOf = (c: PortCard) => c.ports.map((p) => place(p.ref));
   const chosen = plan.nics.filter((n) => places.includes(place(n.ref)));
   const pulled = pulling ? out : NO_CABLES;
@@ -385,7 +403,7 @@ function Front({
               const keys = c.ports.flatMap((p) => at.nodes.map((n) => `server-${n}/${p.ref}`));
               const name = c.link ? c.link.name : l.meshTitle;
               const bond = c.link?.kind === 'bond';
-              const what = [bond && c.ports.map((p) => p.name).join(' + '), ...runs.map((r) => `${r.tag} ${r.name}`), free && s.nothing].filter(Boolean).join(', '); // prettier-ignore
+              const what = [...c.ports.map((p) => linkOf(p.ref)).flatMap((x) => (x && x.is !== 'up' ? [x.text] : [])), bond && c.ports.map((p) => p.name).join(' + '), ...runs.map((r) => `${r.tag} ${r.name}`), free && s.nothing].filter(Boolean).join(', '); // prettier-ignore
               return (
                 <LinkCell
                   key={c.ref}
@@ -397,6 +415,7 @@ function Front({
                   aria-label={pulling ? l.lanes.pullAria(name) : s.portAria(name, what)}
                   ports={c.ports.map((p) => ({
                     ...{ id: p.ref, name: p.name, speed: p.speed, out: pulled.has(p.ref) },
+                    state: linkOf(p.ref) ?? null,
                     text: pulled.has(p.ref)
                       ? l.lanes.out
                       : (goesTo.get(p.ref)?.long ?? (c.link ? s.free : '')),
@@ -442,6 +461,8 @@ function Front({
             view={view}
             card={card}
             place={place(card.ref)}
+            states={states}
+            servers={shown}
             onClose={close}
           />
         )}
@@ -600,12 +621,17 @@ function OneCard({
   view,
   card,
   place,
+  states,
+  servers,
   onClose,
 }: {
   at: PortsOf;
   view: PortView;
   card: PortCard;
   place: number;
+  states: ReadonlyMap<string, PortState> | null;
+  /** Those in the picture. */
+  servers: readonly { index: number; hostname: string }[];
   onClose: () => void;
 }) {
   const T = useT();
@@ -635,6 +661,7 @@ function OneCard({
       width={400}
       onClose={onClose}
     >
+      {states && <NoLink states={states} servers={servers} ports={ports} />}
       {unused && <p className={muted}>{s.unused}</p>}
       {link && (
         <VlanPick
@@ -692,6 +719,49 @@ function OneCard({
         <RemovePorts at={at} view={view} refs={refs} onClose={onClose} />
       </div>
     </FloatingCard>
+  );
+}
+
+/** Ports without a link: which server, and whether that is to be so. */
+function NoLink({
+  states,
+  servers,
+  ports,
+}: {
+  states: ReadonlyMap<string, PortState>;
+  servers: readonly { index: number; hostname: string }[];
+  ports: readonly PlanNic[];
+}) {
+  const t = useT().wizard.portTable;
+  const setNoCable = useProject((x) => x.setNoCable);
+  const found = servers.flatMap((n) =>
+    ports.flatMap((p) => {
+      const state = states.get(portKey(n.index, p.ref));
+      return state === 'down' || state === 'noCable' ? [{ n, p, state }] : [];
+    }),
+  );
+  if (found.length === 0) return null;
+  const down = found.some((x) => x.state === 'down');
+  return (
+    <div
+      className={`flex flex-col gap-2 border-l-4 px-3 py-2 text-[13px] ${down ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/10' : 'border-slate-400 bg-slate-100 dark:border-slate-600 dark:bg-slate-800'}`}
+    >
+      {found.map(({ n, p, state }) => (
+        <div key={portKey(n.index, p.ref)} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 flex-1 basis-32">
+            <span translate="no" className="font-mono">
+              {n.hostname} {p.name}
+            </span>
+            : {t.states[state]}
+          </span>
+          <Button className={small} onClick={() => setNoCable(n.index, p.ref, state === 'down')}>
+            {state === 'down' ? t.confirm : t.takeBack}
+            <span className="sr-only">: {`${n.hostname} ${p.name}`}</span>
+          </Button>
+        </div>
+      ))}
+      <p className={muted}>{down ? t.downText : t.noCableText}</p>
+    </div>
   );
 }
 

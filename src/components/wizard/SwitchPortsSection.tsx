@@ -91,7 +91,7 @@ import { SwitchAbilities } from './SwitchAbilities.tsx';
 import { SwitchHeader } from './SwitchHeader.tsx';
 import { SwitchPorts } from './SwitchPorts.tsx';
 import { useOutcomes } from './useOutcomes.ts';
-import { useAsItRuns } from './useNetworkTable.ts';
+import { useAsItRuns } from './usePortStates.ts';
 
 const parseName = zodParser(SwitchPortGroupSchema.shape.name.unwrap());
 const muted = 'text-xs text-slate-600 dark:text-slate-400';

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
+import type { PortState } from '../../engine/portStates.ts';
 import type { NicSpeed } from '../../model/schema.ts';
 
 /** What runs on a port, as it is written in the picture. */
@@ -19,6 +20,8 @@ export interface CellPort {
   /** Where its cable goes, or that it is out. */
   text: string;
   out?: boolean;
+  /** Whether it has a link, as last read, with the words for it. */
+  state?: { is: PortState; text: string } | null;
 }
 
 export const speedColors = (speed: NicSpeed) =>

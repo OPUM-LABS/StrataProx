@@ -57,13 +57,15 @@ describe('the Networking page', () => {
       expect(() => read(gone), gone).toThrow();
   });
 
-  it('has no fold in a fold, and a link can show the view that is hidden', () => {
+  it('has no fold in a fold, and one view of the server ports', () => {
     const ports = read('PortsSection');
     const folds = [...ports.matchAll(/<Fold\b|<\/Fold>/g)].map(([x]) => x);
     expect(folds.join(' ')).toBe('<Fold </Fold> <Fold </Fold>');
     expect(read('NicNames')).not.toContain('<details');
-    expect(ports).toMatch(/data-opened-by=\{CHANGE\}/);
-    expect(ports).toMatch(/id=\{CHANGE\}/);
+    // What was read is on the ports themselves; nothing is behind a second view.
+    expect(ports).not.toMatch(/Segmented|data-opened-by/);
+    expect(ports).toMatch(/<LooksList[\s\S]*<ReadLine[\s\S]*<ServerPorts/);
+    expect(read('ServerPorts')).toContain('<NoLink');
   });
 
   it('is named as it is wherever a text sends somebody there', () => {
