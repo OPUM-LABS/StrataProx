@@ -155,11 +155,12 @@ export function nameableDevices(
   // The one for remote maintenance only is counted by itself, as it is another kind.
   for (const i of networkSwitches(config)) add(switchKey(i), 'sw', switchRoom(config, i));
   const router = routerOf(config);
-  if (router && isRouterDevice(router)) {
+  const direct = [config.network, ...Object.values(config.network.nodePorts ?? {})].some((x) => x.portLayout?.some((l) => l.to === 'router')); // prettier-ignore
+  if (direct || (router && isRouterDevice(router))) {
     const room = config.rooms.router ?? 'a';
     add('router', 'fw', room);
     // A pair stands apart where there are two rooms.
-    if (isRouterPair(router)) add('router-2', 'fw', isTwoSites(config) ? (room === 'a' ? 'b' : 'a') : room); // prettier-ignore
+    if (router && isRouterDevice(router) && isRouterPair(router)) add('router-2', 'fw', isTwoSites(config) ? (room === 'a' ? 'b' : 'a') : room); // prettier-ignore
   }
   if (onlyForMaintenance(config)) add('oob', 'oob', config.rooms.oob);
   for (const p of planStorages(config)) {

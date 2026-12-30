@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
-import { backupLines, FRESH_MS, healthLines, readsSince } from '../../engine/changeChecks.ts';
-import { planNetwork } from '../../engine/networkGenerator.ts';
-import { verifyServers } from '../../engine/verifyServers.ts';
+import {
+  backupLines,
+  FRESH_MS,
+  healthLines,
+  notAsPlanned,
+  readsSince,
+} from '../../engine/changeChecks.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeStage } from '../../lib/changeNext.ts';
 import { openPage } from '../../lib/hashNav.ts';
@@ -43,6 +47,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
   const [opened] = useState(() => Date.now());
   const now = Math.max(opened, outcome?.at ?? 0);
   const { before, repair } = change;
+  const guests = useProject((s) => s.guests);
   const fresh = useMemo(() => readsSince(servers, now - FRESH_MS), [servers, now]);
   const newest = Object.values(fresh)
     .map((f) => f.collectedAt)
@@ -58,16 +63,16 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     if (at === 'change')
       return [{ title: c.health, lines: healthLines(config, fresh, locale, { during: change }) }];
     const health = { title: c.health, lines: healthLines(config, fresh, locale) };
-    const v = verifyServers(config, planNetwork(config), fresh, locale);
-    const wrong = [...v.cluster, ...v.servers.flatMap((s) => s.lines.map((l) => ({ ...l, text: `${s.node.hostname}: ${l.text}` })))].filter((l) => l.state === 'fail'); // prettier-ignore
+    const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale);
     return [
       health,
       {
         title: c.target,
         lines: wrong.length > 0 ? wrong : [{ state: 'pass' as const, text: c.asTarget }],
       },
+      ...(earlier.length > 0 ? [{ title: c.earlier, lines: earlier }] : []),
     ];
-  }, [at, before, c, change, config, fresh, locale, newest, now, repair]);
+  }, [at, before, c, change, config, fresh, guests, locale, newest, now, repair]);
 
   return (
     <FormSection

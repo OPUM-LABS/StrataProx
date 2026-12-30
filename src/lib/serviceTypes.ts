@@ -291,6 +291,8 @@ export interface StoredProject {
   tags?: string[];
   /** Who saved it, when several people can sign in. */
   by?: string;
+  /** Nobody did: StrataProx wrote down what it has read from the servers. */
+  byRead?: boolean;
   /** They went back to an older version: when that one was saved. */
   back?: string;
 }

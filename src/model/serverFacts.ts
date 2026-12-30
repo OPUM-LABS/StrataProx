@@ -230,6 +230,11 @@ export const GuestCheckSchema = z.object({
     .optional(),
   /** Fixed IP addresses in its settings (v1.34). */
   addresses: z.array(text(64)).max(64).optional(),
+  /** The bridge or VNet of each network card and its tag, null = none; missing = not read. */
+  nets: z
+    .array(z.object({ bridge: text(64), tag: z.number().int().min(0).nullable() }))
+    .max(64)
+    .optional(),
   /**
    * Disks of a container in a backup job that its storage cannot take a snapshot of (v1.43), so
    * a backup while it runs copies everything first; missing = not read, or a VM.

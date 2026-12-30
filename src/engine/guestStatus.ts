@@ -1,3 +1,4 @@
+import type { GuestNetwork } from './guestGuide.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -36,8 +37,9 @@ export function guestStatus(
   guest: Guest,
   live: LiveGuests | null,
   locale: Locale = 'en',
+  networks: readonly GuestNetwork[] = [],
 ): { status: GuestStatus; check: GuestCheck | null } {
-  const check = live && checkGuest(guest, live.guests, locale);
+  const check = live && checkGuest(guest, live.guests, locale, networks);
   const status = (): GuestStatus => {
     if (check?.live)
       // It runs as it is; what the project does not know of it is needed only to make it anew.

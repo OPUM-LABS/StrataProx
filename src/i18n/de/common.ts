@@ -132,6 +132,16 @@ export const common: Translation<typeof en> = {
   stepOf: (n, total) => `Schritt ${n} von ${total}`,
   viewDeploymentPlan: 'Bereitstellungsplan anzeigen',
   labels: {
+    place: {
+      role: (network) => `im Netz ${network}`,
+      vlan: (vlan) => `im VLAN ${vlan}`,
+      plain: 'in einem ungetaggten Netz ohne Nummer',
+      router: 'direkt an der Internetleitung, vor jeder Firewall',
+      none: 'ohne Netz',
+      then: (where, guests) => `Dann ${where}: ${guests}`,
+      notThere: (hosts, guests) =>
+        `Ihr Netz ist auf ${hosts} nicht mehr wie bisher, darum lassen sie sich nicht dorthin umziehen: ${guests}`,
+    },
     trafficRole: {
       management: 'Management',
       corosync0: 'Corosync link0',

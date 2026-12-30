@@ -120,7 +120,7 @@ export function GuestEditor({
     planned.has(n.id) ? { ...n, label: `${n.label} · ${f.networkPlanned}` } : n,
   );
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
-  const { status, check } = guestStatus(guest, live, locale);
+  const { status, check } = guestStatus(guest, live, locale, networks);
   const onServers = !!check?.live && sameKind(guest, check.live);
   /** It exists, but the read does not say how these are set there. */
   const untold = onServers && !check?.live?.check;
@@ -401,7 +401,7 @@ export function GuestEditor({
       <GuestCommandsSection
         guest={guest}
         creating={creating}
-        change={check && changeCommands(guest, check, locale)}
+        change={check && changeCommands(guest, check, locale, networks)}
         exists={check?.live?.type === (guest.kind === 'container' ? 'container' : 'vm')}
         result={guestCommands(guest, config, plan, servers, locale)}
       />

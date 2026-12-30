@@ -637,6 +637,7 @@ const stored = (id: string, saved: Saved): StoredProject => ({
   text: saved.text,
   ...(saved.tags && { tags: saved.tags }),
   ...(saved.by && !saved.byRead && { by: saved.by }),
+  ...(saved.byRead && { byRead: true as const }),
   ...(saved.back && { back: saved.back }),
 });
 

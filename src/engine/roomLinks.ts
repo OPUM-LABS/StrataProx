@@ -1,3 +1,4 @@
+import { routerCablesOf } from './routerCables.ts';
 import {
   isMetro,
   siteOf,
@@ -7,7 +8,7 @@ import {
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, peerCables, peerPairs, cableToSwitch, maintenanceApart, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
+import { cableRuns, cableToRouter, deviceCables, fibrePlug, isBetweenRooms, linkCables, peerCables, peerPairs, cableToSwitch, maintenanceApart, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { oobPlan } from './oobPlan.ts';
@@ -65,6 +66,11 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
       kind: cableToSwitch(config, ref, row.speed, row.node, row.switch).kind,
     });
   }
+
+  // Those straight to the router of the internet line too.
+  for (const { node, member } of routerCablesOf(config, plan))
+    if (apart(serverRoom(node), config.rooms.router ?? 'a'))
+      add({ use: 'direct', count: 1, speed: member.speed, kind: cableToRouter(config, member, node).kind }); // prettier-ignore
 
   const runs = cableRuns(config, plan);
   // Those that leave the room have a length nobody has said yet, or one of their own.

@@ -1,3 +1,4 @@
+import { mainBridge } from './mainBridge.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_LABEL, roomName } from '../model/derive.ts';
@@ -267,7 +268,7 @@ function powerChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
 
 /** What each network is on the servers, the ports of the bridges, and the bonds. */
 function networkChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
-  const bridges = (s: Seen) => (s.config.network.bridges ?? []).map((x) => x.name);
+  const bridges = (s: Seen) => [mainBridge(s.config), ...(s.config.network.bridges ?? []).map((x) => x.name)]; // prettier-ignore
   const [was, is] = [bridges(a), bridges(b)];
   // The same bridge under another name, not one that went and one that came.
   const renamed = new Map(

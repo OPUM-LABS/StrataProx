@@ -15,7 +15,7 @@ export interface CableAt {
 export interface CableChange {
   added: CableAt[];
   removed: CableAt[];
-  /** Only where the design knew the port on the switch before, and knows another one now. */
+  /** To another port, where the design knows both of them, or to another device. */
   moved: { from: CableAt; to: CableAt }[];
 }
 
@@ -69,7 +69,14 @@ export function cableChange(
       out.added.push(to);
       out.removed.push(from);
     } else if (from) pair(from, to);
-    else out.added.push(to);
+    else {
+      // From one switch to another, or to the router: the end at the server stays where it is.
+      const same = [...a].find(([x, y]) => !b.has(x) && y.row.key === to.row.key && y.row.speed === to.row.speed); // prettier-ignore
+      if (same) {
+        out.moved.push({ from: same[1], to });
+        a.delete(same[0]);
+      } else out.added.push(to);
+    }
   }
   for (const [k, from] of a) if (!b.has(k)) out.removed.push(from);
 

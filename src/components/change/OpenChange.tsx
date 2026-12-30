@@ -3,7 +3,7 @@ import { useGuestRows } from '../guests/useGuestRows.ts';
 import { CircleCheck, ListPlus, Pencil, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestsBack } from '../../engine/changeGuests.ts';
-import { FRESH_MS } from '../../engine/changeChecks.ts';
+import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
@@ -99,6 +99,10 @@ export function OpenChange({
       next.open > 0
         ? [c.finishOpen(next.open), ...(all.length > 0 ? [[c.finishAll, ...all, ...more].join('\n')] : [])] // prettier-ignore
         : [c.finishConfirm];
+    // Every step can be ticked, and a server still be as it was.
+    const { mine } = notAsPlanned(change, config, servers, guests, locale);
+    const left = mine.slice(0, NAMED).map((l) => `• ${l.text}`);
+    if (left.length > 0) ask.unshift([c.finishDiffers, ...left, ...(mine.length > NAMED ? [`… (${mine.length})`] : [])].join('\n')); // prettier-ignore
     if (!window.confirm(ask.join('\n\n'))) return;
     onFinished(name, projectLibrary().finishChange(name, next.open, facts));
     window.scrollTo({ top: 0 });

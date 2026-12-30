@@ -1,3 +1,5 @@
+import { guestNetworks } from '../../engine/guestGuide.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useMemo } from 'react';
 import { guestOs } from '../../engine/guestOs.ts';
 import { type GuestRow, guestStatus } from '../../engine/guestStatus.ts';
@@ -11,13 +13,16 @@ export function useGuestRows(): GuestRow[] {
   const servers = useProject((s) => s.servers);
   const locale = useLocale();
   const { live } = useGuestActions();
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
+  const networks = useMemo(() => guestNetworks(config, plan, locale), [config, plan, locale]);
   return useMemo(
     () =>
       guests.map((guest) => {
-        const status = guestStatus(guest, live, locale);
+        const status = guestStatus(guest, live, locale, networks);
         const { name } = guestOs(guest, status.check?.live ?? null, servers);
         return { guest, ...status, system: name };
       }),
-    [guests, live, locale, servers],
+    [guests, live, locale, servers, networks],
   );
 }

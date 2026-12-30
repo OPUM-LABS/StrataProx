@@ -15,6 +15,7 @@ export const router: Translation<typeof en> = {
     line: 'die Internetleitung',
     failed: 'ausgefallen',
     oneLeft: '1 von 2 übrig',
+    onlyStraight: 'nur über seine eigenen Kabel erreichbar',
   },
   fails: {
     router: 'Der Internet-Router fällt aus',
@@ -42,6 +43,8 @@ export const router: Translation<typeof en> = {
     'Der andere Switch verbindet die Netze weiterhin, weil die beiden wie einer arbeiten.',
   otherSwitchMaybe:
     'Die Switches verbinden auch die Netze. Der andere übernimmt das nur, wenn beide die Gateway-Adresse teilen (VRRP oder Ähnliches).',
+  straight: (bridges) =>
+    `Was auf ${bridges} liegt, behält das Internet: Sein Kabel geht direkt zum Router.`,
   onSwitch: (what, letter) =>
     `${what} hängt an Switch ${letter}: kein Internet und kein Weg zwischen den Netzen.`,
   oneOfPair: (letter) =>
@@ -60,6 +63,7 @@ export const router: Translation<typeof en> = {
     switch: 'Switch',
     none: 'nirgendwohin',
     servers: 'die Server (SDN)',
+    line: 'Internet-Router, direkt',
   },
   fact: {
     router: 'Internet-Router',

@@ -1563,7 +1563,7 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
   const none = '–';
   const faces = switchFaces(config, plan, project.servers ?? {}, locale);
   const vlans = portVlans(config, plan, faces);
-  const rows = new Map(cableTables(config, plan, project.servers ?? {}, locale).map((x) => [switchId(x.index), new Map(x.rows.map((r) => [r.key, r]))])); // prettier-ignore
+  const rows = new Map(cableTables(config, plan, project.servers ?? {}, locale).filter((x) => x.index >= 0).map((x) => [switchId(x.index), new Map(x.rows.map((r) => [r.key, r]))])); // prettier-ignore
   return new Map(
     faces
       .filter((f) => f.ports.length > 0)
@@ -1626,9 +1626,11 @@ function switchPorts(context: Context): Block[] {
   const fronts = switchFronts(context);
   // In the order of the switches: with its picture where its ports are known, else its cables.
   const all = cableTables(config, plan, project.servers ?? {}, locale);
-  const open = all.filter((x) => x.rows.length > 0 && !fronts.has(switchId(x.index)));
+  const open = all.filter(
+    (x) => x.index >= 0 && x.rows.length > 0 && !fronts.has(switchId(x.index)),
+  );
   const ports = all.flatMap((x): Block[] => {
-    const drawn = fronts.get(switchId(x.index));
+    const drawn = x.index < 0 ? undefined : fronts.get(switchId(x.index));
     if (drawn) return drawn;
     if (x.rows.length === 0) return [];
     return [

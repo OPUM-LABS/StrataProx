@@ -1,4 +1,6 @@
+import { TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
+import { guestHomes, guestReach, reachLines } from '../../engine/guestReach.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { networkMoves } from '../../engine/changedDevices.ts';
@@ -22,6 +24,8 @@ export function HeldEdit() {
   const locale = useLocale();
   const held = useProject((s) => s.held);
   const config = useProject((s) => s.config);
+  const guests = useProject((s) => s.guests);
+  const servers = useProject((s) => s.servers);
   const say = useProject((s) => s.answerHeld);
   const answer: typeof say = (what, name) => {
     say(what, name);
@@ -43,6 +47,15 @@ export function HeldEdit() {
       ...{ group: String(i), label: c.label, from: c.from || null, to: c.to || null },
     }));
   }, [held, config, locale, T]);
+  const vms = useMemo(() => {
+    if (!held) return [];
+    const next = held.edit(config);
+    const now = held.guests?.(guests, config, next) ?? guests;
+    return reachLines(
+      guestReach(config, next, guests, { homes: guestHomes(servers), now }),
+      locale,
+    );
+  }, [held, config, guests, servers, locale]);
   if (!held) return null;
   // What it changes says more than that something was edited.
   const first = facts[0];
@@ -74,6 +87,19 @@ export function HeldEdit() {
           </dl>
         )}
         {facts.length > TOLD && <p>{T.projects.whatChanged.more(facts.length - TOLD)}</p>}
+        {vms.length > 0 && (
+          <div className="flex items-start gap-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 dark:bg-amber-500/10">
+            <TriangleAlert
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+              aria-hidden
+            />
+            <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
+              {vms.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          </div>
+        )}
         <p>{t.held.text}</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" onClick={() => answer('change', name)}>

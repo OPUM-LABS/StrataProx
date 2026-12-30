@@ -53,6 +53,7 @@ export function RoutedBy({ of: key, name }: { of: string | null; name: string })
   if (router && !network && !apart) return <span className={muted}>–</span>;
   if (network?.by === 'servers') return <span className={muted}>{t.bySdn}</span>;
   const now = bridge !== null ? bridgeWay(config, bridge) : net !== null ? netWay(config, net) : network?.by; // prettier-ignore
+  if (now === 'line') return <span className={muted}>{t.by.line}</span>;
   const set = (way: string) => {
     if (way === ALL) return setRouter(undefined);
     if (way.startsWith(ALL)) return setRouter(routedByAll(config, way.slice(ALL.length) as RouterConfig['kind'])); // prettier-ignore

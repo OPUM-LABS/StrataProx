@@ -1146,6 +1146,7 @@ export const projects: Translation<typeof en> = {
     finish: 'Änderung abschliessen',
     finishConfirm:
       'Die Änderung abschliessen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
+    finishDiffers: 'Wie zuletzt gelesen, sind die Server noch nicht wie geplant:',
     finishOpen: (open) =>
       `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann hält StrataProx das Ziel für den laufenden Cluster.`,
     cancelStarted: (done) =>
@@ -1210,6 +1211,7 @@ export const projects: Translation<typeof en> = {
       health: 'Gesundheit',
       target: 'Gegen das Ziel',
       asTarget: 'Alles, was gelesen wurde, ist so, wie das Ziel sagt.',
+      earlier: 'Schon vor dieser Änderung anders',
       ticked: (n) => (n === 1 ? 'Ein Schritt ist abgehakt' : `${n} Schritte sind abgehakt`),
       tickedNone: 'Gelesen, aber kein weiterer Schritt ist nachweislich erledigt',
     },

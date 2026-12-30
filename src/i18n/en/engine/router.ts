@@ -13,6 +13,7 @@ export const router = {
     line: 'the internet line',
     failed: 'failed',
     oneLeft: '1 of 2 left',
+    onlyStraight: 'reached over its own cables only',
   },
   fails: {
     router: 'The internet router fails',
@@ -39,6 +40,8 @@ export const router = {
   otherSwitchRoutes: 'The other switch goes on connecting the networks, as the two act as one.',
   otherSwitchMaybe:
     'The switches also connect the networks. The other one takes that over only when both share the gateway address (VRRP or the like).',
+  straight: (bridges: string) =>
+    `What is on ${bridges} keeps the internet: its cable goes straight to the router.`,
   onSwitch: (what: string, letter: string) =>
     `${what} is connected to Switch ${letter}: no internet and no way between the networks.`,
   oneOfPair: (letter: string) =>
@@ -58,6 +61,7 @@ export const router = {
     switch: 'switch',
     none: 'nowhere',
     servers: 'the servers (SDN)',
+    line: 'internet router, straight',
   },
   fact: {
     router: 'Internet router',

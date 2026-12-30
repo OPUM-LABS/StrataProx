@@ -622,6 +622,9 @@ export function simulateSwitchFailure(
       add('warning', routing.oneOfPair(letter));
     else if (reach(at) === 'left') add('info', routing.otherCable(name, leftOf(at)));
   }
+  // The firewall may be cut off, but not what has a cable past it and the switches.
+  const straight = [...new Set(routerLinks(plan).flatMap((l) => l.bridge ?? []))];
+  if (straight.length > 0) add('info', routing.straight(straight.join(', ')));
 
   for (const l of uplinksOf(plan))
     if (links[l.name] === 'degraded')

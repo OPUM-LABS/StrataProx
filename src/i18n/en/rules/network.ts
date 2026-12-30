@@ -185,6 +185,14 @@ export const network = {
     detail: (port: string) =>
       `${port} goes straight to the internet router, not to a switch: over it the servers do not find each other, and their network is open to the internet line. Put it on another port, or plug this one into a switch.`,
   },
+  'network.plain-together': {
+    label: 'Networks without a VLAN number do not meet on a switch',
+    title: (nets: string) => `One network on the switch: ${nets}`,
+    detail:
+      'They go to the same switches untagged, and none has a number: the switch puts them all into one VLAN, and VMs on a further bridge are then in the network of the servers. Give each its number under Networking → Networks, so that whoever sets up the switch keeps them apart.',
+    unsaid:
+      'They go to the same switches untagged, and nobody has written down their numbers. If the switch puts them into different VLANs, enter those under Networking → Networks: nothing changes on the servers by it. If not, they are one network.',
+  },
   'network.vms-moved': {
     label: 'The change leaves every VM its network',
     title: (n: number) =>
@@ -194,7 +202,10 @@ export const network = {
     detail:
       'Nobody touches these VMs, but the bridge or VLAN they are in changes. Give it a port of its own with its VLAN again, or move the VMs first.',
     none: (network: string) => `${network} reaches nothing any more`,
-    into: (network: string, other: string) => `${network} is in the network ${other} then`,
+    away: (n: number) =>
+      n === 1 ? 'A VM cannot be moved to every server any more' : `${n} VMs cannot be moved to every server any more`, // prettier-ignore
+    into: (network: string, where: string) => `${network} is ${where} then`,
+    notOn: (network: string, hosts: string) => `${network} is not on ${hosts} as before`,
   },
   'network.mtu-differs': {
     label: 'Every network has one packet size on all servers',

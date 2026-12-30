@@ -1168,8 +1168,6 @@ export const wizard = {
     vlanNeeded: 'A number from 1 to 4094',
     guestsInIt: (guests: string) =>
       `VMs on the servers are in this network: ${guests}. Add a new network, then move them one by one.`,
-    inUse: (name: string, guests: string) =>
-      `The network ${name} is still used by: ${guests}. Remove it anyway?`,
   },
   /** Linux VLANs: networks of the servers, and what each sits on. */
   serverNets: {
@@ -1210,14 +1208,8 @@ export const wizard = {
       'Subnet: with one, the servers get an address on this bridge. For the VMs on it, none is needed.',
     noSubnet: 'servers have no address',
     remove: (name: string) => `Remove the bridge ${name}`,
-    inUse: (name: string, guests: string) =>
-      `${guests} would be without a network. Remove the bridge ${name} all the same?`,
     /** Before an edit that takes the network from VMs nobody touched. */
-    vms: {
-      cut: (guests: string) => `Without a network then: ${guests}`,
-      into: (guests: string, network: string) => `In the network ${network} then: ${guests}`,
-      sure: 'Do it all the same?',
-    },
+    sure: 'Do it all the same?',
     addressOf: (network: string) =>
       `The servers have their address in the network ${network} on this bridge itself.`,
     forVms: 'for VMs',
@@ -1296,6 +1288,7 @@ export const wizard = {
       firewall: 'Firewall',
       switch: 'Layer 3 switch',
       none: 'Not routed',
+      line: 'Internet router, straight',
     },
     bySdn: 'The servers themselves (SDN zone)',
     bySdnShort: 'The servers (SDN)',
@@ -1361,8 +1354,8 @@ export const wizard = {
     selected: (n: number) => (n === 1 ? '1 port selected' : `${n} ports selected`),
     createBond: 'Create a bond',
     vmsOn: (bridge: string) => `VMs on ${bridge}`,
-    jumboNot: (link: string, hosts: string) =>
-      `Not on ${link}${hosts && ` of ${hosts}`}: the management network runs there untagged, and it needs normal packets. Put it on another port, or give it a VLAN ID.`,
+    jumboNot: (link: string, hosts: string, numbered: boolean) =>
+      `Not on ${link}${hosts && ` of ${hosts}`}: the management network runs there untagged, and it needs normal packets. Put it on another port, or ${numbered ? 'let the server set its tag (Networks → Management → “Tag set by”)' : 'give it a VLAN ID and let the server set its tag'}.`,
     bondText: {
       lacp: 'They then work as one port, both at once (LACP). The switch ports become a LAG.',
       speeds:
@@ -1375,6 +1368,8 @@ export const wizard = {
       already: 'These are one bond already.',
       mesh: 'Ports with a cable straight to another server cannot be in a bond.',
       bridges: 'Two of them have a bridge each. A bond can have only one: take one off first.',
+      router:
+        'The cable of one of them goes to the internet router, which knows no bond. Choose a switch for it first.',
     },
     splitBond: 'Split the bond',
     splitText: 'Its networks stay on the first port.',
@@ -1447,6 +1442,9 @@ export const wizard = {
           'The server drops out of the cluster: with HA it restarts, and its VMs start on the others.',
         noStorage: 'The server no longer reaches the storage: the VMs on it stop.',
         vmsOffline: 'The VMs on this server have no network.',
+        noInternet:
+          'What goes straight to the internet router is cut off: a firewall VM on this server has no internet, and with it everybody behind it.',
+        bridgeOffline: 'The VMs on the further bridge of this port have no network.',
         noManagement: 'The web interface and SSH of this server cannot be reached.',
         oneHeartbeat: 'The cluster goes on over the other Corosync link.',
         noBackup: 'Backups of this server fail.',

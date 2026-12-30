@@ -15,6 +15,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { formatVlanId, parseVlanId, zodParser, type ParseResult } from '../../lib/parsers.ts';
 import { BridgeNameSchema, MoreBridgeSchema, type MoreBridge } from '../../model/schema.ts';
+import { wasEdited } from '../../store/askForVms.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Info } from '../ui/Info.tsx';
@@ -302,15 +303,7 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
       />
       {itself && <RowNote>{t.addressOf(T.common.labels.trafficRole[itself])}</RowNote>}
       <OnIt guests={on} />
-      <RemoveNetwork
-        label={t.remove(b.name)}
-        onRemove={() => {
-          const names = on.map((g) => g.name || String(g.id)).join(', ');
-          if (on.length > 0 && !window.confirm(t.inUse(b.name, names))) return false;
-          remove(b.name);
-          return true;
-        }}
-      />
+      <RemoveNetwork label={t.remove(b.name)} onRemove={() => wasEdited(() => remove(b.name))} />
     </NetworkLine>
   );
 }

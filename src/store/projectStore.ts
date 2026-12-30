@@ -13,7 +13,7 @@ import {
   withPlacesKept,
   withSwitchesDrawn,
 } from '../engine/placesKept.ts';
-import { withBridgeNumber, withNumber } from '../engine/plainVlans.ts';
+import { withBridgeNumber, withNumber, withOwnVlan } from '../engine/plainVlans.ts';
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withPortVlansMoved, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
@@ -25,6 +25,7 @@ import { FILED } from '../lib/handover.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
+import { guestHomes, guestReach, type GuestReach } from '../engine/guestReach.ts';
 import { isInUse, isSettled, isWork, linksSwitches } from '../lib/inUse.ts';
 import { withPortSettings, withNodeNicName, withPortNamed } from '../model/nicNames.ts';
 import { chosenPath, installChoice } from '../lib/deployGuide.ts';
@@ -88,7 +89,7 @@ import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
-import { withFreeVlan, withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
+import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepKnown } from '../engine/measuredPower.ts';
 import { withSwitchesHeard } from '../engine/switchesHeard.ts';
@@ -584,7 +585,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
   /** Steps that were shown to be done: taken off by hand, their tick stays off. */
   const proven = new Set<string>();
   /** Somebody may only look at the open project (store/lookOnly.ts): then nothing changes it. */
-  const guard = { blocked: () => false, refused: () => undefined as void };
+  const guard = {
+    blocked: () => false,
+    refused: () => undefined as void,
+    /** VMs lose their network by an edit, or come out in another one: whether it is wanted. */
+    vms: (() => true) as (reach: GuestReach) => boolean,
+  };
   /** Opening a project is no change of it. */
   let opening = false;
   const store = createStore<ProjectState>()(
@@ -620,12 +626,25 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           known: boolean | 'drawn' = false,
           /** What the edit makes of the guests: it goes with it, also when it is held first. */
           guests?: GuestEdit,
-        ) =>
-          set((s) => {
-            const next = edited(s, fn, known, guests);
-            if (!guests || !next.config) return next;
-            return { ...next, guests: guests(s.guests, s.config, next.config) };
-          });
+          /** Somebody has read what it does to the VMs already, and wants it. */
+          answered = false,
+        ) => {
+          const s = get();
+          const next = edited(s, fn, known, guests);
+          const then = guests && next.config ? guests(s.guests, s.config, next.config) : s.guests;
+          // What the servers have already is no question; what is held is asked about there.
+          if (known !== true && !answered && next.config && !guard.blocked() && !maySet(s, next.config, then)) return; // prettier-ignore
+          set(then === s.guests ? next : { ...next, guests: then });
+        };
+        /** Whether the VMs may go where an edit puts them, though nobody moved them. */
+        const maySet = (s: ProjectState, to: Config, now: Guest[]): boolean => {
+          if (s.guests.length === 0 || (to.network === s.config.network && to.cluster === s.config.cluster)) return true; // prettier-ignore
+          const homes = guestHomes(s.servers);
+          const { moved, elsewhere } = guestReach(s.config, to, s.guests, { homes, now });
+          // As long as nothing runs, a VLAN with another number is just another number.
+          const real = isInUse(s) ? moved : moved.filter((m) => !m.into?.startsWith('vlan:'));
+          return real.length + elsewhere.length === 0 || guard.vms({ moved: real, elsewhere });
+        };
         const edited = (
           s: ProjectState,
           fn: (c: Config) => Config,
@@ -802,19 +821,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 patch.oob?.vlan,
               ),
             ),
-          // It says what the bridge is called on the servers; giving it another name is no change.
-          setBridge: (name) =>
-            set((s) => {
-              const config = withBridge(s.config, name);
-              return {
-                config: { ...config, meta: { ...config.meta, updatedAt: now().toISOString() } },
-                guests: guestsOnBridge(s.guests, s.config, config),
-                ...(s.asRuns ? { asRuns: withBridge(s.asRuns, name) } : {}),
-                ...(s.change
-                  ? { change: { ...s.change, before: withBridge(s.change.before, name) } }
-                  : {}),
-              };
-            }),
+          setBridge: (name) => setConfig((c) => withBridge(c, name), false, guestsOnBridge),
           setStack: (stack) =>
             setConfig(
               (c) => withStack(c, stack),
@@ -910,7 +917,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setBridgeNumber: (name, vlan) => noted((c) => withBridgeNumber(c, name, vlan)),
           removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
           ownNetwork: (role) => setConfig((c) => withOwnNetwork(c, role)),
-          separateNetwork: (role) => setConfig((c) => withFreeVlan(c, role)),
+          separateNetwork: (role) => setConfig((c) => withOwnVlan(c, role)),
           addNicGroup: (group = DEFAULT_NIC_GROUP) =>
             setConfig((c) =>
               c.network.nicGroups.length >= MAX_NIC_GROUPS
@@ -1504,7 +1511,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             if (!held) return;
             set({ held: undefined });
             if (what === 'change') get().startChange(name, { fromEdits: true });
-            if (what !== 'leave') setConfig(held.edit, what === 'runs', held.guests);
+            if (what !== 'leave') setConfig(held.edit, what === 'runs', held.guests, true);
           },
           startChange: (name, { repair, fromEdits = false, then } = {}) =>
             set((s) =>

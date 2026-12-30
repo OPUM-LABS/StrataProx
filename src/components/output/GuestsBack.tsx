@@ -1,3 +1,4 @@
+import { guestNetworks } from '../../engine/guestGuide.ts';
 import { useMemo } from 'react';
 import { liveGuests } from '../../engine/guestCompare.ts';
 import { guestStatus } from '../../engine/guestStatus.ts';
@@ -42,7 +43,10 @@ export function GuestsBack({ byHand, onServers }: { byHand: boolean; onServers: 
   if (!rebuild || wanted.length === 0) return null;
 
   const live = liveGuests(currentReads(servers), allNodes(config).length);
-  const states = wanted.map((guest) => ({ guest, ...guestStatus(guest, live, locale) }));
+  const states = wanted.map((guest) => ({
+    guest,
+    ...guestStatus(guest, live, locale, guestNetworks(config, network, locale)),
+  }));
   const missing = states.filter((s) => !s.check?.live).map((s) => s.guest);
   const differs = states.filter((s) => s.status === 'different').map((s) => s.guest);
   const back = wanted.length - missing.length;

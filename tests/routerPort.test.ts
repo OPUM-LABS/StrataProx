@@ -75,8 +75,9 @@ describe('a port that goes to the internet router', () => {
     const next = toRouter(c, ref);
     const off = withBridgeOn(next, portSets(next)[0]!, 'vmbr1', null);
     expect(routerLinks(planNetwork(off))).toEqual([]);
+    // Its cable would leave the router without a word: such a bond is not made.
     const bond = withLinks(next, portSets(next)[0]!, (v) => createBond(v, [ref, '0.0']));
-    expect(routerLinks(planNetwork(bond))).toEqual([]);
+    expect(routerLinks(planNetwork(bond))).toHaveLength(1);
   });
 
   it('is no place for a network of the servers', () => {
@@ -112,9 +113,9 @@ describe('a port that goes to the internet router', () => {
     expect(networkMoves(c, next, MESSAGES.en)).toMatchObject([{ to: 'Internet router' }]);
     const change = { name: 'x', startedAt: '2026-12-30T10:00:00.000Z', before: c };
     const plan = buildChangePlan(next, change, 'en');
-    const add = plan.change.find((s) => s.id === 'change.cables.add')!;
-    expect(add.commands).toContain(`# Internet router: pve1 ${name}`);
-    expect(plan.change.find((s) => s.id === 'change.cables.remove')!.commands).toContain(name);
+    // One step: the cable is pulled out here and goes there.
+    const move = plan.change.find((s) => s.id === 'change.cables.move')!;
+    expect(move.commands).toMatch(new RegExp(`# pve1 ${name}: from Switch .* to Internet router`));
   });
 
   it('is drawn from the router to the servers, in every sample and width', () => {

@@ -230,12 +230,14 @@ export const withServerCables = (
 // --- Bonds -----------------------------------------------------------------------------------
 
 /** Why ports cannot become a bond. */
-export type NoBond = 'one' | 'already' | 'mesh' | 'bridges';
+export type NoBond = 'one' | 'already' | 'mesh' | 'bridges' | 'router';
 
 export function bondProblem(cards: readonly PortCard[], refs: readonly string[]): NoBond | null {
   if (refs.length < 2) return 'one';
   const from = cards.filter((c) => c.ports.some((p) => refs.includes(p.ref)));
   if (from.some((c) => c.link === null)) return 'mesh';
+  // Its cable would have to go to the switches of the others: nobody has asked for that.
+  if (from.some((c) => c.link?.to)) return 'router';
   if (from.length === 1 && from[0]!.ports.length === refs.length) return 'already';
   // A port has one bridge; one that stays with the ports left behind does not count.
   const whole = from.filter((c) => c.ports.every((p) => refs.includes(p.ref)));

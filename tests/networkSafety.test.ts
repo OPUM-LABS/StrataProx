@@ -147,7 +147,8 @@ describe('VMs nobody touched', () => {
     const now = [VMS[0]!, { ...VMS[1]!, network: 'vmbr9' }];
     expect(guestsSwitched(VMS, now)).toMatchObject([{ from: 'vmbr1', to: 'vmbr9' }]);
     const plan = buildChangePlan(next, { name: 'x', startedAt: NOW.toISOString(), before: c, guests: VMS }, 'en', {}, undefined, now); // prettier-ignore
-    const { commands } = plan.change.find((s) => s.id === 'change.vlans.switched')!;
+    // In the step of each server, as they are without a network from there on.
+    const { commands } = plan.change.find((s) => s.id === 'change.net.pve1')!;
     expect(commands).toContain('for id in 101; do');
     expect(commands).toContain('s/bridge=vmbr1(,|$)/bridge=vmbr9\\1/');
     expect(plan.change.some((s) => s.id === 'change.vlans.taken')).toBe(false);

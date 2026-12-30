@@ -1145,8 +1145,6 @@ export const wizard: Translation<typeof en> = {
     vlanNeeded: 'Eine Zahl von 1 bis 4094',
     guestsInIt: (guests) =>
       `In diesem Netz sind VMs auf den Servern: ${guests}. Füge ein neues Netz hinzu und zieh sie dann einzeln um.`,
-    inUse: (name, guests) =>
-      `Das Netz ${name} wird noch benutzt von: ${guests}. Trotzdem entfernen?`,
   },
   serverNets: {
     title: 'Weitere Netze der Server',
@@ -1186,12 +1184,7 @@ export const wizard: Translation<typeof en> = {
       'Subnetz: Mit einem bekommen die Server eine Adresse auf dieser Bridge. Für die VMs darauf braucht es keines.',
     noSubnet: 'Server ohne Adresse',
     remove: (name) => `Bridge ${name} entfernen`,
-    inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
-    vms: {
-      cut: (guests) => `Dann ohne Netz: ${guests}`,
-      into: (guests, network) => `Dann im Netz ${network}: ${guests}`,
-      sure: 'Trotzdem machen?',
-    },
+    sure: 'Trotzdem machen?',
     addressOf: (network) =>
       `Im Netz ${network} haben die Server ihre Adresse auf dieser Bridge selbst.`,
     forVms: 'für VMs',
@@ -1267,6 +1260,7 @@ export const wizard: Translation<typeof en> = {
       firewall: 'Firewall',
       switch: 'Layer-3-Switch',
       none: 'Nicht geroutet',
+      line: 'Internet-Router, direkt',
     },
     bySdn: 'Die Server selbst (SDN-Zone)',
     bySdnShort: 'Die Server (SDN)',
@@ -1332,8 +1326,8 @@ export const wizard: Translation<typeof en> = {
     selected: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
     createBond: 'Bond erstellen',
     vmsOn: (bridge) => `VMs auf ${bridge}`,
-    jumboNot: (link, hosts) =>
-      `Nicht auf ${link}${hosts && ` von ${hosts}`}: Dort läuft das Management ungetaggt, und es braucht normale Pakete. Leg es auf einen anderen Port, oder gib ihm eine VLAN-ID.`,
+    jumboNot: (link, hosts, numbered) =>
+      `Nicht auf ${link}${hosts && ` von ${hosts}`}: Dort läuft das Management ungetaggt, und es braucht normale Pakete. Leg es auf einen anderen Port, oder ${numbered ? 'lass den Server das Tag setzen (Netze → Management → „Tag setzt“)' : 'gib ihm eine VLAN-ID und lass den Server das Tag setzen'}.`,
     bondText: {
       lacp: 'Sie arbeiten dann als ein Port, beide gleichzeitig (LACP). Die Switch-Ports werden zu einer LAG.',
       speeds:
@@ -1347,6 +1341,8 @@ export const wizard: Translation<typeof en> = {
       mesh: 'Ports mit einem Kabel direkt zu einem anderen Server können nicht in einen Bond.',
       bridges:
         'Zwei davon haben je eine Bridge. Ein Bond kann nur eine haben: Nimm zuerst eine weg.',
+      router:
+        'Das Kabel von einem geht zum Internet-Router, und der kennt keinen Bond. Wähl dafür zuerst einen Switch.',
     },
     splitBond: 'Bond auflösen',
     splitText: 'Seine Netze bleiben auf dem ersten Port.',
@@ -1418,6 +1414,9 @@ export const wizard: Translation<typeof en> = {
           'Der Server fällt aus dem Cluster: Mit HA startet er neu, und seine VMs starten auf den anderen.',
         noStorage: 'Der Server erreicht den Speicher nicht mehr: Die VMs darauf stehen.',
         vmsOffline: 'Die VMs auf diesem Server haben kein Netz.',
+        noInternet:
+          'Was direkt am Internet-Router hängt, ist abgeschnitten: Eine Firewall-VM auf diesem Server hat kein Internet, und mit ihr alle dahinter.',
+        bridgeOffline: 'Die VMs auf der weiteren Bridge dieses Ports haben kein Netz.',
         noManagement: 'Weboberfläche und SSH dieses Servers sind nicht erreichbar.',
         oneHeartbeat: 'Der Cluster läuft über den anderen Corosync-Link weiter.',
         noBackup: 'Backups dieses Servers schlagen fehl.',

@@ -1,3 +1,6 @@
+import type { Guest } from '../model/guests.ts';
+import { netName, netsApart, sameKind } from './guestCompare.ts';
+import { guestNetworks } from './guestGuide.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, nodeCompute } from '../model/derive.ts';
@@ -231,6 +234,8 @@ export function provenSteps(
   done: (s: PlanStep) => boolean,
   now: number,
   locale: Locale,
+  /** The VMs of the design, which may have to be on another bridge now. */
+  vms: readonly Guest[] = [],
 ): string[] {
   const reads = readsSince(servers, startOf(change));
   const all = newestFirst(reads);
@@ -272,8 +277,15 @@ export function provenSteps(
     const keys = ['network.deploy', 'network.bonds', 'network.mtu'].map(
       (k) => `${k}@${indexOf(host)}`,
     );
-    return verify.passing.includes(keys[0]!) && !keys.some((k) => verify.failing.includes(k));
+    return verify.passing.includes(keys[0]!) && !keys.some((k) => verify.failing.includes(k)) && vmsThere(host); // prettier-ignore
   };
+  /** The VMs of the design are on their networks, on this server or on all of them. */
+  const networks = vms.length > 0 ? guestNetworks(target, planNetwork(target), locale) : [];
+  const vmsThere = (host?: string): boolean =>
+    vms.every((g) => {
+      const live = guests?.find((x) => x.id === g.id);
+      return !live || (host !== undefined && live.node !== host) || netsApart(g, live, networks).length === 0; // prettier-ignore
+    });
 
   const proves = (s: PlanStep): boolean => {
     const m = /^change\.(.+)$/.exec(s.id)?.[1] ?? '';
@@ -293,6 +305,8 @@ export function provenSteps(
     }
     host = part(/^hardware\.(.+)$/);
     if (host) return hardware(host);
+    if (/^vlans\.(switched|guests)$/.test(m))
+      return vms.length > 0 && guests !== null && guests.some((g) => g.check?.nets) && vmsThere();
     host = part(/^net\.(.+)$/);
     if (host) return network(host);
     host = part(/^osd\.(.+)$/);
@@ -350,4 +364,37 @@ export function provenSteps(
         out.push(s.key);
     }
   return out;
+}
+
+/**
+ * What the servers do not have as the target says, as last read since the change began: by this
+ * change, and what was different before it already. Both empty = as planned, or not read.
+ */
+export function notAsPlanned(
+  change: Change,
+  target: ProjectConfig,
+  servers: Reads,
+  planned: readonly Guest[],
+  locale: Locale,
+): { mine: CheckLine[]; earlier: CheckLine[] } {
+  const reads = readsSince(servers, startOf(change));
+  if (Object.keys(reads).length === 0) return { mine: [], earlier: [] };
+  const wrong = (c: ProjectConfig) => {
+    const v = verifyServers(c, planNetwork(c), reads, locale);
+    return [...v.cluster, ...v.servers.flatMap((s) => s.lines.map((l) => ({ ...l, text: `${s.node.hostname}: ${l.text}` })))].filter((l) => l.state === 'fail'); // prettier-ignore
+  };
+  const was = new Set(wrong(change.before).map((l) => l.text));
+  const now = wrong(target);
+  const networks = guestNetworks(target, planNetwork(target), locale);
+  const live = newestFirst(reads).find((f) => f.guests.list !== null)?.guests.list ?? [];
+  const t = MESSAGES[locale].guests.check.differences;
+  const vms = planned.flatMap((g): CheckLine[] => {
+    const there = live.find((x) => x.id === g.id);
+    if (!there || !sameKind(g, there)) return [];
+    return netsApart(g, there, networks).map(({ wanted, real }) => ({ state: 'fail', text: `${g.name || g.id}: ${t.network(netName(wanted), netName(real))}` })); // prettier-ignore
+  });
+  return {
+    mine: [...vms, ...now.filter((l) => !was.has(l.text))],
+    earlier: now.filter((l) => was.has(l.text)),
+  };
 }

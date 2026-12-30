@@ -163,6 +163,14 @@ export const network: Translation<typeof en> = {
     detail: (port) =>
       `${port} geht direkt zum Internet-Router, nicht zu einem Switch: Darüber finden sich die Server nicht, und ihr Netz ist zur Internetleitung hin offen. Leg es auf einen anderen Port, oder steck diesen in einen Switch.`,
   },
+  'network.plain-together': {
+    label: 'Netze ohne VLAN-Nummer treffen sich nicht auf einem Switch',
+    title: (nets) => `Auf dem Switch ein einziges Netz: ${nets}`,
+    detail:
+      'Sie gehen ungetaggt zu denselben Switches, und keines hat eine Nummer: Der Switch legt sie alle ins selbe VLAN, und VMs auf einer weiteren Bridge sind dann im Netz der Server. Gib jedem seine Nummer unter Netzwerk → Netze, damit sie getrennt bleiben, wenn jemand den Switch einrichtet.',
+    unsaid:
+      'Sie gehen ungetaggt zu denselben Switches, und niemand hat ihre Nummern aufgeschrieben. Legt der Switch sie in verschiedene VLANs, trag diese unter Netzwerk → Netze ein: An den Servern ändert sich dadurch nichts. Wenn nicht, sind sie ein einziges Netz.',
+  },
   'network.vms-moved': {
     label: 'Mit der Änderung behält jede VM ihr Netz',
     title: (n) => (n === 1 ? 'Eine VM landet in einem anderen Netz' : `${n} VMs landen in einem anderen Netz`), // prettier-ignore
@@ -170,7 +178,9 @@ export const network: Translation<typeof en> = {
     detail:
       'Niemand fasst diese VMs an, aber die Bridge oder das VLAN, in dem sie sind, ändert sich. Gib ihm wieder einen eigenen Port mit seinem VLAN, oder zieh zuerst die VMs um.',
     none: (network) => `${network} erreicht dann nichts mehr`,
-    into: (network, other) => `${network} ist dann im Netz ${other}`,
+    away: (n) => (n === 1 ? 'Eine VM lässt sich nicht mehr auf jeden Server umziehen' : `${n} VMs lassen sich nicht mehr auf jeden Server umziehen`), // prettier-ignore
+    into: (network, where) => `${network} ist dann ${where}`,
+    notOn: (network, hosts) => `${network} ist auf ${hosts} nicht mehr wie bisher`,
   },
   'network.mtu-differs': {
     label: 'Jedes Netz hat auf allen Servern dieselbe Paketgrösse',

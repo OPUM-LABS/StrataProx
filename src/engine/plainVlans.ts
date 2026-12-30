@@ -1,3 +1,8 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { allNodes } from './networkRenderer.ts';
+import { switchCabling, uplinksOf } from './switchFailure.ts';
+import { linkVlans } from './switchPortPlan.ts';
 import { configForNode } from '../model/nicNames.ts';
 import type { PortLink, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import {
@@ -7,7 +12,7 @@ import {
   type NetworkPlan,
   type RoleAssignment,
 } from './networkGenerator.ts';
-import { withVlan } from './networks.ts';
+import { withFreeVlan, withVlan } from './networks.ts';
 import { explicitLayout, settled } from './portPlan.ts';
 import { portSets, setServerVlan, withLinks, type PortsOf } from './serverPorts.ts';
 
@@ -59,7 +64,9 @@ export function taggedBy(c: Config, role: TrafficRole): TaggedBy | null | undefi
 /** Another number for a network, or none. Where it goes untagged it goes on so: only the switch knows. */
 export function withNumber(c: Config, role: TrafficRole, id: number | null): Config {
   const next = withVlan(c, role, { id });
-  if (id === null || role === 'vm' || !c.network.switch.vlan8021q) return next;
+  if (role === 'vm' || !c.network.switch.vlan8021q) return next;
+  // Without a number it goes untagged, so what was untagged beside it gets its tag.
+  if (id === null) return aloneUntagged(next, role);
   return views(c).reduce((x, { at, plan }) => {
     const a = own(plan, role);
     const ref = linkOf(plan, a)?.members[0]?.ref;
@@ -71,6 +78,26 @@ export function withNumber(c: Config, role: TrafficRole, id: number | null): Con
     });
   }, next);
 }
+
+/** Nothing else is untagged on the ports of this network, where that would make them one. */
+export const aloneUntagged = (c: Config, role: TrafficRole): Config =>
+  portSets(c).reduce((x, at) => {
+    const view = at.own ? configForNode(x, at.nodes[0]!) : x;
+    const plan = planForNode(x, at.nodes[0]!, planNetwork(x));
+    const mixed = plan.assignments.find((a) => a.link !== 'mesh' && (a.role === role ? a.sharesAddressWith : a.sharesAddressWith === role) && !view.network.addressing.uses?.[a.role]); // prettier-ignore
+    const ref = plan.links.find((l) => l.name === mixed?.link)?.members[0]?.ref;
+    if (!ref) return x;
+    return withLinks(
+      x,
+      at,
+      (v) =>
+      settled(v, explicitLayout(v).map((l) => (l.ports.includes(ref) && typeof l.native === 'number' ? { ...l, native: null } : l))), // prettier-ignore
+    );
+  }, c);
+
+/** A VLAN of its own for a network that was in one with another, tag and all. */
+export const withOwnVlan = (c: Config, role: TrafficRole): Config =>
+  aloneUntagged(withFreeVlan(c, role), role);
 
 const numbered = (l: PortLink, native: number): PortLink => {
   const { vlans, ...rest } = l;
@@ -152,3 +179,32 @@ export const numberOf = (c: Config, a: RoleAssignment): number | null =>
   (a.role === 'vm' || a.vnet || a.link === 'mesh' || !c.network.switch.vlan8021q
     ? null
     : c.network.addressing.vlans[a.sharesAddressWith ?? a.role].id);
+
+/**
+ * Networks that go untagged to the same switches without anybody having said a number: there they
+ * are one. Empty = at most one of them.
+ */
+export function plainTogether(c: Config, base: NetworkPlan, locale: Locale): string[] {
+  if (!c.network.switch.vlan8021q) return [];
+  const label = MESSAGES[locale].common.labels.trafficRole;
+  /** The two the servers are on are joined; further ones stand for themselves. */
+  const at = new Map<number, Set<string>>();
+  // One of each kind of server, and those whose cables go elsewhere.
+  const picked = new Set(Object.keys(c.network.nodeSwitches ?? {}).map(Number));
+  const nodes = new Set([...portSets(c).map((x) => x.nodes[0]!), ...allNodes(c).map((n) => n.index).filter((n) => picked.has(n))]); // prettier-ignore
+  for (const index of nodes) {
+    const config = configForNode(c, index);
+    const plan = planForNode(c, index, base);
+    const cabling = switchCabling(c, plan, index);
+    for (const link of uplinksOf(plan)) {
+      if (linkVlans(config, plan, link).untagged !== 'native') continue;
+      const roles = plan.assignments.filter((a) => a.link === link.name && a.role !== 'vm' && a.vlan === null && !a.sharesAddressWith); // prettier-ignore
+      const names = roles.length > 0 ? roles.map((a) => label[a.role]) : link.bridge ? [link.bridge] : []; // prettier-ignore
+      for (const sw of cabling[link.name] ?? []) {
+        const on = Math.max(1, sw);
+        at.set(on, new Set([...(at.get(on) ?? []), ...names]));
+      }
+    }
+  }
+  return [...new Set([...at.values()].filter((x) => x.size > 1).flatMap((x) => [...x]))];
+}

@@ -47,6 +47,8 @@ export const install = {
     vlan: 'VLAN',
     vlanText: (id: number) =>
       `The management network is VLAN ${id}: set it here, or have the switch port carry it untagged for now.`,
+    vlanEmpty: (id: number) =>
+      `Leave it empty: the switch port puts the management network into VLAN ${id}.`,
     hostname: 'Hostname (FQDN)',
     address: 'IP Address (CIDR)',
     gateway: 'Gateway',

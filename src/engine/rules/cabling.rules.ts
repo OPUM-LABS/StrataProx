@@ -1,3 +1,4 @@
+import { plainTogether } from '../plainVlans.ts';
 import { DEFAULT_BRIDGE } from '../../model/schema.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
@@ -217,6 +218,26 @@ export const cablingRules: Rule[] = [
         title: r.title(hits.map((h) => h.names).join(', ')),
         detail: r.detail(hits.map((h) => h.port).join(', ')),
         inputs: { hits: hits.map((h) => `${h.port}:${h.names}`).join('|') },
+      };
+    },
+  },
+  {
+    // Untagged and without a number they are both in the VLAN the switch has for everything.
+    id: 'network.plain-together',
+    category: 'network',
+    step: 'network',
+    field: 'network.bridges',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t, locale }) => {
+      const nets = plainTogether(config, planNetwork(config), locale);
+      if (nets.length === 0) return null;
+      const r = t.network['network.plain-together'];
+      return {
+        // Of switches that run somebody knows how it is: here it only is not written down.
+        severity: config.meta.running ? 'info' : 'warning',
+        title: r.title(nets.join(', ')),
+        detail: config.meta.running ? r.unsaid : r.detail,
+        inputs: { nets: nets.join('|') },
       };
     },
   },

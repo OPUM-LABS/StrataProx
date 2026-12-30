@@ -997,6 +997,8 @@ export const guests = {
         `High availability: ${plan ? 'on' : 'off'} in the project, ${plan ? 'off' : 'on'} on the server.`,
       pool: (plan: string, real: string) =>
         `Pool: ${plan || 'none'} in the project, ${real || 'none'} on the server.`,
+      network: (plan: string, real: string) =>
+        `Network: ${plan} in the project, ${real} on the server.`,
     },
     tag: (command: string) => `The tag is missing. Add it with: ${command}`,
   },

@@ -44,6 +44,8 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
       <p className="mt-3 text-sm">
         <span className="font-semibold">{e.interruption.title}</span>{' '}
         {e.interruption[interruptionOf(plan)]}
+        {plan.vms.length > 0 &&
+          ` ${e.interruption.vms(plan.vms.slice(0, 8).join(', ') + (plan.vms.length > 8 ? ` … (${plan.vms.length})` : ''))}`}
       </p>
       {network.length > 0 && (
         <>

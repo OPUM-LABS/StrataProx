@@ -1,6 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { ensurePool } from './guestGuide.ts';
+import { guestsToBridge } from './guestBridge.ts';
+import { ensurePool, networkCalled, type GuestNetwork } from './guestGuide.ts';
 import { GUEST_TAG, GuestNameSchema, GuestPoolSchema, type Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
@@ -111,6 +112,8 @@ export function checkGuest(
   guest: Guest,
   live: readonly LiveGuest[],
   locale: Locale = 'en',
+  /** The networks of the design; left out = its networks are not compared. */
+  networks: readonly GuestNetwork[] = [],
 ): GuestCheck {
   const found = findLive(guest, live);
   if (!found) return { state: 'missing', live: null, differences: [], tagCommand: null };
@@ -140,12 +143,30 @@ export function checkGuest(
   if (found.check && found.check.onboot !== guest.onboot) out.push(t.onboot(guest.onboot));
   if (found.check && found.check.ha !== guest.ha) out.push(t.ha(guest.ha));
   if (found.pool !== guest.pool) out.push(t.pool(guest.pool, found.pool));
+  for (const { wanted, real } of netsApart(guest, found, networks)) out.push(t.network(netName(wanted), netName(real))); // prettier-ignore
   return {
     state: out.length > 0 ? 'different' : 'created',
     live: found,
     differences: out,
     tagCommand: found.tags.includes(GUEST_TAG) ? null : addTag(container ? 'pct' : 'qm', guest.id),
   };
+}
+
+type OnBridge = Pick<GuestNetwork, 'bridge' | 'tag'>;
+export const netName = ({ bridge, tag }: OnBridge) => (tag === null ? bridge || '–' : `${bridge}, VLAN ${tag}`); // prettier-ignore
+
+/** Its network cards that are on another bridge or in another VLAN there than in the project. */
+export function netsApart(
+  guest: Guest,
+  live: LiveGuest,
+  networks: readonly GuestNetwork[],
+): { wanted: OnBridge; real: OnBridge }[] {
+  return [guest.network, ...guest.nets.map((n) => n.network)].flatMap((id, i) => {
+    const wanted = id ? networkCalled(networks, id) : null;
+    const real = live.check?.nets?.[i];
+    if (!wanted || !real || (wanted.bridge === real.bridge && wanted.tag === real.tag)) return [];
+    return [{ wanted, real }];
+  });
 }
 
 const POOL = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
@@ -158,6 +179,7 @@ export function changeCommands(
   guest: Guest,
   { state, live, tagCommand }: GuestCheck,
   locale: Locale = 'en',
+  networks: readonly GuestNetwork[] = [],
 ): { code: string; notes: string[] } {
   const container = guest.kind === 'container';
   if (!live || container !== (live.type === 'container')) return { code: '', notes: [] };
@@ -195,6 +217,7 @@ export function changeCommands(
         notes.push(t.partition);
       }
     }
+    for (const { real, wanted } of netsApart(guest, live, networks)) out.push(...guestsToBridge([guest], real, wanted)); // prettier-ignore
     if (live.check && live.check.onboot !== guest.onboot)
       out.push(`${tool} set ${id} --onboot ${guest.onboot ? 1 : 0}`);
     if (live.check && live.check.ha !== guest.ha)

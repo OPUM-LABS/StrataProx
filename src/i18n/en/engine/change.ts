@@ -759,6 +759,7 @@ export const change = {
     servers:
       'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move. What only one server can run stands still meanwhile.',
     repair: 'what failed is away already. The steps below bring it back and touch nothing else.',
+    vms: (names: string) => `VMs it concerns: ${names}.`,
   },
   prune: {
     list: '# the rules of the backup server today, and what they are called',
@@ -990,6 +991,8 @@ export const change = {
       'One at a time. Give the new port its VLANs first, as in the port plan; a server with a bond stays reachable over its other cable meanwhile.',
     moveLine: (sw: string, from: string, at: string, to: string) =>
       `# ${sw}: ${to} from port ${from} to port ${at}`,
+    place: (device: string, port: string) => (port ? `${device}, port ${port}` : device),
+    moveAway: (what: string, from: string, to: string) => `# ${what}: from ${from} to ${to}`,
     removeTitle: 'Pull the cables nothing uses any more',
     removeDetail:
       'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',
@@ -1014,8 +1017,8 @@ export const change = {
     takenTitle: 'These VMs do not keep their network',
     takenDetail:
       'Nobody moves them, but what they are on changes. If that is not what you want, go back to the design. Otherwise tell the people who use them, and do it when they can do without.',
-    takenLine: (guest: string, network: string, other: string) =>
-      `# ${guest}, on ${network}: ${other ? `in the network ${other} from then on` : 'without a network from then on'}`,
+    takenLine: (guest: string, network: string, where: string) =>
+      `# ${guest}, on ${network}: ${where} from then on`,
     switchedTitle: 'Put the VMs on the other network',
     switchedDetail:
       'Their bridge has another name now, or they are somewhere else in the design. Until this is done they have no network. The commands keep the MAC address and everything else of the card.',
@@ -1059,6 +1062,8 @@ export const change = {
     guestsDetail: (tag: number, next: number | null) =>
       `VLAN ${tag} goes${next ? `; guests get VLAN ${next} instead` : ''}. Find every guest that still uses it and change its network device${next ? ' to the new tag' : ''}, one guest at a time.`,
     onTag: (tag: number) => `# guests on VLAN ${tag}`,
+    fixedToo:
+      '# a fixed address belongs to the old network: give it one of the new network, in the VM or with pct set <CTID> --net0',
     retag:
       '# per guest; add all other options it has (MAC, firewall=1, rate): see qm config <VMID>',
   },
@@ -1098,6 +1103,9 @@ export const change = {
     writeFile: '# write the new /etc/network/interfaces (below), then:',
     gateway: '# the gateway answers',
     keep: '# only when every check above passed: keep the new network',
+    vmsNow: '# then at once, the VMs of this server; where a VM is not, nothing happens',
+    vmsDetail: (names: string) =>
+      `Those of these VMs that run here are without a network from the reload until the last commands of this step: ${names}. Go through it without a break.`,
     cardsTitle: (host: string) => `Correct the names of the network cards of ${host}`,
     cards: (host: string, names: string) =>
       `As last read, ${host} has no ${names}: its cards have other names than the design. With this file it would lose its network, so StrataProx gives none. Enter the names it has under Networking → Names of the network ports, or read the servers again if the cards were renamed since.`,
@@ -1140,7 +1148,7 @@ export const change = {
         case 'serverNet':
           return `Network of the servers ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'new' : c.op === 'remove' ? 'removed' : 'changed'}`;
         case 'moreBridges':
-          return 'Further bridges for guests';
+          return c.what ? `Bridges for VMs: ${c.what}` : 'Further bridges for VMs';
         case 'gateway':
           return 'Default gateway or DNS server';
         case 'addresses':

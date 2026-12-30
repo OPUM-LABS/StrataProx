@@ -7,6 +7,7 @@ import { startPagesAtTop } from './lib/hashNav.ts';
 import { startFoldMotion } from './lib/foldMotion.ts';
 import { hasService } from './lib/service.ts';
 import { keepPreparing } from './store/preparing.ts';
+import { startAskingForVms } from './store/askForVms.ts';
 import { startLookOnly } from './store/lookOnly.ts';
 // Fonts bundled with the app (v1.11 item 3): no request leaves it. Latin holds every letter
 // English and German use (ä, ö, ü, ß included).
@@ -31,6 +32,7 @@ if (import.meta.env.PROD && !hasService && 'serviceWorker' in navigator)
   });
 
 startLookOnly();
+startAskingForVms();
 startFoldMotion();
 startPagesAtTop();
 keepPreparing();

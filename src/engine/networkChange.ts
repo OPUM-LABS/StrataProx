@@ -1,3 +1,4 @@
+import { mainBridge } from './mainBridge.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { allNodes } from './networkRenderer.ts';
 import { guestVlans } from './guestVlans.ts';
@@ -39,7 +40,7 @@ export type NetworkChange =
   /** A further network of the guests on the main bridge. */
   | { area: 'guestVlan'; op: 'add' | 'remove' | 'change'; vlan: number; name: string }
   /** Bridges beside the main one: added, removed or set in another way. */
-  | { area: 'moreBridges' }
+  | { area: 'moreBridges'; what: string }
   | { area: 'serverNet'; op: 'add' | 'remove' | 'change'; vlan: number; name: string }
   /** VLANs of a cable that is not one of the servers, or of a free port of a switch. */
   | { area: 'portVlans' }
@@ -155,6 +156,18 @@ const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges[0]?.vlanAware ?? 
 /** The bridges beside the main one, without what they are for: that is only a note. */
 const others = (c: ProjectConfig) =>
   (c.network.bridges ?? []).map(({ name, vlanAware: aware, subnet }) => [name, aware, subnet]);
+/** Which bridges are new, gone, or called otherwise; '' = none of it. */
+function bridgesTold(before: ProjectConfig, after: ProjectConfig): string {
+  const names = (c: ProjectConfig) => [mainBridge(c), ...(c.network.bridges ?? []).map((b) => b.name)]; // prettier-ignore
+  const [was, is] = [names(before), names(after)];
+  const renamed = was.length === is.length ? was.flatMap((n, i) => (n === is[i] || was.includes(is[i]!) || is.includes(n) ? [] : [[n, is[i]!] as const])) : []; // prettier-ignore
+  const known = renamed.flat();
+  return [
+    ...renamed.map(([from, to]) => `${from} → ${to}`),
+    ...is.filter((n) => !was.includes(n) && !known.includes(n)).map((n) => `+ ${n}`),
+    ...was.filter((n) => !is.includes(n) && !known.includes(n)).map((n) => `– ${n}`),
+  ].join(', ');
+}
 
 /** How the bonds use their links, where that depends on the switches somebody put them on. */
 const bondModes = (c: ProjectConfig) =>
@@ -254,7 +267,9 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     vlanAware(before) !== vlanAware(after)
   )
     changes.push({ area: 'bridges', vlanAware: vlanAware(after) });
-  if (!same(others(before), others(after))) changes.push({ area: 'moreBridges' });
+  const told = bridgesTold(before, after);
+  if (told || !same(others(before), others(after)))
+    changes.push({ area: 'moreBridges', what: told });
   const [oldNets, newNets] = [b.serverNets ?? [], a.serverNets ?? []];
   const facts = ({ vlan, subnet }: { vlan: number; subnet: string }) => [vlan, subnet];
   for (const n of newNets) {

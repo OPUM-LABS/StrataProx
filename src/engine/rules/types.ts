@@ -34,6 +34,8 @@ export interface RuleContext {
   raid: RaidTrouble[];
   /** The project's VMs and containers. */
   guests: readonly Guest[];
+  /** The server each of them ran on when the servers were last read. */
+  homes: ReadonlyMap<number, number>;
   /** VMs that are still to move here. */
   moves: readonly Move[];
   /** Texts for the findings, in the language being evaluated. */

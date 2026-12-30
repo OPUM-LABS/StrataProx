@@ -4,14 +4,13 @@ import { useT } from '../../i18n/index.ts';
 import type { TrafficRole } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
-import { useSafeEdit } from './useSafeEdit.ts';
 
 /** Who gives the packets of a network their VLAN: the server with a tag, or the port of the switch. */
 export function TaggedField({ role }: { role: TrafficRole }) {
   const T = useT();
   const t = T.wizard.network.tagBy;
   const config = useProject((s) => s.config);
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const now = useMemo(() => taggedBy(config, role), [config, role]);
   const beside = useMemo(() => untaggedBeside(config, role), [config, role]);
   if (now === undefined) return null;
@@ -37,13 +36,13 @@ export function TaggedField({ role }: { role: TrafficRole }) {
             )}
             <option value="server">{t.server}</option>
             <option value="switch" disabled={now !== 'switch' && beside?.stays === true}>
-              {t.switch}
+              {now !== 'switch' && other && !beside.stays
+                ? `${t.switch} · ${t.gives(other)}`
+                : t.switch}
             </option>
           </select>
-          {now !== 'switch' && other && (
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              {beside.stays ? t.stays(other) : t.gives(other)}
-            </p>
+          {now !== 'switch' && other && beside.stays && (
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{t.stays(other)}</p>
           )}
         </>
       )}

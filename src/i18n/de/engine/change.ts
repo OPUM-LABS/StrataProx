@@ -766,6 +766,7 @@ export const change: Translation<typeof en> = {
       'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu. Was nur ein Server ausführen kann, steht solange still.',
     repair:
       'Was ausgefallen ist, fehlt schon. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
+    vms: (names) => `Betroffene VMs: ${names}.`,
   },
   prune: {
     list: '# die Regeln des Backup-Servers heute, und wie sie heissen',
@@ -981,6 +982,8 @@ export const change: Translation<typeof en> = {
     moveDetail:
       'Eines nach dem anderen. Gib dem neuen Port zuerst seine VLANs, wie im Portplan; ein Server mit einem Bond bleibt über sein anderes Kabel erreichbar.',
     moveLine: (sw, from, at, to) => `# ${sw}: ${to} von Port ${from} an Port ${at}`,
+    place: (device, port) => (port ? `${device}, Port ${port}` : device),
+    moveAway: (what, from, to) => `# ${what}: von ${from} zu ${to}`,
     removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
     removeDetail:
       'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',
@@ -1005,8 +1008,7 @@ export const change: Translation<typeof en> = {
     takenTitle: 'Diese VMs behalten ihr Netz nicht',
     takenDetail:
       'Niemand zieht sie um, aber das, worauf sie liegen, ändert sich. Willst du das nicht, geh zurück zur Planung. Sonst sag es denen, die sie nutzen, und mach es, wenn sie darauf verzichten können.',
-    takenLine: (guest, network, other) =>
-      `# ${guest}, auf ${network}: ${other ? `danach im Netz ${other}` : 'danach ohne Netz'}`,
+    takenLine: (guest, network, where) => `# ${guest}, auf ${network}: danach ${where}`,
     switchedTitle: 'Die VMs auf das andere Netz legen',
     switchedDetail:
       'Ihre Bridge heisst jetzt anders, oder sie sind in der Planung woanders. Bis das erledigt ist, haben sie kein Netz. Die Befehle behalten die MAC-Adresse und alles andere der Netzwerkkarte.',
@@ -1051,6 +1053,8 @@ export const change: Translation<typeof en> = {
     guestsDetail: (tag, next) =>
       `VLAN ${tag} fällt weg${next ? `; Gäste bekommen stattdessen VLAN ${next}` : ''}. Jeden Gast finden, der es noch nutzt, und sein Netzwerkgerät ${next ? 'auf das neue Tag ' : ''}ändern, ein Gast nach dem anderen.`,
     onTag: (tag) => `# Gäste in VLAN ${tag}`,
+    fixedToo:
+      '# eine feste Adresse gehört zum alten Netz: gib ihr eine aus dem neuen, in der VM oder mit pct set <CTID> --net0',
     retag:
       '# pro Gast; alle übrigen Optionen dazu, die er hat (MAC, firewall=1, rate): siehe qm config <VMID>',
   },
@@ -1088,6 +1092,9 @@ export const change: Translation<typeof en> = {
     writeFile: '# die neue /etc/network/interfaces (unten) schreiben, dann:',
     gateway: '# das Gateway antwortet',
     keep: '# erst wenn alle Prüfungen oben bestanden sind: das neue Netzwerk behalten',
+    vmsNow: '# danach gleich die VMs dieses Servers; wo eine VM nicht ist, passiert nichts',
+    vmsDetail: (names) =>
+      `Die VMs davon, die hier laufen, sind vom Neuladen bis zu den letzten Befehlen dieses Schritts ohne Netz: ${names}. Geh ihn ohne Pause durch.`,
     cardsTitle: (host) => `Die Namen der Netzwerkkarten von ${host} berichtigen`,
     cards: (host, names) =>
       `Laut letztem Auslesen hat ${host} kein ${names}: Seine Karten heissen anders als in der Planung. Mit dieser Datei verlöre er sein Netzwerk, darum gibt StrataProx keine. Trag die Namen, die er hat, unter Netzwerk → Namen der Netzwerkports ein, oder lies die Server neu aus, falls die Karten seither umbenannt wurden.`,
@@ -1132,7 +1139,7 @@ export const change: Translation<typeof en> = {
         case 'serverNet':
           return `Netz der Server ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'neu' : c.op === 'remove' ? 'entfernt' : 'geändert'}`;
         case 'moreBridges':
-          return 'Weitere Bridges für Gäste';
+          return c.what ? `Bridges für VMs: ${c.what}` : 'Weitere Bridges für VMs';
         case 'gateway':
           return 'Standard-Gateway oder DNS-Server';
         case 'addresses':

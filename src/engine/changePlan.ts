@@ -1,3 +1,4 @@
+import { guestsToBridge } from './guestBridge.ts';
 import { upsForServers } from '../model/ups.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { cableChange, type CableAt } from './cableChange.ts';
@@ -8,9 +9,8 @@ import { renderAnswerFile } from './answerFile.ts';
 import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
 import { renderSetupScript } from './setupScript.ts';
 import { guestVlanId, guestVlans } from './guestVlans.ts';
-import { routerLinks } from './switchFailure.ts';
-import { guestNetworks, networkCalled, type GuestNetwork } from './guestGuide.ts';
-import { guestsSwitched, movedGuests } from './guestReach.ts';
+import { guestNetworks, networkCalled } from './guestGuide.ts';
+import { guestHomes, guestReach, guestsSwitched, intoText } from './guestReach.ts';
 import type { Guest } from '../model/guests.ts';
 import { pveAlias } from '../model/schema.ts';
 import { pbsStore } from '../model/derive.ts';
@@ -636,7 +636,7 @@ export function interruptionOf({ change }: Pick<ChangePlan, 'change'>): Interrup
   if (has(/^change\.repair\./)) return 'repair';
   if (has(/^change\.((upgrade|hardware|remove|sites\.move)\.|prep\.power$)/)) return 'servers';
   if (has(/^change\.net(-last)?\./)) return 'reload';
-  return has(/^change\.vnets$/) ? 'guestNetwork' : 'none';
+  return has(/^change\.(vnets|vlans\.(taken|switched|guests))$/) ? 'guestNetwork' : 'none';
 }
 
 /**
@@ -659,32 +659,6 @@ function harmless({ items }: ChangeDiff, before: ProjectConfig, target: ProjectC
 
 const named = (g: Guest) => (g.name ? `${g.name} (${g.id})` : String(g.id));
 
-/**
- * Commands that put network cards from one bridge to another, with everything else they have, above
- * all their MAC address. On a server that does not have the VM nothing happens.
- */
-export function guestsToBridge(
-  guests: readonly Guest[],
-  from: Pick<GuestNetwork, 'bridge' | 'tag'>,
-  to: Pick<GuestNetwork, 'bridge' | 'tag'>,
-): string[] {
-  const edits = [
-    `s/bridge=${from.bridge}(,|$)/bridge=${to.bridge}\\1/`,
-    ...(from.tag === to.tag ? [] : ['s/,tag=[0-9]+//', ...(to.tag === null ? [] : [`s/$/,tag=${to.tag}/`])]), // prettier-ignore
-  ].join('; ');
-  const mine = `bridge=${from.bridge}${from.tag === null ? '' : `.*,tag=${from.tag}`}(,|$)`;
-  return (['qm', 'pct'] as const).flatMap((tool) => {
-    const ids = guests
-      .filter((g) => (g.kind === 'container') === (tool === 'pct'))
-      .map((g) => g.id);
-    if (ids.length === 0) return [];
-    const config = `${tool} config $id 2>/dev/null`;
-    return [
-      `for id in ${ids.join(' ')}; do for n in $(${config} | sed -nE '/${mine}/s/^(net[0-9]+):.*/\\1/p'); do ${tool} set $id --$n "$(${config} | sed -nE "s/^$n: //p" | sed -E '${edits}')"; done; done`,
-    ];
-  });
-}
-
 export interface ChangePlan extends ChangeDiff {
   /** Why it cannot work: then there are no steps. */
   blockers: ChangeBlocker[];
@@ -692,6 +666,8 @@ export interface ChangePlan extends ChangeDiff {
   namesFrom: string;
   /** The design differs, but in nothing that is work on the servers. */
   onlyDesign: boolean;
+  /** VMs that are without their network for a moment, or for good, by name. */
+  vms: string[];
   before: PlanStep[];
   change: PlanStep[];
   after: PlanStep[];
@@ -760,7 +736,7 @@ export function buildChangePlan(
 ): ChangePlan {
   const real = changeNames(reads);
   /** VMs the change takes the network from, or puts into another one, though nobody moved them. */
-  const taken = movedGuests(change.before, design, guests);
+  const { moved: taken } = guestReach(change.before, design, guests, { homes: guestHomes(reads) });
   const t = MESSAGES[locale].engine.change;
   const diff = diffProjects(change.before, design);
   // The steps are those for one and the same storage of new VMs; a step of its own names the new.
@@ -999,6 +975,24 @@ export function buildChangePlan(
         break;
     }
   }
+
+  /** A bridge or VNet with another name, or VMs somebody put elsewhere in the design. */
+  const nets = [before, target].map((c) => guestNetworks(c, planNetwork(c), locale));
+  const switched = guestsSwitched(change.guests ?? [], guests).flatMap((s) => {
+    const [from, to] = [networkCalled(nets[0]!, s.from), networkCalled(nets[1]!, s.to)];
+    return from && to && (from.bridge !== to.bridge || from.tag !== to.tag) ? [{ ...s, from, to }] : []; // prettier-ignore
+  });
+  const switchedLines = () =>
+    switched.flatMap((s) => [
+      t.vlans.switchedLine(s.guests.map((g) => named(g)).join(', '), s.from.id, s.to.id),
+      ...guestsToBridge(s.guests, s.from, s.to),
+    ]);
+  /** The first network of the VMs has another number, or none of its own any more. */
+  const retagged =
+    target.network.stack === 'linux' &&
+    before.network.stack === 'linux' &&
+    guestNetwork(before).id !== guestNetwork(target).id;
+  const onMain = () => (change.guests ?? guests).filter((g) => !g.draft && guestNetworkIds(g).includes(mainBridge(before))); // prettier-ignore
 
   const removes = gone.length ? removeSteps(gone) : [];
   const trunks = trunkSteps();
@@ -1720,27 +1714,19 @@ export function buildChangePlan(
       const says = row.node > 0 ? x.trunk(row.lag, row.untagged, row.tagged, row.mtu) : '';
       return says ? `${line(c)} · ${says}` : line(c);
     };
-    // Cables to the internet router are on no switch: no table has them.
-    const direct = (c: ProjectConfig) =>
-      new Set(allNodes(c).flatMap((n) => routerLinks(planForNode(c, n.index, planNetwork(c))).map((l) => `${n.hostname} ${l.name}`))); // prettier-ignore
-    const [toRouter, wasRouter] = [direct(target), direct(before)];
-    const router = MESSAGES[locale].engine.router.box.router;
-    const lines = (from: Set<string>, not: Set<string>) => [...from].filter((x) => !not.has(x)).map((x) => `# ${router}: ${x}`); // prettier-ignore
-    const [plugIn, pullOut] = [lines(toRouter, wasRouter), lines(wasRouter, toRouter)];
     const bundled = added.some(({ row }) => row.to !== undefined && row.lag);
     return {
-      add:
-        added.length + plugIn.length
-          ? [
-              step(
-                'change.cables.add',
-                'prep',
-                x.addTitle,
-                `${x.addDetail}${bundled ? ` ${x.lagFirst}` : ''}`,
-                [...added.map(lineNew), ...plugIn],
-              ),
-            ]
-          : [],
+      add: added.length
+        ? [
+            step(
+              'change.cables.add',
+              'prep',
+              x.addTitle,
+              `${x.addDetail}${bundled ? ` ${x.lagFirst}` : ''}`,
+              added.map(lineNew),
+            ),
+          ]
+        : [],
       move: all.moved.length
         ? [
             step(
@@ -1748,29 +1734,27 @@ export function buildChangePlan(
               'prep',
               x.moveTitle,
               x.moveDetail,
-              all.moved.map(({ from, to }) =>
-                x.moveLine(
-                  to.table.title,
-                  from.row.at,
-                  to.row.at,
-                  [to.row.host, to.row.port].filter(Boolean).join(' '),
-                ),
-              ),
+              all.moved.map(({ from, to }) => {
+                const what = [to.row.host, to.row.port].filter(Boolean).join(' ');
+                if (from.table.index === to.table.index) return x.moveLine(to.table.title, from.row.at, to.row.at, what); // prettier-ignore
+                const place = ({ table, row }: CableAt) => x.place(table.title, row.at);
+                const says = to.table.index < 0 ? '' : x.trunk(to.row.lag, to.row.untagged, to.row.tagged, to.row.mtu); // prettier-ignore
+                return [x.moveAway(what, place(from), place(to)), says].filter(Boolean).join(' · ');
+              }),
             ),
           ]
         : [],
-      remove:
-        removed.length + pullOut.length
-          ? [
-              step(
-                'change.cables.remove',
-                'prep',
-                x.removeTitle,
-                x.removeDetail,
-                removed.map((c) => line(c, true)),
-              ),
-            ]
-          : [],
+      remove: removed.length
+        ? [
+            step(
+              'change.cables.remove',
+              'prep',
+              x.removeTitle,
+              x.removeDetail,
+              removed.map((c) => line(c, true)),
+            ),
+          ]
+        : [],
     };
   }
 
@@ -1986,20 +1970,12 @@ export function buildChangePlan(
     const x = t.vlans;
     const net = diff.items.flatMap((i) => (i.kind === 'network' ? [i.change] : []));
     const out: PlanStep[] = [];
-    // A bridge or VNet with another name, or VMs somebody put elsewhere in the design.
-    const nets = [before, target].map((c) => guestNetworks(c, planNetwork(c), locale));
-    const switched = guestsSwitched(change.guests ?? [], guests).flatMap((s) => {
-      const [from, to] = [networkCalled(nets[0]!, s.from), networkCalled(nets[1]!, s.to)];
-      return from && to && (from.bridge !== to.bridge || from.tag !== to.tag) ? [{ ...s, from, to }] : []; // prettier-ignore
-    });
-    if (switched.length > 0)
+    // Where a server gets another file, its VMs follow in that same step (networkSteps).
+    if (switched.length > 0 && !nodes.every((n) => stages.get(n.index)?.first))
       out.push(
         step('change.vlans.switched', 'network', x.switchedTitle, x.switchedDetail, [
           x.switchedWhere,
-          ...switched.flatMap((s) => [
-            x.switchedLine(s.guests.map((g) => named(g)).join(', '), s.from.id, s.to.id),
-            ...guestsToBridge(s.guests, s.from, s.to),
-          ]),
+          ...switchedLines(),
         ]),
       );
     const sdn = planSdn(target, plan);
@@ -2043,7 +2019,7 @@ export function buildChangePlan(
           ...(renderSdnCommands(target, plan, locale) ?? '').trimEnd().split('\n'),
           '',
           x.moveGuests,
-          `qm set <VMID> --net0 virtio,bridge=${sdn.vnets[0]?.id ?? '<VNET>'}   ${x.moveGuest}`,
+          ...toVnets(),
         ]),
       );
     } else if (sdn && net.some((c) => c.area === 'vnet')) {
@@ -2129,15 +2105,46 @@ export function buildChangePlan(
             `grep -lE "tag=${oldTag}([,]|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.onTag(oldTag)}`,
             ...inNetwork(mainBridge(before)),
             ...(newTag
-              ? [
-                  `qm set <VMID> --net0 virtio,bridge=${mainBridge(target)},tag=${newTag}   ${x.retag}`,
-                ]
+              ? onMain().length > 0
+                ? [
+                    x.switchedWhere,
+                    ...guestsToBridge(onMain(), { bridge: mainBridge(before), tag: oldTag }, { bridge: mainBridge(target), tag: newTag }), // prettier-ignore
+                    ...(onMain().some((g) => g.address || g.kind === 'container')
+                      ? [x.fixedToo]
+                      : []),
+                  ]
+                : [
+                    `qm set <VMID> --net0 virtio,bridge=${mainBridge(target)},tag=${newTag}   ${x.retag}`,
+                    `pct set <CTID> --net0 name=eth0,bridge=${mainBridge(target)},tag=${newTag},ip=dhcp   ${x.guestCt}`,
+                  ]
               : []),
           ],
         ),
       );
     }
     return out;
+  }
+
+  /** From the bridges to the VNets with the same number: each VM with everything its card has. */
+  function toVnets(): string[] {
+    const x = t.vlans;
+    const { vnets } = target.network.sdn;
+    const known = (change.guests ?? guests).filter((g) => !g.draft);
+    const ready = vnets.flatMap((v) => {
+      const from = nets[0]!.find((n) => n.bridge === mainBridge(before) && n.tag === v.tag);
+      const here = from ? known.filter((g) => guestNetworkIds(g).includes(from.id)) : [];
+      if (!from || here.length === 0) return [];
+      return [
+        x.switchedLine(here.map(named).join(', '), from.id, v.id),
+        ...guestsToBridge(here, from, { bridge: v.id, tag: null }),
+      ];
+    });
+    if (ready.length > 0) return [x.switchedWhere, ...ready];
+    const id = vnets[0]?.id ?? '<VNET>';
+    return [
+      `qm set <VMID> --net0 virtio,bridge=${id}   ${x.moveGuest}`,
+      `pct set <CTID> --net0 name=eth0,bridge=${id},ip=dhcp   ${x.guestCt}`,
+    ];
   }
 
   /** The VMs in this network as the project knows them, for a comment. */
@@ -2150,14 +2157,13 @@ export function buildChangePlan(
   function takenStep(): PlanStep[] {
     if (taken.length === 0) return [];
     const x = t.vlans;
-    const label = MESSAGES[locale].common.labels.trafficRole;
     return [
       step(
         'change.vlans.taken',
         'prep',
         x.takenTitle,
         x.takenDetail,
-        taken.map((m) => x.takenLine(named(m.guest), m.id, m.into === null ? '' : label[m.into])),
+        taken.map((m) => x.takenLine(named(m.guest), m.id, intoText(m.into, locale))),
       ),
     ];
   }
@@ -2264,6 +2270,7 @@ export function buildChangePlan(
           // In a block of its own: copied along with the checks it would stop the way back anyway.
           x.keep,
           `systemctl stop ${NETBACK}.timer`,
+          ...(stage === 'first' && switched.length > 0 ? [x.vmsNow, ...switchedLines()] : []),
           ...(newAddresses
             ? [
                 `systemctl restart pve-cluster && systemctl restart pvedaemon pveproxy   ${t.addresses.restart}`,
@@ -2276,6 +2283,7 @@ export function buildChangePlan(
       if (stage === 'last') s.detail = `${x.lastDetail} ${s.detail}`;
       else if (stages.get(n.index)?.last) s.detail += ` ${x.staysDetail}`;
       if (side.length) s.detail += ` ${t.ports.detail(h)}`;
+      if (stage === 'first' && switched.length > 0) s.detail += ` ${x.vmsDetail(switched.flatMap((w) => w.guests.map(named)).join(', '))}`; // prettier-ignore
       if (newAddresses) s.detail += ` ${t.addresses.detail(h)}`;
       s.files = [
         { name: '/etc/network/interfaces', code: file, download: `interfaces.${h}` },
@@ -3509,6 +3517,7 @@ export function buildChangePlan(
       diff.items.length === 0 &&
       diff.unplanned.length === 0 &&
       !same(designOf(before), designOf(target)),
+    vms: blockers.length ? [] : [...new Set([...taken.map((m) => m.guest), ...switched.flatMap((s) => s.guests), ...(retagged ? onMain() : [])].map((g) => g.name || String(g.id)))], // prettier-ignore
     // No steps that lead nowhere.
     before: blockers.length ? [] : beforeSteps,
     change: blockers.length ? [] : changeSteps,

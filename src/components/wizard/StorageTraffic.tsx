@@ -79,7 +79,11 @@ export function StorageTraffic() {
       />
       {blocked.map(({ link, hosts }) => (
         <Callout key={link}>
-          {t.wizard.serverPorts.jumboNot(link, hosts.length === servers ? '' : hosts.join(', '))}
+          {t.wizard.serverPorts.jumboNot(
+            link,
+            hosts.length === servers ? '' : hosts.join(', '),
+            config.network.addressing.vlans.management.id !== null,
+          )}
         </Callout>
       ))}
 

@@ -332,7 +332,14 @@ export function createProjectSync({
     const k = s.known[theirs.id];
     if (!k || !api.revision) return false;
     const kept = await api.revision(theirs.id, k.revision);
-    const [base, other] = [kept && parseProjectFile(kept.text), parseProjectFile(theirs.text)];
+    // Of reads right after each other the service keeps only the newest; this page had it open.
+    const own = last.get(theirs.id);
+    const base = kept
+      ? parseProjectFile(kept.text)
+      : own && hashOf(own) === k.hash
+        ? { ok: true as const, project: own }
+        : null;
+    const other = parseProjectFile(theirs.text);
     const mine = current(theirs.id)?.data();
     if (!base?.ok || !other.ok || !mine) return false;
     // Another line of versions, after a backup was put back.
@@ -352,7 +359,8 @@ export function createProjectSync({
     for (const x of r.renumbered ?? []) onRenumbered(x);
     const { name } = other.project.config.meta;
     const open = library.getIndex().activeId === theirs.id;
-    const news = open && !onlyPrepared(base.project, other.project);
+    // What StrataProx has read by itself is nobody's change.
+    const news = open && !theirs.byRead && !onlyPrepared(base.project, other.project);
     if (news || r.clashes.length > 0 || r.renumbered || r.lost)
       notice({
         ...{ kind: 'merged', name, variant: '', id: theirs.id, by: theirs.by ?? '' },
@@ -524,9 +532,10 @@ export function createProjectSync({
       refused.delete(id);
       // What was typed meanwhile counts too.
       const latest = () => current(id)?.data() ?? data;
-      if ('revision' in r)
+      if ('revision' in r) {
         s.known[id] = { revision: r.revision, hash, ...(r.tag && { tag: r.tag }) };
-      else if ('conflict' in r) {
+        if (id === library.getIndex().activeId) last.set(id, data);
+      } else if ('conflict' in r) {
         if (!(await merge(s, r.conflict))) {
           keepVariant(s, id, latest(), 'conflict', false, undefined, r.conflict.by);
           take(s, r.conflict);

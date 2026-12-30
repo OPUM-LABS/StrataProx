@@ -1,3 +1,4 @@
+import { routerCablesOf } from './routerCables.ts';
 import { csvFile } from '../lib/csv.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -11,6 +12,7 @@ import { switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
 import { lagOfDevice } from './devicePorts.ts';
 import { switchLags } from './switchLags.ts';
 import type { SwitchPortRow } from './switchPortPlan.ts';
+import { namedNics } from '../model/nicNames.ts';
 
 /**
  * Every cable on every switch as a table: of the servers, the devices beside them, between the
@@ -27,7 +29,7 @@ export interface CableRow extends SwitchPortRow {
   to?: number;
 }
 export interface CableTable {
-  /** The number of the switch. */
+  /** The number of the switch; -1 = the router of the internet line, which is none. */
   index: number;
   title: string;
   /** Its ports are only assumed. */
@@ -55,7 +57,7 @@ export function cableTables(
   const largest = (tagged: readonly number[] = []) =>
     Math.max(1500, ...plan.assignments.flatMap((a) => (a.vlan !== null && tagged.includes(a.vlan) ? [a.mtu] : []))); // prettier-ignore
   const most = (f: SwitchFace) => Math.max(1500, ...f.cables.map((c) => c.row?.mtu ?? 0));
-  return faces.map((f) => {
+  const onSwitches = faces.map((f) => {
     const portOf = (c: Plugged) => f.ports.find((p) => p.cable?.key === c.key);
     const index = switchIndex(f.id);
     const rows = f.cables.map((c): { row: CableRow; rank: number } => {
@@ -89,6 +91,17 @@ export function cableTables(
       rows: rows.toSorted((a, b) => a.rank - b.rank).map((x) => x.row),
     };
   });
+  const direct = routerCablesOf(config, plan).map(({ node, host, link, member }): CableRow => {
+    const port = namedNics(config, node).find((n) => n.slot === member.slot)?.name ?? member.name;
+    return {
+      ...{ key: `server-${node}/${member.ref}`, switch: -1, node, host, port, at: '' },
+      ...{ link: link.bridge ?? '', lag: null, speed: member.speed },
+      ...{ untagged: null, tagged: [], mtu: link.mtu, description: `${host} ${port}` },
+    };
+  });
+  if (direct.length === 0) return onSwitches;
+  const title = MESSAGES[locale].engine.router.box.router;
+  return [...onSwitches, { index: -1, title, assumed: false, proposed: false, rows: direct }];
 }
 
 /** The same with the cables of one server only; empty = it has none. */

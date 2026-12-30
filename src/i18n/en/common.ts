@@ -157,6 +157,18 @@ export const common = {
   viewDeploymentPlan: 'View deployment plan',
   /** Labels for enum values (mirrors src/model/labels.ts, which the exports keep in English). */
   labels: {
+    /** Where VMs come out that nobody moved (guestReach.ts). */
+    place: {
+      role: (network: string) => `in the network ${network}`,
+      vlan: (vlan: number) => `in VLAN ${vlan}`,
+      plain: 'in an untagged network without a number',
+      router: 'straight on the internet line, before any firewall',
+      none: 'without a network',
+      then: (where: string, guests: string) =>
+        `${where.charAt(0).toUpperCase()}${where.slice(1)} then: ${guests}`,
+      notThere: (hosts: string, guests: string) =>
+        `Their network is not on ${hosts} as before, so they cannot be moved there: ${guests}`,
+    },
     trafficRole: {
       management: 'Management',
       corosync0: 'Corosync link0',

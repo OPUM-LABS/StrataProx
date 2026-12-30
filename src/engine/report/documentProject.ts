@@ -1,5 +1,7 @@
 import type { Change, ProjectConfig } from '../../model/schema.ts';
 
+import type { Guest } from '../../model/guests.ts';
+import { guestsBack } from '../changeGuests.ts';
 import { diffProjects } from '../changePlan.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
 import { orderBefore, renumberRecord, renumberServers } from '../../model/serverOrder.ts';
@@ -37,12 +39,14 @@ export const documentProject = <
     servers: Record<string, ServerFacts>;
     change?: Change | undefined;
     asRuns?: ProjectConfig | undefined;
+    guests?: Guest[];
   },
 >(
   project: T,
 ): T => ({
   ...project,
   config: documentConfig(project.config, project.change, project.asRuns),
+  ...(project.guests && project.change && { guests: guestsBack(project.guests, project.change.guests).guests }), // prettier-ignore
   servers: project.change
     ? renumberRecord(project.servers, orderOf(project.change))
     : project.servers,

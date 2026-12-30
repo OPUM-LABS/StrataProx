@@ -33,7 +33,6 @@ import {
   type PortVlan,
   type VlanKey,
 } from '../../engine/serverPorts.ts';
-import { useSafeEdit } from './useSafeEdit.ts';
 import { switchCabling } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -92,7 +91,7 @@ export function ServerPorts({
   const s = T.wizard.serverPorts;
   const o = T.wizard.ownServers;
   const all = useProject((x) => x.config);
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const giveBack = useProject((x) => x.setPortLayout);
   const plan = useNetworkPlan();
   const hosts = useMemo(() => allNodes(all), [all]);
@@ -540,7 +539,7 @@ function Front({
 function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: readonly PlanNic[] }) {
   const T = useT();
   const s = T.wizard.serverPorts;
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const setCables = useProject((x) => x.changeSwitches);
   const refs = ports.map((p) => p.ref);
   const same = ports.every((p) => p.speed === ports[0]!.speed);
@@ -644,7 +643,7 @@ function OneCard({
   const s = T.wizard.serverPorts;
   const { config, plan, node } = view;
   const { link, ports } = card;
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const setCables = useProject((x) => x.changeSwitches);
   const setLayout = (layout: PortLink[] | undefined) =>
     change((c) => withLinks(c, at, () => layout));
@@ -791,7 +790,7 @@ function RemovePorts({
   onClose: () => void;
 }) {
   const s = useT().wizard.serverPorts;
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   if (refs.length >= view.plan.nics.length) return null;
   return (
     <Button
@@ -813,7 +812,7 @@ const NEW = '+';
 /** The bridge on these ports: the one of the VMs, a further one, or none. */
 function BridgePick({ at, view, card }: { at: PortsOf; view: PortView; card: PortCard }) {
   const s = useT().wizard.serverPorts;
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const { config, plan } = view;
   const main = plan.bridges[0]?.name ?? mainBridge(config);
   const now = card.link!.bridge ?? '';
@@ -866,7 +865,7 @@ function SeveralCard({
   onBond: () => void;
 }) {
   const s = useT().wizard.serverPorts;
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const refs = ports.map((p) => p.ref);
   const problem = bondProblem(cards, refs);
   const { because } = bondModeFor(view.config, ports, view.node);
@@ -904,7 +903,7 @@ function SeveralCard({
 /** Which server has other ports than the rest. At least one is left that has the common ones. */
 export function OtherPorts() {
   const config = useProject((s) => s.config);
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const o = useT().wizard.ownServers;
   const hosts = allNodes(config);
   const shared = sharedPortNodes(config);

@@ -2373,6 +2373,12 @@ export function buildTopology(
     // too, and so is the offsite copy the backup server feeds (all backup hosts share one
     // switch): no new copies reach it.
     for (const b of boxes) {
+      // Its cables straight to the servers go on: what is on them keeps the internet.
+      if (b === internet && direct.length > 0) {
+        for (const e of edges) if (e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`)) e.failed = true; // prettier-ignore
+        b.sub = x.onlyStraight;
+        continue;
+      }
       // Out of reach only when every link it has is down (a second NIC keeps it on).
       const own = edges.filter((e) => e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`));
       if (!own.length || !own.every((e) => e.failed)) continue;
@@ -2421,6 +2427,13 @@ export function buildTopology(
     } else {
       Object.assign(routerBox, { failed: true, sub: x.failed });
       if (first) first.failed = true;
+      // The cables that go from it to the servers have nothing at the other end any more.
+      if (isInternet) {
+        const links = new Set(direct.map((l) => l.key));
+        for (const e of edges) if (e.id.startsWith('internet-')) e.failed = true;
+        for (const j of junctions) if (j.edge.startsWith('internet-')) j.failed = true;
+        for (const l of lanes) if (l.link && links.has(l.link)) Object.assign(l, { failed: true, detail: t.failure.laneDown }); // prettier-ignore
+      }
     }
   }
   // Everything else the failure takes down (lostParts): servers, ports, storage, paths.

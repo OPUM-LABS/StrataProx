@@ -1,3 +1,4 @@
+import { guestHomes } from './guestReach.ts';
 import { derive, isHomelab, type Derived } from '../model/derive.ts';
 import {
   configForNode,
@@ -186,6 +187,7 @@ export function evaluate(
   // What was read before a server is installed anew says nothing about how it runs.
   const live = liveCluster(currentReads(servers), d.nodeCount);
   const raid = raidTroubles(config, servers);
+  const homes = guestHomes(servers);
   const kinds = portKinds(config);
   const unread = new Set(unreadRules(config));
   const t = MESSAGES[locale].rules;
@@ -210,7 +212,7 @@ export function evaluate(
   };
 
   for (const rule of rules) {
-    const ctx = { config, before, d, live, raid, guests, moves, t, locale };
+    const ctx = { config, before, d, live, raid, guests, homes, moves, t, locale };
     const answer = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
     const found = answer && rule.ports ? withWhose(config, answer, t.network.portNamesOf) : answer;
     const rated =

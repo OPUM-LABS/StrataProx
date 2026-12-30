@@ -14,6 +14,9 @@ export function portUsage(plan: NetworkPlan, nicName: string, t: Messages): stri
         .map((a) => t.common.labels.trafficRole[a.role]),
     ),
   ];
-  const what = roles.length ? roles.join(', ') : s.unused;
+  // A further bridge has no network of the servers, and is in use all the same.
+  const more = link.purposes.includes('bridge') ? [link.bridge ?? ''] : [];
+  const all = [...roles, ...more, ...(link.to ? [t.engine.router.box.router] : [])];
+  const what = all.length ? all.join(', ') : s.unused;
   return link.kind === 'bond' ? `${link.name} · ${what}` : what;
 }

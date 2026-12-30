@@ -92,6 +92,8 @@ export type PullEffect =
   | 'outOfCluster'
   | 'noStorage'
   | 'vmsOffline'
+  | 'noInternet'
+  | 'bridgeOffline'
   | 'noManagement'
   | 'oneHeartbeat'
   | 'noBackup'
@@ -104,6 +106,7 @@ export function pullEffects({ lanes, cards }: PortLanes, out: ReadonlySet<string
     for (const role of [l.role, ...l.also.map((a) => a.role)])
       if (role) state.set(role, laneState(l, out));
   const down = (role: TrafficRole) => state.get(role) === 'down';
+  const gone = lanes.filter((l) => l.role === null && laneState(l, out) === 'down');
   const rings = (['corosync0', 'corosync1'] as const).filter((r) => state.has(r));
   const lost = rings.filter(down);
   const all = lost.length > 0 && lost.length === rings.length;
@@ -116,6 +119,9 @@ export function pullEffects({ lanes, cards }: PortLanes, out: ReadonlySet<string
       down('cephPublic') ||
       down('cephCluster'),
     vmsOffline: down('vm'),
+    // A further bridge has a port of its own, straight to the router or on a switch.
+    noInternet: gone.some((l) => l.card.link?.to === 'router'),
+    bridgeOffline: gone.some((l) => l.card.link?.to !== 'router'),
     noManagement: down('management'),
     oneHeartbeat: lost.length > 0 && !all,
     noBackup: down('backup') && !down('management'),

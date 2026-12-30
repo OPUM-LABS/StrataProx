@@ -139,6 +139,11 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
           host: f.host.replace(/(.)\/+$/, '$1').slice(0, 255),
           optional: f.optional,
         })),
+        nets: [...lines]
+          .filter(([k]) => /^net\d+$/.test(k))
+          .sort(([a], [b]) => Number(a.slice(3)) - Number(b.slice(3)))
+          .slice(0, 64)
+          .map(([, v]) => ({ bridge: (options(v).bridge ?? '').slice(0, 64), tag: num(options(v).tag) })), // prettier-ignore
         addresses: [...lines]
           .filter(([k]) => /^(net|ipconfig)\d+$/.test(k))
           .map(([, v]) => (options(v).ip ?? '').split('/')[0]!)

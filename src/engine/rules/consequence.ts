@@ -52,7 +52,12 @@ const BY: Record<Consequence, readonly string[]> = {
     ],
     ...['storage.sites-single-array', 'storage.sites-ceph', 'storage.extra-local-ha'],
     ...['storage.shared-single-uplink', 'storage.metro-paths', 'backup.single-uplink'],
-    ...['network.vms-moved', 'network.mtu-differs', 'network.router-port'],
+    ...[
+      'network.vms-moved',
+      'network.mtu-differs',
+      'network.router-port',
+      'network.plain-together',
+    ],
     ...['network.address-conflict', 'operations.no-alerts', 'operations.ceph-alerts'],
     ...['power.short-runtime', 'live.corosync-link', 'live.single-port', 'live.ram'],
     ...['live.killed', 'live.swap', 'live.swap-zfs'],

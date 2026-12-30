@@ -1,19 +1,17 @@
 import { useMemo } from 'react';
 import { bridgePlaces, withBridgeOn } from '../../engine/bridgePorts.ts';
-import { seatName, seatNow, seats, seatsNow, seatUses, withSeat } from '../../engine/serverNets.ts';
+import { seatName, seatNow, seats, seatsNow, seatUses } from '../../engine/serverNets.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import type { TrafficRole } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
-import { useAskForVms, useSafeEdit } from './useSafeEdit.ts';
 
 /** The bridge, bond or port a network of the servers is on, on every server at once. */
 export function SitsOn({ what }: { what: TrafficRole | { net: string } }) {
   const t = useT().wizard;
   const config = useProject((s) => s.config);
   const move = useProject((s) => s.moveServerNetwork);
-  const ask = useAskForVms();
   const locale = useLocale();
   const all = useMemo(() => seats(config), [config]);
   const uses = useMemo(() => seatUses(config, locale), [config, locale]);
@@ -31,7 +29,7 @@ export function SitsOn({ what }: { what: TrafficRole | { net: string } }) {
             value={key}
             onChange={(e) => {
               const to = all.find((s) => seatName(s) === e.target.value);
-              if (to && ask((c) => withSeat(c, what, to))) move(what, to);
+              if (to) move(what, to);
             }}
           >
             {!known && <option value={key}>{key || t.serverNets.differs}</option>}
@@ -64,7 +62,7 @@ const optionText = (name: string, kind: string, uses: readonly string[]) =>
 export function BridgeSitsOn({ name, main = false }: { name: string; main?: boolean }) {
   const t = useT().wizard;
   const config = useProject((s) => s.config);
-  const change = useSafeEdit();
+  const change = useProject((s) => s.changeHardware);
   const locale = useLocale();
   const places = useMemo(() => bridgePlaces(config, name, locale), [config, name, locale]);
   return places.map((p) => (

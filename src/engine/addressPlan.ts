@@ -131,7 +131,8 @@ export function placeOf(config: ProjectConfig, plan: NetworkPlan, d: PlanDevice)
  */
 export function networkOfDevice(plan: NetworkPlan, d: PlanDevice): RoleAssignment | null {
   if (!d.network || !d.address || containsIp(d.network.subnet, d.address)) return d.network;
-  return ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? d.network;
+  // One that stands in a network of its own on purpose is in none of the plan.
+  return ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? null;
 }
 
 /** Where StrataProx itself is reached: in use, though no design says so. */

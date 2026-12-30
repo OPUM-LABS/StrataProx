@@ -52,6 +52,7 @@ export const install: Translation<typeof en> = {
     vlan: 'VLAN',
     vlanText: (id) =>
       `Das Management-Netz ist VLAN ${id}: Setz es hier, oder lass es den Switch-Port vorerst ohne Tag führen.`,
+    vlanEmpty: (id) => `Leer lassen: Der Port am Switch legt das Management-Netz ins VLAN ${id}.`,
     hostname: 'Hostname (FQDN)',
     address: 'IP Address (CIDR)',
     gateway: 'Gateway',

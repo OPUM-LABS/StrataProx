@@ -18,7 +18,8 @@ import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { withFibreForLong, withRackLengths } from './cables.ts';
 import { diffProjects } from './changePlan.ts';
-import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
+import { networkCollisions, sharedWith, withoutNetwork } from './networks.ts';
+import { withOwnVlan } from './plainVlans.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { withSwitchesLinked } from './plugIn.ts';
 import { managementOnBoth, managementOnFast, withAutoPorts, withFastStorage } from './portPlan.ts';
@@ -210,7 +211,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     if (!own) return next;
     return allSwitches(c).reduce((x, i) => withAbility(x, i, { vlan: true }), c);
   },
-  freeVlans: (c) => networkCollisions(c).reduce((next, p) => withFreeVlan(next, p.role), c),
+  freeVlans: (c) => networkCollisions(c).reduce((next, p) => withOwnVlan(next, p.role), c),
   autoPorts: (c) => {
     if (!c.network.portLayout) return null;
     return withAutoPorts(c);

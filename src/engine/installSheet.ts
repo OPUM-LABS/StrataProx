@@ -97,13 +97,15 @@ export function installSheet(
   const mgmt = addressing.vlans.management;
   const cidr = mgmt ? nodeCidr(info, 'management', mgmt.subnet) : null;
   const data = dataDisksInWords(config, node, locale);
+  // The switch port puts it into its VLAN: with a tag of its own the server would not be reached.
+  const bySwitch = planForNode(config, node, plan).assignments.some((a) => a.role === 'management' && a.vlan === null); // prettier-ignore
   return [
     [t.start, t.startText],
     [t.disk, [bootDisksInWords(config, locale), data && t.leave(data)].filter(Boolean).join(' ')],
     [t.country, `${country.toUpperCase()} · ${timezone} · ${keyboard}`],
     [t.password, t.passwordText],
     [t.interface, managementInWords(config, plan, node, locale) ?? t.anyPort],
-    ...(mgmt?.id ? [[t.vlan, t.vlanText(mgmt.id)] as [string, string]] : []),
+    ...(mgmt?.id ? [[t.vlan, bySwitch ? t.vlanEmpty(mgmt.id) : t.vlanText(mgmt.id)] as [string, string]] : []), // prettier-ignore
     [t.hostname, info.fqdn],
     [t.address, cidr ?? '?'],
     [t.gateway, addressing.gateway],

@@ -1,3 +1,4 @@
+import { routerCablesOf } from './routerCables.ts';
 import {
   backupRoom,
   NIC_SPEED_GBPS,
@@ -25,8 +26,7 @@ import {
   THIRD_SWITCH,
 } from '../model/switches.ts';
 import { containsIp } from '../lib/ipv4.ts';
-import { isWithoutCable } from '../model/noCable.ts';
-import { meshEnds, planForNode, type NetworkPlan } from './networkGenerator.ts';
+import { meshEnds, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan, type OobPlan } from './oobPlan.ts';
 import { upsRooms } from '../model/ups.ts';
@@ -37,7 +37,6 @@ import {
   dualHomed,
   qdeviceDualHomed,
   routerCables,
-  routerLinks,
   deviceSwitches,
   storageDualHomed,
   switchCount,
@@ -490,6 +489,10 @@ export function maintenanceApart(config: ProjectConfig, oob: OobPlan): number {
   ).length;
 }
 
+/** From a server straight to the router of the internet line, which may stand in the other room. */
+export const cableToRouter = (config: ProjectConfig, { ref, speed }: { ref: string; speed: NicSpeed }, node: number) => // prettier-ignore
+  portCable(config, ref, speed, node, isBetweenRooms(roomOfServer(config, node), config.rooms.router ?? 'a')); // prettier-ignore
+
 /** Every Ethernet cable of the plan, those of a kind for one purpose together. */
 export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
   const out = new Map<string, CableRun>();
@@ -514,14 +517,8 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
     });
   }
   // Straight to the router of the internet line.
-  for (const { index } of allNodes(config))
-    for (const { members } of routerLinks(planForNode(config, index, plan)))
-      for (const m of members)
-        if (!isWithoutCable(config, index, m.ref))
-          add({
-            ...{ use: 'direct', count: 1, speed: m.speed },
-            cable: portCable(config, m.ref, m.speed, index, isBetweenRooms(roomOfServer(config, index), config.rooms.router ?? 'a')), // prettier-ignore
-          });
+  for (const { node, member } of routerCablesOf(config, plan))
+    add({ use: 'direct', count: 1, speed: member.speed, cable: cableToRouter(config, member, node) }); // prettier-ignore
   // From server to server, as fast as the slower of the two ports.
   meshEnds(config, plan).forEach(({ a, b }, i) => {
     const slow = a && b && b.gbps < a.gbps ? b : a;

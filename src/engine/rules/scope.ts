@@ -84,6 +84,7 @@ const APPLIES: Record<string, Applies> = {
   'network.bridge-port': (c) => (c.network.bridges ?? []).length > 0,
   'corosync.busy-link': cluster,
   'network.router-port': (c) => planNetwork(c).links.some((l) => l.to),
+  'network.plain-together': (c) => c.network.switch.vlan8021q,
   'network.slow-migration': cluster,
   'network.switch-alone': (c) => networkSwitches(c).length > 2,
   'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),

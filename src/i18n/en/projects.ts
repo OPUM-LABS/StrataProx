@@ -1150,6 +1150,7 @@ export const projects = {
     finish: 'Finish the change',
     finishConfirm:
       'Finish the change? The target stays your project; the state before is kept as its own project.',
+    finishDiffers: 'As last read, the servers are not as planned yet:',
     finishOpen: (open: number) =>
       `${open === 1 ? 'One step is' : `${open} steps are`} not ticked yet. Finish the change only if the cluster already runs as the target says: from then on StrataProx takes the target for the running cluster.`,
     cancelStarted: (done: number) =>
@@ -1212,6 +1213,7 @@ export const projects = {
       health: 'Health',
       target: 'Against the target',
       asTarget: 'Everything that was read is as the target says.',
+      earlier: 'Different before this change already',
       ticked: (n: number) => (n === 1 ? 'One step is ticked' : `${n} steps are ticked`),
       tickedNone: 'Read, but no further step is proven done',
     },

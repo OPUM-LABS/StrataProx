@@ -7,7 +7,7 @@ import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { onlyForMaintenance } from '../../model/switches.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
-import { movedGuests } from '../guestReach.ts';
+import { guestReach, intoText } from '../guestReach.ts';
 import { guestVlanId } from '../guestVlans.ts';
 import { mainBridge } from '../mainBridge.ts';
 import { guestNetwork, planNetwork, type NetworkPlan } from '../networkGenerator.ts';
@@ -95,21 +95,25 @@ export const guestRules: Rule[] = [
     step: 'network',
     field: 'network.bridges',
     docs: DOCS.networkConfig,
-    evaluate: ({ config, before, guests, t, locale }) => {
+    evaluate: ({ config, before, guests, homes, t, locale }) => {
       if (!before) return undefined;
-      const all = movedGuests(before, config, guests);
-      if (all.length === 0) return null;
+      const { moved, elsewhere } = guestReach(before, config, guests, { homes });
       const r = t.network['network.vms-moved'];
-      const label = MESSAGES[locale].common.labels.trafficRole;
-      const cut = all.filter((m) => m.into === null);
+      const all = moved.length > 0 ? moved : elsewhere;
+      if (all.length === 0) return null;
+      const cut = moved.filter((m) => m.into === null);
       const count = new Set((cut.length > 0 ? cut : all).map((m) => m.guest)).size;
       return {
         severity: cut.length > 0 ? 'critical' : 'warning',
-        title: cut.length > 0 ? r.cut(count) : r.title(count),
+        title: cut.length > 0 ? r.cut(count) : moved.length > 0 ? r.title(count) : r.away(count),
         detail: r.detail,
-        items: all.map(({ guest, id, into }) => ({
-          ...{ name: nameOf(guest), guest: guest.id },
-          note: into === null ? r.none(id) : r.into(id, label[into]),
+        items: [...moved, ...elsewhere].map((m) => ({
+          ...{ name: nameOf(m.guest), guest: m.guest.id },
+          note: elsewhere.includes(m)
+            ? r.notOn(m.id, m.hosts.join(', '))
+            : m.into === null
+              ? r.none(m.id)
+              : r.into(m.id, intoText(m.into, locale)),
         })),
         inputs: { guests: all.map((m) => `${m.guest.id}:${m.id}:${m.into ?? ''}`).join() },
       };

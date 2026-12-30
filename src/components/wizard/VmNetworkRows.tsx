@@ -1,7 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useContext, useMemo } from 'react';
 import { wasThere } from '../../engine/guestCompare.ts';
-import { guestNetworkIds } from '../../engine/guestList.ts';
 import { guestsIn, guestVlans } from '../../engine/guestVlans.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
 import { usesVni } from '../../engine/networkGenerator.ts';
@@ -31,6 +30,7 @@ import {
   type GuestVlan,
   type Vnet,
 } from '../../model/schema.ts';
+import { wasEdited } from '../../store/askForVms.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { MenuButton } from '../ui/MenuButton.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
@@ -184,15 +184,7 @@ function VlanRow({ row, network: v }: { row: string; network: GuestVlan }) {
         placeholder={t.subnetOpen}
       />
       <RoutedField of={`vlan:${v.vlan}`} name={name} />
-      <RemoveNetwork
-        label={t.remove(name)}
-        onRemove={() => {
-          const names = on.map((g) => g.name || String(g.id)).join(', ');
-          if (on.length > 0 && !window.confirm(t.inUse(name, names))) return false;
-          remove(v.vlan);
-          return true;
-        }}
-      />
+      <RemoveNetwork label={t.remove(name)} onRemove={() => wasEdited(() => remove(v.vlan))} />
     </NetworkLine>
   );
 }
@@ -215,7 +207,6 @@ function VnetRow({
   const zone = useProject((x) => x.config.network.sdn.zoneType);
   const updateVnet = useProject((x) => x.updateVnet);
   const remove = useProject((x) => x.removeVnet);
-  const guests = useProject((x) => x.guests);
   const update = (patch: Partial<Vnet>) => updateVnet(index, patch);
   const vni = usesVni(zone);
   const name = vnet.alias || vnet.id;
@@ -317,16 +308,7 @@ function VnetRow({
       {routesOnNode(zone) && (
         <Toggle label="SNAT" checked={vnet.snat} onChange={(snat) => update({ snat })} />
       )}
-      <RemoveNetwork
-        label={g.remove(name)}
-        onRemove={() => {
-          const on = guests.filter((x) => guestNetworkIds(x).includes(vnet.id));
-          const names = on.map((x) => x.name || String(x.id)).join(', ');
-          if (on.length > 0 && !window.confirm(g.inUse(name, names))) return false;
-          remove(index);
-          return true;
-        }}
-      />
+      <RemoveNetwork label={g.remove(name)} onRemove={() => wasEdited(() => remove(index))} />
     </NetworkLine>
   );
 }

@@ -16,8 +16,8 @@ import { routesOnNode } from './sdnGenerator.ts';
  * which way each network goes. StrataProx plans no rules for it; it shows what depends on it. Pure.
  */
 
-/** `servers`: the SDN zone itself routes on the servers. */
-export type Way = 'router' | 'switch' | 'none' | 'servers';
+/** `servers`: the SDN zone itself routes on the servers; `line`: its cable goes past all of them. */
+export type Way = 'router' | 'switch' | 'none' | 'servers' | 'line';
 
 export interface RoutedNetwork {
   /** `management`, `vm`, `oob`, `vnet:<id>` or `bridge:<name>`, as in `router.routes`. */
@@ -46,6 +46,7 @@ function portOfBridge({ network }: ProjectConfig, name: string): PortLink | null
 export function bridgeWay(config: ProjectConfig, name: string): Way | null {
   const { router } = config.network;
   const said = router?.routes?.[bridgeKey(name)];
+  if (portOfBridge(config, name)?.to === 'router') return 'line';
   if (!router) return null;
   if (!said) return portOfBridge(config, name) ? null : 'none';
   return router.kind === 'switch' && said === 'router' ? 'switch' : said;
@@ -60,8 +61,8 @@ export function wayOf(
   plan: NetworkPlan,
   key: string,
 ): RoutedNetwork['by'] | null | undefined {
-  if (!config.network.router) return null;
   if (key.startsWith('bridge:')) return bridgeWay(config, key.slice('bridge:'.length));
+  if (!config.network.router) return null;
   if (key.startsWith('net:')) return netWay(config, key.slice('net:'.length));
   return routedNetworks(config, plan).find((n) => n.key === key)?.by;
 }
@@ -78,7 +79,10 @@ export function netWay(config: ProjectConfig, id: string): Way | null {
 export function routedByAll(config: ProjectConfig, kind: RouterConfig['kind']): RouterConfig {
   const { router, bridges = [] } = config.network;
   const next: RouterConfig = { place: 'device', pair: false, guests: [], ...router, kind };
-  const more = bridges.filter((b) => portOfBridge(config, b.name));
+  const more = bridges.filter((b) => {
+    const port = portOfBridge(config, b.name);
+    return port !== null && !port.to;
+  });
   delete next.routes;
   if (more.length > 0)
     next.routes = Object.fromEntries(more.map((b) => [bridgeKey(b.name), 'router' as const]));
@@ -119,8 +123,8 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
   /** Those somebody said something about. */
   const ofBridges = (config.network.bridges ?? []).flatMap((b): RoutedNetwork[] => {
     const key = bridgeKey(b.name);
-    if (!router.routes?.[key]) return [];
     const port = portOfBridge(config, b.name);
+    if (!router.routes?.[key] || port?.to) return [];
     const at = { vlan: port?.native ?? null, subnet: b.subnet, onSwitch: port !== null };
     return [{ key, vnet: b.note || b.name, ...at, by: bridgeWay(config, b.name)! }];
   });

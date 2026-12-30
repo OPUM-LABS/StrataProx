@@ -151,8 +151,12 @@ describe('a project from before the plan knew the name', () => {
     const store = createProjectStore();
     store.getState().loadProject(old());
     store.getState().setBridge('vmbr5');
+    // Whether it is called so already, or is to be, only somebody who knows the servers can say.
+    if (store.getState().held) store.getState().answerHeld('runs');
+    else store.getState().acceptEdits();
     expect(mainBridge(store.getState().config)).toBe('vmbr5');
     expect(store.getState().asRuns).toBeUndefined();
+    expect(store.getState().change).toBeUndefined();
   });
 
   it('takes the guests of the plan’s own bridge along', () => {

@@ -1005,6 +1005,7 @@ export const guests: Translation<typeof en> = {
         `Hochverfügbarkeit: ${plan ? 'ein' : 'aus'} im Projekt, ${plan ? 'aus' : 'ein'} auf dem Server.`,
       pool: (plan, real) =>
         `Pool: ${plan || 'keiner'} im Projekt, ${real || 'keiner'} auf dem Server.`,
+      network: (plan, real) => `Netz: ${plan} im Projekt, ${real} auf dem Server.`,
     },
     tag: (command) => `Der Tag fehlt. So setzt du ihn: ${command}`,
   },

@@ -84,7 +84,16 @@ function tickChange(change: Change, at: number, locale: Locale): string[] {
   const { config, servers, checklistState, tickSteps, guests } = projectStore.getState();
   const plan = buildChangePlan(config, change, locale, {}, undefined, guests);
   const done = (key: string) => isDone(checklistState, key);
-  const keys = provenSteps(plan, change, config, servers, (s) => done(s.key), at, locale).filter(
+  const keys = provenSteps(
+    plan,
+    change,
+    config,
+    servers,
+    (s) => done(s.key),
+    at,
+    locale,
+    guests,
+  ).filter(
     // One that was unticked by hand stays so.
     (k) => checklistState[k] === undefined,
   );

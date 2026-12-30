@@ -5,7 +5,6 @@ import {
   networkRows,
   sharedWith,
   sharePartners,
-  withoutNetwork,
   type NetworkRow,
 } from '../../engine/networks.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
@@ -35,7 +34,7 @@ import { SitsOn } from './SitsOn.tsx';
 import { TaggedField } from './TaggedField.tsx';
 import { taggedBy } from '../../engine/plainVlans.ts';
 import { TableGroup } from './TableGroup.tsx';
-import { useAskForVms } from './useSafeEdit.ts';
+import { wasEdited } from '../../store/askForVms.ts';
 import { VmStack } from './VmStack.tsx';
 import { VmNetworkRows } from './VmNetworkRows.tsx';
 
@@ -229,7 +228,6 @@ function OwnRow({
   const update = useProject((s) => s.updateVlan);
   const remove = useProject((s) => s.removeNetwork);
   const separate = useProject((s) => s.separateNetwork);
-  const ask = useAskForVms();
   const vlan = config.network.addressing.vlans[role];
   const management = role === 'management';
   // In the subnet of the servers it goes the way of that one.
@@ -281,11 +279,7 @@ function OwnRow({
                 {x.useVlan(freeVlan(config, role))}
                 <span className="sr-only">: {name}</span>
               </Button>
-              <Button
-                onClick={() =>
-                  ask((c) => withoutNetwork(c, role, instead)) && remove(role, instead)
-                }
-              >
+              <Button onClick={() => remove(role, instead)}>
                 {instead ? x.share(label[instead]) : x.noSecondLink}
                 <span className="sr-only">: {name}</span>
               </Button>
@@ -320,12 +314,7 @@ function OwnRow({
       {(partners.length > 0 || role === 'corosync1') && (
         <RemoveNetwork
           label={x.remove(name)}
-          onRemove={() => {
-            const owner = partners[0] ?? null;
-            if (!ask((c) => withoutNetwork(c, role, owner))) return false;
-            remove(role, owner);
-            return true;
-          }}
+          onRemove={() => wasEdited(() => remove(role, partners[0] ?? null))}
         />
       )}
     </NetworkLine>
