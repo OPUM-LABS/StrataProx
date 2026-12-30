@@ -1,9 +1,10 @@
 import { Link2, Plus, SquareMousePointer, Trash2, Undo2, Unlink2, Unplug, WandSparkles } from 'lucide-react'; // prettier-ignore
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react'; // prettier-ignore
+import { withBridgeOn } from '../../engine/bridgePorts.ts';
 import { cableKinds } from '../../engine/cables.ts';
 import { openQuestions } from '../../engine/confirm.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
-import { addBridge, moreBridges, moveBridge } from '../../engine/moreBridges.ts';
+import { addBridge, moreBridges } from '../../engine/moreBridges.ts';
 import type { PlanNic } from '../../engine/networkGenerator.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { sharedPortNodes, withOwnPorts, withSharedPorts } from '../../engine/ownPorts.ts';
@@ -11,7 +12,7 @@ import { portViews, type PortView } from '../../engine/perServer.ts';
 import { plugName, plugOf } from '../../engine/plugs.ts';
 import { portCable } from '../../engine/cables.ts';
 import { laneState, linkGbps, portLanes, pullEffects, type PortLanes } from '../../engine/portLanes.ts'; // prettier-ignore
-import { moveNetwork, type PortCard } from '../../engine/portPlan.ts';
+import type { PortCard } from '../../engine/portPlan.ts';
 import { portKey, stateOfAll, type PortState } from '../../engine/portStates.ts';
 import { planVlans } from '../../engine/portVlans.ts';
 import {
@@ -803,21 +804,13 @@ function BridgePick({ at, view, card }: { at: PortsOf; view: PortView; card: Por
   const { config, plan } = view;
   const main = plan.bridges[0]?.name ?? mainBridge(config);
   const now = card.link!.bridge ?? '';
-  const onEach = (c: ProjectConfig, edit: (c: ProjectConfig, node?: number) => ProjectConfig) =>
-    at.own ? at.nodes.reduce((x, node) => edit(x, node), c) : edit(c);
-  const off = (l: PortLink): PortLink => {
-    const next = { ...l };
-    if (l.ports.includes(card.ref)) delete next.bridge;
-    return next;
-  };
   const put = (to: string) =>
     change((c) => {
-      if (to === main) return withLinks(c, at, (v) => moveNetwork(v, 'vm', card.ref)?.map(off));
-      if (to === '') return onEach(c, (x, node) => moveBridge(x, now, null, node));
-      if (to !== NEW) return onEach(c, (x, node) => moveBridge(x, to, card.ref, node));
+      if (to === '') return withBridgeOn(c, at, now, null);
+      if (to !== NEW) return withBridgeOn(c, at, to, card.ref);
       const more = addBridge(c);
       const made = moreBridges(more).at(-1);
-      return made && more !== c ? onEach(more, (x, node) => moveBridge(x, made.name, card.ref, node)) : c; // prettier-ignore
+      return made && more !== c ? withBridgeOn(more, at, made.name, card.ref) : c;
     });
   return (
     <Field label={s.bridge} hint={now === main ? s.mainStays(main) : s.bridgeHint}>

@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -7,6 +8,7 @@ import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { OpenRow } from './openRow.ts';
 import { NetworkTable } from './NetworkTable.tsx';
 import { AddVmNetwork } from './VmNetworkRows.tsx';
 import { parseTimeServers, timeServerList } from './parseTimeServers.ts';
@@ -26,77 +28,87 @@ export function NetworksSection() {
   const r = t.wizard.router;
   const kinds = [r.kinds.router, r.kinds.firewall, r.kinds.switch];
   const note = [n.vlanTableNote, r.text, ...kinds.map((k) => `${k.label}: ${k.text}`), r.networksNote].join(' '); // prettier-ignore
+  const [open, show] = useState<string | null>(null);
+  const row = useMemo(() => ({ open, show }), [open]);
   return (
-    <FormSection
-      id="networks"
-      title={g.titles.networks}
-      question={g.questions.networks}
-      terms={plan.derived.isCluster ? ['corosync', 'vlan', 'fullMesh', 'jumbo'] : ['vlan', 'jumbo']}
-    >
-      <SubPanel
-        title={t.wizard.ipPlan.networks}
-        field="network.addressing.networks"
-        meta={<AddVmNetwork />}
+    <OpenRow value={row}>
+      <FormSection
+        id="networks"
+        title={g.titles.networks}
+        question={g.questions.networks}
+        terms={
+          plan.derived.isCluster
+            ? ['corosync', 'vlan', 'sdn', 'vnet', 'fullMesh', 'jumbo']
+            : ['vlan', 'vnet', 'jumbo']
+        }
       >
-        <PanelRow cols={1} note={note}>
-          <KnownRouter />
-          {/* Where the box of the firewall is, a link leads there. */}
-          <div
-            {...(config.network.router?.kind !== 'firewall' && { 'data-field': 'network.router' })}
-          >
-            <NetworkTable />
-          </div>
-        </PanelRow>
-      </SubPanel>
-      <FirewallPanel />
-      <SubPanel title={t.wizard.router.gatewayTitle}>
-        <PanelRow>
-          <Field label={n.gateway} field="network.addressing.gateway">
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={a.gateway}
-                parse={parseIp}
-                onCommit={(gateway) =>
-                  // The DNS server was the same machine: it goes along.
-                  updateAddressing({
-                    gateway,
-                    ...(a.dnsServer === a.gateway ? { dnsServer: gateway } : {}),
-                  })
-                }
-                mono
-              />
-            )}
-          </Field>
-          <Field label={n.dnsServer} field="network.addressing.dnsServer">
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={a.dnsServer}
-                parse={parseIp}
-                onCommit={(dnsServer) => updateAddressing({ dnsServer })}
-                mono
-              />
-            )}
-          </Field>
-          <Field
-            label={n.timeServers}
-            hint={n.timeServersHint}
-            field="network.addressing.timeServers"
-          >
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={(a.timeServers ?? []).join(', ')}
-                parse={parseTimeServers}
-                onCommit={(list) => updateAddressing({ timeServers: timeServerList(list) })}
-                placeholder={n.timeServersEmpty}
-                mono
-              />
-            )}
-          </Field>
-        </PanelRow>
-      </SubPanel>
-    </FormSection>
+        <SubPanel
+          title={t.wizard.ipPlan.networks}
+          field="network.addressing.networks"
+          meta={<AddVmNetwork />}
+        >
+          <PanelRow cols={1} note={note}>
+            <KnownRouter />
+            {/* Where the box of the firewall is, a link leads there. */}
+            <div
+              {...(config.network.router?.kind !== 'firewall' && {
+                'data-field': 'network.router',
+              })}
+            >
+              <NetworkTable />
+            </div>
+          </PanelRow>
+        </SubPanel>
+        <FirewallPanel />
+        <SubPanel title={t.wizard.router.gatewayTitle}>
+          <PanelRow>
+            <Field label={n.gateway} field="network.addressing.gateway">
+              {(id) => (
+                <ValidatedInput
+                  id={id}
+                  value={a.gateway}
+                  parse={parseIp}
+                  onCommit={(gateway) =>
+                    // The DNS server was the same machine: it goes along.
+                    updateAddressing({
+                      gateway,
+                      ...(a.dnsServer === a.gateway ? { dnsServer: gateway } : {}),
+                    })
+                  }
+                  mono
+                />
+              )}
+            </Field>
+            <Field label={n.dnsServer} field="network.addressing.dnsServer">
+              {(id) => (
+                <ValidatedInput
+                  id={id}
+                  value={a.dnsServer}
+                  parse={parseIp}
+                  onCommit={(dnsServer) => updateAddressing({ dnsServer })}
+                  mono
+                />
+              )}
+            </Field>
+            <Field
+              label={n.timeServers}
+              hint={n.timeServersHint}
+              field="network.addressing.timeServers"
+            >
+              {(id) => (
+                <ValidatedInput
+                  id={id}
+                  value={(a.timeServers ?? []).join(', ')}
+                  parse={parseTimeServers}
+                  onCommit={(list) => updateAddressing({ timeServers: timeServerList(list) })}
+                  placeholder={n.timeServersEmpty}
+                  mono
+                />
+              )}
+            </Field>
+          </PanelRow>
+        </SubPanel>
+      </FormSection>
+    </OpenRow>
   );
 }

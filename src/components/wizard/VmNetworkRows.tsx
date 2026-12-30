@@ -1,5 +1,5 @@
-import { ChevronDown, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useContext, useMemo } from 'react';
 import { wasThere } from '../../engine/guestCompare.ts';
 import { guestNetworkIds } from '../../engine/guestList.ts';
 import { guestsIn, guestVlans, takenVlans } from '../../engine/guestVlans.ts';
@@ -8,6 +8,8 @@ import { usesVni } from '../../engine/networkGenerator.ts';
 import { routesOnNode, sdnProblems, type SdnProblem } from '../../engine/sdnGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { hostIp } from '../../lib/ipv4.ts';
 import { intParser, parseVlanId, zodParser, type ParseResult } from '../../lib/parsers.ts';
 import {
@@ -23,13 +25,12 @@ import {
   type Vnet,
 } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { Button } from '../ui/Button.tsx';
-import { Field } from '../ui/Field.tsx';
 import { MenuButton } from '../ui/MenuButton.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
-import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
-import { RoutedBy } from './RoutedBy.tsx';
+import { RemoveNetwork, RoutedField, TextField, VlanField } from './NetworkFields.tsx';
+import { RoutedText } from './RoutedBy.tsx';
+import { OpenRow } from './openRow.ts';
 
 const parseName = zodParser(GuestVlanSchema.shape.name);
 const parseSubnet = zodParser(GuestVlanSchema.shape.subnet);
@@ -52,6 +53,15 @@ export function AddVmNetwork() {
   const addBridge = useProject((s) => s.addBridge);
   const addServerNet = useProject((s) => s.addServerNet);
   const sdn = network.stack === 'sdn';
+  const { show } = useContext(OpenRow);
+  /** The new one is the last of its kind: its settings open, and the first one waits for a name. */
+  const added = (add: () => void, row: string) => () => {
+    add();
+    show(row);
+    goToElement(toHash({ view: 'wizard', step: 'network' }), [
+      `[data-network="${row}"] [data-editor]`,
+    ]);
+  };
   const full = sdn
     ? network.sdn.vnets.length >= MAX_VNETS
     : (network.guestVlans?.length ?? 0) >= MAX_GUEST_VLANS;
@@ -73,15 +83,17 @@ export function AddVmNetwork() {
                   sdn && network.sdn.zoneType !== 'vlan'
                     ? t.forVms
                     : `${t.forVms}, ${t.addHere(mainBridge(config))}`,
-                onSelect: sdn ? addVnet : addVlan,
+                onSelect: sdn
+                  ? added(addVnet, `vnet:${network.sdn.vnets.length}`)
+                  : added(addVlan, `vlan:${guestVlans(config).length}`),
               },
             ]),
         ...((network.bridges?.length ?? 0) >= MAX_MORE_BRIDGES
           ? []
-          : [{ key: 'bridge', label: T.serverPorts.newBridge, sub: t.addBridge, onSelect: addBridge }]), // prettier-ignore
+          : [{ key: 'bridge', label: T.serverPorts.newBridge, sub: t.addBridge, onSelect: added(addBridge, `bridge:${network.bridges?.length ?? 0}`) }]), // prettier-ignore
         ...((network.serverNets?.length ?? 0) >= MAX_SERVER_NETS
           ? []
-          : [{ key: 'servers', label: T.ipPlan.table.kinds.vlan, sub: T.serverNets.addSub, onSelect: addServerNet }]), // prettier-ignore
+          : [{ key: 'servers', label: T.ipPlan.table.kinds.vlan, sub: T.serverNets.addSub, onSelect: added(addServerNet, `net:${network.serverNets?.length ?? 0}`) }]), // prettier-ignore
       ]}
     />
   );
@@ -94,19 +106,21 @@ export function VmNetworkRows() {
   const problems = useMemo(() => sdnProblems(config, plan), [config, plan]);
   if (config.network.stack === 'sdn')
     return config.network.sdn.vnets.map((v, i) => (
-      <li key={i} data-network={`vnet:${i}`} className="py-2">
-        <VnetRow index={i} vnet={v} problems={problems.filter((p) => p.vnet === v.id)} />
-      </li>
+      <VnetRow
+        key={i}
+        row={`vnet:${i}`}
+        index={i}
+        vnet={v}
+        problems={problems.filter((p) => p.vnet === v.id)}
+      />
     ));
   return guestVlans(config).map((v, i) => (
     // By its place: the number is what somebody may be typing.
-    <li key={i} data-network={`vlan:${i}`} className="py-2">
-      <VlanRow network={v} />
-    </li>
+    <VlanRow key={i} row={`vlan:${i}`} network={v} />
   ));
 }
 
-function VlanRow({ network: v }: { network: GuestVlan }) {
+function VlanRow({ row, network: v }: { row: string; network: GuestVlan }) {
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const change = useProject((s) => s.changeGuestVlan);
@@ -130,55 +144,63 @@ function VlanRow({ network: v }: { network: GuestVlan }) {
   const name = v.name || `VLAN ${v.vlan}`;
   return (
     <NetworkLine
-      name={
-        <ValidatedInput
-          value={v.name}
-          parse={parseName}
-          onCommit={(next) => change(v.vlan, { name: next })}
-          placeholder={t.namePlaceholder}
-          ariaLabel={`${t.name}: ${name}`}
-        />
-      }
-      color={{ vlan: v.vlan, name }}
-      vlan={
-        <ValidatedInput
-          value={v.vlan}
-          format={String}
-          parse={parse}
-          onCommit={(vlan) => change(v.vlan, { vlan })}
-          ariaLabel={n.vlanIdAria(name)}
-          mono
-        />
-      }
-      subnet={
-        <ValidatedInput
-          value={v.subnet}
-          parse={parseSubnet}
-          onCommit={(subnet) => change(v.vlan, { subnet })}
-          placeholder={t.subnetOpen}
-          ariaLabel={n.subnetAria(name)}
-          mono
-        />
-      }
-      routed={<RoutedBy of={`vlan:${v.vlan}`} name={name} />}
-      action={
-        <Button
-          variant="ghost"
-          className="px-1.5!"
-          icon={<Trash2 className="h-4 w-4" aria-hidden />}
-          aria-label={t.remove(name)}
-          title={t.remove(name)}
-          onClick={() => {
-            const names = on.map((g) => g.name || String(g.id)).join(', ');
-            if (on.length === 0 || window.confirm(t.inUse(name, names))) remove(v.vlan);
-          }}
-        />
-      }
-    />
+      row={row}
+      name={name}
+      vlan={String(v.vlan)}
+      color={v.vlan}
+      subnet={v.subnet || '–'}
+      routed={<RoutedText of={`vlan:${v.vlan}`} />}
+    >
+      <TextField
+        label={t.name}
+        of={name}
+        value={v.name}
+        parse={parseName}
+        onCommit={(next) => change(v.vlan, { name: next })}
+        placeholder={t.namePlaceholder}
+      />
+      <VlanField
+        of={name}
+        vlan={v.vlan}
+        value={v.vlan}
+        format={String}
+        parse={parse}
+        onCommit={(vlan) => change(v.vlan, { vlan })}
+      />
+      <TextField
+        label={n.colSubnet}
+        of={name}
+        value={v.subnet}
+        parse={parseSubnet}
+        onCommit={(subnet) => change(v.vlan, { subnet })}
+        placeholder={t.subnetOpen}
+        mono
+      />
+      <RoutedField of={`vlan:${v.vlan}`} name={name} />
+      <RemoveNetwork
+        label={t.remove(name)}
+        onRemove={() => {
+          const names = on.map((g) => g.name || String(g.id)).join(', ');
+          if (on.length > 0 && !window.confirm(t.inUse(name, names))) return false;
+          remove(v.vlan);
+          return true;
+        }}
+      />
+    </NetworkLine>
   );
 }
 
-function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problems: SdnProblem[] }) {
+function VnetRow({
+  row,
+  index,
+  vnet,
+  problems,
+}: {
+  row: string;
+  index: number;
+  vnet: Vnet;
+  problems: SdnProblem[];
+}) {
   const t = useT();
   const n = t.wizard.network;
   const s = t.wizard.sdn;
@@ -186,7 +208,6 @@ function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problem
   const updateVnet = useProject((x) => x.updateVnet);
   const remove = useProject((x) => x.removeVnet);
   const guests = useProject((x) => x.guests);
-  const [open, setOpen] = useState(false);
   const update = (patch: Partial<Vnet>) => updateVnet(index, patch);
   const vni = usesVni(zone);
   const parseTag = useMemo(
@@ -194,121 +215,103 @@ function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problem
     [vni],
   );
   const name = vnet.alias || vnet.id;
+  const g = t.wizard.guestVlans;
   return (
     <NetworkLine
-      name={
-        <>
-          <ValidatedInput
-            value={vnet.alias}
-            parse={parseAlias}
-            onCommit={(alias) => update({ alias })}
-            placeholder={t.wizard.guestVlans.namePlaceholder}
-            ariaLabel={`${t.wizard.guestVlans.name}: ${name}`}
-          />
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={s.moreOf(name)}
-            onClick={() => setOpen(!open)}
-            className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:text-white"
-          >
-            <span translate="no" className="font-mono">
-              {vnet.id}
-            </span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
-              aria-hidden
-            />
-          </button>
-        </>
-      }
-      color={zone === 'vlan' ? { vlan: vnet.tag, name } : undefined}
-      vlan={
-        zone === 'simple' ? (
-          <span className="text-xs text-slate-600 dark:text-slate-400">–</span>
-        ) : (
-          <ValidatedInput
-            value={vnet.tag}
-            parse={parseTag}
-            onCommit={(tag) => update({ tag })}
-            ariaLabel={`${vni ? s.vni : s.vlanTag}: ${name}`}
-            mono
-          />
+      row={row}
+      name={name}
+      {...(vnet.alias && { sub: vnet.id })}
+      vlan={zone === 'simple' ? '–' : vni ? `VNI ${vnet.tag}` : String(vnet.tag)}
+      color={zone === 'vlan' ? vnet.tag : undefined}
+      subnet={vnet.subnet || '–'}
+      routed={<RoutedText of={`vnet:${vnet.id}`} />}
+      alert={
+        problems.length > 0 && (
+          <ul className="flex flex-col gap-0.5 text-xs">
+            {problems.map((p) => (
+              <li
+                key={p.message}
+                className={
+                  p.severity === 'critical'
+                    ? 'text-red-700 dark:text-red-400'
+                    : 'text-amber-800 dark:text-amber-400'
+                }
+              >
+                {t.rules.network.sdnProblem(p.text)}
+              </li>
+            ))}
+          </ul>
         )
       }
-      subnet={
-        <ValidatedInput
-          value={vnet.subnet}
-          parse={parseVnetSubnet}
-          onCommit={(subnet) => update({ subnet })}
-          placeholder={t.wizard.guestVlans.subnetOpen}
-          ariaLabel={n.subnetAria(name)}
+    >
+      <TextField
+        label={g.name}
+        of={name}
+        value={vnet.alias}
+        parse={parseAlias}
+        onCommit={(alias) => update({ alias })}
+        placeholder={g.namePlaceholder}
+      />
+      {zone === 'vlan' && (
+        <VlanField
+          of={name}
+          vlan={vnet.tag}
+          value={vnet.tag}
+          format={String}
+          parse={parseTag}
+          onCommit={(tag) => update({ tag })}
+        />
+      )}
+      {vni && (
+        <TextField
+          label={s.vni}
+          of={name}
+          value={vnet.tag}
+          parse={parseTag}
+          onCommit={(tag) => update({ tag })}
           mono
         />
-      }
-      routed={<RoutedBy of={`vnet:${vnet.id}`} name={name} />}
-      action={
-        <Button
-          variant="ghost"
-          className="px-1.5!"
-          aria-label={s.removeVnetAria(index + 1)}
-          title={s.removeVnetAria(index + 1)}
-          icon={<Trash2 className="h-4 w-4" aria-hidden />}
-          onClick={() => {
-            const on = guests.filter((g) => guestNetworkIds(g).includes(vnet.id));
-            const names = on.map((g) => g.name || String(g.id)).join(', ');
-            if (on.length === 0 || window.confirm(t.wizard.guestVlans.inUse(name, names)))
-              remove(index);
-          }}
-        />
-      }
-    >
-      {open && (
-        <div className="grid items-end gap-4 border-l-2 border-slate-300 pl-3 sm:grid-cols-3 dark:border-slate-700">
-          <Field label={s.vnetId}>
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={vnet.id}
-                parse={parseId}
-                onCommit={(next) => update({ id: next })}
-                mono
-              />
-            )}
-          </Field>
-          <Field label={routesOnNode(zone) ? s.gateway : s.gatewayIpamOnly}>
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={vnet.gateway}
-                parse={parseGateway}
-                onCommit={(gateway) => update({ gateway })}
-                placeholder={(vnet.subnet && hostIp(vnet.subnet, 1)) || '10.20.0.1'}
-                mono
-              />
-            )}
-          </Field>
-          {routesOnNode(zone) && (
-            <Toggle label="SNAT" checked={vnet.snat} onChange={(snat) => update({ snat })} />
-          )}
-        </div>
       )}
-      {problems.length > 0 && (
-        <ul className="flex flex-col gap-0.5 text-xs">
-          {problems.map((p) => (
-            <li
-              key={p.message}
-              className={
-                p.severity === 'critical'
-                  ? 'text-red-700 dark:text-red-400'
-                  : 'text-amber-800 dark:text-amber-400'
-              }
-            >
-              {t.rules.network.sdnProblem(p.text)}
-            </li>
-          ))}
-        </ul>
+      <TextField
+        label={n.colSubnet}
+        of={name}
+        value={vnet.subnet}
+        parse={parseVnetSubnet}
+        onCommit={(subnet) => update({ subnet })}
+        placeholder={g.subnetOpen}
+        mono
+      />
+      <TextField
+        label={s.vnetId}
+        of={name}
+        value={vnet.id}
+        parse={parseId}
+        onCommit={(next) => update({ id: next })}
+        mono
+      />
+      <TextField
+        label={routesOnNode(zone) ? s.gateway : s.gatewayIpamOnly}
+        of={name}
+        value={vnet.gateway}
+        parse={parseGateway}
+        onCommit={(gateway) => update({ gateway })}
+        placeholder={(vnet.subnet && hostIp(vnet.subnet, 1)) || '10.20.0.1'}
+        mono
+      />
+      <RoutedField of={`vnet:${vnet.id}`} name={name} />
+      {routesOnNode(zone) && (
+        <Toggle label="SNAT" checked={vnet.snat} onChange={(snat) => update({ snat })} />
       )}
+      <RemoveNetwork
+        label={s.removeVnetAria(index + 1)}
+        onRemove={() => {
+          const on = guests.filter((x) => guestNetworkIds(x).includes(vnet.id));
+          const names = on.map((x) => x.name || String(x.id)).join(', ');
+          if (on.length > 0 && !window.confirm(g.inUse(name, names))) return false;
+          remove(index);
+          return true;
+        }}
+      />
     </NetworkLine>
   );
 }

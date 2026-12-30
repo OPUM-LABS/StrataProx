@@ -452,6 +452,11 @@ export const wizard: Translation<typeof en> = {
         vms: 'Netze für VMs auf der Bridge: Jede VM bekommt das VLAN als Tag an ihrer Netzwerkkarte. Die Server brauchen darin keine Adresse.',
       },
       kinds: { bridge: 'Bridge', vlan: 'Linux VLAN', bond: 'Bond', port: 'Port' },
+      onServers: 'Auf den Servern',
+      stackSdn: (zone) => `SDN, Zone ${zone}`,
+      stackLinux: 'Linux-Bridges',
+      details: (network) => `Einstellungen von ${network}`,
+      usesLabel: 'Nutzt das Netz von',
       vlanOrTag: 'VLAN / Tag',
       remove: (network) => `Das Netz ${network} entfernen`,
       usesOf: 'nutzt das Netz von',
@@ -522,7 +527,7 @@ export const wizard: Translation<typeof en> = {
     blocks: {
       plan: { title: 'Plan', text: 'Netze und Adressen, bevor etwas eingerichtet wird' },
       switches: { title: 'Switches', text: 'Bereit, bevor ein Server eingesteckt wird' },
-      servers: { title: 'Server', text: 'Ihre Ports und die VMs darauf' },
+      servers: { title: 'Server', text: 'Ihre Ports, Bonds und VLANs' },
     },
     linuxLabel: 'Auf jedem Server (Linux-Bridges)',
     linuxDescription: 'Einfach, und genug für einen einzelnen Server.',
@@ -551,8 +556,6 @@ export const wizard: Translation<typeof en> = {
     addCorosync: 'Zweiten Link planen',
     colSubnet: 'Subnetz',
     untagged: 'ungetaggt',
-    vlanIdAria: (role) => `VLAN-ID für ${role}`,
-    subnetAria: (role) => `Subnetz für ${role}`,
     vlanTableNote:
       'Nur die Netze, die diese Planung braucht. Ohne VLAN-ID ist ein Netz ungetaggt. Entfernst du eines, nutzt sein Verkehr ein anderes. Backups nutzen das Management-Netz.',
   },
@@ -747,7 +750,6 @@ export const wizard: Translation<typeof en> = {
       namesAuto: 'nic0, nic1 … vom Skript gesetzt',
       namesGiven: (n) => (n === 1 ? '1 Name eingetragen' : `${n} Namen eingetragen`),
       jumbo: 'grosse Pakete (MTU 9000)',
-      vnets: (zone, n) => `${zone} · ${n === 1 ? '1 Netz' : `${n} Netze`}`,
       addresses: (subnet, gateway) => `${subnet} · Gateway ${gateway}`,
       ownNetwork: 'hat eigene Ports',
       sharedNetwork: 'teilt die Ports der VMs',
@@ -785,7 +787,6 @@ export const wizard: Translation<typeof en> = {
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
-      vmNetworks: 'Netze für VMs',
       networks: 'Netze',
       addresses: 'Adressen',
       purpose: 'Grundlagen',
@@ -808,8 +809,6 @@ export const wizard: Translation<typeof en> = {
       switchPorts: 'Switches & Kabel',
     },
     questions: {
-      vmNetworks:
-        'Einmal für den Cluster entschieden. Die Netze selbst stehen in der Tabelle unter „Plan“.',
       networks:
         'Welche Netze gibt es, mit welchem VLAN und Subnetz, und wer routet zwischen ihnen?',
       addresses: 'Welche Adresse bekommt jeder Server und jedes Gerät?',
@@ -1132,7 +1131,6 @@ export const wizard: Translation<typeof en> = {
     title: 'Weitere Netze der Server',
     addSub: 'für die Server: Jeder bekommt darin eine Adresse',
     namePlaceholder: 'z. B. Replikation',
-    details: (name) => `${name}: worauf es liegt`,
     sitsOn: 'Liegt auf',
     hint: 'Es zieht auf jedem Server um. Eine Bridge ohne Port steht nicht in der Liste: Dort würden sich die Server nicht erreichen.',
     differs: 'nicht auf jedem Server gleich',
@@ -1162,10 +1160,17 @@ export const wizard: Translation<typeof en> = {
     noSubnet: 'Server ohne Adresse',
     remove: (name) => `Bridge ${name} entfernen`,
     inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
-    details: (name) => `Bridge ${name}: mehr`,
-    ports: (ports) => `Ports: ${ports}`,
-    addressOf: (network) => `Adresse von ${network}`,
-    toPorts: 'Ihren Port wählen',
+    addressOf: (network) =>
+      `Im Netz ${network} haben die Server ihre Adresse auf dieser Bridge selbst.`,
+    forVms: 'für VMs',
+    sitsOnAt: (hosts) => `Liegt auf, bei ${hosts}`,
+    noDefault: (guests) =>
+      `${guests} nutzen diese Bridge ohne Tag, aber ihr Port hat kein Standard-VLAN: Was sie senden, endet am Switch.`,
+    toPort: 'Am Port wählen',
+    sitsOnMain: 'Die VLANs der VMs gehen mit. Die Netze der Server bleiben, wo sie sind.',
+    sitsOnHint:
+      'VMs erreichen das Netz über diesen Port. Ohne einen erreichen sie nur einander, auf demselben Server.',
+    internal: 'Kein Port (intern)',
   },
   router: {
     title: 'Wer routet zwischen den Netzen?',
@@ -1219,6 +1224,7 @@ export const wizard: Translation<typeof en> = {
       none: 'Nicht geroutet',
     },
     bySdn: 'Die Server selbst (SDN-Zone)',
+    bySdnShort: 'Die Server (SDN)',
     wayOf: (network) => `Wer routet ${network}`,
   },
   portTable: {
@@ -1411,7 +1417,6 @@ export const wizard: Translation<typeof en> = {
     nameAria: (slot, speed) => `Interface-Name für ${slot} (${speed})`,
   },
   sdn: {
-    zoneTitle: 'Art der SDN-Zone',
     title: 'Netze der VMs (VNets)',
     zoneType: 'Zonentyp',
     zoneDescription: {
@@ -1449,7 +1454,6 @@ export const wizard: Translation<typeof en> = {
     vlanTag: 'VLAN-Tag',
     gateway: 'Gateway',
     gatewayIpamOnly: 'Gateway (nur IPAM)',
-    moreOf: (name) => `ID und Gateway von ${name}`,
     removeVnetAria: (n) => `VNet ${n} entfernen`,
   },
   backup: {

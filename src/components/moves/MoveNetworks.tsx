@@ -72,7 +72,9 @@ export function MoveNetworks() {
       <button
         type="button"
         onClick={() =>
-          goToElement(toHash({ view: 'wizard', step: 'network' }), ['[data-section="vm-networks"]'])
+          goToElement(toHash({ view: 'wizard', step: 'network' }), [
+            '[data-field="network.addressing.networks"]',
+          ])
         }
         className="w-fit cursor-pointer text-left text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
       >

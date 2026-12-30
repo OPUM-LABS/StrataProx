@@ -168,7 +168,7 @@ describe('a section in one line', () => {
       ].sort(),
     );
     expect(infos.rooms!.text).toBe('everything in one room');
-    expect(infos.networks!.text).toBe('5 networks · 10.10.10.0/24 · gateway 10.10.10.1');
+    expect(infos.networks!.text).toBe('5 networks · 10.10.10.0/24 · gateway 10.10.10.1 · SDN VLAN');
   });
 });
 
@@ -224,7 +224,7 @@ describe('the order of the steps', () => {
       'NetworksSection',
       'StorageTraffic',
       'ServerPorts',
-      'VmNetworksSection',
+      'VmStack',
       'SdnZone',
       'NetworkTable',
       'OobNetworkRow',
@@ -267,7 +267,7 @@ describe('the order of the steps', () => {
         .map((m) => m[1] ?? m[2]!),
     );
     const c = createDefaultConfig();
-    const network = ['ports', 'networks', 'vm-networks', 'addresses', 'switch-ports'];
+    const network = ['ports', 'networks', 'addresses', 'switch-ports'];
     for (const id of network) expect(ids, id).toContain(id);
     const infos = Object.keys(sectionInfos(c, planNetwork(c), MESSAGES.en));
     expect(infos).toEqual(expect.arrayContaining(network));
@@ -290,7 +290,7 @@ describe('the order of the steps', () => {
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate'],
       // The plan, the switches, the servers: as somebody stages it.
-      NetworkStep: ['networks', 'addresses', 'switch-ports', 'ports', 'vm-networks'],
+      NetworkStep: ['networks', 'addresses', 'switch-ports', 'ports'],
     };
     const c = createDefaultConfig();
     const infos = sectionInfos(c, planNetwork(c), MESSAGES.en);
@@ -323,7 +323,7 @@ describe('the order of the steps', () => {
       search(list, q)
         .slice(0, 8)
         .map((e) => e.id);
-    expect(found('network stack')).toContain('section-vm-networks');
+    expect(found('network stack')).toContain('section-networks');
     expect(found('ip plan')).toEqual(
       expect.arrayContaining(['section-networks', 'section-addresses']),
     );

@@ -340,7 +340,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.stack',
     step: 'network',
-    label: (t) => t.wizard.guide.titles.vmNetworks,
+    label: (t) => t.wizard.network.stackLabel,
     words: 'sdn linux bridge open vswitch ovs software-defined',
   },
   {

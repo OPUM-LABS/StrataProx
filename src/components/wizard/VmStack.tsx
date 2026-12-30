@@ -1,32 +1,22 @@
 import { useT } from '../../i18n/index.ts';
 import { derive } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { SdnZone } from './SdnZone.tsx';
 
 /** How VMs reach their networks: once for the cluster with SDN, or over bridges on each server. */
-export function VmNetworksSection() {
+export function VmStack() {
   const config = useProject((s) => s.config);
   const setStack = useProject((s) => s.setStack);
-  const t = useT();
-  const n = t.wizard.network;
-  const g = t.wizard.guide;
-  const { network } = config;
+  const n = useT().wizard.network;
   const cluster = derive(config).nodeCount > 1;
-
   return (
-    <FormSection
-      id="vm-networks"
-      title={g.titles.vmNetworks}
-      question={g.questions.vmNetworks}
-      terms={['sdn', 'vnet']}
-    >
+    <>
       <Segmented
         field="network.stack"
         label={n.stackLabel}
         variant="cards"
-        value={network.stack}
+        value={config.network.stack}
         onChange={setStack}
         options={[
           {
@@ -43,7 +33,7 @@ export function VmNetworksSection() {
           },
         ]}
       />
-      {network.stack === 'sdn' && <SdnZone />}
-    </FormSection>
+      {config.network.stack === 'sdn' && <SdnZone />}
+    </>
   );
 }

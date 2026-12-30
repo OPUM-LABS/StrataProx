@@ -53,6 +53,18 @@ export function bridgeWay(config: ProjectConfig, name: string): Way | null {
 /** A network of `network.serverNets` in `router.routes`. */
 export const netKey = (id: string): string => `net:${id}`;
 
+/** Who routes the network with this key; null = nobody has said it yet, undefined = nobody can. */
+export function wayOf(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  key: string,
+): RoutedNetwork['by'] | null | undefined {
+  if (!config.network.router) return null;
+  if (key.startsWith('bridge:')) return bridgeWay(config, key.slice('bridge:'.length));
+  if (key.startsWith('net:')) return netWay(config, key.slice('net:'.length));
+  return routedNetworks(config, plan).find((n) => n.key === key)?.by;
+}
+
 /** Who routes a further network of the servers: nobody, before somebody says so. */
 export function netWay(config: ProjectConfig, id: string): Way | null {
   const { router } = config.network;

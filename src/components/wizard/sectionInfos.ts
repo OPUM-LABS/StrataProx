@@ -84,8 +84,8 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
     [n.addressing.timeServers ?? []],
     [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan, n.vlanColors],
+    [n.stack, n.sdn, n.guestVlans, n.serverNets ?? []],
   ],
-  'vm-networks': ({ network: n }) => [n.stack, n.sdn, n.guestVlans],
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
   addresses: ({ network: n, backup: b, cluster: x, storage: s }) => [
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],
@@ -161,7 +161,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['servers', ['purpose', 'servers', 'names', 'quorum']],
   ['cluster', ['compute', 'load', 'licensing']],
   ['storage', ['storage', 'disks']],
-  ['network', [...['networks', 'addresses', 'switch-ports', 'ports', 'vm-networks']]],
+  ['network', [...['networks', 'addresses', 'switch-ports', 'ports']]],
   ['backup', ['backup', 'retention']],
   ['rooms', ['rooms', 'power']],
   ['operations', ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate']],
@@ -187,7 +187,6 @@ export function summaryOf(
 function sectionTitle(id: string, t: Messages): string {
   const titles: Partial<Record<string, string>> = t.wizard.guide.titles;
   const other: Record<string, string> = {
-    'vm-networks': t.wizard.guide.titles.vmNetworks,
     names: t.wizard.names.title,
     rooms: t.rooms.title,
     power: t.rooms.power.title,
@@ -316,11 +315,8 @@ export function sectionInfos(
     networks: join(
       s.networks(networkRows(config, plan).filter((r) => r.kind === 'own').length),
       s.addresses(network.addressing.vlans.management.subnet, network.addressing.gateway),
+      network.stack === 'sdn' ? `SDN ${network.sdn.zoneType.toUpperCase()}` : 'Linux bridge',
     ),
-    'vm-networks':
-      network.stack === 'sdn'
-        ? s.vnets(`SDN · ${network.sdn.zoneType.toUpperCase()}`, network.sdn.vnets.length)
-        : 'Linux bridge',
     names: join(
       nodes.length > 1 ? `${nodes[0]!.hostname} … ${nodes.at(-1)!.hostname}` : nodes[0]!.hostname,
       network.addressing.domain,

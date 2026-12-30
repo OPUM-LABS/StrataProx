@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { bridgeWay, netWay, routedByAll, routedNetworks } from '../../engine/router.ts';
+import { bridgeWay, netWay, routedByAll, routedNetworks, wayOf } from '../../engine/router.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import type { RouterConfig } from '../../model/schema.ts';
@@ -9,6 +9,16 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const KINDS = ['router', 'firewall', 'switch'] as const;
 /** Before an answer that counts for every network. */
 const ALL = 'all:';
+
+/** Who routes one network, to be read. */
+export function RoutedText({ of: key }: { of: string | null }) {
+  const t = useT().wizard.router;
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
+  if (key === null) return t.by.none;
+  const way = wayOf(config, plan, key);
+  return way === null ? t.open : way === undefined ? '–' : way === 'servers' ? t.bySdnShort : t.by[way]; // prettier-ignore
+}
 
 /**
  * Who routes one network, by its key in `router.routes`, and in the same list who routes all of

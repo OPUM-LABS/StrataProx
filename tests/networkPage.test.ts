@@ -13,14 +13,14 @@ describe('the Networking page', () => {
   it('has the plan first, then the switches, then the servers', () => {
     const step = read('NetworkStep');
     const at = (text: string) => step.indexOf(text);
-    const order = ['b.plan', '<NetworksSection', '<AddressesSection', 'b.switches', '<SwitchPortsSection', 'b.servers', '<PortsSection', '<VmNetworksSection']; // prettier-ignore
+    const order = ['b.plan', '<NetworksSection', '<AddressesSection', 'b.switches', '<SwitchPortsSection', 'b.servers', '<PortsSection']; // prettier-ignore
     expect(order.map(at).every((n) => n > 0)).toBe(true);
     expect(order.map(at)).toEqual(order.map(at).sort((a, b) => a - b));
   });
 
   it('asks for a VLAN and a subnet in one place only', () => {
     // The section about the switches and the one about the VMs have none any more.
-    for (const name of ['RemoteMaintenance', 'VmNetworksSection', 'SdnZone'])
+    for (const name of ['RemoteMaintenance', 'VmStack', 'SdnZone'])
       expect(read(name), name).not.toMatch(/subnet:|parseVlanId|vlanIdAria/);
   });
 
@@ -33,16 +33,36 @@ describe('the Networking page', () => {
     expect(read('RemoteMaintenance').match(/<select/g)).toHaveLength(1);
   });
 
-  it('has every bridge in the table of the networks, and its port at the port', () => {
-    expect(read('VmNetworksSection')).not.toMatch(/setBridge|vlanAware/);
+  it('has every bridge in the table of the networks, with its port', () => {
+    expect(read('VmStack')).not.toMatch(/setBridge|vlanAware/);
     expect(read('PortsSection')).not.toMatch(/Bridges|BridgeRows/);
     expect(read('NetworkTable')).toContain('<BridgeRows />');
     expect(read('NetworkTable')).toContain('field="network.bridges"');
     for (const field of ['network.bridge', 'backup.features.vlanAwareBridges'])
       expect(read('BridgeRows'), field).toContain(`field="${field}"`);
-    // They are folded: a link opens them.
-    expect(read('BridgeRows')).toMatch(/id=\{MAIN\}[\s\S]*data-opened-by=\{MAIN\}/);
+    // The line is closed: a link opens it, as the settings are there all the time.
+    expect(read('BridgeRows')).toMatch(/row="bridge:main"[\s\S]*linked/);
+    expect(read('NetworkLine')).toMatch(/id=\{id\}[\s\S]*data-opened-by=\{id\}/);
+    // The port can be chosen at both ends, by the same rule.
+    expect(read('SitsOn')).toContain('withBridgeOn(');
+    expect(read('ServerPorts')).toContain('withBridgeOn(');
     expect(read('ServerPorts')).toContain('<BridgePick');
+  });
+
+  it('has one line for each network, and everything about VMs in the table', () => {
+    for (const rows of [
+      'NetworkTable',
+      'VmNetworkRows',
+      'BridgeRows',
+      'ServerNetRows',
+      'OobNetworkRow',
+    ]) {
+      expect(read(rows), rows).toContain('<NetworkLine');
+      // A field stands in the settings of a network, never in its line.
+      expect(read(rows), rows).not.toContain('<ValidatedInput');
+    }
+    expect(read('NetworkTable')).toContain('<VmStack />');
+    expect(() => read('VmNetworksSection')).toThrow();
   });
 
   it('draws the servers like the switches, and says at the port what is on it', () => {

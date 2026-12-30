@@ -282,7 +282,7 @@ function wizardSections(config: ProjectConfig): Section[] {
       'network',
       'networks',
       g('networks'),
-      'ip plan ip-plan subnet subnetz layout vlan list vlan plan vlan-liste vlanliste vlan-plan vlanplan',
+      'ip plan ip-plan subnet subnetz layout vlan list vlan plan vlan-liste vlanliste vlan-plan vlanplan network stack netzwerk-stack sdn vnet zone new add vlan port group portgroup neues vlan',
     ],
     ['network', 'addresses', g('addresses'), 'ip plan ip-plan ip address adresse'],
     [
@@ -292,12 +292,6 @@ function wizardSections(config: ProjectConfig): Section[] {
       'switch port patch cable plugged front kabel stecker belegung patchplan',
     ],
     ['network', 'ports', g('ports')],
-    [
-      'network',
-      'vm-networks',
-      g('vmNetworks'),
-      'network stack netzwerk-stack sdn vnet zone new add vlan port group portgroup neues vlan',
-    ],
     [
       'backup',
       'backup',

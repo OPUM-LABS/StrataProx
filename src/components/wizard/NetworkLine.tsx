@@ -1,56 +1,168 @@
-import type { ReactNode } from 'react';
-import { VlanColor } from './VlanColor.tsx';
+import { ChevronDown } from 'lucide-react';
+import { useContext, useId, type ReactNode } from 'react';
+import { useT } from '../../i18n/index.ts';
+import { OpenRow } from './openRow.ts';
+import { useVlanColor } from './useVlanColor.ts';
 
 /**
- * Name, VLAN, subnet, who routes, and a button: one line on a wide panel, two on a narrow one. The
- * subnet always has room for `192.168.100.0/24`.
+ * Name, what it is on the servers, VLAN, subnet, who routes: one line. On a narrow panel the facts
+ * stand below the name; who routes only where there is room.
  */
 export const NETWORK_COLS =
-  '@min-[33rem]:grid-cols-[7.25rem_6.25rem_minmax(9rem,1fr)_minmax(6.25rem,8rem)_1.75rem] @min-[42rem]:grid-cols-[11rem_7rem_minmax(9.5rem,1fr)_9rem_2rem]';
+  '@min-[32rem]:grid-cols-[minmax(6rem,1fr)_6.5rem_5.5rem_8.25rem_1.25rem] @min-[37rem]:grid-cols-[minmax(6rem,1fr)_6.5rem_5.5rem_8.25rem_6.25rem_1.25rem] @min-[45rem]:grid-cols-[minmax(7rem,1fr)_10.5rem_6.5rem_8.25rem_7rem_1.25rem]';
 
-/** Numbers and addresses are seen as a whole. */
-const TIGHT = '[&_input]:px-2 [&_input]:text-[13px]';
+const muted = 'text-slate-600 dark:text-slate-400';
 
-/** One network of the table, whatever kind it is: every one looks the same. */
+function Swatch({ vlan }: { vlan: number | null }) {
+  return (
+    <span
+      aria-hidden
+      className="h-4 w-1.5 shrink-0 rounded-sm"
+      style={{ background: useVlanColor(vlan) }}
+    />
+  );
+}
+
+export interface OnServers {
+  names: string;
+  /** e.g. “Linux VLAN”; only where there is room. */
+  kind?: string | undefined;
+}
+
+/** One network of the table, whatever kind it is: every one looks the same. A click opens it. */
 export function NetworkLine({
+  row,
   name,
+  sub,
+  mono = false,
+  on,
   vlan,
   color,
   subnet,
   routed,
-  action,
+  note,
+  alert,
+  linked = false,
   children,
 }: {
-  name: ReactNode;
-  vlan: ReactNode;
-  /** Its VLAN has a colour, as the ports of the switches show it; left out = it has no VLAN. */
-  color?: { vlan: number | null; name: string } | undefined;
-  subnet: ReactNode;
-  routed: ReactNode;
-  action?: ReactNode;
-  /** Below the line, over its whole width. */
+  /** Which one it is (openRow.ts); also `data-network`. */
+  row: string;
+  name: string;
+  /** What it is for, beside a technical name. */
+  sub?: string;
+  mono?: boolean;
+  on?: OnServers | undefined;
+  vlan?: string;
+  /** Its VLAN has a colour, as the ports of the switches show it; left out = it has none. */
+  color?: number | null | undefined;
+  subnet?: string;
+  routed?: ReactNode;
+  /** In place of all these facts. */
+  note?: ReactNode;
+  /** What is wrong, seen without opening it. */
+  alert?: ReactNode;
+  /** A link can lead to one of its settings: they are there while it is closed. */
+  linked?: boolean;
+  /** The settings; without any there is nothing to open. */
   children?: ReactNode;
 }) {
+  const t = useT().wizard.ipPlan.table;
+  const id = useId();
+  const { open: now, show } = useContext(OpenRow);
+  const open = now === row;
+  const small = 'hidden truncate text-[13px] @min-[32rem]:block';
+  const facts = [on?.names, vlan && /^\d/.test(vlan) ? `VLAN ${vlan}` : vlan, subnet];
   return (
-    <div className="flex flex-col gap-2">
+    <li data-network={row} className="py-1">
       <div
-        className={`grid grid-cols-[7rem_minmax(0,1fr)_2rem] items-start gap-x-2.5 gap-y-1.5 ${NETWORK_COLS}`}
+        className={`relative isolate grid min-h-9 grid-cols-[minmax(0,1fr)_1.25rem] items-center gap-x-2.5 rounded-md px-1 py-1 text-sm ${
+          children ? 'hover:bg-slate-100 dark:hover:bg-slate-800/60' : ''
+        } ${open ? 'bg-slate-100 dark:bg-slate-800/60' : ''} ${NETWORK_COLS}`}
       >
-        <div className="col-span-2 min-w-0 self-center text-sm @min-[33rem]:col-span-1">{name}</div>
-        <div className={`order-3 min-w-0 self-center @min-[33rem]:order-none ${TIGHT}`}>
-          {color ? <VlanColor {...color}>{vlan}</VlanColor> : vlan}
-        </div>
-        <div
-          className={`order-4 col-span-2 min-w-0 self-center @min-[33rem]:order-none @min-[33rem]:col-span-1 ${TIGHT}`}
-        >
-          {subnet}
-        </div>
-        <div className="order-5 col-span-3 min-w-0 self-center text-sm @min-[33rem]:order-none @min-[33rem]:col-span-1">
-          {routed}
-        </div>
-        <div className="order-2 justify-self-end @min-[33rem]:order-none">{action}</div>
+        <span className={`flex min-w-0 items-center gap-2 ${note ? 'flex-wrap' : ''}`}>
+          {color === undefined ? (
+            <span aria-hidden className="w-1.5 shrink-0" />
+          ) : (
+            <Swatch vlan={color} />
+          )}
+          <span title={[name, sub].filter(Boolean).join(' · ')} className="min-w-0 truncate">
+            <span
+              {...(mono && { translate: 'no' as const })}
+              className={mono ? 'font-mono text-[13px]' : ''}
+            >
+              {name}
+            </span>
+            {sub && <span className={`text-[13px] ${muted}`}> · {sub}</span>}
+          </span>
+        </span>
+        {note ? (
+          <span
+            className={`relative z-10 order-last col-span-2 pl-3.5 text-[13px] @min-[32rem]:order-none @min-[32rem]:col-span-3 @min-[32rem]:pl-0 @min-[37rem]:col-span-4 ${muted}`}
+          >
+            {note}
+          </span>
+        ) : (
+          <>
+            <span title={[on?.names, on?.kind].filter(Boolean).join(' · ')} className={small}>
+              <span translate="no" className="font-mono">
+                {on?.names}
+              </span>
+              {on?.kind && (
+                <span className={`hidden @min-[45rem]:inline ${muted}`}> · {on.kind}</span>
+              )}
+            </span>
+            <span title={vlan} className={`font-mono ${small}`}>
+              {vlan}
+            </span>
+            <span title={subnet} translate="no" className={`font-mono ${small}`}>
+              {subnet}
+            </span>
+            <span className={`hidden truncate text-[13px] @min-[37rem]:block ${muted}`}>
+              {routed}
+            </span>
+          </>
+        )}
+        {children ? (
+          <button
+            id={id}
+            type="button"
+            aria-expanded={open}
+            aria-label={t.details([name, sub].filter(Boolean).join(' · '))}
+            onClick={() => show(open ? null : row)}
+            className="cursor-pointer justify-self-end rounded-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent-500"
+          >
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${muted} ${open ? 'rotate-180' : ''}`}
+              aria-hidden
+            />
+          </button>
+        ) : (
+          <span />
+        )}
+        {!note && (
+          <span
+            translate="no"
+            className={`col-span-2 pl-3.5 text-[13px] @min-[32rem]:hidden ${muted}`}
+          >
+            {facts.filter((x) => x && x !== '–').join(' · ')}
+          </span>
+        )}
       </div>
-      {children}
-    </div>
+      {alert && <div className="px-1 pt-1 pb-2">{alert}</div>}
+      {children && (open || linked) && (
+        <div
+          data-opened-by={id}
+          data-editor
+          hidden={!open}
+          className={
+            open
+              ? 'my-2 ml-1 grid items-start gap-x-4 gap-y-3 border-l-2 border-accent-500 pl-3 @min-[26rem]:grid-cols-2 @min-[45rem]:grid-cols-3'
+              : undefined
+          }
+        >
+          {children}
+        </div>
+      )}
+    </li>
   );
 }

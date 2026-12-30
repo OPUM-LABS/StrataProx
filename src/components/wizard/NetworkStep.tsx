@@ -5,11 +5,10 @@ import { NetworksSection } from './NetworksSection.tsx';
 import { PageBlock } from './PageBlock.tsx';
 import { PortsSection } from './PortsSection.tsx';
 import { SwitchPortsSection } from './SwitchPortsSection.tsx';
-import { VmNetworksSection } from './VmNetworksSection.tsx';
 
 /**
  * In the order somebody stages it: first the plan on paper, then the switches, as a server is
- * plugged into networks that are there, then the servers and the VMs on them.
+ * plugged into networks that are there, then the servers.
  */
 export function NetworkStep() {
   const b = useT().wizard.network.blocks;
@@ -24,7 +23,6 @@ export function NetworkStep() {
       </PageBlock>
       <PageBlock n={3} {...b.servers}>
         <PortsSection />
-        <VmNetworksSection />
       </PageBlock>
     </QuietContext>
   );

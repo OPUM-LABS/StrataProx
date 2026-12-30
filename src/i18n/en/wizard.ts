@@ -464,6 +464,11 @@ export const wizard = {
         vms: 'Networks for VMs on the bridge: each VM gets the VLAN as a tag at its network card. The servers need no address in it.',
       },
       kinds: { bridge: 'bridge', vlan: 'Linux VLAN', bond: 'bond', port: 'port' },
+      onServers: 'On the servers',
+      stackSdn: (zone: string) => `SDN, ${zone} zone`,
+      stackLinux: 'Linux bridges',
+      details: (network: string) => `Settings of ${network}`,
+      usesLabel: 'Uses the network of',
       vlanOrTag: 'VLAN / tag',
       remove: (network: string) => `Remove the network ${network}`,
       usesOf: 'uses the network of',
@@ -536,7 +541,7 @@ export const wizard = {
     blocks: {
       plan: { title: 'Plan', text: 'Networks and addresses, before anything is set up' },
       switches: { title: 'Switches', text: 'Ready before a server is plugged in' },
-      servers: { title: 'Servers', text: 'Their ports, and the VMs on them' },
+      servers: { title: 'Servers', text: 'Their ports, bonds and VLANs' },
     },
     linuxLabel: 'On each server (Linux bridges)',
     linuxDescription: 'Simple, and enough for a single server.',
@@ -565,8 +570,6 @@ export const wizard = {
     addCorosync: 'Plan a second link',
     colSubnet: 'Subnet',
     untagged: 'untagged',
-    vlanIdAria: (role: string) => `${role} VLAN ID`,
-    subnetAria: (role: string) => `${role} subnet`,
     vlanTableNote:
       'Only the networks this design needs. Without a VLAN ID a network is untagged. When you remove one, its traffic uses another network. Backups use the management network.',
   },
@@ -770,7 +773,6 @@ export const wizard = {
       namesAuto: 'nic0, nic1 … set by the script',
       namesGiven: (n: number) => (n === 1 ? '1 name entered' : `${n} names entered`),
       jumbo: 'large packets (MTU 9000)',
-      vnets: (zone: string, n: number) => `${zone} · ${n === 1 ? '1 network' : `${n} networks`}`,
       addresses: (subnet: string, gateway: string) => `${subnet} · gateway ${gateway}`,
       ownNetwork: 'has ports of its own',
       sharedNetwork: 'shares the ports of the VMs',
@@ -809,7 +811,6 @@ export const wizard = {
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
-      vmNetworks: 'Networks for VMs',
       networks: 'Networks',
       addresses: 'Addresses',
       purpose: 'Basics',
@@ -832,8 +833,6 @@ export const wizard = {
       switchPorts: 'Switches & cables',
     },
     questions: {
-      vmNetworks:
-        'Decided once for the cluster. The networks themselves are in the table under Plan.',
       networks:
         'Which networks are there, with which VLAN and subnet, and who routes between them?',
       addresses: 'Which address does each server and device get?',
@@ -1154,7 +1153,6 @@ export const wizard = {
     title: 'Further networks of the servers',
     addSub: 'for the servers: each gets an address in it',
     namePlaceholder: 'e.g. Replication',
-    details: (name: string) => `${name}: what it sits on`,
     sitsOn: 'Sits on',
     hint: 'It moves on every server. A bridge without a port is not in the list: the servers would not reach each other there.',
     differs: 'differs from server to server',
@@ -1185,10 +1183,17 @@ export const wizard = {
     remove: (name: string) => `Remove the bridge ${name}`,
     inUse: (name: string, guests: string) =>
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
-    details: (name: string) => `Bridge ${name}: more`,
-    ports: (ports: string) => `Ports: ${ports}`,
-    addressOf: (network: string) => `address of ${network}`,
-    toPorts: 'Choose its port',
+    addressOf: (network: string) =>
+      `The servers have their address in the network ${network} on this bridge itself.`,
+    forVms: 'for VMs',
+    sitsOnAt: (hosts: string) => `Sits on, on ${hosts}`,
+    noDefault: (guests: string) =>
+      `${guests} use this bridge without a tag, but its port has no default VLAN: what they send ends at the switch.`,
+    toPort: 'Choose it at the port',
+    sitsOnMain: 'The VLANs of the VMs go with it. The networks of the servers stay where they are.',
+    sitsOnHint:
+      'VMs reach the network over this port. Without one, they only reach each other on the same server.',
+    internal: 'No port (internal)',
   },
   router: {
     title: 'Who routes between the networks?',
@@ -1243,6 +1248,7 @@ export const wizard = {
       none: 'Not routed',
     },
     bySdn: 'The servers themselves (SDN zone)',
+    bySdnShort: 'The servers (SDN)',
     wayOf: (network: string) => `Who routes ${network}`,
   },
   portTable: {
@@ -1435,7 +1441,6 @@ export const wizard = {
     nameAria: (slot: string, speed: string) => `Interface name for ${slot} (${speed})`,
   },
   sdn: {
-    zoneTitle: 'Kind of SDN zone',
     title: 'Networks of the VMs (VNets)',
     zoneType: 'Zone type',
     zoneDescription: {
@@ -1472,7 +1477,6 @@ export const wizard = {
     vlanTag: 'VLAN tag',
     gateway: 'Gateway',
     gatewayIpamOnly: 'Gateway (IPAM only)',
-    moreOf: (name: string) => `ID and gateway of ${name}`,
     removeVnetAria: (n: number) => `Remove VNet ${n}`,
   },
   backup: {
