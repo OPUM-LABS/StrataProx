@@ -47,6 +47,8 @@ const STAYS = [
   'network.noCable{}[]',
   ...['network.portLayout[].ports[]', 'network.nodePorts{}.nicGroups[].names[]'],
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
+  ...['network.serverNets[].id', 'network.serverNets[].subnet'],
+  ...['network.portLayout[].nets[]', 'network.nodePorts{}.portLayout[].nets[]'],
   ...['network.bridges[].subnet', 'network.switch.letters{}'],
   'backup.veeamAddress',
   'network.guestVlans[].subnet',
@@ -93,6 +95,7 @@ const GOES = [
     'storage.ceph.pool',
   ],
   ...['network.bridge', 'network.bridges[].name', 'network.bridges[].note'],
+  'network.serverNets[].name',
   ...['network.guestVlans[].name', 'network.devices[].name'],
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
@@ -152,6 +155,7 @@ function named(): ProjectConfig {
     { id: 'device.1', name: 'Zebra printer', address: '192.0.2.60' },
     { id: 'device.2', name: 'Zebra FC', device: 'fc-zebra-san-0', address: '192.0.2.61' },
   ];
+  c.network.serverNets = [{ id: 'net1', name: 'Zebra copy', vlan: 60, subnet: '' }];
   c.network.bridges = [{ name: 'zebrawan', note: 'Zebra', vlanAware: false, subnet: '' }];
   c.backup.datastore = 'zebra-backups';
   c.backup.product = 'Zebra Backup';

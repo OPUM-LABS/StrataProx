@@ -435,6 +435,7 @@ export const output = {
       management: 'Management',
       corosync: 'Corosync (dedicated)',
       bridge: 'Further bridge',
+      server: 'Network of the servers',
       unused: 'Unused',
     } satisfies Record<LinkPurpose, string>,
     cablingTitle: (mode: string) => `Mesh cabling — ${mode}`,

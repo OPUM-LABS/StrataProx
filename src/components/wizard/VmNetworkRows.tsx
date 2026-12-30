@@ -14,6 +14,7 @@ import {
   GuestVlanSchema,
   MAX_GUEST_VLANS,
   MAX_MORE_BRIDGES,
+  MAX_SERVER_NETS,
   MAX_VNETS,
   MAX_VNI,
   SdnIdSchema,
@@ -40,7 +41,7 @@ const parseGateway = zodParser(VnetSchema.shape.gateway);
 const BUTTON =
   'inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-600 dark:bg-slate-800';
 
-/** One more network for VMs: on the bridge that is there, or on a bridge of its own. */
+/** One more network: for VMs, on the bridge that is there or on its own, or for the servers. */
 export function AddVmNetwork() {
   const T = useT().wizard;
   const t = T.guestVlans;
@@ -49,6 +50,7 @@ export function AddVmNetwork() {
   const addVlan = useProject((s) => s.addGuestVlan);
   const addVnet = useProject((s) => s.addVnet);
   const addBridge = useProject((s) => s.addBridge);
+  const addServerNet = useProject((s) => s.addServerNet);
   const sdn = network.stack === 'sdn';
   const full = sdn
     ? network.sdn.vnets.length >= MAX_VNETS
@@ -67,15 +69,19 @@ export function AddVmNetwork() {
                 key: 'here',
                 label: sdn ? t.addVnet : t.addVlan,
                 // Tunnels between the servers are on no bridge.
-                ...(sdn && network.sdn.zoneType !== 'vlan'
-                  ? {}
-                  : { sub: t.addHere(mainBridge(config)) }),
+                sub:
+                  sdn && network.sdn.zoneType !== 'vlan'
+                    ? t.forVms
+                    : `${t.forVms}, ${t.addHere(mainBridge(config))}`,
                 onSelect: sdn ? addVnet : addVlan,
               },
             ]),
         ...((network.bridges?.length ?? 0) >= MAX_MORE_BRIDGES
           ? []
           : [{ key: 'bridge', label: T.serverPorts.newBridge, sub: t.addBridge, onSelect: addBridge }]), // prettier-ignore
+        ...((network.serverNets?.length ?? 0) >= MAX_SERVER_NETS
+          ? []
+          : [{ key: 'servers', label: T.ipPlan.table.kinds.vlan, sub: T.serverNets.addSub, onSelect: addServerNet }]), // prettier-ignore
       ]}
     />
   );

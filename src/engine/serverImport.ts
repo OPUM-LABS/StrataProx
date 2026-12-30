@@ -1,3 +1,4 @@
+import { withServerNets } from './serverNets.ts';
 import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -368,6 +369,8 @@ export function takeFromServer(
     return name ? withBridge(next, name) : next;
   } else if (what === 'moreBridges') {
     return withServerBridges(next, node, facts);
+  } else if (what === 'serverNets') {
+    return withServerNets(next, node, facts);
   } else {
     const comp = computeOf(facts, sharing(config, node, known));
     const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;

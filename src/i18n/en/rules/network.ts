@@ -27,6 +27,10 @@ function subnetProblem(p: SubnetProblem, name: (n: TrafficRole | 'oob') => strin
       return `the subnets of ${name(p.a)} and ${name(p.b)} overlap`;
     case 'bridgeOverlap':
       return `${p.bridge} has a subnet that overlaps with ${name(p.b)}, so each server would have two addresses in one network`;
+    case 'netOverlap':
+      return `the subnets of ${p.a} and ${p.b} overlap`;
+    case 'netVlan':
+      return `${p.net} is on no server, because something else uses VLAN ${p.vlan} there already`;
     case 'gatewayOutside':
       return `the gateway ${p.gateway} is not a host address in the management subnet ${p.subnet}`;
     case 'gatewayIsServer':

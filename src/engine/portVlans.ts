@@ -102,6 +102,9 @@ export function planVlans(
     (guestVlans ?? []).forEach((v, i) =>
       add(v.vlan, v.name || `VLAN ${v.vlan}`, MORE[i % MORE.length]!),
     );
+  (config.network.serverNets ?? []).forEach((n, i) =>
+    add(n.vlan, n.name || `VLAN ${n.vlan}`, MORE[(i + 3) % MORE.length]!),
+  );
   if (oob.placement !== 'none')
     add(onlyForMaintenance(config) ? null : oob.vlan, M.wizard.network.oobNetwork, VLAN_COLOR.oob);
   // Those that are only on ports: nothing of the design runs in them.

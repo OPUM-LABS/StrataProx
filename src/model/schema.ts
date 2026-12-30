@@ -580,8 +580,29 @@ export const PortLinkSchema = z.object({
   native: VlanIdSchema.nullable().optional(),
   /** VLANs the switch lets through as well, beside those of the networks on these ports. */
   vlans: z.array(VlanIdSchema).max(MAX_PORT_VLANS).optional(),
+  /** Of `network.serverNets`, by ID, those that are here and not on the main bridge. */
+  nets: z
+    .array(z.string().regex(/^net\d+$/))
+    .max(16)
+    .optional(),
 });
 export type PortLink = z.infer<typeof PortLinkSchema>;
+
+export const MAX_SERVER_NETS = 16;
+/** One more network of the servers: a Linux VLAN with an address on each (engine/serverNets.ts). */
+export const ServerNetSchema = z.object({
+  id: z.string().regex(/^net\d+$/),
+  /** What it is for, e.g. “Replica”. */
+  name: z.string().trim().max(64, { error: 'At most 64 characters' }).default(''),
+  vlan: VlanIdSchema,
+  subnet: z
+    .union([
+      z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.20.0/24' }),
+      z.literal(''),
+    ])
+    .default(''),
+});
+export type ServerNet = z.infer<typeof ServerNetSchema>;
 
 export const MAX_GUEST_VLANS = 64;
 /** A further network for guests: a VLAN on the bridge that is there (engine/guestVlans.ts). */
@@ -807,6 +828,8 @@ export const NetworkSchema = z.object({
   bridge: BridgeNameSchema.optional(),
   /** Bridges for guests beside it; the ports they are on are in the port assignment. */
   bridges: z.array(MoreBridgeSchema).max(MAX_MORE_BRIDGES).optional(),
+  /** Further networks of the servers, beside those with a job StrataProx knows. */
+  serverNets: z.array(ServerNetSchema).max(MAX_SERVER_NETS).optional(),
   /** Further networks for guests on the main bridge, without SDN. */
   guestVlans: z.array(GuestVlanSchema).max(MAX_GUEST_VLANS).optional(),
   /**

@@ -32,6 +32,7 @@ export const verify = {
   ringsTogether: (name: string) =>
     `Both Corosync links go to ${name}. If that switch fails, the server loses the cluster`,
   bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,
+  serverNets: (names: string) => `Not in the design: the Linux VLANs ${names}`,
   moreBridges: (names: string) => `Not in the design: the bridges ${names}`,
   bridgeCalled: (there: string, planned: string) =>
     `The bridge for the guests is called ${there}, not ${planned}`,

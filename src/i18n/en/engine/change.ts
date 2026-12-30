@@ -1121,6 +1121,8 @@ export const change = {
           return `Network of the guests ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'new' : c.op === 'remove' ? 'removed' : 'changed'}`;
         case 'portVlans':
           return 'VLANs of other cables or free switch ports';
+        case 'serverNet':
+          return `Network of the servers ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'new' : c.op === 'remove' ? 'removed' : 'changed'}`;
         case 'moreBridges':
           return 'Further bridges for guests';
         case 'gateway':

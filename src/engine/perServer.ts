@@ -3,9 +3,9 @@ import { describeNics } from '../model/derive.ts';
 import { configForNode, nodesWithOwnNicNames, nodesWithOwnPorts } from '../model/nicNames.ts';
 import type { PlanStorage } from '../model/extraStorage.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
-import { describeLink, planForNode, planNetwork, type Link, type NetworkPlan, type RoleAssignment } from './networkGenerator.ts'; // prettier-ignore
+import { describeLink, netAddress, planForNode, planNetwork, type Link, type NetworkPlan, type PlanNet, type RoleAssignment } from './networkGenerator.ts'; // prettier-ignore
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
-import { allNodes, roleIp } from './networkRenderer.ts';
+import { allNodes, rangeOf, roleIp } from './networkRenderer.ts';
 import { networkRows } from './networks.ts';
 
 /**
@@ -55,6 +55,7 @@ const portsKey = (p: NetworkPlan): string =>
     p.nics.map((n) => [n.name, n.speed]),
     p.links.map((l) => [l.name, l.members.map((m) => m.name), l.bridge, l.purposes, l.mtu, l.native, l.vlans]), // prettier-ignore
     p.mesh?.ports,
+    p.nets.map((n) => n.iface),
   ]);
 
 /** Where the cables of a server go otherwise than those of the others. */
@@ -167,6 +168,30 @@ export function trafficPorts(
         const l = p.links.find((x) => x.name === link);
         return l ? describeLink(l, locale) : link;
       }),
+    };
+  });
+}
+
+/** The same of the networks with a job of their own (engine/serverNets.ts), ready to be shown. */
+export function netPorts(config: ProjectConfig, plan: NetworkPlan, locale: Locale) {
+  const plans = new Map(allNodes(config).map((n) => [n.index, planForNode(config, n.index, plan)]));
+  return plan.nets.map((n) => {
+    const by = (text: (p: NetworkPlan, there: PlanNet) => string) =>
+      byServer(config, (node) => {
+        const p = plans.get(node)!;
+        const there = p.nets.find((x) => x.id === n.id);
+        return there ? text(p, there) : '—';
+      });
+    return {
+      ...{ id: n.id, vlan: n.vlan, subnet: n.subnet || '—', mtu: 1500 },
+      name: n.name || `VLAN ${n.vlan}`,
+      iface: by((_, there) => there.iface),
+      carrier: by((p, { link }) => {
+        const l = p.links.find((x) => x.name === link);
+        return l ? describeLink(l, locale) : link;
+      }),
+      addresses:
+        rangeOf(allNodes(config).map((x) => netAddress(n, x)?.split('/')[0] ?? null)) ?? '—',
     };
   });
 }

@@ -258,6 +258,7 @@ function others(c: ProjectConfig, role: TrafficRole): { id: number | null; subne
       ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet }))
       : (c.network.guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet }))),
     ...(oob.placement === 'none' ? [] : [{ id: oob.vlan, subnet: oob.subnet }]),
+    ...(c.network.serverNets ?? []).map((n) => ({ id: n.vlan, subnet: n.subnet })),
   ];
 }
 

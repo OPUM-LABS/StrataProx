@@ -22,6 +22,7 @@ export const topology = {
     management: 'management',
     corosync: 'Corosync',
     bridge: 'guests',
+    server: 'servers',
     unused: 'unused',
   },
   migration: 'migration',

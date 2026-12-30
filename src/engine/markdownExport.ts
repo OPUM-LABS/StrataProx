@@ -16,7 +16,14 @@ import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './depl
 import { haReadiness } from './haReadiness.ts';
 import { planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange } from './networkRenderer.ts';
-import { groupTitle, interfacesRead, planNotes, portGroups, trafficPorts } from './perServer.ts';
+import {
+  groupTitle,
+  interfacesRead,
+  netPorts,
+  planNotes,
+  portGroups,
+  trafficPorts,
+} from './perServer.ts';
 import { openItemText, openItems } from './openItems.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
@@ -231,17 +238,33 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   p(
     table(
       t.trafficHead,
-      trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
-        roleLabel(a.role, locale),
-        real.has(a.role) ? `\`${real.get(a.role)!}\`` : iface === a.iface ? `\`${iface}\`` : iface,
-        carrier,
-        vlanLabel(a, t.untagged),
-        a.subnet || '—',
-        a.hostAddressed
-          ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
-          : '—',
-        a.mtu,
-      ]),
+      trafficPorts(config, plan, locale, t.meshCarrier)
+        .map(({ a, iface, carrier }) => [
+          roleLabel(a.role, locale),
+          real.has(a.role)
+            ? `\`${real.get(a.role)!}\``
+            : iface === a.iface
+              ? `\`${iface}\``
+              : iface,
+          carrier,
+          vlanLabel(a, t.untagged),
+          a.subnet || '—',
+          a.hostAddressed
+            ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
+            : '—',
+          a.mtu,
+        ])
+        .concat(
+          netPorts(config, plan, locale).map((n) => [
+            n.name,
+            `\`${n.iface}\``,
+            n.carrier,
+            `${n.vlan}`,
+            n.subnet,
+            n.addresses,
+            n.mtu,
+          ]),
+        ),
     ),
   );
   for (const g of portGroups(config, plan, true)) {

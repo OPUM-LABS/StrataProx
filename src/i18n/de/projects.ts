@@ -270,6 +270,7 @@ export const projects: Translation<typeof en> = {
       'network.portVlans': 'Standard-VLAN und getaggte VLANs von Ports',
       'network.vlanNames': 'Wofür VLANs sind',
       'network.devicePorts': 'Ports von Backup-Server und NAS',
+      'network.serverNets': 'Weitere Netze der Server',
       'network.portSwitch': 'Welcher Port an welchen Switch geht',
       'network.nodeSwitches': 'Welcher Port eines einzelnen Servers an welchen Switch geht',
       'network.cables': 'Kabel',

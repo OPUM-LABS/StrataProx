@@ -1110,12 +1110,13 @@ export const wizard: Translation<typeof en> = {
   },
   guestVlans: {
     title: 'Weitere Netze für VMs',
-    add: 'Netz für VMs hinzufügen',
+    add: 'Netz hinzufügen',
+    forVms: 'für VMs',
     full: 'Mehr Netze sind nicht möglich.',
     addVlan: 'VLAN',
     addVnet: 'VNet',
     addHere: (bridge) => `auf ${bridge}`,
-    addBridge: 'ein Netz für sich, mit eigenem Port oder ohne',
+    addBridge: 'für VMs, ein Netz für sich mit eigenem Port oder ohne',
     subnetOpen: 'optional',
     name: 'Name',
     namePlaceholder: 'z. B. Helpdesk',
@@ -1126,6 +1127,26 @@ export const wizard: Translation<typeof en> = {
       `In diesem Netz sind Gäste auf den Servern: ${guests}. Füge ein neues Netz hinzu und zieh sie dann einzeln um.`,
     inUse: (name, guests) =>
       `Das Netz ${name} wird noch benutzt von: ${guests}. Trotzdem entfernen?`,
+  },
+  serverNets: {
+    title: 'Weitere Netze der Server',
+    addSub: 'für die Server: Jeder bekommt darin eine Adresse',
+    namePlaceholder: 'z. B. Replikation',
+    details: (name) => `${name}: worauf es liegt`,
+    sitsOn: 'Liegt auf',
+    hint: 'Es zieht auf jedem Server um. Eine Bridge ohne Port steht nicht in der Liste: Dort würden sich die Server nicht erreichen.',
+    differs: 'nicht auf jedem Server gleich',
+    isVlan: {
+      can: (text, on, vlan) =>
+        `${text} ist keine Bridge, sondern ein Linux VLAN: VLAN ${vlan} auf ${on}, für die Server.`,
+      unknown: (text, on) =>
+        `${text} wäre ein Linux VLAN, aber ${on} gibt es nicht auf jedem Server.`,
+      noPort: (text, on) =>
+        `${text} wäre ein Linux VLAN, aber ${on} hat nicht auf jedem Server einen Port. Wähle zuerst ihren Port.`,
+      taken: (text, _on, vlan) =>
+        `${text} wäre ein Linux VLAN, aber VLAN ${vlan} hat schon etwas anderes.`,
+    },
+    make: (text) => `Linux VLAN ${text} anlegen`,
   },
   bridges: {
     title: 'Bridges',
@@ -1237,6 +1258,8 @@ export const wizard: Translation<typeof en> = {
       vms: (name) => `Die VMs erreichen ${name} über die Bridge an diesem Port.`,
       vmsTagged: (name) =>
         `${name} ist ein Netz der VMs: Sie bekommen ihr VLAN als Tag, darum kann es hier nicht das Standard-VLAN sein.`,
+      netTagged: (name) =>
+        `${name} ist ein Linux VLAN der Server: Seine Nummer ist der Tag, darum kann es hier nicht das Standard-VLAN sein.`,
       noNumber: (name) =>
         `${name} hat keine VLAN-ID und muss darum hier das Standard-VLAN bleiben. Gib ihm eine unter „Netze“, oder mach es zum Standard an einem anderen Port.`,
       switch: () => 'Die Switches können keine VLANs: Schalte das zuerst beim Switch ein.',

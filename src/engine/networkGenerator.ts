@@ -1,4 +1,4 @@
-import { networkCidr } from '../lib/ipv4.ts';
+import { hostIp, networkCidr } from '../lib/ipv4.ts';
 import { DEFAULT_BRIDGE } from '../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -57,7 +57,14 @@ export interface PlanNic {
 }
 
 export type LinkPurpose =
-  'frontend' | 'storage' | 'cephCluster' | 'management' | 'corosync' | 'bridge' | 'unused';
+  | 'frontend'
+  | 'storage'
+  | 'cephCluster'
+  | 'management'
+  | 'corosync'
+  | 'bridge'
+  | 'server'
+  | 'unused';
 
 export interface Link {
   /** Interface carrying traffic: a NIC name (`nic0`) or bond (`bond0`). */
@@ -73,6 +80,8 @@ export interface Link {
   /** As in `PortLink`: the VLAN somebody wants untagged, and those let through as well. */
   native?: number | null;
   vlans?: number[];
+  /** Networks of `network.serverNets` that are here. */
+  nets?: string[];
   mtu: number;
 }
 
@@ -107,6 +116,24 @@ export interface RoleAssignment {
   note?: string;
 }
 
+/** A Linux VLAN of the servers beside those with a role. */
+export interface PlanNet {
+  id: string;
+  name: string;
+  vlan: number;
+  /** '' = the servers have no address there. */
+  subnet: string;
+  /** Physical carrier; '' = its bridge has no port. */
+  link: string;
+  iface: string;
+}
+
+/** The address of a server in one of them, with its length; null = it has none. */
+export function netAddress(net: { subnet: string }, node: { hostId: number }): string | null {
+  const ip = net.subnet ? hostIp(net.subnet, node.hostId) : null;
+  return ip && `${ip}/${net.subnet.split('/')[1]}`;
+}
+
 export interface MeshCable {
   a: { node: number; port: string };
   b: { node: number; port: string };
@@ -131,6 +158,8 @@ export interface NetworkPlan {
   links: Link[];
   bridges: Bridge[];
   assignments: RoleAssignment[];
+  /** Networks of the servers with a job of their own (engine/serverNets.ts). */
+  nets: PlanNet[];
   mesh?: MeshPlan;
   /**
    * Traffic that had to go into the network of another one, though nobody chose that: both are
@@ -483,8 +512,19 @@ export function planNetwork(
     notes.push(t.sdnPhysicalLayer);
   }
 
+  // Networks with a job of their own, on their link or on the bridge of the guests.
+  const nets: PlanNet[] = [];
+  for (const n of vlanCapable ? (network.serverNets ?? []) : []) {
+    const at = links.find((l) => l.nets?.includes(n.id)) ?? fe;
+    if (!at) continue;
+    const iface = `${at.bridge ?? at.name}.${n.vlan}`;
+    // Twice the same interface would break the file: `network.subnets` says it.
+    if (assignments.some((a) => a.iface === iface) || nets.some((x) => x.iface === iface)) continue;
+    nets.push({ id: n.id, name: n.name, vlan: n.vlan, subnet: n.subnet, link: at.name, iface });
+  }
+
   assignments.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
-  return { nics, links, bridges, assignments, mesh, merged, notes, derived: d };
+  return { nics, links, bridges, assignments, nets, mesh, merged, notes, derived: d };
 }
 
 /** Why a manual port layout does not add up (see the `network.port-layout` rule). */
@@ -843,6 +883,11 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
     };
     if (def.native !== undefined) link.native = def.native;
     if (def.vlans?.length) link.vlans = def.vlans;
+    if (def.nets?.length) {
+      link.nets = def.nets;
+      if (config.network.serverNets?.some((n) => def.nets!.includes(n.id)))
+        link.purposes.push('server');
+    }
     // Another bridge than the main one, which has its own place.
     if (def.bridge && !roles.includes('frontend') && onPort.has(def.bridge)) {
       link.bridge = def.bridge;

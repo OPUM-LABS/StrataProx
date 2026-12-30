@@ -1113,6 +1113,8 @@ export const change: Translation<typeof en> = {
           return `Netz der Gäste ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'neu' : c.op === 'remove' ? 'entfernt' : 'geändert'}`;
         case 'portVlans':
           return 'VLANs anderer Kabel oder freier Switch-Ports';
+        case 'serverNet':
+          return `Netz der Server ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'neu' : c.op === 'remove' ? 'entfernt' : 'geändert'}`;
         case 'moreBridges':
           return 'Weitere Bridges für Gäste';
         case 'gateway':

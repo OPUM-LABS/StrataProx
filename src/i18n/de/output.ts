@@ -446,6 +446,7 @@ export const output: Translation<typeof en> = {
       management: 'Management',
       corosync: 'Corosync (dediziert)',
       bridge: 'Weitere Bridge',
+      server: 'Netz der Server',
       unused: 'Nicht verwendet',
     },
     cablingTitle: (mode) => `Mesh-Verkabelung — ${mode}`,

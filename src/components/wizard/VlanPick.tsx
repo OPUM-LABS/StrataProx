@@ -10,7 +10,8 @@ import { Field, inputClass } from '../ui/Field.tsx';
 
 type Vlan = number | 'native';
 type As = 'untagged' | 'tagged' | null;
-export type Refused = 'network' | 'vms' | 'vmsTagged' | 'noNumber' | 'switch' | 'needed';
+export type Refused =
+  'network' | 'vms' | 'vmsTagged' | 'netTagged' | 'noNumber' | 'switch' | 'needed';
 
 export interface PickedVlan {
   vlan: Vlan;

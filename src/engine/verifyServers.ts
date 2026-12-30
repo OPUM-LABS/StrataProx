@@ -1,3 +1,5 @@
+import { netAddress } from './networkGenerator.ts';
+import { unplannedNets } from './serverNets.ts';
 import { timeServers } from './timeServers.ts';
 import { hasBackup, usesPbs } from '../model/backupTargets.ts';
 import type { HelpId } from './lineHelp.ts';
@@ -61,7 +63,8 @@ export interface CheckLine {
   noLink?: string[];
 }
 /** Parts of the design that can be set to what a server reports. */
-export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge' | 'moreBridges';
+export type Taken =
+  'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge' | 'moreBridges' | 'serverNets';
 /** What the design says and no read tells, or StrataProx does not look at. */
 export type NotCompared = 'bondMode' | 'ha' | 'sdn' | 'firewall' | 'backupJob' | 'mesh';
 export interface ServerCheck {
@@ -306,6 +309,30 @@ export function verifyServers(
         add(lines, key('network.mtu'), 'fail', t.mtuWrong(i.name, i.mtu, 9000), net);
     }
 
+    // Networks of the servers with a job of their own.
+    const cardsOf = (link: string) =>
+      (plan.links.find((l) => l.name === link)?.members ?? []).map((m) => m.name).sort();
+    const otherCards = (name: string, link: string) => {
+      const under = cardsUnder(name);
+      return under.length > 0 && under.join() !== cardsOf(link).join();
+    };
+    for (const n of plan.nets) {
+      const cidr = netAddress(n, node);
+      if (!cidr) continue;
+      const label = n.name || `VLAN ${n.vlan}`;
+      const at = { step: 'network', field: 'network.serverNets' } as const;
+      const i = live.ifaces.find((x) => x.addrs.includes(cidr));
+      if (!i) add(lines, key('network.deploy'), 'fail', t.addressMissing(label, cidr), at);
+      else if (!i.up) add(lines, key('network.deploy'), 'fail', t.ifaceDown(i.name));
+      else if (tagOf(i.name) !== `${n.vlan}`)
+        add(lines, key('network.deploy'), 'fail', t.otherVlan(label, i.name, tagOf(i.name) ?? t.none, `${n.vlan}`), at); // prettier-ignore
+      else if (i.name === n.iface)
+        add(lines, key('network.deploy'), 'pass', t.address(label, cidr, i.name));
+      else if (named && otherCards(i.name, n.link))
+        add(lines, key('network.deploy'), 'fail', t.otherPorts(label, i.name, cardsUnder(i.name).join(', '), cardsOf(n.link).join(', ')), at); // prettier-ignore
+      else add(lines, key('network.deploy'), 'pass', t.addressAs(label, cidr, i.name, n.iface));
+    }
+
     // The bridge the guests hang on.
     for (const b of plan.bridges) {
       const there = iface(b.name);
@@ -356,6 +383,17 @@ export function verifyServers(
         t.moreBridges(more.map((i) => i.name).join(', ')),
         { step: 'network', field: 'network.bridges' },
         'moreBridges',
+      );
+
+    const nets = unplannedNets(config, node.index, f);
+    if (nets.length > 0)
+      add(
+        lines,
+        null,
+        'fail',
+        t.serverNets(nets.map((n) => n.iface).join(', ')),
+        { step: 'network', field: 'network.serverNets' },
+        'serverNets',
       );
 
     // Ports and bonds: up, in the right bond, at the planned speed or faster.

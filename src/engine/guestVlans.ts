@@ -42,6 +42,10 @@ export function takenVlans(c: ProjectConfig, except?: number): Set<number> {
     ...own,
     ...(c.network.oob.placement === 'none' || !c.network.oob.vlan ? [] : [c.network.oob.vlan]),
     ...(c.network.guestVlans ?? []).flatMap((v) => (v.vlan === except ? [] : [v.vlan])),
+    ...(c.network.serverNets ?? []).map((n) => n.vlan),
+    ...(c.network.stack === 'sdn' && c.network.sdn.zoneType === 'vlan'
+      ? c.network.sdn.vnets.map((v) => v.tag)
+      : []),
   ]);
 }
 

@@ -23,6 +23,7 @@ export const topology: Translation<typeof en> = {
     management: 'Mgmt',
     corosync: 'Corosync',
     bridge: 'Gäste',
+    server: 'Server',
     unused: 'ungenutzt',
   },
   migration: 'Migration',

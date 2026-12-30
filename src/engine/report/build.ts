@@ -79,6 +79,7 @@ import {
   nicsByServer,
   planNotes,
   portGroups,
+  netPorts,
   trafficPorts,
   interfacesRead,
 } from '../perServer.ts';
@@ -1488,17 +1489,29 @@ function network({ config, plan, locale, project }: Context): Block[] {
     heading(2, t.traffic),
     table(
       t.trafficHead,
-      trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
-        roleLabel(a.role, locale),
-        real.get(a.role) ?? iface,
-        carrier,
-        vlanLabel(a, t.untagged),
-        a.subnet || '—',
-        a.hostAddressed
-          ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
-          : '—',
-        a.mtu,
-      ]),
+      trafficPorts(config, plan, locale, t.meshCarrier)
+        .map(({ a, iface, carrier }) => [
+          roleLabel(a.role, locale),
+          real.get(a.role) ?? iface,
+          carrier,
+          vlanLabel(a, t.untagged),
+          a.subnet || '—',
+          a.hostAddressed
+            ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
+            : '—',
+          a.mtu,
+        ])
+        .concat(
+          netPorts(config, plan, locale).map((n) => [
+            n.name,
+            n.iface,
+            n.carrier,
+            `${n.vlan}`,
+            n.subnet,
+            n.addresses,
+            n.mtu,
+          ]),
+        ),
       true,
     ),
   );

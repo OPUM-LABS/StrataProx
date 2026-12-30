@@ -115,13 +115,19 @@ export function moveBridge(
   /** Where this server has ports of its own, only there. */
   node?: number,
 ): ProjectConfig {
-  const portLayout = explicitLayout(node === undefined ? c : configForNode(c, node)).map((l) =>
-    to !== null && l.ports.includes(to)
-      ? { ...l, bridge: name }
-      : l.bridge === name
-        ? without(l)
-        : l,
-  );
+  const layout = explicitLayout(node === undefined ? c : configForNode(c, node));
+  const from = layout.find((l) => l.bridge === name);
+  const target = to === null ? undefined : layout.find((l) => l.ports.includes(to));
+  /** The Linux VLANs on it go along. */
+  const nets = target && from !== target ? (from?.nets ?? []) : [];
+  const portLayout = layout.map((l): PortLink => {
+    if (l === target)
+      return { ...l, bridge: name, ...(nets.length > 0 && { nets: [...(l.nets ?? []), ...nets] }) };
+    if (l !== from) return l;
+    const next = without(l);
+    if (nets.length > 0) delete next.nets;
+    return next;
+  });
   return withPortSettings(c, { portLayout }, node);
 }
 

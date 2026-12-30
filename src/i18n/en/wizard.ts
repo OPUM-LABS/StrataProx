@@ -1131,12 +1131,13 @@ export const wizard = {
   },
   guestVlans: {
     title: 'Further networks for VMs',
-    add: 'Add a network for VMs',
+    add: 'Add a network',
+    forVms: 'for VMs',
     full: 'No more networks are possible.',
     addVlan: 'VLAN',
     addVnet: 'VNet',
     addHere: (bridge: string) => `on ${bridge}`,
-    addBridge: 'a network apart, with a port of its own or none',
+    addBridge: 'for VMs, a network apart with a port of its own or none',
     subnetOpen: 'optional',
     name: 'Name',
     namePlaceholder: 'e.g. Helpdesk',
@@ -1147,6 +1148,27 @@ export const wizard = {
       `Guests on the servers are in this network: ${guests}. Add a new network, then move them one by one.`,
     inUse: (name: string, guests: string) =>
       `The network ${name} is still used by: ${guests}. Remove it anyway?`,
+  },
+  /** Linux VLANs: networks of the servers, and what each sits on. */
+  serverNets: {
+    title: 'Further networks of the servers',
+    addSub: 'for the servers: each gets an address in it',
+    namePlaceholder: 'e.g. Replication',
+    details: (name: string) => `${name}: what it sits on`,
+    sitsOn: 'Sits on',
+    hint: 'It moves on every server. A bridge without a port is not in the list: the servers would not reach each other there.',
+    differs: 'differs from server to server',
+    isVlan: {
+      can: (text: string, on: string, vlan: number) =>
+        `${text} is not a bridge but a Linux VLAN: VLAN ${vlan} on ${on}, for the servers.`,
+      unknown: (text: string, on: string) =>
+        `${text} would be a Linux VLAN, but there is no ${on} on every server.`,
+      noPort: (text: string, on: string) =>
+        `${text} would be a Linux VLAN, but ${on} has no port on every server. Choose its port first.`,
+      taken: (text: string, _on: string, vlan: number) =>
+        `${text} would be a Linux VLAN, but something else has VLAN ${vlan} already.`,
+    },
+    make: (text: string) => `Create the Linux VLAN ${text}`,
   },
   bridges: {
     title: 'Bridges',
@@ -1260,6 +1282,8 @@ export const wizard = {
       vms: (name: string) => `The VMs reach ${name} over the bridge on this port.`,
       vmsTagged: (name: string) =>
         `${name} is a network of the VMs: they get their VLAN as a tag, so it cannot be the default here.`,
+      netTagged: (name: string) =>
+        `${name} is a Linux VLAN of the servers: its number is the tag, so it cannot be the default here.`,
       noNumber: (name: string) =>
         `${name} has no VLAN ID, so it has to stay the default here. Give it one under Networks, or make it the default of another port.`,
       switch: () => 'The switches know no VLANs: switch that on at the switch first.',

@@ -230,6 +230,8 @@ describe('the order of the steps', () => {
       'OobNetworkRow',
       'RouterQuestion',
       'BridgeRows',
+      'ServerNetRows',
+      'SitsOn',
       'SwitchPortsSection',
       'AddressesSection',
       'DeviceAddresses',

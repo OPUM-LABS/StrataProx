@@ -34,7 +34,7 @@ const base = () => {
     .filter((l) => !l.members.some((m) => m.ref === ref))
     .map((l) => ({
       ports: l.members.map((m) => m.ref),
-      roles: l.purposes.filter((p) => p !== 'unused' && p !== 'bridge'),
+      roles: l.purposes.filter((p) => p !== 'unused' && p !== 'bridge' && p !== 'server'),
     }));
   c.network.portLayout = layout;
   return { c, ref };

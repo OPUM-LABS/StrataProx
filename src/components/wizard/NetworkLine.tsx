@@ -6,7 +6,7 @@ import { VlanColor } from './VlanColor.tsx';
  * subnet always has room for `192.168.100.0/24`.
  */
 export const NETWORK_COLS =
-  '@min-[33rem]:grid-cols-[7.25rem_6.25rem_minmax(9rem,1fr)_minmax(6.25rem,8rem)_1.75rem] @min-[42rem]:grid-cols-[9rem_7rem_minmax(10rem,1fr)_9rem_2rem]';
+  '@min-[33rem]:grid-cols-[7.25rem_6.25rem_minmax(9rem,1fr)_minmax(6.25rem,8rem)_1.75rem] @min-[42rem]:grid-cols-[11rem_7rem_minmax(9.5rem,1fr)_9rem_2rem]';
 
 /** Numbers and addresses are seen as a whole. */
 const TIGHT = '[&_input]:px-2 [&_input]:text-[13px]';

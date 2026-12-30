@@ -32,6 +32,7 @@ export const verify: Translation<typeof en> = {
   ringsTogether: (name) =>
     `Beide Corosync-Links gehen zu ${name}. Fällt dieser Switch aus, verliert der Server den Cluster`,
   bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,
+  serverNets: (names) => `Nicht im Entwurf: die Linux VLANs ${names}`,
   moreBridges: (names) => `Nicht im Entwurf: die Bridges ${names}`,
   bridgeCalled: (there, planned) => `Die Bridge für die Gäste heisst ${there}, nicht ${planned}`,
   faster: (speed, planned) => `${speed}, schneller als die geplanten ${planned}`,

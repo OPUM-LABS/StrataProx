@@ -19,6 +19,10 @@ const subnetProblem: typeof en.subnetProblem = (p, name) => {
       return `die Subnetze von ${name(p.a)} und ${name(p.b)} überschneiden sich`;
     case 'bridgeOverlap':
       return `${p.bridge} hat ein Subnetz, das sich mit ${name(p.b)} überschneidet, so hätte jeder Server zwei Adressen in einem Netz`;
+    case 'netOverlap':
+      return `die Subnetze von ${p.a} und ${p.b} überschneiden sich`;
+    case 'netVlan':
+      return `${p.net} ist auf keinem Server, weil etwas anderes dort VLAN ${p.vlan} schon nutzt`;
     case 'gatewayOutside':
       return `das Gateway ${p.gateway} ist keine Host-Adresse im Management-Subnetz ${p.subnet}`;
     case 'gatewayIsServer':

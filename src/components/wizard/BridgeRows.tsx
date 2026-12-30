@@ -5,6 +5,7 @@ import { bridgeNameTaken, moreBridges } from '../../engine/moreBridges.ts';
 import { portViews } from '../../engine/perServer.ts';
 import { bridgeKey } from '../../engine/router.ts';
 import { serverInterfaces } from '../../engine/serverInterfaces.ts';
+import { asVlan } from '../../engine/serverNets.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -74,6 +75,25 @@ function Opener({
   );
 }
 
+/** `vmbr1.99` is no bridge: what it is, and a button that makes it. */
+function useNotAVlan() {
+  const t = useT().wizard.serverNets;
+  const config = useProject((s) => s.config);
+  const add = useProject((s) => s.addVlanInstead);
+  return {
+    parse: (parse: (text: string) => ParseResult<string>) => (text: string) => {
+      const v = asVlan(config, text);
+      return v ? { ok: false as const, error: t.isVlan[v.no ?? 'can'](text.trim(), v.on, v.vlan) } : parse(text); // prettier-ignore
+    },
+    offer: (text: string) => {
+      const v = asVlan(config, text);
+      const seat = v?.seat;
+      if (!seat || v.no) return null;
+      return { label: t.make(text.trim()), run: (was: string) => add(was, v.vlan, seat) };
+    },
+  };
+}
+
 /** Which port it is on is chosen at the port itself. */
 function PortLink() {
   const t = useT().wizard.bridges;
@@ -117,6 +137,7 @@ export function MainBridge() {
   const updateFeatures = useProject((s) => s.updateFeatures);
   const plan = useNetworkPlan();
   const portsOf = useBridgePorts();
+  const vlan = useNotAVlan();
   const [open, setOpen] = useState(false);
   const name = mainBridge(config);
   /** The networks of the servers that are on it, itself or as a VLAN. */
@@ -167,7 +188,8 @@ export function MainBridge() {
                 id={id}
                 describedBy={hint}
                 value={name}
-                parse={parseMain}
+                parse={vlan.parse(parseMain)}
+                offer={vlan.offer}
                 onCommit={setBridge}
                 mono
               />
@@ -207,6 +229,7 @@ function Row({ bridge: b, ports }: { bridge: MoreBridge; ports: string }) {
   const change = useProject((s) => s.changeBridge);
   const remove = useProject((s) => s.removeBridge);
   const plan = useNetworkPlan();
+  const notVlan = useNotAVlan();
   const [open, setOpen] = useState(false);
   const parse = (text: string): ParseResult<string> => {
     const r = parseName(text);
@@ -275,7 +298,8 @@ function Row({ bridge: b, ports }: { bridge: MoreBridge; ports: string }) {
               <ValidatedInput
                 id={id}
                 value={b.name}
-                parse={parse}
+                parse={notVlan.parse(parse)}
+                offer={notVlan.offer}
                 onCommit={(next) => change(b.name, { name: next })}
                 mono
               />

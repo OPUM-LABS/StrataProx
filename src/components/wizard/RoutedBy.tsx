@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { bridgeWay, routedByAll, routedNetworks } from '../../engine/router.ts';
+import { bridgeWay, netWay, routedByAll, routedNetworks } from '../../engine/router.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import type { RouterConfig } from '../../model/schema.ts';
@@ -27,24 +27,27 @@ export function RoutedBy({ of: key, name }: { of: string | null; name: string })
   );
   if (key === null) return <span className={muted}>{t.by.none}</span>;
   const bridge = key.startsWith('bridge:') ? key.slice('bridge:'.length) : null;
-  if (router && !network && bridge === null) return <span className={muted}>–</span>;
+  const net = key.startsWith('net:') ? key.slice('net:'.length) : null;
+  /** Nobody has to route it, so each has an answer of its own. */
+  const apart = bridge !== null || net !== null;
+  if (router && !network && !apart) return <span className={muted}>–</span>;
   if (network?.by === 'servers') return <span className={muted}>{t.bySdn}</span>;
-  const now = bridge === null ? network?.by : bridgeWay(config, bridge);
+  const now = bridge !== null ? bridgeWay(config, bridge) : net !== null ? netWay(config, net) : network?.by; // prettier-ignore
   const set = (way: string) => {
     if (way === ALL) return setRouter(undefined);
     if (way.startsWith(ALL)) return setRouter(routedByAll(config, way.slice(ALL.length) as RouterConfig['kind'])); // prettier-ignore
     if (!router) return;
     const routes = { ...router.routes };
-    if (way === 'switch' || way === 'none' || bridge !== null) routes[key] = way as 'router';
+    if (way === 'switch' || way === 'none' || apart) routes[key] = way as 'router';
     else delete routes[key];
     setRouter({ ...router, routes });
   };
-  /** A layer 3 switch routes every network it has; only a bridge may be apart from it. */
+  /** A layer 3 switch routes every network it has; only these may be apart from it. */
   const ways = !router
     ? []
     : router.kind !== 'switch'
       ? (['router', 'switch', 'none'] as const)
-      : bridge !== null
+      : apart
         ? (['switch', 'none'] as const)
         : (['switch'] as const);
   return (

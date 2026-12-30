@@ -1,6 +1,6 @@
 import { Term } from '../ui/Term.tsx';
 import { Trash2, TriangleAlert } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   freeVlan,
   networkRows,
@@ -10,7 +10,9 @@ import {
 } from '../../engine/networks.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
+import { ROLE_OF } from '../../engine/portPlan.ts';
 import { serverInterfaces } from '../../engine/serverInterfaces.ts';
+import { onCables } from '../../engine/serverNets.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { networkCidr } from '../../lib/ipv4.ts';
@@ -24,6 +26,8 @@ import { BridgeRows, MainBridge } from './BridgeRows.tsx';
 import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
 import { OobNetworkRow } from './OobNetworkRow.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
+import { ServerNetRows } from './ServerNetRows.tsx';
+import { InterfaceLine, SitsOn } from './SitsOn.tsx';
 import { TableGroup } from './TableGroup.tsx';
 import { VmNetworkRows } from './VmNetworkRows.tsx';
 
@@ -72,12 +76,13 @@ export function NetworkTable() {
         <span>{n.colSubnet}</span>
         <span>{t.wizard.router.column}</span>
       </div>
-      <TableGroup title={x.groups.servers} info={x.about.servers}>
+      <TableGroup title={x.groups.servers} info={x.about.servers} field="network.serverNets">
         {servers.map((r) => (
           <li key={r.role} data-network={r.role} className="py-2">
             <Row row={r} plan={plan} />
           </li>
         ))}
+        <ServerNetRows />
       </TableGroup>
       {stack === 'sdn' ? (
         <TableGroup
@@ -121,7 +126,7 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
   const { role } = row;
   /** A line without a network of its own. */
   const line = (children: ReactNode) => (
-    <div className="grid items-center gap-x-2.5 gap-y-1 @min-[33rem]:grid-cols-[7.25rem_minmax(0,1fr)] @min-[42rem]:grid-cols-[9rem_minmax(0,1fr)]">
+    <div className="grid items-center gap-x-2.5 gap-y-1 @min-[33rem]:grid-cols-[7.25rem_minmax(0,1fr)] @min-[42rem]:grid-cols-[11rem_minmax(0,1fr)]">
       <span className="text-sm">{label[role]}</span>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">{children}</div>
     </div>
@@ -225,6 +230,9 @@ function OwnRow({
   const wayKey = role === 'management' || inManagement ? 'management' : role === 'vm' ? 'vm' : null;
   const reads = useProject((s) => s.servers);
   const iface = useMemo(() => serverInterfaces(config, plan, reads).get(role), [config, plan, reads, role]); // prettier-ignore
+  const [open, setOpen] = useState(false);
+  /** Cables between the servers are no bridge, bond or port one could choose here. */
+  const movable = iface?.kind != null && ROLE_OF[role] !== undefined && !onCables(config, role);
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
   return (
@@ -237,12 +245,12 @@ function OwnRow({
             label[role]
           )}
           {iface && iface.names.length > 0 && (
-            <span title={iface.names.join(', ')} className={`mt-0.5 block truncate ${muted}`}>
-              <span translate="no" className="font-mono">
-                {iface.names.join(', ')}
-              </span>
-              {iface.kind && ` · ${x.kinds[iface.kind]}`}
-            </span>
+            <InterfaceLine
+              {...iface}
+              label={label[role]}
+              open={open}
+              onOpen={movable ? () => setOpen(!open) : undefined}
+            />
           )}
           {role === 'management' && (
             <span className="mt-1 block empty:hidden">
@@ -286,6 +294,7 @@ function OwnRow({
         )
       }
     >
+      {open && movable && <SitsOn what={role} />}
       {collision && (
         <div
           role="alert"

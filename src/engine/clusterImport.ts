@@ -1,3 +1,4 @@
+import { withNetPlaces, withServerNets } from './serverNets.ts';
 import { METRICS_PORT, MONITOR_USER } from './monitoring.ts';
 import { whoMay } from './accessState.ts';
 import { MAX_PEOPLE, withPeople, type Person } from '../model/people.ts';
@@ -253,6 +254,7 @@ class Importer {
     this.servers();
     this.storage();
     this.network();
+    this.serverNets();
     this.backup();
     this.guests();
     this.unread();
@@ -260,6 +262,18 @@ class Importer {
     const { createdAt } = this.config.meta;
     this.config.meta.updatedAt = new Date(Date.parse(createdAt) + 1).toISOString();
     return this.project;
+  }
+
+  /** Linux VLANs with an address that are none of the networks found so far. */
+  private serverNets() {
+    const read = this.setup.servers.map((s) => ({ node: this.nodes.findIndex((n) => n.name === s.facts.host) + 1, facts: s.facts })).filter((s) => s.node > 0); // prettier-ignore
+    for (const { node, facts } of read)
+      Object.assign(this.config, withServerNets(this.config, node, facts));
+    for (const { node, facts } of read)
+      Object.assign(this.config, withNetPlaces(this.config, node, facts));
+    const found = this.config.network.serverNets ?? [];
+    if (found.length > 0)
+      this.add('found', 'network', this.t.serverNets(found.map((n) => `VLAN ${n.vlan} (${n.subnet})`).join(', ')), { step: 'network', field: 'network.serverNets' }); // prettier-ignore
   }
 
   /** Settings the files do not have though a server could tell them (engine/confirm.ts). */

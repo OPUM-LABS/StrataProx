@@ -39,6 +39,7 @@ export type NetworkChange =
   | { area: 'guestVlan'; op: 'add' | 'remove' | 'change'; vlan: number; name: string }
   /** Bridges beside the main one: added, removed or set in another way. */
   | { area: 'moreBridges' }
+  | { area: 'serverNet'; op: 'add' | 'remove' | 'change'; vlan: number; name: string }
   /** VLANs of a cable that is not one of the servers, or of a free port of a switch. */
   | { area: 'portVlans' }
   /** The default gateway or the DNS server. */
@@ -99,6 +100,7 @@ export function riskOf(change: NetworkChange): NetworkRisk {
     case 'ports':
     case 'bridges':
     case 'moreBridges':
+    case 'serverNet':
     case 'gateway':
       return 'server';
   }
@@ -225,6 +227,16 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   )
     changes.push({ area: 'bridges', vlanAware: vlanAware(after) });
   if (!same(others(before), others(after))) changes.push({ area: 'moreBridges' });
+  const [oldNets, newNets] = [b.serverNets ?? [], a.serverNets ?? []];
+  const facts = ({ vlan, subnet }: { vlan: number; subnet: string }) => [vlan, subnet];
+  for (const n of newNets) {
+    const was = oldNets.find((o) => o.id === n.id);
+    const op = !was ? 'add' : same(facts(was), facts(n)) ? null : 'change';
+    if (op) changes.push({ area: 'serverNet', op, vlan: n.vlan, name: n.name });
+  }
+  for (const o of oldNets)
+    if (!newNets.some((n) => n.id === o.id))
+      changes.push({ area: 'serverNet', op: 'remove', vlan: o.vlan, name: o.name });
   if (portVlansChanged(before, after).length > 0) changes.push({ area: 'portVlans' });
   const [oldVlans, newVlans] = [guestVlans(before), guestVlans(after)];
   for (const v of newVlans) {

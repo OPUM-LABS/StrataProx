@@ -50,6 +50,17 @@ export function bridgeWay(config: ProjectConfig, name: string): Way | null {
   return router.kind === 'switch' && said === 'router' ? 'switch' : said;
 }
 
+/** A network of `network.serverNets` in `router.routes`. */
+export const netKey = (id: string): string => `net:${id}`;
+
+/** Who routes a further network of the servers: nobody, before somebody says so. */
+export function netWay(config: ProjectConfig, id: string): Way | null {
+  const { router } = config.network;
+  if (!router) return null;
+  const said = router.routes?.[netKey(id)] ?? 'none';
+  return router.kind === 'switch' && said === 'router' ? 'switch' : said;
+}
+
 /** The device routes every network from now on, also those of bridges with a port. */
 export function routedByAll(config: ProjectConfig, kind: RouterConfig['kind']): RouterConfig {
   const { router, bridges = [] } = config.network;
@@ -76,6 +87,11 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
     ...{ key: `vlan:${v.vlan}`, vnet: v.name || `VLAN ${v.vlan}`, vlan: v.vlan },
     ...{ subnet: v.subnet, onSwitch: true, by: way(`vlan:${v.vlan}`) },
   }));
+  const ofNets = plan.nets.flatMap((n): RoutedNetwork[] =>
+    router.routes?.[netKey(n.id)]
+      ? [{ key: netKey(n.id), vnet: n.name || `VLAN ${n.vlan}`, vlan: n.vlan, subnet: n.subnet, onSwitch: true, by: netWay(config, n.id)! }] // prettier-ignore
+      : [],
+  );
   /** Those somebody said something about. */
   const ofBridges = (config.network.bridges ?? []).flatMap((b): RoutedNetwork[] => {
     const key = bridgeKey(b.name);
@@ -102,6 +118,7 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
         : []),
     ...further,
     ...ofBridges,
+    ...ofNets,
     ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob') }]), // prettier-ignore
   ];
 }

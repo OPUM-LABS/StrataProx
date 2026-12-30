@@ -4,7 +4,13 @@ import { Cable, Info } from 'lucide-react';
 import { addressList, networkName } from '../../engine/addressPlan.ts';
 import { addressRange } from '../../engine/networkRenderer.ts';
 import { vlanLabel } from '../../engine/networkGenerator.ts';
-import { groupTitle, planNotes, portGroups, trafficPorts } from '../../engine/perServer.ts';
+import {
+  groupTitle,
+  netPorts,
+  planNotes,
+  portGroups,
+  trafficPorts,
+} from '../../engine/perServer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -74,6 +80,20 @@ export function NetworkMatrix() {
                 </tr>
               ),
             )}
+            {netPorts(config, plan, locale).map((n) => (
+              <tr key={n.id}>
+                <td className={`${td} font-medium`}>{n.name}</td>
+                {[n.iface, n.carrier, n.vlan, n.subnet, n.addresses, n.mtu].map((x, i) => (
+                  <td
+                    key={i}
+                    translate="no"
+                    className={`${td} text-xs ${i === 1 ? '' : 'font-mono'}`}
+                  >
+                    {x}
+                  </td>
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </Section>

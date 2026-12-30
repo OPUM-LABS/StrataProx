@@ -38,7 +38,7 @@ import {
   moveBridge,
   removeBridge,
 } from '../engine/moreBridges.ts';
-import type { Device, GuestVlan, MoreBridge, Move, NicRound, RestoreTests, UpdateRound } from '../model/schema.ts'; // prettier-ignore
+import type { Device, GuestVlan, MoreBridge, Move, NicRound, RestoreTests, ServerNet, UpdateRound } from '../model/schema.ts'; // prettier-ignore
 import { type Rename, withCardNames } from '../engine/nicRename.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
@@ -108,6 +108,14 @@ import {
   guestsInNewVlan,
   removeGuestVlan,
 } from '../engine/guestVlans.ts';
+import {
+  addServerNet,
+  changeServerNet,
+  removeServerNet,
+  vlanInstead,
+  withSeat,
+  type Seat,
+} from '../engine/serverNets.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { markSeen, planAgain } from '../engine/guestStatus.ts';
@@ -212,6 +220,14 @@ export interface ProjectState extends ProjectData {
   /** SDN or plain bridges; the networks of the VMs go along. */
   setStack: (stack: 'sdn' | 'linux') => void;
   addBridge: () => void;
+  /** Further networks of the servers, a Linux VLAN each (engine/serverNets.ts). */
+  addServerNet: () => void;
+  changeServerNet: (id: string, patch: Partial<Omit<ServerNet, 'id'>>) => void;
+  removeServerNet: (id: string) => void;
+  /** Puts a network of the servers on another bridge, bond or port, on every server. */
+  moveServerNetwork: (what: TrafficRole | { net: string }, to: Seat) => void;
+  /** A Linux VLAN there, instead of a bridge that was to be called like one. */
+  addVlanInstead: (bridge: string, vlan: number, on: Seat) => void;
   /** Further networks of the guests on the main bridge (engine/guestVlans.ts). */
   addGuestVlan: () => void;
   changeGuestVlan: (vlan: number, patch: Partial<GuestVlan>) => void;
@@ -789,6 +805,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }
           },
           addBridge: () => setConfig(addBridge),
+          addServerNet: () => setConfig((c) => addServerNet(c)),
+          changeServerNet: (id, patch) =>
+            setConfig((c) => {
+              const was = c.network.serverNets?.find((n) => n.id === id);
+              const next = changeServerNet(c, id, patch);
+              return was && next !== c ? withColorKept(next, was.vlan, patch.vlan) : next;
+            }),
+          removeServerNet: (id) =>
+            setConfig((c) => {
+              const was = c.network.serverNets?.find((n) => n.id === id);
+              return was ? withPortVlansMoved(removeServerNet(c, id), was.vlan, null) : c;
+            }),
+          moveServerNetwork: (what, to) => setConfig((c) => withSeat(c, what, to)),
+          addVlanInstead: (bridge, vlan, on) =>
+            setConfig((c) => vlanInstead(c, vlan, on, bridge, get().guests)),
           addGuestVlan: () => setConfig((c) => addGuestVlan(c, get().guests)),
           changeGuestVlan: (vlan, patch) => {
             const was = get().config;

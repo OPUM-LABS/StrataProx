@@ -97,6 +97,7 @@ function linkVlans(
   const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
   // The further networks of the guests go where the guests are.
   if (here.some((a) => a.role === 'vm')) for (const v of guestVlans(config)) tagged.add(v.vlan);
+  for (const n of plan.nets) if (n.link === link.name) tagged.add(n.vlan);
   if (config.network.switch.vlan8021q) for (const v of link.vlans ?? []) tagged.add(v);
   if (typeof untagged === 'number') tagged.delete(untagged);
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };

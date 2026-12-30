@@ -12,6 +12,7 @@ import {
   type Link,
   type NetworkPlan,
   type RoleAssignment,
+  netAddress,
 } from './networkGenerator.ts';
 
 /**
@@ -252,6 +253,19 @@ export function renderInterfaces(
         `iface ${a.iface} inet static`,
         ...addressBlock(a.iface),
         mtuLine(a.mtu, mtuOf(a.iface.slice(0, a.iface.lastIndexOf('.')))),
+      ]),
+    );
+  }
+
+  for (const n of plan.nets) {
+    const address = netAddress(n, node);
+    out.push(
+      stanza([
+        `# ${[n.name, `VLAN ${n.vlan}`].filter(Boolean).join(' · ')}`,
+        `auto ${n.iface}`,
+        `iface ${n.iface} inet ${address ? 'static' : 'manual'}`,
+        !!address && `${INDENT}address ${address}`,
+        mtuLine(1500, mtuOf(n.iface.slice(0, n.iface.lastIndexOf('.')))),
       ]),
     );
   }
@@ -612,12 +626,15 @@ export function addressRange(
   plan: NetworkPlan,
   role: TrafficRole,
 ): string | null {
-  const nodes = allNodes(config);
-  const first = roleIp(plan, role, nodes[0]!);
-  const last = roleIp(plan, role, nodes.at(-1)!);
+  return rangeOf(allNodes(config).map((n) => roleIp(plan, role, n)));
+}
+
+export function rangeOf(ips: readonly (string | null)[]): string | null {
+  const first = ips[0];
+  const last = ips.at(-1);
   if (!first) return null;
   if (!last || first === last) return first;
-  const all = nodes.flatMap((n) => roleIp(plan, role, n) ?? []);
+  const all = ips.flatMap((ip) => ip ?? []);
   if (all.some((ip, i) => ipToInt(ip) !== ipToInt(first) + i)) return all.join(', ');
   return `${first} – .${intToIp(ipToInt(last)).split('.')[3]}`;
 }

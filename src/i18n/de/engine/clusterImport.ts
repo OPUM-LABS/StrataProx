@@ -122,6 +122,7 @@ export const clusterImport: Translation<typeof en> = {
   bridgeName: (bridge) =>
     `Die Bridge der Gäste ist ${bridge}, ein Name, den der Plan nicht übernehmen kann; dort heisst sie vmbr0. In kopierten Befehlen den Namen anpassen.`,
   untagged: (bridge) => `${bridge} ohne Tag`,
+  serverNets: (list) => `Weitere Netze der Server: ${list}`,
   moreBridges: (list) => `Weitere Bridges für Gäste: ${list}`,
   otherBridges: (list) =>
     `Bridges auf einem VLAN-Interface oder mit einem Namen, den der Plan nicht übernehmen kann: ${list}. Sie sind nicht im Plan, und ein Port daran kann dort frei aussehen.`,

@@ -278,6 +278,7 @@ export function createBond(view: Config, refs: readonly string[]): PortLink[] | 
       ...(l.bridge && { bridge: l.bridge }),
       ...(native !== undefined && { native }),
       ...(vlans.length > 0 && { vlans }),
+      ...((bond.nets || l.nets) && { nets: [...(bond.nets ?? []), ...(l.nets ?? [])] }),
     };
     return [];
   });
@@ -350,13 +351,16 @@ export function serverVlans(
   const here = onLink(c, plan, link.name);
   const vms = plan.bridges[0]?.port === link.name ? vmVlans(c) : [];
   const extra = [...(link.vlans ?? []), ...(typeof link.native === 'number' ? [link.native] : [])];
-  const all = [...new Set([...known, ...here.map((h) => h.vlan), ...vms, ...extra])];
+  const own = plan.nets.filter((n) => n.link === link.name).map((n) => n.vlan);
+  const all = [...new Set([...known, ...here.map((h) => h.vlan), ...vms, ...own, ...extra])];
   const usual = all.includes('native') ? (['native'] as const) : [];
   const numbers = all.filter((v) => v !== 'native').sort((a, b) => a - b);
   return [...usual, ...numbers].map((vlan): PortVlan => {
     const mine = here.filter((h) => h.vlan === vlan);
     const elsewhere = plan.links.find((l) => l !== link && onLink(c, plan, l.name).some((h) => h.vlan === vlan)); // prettier-ignore
     const isVm = typeof vlan === 'number' && vms.includes(vlan);
+    const isOwn = typeof vlan === 'number' && own.includes(vlan);
+    const net = plan.nets.find((n) => n.vlan === vlan && n.link !== link.name);
     const plain = here.some((h) => h.untagged) ? null : (link.native ?? null);
     return {
       vlan,
@@ -364,14 +368,38 @@ export function serverVlans(
       as: mine.length > 0
         ? mine.some((h) => h.untagged) ? 'untagged' : 'tagged'
         : plain === vlan ? 'untagged'
-        : isVm || (typeof vlan === 'number' && link.vlans?.includes(vlan)) ? 'tagged' : null, // prettier-ignore
-      fixed: mine.length > 0 ? 'network' : isVm ? 'vms' : null,
-      at: mine.length === 0 && elsewhere ? elsewhere.name : null,
+        : isVm || isOwn || (typeof vlan === 'number' && link.vlans?.includes(vlan)) ? 'tagged' : null, // prettier-ignore
+      fixed: mine.length > 0 || isOwn ? 'network' : isVm ? 'vms' : null,
+      at: mine.length > 0 || isOwn ? null : (elsewhere?.name ?? net?.link ?? null),
     };
   });
 }
 
 /** Why a VLAN cannot be set like that. */
+/** The link without this network of `network.serverNets`. */
+export function withoutNet(l: PortLink, id: string): PortLink {
+  if (!l.nets?.includes(id)) return l;
+  const { nets, ...rest } = l;
+  const left = nets.filter((x) => x !== id);
+  return left.length > 0 ? { ...rest, nets: left } : rest;
+}
+
+/** The assignment with this network on the ports with `ref`; on the main bridge none is needed. */
+export function withNetOn(view: ProjectConfig, id: string, ref: string): PortLink[] | undefined {
+  const plan = planNetwork(view);
+  const main = plan.bridges[0]?.port;
+  const home = plan.links.find((l) => l.members.some((m) => m.ref === ref))?.name === main;
+  return settled(
+    view,
+    explicitLayout(view, plan).map((l) => {
+      const plain = withoutNet(l, id);
+      return !home && l.ports.includes(ref) && !l.mesh
+        ? { ...plain, nets: [...(plain.nets ?? []), id] }
+        : plain;
+    }),
+  );
+}
+
 export type NoVlan =
   /** It would run nowhere. */
   | 'network'
@@ -379,6 +407,8 @@ export type NoVlan =
   | 'vms'
   /** VMs get their VLAN as a tag. */
   | 'vmsTagged'
+  /** A Linux VLAN of the servers is one by its tag. */
+  | 'netTagged'
   /** What is untagged here has no number, so it cannot be tagged. */
   | 'noNumber'
   /** The switches know no VLANs. */
@@ -413,6 +443,9 @@ export function setServerVlan(
   if (vlan === 'native' && as === 'tagged') return { no: 'noNumber' };
   if (as === 'untagged' && plain?.vlan === 'native') return { no: 'noNumber' };
   if (as === 'untagged' && now.fixed === 'vms') return { no: 'vmsTagged' };
+  const net = view.network.serverNets?.find((n) => n.vlan === vlan);
+  if (net)
+    return as === 'untagged' ? { no: 'netTagged' } : { layout: withNetOn(view, net.id, ref) };
 
   const { vlans } = view.network.addressing;
   /** What moves here: every network of the servers in this VLAN. */

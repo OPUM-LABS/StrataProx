@@ -1022,6 +1022,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     via: 'network.stack',
   },
   {
+    field: 'network.serverNets',
+    step: 'network',
+    label: (t) => t.wizard.serverNets.title,
+    words:
+      'linux vlan vmbr0.30 vmbr1.99 server network replication add servernetz replikation neues netz',
+  },
+  {
     field: 'network.bridges',
     step: 'network',
     label: (t) => t.wizard.bridges.title,

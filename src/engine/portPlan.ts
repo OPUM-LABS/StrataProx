@@ -108,6 +108,7 @@ export function explicitLayout(
       ...(c.link.purposes.includes('bridge') ? { bridge: c.link.bridge! } : {}),
       ...(mine?.native !== undefined && { native: mine.native }),
       ...(mine?.vlans && { vlans: mine.vlans }),
+      ...(mine?.nets && { nets: mine.nets }),
     };
   });
 }
@@ -137,6 +138,7 @@ const outcome = (p: NetworkPlan) =>
     p.links.map((l) => [l.name, l.members.map((m) => m.ref), l.bondMode, l.bridge, l.mtu, l.vlans, outside(p, l)]).sort(), // prettier-ignore
     p.assignments.map((a) => [a.role, a.iface, a.vlan, a.subnet, a.sharesAddressWith, a.vnet]),
     p.mesh?.ports,
+    p.nets.map((n) => [n.id, n.iface]),
   ]);
 
 /** Whether two assignments of the ports make the same plan. */
@@ -228,6 +230,7 @@ export function movePort(c: ProjectConfig, ref: string, to: string | null): Port
           ...l,
           ports: [...l.ports, ref],
           roles: last && !l.mesh ? [...l.roles, ...from.roles] : l.roles,
+          ...(last && from.nets && { nets: [...(l.nets ?? []), ...from.nets] }),
           ...(bridge ? { bridge } : {}),
         },
       ];

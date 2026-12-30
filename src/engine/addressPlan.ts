@@ -1,6 +1,6 @@
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { onlyForMaintenance } from '../model/switches.ts';
-import { planForNode } from './networkGenerator.ts';
+import { netAddress, planForNode } from './networkGenerator.ts';
 import { upsRooms, withUps } from '../model/ups.ts';
 import { deviceLabel } from './deviceList.ts';
 import { usesPbs } from '../model/backupTargets.ts';
@@ -67,6 +67,10 @@ function networkOf(plan: NetworkPlan, role: TrafficRole): RoleAssignment | null 
   return owner?.hostAddressed ? owner : null;
 }
 
+const netLabel = (n: { name: string; vlan: number }): string => n.name || `VLAN ${n.vlan}`;
+const netIp = (net: { subnet: string }, node: { hostId: number }): string | null =>
+  netAddress(net, node)?.split('/')[0] ?? null;
+
 /** Networks with an address of their own on the servers. */
 const ownNetworks = (plan: NetworkPlan) =>
   plan.assignments.filter((a) => a.hostAddressed && !a.sharesAddressWith);
@@ -92,6 +96,7 @@ export function addressNetworks(
   const vm = stack === 'linux' && !config.meta.running && plan.assignments.find((a) => a.role === 'vm'); // prettier-ignore
   const all = [
     ...ownNetworks(plan).map((a) => ({ network: a.role, vlan: a.vlan, subnet: a.subnet })),
+    ...plan.nets.map((n) => ({ network: { vnet: netLabel(n) }, vlan: n.vlan, subnet: n.subnet })),
     ...(vm ? [{ network: vm.role, vlan: vm.vlan, subnet: vm.subnet }] : []),
     ...(stack === 'sdn'
       ? sdn.vnets.map((v) => ({
@@ -157,6 +162,7 @@ function takenBy(
       ...timeServers.filter((x) => /^[\d.]+$/.test(x)),
       ...vnetGateways(config).map((v) => v.gateway),
       ...allNodes(config).flatMap((n) => ownNetworks(plan).map((a) => roleIp(plan, a.role, n))),
+      ...allNodes(config).flatMap((n) => plan.nets.map((x) => netIp(x, n))),
       ...oobPlan(config).ports.map((p) => p.address),
       ...devices.flatMap((d) => [d.address, d.suggestion]),
     ].flatMap((ip) => (ip ? [ipToInt(ip)] : [])),
@@ -351,6 +357,16 @@ export function addressList(
     }
     rows.push(...here.sort((x, y) => ipToInt(x.address) - ipToInt(y.address)));
   }
+  for (const x of plan.nets)
+    for (const n of allNodes(config)) {
+      const address = netIp(x, n);
+      const port = planForNode(config, n.index, plan).nets.find((y) => y.id === x.id)?.iface ?? x.iface; // prettier-ignore
+      if (address)
+        rows.push({
+          ...{ address, device: n.hostname, port, network: { vnet: netLabel(x) }, vlan: x.vlan },
+          ...{ subnet: networkCidr(x.subnet), suggested: false },
+        });
+    }
   for (const v of vnetGateways(config))
     rows.push({
       address: v.gateway,
@@ -428,6 +444,8 @@ export type SubnetProblem =
   | { code: 'overlap'; a: Network; b: Network }
   /** The servers would have the same address twice. */
   | { code: 'bridgeOverlap'; bridge: string; b: Network }
+  | { code: 'netOverlap'; a: string; b: string }
+  | { code: 'netVlan'; net: string; vlan: number }
   | { code: 'gatewayOutside'; gateway: string; subnet: string }
   | { code: 'gatewayIsServer'; gateway: string; host: string }
   | { code: 'serversDontFit'; network: TrafficRole; subnet: string }
@@ -472,6 +490,26 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
       else if (subnet && guestSubnets(config, plan).some((x) => overlaps(x, subnet)))
         out.push({ code: 'bridgeOverlap', bridge: name, b: 'vm' });
     }
+  if (!config.meta.running)
+    (config.network.serverNets ?? []).forEach((n, i, all) => {
+      const label = netLabel(n);
+      const twin = n.subnet && nets.find((x) => overlaps(x.subnet, n.subnet));
+      const same = all
+        .slice(0, i)
+        .find((x) => n.subnet && x.subnet && overlaps(x.subnet, n.subnet));
+      if (twin) out.push({ code: 'bridgeOverlap', bridge: label, b: twin.name });
+      else if (same) out.push({ code: 'netOverlap', a: netLabel(same), b: label });
+      else if (n.subnet && guestSubnets(config, plan).some((x) => overlaps(x, n.subnet)))
+        out.push({ code: 'bridgeOverlap', bridge: label, b: 'vm' });
+    });
+  // One whose VLAN something else has is on no server.
+  for (const n of config.network.serverNets ?? [])
+    if (
+      config.network.switch.vlan8021q &&
+      plan.bridges[0]?.port &&
+      !plan.nets.some((x) => x.id === n.id)
+    )
+      out.push({ code: 'netVlan', net: netLabel(n), vlan: n.vlan });
   // The guests of a bridge may live in a network of the servers, but not in a second VLAN with
   // the same addresses.
   const vm = plan.assignments.find((a) => a.role === 'vm');
@@ -548,6 +586,11 @@ export function deviceConflicts(
   for (const n of allNodes(config))
     for (const a of ownNetworks(plan)) {
       const ip = roleIp(plan, a.role, n);
+      if (ip) fixed.set(ip, n.hostname);
+    }
+  for (const n of allNodes(config))
+    for (const x of plan.nets) {
+      const ip = netIp(x, n);
       if (ip) fixed.set(ip, n.hostname);
     }
   const { gateway } = config.network.addressing;

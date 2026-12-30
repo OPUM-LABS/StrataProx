@@ -273,6 +273,7 @@ export const projects = {
       'network.portVlans': 'Default VLAN and tagged VLANs of ports',
       'network.vlanNames': 'What VLANs are for',
       'network.devicePorts': 'Ports of the backup server and the NAS',
+      'network.serverNets': 'Further networks of the servers',
       'network.portSwitch': 'Which switch a port goes to',
       'network.nodeSwitches': 'Which switch a port of a single server goes to',
       'network.cables': 'Cables',

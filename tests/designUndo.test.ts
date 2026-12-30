@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { seats } from '../src/engine/serverNets.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bareFacts } from '../src/engine/bareServers.ts';
@@ -41,6 +42,24 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   confirmDesign: (s) => s().confirmDesign('servers'),
   solve: (s) => s().solve({ ...s().config, power: { ...s().config.power, ups: 'one' } }, null),
   addBridge: (s) => s().addBridge(),
+  addServerNet: (s) => s().addServerNet(),
+  changeServerNet: {
+    first: (s) => s().addServerNet(),
+    edit: (s) => s().changeServerNet('net1', { name: 'Replication' }),
+  },
+  removeServerNet: {
+    first: (s) => s().addServerNet(),
+    edit: (s) => s().removeServerNet('net1'),
+  },
+  moveServerNetwork: {
+    first: (s) => s().addServerNet(),
+    edit: (s) =>
+      s().moveServerNetwork(
+        { net: 'net1' },
+        seats(s().config).find((x) => 'link' in x)!,
+      ),
+  },
+  addVlanInstead: (s) => s().addVlanInstead('vmbr0', 77, seats(s().config)[0]!),
   changeBridge: {
     first: (s) => s().addBridge(),
     edit: (s) => s().changeBridge(s().config.network.bridges![0]!.name, { note: 'DMZ' }),

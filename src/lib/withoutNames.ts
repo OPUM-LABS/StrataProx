@@ -52,6 +52,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   delete network.bridge;
   if (network.vlanNames)
     network.vlanNames = Object.fromEntries(Object.keys(network.vlanNames).map((v) => [v, '']));
+  if (network.serverNets) network.serverNets = network.serverNets.map((n) => ({ ...n, name: '' }));
   if (network.guestVlans) network.guestVlans = network.guestVlans.map((v) => ({ ...v, name: '' }));
   if (network.devices)
     network.devices = network.devices.map(({ device, ...d }, i) => ({

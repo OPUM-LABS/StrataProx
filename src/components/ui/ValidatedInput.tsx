@@ -3,6 +3,7 @@ import { LateEdits } from '../../lib/lateEdits.ts';
 import { onUndone } from '../../lib/undone.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { useT } from '../../i18n/index.ts';
+import { Button } from './Button.tsx';
 import { inputClass } from './Field.tsx';
 
 interface ValidatedInputProps<T> {
@@ -16,6 +17,8 @@ interface ValidatedInputProps<T> {
   className?: string;
   ariaLabel?: string;
   describedBy?: string;
+  /** What to do instead of a value that cannot be; it gets the value from before. */
+  offer?: (text: string) => { label: string; run: (before: T) => void } | null;
 }
 
 /**
@@ -33,6 +36,7 @@ export function ValidatedInput<T>({
   className = '',
   ariaLabel,
   describedBy,
+  offer,
 }: ValidatedInputProps<T>) {
   const formatted = format(value);
   const [draft, setDraft] = useState(formatted);
@@ -62,9 +66,16 @@ export function ValidatedInput<T>({
   const result = parse(draft);
   const error = result.ok ? null : result.error;
   const errorId = id ? `${id}-error` : undefined;
+  const instead = error ? offer?.(draft) : null;
+  const box = useRef<HTMLDivElement>(null);
+  /** What stood there before, unless the way out below the field is what comes next. */
+  const restore = (to: EventTarget | null) => {
+    if (to instanceof Node && box.current?.contains(to)) return;
+    if (!result.ok && format(before.current) !== formatted) onCommit(before.current);
+  };
 
   return (
-    <div className={className}>
+    <div ref={box} className={className}>
       <input
         id={id}
         value={draft}
@@ -76,7 +87,11 @@ export function ValidatedInput<T>({
         }
         spellCheck={false}
         autoComplete="off"
-        onFocus={() => (before.current = value)}
+        onFocus={(e) => {
+          // Back from the button below: it is still the same edit.
+          if (e.relatedTarget && box.current?.contains(e.relatedTarget)) return;
+          before.current = value;
+        }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return;
           if (late) {
@@ -86,9 +101,9 @@ export function ValidatedInput<T>({
             e.currentTarget.form?.requestSubmit();
           }
         }}
-        onBlur={() => {
+        onBlur={(e) => {
           settle();
-          if (!result.ok && format(before.current) !== formatted) onCommit(before.current);
+          restore(e.relatedTarget);
         }}
         onChange={(e) => {
           setDraft(e.target.value);
@@ -103,6 +118,22 @@ export function ValidatedInput<T>({
         <p id={errorId} className="mt-1 text-xs text-red-700 dark:text-red-400">
           {t.common.validationError(error)}
         </p>
+      )}
+      {instead && (
+        <Button
+          className="mt-1 px-2! py-1! text-xs!"
+          // The field keeps the focus, so that nothing is put back before the click arrives.
+          onMouseDown={(e) => e.preventDefault()}
+          onBlur={(e) => restore(e.relatedTarget)}
+          onClick={() => {
+            const was = before.current;
+            if (format(was) !== formatted) onCommit(was);
+            setDraft(format(was));
+            instead.run(was);
+          }}
+        >
+          {instead.label}
+        </Button>
       )}
     </div>
   );

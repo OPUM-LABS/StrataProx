@@ -354,6 +354,7 @@ const PURPOSE_TONE: Record<LinkPurpose, Tone> = {
   management: 'management',
   corosync: 'corosync',
   bridge: 'vm',
+  server: 'management',
   unused: 'muted',
 };
 
@@ -364,6 +365,7 @@ const PURPOSE_STEPS: Record<LinkPurpose, WizardStep[]> = {
   management: ['network'],
   corosync: ['network', 'cluster'],
   bridge: ['network'],
+  server: ['network'],
   unused: ['network'],
 };
 
