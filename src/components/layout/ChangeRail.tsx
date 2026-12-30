@@ -90,7 +90,11 @@ function Stages({ change }: { change: Change }) {
   const ticks = useProject((s) => s.checklistState);
   const locale = useLocale();
   const c = useT().projects.change;
-  const plan = useMemo(() => buildChangePlan(config, change, locale), [config, change, locale]);
+  const guests = useProject((s) => s.guests);
+  const plan = useMemo(
+    () => buildChangePlan(config, change, locale, {}, undefined, guests),
+    [config, change, locale, guests],
+  );
   if (plan.blockers.length > 0) return null;
   const go = (id: ChangeStage) => {
     if (id === 'target') return goToSection('change-differs');

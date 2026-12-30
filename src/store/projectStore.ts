@@ -17,7 +17,7 @@ import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withPortVlansMoved, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
 import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
-import { withAutoPorts, withStorageKept } from '../engine/portPlan.ts';
+import { explicitLayout, withAutoPorts, withLayout, withStorageKept } from '../engine/portPlan.ts';
 import { withQdeviceRoom } from '../model/rooms.ts';
 import { withLineModel } from '../model/hardware.ts';
 import { FILED } from '../lib/handover.ts';
@@ -173,6 +173,9 @@ export const BACKUP_KEY = `${STORAGE_KEY}:backup`;
 const MIGRATION_FAILED = '__strataproxMigrationFailed';
 
 type Config = ProjectConfig;
+
+/** What an edit of the design makes of the guests. */
+type GuestEdit = (guests: Guest[], before: Config, after: Config) => Guest[];
 
 export interface ProjectState extends ProjectData {
   /**
@@ -400,7 +403,7 @@ export interface ProjectState extends ProjectData {
   /** Starts a change; with `repair`, the replacement of what failed. */
   /** `fromEdits`: the change is what was edited in the design without one. */
   /** An edit of a cluster that is set up, until somebody has said what it is. */
-  held?: { edit: (config: Config) => Config } | undefined;
+  held?: { edit: (config: Config) => Config; guests?: GuestEdit } | undefined;
   /** `change`: it starts one of this name. `runs`: the cluster is like that already. */
   answerHeld: (what: 'change' | 'runs' | 'leave', name?: string) => void;
   startChange: (
@@ -609,56 +612,65 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           set((s) => ({
             config: { ...s.config, meta: { ...s.config.meta, updatedAt: now().toISOString() } },
           }));
-        const setConfig = (fn: (c: Config) => Config, known: boolean | 'drawn' = false) =>
+        const setConfig = (
+          fn: (c: Config) => Config,
+          known: boolean | 'drawn' = false,
+          /** What the edit makes of the guests: it goes with it, also when it is held first. */
+          guests?: GuestEdit,
+        ) =>
           set((s) => {
-            // Cables on a switch somebody arranged keep their ports, also those that came later.
-            const base = withPlacesKept(s.config, s.servers);
-            const edited = withUpsKept(base, fn(base));
-            // What runs is not drawn anew; while its import is still being corrected, it is.
-            const runs = !known && s.config.meta.running && (s.change || s.asRuns || isSettled(s));
-            const drawn = (c: Config) => (runs ? withSwitchesDrawn(base, c, s.servers) : c);
-            const own =
-              stable(edited) === stable(base)
-                ? fn(s.config)
-                : withPlacesKept(
-                    drawn(
-                      withRacksKept(
+            const next = edited(s, fn, known, guests);
+            if (!guests || !next.config) return next;
+            return { ...next, guests: guests(s.guests, s.config, next.config) };
+          });
+        const edited = (
+          s: ProjectState,
+          fn: (c: Config) => Config,
+          known: boolean | 'drawn',
+          guests?: GuestEdit,
+        ): Partial<ProjectState> => {
+          // Cables on a switch somebody arranged keep their ports, also those that came later.
+          const base = withPlacesKept(s.config, s.servers);
+          const done = withUpsKept(base, fn(base));
+          // What runs is not drawn anew; while its import is still being corrected, it is.
+          const runs = !known && s.config.meta.running && (s.change || s.asRuns || isSettled(s));
+          const drawn = (c: Config) => (runs ? withSwitchesDrawn(base, c, s.servers) : c);
+          const own =
+            stable(done) === stable(base)
+              ? fn(s.config)
+              : withPlacesKept(
+                  drawn(
+                    withRacksKept(
+                      base,
+                      withMaintenanceKept(
                         base,
-                        withMaintenanceKept(
-                          base,
-                          withJacksFound(
-                            base,
-                            withPlacesFitting(base, edited, s.servers),
-                            s.servers,
-                          ),
-                        ),
+                        withJacksFound(base, withPlacesFitting(base, done, s.servers), s.servers),
                       ),
                     ),
-                    s.servers,
-                  );
-            // The cluster is there: nothing changes before somebody has said what the edit is.
-            // Also after an edit that was none, such as a number half typed.
-            if (isSettled({ ...s, asRuns: undefined }))
-              if (
-                known === 'drawn' ? linksSwitches(s.config, own) : !known && isWork(s.config, own)
-              )
-                return { held: { edit: fn } };
-            const next = withGuestLoad(own, s.guests, s.servers, s.moves);
-            // What is written on the documents is no part of the design: nothing gets out of date by it.
-            if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
-              return { config: next };
-            const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
-            if (known === 'drawn' && s.change) return { config, ...touched(s) };
-            // No part of an open change either: cancelling that must not take it along.
-            if (known)
-              return {
-                config,
-                ...(s.asRuns ? { asRuns: fn(s.asRuns) } : {}),
-                ...(s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}),
-              };
-            const first = s.config.meta.running && !s.change && !s.asRuns;
-            return { config, ...(first ? { asRuns: s.config } : {}), ...touched(s) };
-          });
+                  ),
+                  s.servers,
+                );
+          // The cluster is there: nothing changes before somebody has said what the edit is.
+          // Also after an edit that was none, such as a number half typed.
+          if (isSettled({ ...s, asRuns: undefined }))
+            if (known === 'drawn' ? linksSwitches(s.config, own) : !known && isWork(s.config, own))
+              return { held: { edit: fn, ...(guests && { guests }) } };
+          const next = withGuestLoad(own, s.guests, s.servers, s.moves);
+          // What is written on the documents is no part of the design: nothing gets out of date by it.
+          if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
+            return { config: next };
+          const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
+          if (known === 'drawn' && s.change) return { config, ...touched(s) };
+          // No part of an open change either: cancelling that must not take it along.
+          if (known)
+            return {
+              config,
+              ...(s.asRuns ? { asRuns: fn(s.asRuns) } : {}),
+              ...(s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}),
+            };
+          const first = s.config.meta.running && !s.change && !s.asRuns;
+          return { config, ...(first ? { asRuns: s.config } : {}), ...touched(s) };
+        };
         /**
          * Tasks are about looking after the cluster, not about how it is built: they are no part
          * of an open change, and no edit that has to be explained.
@@ -792,18 +804,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   : {}),
               };
             }),
-          setStack: (stack) => {
-            const was = get().config;
-            setConfig((c) => withStack(c, stack));
-            const now = get().config;
-            if (now.network.stack !== stack) return;
-            // Guests that are only planned stay in their network, which has another name now.
-            const after = vmNetworkIds(now);
-            for (const [vlan, id] of vmNetworkIds(was)) {
-              const to = after.get(vlan);
-              if (to) set((s) => ({ guests: guestsInNewVlan(s.guests, id, to) }));
-            }
-          },
+          setStack: (stack) =>
+            setConfig(
+              (c) => withStack(c, stack),
+              false,
+              (guests, was, now) => {
+                // Guests that are only planned stay in their network, which has another name now.
+                const after = vmNetworkIds(now);
+                if (was.network.stack === now.network.stack) return guests;
+                return [...vmNetworkIds(was)].reduce((all, [vlan, id]) => {
+                  const to = after.get(vlan);
+                  return to ? guestsInNewVlan(all, id, to) : all;
+                }, guests);
+              },
+            ),
           addBridge: () => setConfig(addBridge),
           addServerNet: () => setConfig((c) => addServerNet(c)),
           changeServerNet: (id, patch) =>
@@ -821,27 +835,29 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           addVlanInstead: (bridge, vlan, on) =>
             setConfig((c) => vlanInstead(c, vlan, on, bridge, get().guests)),
           addGuestVlan: () => setConfig((c) => addGuestVlan(c, get().guests)),
-          changeGuestVlan: (vlan, patch) => {
-            const was = get().config;
-            setConfig((c) => withColorKept(changeGuestVlan(c, vlan, patch), vlan, patch.vlan));
-            // Guests planned in it go along when its number changes.
-            if (patch.vlan !== undefined && patch.vlan !== vlan)
-              set((s) => ({
-                guests: guestsInNewVlan(
-                  s.guests,
-                  guestVlanId(was, vlan),
-                  guestVlanId(s.config, patch.vlan!),
-                ),
-              }));
-          },
+          changeGuestVlan: (vlan, patch) =>
+            setConfig(
+              (c) => withColorKept(changeGuestVlan(c, vlan, patch), vlan, patch.vlan),
+              false,
+              // Guests planned in it go along when its number changes.
+              (guests, was, now) =>
+                patch.vlan !== undefined && patch.vlan !== vlan && was !== now
+                  ? guestsInNewVlan(guests, guestVlanId(was, vlan), guestVlanId(now, patch.vlan))
+                  : guests,
+            ),
           removeGuestVlan: (vlan) =>
             setConfig((c) => withPortVlansMoved(removeGuestVlan(c, vlan), vlan, null)),
-          changeBridge: (name, patch) => {
-            setConfig((c) => changeBridge(c, name, patch));
-            const to = patch.name;
-            if (to && to !== name && moreBridges(get().config).some((b) => b.name === to))
-              set((s) => ({ guests: guestsRenamed(s.guests, name, to) }));
-          },
+          changeBridge: (name, patch) =>
+            setConfig(
+              (c) => changeBridge(c, name, patch),
+              false,
+              (guests, _, now) => {
+                const to = patch.name;
+                return to && to !== name && moreBridges(now).some((b) => b.name === to)
+                  ? guestsRenamed(guests, name, to)
+                  : guests;
+              },
+            ),
           moveBridge: (name, port, node) => setConfig((c) => moveBridge(c, name, port, node)),
           removeBridge: (name) => setConfig((c) => removeBridge(c, name)),
           updateSwitch: (patch) =>
@@ -961,7 +977,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               JSON.stringify([config, guests]).split(`"${old.id}"`).length === 2 &&
               !config.network.sdn.vnets.some((v) => v.id === `vnet${patch.tag}`);
             const all = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
-            const edited = (c: Config): Config => ({
+            const withPatch = (c: Config): Config => ({
               ...c,
               network: {
                 ...c.network,
@@ -971,7 +987,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 },
               },
             });
-            setConfig((c) => withColorKept(edited(c), old?.tag, patch.tag));
+            setConfig(
+              (c) => withColorKept(withPatch(c), old?.tag, patch.tag),
+              false,
+              // Under its new name it is the same network for the VMs in it.
+              (all, _, now) =>
+                old &&
+                patch.id &&
+                patch.id !== old.id &&
+                now.network.sdn.vnets[index]?.id === patch.id
+                  ? guestsRenamed(all, old.id, patch.id)
+                  : all,
+            );
           },
           removeVnet: (index) =>
             setConfig((c) => ({
@@ -1018,7 +1045,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 );
               }
               const faces = placesWithoutRow(c, index);
-              return { ...c, network, ...(faces && { switchFaces: faces }) };
+              const next = { ...c, network, ...(faces && { switchFaces: faces }) };
+              // What was on ports that are gone is placed where it runs now.
+              const lost = c.network.portLayout?.some((l) => l.roles.length > 0 && l.ports.every((p) => p.startsWith(`${index}.`))); // prettier-ignore
+              return lost ? withLayout(next, explicitLayout(next)) : next;
             }),
           setPortLayout: (portLayout, node) =>
             setConfig((c) =>
@@ -1461,7 +1491,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             if (!held) return;
             set({ held: undefined });
             if (what === 'change') get().startChange(name, { fromEdits: true });
-            if (what !== 'leave') setConfig(held.edit, what === 'runs');
+            if (what !== 'leave') setConfig(held.edit, what === 'runs', held.guests);
           },
           startChange: (name, { repair, fromEdits = false, then } = {}) =>
             set((s) =>

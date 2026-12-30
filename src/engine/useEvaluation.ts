@@ -20,8 +20,10 @@ export function useEvaluation(
   const guests = useProject((s) => s.guests);
   const moves = useProject((s) => s.moves);
   const locale = useLocale();
+  const runs = useProject((s) => s.change?.before ?? s.asRuns);
+  const before = other ? undefined : runs;
   return useMemo(
-    () => evaluate(config, acceptances, undefined, locale, servers, guests, moves),
-    [config, acceptances, locale, servers, guests, moves],
+    () => evaluate(config, acceptances, undefined, locale, servers, guests, moves, before),
+    [config, acceptances, locale, servers, guests, moves, before],
   );
 }

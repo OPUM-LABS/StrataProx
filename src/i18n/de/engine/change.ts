@@ -943,7 +943,7 @@ export const change: Translation<typeof en> = {
     together:
       '# die Switch-Seite, im selben Fenster (Konsole offen: der Server ist abgeschnitten, bis beide passen):',
     line: (sw, port, lag, untagged, tagged, mtu) =>
-      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein untagged VLAN' : untagged === 'native' ? 'untagged: natives VLAN' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
+      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein untagged VLAN' : untagged === 'native' ? 'untagged, VLAN ohne Nummer' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
     unused: (sw, port) => `#   Switch ${sw}, ${port}: nicht mehr genutzt`,
     bondCheck: (mode, members) =>
       `# Bonding Mode: ${mode}; ${members} Mitglieder, jedes MII Status: up`,
@@ -969,6 +969,7 @@ export const change: Translation<typeof en> = {
       [
         lag && `LACP ${lag}`,
         typeof untagged === 'number' && `VLAN ${untagged} untagged`,
+        untagged === 'native' && 'untagged, VLAN ohne Nummer',
         tagged.length > 0 && `tagged ${tagged.join(', ')}`,
         mtu > 1500 && `MTU ${mtu}`,
       ]
@@ -983,8 +984,12 @@ export const change: Translation<typeof en> = {
     removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
     removeDetail:
       'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',
-    line: (sw, port, to) =>
-      port ? `# ${sw}, Port ${port}: ${to}` : `# ${sw}, ein freier Port: ${to}`,
+    line: (sw, port, to, old = false) =>
+      port
+        ? `# ${sw}, Port ${port}: ${to}`
+        : old
+          ? `# ${sw}: ${to}`
+          : `# ${sw}, ein freier Port: ${to}`,
   },
   vlans: {
     guestAddTitle: (name) => `Das neue Netz ${name} benutzen`,
@@ -996,6 +1001,17 @@ export const change: Translation<typeof en> = {
     guestRemoveDetail: (vlan) =>
       `Kein Gast darf VLAN ${vlan} noch benutzen. Die Suche zeigt, wer es noch tut; gib diesen zuerst ein anderes Netz.`,
     guestFind: '# darf nichts ausgeben',
+    inDesign: (names) => `# in StrataProx sind das: ${names}`,
+    takenTitle: 'Diese VMs behalten ihr Netz nicht',
+    takenDetail:
+      'Niemand zieht sie um, aber das, worauf sie liegen, ändert sich. Willst du das nicht, geh zurück zur Planung. Sonst sag es denen, die sie nutzen, und mach es, wenn sie darauf verzichten können.',
+    takenLine: (guest, network, other) =>
+      `# ${guest}, auf ${network}: ${other ? `danach im Netz ${other}` : 'danach ohne Netz'}`,
+    switchedTitle: 'Die VMs auf das andere Netz legen',
+    switchedDetail:
+      'Ihre Bridge heisst jetzt anders, oder sie sind in der Planung woanders. Bis das erledigt ist, haben sie kein Netz. Die Befehle behalten die MAC-Adresse und alles andere der Netzwerkkarte.',
+    switchedWhere: '# auf jedem Server; wo eine VM nicht ist, passiert nichts',
+    switchedLine: (names, from, to) => `# ${names}: ${from} → ${to}`,
     bridgesTitle: 'Die Gäste vom SDN auf die Bridges umziehen',
     bridgesDetail:
       'Die Server bleiben, wie sie sind: Ihre Bridges tragen schon jedes VLAN. Hänge die Netzwerkkarte jedes Gastes von seinem VNet an die Bridge, ein Gast nach dem anderen; sein Netz ist kurz weg. Danach gehen die VNets und die Zone.',
@@ -1072,7 +1088,7 @@ export const change: Translation<typeof en> = {
     writeFile: '# die neue /etc/network/interfaces (unten) schreiben, dann:',
     gateway: '# das Gateway antwortet',
     keep: '# erst wenn alle Prüfungen oben bestanden sind: das neue Netzwerk behalten',
-    cardsTitle: (host) => `Zuerst die Netzwerkkarten von ${host}`,
+    cardsTitle: (host) => `Die Namen der Netzwerkkarten von ${host} berichtigen`,
     cards: (host, names) =>
       `Laut letztem Auslesen hat ${host} kein ${names}: Seine Karten heissen anders als in der Planung. Mit dieser Datei verlöre er sein Netzwerk, darum gibt StrataProx keine. Trag die Namen, die er hat, unter Netzwerk → Namen der Netzwerkports ein, oder lies die Server neu aus, falls die Karten seither umbenannt wurden.`,
     cardsList: '# die Namen, die die Karten haben',

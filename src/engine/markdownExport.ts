@@ -19,7 +19,10 @@ import { addressRange } from './networkRenderer.ts';
 import {
   groupTitle,
   interfacesRead,
+  bridgeTable,
+  guestVlanRows,
   netPorts,
+  trafficName,
   planNotes,
   portGroups,
   trafficPorts,
@@ -240,7 +243,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
       t.trafficHead,
       trafficPorts(config, plan, locale, t.meshCarrier)
         .map(({ a, iface, carrier }) => [
-          roleLabel(a.role, locale),
+          trafficName(config, a, locale),
           real.has(a.role)
             ? `\`${real.get(a.role)!}\``
             : iface === a.iface
@@ -255,6 +258,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
           a.mtu,
         ])
         .concat(
+          guestVlanRows(config, plan, locale).map((v) => [v.name, `\`${v.iface}\``, v.carrier, `${v.vlan}`, v.subnet, '—', 1500]), // prettier-ignore
           netPorts(config, plan, locale).map((n) => [
             n.name,
             `\`${n.iface}\``,
@@ -267,6 +271,11 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
         ),
     ),
   );
+  const bridges = bridgeTable(config, plan, locale);
+  if (bridges.length > 0) {
+    h(4, t.bridges);
+    p(table(t.bridgesHead, bridges.map((b) => [`\`${b.name}\``, b.port, b.vlans, b.note]))); // prettier-ignore
+  }
   for (const g of portGroups(config, plan, true)) {
     h(4, groupTitle(t.ports, g));
     p(

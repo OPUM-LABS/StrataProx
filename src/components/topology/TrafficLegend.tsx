@@ -9,6 +9,7 @@ const FILL: Record<Traffic, string> = {
   storage: 'fill-traffic-storage',
   ceph: 'fill-traffic-ceph',
   backup: 'fill-traffic-backup',
+  server: 'fill-traffic-server',
   witness: 'fill-traffic-witness',
 };
 

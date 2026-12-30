@@ -1,7 +1,7 @@
 import { rules as enRules } from '../i18n/en/rules/index.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { DEFAULT_BRIDGE } from '../model/schema.ts';
+import { DEFAULT_BRIDGE, pveAlias } from '../model/schema.ts';
 import { containsIp, ipToInt, networkCidr, overlaps, parseCidr } from '../lib/ipv4.ts';
 import {
   DEFAULT_SDN,
@@ -190,13 +190,21 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
   return problems;
 }
 
+/** With what the VNets are for, as the table calls them, in place of their IDs. */
+export function withVnetNames(config: ProjectConfig, text: SdnProblemText): SdnProblemText {
+  const name = (id: string) => config.network.sdn.vnets.find((v) => v.id === id)?.alias || id;
+  // Of these the ID itself is what is wrong.
+  if (!('id' in text) || text.code === 'duplicateId' || text.code === 'nameTaken') return text;
+  return { ...text, id: name(text.id), ...('other' in text && { other: name(text.other) }) };
+}
+
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** `pvesh` commands that create one VNet of the zone and its subnet (not yet applied). */
 export function vnetCreate(sdn: SdnPlan, v: Vnet): string[] {
   const opts = [`--vnet ${v.id}`, `--zone ${sdn.zoneId}`];
   if (sdn.type !== 'simple') opts.push(`--tag ${v.tag}`);
-  if (v.alias) opts.push(`--alias ${shellQuote(v.alias)}`);
+  if (v.alias) opts.push(`--alias ${shellQuote(pveAlias(v.alias))}`);
   const lines = [`pvesh create /cluster/sdn/vnets ${opts.join(' ')}`];
   if (v.subnet) {
     const sub = [`--subnet ${networkCidr(v.subnet)}`, '--type subnet'];

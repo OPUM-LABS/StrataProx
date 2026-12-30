@@ -151,7 +151,7 @@ export const network = {
     portal: (san: string, n: number | null) => `${san}, portal${n === null ? '' : ` ${n}`}`,
     gateway: 'Gateway',
     vnetGateway: (id: string) => `Gateway of ${id}`,
-    oob: 'Out-of-band',
+    oob: 'Remote maintenance',
     elsewhere: 'Another site',
     outside: 'Not in this plan',
     suggested: 'suggested',

@@ -81,6 +81,8 @@ export const markdown = {
   traffic: 'Traffic & VLANs',
   trafficHead: ['Traffic', 'Interface', 'Carrier', 'VLAN', 'Subnet', 'Server addresses', 'MTU'],
   untagged: 'untagged',
+  bridges: 'Bridges',
+  bridgesHead: ['Bridge', 'Port', 'VLANs', 'What for'],
   shares: (role: string) => `shares ${role}`,
   ports: 'Physical ports (per server)',
   shared: 'Gateway, DNS and time servers',

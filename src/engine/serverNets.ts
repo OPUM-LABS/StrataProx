@@ -14,6 +14,9 @@ import { takenVlans } from './guestVlans.ts';
 import { mainBridge } from './mainBridge.ts';
 import { moreBridges, removeBridge, subnetFrom } from './moreBridges.ts';
 import { planForNode, planNetwork, type Link, type NetworkPlan } from './networkGenerator.ts';
+import type { Locale } from '../i18n/types.ts';
+import { allNodes } from './networkRenderer.ts';
+import { usesOf } from './networkUse.ts';
 import { moveNetwork } from './portPlan.ts';
 import { netKey } from './router.ts';
 import {
@@ -130,7 +133,7 @@ const linkOn = (plan: NetworkPlan, s: Seat): Link | undefined =>
 
 /**
  * Where a network can sit: a bridge that has a port on every server, as the others could not be
- * reached without one; a bond or a port only as long as the servers have the same.
+ * reached without one; a bond or a port that every server has by this name.
  */
 export function seats(c: Config): Seat[] {
   const views = viewsOf(c);
@@ -139,22 +142,49 @@ export function seats(c: Config): Seat[] {
   const bridges = first.plan.bridges
     .map((b): Seat => ({ bridge: b.name }))
     .filter((s) => views.every((v) => linkOn(v.plan, s)));
-  const links = views.length > 1 ? [] : first.plan.links.flatMap((l): Seat[] => (l.bridge ? [] : [{ link: l.name }])); // prettier-ignore
+  const links = first.plan.links
+    .flatMap((l): Seat[] => (l.bridge ? [] : [{ link: l.name }]))
+    .filter((s) => views.every((v) => linkOn(v.plan, s)));
   return [...bridges, ...links];
 }
+
+/** What runs on each of them, on whichever server; empty = nothing does. */
+export function seatUses(c: Config, locale: Locale): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { plan } of viewsOf(c))
+    for (const l of plan.links) {
+      const name = l.bridge ?? l.name;
+      const uses = usesOf(c, plan, l, locale).map((u) => (u.startsWith(`${name} `) ? u.slice(name.length + 1) : u)).filter((u) => u !== name); // prettier-ignore
+      out.set(name, [...new Set([...(out.get(name) ?? []), ...uses])]);
+    }
+  return out;
+}
+
+/** What it sits on, by server where they differ: `pve1, pve3: nic1 · pve2: vmbr0`. */
+export function seatsNow(c: Config, what: TrafficRole | { net: string }): string {
+  const hosts = new Map(allNodes(c).map((n) => [n.index, n.hostname]));
+  const by = new Map<string, string[]>();
+  for (const { at, plan } of viewsOf(c)) {
+    const on = seatOf(plan.links.find((l) => l.name === linkOfNet(plan, what)));
+    const name = on ? seatName(on) : '–';
+    by.set(name, [...(by.get(name) ?? []), ...at.nodes.flatMap((n) => hosts.get(n) ?? [])]);
+  }
+  return [...by].map(([name, on]) => `${on.join(', ')}: ${name}`).join(' · ');
+}
+
+const linkOfNet = (plan: NetworkPlan, what: TrafficRole | { net: string }): string | undefined =>
+  typeof what === 'string'
+    ? plan.assignments.find((a) => a.role === what)?.link
+    : plan.nets.find((n) => n.id === what.net)?.link;
 
 const seatOf = (l: Link | undefined): Seat | null =>
   l ? (l.bridge ? { bridge: l.bridge } : { link: l.name }) : null;
 
 /** What it sits on now; null = not the same on every server, or on the cables between them. */
 export function seatNow(c: Config, what: TrafficRole | { net: string }): Seat | null {
-  const found = viewsOf(c).map(({ plan }) => {
-    const name =
-      typeof what === 'string'
-        ? plan.assignments.find((a) => a.role === what)?.link
-        : plan.nets.find((n) => n.id === what.net)?.link;
-    return seatOf(plan.links.find((l) => l.name === name));
-  });
+  const found = viewsOf(c).map(({ plan }) =>
+    seatOf(plan.links.find((l) => l.name === linkOfNet(plan, what))),
+  );
   const [one] = found;
   return one && found.every((s) => s && seatName(s) === seatName(one)) ? one : null;
 }
@@ -172,16 +202,19 @@ export function withSeat(c: Config, what: TrafficRole | { net: string }, to: Sea
   const id = typeof what === 'string' ? null : what.net;
   const vlan = typeof what === 'string' ? c.network.addressing.vlans[what].id : null;
   return viewsOf(c).reduce((next, { at, plan }) => {
-    const ref = linkOn(plan, to)?.members[0]?.ref;
-    if (!ref) return next;
+    const link = linkOn(plan, to);
+    const ref = link?.members[0]?.ref;
+    // It is there already: then its tag stays, too.
+    if (!ref || link?.name === linkOfNet(plan, what)) return next;
     return withLinks(next, at, (view) => {
       if (id !== null) return withNetOn(view, id, ref);
       // A server where it had no port of its own so far gets it as well.
       const has = planNetwork(view).assignments.some((a) => a.role === what);
-      if (vlan === null || !has || !view.network.switch.vlan8021q)
+      if (!has || !view.network.switch.vlan8021q)
         return moveNetwork(view, what as TrafficRole, ref);
-      const r = setServerVlan(view, ref, vlan, 'tagged');
-      return 'no' in r ? view.network.portLayout : r.layout;
+      // The same as at the port itself: no other network gets another tag by it.
+      const r = setServerVlan(view, ref, vlan ?? 'native', vlan === null ? 'untagged' : 'tagged', true); // prettier-ignore
+      return 'no' in r ? moveNetwork(view, what as TrafficRole, ref) : r.layout;
     });
   }, c);
 }
@@ -200,15 +233,21 @@ export function asVlan(
   vlan: number;
   seat: Seat | null;
   no: 'unknown' | 'noPort' | 'taken' | null;
+  /** The bond or port that was typed, when it is `on` that has it. */
+  under: string | null;
 } | null {
   const m = /^([A-Za-z][\w-]*)\.(\d{1,4})$/.exec(text.trim());
   const vlan = Number(m?.[2]);
   if (!m || vlan < 1 || vlan > 4094) return null;
-  const on = m[1]!;
-  const seat = seats(c).find((s) => seatName(s) === on) ?? null;
+  const all = seats(c);
+  // A bond or port under a bridge: the VLAN is on the bridge then.
+  const over = [...new Set(viewsOf(c).map((v) => v.plan.links.find((l) => l.name === m[1])?.bridge))]; // prettier-ignore
+  const under = over.length === 1 && over[0] && over[0] !== m[1] ? m[1]! : null;
+  const on = under ? over[0]! : m[1]!;
+  const seat = all.find((s) => seatName(s) === on) ?? null;
   const bridge = [mainBridge(c), ...moreBridges(c).map((b) => b.name)].includes(on);
   const no = !seat ? (bridge ? 'noPort' : 'unknown') : takenVlans(c).has(vlan) ? 'taken' : null;
-  return { on, vlan, seat, no };
+  return { on, vlan, seat, no, under };
 }
 
 /**
@@ -225,13 +264,15 @@ export function vlanInstead(
   const next = addServerNet(c, vlan);
   const made = serverNets(next).at(-1);
   if (next === c || !made) return c;
-  const done = withSeat(next, { net: made.id }, seat);
   const was = moreBridges(c).find((b) => b.name === bridge);
+  // What the bridge was to be for is what the network is for.
+  const called = was?.note ? changeServerNet(next, made.id, { name: was.note }) : next;
+  const done = withSeat(called, { net: made.id }, seat);
   const used =
     seatName(seat) === bridge ||
     viewsOf(c).some((v) => v.plan.links.some((l) => l.bridge === bridge)) ||
     guests.some((g) => [g.network, ...g.nets.map((n) => n.network)].some((n) => n === bridge || n.startsWith(`${bridge} VLAN `))); // prettier-ignore
-  return was && !was.note && !was.subnet && !used ? removeBridge(done, bridge) : done;
+  return was && !was.subnet && !used ? removeBridge(done, bridge) : done;
 }
 
 /** VLAN interfaces with an address on this server that the design does not have. */

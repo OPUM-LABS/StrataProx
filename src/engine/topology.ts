@@ -94,7 +94,16 @@ import {
  */
 
 export type Tone =
-  'vm' | 'storage' | 'ceph' | 'management' | 'corosync' | 'backup' | 'witness' | 'muted' | 'danger';
+  | 'vm'
+  | 'storage'
+  | 'ceph'
+  | 'management'
+  | 'corosync'
+  | 'backup'
+  | 'server'
+  | 'witness'
+  | 'muted'
+  | 'danger';
 
 export interface Pt {
   x: number;
@@ -102,7 +111,7 @@ export interface Pt {
 }
 
 /** Kinds of traffic the diagram can be filtered by (the legend's entries). */
-export type Traffic = 'vm' | 'management' | 'corosync' | 'storage' | 'ceph' | 'backup' | 'witness';
+export type Traffic = 'vm' | 'management' | 'corosync' | 'storage' | 'ceph' | 'backup' | 'server' | 'witness'; // prettier-ignore
 export const TRAFFIC: readonly Traffic[] = [
   'vm',
   'management',
@@ -110,6 +119,7 @@ export const TRAFFIC: readonly Traffic[] = [
   'storage',
   'ceph',
   'backup',
+  'server',
   'witness',
 ];
 const isTraffic = (tone: Tone): tone is Traffic => (TRAFFIC as readonly string[]).includes(tone);
@@ -354,7 +364,7 @@ const PURPOSE_TONE: Record<LinkPurpose, Tone> = {
   management: 'management',
   corosync: 'corosync',
   bridge: 'vm',
-  server: 'management',
+  server: 'server',
   unused: 'muted',
 };
 
@@ -457,17 +467,26 @@ function linkDetail(
   /** Without the bridge, where that stands beside it already. */
   bare = false,
 ): string {
-  const parts = l.purposes.map((p) =>
-    p === 'frontend' || p === 'bridge'
-      ? `${l.bridge && !bare ? `${l.bridge} · ` : ''}${t.purpose[p]}${sdnTags && p === 'frontend' ? ` (${t.sdnVlans(sdnTags)})` : ''}`
+  const vms = hasVms(l, plan);
+  const tags = sdnTags ? ` (${t.sdnVlans(sdnTags)})` : '';
+  const nets = plan.nets.filter((n) => n.link === l.name).map((n) => n.name || `VLAN ${n.vlan}`);
+  const parts = l.purposes
+    .flatMap((p) => (p === 'server' || (p === 'frontend' && !vms && bare) ? [] : [p]))
+    .map((p) =>
+      // prettier-ignore
+      p === 'frontend' && !vms
+      ? (l.bridge ?? t.purpose[p])
+      : p === 'frontend' || p === 'bridge'
+      ? `${l.bridge && !bare ? `${l.bridge} · ` : ''}${t.purpose[p]}${p === 'frontend' ? tags : ''}`
       : p === 'storage' && storageNames
         ? `${t.purpose[p]} (${storageNames})`
         : t.purpose[p],
-  );
+    );
   const extra = plan.assignments
     .filter((a) => a.link === l.name && (a.role === 'corosync0' || a.role === 'corosync1'))
     .map((a) => (a.role === 'corosync0' ? 'link0' : 'link1'));
   const roles = [...new Set(parts)];
+  if (vms && !l.purposes.includes('frontend')) roles.push(`${t.purpose.frontend}${tags}`);
   const has = (role: string) => plan.assignments.some((a) => a.link === l.name && a.role === role);
   // What rides on a link that is there for something else.
   if (ceph && !l.purposes.includes('cephCluster')) roles.push('Ceph');
@@ -475,6 +494,7 @@ function linkDetail(
   if (has('management') && !l.purposes.includes('management')) roles.push(t.purpose.management);
   if (extra.length && !l.purposes.includes('corosync'))
     roles.push(t.corosyncLinks(extra.join('+')));
+  roles.push(...nets);
   return roles.join(', ');
 }
 
@@ -2606,8 +2626,17 @@ export function buildTopology(
 }
 
 /** Every kind of traffic a link carries (a bond often carries several). */
+/** Whether the networks of the VMs go over this link; before there is any, their bridge counts. */
+function hasVms(link: Link, plan: NetworkPlan): boolean {
+  const nets = plan.assignments.filter((a) => a.role === 'vm');
+  return nets.length > 0 ? nets.some((a) => a.link === link.name) : link.purposes.includes('frontend'); // prettier-ignore
+}
+
 export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean): Traffic[] {
-  const own = link.purposes.map((p) => PURPOSE_TONE[p]).filter((t): t is Traffic => isTraffic(t));
+  const all = link.purposes.map((p) => PURPOSE_TONE[p]).filter((t): t is Traffic => isTraffic(t));
+  // With tunnels the VMs go over the port of the servers' own network, not over the bridge.
+  const away = link.purposes.includes('frontend') && !link.purposes.includes('bridge') && !hasVms(link, plan); // prettier-ignore
+  const own = away ? all.filter((t) => t !== 'vm') : all;
   // A Corosync ring can ride on a link whose main purpose is something else (link1 on mgmt).
   const ring = plan.assignments.some(
     (a) => a.link === link.name && (a.role === 'corosync0' || a.role === 'corosync1'),
@@ -2625,10 +2654,12 @@ export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean):
   return [
     ...new Set<Traffic>([
       ...own,
+      ...(hasVms(link, plan) ? (['vm'] as const) : []),
       ...(storage ? (['storage'] as const) : []),
       ...(ceph ? (['ceph'] as const) : []),
       ...(has('management') ? (['management'] as const) : []),
       ...(ring ? (['corosync'] as const) : []),
+      ...(plan.nets.some((n) => n.link === link.name) ? (['server'] as const) : []),
     ]),
   ];
 }

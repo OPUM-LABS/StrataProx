@@ -245,6 +245,11 @@ export const projects: Translation<typeof en> = {
     },
     devices: {
       ports: (name) => `${name}: Ports`,
+      bridge: (name) => `Port von ${name}`,
+      bridgeName: 'Name der Bridge',
+      bonds: 'Bonds',
+      vlansOf: (port) => `VLANs auf ${port}`,
+      plain: 'ungetaggt',
       rows: (name) => `${name}: Reihenfolge der Ports`,
       ...{ oneRow: 'eine Reihe', fromTop: 'von oben links', fromBelow: 'von unten links' },
       port: (name, port) => `${name}, Port ${port}`,

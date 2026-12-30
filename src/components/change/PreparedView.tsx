@@ -29,7 +29,11 @@ export function PreparedView({ onEditTarget }: { onEditTarget: () => void }) {
   const running = useProject((s) => s.preparing!.main.change?.name ?? null);
   const rename = useProject((s) => s.namePrepared);
   const [name, setName] = useState(change.name);
-  const plan = useMemo(() => buildChangePlan(config, change, locale), [config, change, locale]);
+  const guests = useProject((s) => s.guests);
+  const plan = useMemo(
+    () => buildChangePlan(config, change, locale, {}, undefined, guests),
+    [config, change, locale, guests],
+  );
   const picture = useMemo(
     () => changePicture(change.before, config, plan.items, change, locale),
     [change, config, plan, locale],

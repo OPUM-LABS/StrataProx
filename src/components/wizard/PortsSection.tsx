@@ -6,7 +6,8 @@ import { portKey } from '../../engine/portStates.ts';
 import { portSets } from '../../engine/serverPorts.ts';
 import { storageNetwork } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { useT } from '../../i18n/index.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import { besideStorage } from '../../engine/networkUse.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { derive, isHomelab } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -40,6 +41,8 @@ export function PortsSection() {
   const given = nicNamesGiven(network);
   const plan = useNetworkPlan();
   const storageOn = storageNetwork(config, plan);
+  const locale = useLocale();
+  const beside = besideStorage(config, plan, locale);
   const storage = [
     plan.mesh
       ? g.outcome.fullMesh
@@ -47,7 +50,9 @@ export function PortsSection() {
         ? g.summary.none
         : storageOn.shared
           ? g.summary.sharedNetwork
-          : g.summary.ownNetwork,
+          : beside.length > 0
+            ? g.summary.besideNetwork(beside.join(', '))
+            : g.summary.ownNetwork,
     ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
   ].join(' · ');
 

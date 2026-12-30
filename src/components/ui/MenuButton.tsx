@@ -113,7 +113,7 @@ export function MenuButton({
               move(-1);
             }
           }}
-          className="fixed inset-auto m-0 w-max min-w-56 rounded-sm border border-slate-200 bg-white p-0 py-1 text-inherit shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          className="fixed inset-auto m-0 w-max max-w-[calc(100vw-8px)] min-w-56 rounded-sm border border-slate-200 bg-white p-0 py-1 text-inherit shadow-sm dark:border-slate-800 dark:bg-slate-950"
         >
           {items.length === 0 ? (
             <p className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{empty}</p>
@@ -134,9 +134,7 @@ export function MenuButton({
                   {item.label}
                 </span>
                 {item.sub && (
-                  <span className="whitespace-nowrap text-slate-600 dark:text-slate-400">
-                    {item.sub}
-                  </span>
+                  <span className="min-w-0 text-slate-600 dark:text-slate-400">{item.sub}</span>
                 )}
                 {item.warn && (
                   <span className="ml-auto rounded-sm bg-amber-500/15 px-1.5 text-xs whitespace-nowrap text-amber-800 dark:text-amber-300">

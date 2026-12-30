@@ -7,6 +7,7 @@ import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { onlyForMaintenance } from '../../model/switches.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
+import { movedGuests } from '../guestReach.ts';
 import { guestVlanId } from '../guestVlans.ts';
 import { mainBridge } from '../mainBridge.ts';
 import { guestNetwork, planNetwork, type NetworkPlan } from '../networkGenerator.ts';
@@ -84,6 +85,33 @@ export const guestRules: Rule[] = [
           ...{ name: nameOf(g), guest: g.id, note: r.note(ip, subnet) },
         })),
         inputs: { guests: out.map((x) => `${x.g.id}=${x.ip}`).join(',') },
+      };
+    },
+  },
+  {
+    // A bridge that loses its port, or gets that of another network, takes its VMs along.
+    id: 'network.vms-moved',
+    category: 'network',
+    step: 'network',
+    field: 'network.bridges',
+    docs: DOCS.networkConfig,
+    evaluate: ({ config, before, guests, t, locale }) => {
+      if (!before) return undefined;
+      const all = movedGuests(before, config, guests);
+      if (all.length === 0) return null;
+      const r = t.network['network.vms-moved'];
+      const label = MESSAGES[locale].common.labels.trafficRole;
+      const cut = all.filter((m) => m.into === null);
+      const count = new Set((cut.length > 0 ? cut : all).map((m) => m.guest)).size;
+      return {
+        severity: cut.length > 0 ? 'critical' : 'warning',
+        title: cut.length > 0 ? r.cut(count) : r.title(count),
+        detail: r.detail,
+        items: all.map(({ guest, id, into }) => ({
+          ...{ name: nameOf(guest), guest: guest.id },
+          note: into === null ? r.none(id) : r.into(id, label[into]),
+        })),
+        inputs: { guests: all.map((m) => `${m.guest.id}:${m.id}:${m.into ?? ''}`).join() },
       };
     },
   },

@@ -27,7 +27,15 @@ export function NetworksSection() {
   const a = config.network.addressing;
   const r = t.wizard.router;
   const kinds = [r.kinds.router, r.kinds.firewall, r.kinds.switch];
-  const note = [n.vlanTableNote, r.text, ...kinds.map((k) => `${k.label}: ${k.text}`), r.networksNote].join(' '); // prettier-ignore
+  const note = (
+    <span className="flex flex-col gap-1.5">
+      {[n.vlanTableNote, r.text, ...kinds.map((k) => `${k.label}: ${k.text}`), r.networksNote].map(
+        (x) =>
+          // prettier-ignore
+          <span key={x}>{x}</span>,
+      )}
+    </span>
+  );
   const [open, show] = useState<string | null>(null);
   const row = useMemo(() => ({ open, show }), [open]);
   return (
@@ -38,14 +46,28 @@ export function NetworksSection() {
         question={g.questions.networks}
         terms={
           plan.derived.isCluster
-            ? ['corosync', 'vlan', 'sdn', 'vnet', 'fullMesh', 'jumbo']
-            : ['vlan', 'vnet', 'jumbo']
+            ? [
+                'corosync',
+                'vlan',
+                'bridge',
+                'linuxVlan',
+                'bond',
+                'sdn',
+                'vnet',
+                'fullMesh',
+                'jumbo',
+              ]
+            : ['vlan', 'bridge', 'linuxVlan', 'bond', 'vnet', 'jumbo']
         }
       >
         <SubPanel
           title={t.wizard.ipPlan.networks}
           field="network.addressing.networks"
-          meta={<AddVmNetwork />}
+          meta={
+            <span data-field="network.add">
+              <AddVmNetwork />
+            </span>
+          }
         >
           <PanelRow cols={1} note={note}>
             <KnownRouter />

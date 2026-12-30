@@ -179,6 +179,8 @@ export function evaluate(
   guests: readonly Guest[] = [],
   /** VMs of the old platform that are still to move here. */
   moves: readonly Move[] = [],
+  /** The cluster as it runs, for what a change takes away from it. */
+  before?: ProjectConfig,
 ): Evaluation {
   const d = derive(config);
   // What was read before a server is installed anew says nothing about how it runs.
@@ -208,7 +210,7 @@ export function evaluate(
   };
 
   for (const rule of rules) {
-    const ctx = { config, d, live, raid, guests, moves, t, locale };
+    const ctx = { config, before, d, live, raid, guests, moves, t, locale };
     const answer = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
     const found = answer && rule.ports ? withWhose(config, answer, t.network.portNamesOf) : answer;
     const rated =

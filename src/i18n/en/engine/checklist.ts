@@ -120,7 +120,7 @@ export const checklist = {
       ],
       heading: (name: string, total: number, speeds: string) =>
         `${name}: ${total} port${total === 1 ? '' : 's'} (${speeds})`,
-      native: 'native',
+      native: 'no number',
       proposed: 'proposed by StrataProx',
     },
     csvHeader: [

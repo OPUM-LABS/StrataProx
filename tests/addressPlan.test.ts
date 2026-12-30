@@ -105,7 +105,7 @@ describe('IP plan', () => {
     const csv = addressCsv(c, planNetwork(c), 'en');
     expect(csv).toContain('10.10.10.5,QDevice (witness),,Management,');
     expect(csv).toMatch(/10\.10\.10\.5,.*,suggested\r\n/);
-    expect(csv).toMatch(/10\.10\.99\.11,pve1,BMC,Out-of-band/);
+    expect(csv).toMatch(/10\.10\.99\.11,pve1,BMC,Remote maintenance/);
     expect(addressCsv(acceptAll(c), planNetwork(c), 'en')).not.toContain('suggested');
     const step = buildDeploymentPlan(c, planNetwork(c)).prepare.find(
       (s) => s.id === 'prep.dns-ntp',

@@ -945,7 +945,7 @@ export const change = {
       tagged: string,
       mtu: number,
     ) =>
-      `#   switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'no LAG'}, ${untagged === null ? 'no untagged VLAN' : untagged === 'native' ? 'untagged: native VLAN' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
+      `#   switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'no LAG'}, ${untagged === null ? 'no untagged VLAN' : untagged === 'native' ? 'untagged, VLAN without a number' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
     unused: (sw: string, port: string) => `#   switch ${sw}, ${port}: no longer used`,
     bondCheck: (mode: string, members: number) =>
       `# Bonding Mode: ${mode}; ${members} members, each MII Status: up`,
@@ -977,6 +977,7 @@ export const change = {
       [
         lag && `LACP ${lag}`,
         typeof untagged === 'number' && `untagged VLAN ${untagged}`,
+        untagged === 'native' && 'untagged, VLAN without a number',
         tagged.length > 0 && `tagged ${tagged.join(', ')}`,
         mtu > 1500 && `MTU ${mtu}`,
       ]
@@ -992,8 +993,12 @@ export const change = {
     removeTitle: 'Pull the cables nothing uses any more',
     removeDetail:
       'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',
-    line: (sw: string, port: string, to: string) =>
-      port ? `# ${sw}, port ${port}: ${to}` : `# ${sw}, a free port: ${to}`,
+    line: (sw: string, port: string, to: string, old = false) =>
+      port
+        ? `# ${sw}, port ${port}: ${to}`
+        : old
+          ? `# ${sw}: ${to}`
+          : `# ${sw}, a free port: ${to}`,
   },
   vlans: {
     guestAddTitle: (name: string) => `Use the new network ${name}`,
@@ -1005,6 +1010,17 @@ export const change = {
     guestRemoveDetail: (vlan: number) =>
       `No guest may use VLAN ${vlan} any more. The search shows those that still do; give them another network first.`,
     guestFind: '# must print nothing',
+    inDesign: (names: string) => `# in StrataProx these are: ${names}`,
+    takenTitle: 'These VMs do not keep their network',
+    takenDetail:
+      'Nobody moves them, but what they are on changes. If that is not what you want, go back to the design. Otherwise tell the people who use them, and do it when they can do without.',
+    takenLine: (guest: string, network: string, other: string) =>
+      `# ${guest}, on ${network}: ${other ? `in the network ${other} from then on` : 'without a network from then on'}`,
+    switchedTitle: 'Put the VMs on the other network',
+    switchedDetail:
+      'Their bridge has another name now, or they are somewhere else in the design. Until this is done they have no network. The commands keep the MAC address and everything else of the card.',
+    switchedWhere: '# on every server; where a VM is not, nothing happens',
+    switchedLine: (names: string, from: string, to: string) => `# ${names}: ${from} → ${to}`,
     bridgesTitle: 'Move the guests from the SDN to the bridges',
     bridgesDetail:
       'The servers stay as they are: their bridges carry every VLAN already. Move the network device of each guest from its VNet to the bridge, one guest at a time; its network is gone for a moment. Then the VNets and the zone go.',
@@ -1082,7 +1098,7 @@ export const change = {
     writeFile: '# write the new /etc/network/interfaces (below), then:',
     gateway: '# the gateway answers',
     keep: '# only when every check above passed: keep the new network',
-    cardsTitle: (host: string) => `Network cards of ${host} first`,
+    cardsTitle: (host: string) => `Correct the names of the network cards of ${host}`,
     cards: (host: string, names: string) =>
       `As last read, ${host} has no ${names}: its cards have other names than the design. With this file it would lose its network, so StrataProx gives none. Enter the names it has under Networking → Names of the network ports, or read the servers again if the cards were renamed since.`,
     cardsList: '# the names the cards have',

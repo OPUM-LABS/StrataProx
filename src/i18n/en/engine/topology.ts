@@ -109,6 +109,7 @@ export const topology = {
     storage: 'Storage / migration',
     ceph: 'Ceph',
     backup: 'Backup',
+    server: 'Other networks of the servers',
     witness: 'QDevice witness',
   },
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>

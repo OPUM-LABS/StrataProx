@@ -1074,7 +1074,7 @@ export const output: Translation<typeof en> = {
       linkText:
         'Das Projekt steckt im Link selbst: Nichts wird hochgeladen, und wer den Link hat, kann es lesen.',
       fileInstead:
-        'Oder die Projektdatei. Anders als der Link enthält sie immer alles: die von den Servern gelesenen Daten, die Gäste, die Häkchen und das Protokoll.',
+        'Oder die Projektdatei. Anders als der Link enthält sie immer alles, mit allen Namen: die von den Servern gelesenen Daten, die VMs, die Häkchen und das Protokoll. „Namen weglassen“ gilt für sie nicht.',
       fileText:
         'Alles, was du eingegeben hast, samt akzeptierten Risiken, Häkchen und Protokoll. Zum Wiederöffnen: Projekte → Neues Projekt → Eine Projektdatei.',
       file: 'Projektdatei herunterladen',

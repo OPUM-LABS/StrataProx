@@ -6,6 +6,8 @@ import { moveBridge } from './moreBridges.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { moveNetwork } from './portPlan.ts';
+import type { Locale } from '../i18n/types.ts';
+import { usesOf } from './networkUse.ts';
 import { portSets, serverVlans, withLinks, type PortsOf } from './serverPorts.ts';
 
 /** The port of a bridge on each kind of server, and what runs through it. Pure. */
@@ -16,14 +18,15 @@ export interface BridgePlace {
   /** A port of the bond or port it is on; null = on none. */
   now: string | null;
   /** Where it can go: ports another bridge has are not free. */
-  options: { ref: string; name: string; kind: 'bond' | 'port' }[];
+  options: { ref: string; name: string; kind: 'bond' | 'port'; uses: string[] }[];
 }
 
-export function bridgePlaces(c: ProjectConfig, name: string): BridgePlace[] {
+export function bridgePlaces(c: ProjectConfig, name: string, locale: Locale = 'en'): BridgePlace[] {
   const base = planNetwork(c);
   const hosts = new Map(allNodes(c).map((n) => [n.index, n.hostname]));
   return portSets(c).map((at) => {
-    const { links } = planForNode(c, at.nodes[0]!, base);
+    const plan = planForNode(c, at.nodes[0]!, base);
+    const { links } = plan;
     const free = links.filter((l) => !l.bridge || l.bridge === name);
     return {
       at,
@@ -33,6 +36,7 @@ export function bridgePlaces(c: ProjectConfig, name: string): BridgePlace[] {
         ref: l.members[0]!.ref,
         name: l.name,
         kind: l.kind === 'bond' ? 'bond' : 'port',
+        uses: usesOf(c, plan, l, locale),
       })),
     };
   });
@@ -79,8 +83,7 @@ export function bridgeVlans(
     found = true;
     const list = serverVlans(at.own ? configForNode(c, at.nodes[0]!) : c, plan, link.members[0]!.ref, []); // prettier-ignore
     const untagged = list.find((v) => v.as === 'untagged')?.vlan;
-    // The VMs on a further bridge go without a tag, unless nothing is to.
-    plain ??= untagged ?? (link.purposes.includes('bridge') && link.native !== null ? 'native' : null); // prettier-ignore
+    plain ??= untagged ?? null;
     for (const v of list) if (v.as === 'tagged' && typeof v.vlan === 'number') tagged.add(v.vlan);
   }
   if (!found) return null;
@@ -97,10 +100,11 @@ export function guestsWithoutVlan(
   name: string,
   guests: readonly Guest[],
 ): Guest[] {
-  const none = portSets(c).some(
-    (at) =>
-      planForNode(c, at.nodes[0]!, base).links.find((l) => l.bridge === name)?.native === null,
-  );
+  const none = portSets(c).some((at) => {
+    const plan = planForNode(c, at.nodes[0]!, base);
+    const link = plan.links.find((l) => l.bridge === name);
+    return link?.native === null && !link.open && !plan.assignments.some((a) => a.link === link.name && a.vlan === null); // prettier-ignore
+  });
   if (!none || !c.network.switch.vlan8021q) return [];
   return guests.filter((g) => g.network === name || g.nets.some((n) => n.network === name));
 }

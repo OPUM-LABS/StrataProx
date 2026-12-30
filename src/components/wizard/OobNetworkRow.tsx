@@ -7,9 +7,9 @@ import { OobSchema } from '../../model/schema.ts';
 import { onlyForMaintenance } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { RoutedField, TextField, VlanField } from './NetworkFields.tsx';
+import { RoutedField, VlanField } from './NetworkFields.tsx';
+import { SubnetField } from './SubnetField.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
-import { RoutedText } from './RoutedBy.tsx';
 
 const parseSubnet = zodParser(OobSchema.shape.subnet);
 const link =
@@ -54,7 +54,7 @@ export function OobNetworkRow() {
       vlan={alone || oob.vlan === null ? n.untagged : String(oob.vlan)}
       color={alone ? null : oob.vlan}
       subnet={oob.subnet}
-      routed={<RoutedText of="oob" />}
+      routed={'oob'}
       linked
       alert={
         other && (
@@ -90,14 +90,12 @@ export function OobNetworkRow() {
           placeholder={n.untagged}
         />
       )}
-      <TextField
-        label={n.colSubnet}
+      <SubnetField
         of={n.oobTitle}
         field="network.oob.subnet"
         value={oob.subnet}
         parse={parseSubnet}
         onCommit={(subnet) => update({ oob: { ...oob, subnet } })}
-        mono
       />
       <RoutedField of="oob" name={n.oobTitle} />
     </NetworkLine>

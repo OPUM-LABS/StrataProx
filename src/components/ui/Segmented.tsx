@@ -144,7 +144,9 @@ export function Segmented<T extends string>({
                       <span className="flex min-w-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:shrink-0">
                         {opt.icon}
                         {/* A long word breaks, too: it must not run into the sign beside it. */}
-                        <span className="min-w-0 wrap-break-word hyphens-auto">{opt.label}</span>
+                        <span className="min-w-0 wrap-break-word hyphens-auto [hyphenate-limit-chars:14_6_6]">
+                          {opt.label}
+                        </span>
                         {opt.description && (quiet || opt.picture) && !short && (
                           <Info of={opt.label}>{opt.description}</Info>
                         )}

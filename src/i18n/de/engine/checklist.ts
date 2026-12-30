@@ -115,7 +115,7 @@ export const checklist: Translation<typeof en> = {
       ],
       heading: (name, total, speeds) =>
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
-      native: 'nativ',
+      native: 'ohne Nummer',
       proposed: 'Vorschlag von StrataProx',
     },
     csvHeader: [

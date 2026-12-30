@@ -5,6 +5,7 @@ import {
   networkRows,
   sharedWith,
   sharePartners,
+  withoutNetwork,
   type NetworkRow,
 } from '../../engine/networks.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
@@ -15,6 +16,8 @@ import { serverInterfaces } from '../../engine/serverInterfaces.ts';
 import { onCables } from '../../engine/serverNets.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { addressesIn } from '../../engine/networkUse.ts';
+import { roleIp } from '../../engine/networkRenderer.ts';
 import { networkCidr } from '../../lib/ipv4.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { VlanSchema, type TrafficRole } from '../../model/schema.ts';
@@ -25,11 +28,12 @@ import { Callout } from './Callout.tsx';
 import { BridgeRows, MainBridge } from './BridgeRows.tsx';
 import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
 import { OobNetworkRow } from './OobNetworkRow.tsx';
-import { RemoveNetwork, RoutedField, TextField, VlanField } from './NetworkFields.tsx';
-import { RoutedText } from './RoutedBy.tsx';
+import { RemoveNetwork, RoutedField, RowNote, VlanField } from './NetworkFields.tsx';
+import { SubnetField } from './SubnetField.tsx';
 import { ServerNetRows } from './ServerNetRows.tsx';
 import { SitsOn } from './SitsOn.tsx';
 import { TableGroup } from './TableGroup.tsx';
+import { useAskForVms } from './useSafeEdit.ts';
 import { VmStack } from './VmStack.tsx';
 import { VmNetworkRows } from './VmNetworkRows.tsx';
 
@@ -223,6 +227,7 @@ function OwnRow({
   const update = useProject((s) => s.updateVlan);
   const remove = useProject((s) => s.removeNetwork);
   const separate = useProject((s) => s.separateNetwork);
+  const ask = useAskForVms();
   const vlan = config.network.addressing.vlans[role];
   const management = role === 'management';
   // In the subnet of the servers it goes the way of that one.
@@ -230,7 +235,9 @@ function OwnRow({
     networkCidr(vlan.subnet) === networkCidr(config.network.addressing.vlans.management.subnet);
   const wayKey = management || inManagement ? 'management' : role === 'vm' ? 'vm' : null;
   const reads = useProject((s) => s.servers);
-  const iface = useMemo(() => serverInterfaces(config, plan, reads).get(role), [config, plan, reads, role]); // prettier-ignore
+  const runs = useProject((s) => s.change?.before ?? s.asRuns);
+  const iface = useMemo(() => serverInterfaces(config, plan, reads, runs).get(role), [config, plan, reads, runs, role]); // prettier-ignore
+  const range = role === 'vm' ? null : addressesIn(config, (node) => roleIp(plan, role, node));
   /** Cables between the servers are no bridge, bond or port one could choose here. */
   const movable = iface?.kind != null && ROLE_OF[role] !== undefined && !onCables(config, role);
   const partners = sharePartners(config, role, plan);
@@ -241,14 +248,14 @@ function OwnRow({
       name={name}
       on={
         iface && {
-          names: iface.names.join(', '),
+          names: iface.text,
           kind: iface.kind ? x.kinds[iface.kind] : undefined,
         }
       }
       vlan={vlan.id === null ? n.untagged : String(vlan.id)}
       color={vlan.id}
       subnet={vlan.subnet}
-      routed={<RoutedText of={wayKey} />}
+      routed={wayKey}
       linked={management}
       alert={
         collision && (
@@ -270,7 +277,11 @@ function OwnRow({
                 {x.useVlan(freeVlan(config, role))}
                 <span className="sr-only">: {name}</span>
               </Button>
-              <Button onClick={() => remove(role, instead)}>
+              <Button
+                onClick={() =>
+                  ask((c) => withoutNetwork(c, role, instead)) && remove(role, instead)
+                }
+              >
                 {instead ? x.share(label[instead]) : x.noSecondLink}
                 <span className="sr-only">: {name}</span>
               </Button>
@@ -288,22 +299,24 @@ function OwnRow({
         onCommit={(id) => update(role, { id })}
         placeholder={n.untagged}
       />
-      <TextField
-        label={n.colSubnet}
+      <SubnetField
         of={name}
         field={management ? 'network.addressing.vlans.management.subnet' : undefined}
         value={vlan.subnet}
         parse={parseSubnet}
         onCommit={(subnet) => update(role, { subnet })}
-        mono
       />
       {movable && <SitsOn what={role} />}
       {wayKey && <RoutedField of={wayKey} name={name} />}
+      {range && <RowNote>{t.wizard.serverNets.addresses(range)}</RowNote>}
+      {management && <RowNote>{x.stays}</RowNote>}
       {(partners.length > 0 || role === 'corosync1') && (
         <RemoveNetwork
           label={x.remove(name)}
           onRemove={() => {
-            remove(role, partners[0] ?? null);
+            const owner = partners[0] ?? null;
+            if (!ask((c) => withoutNetwork(c, role, owner))) return false;
+            remove(role, owner);
             return true;
           }}
         />

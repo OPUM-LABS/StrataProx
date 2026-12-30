@@ -82,6 +82,7 @@ const APPLIES: Record<string, Applies> = {
   'network.vlan-mixed': (c) => c.network.switch.own !== undefined,
   'network.bridge-port': (c) => (c.network.bridges ?? []).length > 0,
   'corosync.busy-link': cluster,
+  'network.slow-migration': cluster,
   'network.switch-alone': (c) => networkSwitches(c).length > 2,
   'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),
   'network.lacp-unsupported': twoSwitches,

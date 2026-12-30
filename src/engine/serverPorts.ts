@@ -15,7 +15,7 @@ import {
   type ProjectConfig,
   type TrafficRole,
 } from '../model/schema.ts';
-import { lacpAcross, bondSwitches } from '../model/switches.ts';
+import { lacpAcross, bondSwitches, noVlansAtAll } from '../model/switches.ts';
 import { guestVlans } from './guestVlans.ts';
 import { guestNetwork, planNetwork, type NetworkPlan, type PlanNic } from './networkGenerator.ts';
 import { mapRefs, sharedPortNodes } from './ownPorts.ts';
@@ -159,7 +159,10 @@ function withSlots(c: Config, at: PortsOf, slots: readonly Slot[]): Config {
       };
     for (const n of own ? [node!] : at.nodes) next = mapRefs(next, n, to);
     // As when a row gets another speed: the storage does not lose the fast ports by that.
-    const { portLayout } = withStorageKept(viewOf(x, node), viewOf(next, node), to).network;
+    const view = viewOf(next, node);
+    // What was on ports that are gone runs somewhere else now: there it is placed from now on.
+    const lost = part.portLayout?.some((l) => l.roles.length > 0 && !l.ports.some(to));
+    const { portLayout } = lost ? { portLayout: explicitLayout(view) } : withStorageKept(viewOf(x, node), view, to).network; // prettier-ignore
     return portLayout ? withPortSettings(next, { portLayout }, node) : next;
   };
   return each(c, at, edit);
@@ -319,6 +322,7 @@ export interface PortVlan {
 /** The networks of the VMs that go over their bridge, by VLAN. */
 function vmVlans(c: Config): number[] {
   const { stack, sdn } = c.network;
+  if (noVlansAtAll(c)) return [];
   if (stack === 'sdn') return sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => v.tag) : [];
   const main = guestNetwork(c).id;
   return [...(main === null ? [] : [main]), ...guestVlans(c).map((v) => v.vlan)];
@@ -334,7 +338,7 @@ function onLink(c: Config, plan: NetworkPlan, name: string) {
   );
   return own.map((a) => ({
     role: a.role,
-    vlan: c.network.addressing.vlans[a.role].id ?? ('native' as const),
+    vlan: (!noVlansAtAll(c) && c.network.addressing.vlans[a.role].id) || ('native' as const),
     untagged: a.vlan === null,
   }));
 }
@@ -352,7 +356,8 @@ export function serverVlans(
   const vms = plan.bridges[0]?.port === link.name ? vmVlans(c) : [];
   const extra = [...(link.vlans ?? []), ...(typeof link.native === 'number' ? [link.native] : [])];
   const own = plan.nets.filter((n) => n.link === link.name).map((n) => n.vlan);
-  const all = [...new Set([...known, ...here.map((h) => h.vlan), ...vms, ...own, ...extra])];
+  const open = link.open ? (['native'] as const) : [];
+  const all = [...new Set([...known, ...here.map((h) => h.vlan), ...vms, ...own, ...extra, ...open])]; // prettier-ignore
   const usual = all.includes('native') ? (['native'] as const) : [];
   const numbers = all.filter((v) => v !== 'native').sort((a, b) => a - b);
   return [...usual, ...numbers].map((vlan): PortVlan => {
@@ -361,7 +366,7 @@ export function serverVlans(
     const isVm = typeof vlan === 'number' && vms.includes(vlan);
     const isOwn = typeof vlan === 'number' && own.includes(vlan);
     const net = plan.nets.find((n) => n.vlan === vlan && n.link !== link.name);
-    const plain = here.some((h) => h.untagged) ? null : (link.native ?? null);
+    const plain = here.some((h) => h.untagged) ? null : link.open ? 'native' : (link.native ?? null); // prettier-ignore
     return {
       vlan,
       roles: mine.map((h) => h.role),
@@ -414,9 +419,13 @@ export type NoVlan =
   /** The switches know no VLANs. */
   | 'switch';
 
-const with_ = (l: PortLink, patch: { native?: number | null | undefined; vlans?: number[] }) => {
+const with_ = (
+  l: PortLink,
+  patch: { native?: number | null | undefined; plain?: true | undefined; vlans?: number[] },
+) => {
   const next = { ...l, ...patch } as PortLink;
   if (next.native === undefined) delete next.native;
+  if (!next.plain || next.native !== null) delete next.plain;
   if (!next.vlans?.length) delete next.vlans;
   return next;
 };
@@ -430,6 +439,8 @@ export function setServerVlan(
   ref: string,
   vlan: VlanKey,
   as: 'untagged' | 'tagged' | null,
+  /** Only where it runs was chosen: on a port with nothing else its tag is as StrataProx has it. */
+  moved = false,
 ): { layout: PortLink[] | undefined } | { no: NoVlan } {
   const plan = planNetwork(view);
   const link = linkWith(plan, ref);
@@ -437,11 +448,14 @@ export function setServerVlan(
   const list = serverVlans(view, plan, ref, [vlan]);
   const now = list.find((v) => v.vlan === vlan)!;
   const plain = list.find((v) => v.as === 'untagged');
-  if (now.as === as) return { layout: view.network.portLayout };
+  // What is untagged without a number are the VMs of a bridge: that network is not here yet.
+  const others = vlan === 'native' && now.as === 'untagged' && now.roles.length === 0;
+  if (now.as === as && !others) return { layout: view.network.portLayout };
   if (!view.network.switch.vlan8021q && as !== null && vlan !== 'native') return { no: 'switch' };
   if (as === null && now.fixed) return { no: now.fixed };
   if (vlan === 'native' && as === 'tagged') return { no: 'noNumber' };
-  if (as === 'untagged' && plain?.vlan === 'native') return { no: 'noNumber' };
+  if (as === 'untagged' && plain?.vlan === 'native' && plain.roles.length > 0)
+    return { no: 'noNumber' };
   if (as === 'untagged' && now.fixed === 'vms') return { no: 'vmsTagged' };
   const net = view.network.serverNets?.find((n) => n.vlan === vlan);
   if (net)
@@ -458,31 +472,52 @@ export function setServerVlan(
         (vlans[a.role].id ?? 'native') === vlan,
     ) // prettier-ignore
     .flatMap((a) => ROLE_OF[a.role] ?? []);
+  const untaggedOn = (l: PortLink) =>
+    serverVlans(view, plan, l.ports[0]!, []).find((v) => v.as === 'untagged')?.vlan;
   /** As it is now, so that nothing else changes its tag by the move. */
   const kept = (l: PortLink): number | null => {
     const there = linkWith(plan, l.ports[0]!);
     if (!there) return l.native ?? null;
-    const u = serverVlans(view, plan, l.ports[0]!, []).find((v) => v.as === 'untagged')?.vlan;
+    const u = untaggedOn(l);
     return typeof u === 'number' ? u : null;
   };
+  /** The VMs of its bridge stay untagged, whatever goes tagged beside them. */
+  const stays = (l: PortLink) =>
+    linkWith(plan, l.ports[0]!)?.open ? { plain: true as const } : { plain: undefined };
+  const empty = link.purposes.includes('unused') && link.native === undefined;
   const layout = explicitLayout(view, plan).map((l): PortLink => {
     const mine = l.ports.includes(ref) && !l.mesh;
     if (!mine) {
       if (as === null || !l.roles.some((r) => roles.includes(r))) return l;
       const native = kept(l);
-      return with_({ ...l, roles: l.roles.filter((r) => !roles.includes(r)) }, { native: native === vlan ? undefined : native }); // prettier-ignore
+      const left = l.roles.filter((r) => !roles.includes(r));
+      const goes = untaggedOn(l) === vlan;
+      // The VMs of a bridge go on without a tag once that network is gone.
+      if (
+        goes &&
+        l.native === undefined &&
+        linkWith(plan, l.ports[0]!)?.purposes.includes('bridge')
+      )
+        return with_({ ...l, roles: left }, { native: null, plain: true });
+      // One that was alone here gave way to it: it is as before.
+      const again = moved && goes && vlan === 'native' && l.native === null && left.length === 1 && !l.bridge && !l.vlans; // prettier-ignore
+      return with_({ ...l, roles: left }, { native: native === vlan || again ? undefined : native, ...stays(l) }); // prettier-ignore
     }
     const was = kept(l);
     let extra = (l.vlans ?? []).filter((v) => v !== vlan);
-    if (as === null) return with_(l, { native: was === vlan ? null : was, vlans: extra });
+    if (as === null)
+      return with_(l, { native: was === vlan ? null : was, ...stays(l), vlans: extra });
     const next = { ...l, roles: [...l.roles.filter((r) => !roles.includes(r)), ...roles] };
+    if (moved && empty) return next;
     if (as === 'tagged') {
       if (roles.length === 0 && typeof vlan === 'number') extra = joined(extra, [vlan]);
-      return with_(next, { native: was === vlan ? null : was, vlans: extra });
+      return with_(next, { native: was === vlan ? null : was, ...stays(l), vlans: extra });
     }
     // The one that was untagged goes tagged; where nothing runs in it, it is let through.
     if (was !== null && was !== vlan && !list.some((v) => v.vlan === was && v.roles.length > 0))
       extra = joined(extra, [was]);
+    // Without a number nothing has to be written down, as long as nothing else was untagged.
+    if (moved && vlan === 'native' && was === null) return with_(next, { native: l.native, vlans: extra }); // prettier-ignore
     return with_(next, { native: typeof vlan === 'number' ? vlan : null, vlans: extra });
   });
   return { layout: settled(view, layout) };
@@ -495,5 +530,12 @@ export function withoutDefaultVlan(
 ): { layout: PortLink[] | undefined } | { no: NoVlan } {
   const plain = serverVlans(view, planNetwork(view), ref, []).find((v) => v.as === 'untagged');
   if (!plain) return { layout: view.network.portLayout };
+  // Only the VMs of a bridge are in it: nothing says from now on where they go.
+  if (plain.vlan === 'native' && plain.roles.length === 0)
+    return {
+      layout: explicitLayout(view).map((l) =>
+        l.ports.includes(ref) ? with_(l, { native: null, plain: undefined }) : l,
+      ),
+    };
   return setServerVlan(view, ref, plain.vlan, 'tagged');
 }

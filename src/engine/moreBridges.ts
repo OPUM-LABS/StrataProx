@@ -22,14 +22,14 @@ import { bridgeKey } from './router.ts';
 
 export const moreBridges = (c: ProjectConfig): MoreBridge[] => c.network.bridges ?? [];
 
-/** Whether another bridge or network has this name. */
+/** Whether another bridge or network has this name; `VMBR1` beside `vmbr1` only causes mistakes. */
 export const bridgeNameTaken = (c: ProjectConfig, name: string, except?: string): boolean =>
   name !== except &&
   [
     mainBridge(c),
     ...moreBridges(c).map((b) => b.name),
     ...(c.network.stack === 'sdn' ? c.network.sdn.vnets.map((v) => v.id) : []),
-  ].includes(name);
+  ].some((x) => x !== except && x.toLowerCase() === name.toLowerCase());
 
 function withBridges(c: ProjectConfig, bridges: MoreBridge[]): ProjectConfig {
   const network = { ...c.network, bridges };

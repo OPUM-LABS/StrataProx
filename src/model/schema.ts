@@ -475,14 +475,23 @@ export const SdnIdSchema = z.string().regex(/^[a-z][a-z0-9]{0,7}$/, {
   error: 'Up to 8 lowercase letters or digits, starting with a letter',
 });
 
+const SPELLED: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss', æ: 'ae', ø: 'oe', å: 'aa' }; // prettier-ignore
+/** The name of a VNet as Proxmox VE takes it: without umlauts and accents. */
+export const pveAlias = (name: string): string =>
+  name
+    .normalize('NFC')
+    .replace(/[äöüÄÖÜßæøå]/g, (x) => SPELLED[x]!)
+    .normalize('NFD')
+    .replace(/[^\w\s().-]/g, '');
+
 export const VnetSchema = z.object({
   id: SdnIdSchema,
-  /** Description shown in the GUI; Proxmox allows letters, digits, spaces and ( ) - _ . */
+  /** Description shown in the GUI; Proxmox VE gets it as `pveAlias` writes it. */
   alias: z
     .string()
     .trim()
     .max(64)
-    .regex(/^[\w\s().-]*$/, { error: 'Letters, digits, spaces and ( ) - _ . only' }),
+    .regex(/^[\p{L}\p{N}\s()._-]*$/u, { error: 'Letters, digits, spaces and ( ) - _ . only' }),
   /** VLAN ID (VLAN zone) or VNI (VXLAN/EVPN); ignored by simple zones. */
   tag: z.number().int().min(1).max(MAX_VNI),
   /** Optional guest subnet (IPAM, DHCP, gateway); '' = layer 2 only. */
@@ -578,6 +587,11 @@ export const PortLinkSchema = z.object({
    * is alone on its port goes untagged, several are tagged.
    */
   native: VlanIdSchema.nullable().optional(),
+  /**
+   * With `native: null`: only the networks of the servers go tagged. The VMs on the bridge here go
+   * untagged as before, in a VLAN nobody gave a number.
+   */
+  plain: z.literal(true).optional(),
   /** VLANs the switch lets through as well, beside those of the networks on these ports. */
   vlans: z.array(VlanIdSchema).max(MAX_PORT_VLANS).optional(),
   /** Of `network.serverNets`, by ID, those that are here and not on the main bridge. */

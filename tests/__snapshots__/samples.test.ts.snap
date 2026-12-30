@@ -84,7 +84,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-60 of 68 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+62 of 70 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
@@ -94,7 +94,7 @@ Rated as a homelab or test setup: missing redundancy is listed as a recommendati
 - **The datastore could become tight** — The datastore has 4 TB. The kept backups usually need about 2.8 TB and at most about 6.9 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Consumer SSDs as boot disks** — Proxmox VE writes logs, statistics and the cluster configuration all the time. A consumer SSD takes that for years if no guests are on it, but look at its wear. Both disks of the mirror get the same writes: two different models do not reach their end together. ([docs](https://pve.proxmox.com/pve-docs/chapter-pve-installation.html#advanced_zfs_options))
 - **No-subscription repository on an HA cluster** — Updates from pve-no-subscription are tested less thoroughly than the enterprise repository, and there is no vendor support. For production HA clusters a subscription is recommended. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_no_subscription_repo))
 
@@ -115,7 +115,7 @@ Rated as a homelab or test setup: missing redundancy is listed as a recommendati
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .12 | 1500 |
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .12 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .12 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic2 + nic3 (2× 2.5 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 2.5 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Migration | \`vmbr0.40\` | bond0 = nic2 + nic3 (2× 2.5 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .12 | 1500 |
 
 #### Physical ports (per server)
@@ -285,34 +285,34 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 8 ports (3× 1 GbE, 5× 2.5 GbE)
-  switch port  connected              port there  link    LAG         speed    untagged  tagged   MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE    20        –        1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE    20        –        1500  pve2 nic0
-  (3)          QDevice                Port 1      Port 1  –           1 GbE    native    –        1500  QDevice Port 1
-  (9)          pve1                   nic2        bond0   pve1-bond0  2.5 GbE  –         40, 100  1500  pve1 nic2 (bond0)
-  (10)         pve2                   nic2        bond0   pve2-bond0  2.5 GbE  –         40, 100  1500  pve2 nic2 (bond0)
-  (11)         Proxmox Backup Server  Port 1      Port 1  –           2.5 GbE  native    –        1500  Proxmox Backup Server Port 1
-  (15)         Switch B               cable 2     –       A-B         2.5 GbE  native    40, 100  1500  Switch B cable 2
-  (16)         Switch B               cable 1     –       A-B         2.5 GbE  native    40, 100  1500  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed    untagged   tagged   MTU   description
+  (1)          pve1                   nic0        nic0    –           1 GbE    20         –        1500  pve1 nic0
+  (2)          pve2                   nic0        nic0    –           1 GbE    20         –        1500  pve2 nic0
+  (3)          QDevice                Port 1      Port 1  –           1 GbE    no number  –        1500  QDevice Port 1
+  (9)          pve1                   nic2        bond0   pve1-bond0  2.5 GbE  –          40, 100  1500  pve1 nic2 (bond0)
+  (10)         pve2                   nic2        bond0   pve2-bond0  2.5 GbE  –          40, 100  1500  pve2 nic2 (bond0)
+  (11)         Proxmox Backup Server  Port 1      Port 1  –           2.5 GbE  no number  –        1500  Proxmox Backup Server Port 1
+  (15)         Switch B               cable 2     –       A-B         2.5 GbE  no number  40, 100  1500  Switch B cable 2
+  (16)         Switch B               cable 1     –       A-B         2.5 GbE  no number  40, 100  1500  Switch B cable 1
 
   # Switch B: 8 ports (3× 1 GbE, 5× 2.5 GbE)
-  switch port  connected              port there  link    LAG         speed    untagged  tagged   MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE    native    21       1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE    native    21       1500  pve2 nic1
-  (3)          QDevice                Port 2      Port 2  –           1 GbE    native    –        1500  QDevice Port 2
-  (9)          pve1                   nic3        bond0   pve1-bond0  2.5 GbE  –         40, 100  1500  pve1 nic3 (bond0)
-  (10)         pve2                   nic3        bond0   pve2-bond0  2.5 GbE  –         40, 100  1500  pve2 nic3 (bond0)
-  (11)         Proxmox Backup Server  Port 2      Port 2  –           2.5 GbE  native    –        1500  Proxmox Backup Server Port 2
-  (15)         Switch A               cable 2     –       A-B         2.5 GbE  native    40, 100  1500  Switch A cable 2
-  (16)         Switch A               cable 1     –       A-B         2.5 GbE  native    40, 100  1500  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed    untagged   tagged   MTU   description
+  (1)          pve1                   nic1        nic1    –           1 GbE    no number  21       1500  pve1 nic1
+  (2)          pve2                   nic1        nic1    –           1 GbE    no number  21       1500  pve2 nic1
+  (3)          QDevice                Port 2      Port 2  –           1 GbE    no number  –        1500  QDevice Port 2
+  (9)          pve1                   nic3        bond0   pve1-bond0  2.5 GbE  –          40, 100  1500  pve1 nic3 (bond0)
+  (10)         pve2                   nic3        bond0   pve2-bond0  2.5 GbE  –          40, 100  1500  pve2 nic3 (bond0)
+  (11)         Proxmox Backup Server  Port 2      Port 2  –           2.5 GbE  no number  –        1500  Proxmox Backup Server Port 2
+  (15)         Switch A               cable 2     –       A-B         2.5 GbE  no number  40, 100  1500  Switch A cable 2
+  (16)         Switch A               cable 1     –       A-B         2.5 GbE  no number  40, 100  1500  Switch A cable 1
 
   # Switch C: 5 ports (5× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          Proxmox Backup Server  BMC         –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (4)          Switch A               Management  –     –    1 GbE  native    –       1500  Switch A Management
-  (5)          Switch B               Management  –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC         –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (4)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
+  (5)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -321,25 +321,25 @@ _Before any server is installed._
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description
   Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0
   Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0
-  Switch A,(3),QDevice,Port 1,Port 1,,1 GbE,native,,1500,QDevice Port 1
+  Switch A,(3),QDevice,Port 1,Port 1,,1 GbE,no number,,1500,QDevice Port 1
   Switch A,(9),pve1,nic2,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic2 (bond0)
   Switch A,(10),pve2,nic2,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic2 (bond0)
-  Switch A,(11),Proxmox Backup Server,Port 1,Port 1,,2.5 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,(15),Switch B,cable 2,,A-B,2.5 GbE,native,40 100,1500,Switch B cable 2
-  Switch A,(16),Switch B,cable 1,,A-B,2.5 GbE,native,40 100,1500,Switch B cable 1
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
-  Switch B,(3),QDevice,Port 2,Port 2,,1 GbE,native,,1500,QDevice Port 2
+  Switch A,(11),Proxmox Backup Server,Port 1,Port 1,,2.5 GbE,no number,,1500,Proxmox Backup Server Port 1
+  Switch A,(15),Switch B,cable 2,,A-B,2.5 GbE,no number,40 100,1500,Switch B cable 2
+  Switch A,(16),Switch B,cable 1,,A-B,2.5 GbE,no number,40 100,1500,Switch B cable 1
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number,21,1500,pve1 nic1
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number,21,1500,pve2 nic1
+  Switch B,(3),QDevice,Port 2,Port 2,,1 GbE,no number,,1500,QDevice Port 2
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic3 (bond0)
   Switch B,(10),pve2,nic3,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic3 (bond0)
-  Switch B,(11),Proxmox Backup Server,Port 2,Port 2,,2.5 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,(15),Switch A,cable 2,,A-B,2.5 GbE,native,40 100,1500,Switch A cable 2
-  Switch B,(16),Switch A,cable 1,,A-B,2.5 GbE,native,40 100,1500,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(4),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(5),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(11),Proxmox Backup Server,Port 2,Port 2,,2.5 GbE,no number,,1500,Proxmox Backup Server Port 2
+  Switch B,(15),Switch A,cable 2,,A-B,2.5 GbE,no number,40 100,1500,Switch A cable 2
+  Switch B,(16),Switch A,cable 1,,A-B,2.5 GbE,no number,40 100,1500,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(4),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(5),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -361,11 +361,11 @@ _Before any server is installed._
   10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.40.11,pve1,vmbr0.40,Migration,40,10.10.40.0/24,
   10.10.40.12,pve2,vmbr0.40,Migration,40,10.10.40.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **6. Prepare the QDevice host** — A small Debian-based machine outside the cluster (not a VM on it), reachable from all servers on TCP 5403, with SSH root login allowed temporarily for the setup.
@@ -3337,16 +3337,16 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-63 of 71 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+65 of 73 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **3-server Ceph cannot self-heal** — Three servers run size=3/min_size=2 pools fine, but after a server failure Ceph has nowhere to re-create the third copy and stays degraded until the server returns. A 4th server allows automatic recovery. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
 - **The datastore could become tight** — The datastore has 30 TB. The kept backups usually need about 23 TB and at most about 55 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
-- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
+- **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
 - **Bringing everything back would take about 22 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 8 TB: about 22 hours. Put the management network on a faster port (Networking → Server ports), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
 
@@ -3359,7 +3359,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Ceph public | \`bond1.30\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 30 | 10.10.30.0/24 | 10.10.30.11 – .13 | 9000 |
 | Migration | \`bond1.40\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .13 | 9000 |
 
@@ -3404,43 +3404,43 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 12 ports (3× 1 GbE, 1× 10 GbE, 8× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20        –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20        –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20        –            1500  pve3 nic0
-  (9)          Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –            1500  Proxmox Backup Server Port 1
-  (17)         pve1                   nic2        bond0   pve1-bond0  25 GbE  –         100          1500  pve1 nic2 (bond0)
-  (18)         pve1                   nic4        bond1   pve1-bond1  25 GbE  –         30, 40       9000  pve1 nic4 (bond1)
-  (19)         pve2                   nic2        bond0   pve2-bond0  25 GbE  –         100          1500  pve2 nic2 (bond0)
-  (20)         pve2                   nic4        bond1   pve2-bond1  25 GbE  –         30, 40       9000  pve2 nic4 (bond1)
-  (21)         pve3                   nic2        bond0   pve3-bond0  25 GbE  –         100          1500  pve3 nic2 (bond0)
-  (22)         pve3                   nic4        bond1   pve3-bond1  25 GbE  –         30, 40       9000  pve3 nic4 (bond1)
-  (31)         Switch B               cable 2     –       A-B         25 GbE  native    30, 40, 100  9000  Switch B cable 2
-  (32)         Switch B               cable 1     –       A-B         25 GbE  native    30, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
+  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
+  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
+  (9)          Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
+  (17)         pve1                   nic2        bond0   pve1-bond0  25 GbE  –          100          1500  pve1 nic2 (bond0)
+  (18)         pve1                   nic4        bond1   pve1-bond1  25 GbE  –          30, 40       9000  pve1 nic4 (bond1)
+  (19)         pve2                   nic2        bond0   pve2-bond0  25 GbE  –          100          1500  pve2 nic2 (bond0)
+  (20)         pve2                   nic4        bond1   pve2-bond1  25 GbE  –          30, 40       9000  pve2 nic4 (bond1)
+  (21)         pve3                   nic2        bond0   pve3-bond0  25 GbE  –          100          1500  pve3 nic2 (bond0)
+  (22)         pve3                   nic4        bond1   pve3-bond1  25 GbE  –          30, 40       9000  pve3 nic4 (bond1)
+  (31)         Switch B               cable 2     –       A-B         25 GbE  no number  30, 40, 100  9000  Switch B cable 2
+  (32)         Switch B               cable 1     –       A-B         25 GbE  no number  30, 40, 100  9000  Switch B cable 1
 
   # Switch B: 12 ports (3× 1 GbE, 1× 10 GbE, 8× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   native    21           1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   native    21           1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   native    21           1500  pve3 nic1
-  (9)          Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –            1500  Proxmox Backup Server Port 2
-  (17)         pve1                   nic3        bond0   pve1-bond0  25 GbE  –         100          1500  pve1 nic3 (bond0)
-  (18)         pve1                   nic5        bond1   pve1-bond1  25 GbE  –         30, 40       9000  pve1 nic5 (bond1)
-  (19)         pve2                   nic3        bond0   pve2-bond0  25 GbE  –         100          1500  pve2 nic3 (bond0)
-  (20)         pve2                   nic5        bond1   pve2-bond1  25 GbE  –         30, 40       9000  pve2 nic5 (bond1)
-  (21)         pve3                   nic3        bond0   pve3-bond0  25 GbE  –         100          1500  pve3 nic3 (bond0)
-  (22)         pve3                   nic5        bond1   pve3-bond1  25 GbE  –         30, 40       9000  pve3 nic5 (bond1)
-  (31)         Switch A               cable 2     –       A-B         25 GbE  native    30, 40, 100  9000  Switch A cable 2
-  (32)         Switch A               cable 1     –       A-B         25 GbE  native    30, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic1        nic1    –           1 GbE   no number  21           1500  pve1 nic1
+  (2)          pve2                   nic1        nic1    –           1 GbE   no number  21           1500  pve2 nic1
+  (3)          pve3                   nic1        nic1    –           1 GbE   no number  21           1500  pve3 nic1
+  (9)          Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 2
+  (17)         pve1                   nic3        bond0   pve1-bond0  25 GbE  –          100          1500  pve1 nic3 (bond0)
+  (18)         pve1                   nic5        bond1   pve1-bond1  25 GbE  –          30, 40       9000  pve1 nic5 (bond1)
+  (19)         pve2                   nic3        bond0   pve2-bond0  25 GbE  –          100          1500  pve2 nic3 (bond0)
+  (20)         pve2                   nic5        bond1   pve2-bond1  25 GbE  –          30, 40       9000  pve2 nic5 (bond1)
+  (21)         pve3                   nic3        bond0   pve3-bond0  25 GbE  –          100          1500  pve3 nic3 (bond0)
+  (22)         pve3                   nic5        bond1   pve3-bond1  25 GbE  –          30, 40       9000  pve3 nic5 (bond1)
+  (31)         Switch A               cable 2     –       A-B         25 GbE  no number  30, 40, 100  9000  Switch A cable 2
+  (32)         Switch A               cable 1     –       A-B         25 GbE  no number  30, 40, 100  9000  Switch A cable 1
 
   # Switch C: 6 ports (6× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  native    –       1500  pve3 BMC
-  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (5)          Switch A               Management  –     –    1 GbE  native    –       1500  Switch A Management
-  (6)          Switch B               Management  –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC         –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          pve3                   BMC         –     –    1 GbE  no number  –       1500  pve3 BMC
+  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (5)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
+  (6)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -3450,33 +3450,33 @@ _Before any server is installed._
   Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0
   Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0
   Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
-  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
+  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1
   Switch A,(17),pve1,nic2,bond0,pve1-bond0,25 GbE,,100,1500,pve1 nic2 (bond0)
   Switch A,(18),pve1,nic4,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic4 (bond1)
   Switch A,(19),pve2,nic2,bond0,pve2-bond0,25 GbE,,100,1500,pve2 nic2 (bond0)
   Switch A,(20),pve2,nic4,bond1,pve2-bond1,25 GbE,,30 40,9000,pve2 nic4 (bond1)
   Switch A,(21),pve3,nic2,bond0,pve3-bond0,25 GbE,,100,1500,pve3 nic2 (bond0)
   Switch A,(22),pve3,nic4,bond1,pve3-bond1,25 GbE,,30 40,9000,pve3 nic4 (bond1)
-  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,native,30 40 100,9000,Switch B cable 2
-  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,native,30 40 100,9000,Switch B cable 1
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
-  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
+  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,no number,30 40 100,9000,Switch B cable 2
+  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,no number,30 40 100,9000,Switch B cable 1
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number,21,1500,pve1 nic1
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number,21,1500,pve2 nic1
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number,21,1500,pve3 nic1
+  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2
   Switch B,(17),pve1,nic3,bond0,pve1-bond0,25 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,(18),pve1,nic5,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic5 (bond1)
   Switch B,(19),pve2,nic3,bond0,pve2-bond0,25 GbE,,100,1500,pve2 nic3 (bond0)
   Switch B,(20),pve2,nic5,bond1,pve2-bond1,25 GbE,,30 40,9000,pve2 nic5 (bond1)
   Switch B,(21),pve3,nic3,bond0,pve3-bond0,25 GbE,,100,1500,pve3 nic3 (bond0)
   Switch B,(22),pve3,nic5,bond1,pve3-bond1,25 GbE,,30 40,9000,pve3 nic5 (bond1)
-  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,native,30 40 100,9000,Switch A cable 2
-  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,native,30 40 100,9000,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
-  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(5),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(6),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,no number,30 40 100,9000,Switch A cable 2
+  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,no number,30 40 100,9000,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),pve3,BMC,,,1 GbE,no number,,1500,pve3 BMC
+  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(5),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(6),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -3504,12 +3504,12 @@ _Before any server is installed._
   10.10.40.11,pve1,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.12,pve2,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.13,pve3,bond1.40,Migration,40,10.10.40.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **6. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com/downloads and compare its SHA256 checksum with the one shown there: \`Get-FileHash <file>\` in Windows PowerShell, \`shasum -a 256 <file>\` on a Mac, \`sha256sum <file>\` on Linux.
@@ -7496,7 +7496,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-66 of 74 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+68 of 76 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -7504,7 +7504,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **The datastore could become tight** — The datastore has 16 TB. The kept backups usually need about 11 TB and at most about 28 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
 - **Full mesh: plan for growth and keep Corosync separate** — Adding a server later means re-cabling to switches. Do not run Corosync only over the mesh — use it at most as an additional link besides a switched Corosync network. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_cluster_network_requirements))
 - **No-subscription repository on an HA cluster** — Updates from pve-no-subscription are tested less thoroughly than the enterprise repository, and there is no vendor support. For production HA clusters a subscription is recommended. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_no_subscription_repo))
@@ -7518,7 +7518,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Management | \`bond1\` | bond1 = nic2 + nic3 (2× 1 GbE, 802.3ad) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
 | Corosync link0 | \`bond1.20\` | bond1 = nic2 + nic3 (2× 1 GbE, 802.3ad) | 20 | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`vmbr0.21\` | bond0 = nic0 + nic1 (2× 1 GbE, 802.3ad) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic0 + nic1 (2× 1 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic0 + nic1 (2× 1 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Ceph public | \`lo (FRR)\` | Full mesh: nic4 + nic5 | untagged | 10.10.30.0/24 | 10.10.30.11 – .13 | 9000 |
 | Migration | \`lo (FRR)\` | Full mesh: nic4 + nic5 | untagged | 10.10.30.0/24 | 10.10.30.11 – .13 (shares Ceph public) | 9000 |
 
@@ -7571,37 +7571,37 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 9 ports (9× 1 GbE)
-  switch port  connected              port there  link    LAG         speed  untagged  tagged       MTU   description
-  (1)          pve1                   nic0        bond0   pve1-bond0  1 GbE  –         21, 100      1500  pve1 nic0 (bond0)
-  (2)          pve1                   nic2        bond1   pve1-bond1  1 GbE  native    20           1500  pve1 nic2 (bond1)
-  (3)          pve2                   nic0        bond0   pve2-bond0  1 GbE  –         21, 100      1500  pve2 nic0 (bond0)
-  (4)          pve2                   nic2        bond1   pve2-bond1  1 GbE  native    20           1500  pve2 nic2 (bond1)
-  (5)          pve3                   nic0        bond0   pve3-bond0  1 GbE  –         21, 100      1500  pve3 nic0 (bond0)
-  (6)          pve3                   nic2        bond1   pve3-bond1  1 GbE  native    20           1500  pve3 nic2 (bond1)
-  (7)          Proxmox Backup Server  Port 1      Port 1  –           1 GbE  native    –            1500  Proxmox Backup Server Port 1
-  (15)         Switch B               cable 2     –       A-B         1 GbE  native    20, 21, 100  1500  Switch B cable 2
-  (16)         Switch B               cable 1     –       A-B         1 GbE  native    20, 21, 100  1500  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed  untagged   tagged       MTU   description
+  (1)          pve1                   nic0        bond0   pve1-bond0  1 GbE  –          21, 100      1500  pve1 nic0 (bond0)
+  (2)          pve1                   nic2        bond1   pve1-bond1  1 GbE  no number  20           1500  pve1 nic2 (bond1)
+  (3)          pve2                   nic0        bond0   pve2-bond0  1 GbE  –          21, 100      1500  pve2 nic0 (bond0)
+  (4)          pve2                   nic2        bond1   pve2-bond1  1 GbE  no number  20           1500  pve2 nic2 (bond1)
+  (5)          pve3                   nic0        bond0   pve3-bond0  1 GbE  –          21, 100      1500  pve3 nic0 (bond0)
+  (6)          pve3                   nic2        bond1   pve3-bond1  1 GbE  no number  20           1500  pve3 nic2 (bond1)
+  (7)          Proxmox Backup Server  Port 1      Port 1  –           1 GbE  no number  –            1500  Proxmox Backup Server Port 1
+  (15)         Switch B               cable 2     –       A-B         1 GbE  no number  20, 21, 100  1500  Switch B cable 2
+  (16)         Switch B               cable 1     –       A-B         1 GbE  no number  20, 21, 100  1500  Switch B cable 1
 
   # Switch B: 9 ports (9× 1 GbE)
-  switch port  connected              port there  link    LAG         speed  untagged  tagged       MTU   description
-  (1)          pve1                   nic1        bond0   pve1-bond0  1 GbE  –         21, 100      1500  pve1 nic1 (bond0)
-  (2)          pve1                   nic3        bond1   pve1-bond1  1 GbE  native    20           1500  pve1 nic3 (bond1)
-  (3)          pve2                   nic1        bond0   pve2-bond0  1 GbE  –         21, 100      1500  pve2 nic1 (bond0)
-  (4)          pve2                   nic3        bond1   pve2-bond1  1 GbE  native    20           1500  pve2 nic3 (bond1)
-  (5)          pve3                   nic1        bond0   pve3-bond0  1 GbE  –         21, 100      1500  pve3 nic1 (bond0)
-  (6)          pve3                   nic3        bond1   pve3-bond1  1 GbE  native    20           1500  pve3 nic3 (bond1)
-  (7)          Proxmox Backup Server  Port 2      Port 2  –           1 GbE  native    –            1500  Proxmox Backup Server Port 2
-  (15)         Switch A               cable 2     –       A-B         1 GbE  native    20, 21, 100  1500  Switch A cable 2
-  (16)         Switch A               cable 1     –       A-B         1 GbE  native    20, 21, 100  1500  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed  untagged   tagged       MTU   description
+  (1)          pve1                   nic1        bond0   pve1-bond0  1 GbE  –          21, 100      1500  pve1 nic1 (bond0)
+  (2)          pve1                   nic3        bond1   pve1-bond1  1 GbE  no number  20           1500  pve1 nic3 (bond1)
+  (3)          pve2                   nic1        bond0   pve2-bond0  1 GbE  –          21, 100      1500  pve2 nic1 (bond0)
+  (4)          pve2                   nic3        bond1   pve2-bond1  1 GbE  no number  20           1500  pve2 nic3 (bond1)
+  (5)          pve3                   nic1        bond0   pve3-bond0  1 GbE  –          21, 100      1500  pve3 nic1 (bond0)
+  (6)          pve3                   nic3        bond1   pve3-bond1  1 GbE  no number  20           1500  pve3 nic3 (bond1)
+  (7)          Proxmox Backup Server  Port 2      Port 2  –           1 GbE  no number  –            1500  Proxmox Backup Server Port 2
+  (15)         Switch A               cable 2     –       A-B         1 GbE  no number  20, 21, 100  1500  Switch A cable 2
+  (16)         Switch A               cable 1     –       A-B         1 GbE  no number  20, 21, 100  1500  Switch A cable 1
 
   # Switch C: 6 ports (6× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  native    –       1500  pve3 BMC
-  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (5)          Switch A               Management  –     –    1 GbE  native    –       1500  Switch A Management
-  (6)          Switch B               Management  –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC         –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          pve3                   BMC         –     –    1 GbE  no number  –       1500  pve3 BMC
+  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (5)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
+  (6)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -7609,29 +7609,29 @@ _Before any server is installed._
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description
   Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic0 (bond0)
-  Switch A,(2),pve1,nic2,bond1,pve1-bond1,1 GbE,native,20,1500,pve1 nic2 (bond1)
+  Switch A,(2),pve1,nic2,bond1,pve1-bond1,1 GbE,no number,20,1500,pve1 nic2 (bond1)
   Switch A,(3),pve2,nic0,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic0 (bond0)
-  Switch A,(4),pve2,nic2,bond1,pve2-bond1,1 GbE,native,20,1500,pve2 nic2 (bond1)
+  Switch A,(4),pve2,nic2,bond1,pve2-bond1,1 GbE,no number,20,1500,pve2 nic2 (bond1)
   Switch A,(5),pve3,nic0,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic0 (bond0)
-  Switch A,(6),pve3,nic2,bond1,pve3-bond1,1 GbE,native,20,1500,pve3 nic2 (bond1)
-  Switch A,(7),Proxmox Backup Server,Port 1,Port 1,,1 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,(15),Switch B,cable 2,,A-B,1 GbE,native,20 21 100,1500,Switch B cable 2
-  Switch A,(16),Switch B,cable 1,,A-B,1 GbE,native,20 21 100,1500,Switch B cable 1
+  Switch A,(6),pve3,nic2,bond1,pve3-bond1,1 GbE,no number,20,1500,pve3 nic2 (bond1)
+  Switch A,(7),Proxmox Backup Server,Port 1,Port 1,,1 GbE,no number,,1500,Proxmox Backup Server Port 1
+  Switch A,(15),Switch B,cable 2,,A-B,1 GbE,no number,20 21 100,1500,Switch B cable 2
+  Switch A,(16),Switch B,cable 1,,A-B,1 GbE,no number,20 21 100,1500,Switch B cable 1
   Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic1 (bond0)
-  Switch B,(2),pve1,nic3,bond1,pve1-bond1,1 GbE,native,20,1500,pve1 nic3 (bond1)
+  Switch B,(2),pve1,nic3,bond1,pve1-bond1,1 GbE,no number,20,1500,pve1 nic3 (bond1)
   Switch B,(3),pve2,nic1,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic1 (bond0)
-  Switch B,(4),pve2,nic3,bond1,pve2-bond1,1 GbE,native,20,1500,pve2 nic3 (bond1)
+  Switch B,(4),pve2,nic3,bond1,pve2-bond1,1 GbE,no number,20,1500,pve2 nic3 (bond1)
   Switch B,(5),pve3,nic1,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic1 (bond0)
-  Switch B,(6),pve3,nic3,bond1,pve3-bond1,1 GbE,native,20,1500,pve3 nic3 (bond1)
-  Switch B,(7),Proxmox Backup Server,Port 2,Port 2,,1 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,(15),Switch A,cable 2,,A-B,1 GbE,native,20 21 100,1500,Switch A cable 2
-  Switch B,(16),Switch A,cable 1,,A-B,1 GbE,native,20 21 100,1500,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
-  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(5),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(6),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(6),pve3,nic3,bond1,pve3-bond1,1 GbE,no number,20,1500,pve3 nic3 (bond1)
+  Switch B,(7),Proxmox Backup Server,Port 2,Port 2,,1 GbE,no number,,1500,Proxmox Backup Server Port 2
+  Switch B,(15),Switch A,cable 2,,A-B,1 GbE,no number,20 21 100,1500,Switch A cable 2
+  Switch B,(16),Switch A,cable 1,,A-B,1 GbE,no number,20 21 100,1500,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),pve3,BMC,,,1 GbE,no number,,1500,pve3 BMC
+  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(5),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(6),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -7664,12 +7664,12 @@ _Before any server is installed._
   10.10.30.11,pve1,lo (FRR),Ceph public,,10.10.30.0/24,
   10.10.30.12,pve2,lo (FRR),Ceph public,,10.10.30.0/24,
   10.10.30.13,pve3,lo (FRR),Ceph public,,10.10.30.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **7. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com/downloads and compare its SHA256 checksum with the one shown there: \`Get-FileHash <file>\` in Windows PowerShell, \`shasum -a 256 <file>\` on a Mac, \`sha256sum <file>\` on Linux.
@@ -11786,15 +11786,15 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-59 of 66 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
+61 of 68 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
 
 #### Recommendations
 
 - **The datastore could become tight** — The datastore has 36 TB. The kept backups usually need about 28 TB and at most about 69 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
-- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
+- **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 
 #### Accepted risks
 
@@ -11816,7 +11816,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .13 | 9000 |
 | Migration | \`bond1.40\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .13 | 9000 |
 
@@ -11861,46 +11861,46 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 13 ports (3× 1 GbE, 10× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20        –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20        –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20        –            1500  pve3 nic0
-  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –         100          1500  pve1 nic2 (bond0)
-  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  –         32, 40       9000  pve1 nic4 (bond1)
-  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –         100          1500  pve2 nic2 (bond0)
-  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  –         32, 40       9000  pve2 nic4 (bond1)
-  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –         100          1500  pve3 nic2 (bond0)
-  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  –         32, 40       9000  pve3 nic4 (bond1)
-  (15)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –            1500  Proxmox Backup Server Port 1
-  (16)         NAS nas-vm             Port 1      Port 1  –           10 GbE  32        –            9000  NAS nas-vm Port 1
-  (23)         Switch B               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 2
-  (24)         Switch B               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
+  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
+  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
+  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –          100          1500  pve1 nic2 (bond0)
+  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  –          32, 40       9000  pve1 nic4 (bond1)
+  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –          100          1500  pve2 nic2 (bond0)
+  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  –          32, 40       9000  pve2 nic4 (bond1)
+  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –          100          1500  pve3 nic2 (bond0)
+  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  –          32, 40       9000  pve3 nic4 (bond1)
+  (15)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
+  (16)         NAS nas-vm             Port 1      Port 1  –           10 GbE  32         –            9000  NAS nas-vm Port 1
+  (23)         Switch B               cable 2     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 2
+  (24)         Switch B               cable 1     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 1
 
   # Switch B: 13 ports (3× 1 GbE, 10× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   native    21           1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   native    21           1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   native    21           1500  pve3 nic1
-  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –         100          1500  pve1 nic3 (bond0)
-  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  –         32, 40       9000  pve1 nic5 (bond1)
-  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –         100          1500  pve2 nic3 (bond0)
-  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  –         32, 40       9000  pve2 nic5 (bond1)
-  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –         100          1500  pve3 nic3 (bond0)
-  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  –         32, 40       9000  pve3 nic5 (bond1)
-  (15)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –            1500  Proxmox Backup Server Port 2
-  (16)         NAS nas-vm             Port 2      Port 2  –           10 GbE  32        –            9000  NAS nas-vm Port 2
-  (23)         Switch A               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 2
-  (24)         Switch A               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic1        nic1    –           1 GbE   no number  21           1500  pve1 nic1
+  (2)          pve2                   nic1        nic1    –           1 GbE   no number  21           1500  pve2 nic1
+  (3)          pve3                   nic1        nic1    –           1 GbE   no number  21           1500  pve3 nic1
+  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –          100          1500  pve1 nic3 (bond0)
+  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  –          32, 40       9000  pve1 nic5 (bond1)
+  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –          100          1500  pve2 nic3 (bond0)
+  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  –          32, 40       9000  pve2 nic5 (bond1)
+  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –          100          1500  pve3 nic3 (bond0)
+  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  –          32, 40       9000  pve3 nic5 (bond1)
+  (15)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 2
+  (16)         NAS nas-vm             Port 2      Port 2  –           10 GbE  32         –            9000  NAS nas-vm Port 2
+  (23)         Switch A               cable 2     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch A cable 2
+  (24)         Switch A               cable 1     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch A cable 1
 
   # Switch C: 7 ports (7× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  native    –       1500  pve3 BMC
-  (4)          NAS nas-vm             Management  –     –    1 GbE  native    –       1500  NAS nas-vm Management
-  (5)          Proxmox Backup Server  BMC         –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (6)          Switch A               Management  –     –    1 GbE  native    –       1500  Switch A Management
-  (7)          Switch B               Management  –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC         –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          pve3                   BMC         –     –    1 GbE  no number  –       1500  pve3 BMC
+  (4)          NAS nas-vm             Management  –     –    1 GbE  no number  –       1500  NAS nas-vm Management
+  (5)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (6)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
+  (7)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -11916,30 +11916,30 @@ _Before any server is installed._
   Switch A,(12),pve2,nic4,bond1,pve2-bond1,10 GbE,,32 40,9000,pve2 nic4 (bond1)
   Switch A,(13),pve3,nic2,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic2 (bond0)
   Switch A,(14),pve3,nic4,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic4 (bond1)
-  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
+  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1
   Switch A,(16),NAS nas-vm,Port 1,Port 1,,10 GbE,32,,9000,NAS nas-vm Port 1
-  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 2
-  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 1
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
+  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 2
+  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 1
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number,21,1500,pve1 nic1
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number,21,1500,pve2 nic1
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number,21,1500,pve3 nic1
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,(10),pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1)
   Switch B,(11),pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0)
   Switch B,(12),pve2,nic5,bond1,pve2-bond1,10 GbE,,32 40,9000,pve2 nic5 (bond1)
   Switch B,(13),pve3,nic3,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic3 (bond0)
   Switch B,(14),pve3,nic5,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic5 (bond1)
-  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
+  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2
   Switch B,(16),NAS nas-vm,Port 2,Port 2,,10 GbE,32,,9000,NAS nas-vm Port 2
-  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 2
-  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
-  Switch C,(4),NAS nas-vm,Management,,,1 GbE,native,,1500,NAS nas-vm Management
-  Switch C,(5),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(6),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(7),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 2
+  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),pve3,BMC,,,1 GbE,no number,,1500,pve3 BMC
+  Switch C,(4),NAS nas-vm,Management,,,1 GbE,no number,,1500,NAS nas-vm Management
+  Switch C,(5),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(6),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(7),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -11968,13 +11968,13 @@ _Before any server is installed._
   10.10.40.11,pve1,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.12,pve2,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.13,pve3,bond1.40,Migration,40,10.10.40.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,NAS nas-vm,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.5,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,NAS nas-vm,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.5,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **6. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com/downloads and compare its SHA256 checksum with the one shown there: \`Get-FileHash <file>\` in Windows PowerShell, \`shasum -a 256 <file>\` on a Mac, \`sha256sum <file>\` on Linux.
@@ -15663,16 +15663,16 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-57 of 64 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+59 of 66 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **HA with ZFS replication may lose recent writes** — Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another server it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#pvesr_schedule_time_format))
 - **The datastore could become tight** — The datastore has 24 TB. The kept backups usually need about 17 TB and at most about 41 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
-- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
+- **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Bringing everything back would take about 17 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 6 TB: about 17 hours. Put the management network on a faster port (Networking → Server ports), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
 
 ### Network
@@ -15684,7 +15684,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Migration | \`bond1\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | untagged | 10.10.40.0/24 | 10.10.40.11 – .13 | 9000 |
 
 #### Physical ports (per server)
@@ -15727,43 +15727,43 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 12 ports (3× 1 GbE, 9× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged   MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20        –        1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20        –        1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20        –        1500  pve3 nic0
-  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –         100      1500  pve1 nic2 (bond0)
-  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  40        –        9000  pve1 nic4 (bond1)
-  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –         100      1500  pve2 nic2 (bond0)
-  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  40        –        9000  pve2 nic4 (bond1)
-  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –         100      1500  pve3 nic2 (bond0)
-  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  40        –        9000  pve3 nic4 (bond1)
-  (15)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –        1500  Proxmox Backup Server Port 1
-  (23)         Switch B               cable 2     –       A-B         10 GbE  native    40, 100  9000  Switch B cable 2
-  (24)         Switch B               cable 1     –       A-B         10 GbE  native    40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged   MTU   description
+  (1)          pve1                   nic0        nic0    –           1 GbE   20         –        1500  pve1 nic0
+  (2)          pve2                   nic0        nic0    –           1 GbE   20         –        1500  pve2 nic0
+  (3)          pve3                   nic0        nic0    –           1 GbE   20         –        1500  pve3 nic0
+  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –          100      1500  pve1 nic2 (bond0)
+  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  40         –        9000  pve1 nic4 (bond1)
+  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –          100      1500  pve2 nic2 (bond0)
+  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  40         –        9000  pve2 nic4 (bond1)
+  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –          100      1500  pve3 nic2 (bond0)
+  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  40         –        9000  pve3 nic4 (bond1)
+  (15)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –        1500  Proxmox Backup Server Port 1
+  (23)         Switch B               cable 2     –       A-B         10 GbE  no number  40, 100  9000  Switch B cable 2
+  (24)         Switch B               cable 1     –       A-B         10 GbE  no number  40, 100  9000  Switch B cable 1
 
   # Switch B: 12 ports (3× 1 GbE, 9× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged   MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   native    21       1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   native    21       1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   native    21       1500  pve3 nic1
-  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –         100      1500  pve1 nic3 (bond0)
-  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  40        –        9000  pve1 nic5 (bond1)
-  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –         100      1500  pve2 nic3 (bond0)
-  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  40        –        9000  pve2 nic5 (bond1)
-  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –         100      1500  pve3 nic3 (bond0)
-  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  40        –        9000  pve3 nic5 (bond1)
-  (15)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –        1500  Proxmox Backup Server Port 2
-  (23)         Switch A               cable 2     –       A-B         10 GbE  native    40, 100  9000  Switch A cable 2
-  (24)         Switch A               cable 1     –       A-B         10 GbE  native    40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged   MTU   description
+  (1)          pve1                   nic1        nic1    –           1 GbE   no number  21       1500  pve1 nic1
+  (2)          pve2                   nic1        nic1    –           1 GbE   no number  21       1500  pve2 nic1
+  (3)          pve3                   nic1        nic1    –           1 GbE   no number  21       1500  pve3 nic1
+  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –          100      1500  pve1 nic3 (bond0)
+  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  40         –        9000  pve1 nic5 (bond1)
+  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –          100      1500  pve2 nic3 (bond0)
+  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  40         –        9000  pve2 nic5 (bond1)
+  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –          100      1500  pve3 nic3 (bond0)
+  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  40         –        9000  pve3 nic5 (bond1)
+  (15)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number  –        1500  Proxmox Backup Server Port 2
+  (23)         Switch A               cable 2     –       A-B         10 GbE  no number  40, 100  9000  Switch A cable 2
+  (24)         Switch A               cable 1     –       A-B         10 GbE  no number  40, 100  9000  Switch A cable 1
 
   # Switch C: 6 ports (6× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  native    –       1500  pve3 BMC
-  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (5)          Switch A               Management  –     –    1 GbE  native    –       1500  Switch A Management
-  (6)          Switch B               Management  –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC         –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          pve3                   BMC         –     –    1 GbE  no number  –       1500  pve3 BMC
+  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (5)          Switch A               Management  –     –    1 GbE  no number  –       1500  Switch A Management
+  (6)          Switch B               Management  –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -15779,27 +15779,27 @@ _Before any server is installed._
   Switch A,(12),pve2,nic4,bond1,pve2-bond1,10 GbE,40,,9000,pve2 nic4 (bond1)
   Switch A,(13),pve3,nic2,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic2 (bond0)
   Switch A,(14),pve3,nic4,bond1,pve3-bond1,10 GbE,40,,9000,pve3 nic4 (bond1)
-  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,native,40 100,9000,Switch B cable 2
-  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,native,40 100,9000,Switch B cable 1
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
+  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1
+  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number,40 100,9000,Switch B cable 2
+  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number,40 100,9000,Switch B cable 1
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number,21,1500,pve1 nic1
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number,21,1500,pve2 nic1
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number,21,1500,pve3 nic1
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,(10),pve1,nic5,bond1,pve1-bond1,10 GbE,40,,9000,pve1 nic5 (bond1)
   Switch B,(11),pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0)
   Switch B,(12),pve2,nic5,bond1,pve2-bond1,10 GbE,40,,9000,pve2 nic5 (bond1)
   Switch B,(13),pve3,nic3,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic3 (bond0)
   Switch B,(14),pve3,nic5,bond1,pve3-bond1,10 GbE,40,,9000,pve3 nic5 (bond1)
-  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,native,40 100,9000,Switch A cable 2
-  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,native,40 100,9000,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
-  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(5),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(6),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2
+  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number,40 100,9000,Switch A cable 2
+  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number,40 100,9000,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),pve3,BMC,,,1 GbE,no number,,1500,pve3 BMC
+  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(5),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(6),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -15824,12 +15824,12 @@ _Before any server is installed._
   10.10.40.11,pve1,bond1,Migration,,10.10.40.0/24,
   10.10.40.12,pve2,bond1,Migration,,10.10.40.0/24,
   10.10.40.13,pve3,bond1,Migration,,10.10.40.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **6. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com/downloads and compare its SHA256 checksum with the one shown there: \`Get-FileHash <file>\` in Windows PowerShell, \`shasum -a 256 <file>\` on a Mac, \`sha256sum <file>\` on Linux.
@@ -19516,7 +19516,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-74 of 81 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+76 of 83 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -19525,7 +19525,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. With one address on each side, iSCSI has only one path, whatever stands under “Paths”. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
 
 ### Network
@@ -19537,7 +19537,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Management | \`vmbr0\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | untagged | 10.10.10.0/24 | 10.10.10.11 – .14 | 1500 |
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
 | Corosync link1 | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.21.0/24 | 10.10.21.11 – .14 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .14 | 9000 |
 | Migration | \`bond1.40\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .14 | 9000 |
 
@@ -19730,60 +19730,60 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20        –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20        –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20        –            1500  pve3 nic0
-  (4)          pve4                   nic0        nic0    –           1 GbE   20        –            1500  pve4 nic0
-  (5)          QDevice                Port 1      Port 1  –           1 GbE   native    –            1500  QDevice Port 1
-  (9)          Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –            1500  Proxmox Backup Server Port 1
-  (17)         pve1                   nic2        bond0   pve1-bond0  25 GbE  native    100          1500  pve1 nic2 (bond0)
-  (18)         pve1                   nic4        bond1   pve1-bond1  25 GbE  –         32, 40       9000  pve1 nic4 (bond1)
-  (19)         pve2                   nic2        bond0   pve2-bond0  25 GbE  native    100          1500  pve2 nic2 (bond0)
-  (20)         pve2                   nic4        bond1   pve2-bond1  25 GbE  –         32, 40       9000  pve2 nic4 (bond1)
-  (21)         pve3                   nic2        bond0   pve3-bond0  25 GbE  native    100          1500  pve3 nic2 (bond0)
-  (22)         pve3                   nic4        bond1   pve3-bond1  25 GbE  –         32, 40       9000  pve3 nic4 (bond1)
-  (23)         pve4                   nic2        bond0   pve4-bond0  25 GbE  native    100          1500  pve4 nic2 (bond0)
-  (24)         pve4                   nic4        bond1   pve4-bond1  25 GbE  –         32, 40       9000  pve4 nic4 (bond1)
-  (25)         SAN san-lvm (array A)  Port 1      Port 1  –           25 GbE  32        –            9000  SAN san-lvm (array A) Port 1
-  (26)         SAN san-lvm (array B)  Port 1      Port 1  –           25 GbE  32        –            9000  SAN san-lvm (array B) Port 1
-  (31)         Switch B               cable 2     –       A-B         25 GbE  native    32, 40, 100  9000  Switch B cable 2
-  (32)         Switch B               cable 1     –       A-B         25 GbE  native    32, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
+  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
+  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
+  (4)          pve4                   nic0        nic0    –           1 GbE   20         –            1500  pve4 nic0
+  (5)          QDevice                Port 1      Port 1  –           1 GbE   no number  –            1500  QDevice Port 1
+  (9)          Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
+  (17)         pve1                   nic2        bond0   pve1-bond0  25 GbE  no number  100          1500  pve1 nic2 (bond0)
+  (18)         pve1                   nic4        bond1   pve1-bond1  25 GbE  –          32, 40       9000  pve1 nic4 (bond1)
+  (19)         pve2                   nic2        bond0   pve2-bond0  25 GbE  no number  100          1500  pve2 nic2 (bond0)
+  (20)         pve2                   nic4        bond1   pve2-bond1  25 GbE  –          32, 40       9000  pve2 nic4 (bond1)
+  (21)         pve3                   nic2        bond0   pve3-bond0  25 GbE  no number  100          1500  pve3 nic2 (bond0)
+  (22)         pve3                   nic4        bond1   pve3-bond1  25 GbE  –          32, 40       9000  pve3 nic4 (bond1)
+  (23)         pve4                   nic2        bond0   pve4-bond0  25 GbE  no number  100          1500  pve4 nic2 (bond0)
+  (24)         pve4                   nic4        bond1   pve4-bond1  25 GbE  –          32, 40       9000  pve4 nic4 (bond1)
+  (25)         SAN san-lvm (array A)  Port 1      Port 1  –           25 GbE  32         –            9000  SAN san-lvm (array A) Port 1
+  (26)         SAN san-lvm (array B)  Port 1      Port 1  –           25 GbE  32         –            9000  SAN san-lvm (array B) Port 1
+  (31)         Switch B               cable 2     –       A-B         25 GbE  no number  32, 40, 100  9000  Switch B cable 2
+  (32)         Switch B               cable 1     –       A-B         25 GbE  no number  32, 40, 100  9000  Switch B cable 1
 
   # Switch B: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   21        –            1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   21        –            1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   21        –            1500  pve3 nic1
-  (4)          pve4                   nic1        nic1    –           1 GbE   21        –            1500  pve4 nic1
-  (5)          QDevice                Port 2      Port 2  –           1 GbE   native    –            1500  QDevice Port 2
-  (9)          Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –            1500  Proxmox Backup Server Port 2
-  (17)         pve1                   nic3        bond0   pve1-bond0  25 GbE  native    100          1500  pve1 nic3 (bond0)
-  (18)         pve1                   nic5        bond1   pve1-bond1  25 GbE  –         32, 40       9000  pve1 nic5 (bond1)
-  (19)         pve2                   nic3        bond0   pve2-bond0  25 GbE  native    100          1500  pve2 nic3 (bond0)
-  (20)         pve2                   nic5        bond1   pve2-bond1  25 GbE  –         32, 40       9000  pve2 nic5 (bond1)
-  (21)         pve3                   nic3        bond0   pve3-bond0  25 GbE  native    100          1500  pve3 nic3 (bond0)
-  (22)         pve3                   nic5        bond1   pve3-bond1  25 GbE  –         32, 40       9000  pve3 nic5 (bond1)
-  (23)         pve4                   nic3        bond0   pve4-bond0  25 GbE  native    100          1500  pve4 nic3 (bond0)
-  (24)         pve4                   nic5        bond1   pve4-bond1  25 GbE  –         32, 40       9000  pve4 nic5 (bond1)
-  (25)         SAN san-lvm (array A)  Port 2      Port 2  –           25 GbE  32        –            9000  SAN san-lvm (array A) Port 2
-  (26)         SAN san-lvm (array B)  Port 2      Port 2  –           25 GbE  32        –            9000  SAN san-lvm (array B) Port 2
-  (31)         Switch A               cable 2     –       A-B         25 GbE  native    32, 40, 100  9000  Switch A cable 2
-  (32)         Switch A               cable 1     –       A-B         25 GbE  native    32, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic1        nic1    –           1 GbE   21         –            1500  pve1 nic1
+  (2)          pve2                   nic1        nic1    –           1 GbE   21         –            1500  pve2 nic1
+  (3)          pve3                   nic1        nic1    –           1 GbE   21         –            1500  pve3 nic1
+  (4)          pve4                   nic1        nic1    –           1 GbE   21         –            1500  pve4 nic1
+  (5)          QDevice                Port 2      Port 2  –           1 GbE   no number  –            1500  QDevice Port 2
+  (9)          Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 2
+  (17)         pve1                   nic3        bond0   pve1-bond0  25 GbE  no number  100          1500  pve1 nic3 (bond0)
+  (18)         pve1                   nic5        bond1   pve1-bond1  25 GbE  –          32, 40       9000  pve1 nic5 (bond1)
+  (19)         pve2                   nic3        bond0   pve2-bond0  25 GbE  no number  100          1500  pve2 nic3 (bond0)
+  (20)         pve2                   nic5        bond1   pve2-bond1  25 GbE  –          32, 40       9000  pve2 nic5 (bond1)
+  (21)         pve3                   nic3        bond0   pve3-bond0  25 GbE  no number  100          1500  pve3 nic3 (bond0)
+  (22)         pve3                   nic5        bond1   pve3-bond1  25 GbE  –          32, 40       9000  pve3 nic5 (bond1)
+  (23)         pve4                   nic3        bond0   pve4-bond0  25 GbE  no number  100          1500  pve4 nic3 (bond0)
+  (24)         pve4                   nic5        bond1   pve4-bond1  25 GbE  –          32, 40       9000  pve4 nic5 (bond1)
+  (25)         SAN san-lvm (array A)  Port 2      Port 2  –           25 GbE  32         –            9000  SAN san-lvm (array A) Port 2
+  (26)         SAN san-lvm (array B)  Port 2      Port 2  –           25 GbE  32         –            9000  SAN san-lvm (array B) Port 2
+  (31)         Switch A               cable 2     –       A-B         25 GbE  no number  32, 40, 100  9000  Switch A cable 2
+  (32)         Switch A               cable 1     –       A-B         25 GbE  no number  32, 40, 100  9000  Switch A cable 1
 
   # Switch C: 11 ports (11× 1 GbE)
-  switch port  connected              port there    link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC           –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC           –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          pve3                   BMC           –     –    1 GbE  native    –       1500  pve3 BMC
-  (4)          pve4                   BMC           –     –    1 GbE  native    –       1500  pve4 BMC
-  (5)          SAN san-lvm (array A)  Controller A  –     –    1 GbE  native    –       1500  SAN san-lvm (array A) Controller A
-  (6)          SAN san-lvm (array A)  Controller B  –     –    1 GbE  native    –       1500  SAN san-lvm (array A) Controller B
-  (7)          SAN san-lvm (array B)  Controller A  –     –    1 GbE  native    –       1500  SAN san-lvm (array B) Controller A
-  (8)          SAN san-lvm (array B)  Controller B  –     –    1 GbE  native    –       1500  SAN san-lvm (array B) Controller B
-  (9)          Proxmox Backup Server  BMC           –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (10)         Switch A               Management    –     –    1 GbE  native    –       1500  Switch A Management
-  (11)         Switch B               Management    –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there    link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC           –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC           –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          pve3                   BMC           –     –    1 GbE  no number  –       1500  pve3 BMC
+  (4)          pve4                   BMC           –     –    1 GbE  no number  –       1500  pve4 BMC
+  (5)          SAN san-lvm (array A)  Controller A  –     –    1 GbE  no number  –       1500  SAN san-lvm (array A) Controller A
+  (6)          SAN san-lvm (array A)  Controller B  –     –    1 GbE  no number  –       1500  SAN san-lvm (array A) Controller B
+  (7)          SAN san-lvm (array B)  Controller A  –     –    1 GbE  no number  –       1500  SAN san-lvm (array B) Controller A
+  (8)          SAN san-lvm (array B)  Controller B  –     –    1 GbE  no number  –       1500  SAN san-lvm (array B) Controller B
+  (9)          Proxmox Backup Server  BMC           –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (10)         Switch A               Management    –     –    1 GbE  no number  –       1500  Switch A Management
+  (11)         Switch B               Management    –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -19794,49 +19794,49 @@ _Before any server is installed._
   Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0
   Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
   Switch A,(4),pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0
-  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,native,,1500,QDevice Port 1
-  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,(17),pve1,nic2,bond0,pve1-bond0,25 GbE,native,100,1500,pve1 nic2 (bond0)
+  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,no number,,1500,QDevice Port 1
+  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1
+  Switch A,(17),pve1,nic2,bond0,pve1-bond0,25 GbE,no number,100,1500,pve1 nic2 (bond0)
   Switch A,(18),pve1,nic4,bond1,pve1-bond1,25 GbE,,32 40,9000,pve1 nic4 (bond1)
-  Switch A,(19),pve2,nic2,bond0,pve2-bond0,25 GbE,native,100,1500,pve2 nic2 (bond0)
+  Switch A,(19),pve2,nic2,bond0,pve2-bond0,25 GbE,no number,100,1500,pve2 nic2 (bond0)
   Switch A,(20),pve2,nic4,bond1,pve2-bond1,25 GbE,,32 40,9000,pve2 nic4 (bond1)
-  Switch A,(21),pve3,nic2,bond0,pve3-bond0,25 GbE,native,100,1500,pve3 nic2 (bond0)
+  Switch A,(21),pve3,nic2,bond0,pve3-bond0,25 GbE,no number,100,1500,pve3 nic2 (bond0)
   Switch A,(22),pve3,nic4,bond1,pve3-bond1,25 GbE,,32 40,9000,pve3 nic4 (bond1)
-  Switch A,(23),pve4,nic2,bond0,pve4-bond0,25 GbE,native,100,1500,pve4 nic2 (bond0)
+  Switch A,(23),pve4,nic2,bond0,pve4-bond0,25 GbE,no number,100,1500,pve4 nic2 (bond0)
   Switch A,(24),pve4,nic4,bond1,pve4-bond1,25 GbE,,32 40,9000,pve4 nic4 (bond1)
   Switch A,(25),SAN san-lvm (array A),Port 1,Port 1,,25 GbE,32,,9000,SAN san-lvm (array A) Port 1
   Switch A,(26),SAN san-lvm (array B),Port 1,Port 1,,25 GbE,32,,9000,SAN san-lvm (array B) Port 1
-  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,native,32 40 100,9000,Switch B cable 2
-  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,native,32 40 100,9000,Switch B cable 1
+  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,no number,32 40 100,9000,Switch B cable 2
+  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,no number,32 40 100,9000,Switch B cable 1
   Switch B,(1),pve1,nic1,nic1,,1 GbE,21,,1500,pve1 nic1
   Switch B,(2),pve2,nic1,nic1,,1 GbE,21,,1500,pve2 nic1
   Switch B,(3),pve3,nic1,nic1,,1 GbE,21,,1500,pve3 nic1
   Switch B,(4),pve4,nic1,nic1,,1 GbE,21,,1500,pve4 nic1
-  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,native,,1500,QDevice Port 2
-  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,(17),pve1,nic3,bond0,pve1-bond0,25 GbE,native,100,1500,pve1 nic3 (bond0)
+  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,no number,,1500,QDevice Port 2
+  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2
+  Switch B,(17),pve1,nic3,bond0,pve1-bond0,25 GbE,no number,100,1500,pve1 nic3 (bond0)
   Switch B,(18),pve1,nic5,bond1,pve1-bond1,25 GbE,,32 40,9000,pve1 nic5 (bond1)
-  Switch B,(19),pve2,nic3,bond0,pve2-bond0,25 GbE,native,100,1500,pve2 nic3 (bond0)
+  Switch B,(19),pve2,nic3,bond0,pve2-bond0,25 GbE,no number,100,1500,pve2 nic3 (bond0)
   Switch B,(20),pve2,nic5,bond1,pve2-bond1,25 GbE,,32 40,9000,pve2 nic5 (bond1)
-  Switch B,(21),pve3,nic3,bond0,pve3-bond0,25 GbE,native,100,1500,pve3 nic3 (bond0)
+  Switch B,(21),pve3,nic3,bond0,pve3-bond0,25 GbE,no number,100,1500,pve3 nic3 (bond0)
   Switch B,(22),pve3,nic5,bond1,pve3-bond1,25 GbE,,32 40,9000,pve3 nic5 (bond1)
-  Switch B,(23),pve4,nic3,bond0,pve4-bond0,25 GbE,native,100,1500,pve4 nic3 (bond0)
+  Switch B,(23),pve4,nic3,bond0,pve4-bond0,25 GbE,no number,100,1500,pve4 nic3 (bond0)
   Switch B,(24),pve4,nic5,bond1,pve4-bond1,25 GbE,,32 40,9000,pve4 nic5 (bond1)
   Switch B,(25),SAN san-lvm (array A),Port 2,Port 2,,25 GbE,32,,9000,SAN san-lvm (array A) Port 2
   Switch B,(26),SAN san-lvm (array B),Port 2,Port 2,,25 GbE,32,,9000,SAN san-lvm (array B) Port 2
-  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,native,32 40 100,9000,Switch A cable 2
-  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,native,32 40 100,9000,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
-  Switch C,(4),pve4,BMC,,,1 GbE,native,,1500,pve4 BMC
-  Switch C,(5),SAN san-lvm (array A),Controller A,,,1 GbE,native,,1500,SAN san-lvm (array A) Controller A
-  Switch C,(6),SAN san-lvm (array A),Controller B,,,1 GbE,native,,1500,SAN san-lvm (array A) Controller B
-  Switch C,(7),SAN san-lvm (array B),Controller A,,,1 GbE,native,,1500,SAN san-lvm (array B) Controller A
-  Switch C,(8),SAN san-lvm (array B),Controller B,,,1 GbE,native,,1500,SAN san-lvm (array B) Controller B
-  Switch C,(9),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(10),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(11),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,no number,32 40 100,9000,Switch A cable 2
+  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,no number,32 40 100,9000,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),pve3,BMC,,,1 GbE,no number,,1500,pve3 BMC
+  Switch C,(4),pve4,BMC,,,1 GbE,no number,,1500,pve4 BMC
+  Switch C,(5),SAN san-lvm (array A),Controller A,,,1 GbE,no number,,1500,SAN san-lvm (array A) Controller A
+  Switch C,(6),SAN san-lvm (array A),Controller B,,,1 GbE,no number,,1500,SAN san-lvm (array A) Controller B
+  Switch C,(7),SAN san-lvm (array B),Controller A,,,1 GbE,no number,,1500,SAN san-lvm (array B) Controller A
+  Switch C,(8),SAN san-lvm (array B),Controller B,,,1 GbE,no number,,1500,SAN san-lvm (array B) Controller B
+  Switch C,(9),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(10),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(11),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -19872,17 +19872,17 @@ _Before any server is installed._
   10.10.40.12,pve2,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.13,pve3,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.14,pve4,bond1.40,Migration,40,10.10.40.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,SAN san-lvm (array A),Controller A,Out-of-band,,10.10.99.0/24,
-  10.10.99.5,SAN san-lvm (array A),Controller B,Out-of-band,,10.10.99.0/24,
-  10.10.99.6,SAN san-lvm (array B),Controller A,Out-of-band,,10.10.99.0/24,
-  10.10.99.7,SAN san-lvm (array B),Controller B,Out-of-band,,10.10.99.0/24,
-  10.10.99.8,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.14,pve4,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,SAN san-lvm (array A),Controller A,Remote maintenance,,10.10.99.0/24,
+  10.10.99.5,SAN san-lvm (array A),Controller B,Remote maintenance,,10.10.99.0/24,
+  10.10.99.6,SAN san-lvm (array B),Controller A,Remote maintenance,,10.10.99.0/24,
+  10.10.99.7,SAN san-lvm (array B),Controller B,Remote maintenance,,10.10.99.0/24,
+  10.10.99.8,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.14,pve4,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **6. Prepare the QDevice host** — A small Debian-based machine outside the cluster (not a VM on it), reachable from all servers on TCP 5403, with SSH root login allowed temporarily for the setup.
@@ -24393,17 +24393,17 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-63 of 74 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
+65 of 76 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
 
 #### Recommendations
 
 - **The datastore could become tight** — The datastore has 40 TB. The kept backups usually need about 34 TB and at most about 83 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
-- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
+- **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. With one address on each side, iSCSI has only one path, whatever stands under “Paths”. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
-- **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
 - **Veeam needs its plug-in and workers** — Veeam Backup & Replication 12.2 or later with the Proxmox VE plug-in. It deploys small worker VMs on the cluster that read guest disks; give them network access to the Veeam repository. ([docs](https://helpcenter.veeam.com/docs/vbr/userguide/pve_system_requirements.html))
 
@@ -24427,7 +24427,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .14 | 1500 |
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .14 | 1500 |
-| VM traffic | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
+| VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .14 | 9000 |
 | Migration | \`bond1.40\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .14 | 9000 |
 
@@ -24618,59 +24618,59 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 13× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20        –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20        –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20        –            1500  pve3 nic0
-  (4)          pve4                   nic0        nic0    –           1 GbE   20        –            1500  pve4 nic0
-  (5)          QDevice                Port 1      Port 1  –           1 GbE   native    –            1500  QDevice Port 1
-  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –         100          1500  pve1 nic2 (bond0)
-  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  –         32, 40       9000  pve1 nic4 (bond1)
-  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –         100          1500  pve2 nic2 (bond0)
-  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  –         32, 40       9000  pve2 nic4 (bond1)
-  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –         100          1500  pve3 nic2 (bond0)
-  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  –         32, 40       9000  pve3 nic4 (bond1)
-  (15)         pve4                   nic2        bond0   pve4-bond0  10 GbE  –         100          1500  pve4 nic2 (bond0)
-  (16)         pve4                   nic4        bond1   pve4-bond1  10 GbE  –         32, 40       9000  pve4 nic4 (bond1)
-  (17)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –            1500  Proxmox Backup Server Port 1
-  (18)         Veeam server           Port 1      Port 1  –           10 GbE  native    –            1500  Veeam server Port 1
-  (19)         SAN san-lvm            Port 1      Port 1  –           10 GbE  32        –            9000  SAN san-lvm Port 1
-  (23)         Switch B               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 2
-  (24)         Switch B               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
+  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
+  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
+  (4)          pve4                   nic0        nic0    –           1 GbE   20         –            1500  pve4 nic0
+  (5)          QDevice                Port 1      Port 1  –           1 GbE   no number  –            1500  QDevice Port 1
+  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –          100          1500  pve1 nic2 (bond0)
+  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  –          32, 40       9000  pve1 nic4 (bond1)
+  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –          100          1500  pve2 nic2 (bond0)
+  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  –          32, 40       9000  pve2 nic4 (bond1)
+  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –          100          1500  pve3 nic2 (bond0)
+  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  –          32, 40       9000  pve3 nic4 (bond1)
+  (15)         pve4                   nic2        bond0   pve4-bond0  10 GbE  –          100          1500  pve4 nic2 (bond0)
+  (16)         pve4                   nic4        bond1   pve4-bond1  10 GbE  –          32, 40       9000  pve4 nic4 (bond1)
+  (17)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
+  (18)         Veeam server           Port 1      Port 1  –           10 GbE  no number  –            1500  Veeam server Port 1
+  (19)         SAN san-lvm            Port 1      Port 1  –           10 GbE  32         –            9000  SAN san-lvm Port 1
+  (23)         Switch B               cable 2     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 2
+  (24)         Switch B               cable 1     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 1
 
   # Switch B: 18 ports (5× 1 GbE, 13× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   native    21           1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   native    21           1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   native    21           1500  pve3 nic1
-  (4)          pve4                   nic1        nic1    –           1 GbE   native    21           1500  pve4 nic1
-  (5)          QDevice                Port 2      Port 2  –           1 GbE   native    –            1500  QDevice Port 2
-  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –         100          1500  pve1 nic3 (bond0)
-  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  –         32, 40       9000  pve1 nic5 (bond1)
-  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –         100          1500  pve2 nic3 (bond0)
-  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  –         32, 40       9000  pve2 nic5 (bond1)
-  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –         100          1500  pve3 nic3 (bond0)
-  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  –         32, 40       9000  pve3 nic5 (bond1)
-  (15)         pve4                   nic3        bond0   pve4-bond0  10 GbE  –         100          1500  pve4 nic3 (bond0)
-  (16)         pve4                   nic5        bond1   pve4-bond1  10 GbE  –         32, 40       9000  pve4 nic5 (bond1)
-  (17)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –            1500  Proxmox Backup Server Port 2
-  (18)         Veeam server           Port 2      Port 2  –           10 GbE  native    –            1500  Veeam server Port 2
-  (19)         SAN san-lvm            Port 2      Port 2  –           10 GbE  32        –            9000  SAN san-lvm Port 2
-  (23)         Switch A               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 2
-  (24)         Switch A               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
+  (1)          pve1                   nic1        nic1    –           1 GbE   no number  21           1500  pve1 nic1
+  (2)          pve2                   nic1        nic1    –           1 GbE   no number  21           1500  pve2 nic1
+  (3)          pve3                   nic1        nic1    –           1 GbE   no number  21           1500  pve3 nic1
+  (4)          pve4                   nic1        nic1    –           1 GbE   no number  21           1500  pve4 nic1
+  (5)          QDevice                Port 2      Port 2  –           1 GbE   no number  –            1500  QDevice Port 2
+  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –          100          1500  pve1 nic3 (bond0)
+  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  –          32, 40       9000  pve1 nic5 (bond1)
+  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –          100          1500  pve2 nic3 (bond0)
+  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  –          32, 40       9000  pve2 nic5 (bond1)
+  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –          100          1500  pve3 nic3 (bond0)
+  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  –          32, 40       9000  pve3 nic5 (bond1)
+  (15)         pve4                   nic3        bond0   pve4-bond0  10 GbE  –          100          1500  pve4 nic3 (bond0)
+  (16)         pve4                   nic5        bond1   pve4-bond1  10 GbE  –          32, 40       9000  pve4 nic5 (bond1)
+  (17)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 2
+  (18)         Veeam server           Port 2      Port 2  –           10 GbE  no number  –            1500  Veeam server Port 2
+  (19)         SAN san-lvm            Port 2      Port 2  –           10 GbE  32         –            9000  SAN san-lvm Port 2
+  (23)         Switch A               cable 2     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch A cable 2
+  (24)         Switch A               cable 1     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch A cable 1
 
   # Switch C: 10 ports (10× 1 GbE)
-  switch port  connected              port there    link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1                   BMC           –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          pve2                   BMC           –     –    1 GbE  native    –       1500  pve2 BMC
-  (3)          pve3                   BMC           –     –    1 GbE  native    –       1500  pve3 BMC
-  (4)          pve4                   BMC           –     –    1 GbE  native    –       1500  pve4 BMC
-  (5)          SAN san-lvm            Controller A  –     –    1 GbE  native    –       1500  SAN san-lvm Controller A
-  (6)          SAN san-lvm            Controller B  –     –    1 GbE  native    –       1500  SAN san-lvm Controller B
-  (7)          Proxmox Backup Server  BMC           –     –    1 GbE  native    –       1500  Proxmox Backup Server BMC
-  (8)          Veeam server           BMC           –     –    1 GbE  native    –       1500  Veeam server BMC
-  (9)          Switch A               Management    –     –    1 GbE  native    –       1500  Switch A Management
-  (10)         Switch B               Management    –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected              port there    link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1                   BMC           –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          pve2                   BMC           –     –    1 GbE  no number  –       1500  pve2 BMC
+  (3)          pve3                   BMC           –     –    1 GbE  no number  –       1500  pve3 BMC
+  (4)          pve4                   BMC           –     –    1 GbE  no number  –       1500  pve4 BMC
+  (5)          SAN san-lvm            Controller A  –     –    1 GbE  no number  –       1500  SAN san-lvm Controller A
+  (6)          SAN san-lvm            Controller B  –     –    1 GbE  no number  –       1500  SAN san-lvm Controller B
+  (7)          Proxmox Backup Server  BMC           –     –    1 GbE  no number  –       1500  Proxmox Backup Server BMC
+  (8)          Veeam server           BMC           –     –    1 GbE  no number  –       1500  Veeam server BMC
+  (9)          Switch A               Management    –     –    1 GbE  no number  –       1500  Switch A Management
+  (10)         Switch B               Management    –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
@@ -24681,7 +24681,7 @@ _Before any server is installed._
   Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0
   Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
   Switch A,(4),pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0
-  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,native,,1500,QDevice Port 1
+  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,no number,,1500,QDevice Port 1
   Switch A,(9),pve1,nic2,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic2 (bond0)
   Switch A,(10),pve1,nic4,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic4 (bond1)
   Switch A,(11),pve2,nic2,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic2 (bond0)
@@ -24690,16 +24690,16 @@ _Before any server is installed._
   Switch A,(14),pve3,nic4,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic4 (bond1)
   Switch A,(15),pve4,nic2,bond0,pve4-bond0,10 GbE,,100,1500,pve4 nic2 (bond0)
   Switch A,(16),pve4,nic4,bond1,pve4-bond1,10 GbE,,32 40,9000,pve4 nic4 (bond1)
-  Switch A,(17),Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,(18),Veeam server,Port 1,Port 1,,10 GbE,native,,1500,Veeam server Port 1
+  Switch A,(17),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1
+  Switch A,(18),Veeam server,Port 1,Port 1,,10 GbE,no number,,1500,Veeam server Port 1
   Switch A,(19),SAN san-lvm,Port 1,Port 1,,10 GbE,32,,9000,SAN san-lvm Port 1
-  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 2
-  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 1
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
-  Switch B,(4),pve4,nic1,nic1,,1 GbE,native,21,1500,pve4 nic1
-  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,native,,1500,QDevice Port 2
+  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 2
+  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 1
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number,21,1500,pve1 nic1
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number,21,1500,pve2 nic1
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number,21,1500,pve3 nic1
+  Switch B,(4),pve4,nic1,nic1,,1 GbE,no number,21,1500,pve4 nic1
+  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,no number,,1500,QDevice Port 2
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,(10),pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1)
   Switch B,(11),pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0)
@@ -24708,21 +24708,21 @@ _Before any server is installed._
   Switch B,(14),pve3,nic5,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic5 (bond1)
   Switch B,(15),pve4,nic3,bond0,pve4-bond0,10 GbE,,100,1500,pve4 nic3 (bond0)
   Switch B,(16),pve4,nic5,bond1,pve4-bond1,10 GbE,,32 40,9000,pve4 nic5 (bond1)
-  Switch B,(17),Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,(18),Veeam server,Port 2,Port 2,,10 GbE,native,,1500,Veeam server Port 2
+  Switch B,(17),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2
+  Switch B,(18),Veeam server,Port 2,Port 2,,10 GbE,no number,,1500,Veeam server Port 2
   Switch B,(19),SAN san-lvm,Port 2,Port 2,,10 GbE,32,,9000,SAN san-lvm Port 2
-  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 2
-  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
-  Switch C,(3),pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
-  Switch C,(4),pve4,BMC,,,1 GbE,native,,1500,pve4 BMC
-  Switch C,(5),SAN san-lvm,Controller A,,,1 GbE,native,,1500,SAN san-lvm Controller A
-  Switch C,(6),SAN san-lvm,Controller B,,,1 GbE,native,,1500,SAN san-lvm Controller B
-  Switch C,(7),Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
-  Switch C,(8),Veeam server,BMC,,,1 GbE,native,,1500,Veeam server BMC
-  Switch C,(9),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(10),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 2
+  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),pve2,BMC,,,1 GbE,no number,,1500,pve2 BMC
+  Switch C,(3),pve3,BMC,,,1 GbE,no number,,1500,pve3 BMC
+  Switch C,(4),pve4,BMC,,,1 GbE,no number,,1500,pve4 BMC
+  Switch C,(5),SAN san-lvm,Controller A,,,1 GbE,no number,,1500,SAN san-lvm Controller A
+  Switch C,(6),SAN san-lvm,Controller B,,,1 GbE,no number,,1500,SAN san-lvm Controller B
+  Switch C,(7),Proxmox Backup Server,BMC,,,1 GbE,no number,,1500,Proxmox Backup Server BMC
+  Switch C,(8),Veeam server,BMC,,,1 GbE,no number,,1500,Veeam server BMC
+  Switch C,(9),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(10),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -24758,16 +24758,16 @@ _Before any server is installed._
   10.10.40.12,pve2,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.13,pve3,bond1.40,Migration,40,10.10.40.0/24,
   10.10.40.14,pve4,bond1.40,Migration,40,10.10.40.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.4,SAN san-lvm,Controller A,Out-of-band,,10.10.99.0/24,
-  10.10.99.5,SAN san-lvm,Controller B,Out-of-band,,10.10.99.0/24,
-  10.10.99.6,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.7,Veeam server,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
-  10.10.99.14,pve4,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.4,SAN san-lvm,Controller A,Remote maintenance,,10.10.99.0/24,
+  10.10.99.5,SAN san-lvm,Controller B,Remote maintenance,,10.10.99.0/24,
+  10.10.99.6,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.7,Veeam server,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Remote maintenance,,10.10.99.0/24,
+  10.10.99.14,pve4,BMC,Remote maintenance,,10.10.99.0/24,
   \`\`\`
 
 - [ ] **6. Prepare the QDevice host** — A small Debian-based machine outside the cluster (not a VM on it), reachable from all servers on TCP 5403, with SSH root login allowed temporarily for the setup.
@@ -29217,7 +29217,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-42 of 45 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
+43 of 46 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -29266,37 +29266,37 @@ _Before any server is installed._
 
   \`\`\`text
   # Switch A: 3 ports (3× 1 GbE)
-  switch port  connected  port there  link   LAG         speed  untagged  tagged  MTU   description
-  (1)          pve1       nic0        bond0  pve1-bond0  1 GbE  native    100     1500  pve1 nic0 (bond0)
-  (7)          Switch B   cable 2     –      A-B         1 GbE  native    100     1500  Switch B cable 2
-  (8)          Switch B   cable 1     –      A-B         1 GbE  native    100     1500  Switch B cable 1
+  switch port  connected  port there  link   LAG         speed  untagged   tagged  MTU   description
+  (1)          pve1       nic0        bond0  pve1-bond0  1 GbE  no number  100     1500  pve1 nic0 (bond0)
+  (7)          Switch B   cable 2     –      A-B         1 GbE  no number  100     1500  Switch B cable 2
+  (8)          Switch B   cable 1     –      A-B         1 GbE  no number  100     1500  Switch B cable 1
 
   # Switch B: 3 ports (3× 1 GbE)
-  switch port  connected  port there  link   LAG         speed  untagged  tagged  MTU   description
-  (1)          pve1       nic1        bond0  pve1-bond0  1 GbE  native    100     1500  pve1 nic1 (bond0)
-  (7)          Switch A   cable 2     –      A-B         1 GbE  native    100     1500  Switch A cable 2
-  (8)          Switch A   cable 1     –      A-B         1 GbE  native    100     1500  Switch A cable 1
+  switch port  connected  port there  link   LAG         speed  untagged   tagged  MTU   description
+  (1)          pve1       nic1        bond0  pve1-bond0  1 GbE  no number  100     1500  pve1 nic1 (bond0)
+  (7)          Switch A   cable 2     –      A-B         1 GbE  no number  100     1500  Switch A cable 2
+  (8)          Switch A   cable 1     –      A-B         1 GbE  no number  100     1500  Switch A cable 1
 
   # Switch C: 3 ports (3× 1 GbE)
-  switch port  connected  port there  link  LAG  speed  untagged  tagged  MTU   description
-  (1)          pve1       BMC         –     –    1 GbE  native    –       1500  pve1 BMC
-  (2)          Switch A   Management  –     –    1 GbE  native    –       1500  Switch A Management
-  (3)          Switch B   Management  –     –    1 GbE  native    –       1500  Switch B Management
+  switch port  connected  port there  link  LAG  speed  untagged   tagged  MTU   description
+  (1)          pve1       BMC         –     –    1 GbE  no number  –       1500  pve1 BMC
+  (2)          Switch A   Management  –     –    1 GbE  no number  –       1500  Switch A Management
+  (3)          Switch B   Management  –     –    1 GbE  no number  –       1500  Switch B Management
   \`\`\`
 
   \`switch-ports.csv\`
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description
-  Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,native,100,1500,pve1 nic0 (bond0)
-  Switch A,(7),Switch B,cable 2,,A-B,1 GbE,native,100,1500,Switch B cable 2
-  Switch A,(8),Switch B,cable 1,,A-B,1 GbE,native,100,1500,Switch B cable 1
-  Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,native,100,1500,pve1 nic1 (bond0)
-  Switch B,(7),Switch A,cable 2,,A-B,1 GbE,native,100,1500,Switch A cable 2
-  Switch B,(8),Switch A,cable 1,,A-B,1 GbE,native,100,1500,Switch A cable 1
-  Switch C,(1),pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
-  Switch C,(2),Switch A,Management,,,1 GbE,native,,1500,Switch A Management
-  Switch C,(3),Switch B,Management,,,1 GbE,native,,1500,Switch B Management
+  Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,no number,100,1500,pve1 nic0 (bond0)
+  Switch A,(7),Switch B,cable 2,,A-B,1 GbE,no number,100,1500,Switch B cable 2
+  Switch A,(8),Switch B,cable 1,,A-B,1 GbE,no number,100,1500,Switch B cable 1
+  Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,no number,100,1500,pve1 nic1 (bond0)
+  Switch B,(7),Switch A,cable 2,,A-B,1 GbE,no number,100,1500,Switch A cable 2
+  Switch B,(8),Switch A,cable 1,,A-B,1 GbE,no number,100,1500,Switch A cable 1
+  Switch C,(1),pve1,BMC,,,1 GbE,no number,,1500,pve1 BMC
+  Switch C,(2),Switch A,Management,,,1 GbE,no number,,1500,Switch A Management
+  Switch C,(3),Switch B,Management,,,1 GbE,no number,,1500,Switch B Management
   \`\`\`
 
   See Network in the overview.
@@ -29309,9 +29309,9 @@ _Before any server is installed._
   IP address,device,port,network,VLAN,subnet,status
   10.10.10.1,Gateway,,Management,,10.10.10.0/24,
   10.10.10.11,pve1,vmbr0,Management,,10.10.10.0/24,
-  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
-  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Remote maintenance,,10.10.99.0/24,
   192.0.2.9,Proxmox Backup Server,,Another site,,,
   \`\`\`
 

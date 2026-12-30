@@ -12,5 +12,6 @@ export const TRAFFIC_COLOR: Record<Traffic, string> = {
   storage: '#3d86c6',
   ceph: '#8a72d0',
   backup: '#2e9c9c',
+  server: '#5b8c3a',
   witness: '#9a8c7a',
 };

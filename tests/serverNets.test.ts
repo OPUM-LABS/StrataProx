@@ -138,7 +138,11 @@ describe('moving a network of the servers', () => {
       '2': structuredClone({ nicGroups: c.network.nicGroups, portLayout: c.network.portLayout! }),
     };
     expect(portSets(c).length).toBeGreaterThan(1);
-    expect(seats(c).every((s) => 'bridge' in s)).toBe(true);
+    // Ports every server has by the same name can be chosen as well.
+    for (const s of seats(c))
+      if ('link' in s)
+        for (const [i] of allNodes(c).entries())
+          expect(planForNode(c, i + 1, planNetwork(c)).links.map((l) => l.name)).toContain(s.link);
     const to = withSeat(addServerNet(c), { net: 'net1' }, { bridge: 'vmbr1' });
     for (const [i] of allNodes(to).entries()) expect(file(to, i)).toContain('iface vmbr1.60');
   });

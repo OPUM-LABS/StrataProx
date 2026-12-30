@@ -68,6 +68,9 @@ export function letterOf(config: WithSwitches, index: number): string {
 }
 
 /** What a switch can do. */
+/** Not one of the switches can tell two networks on one port apart. */
+export const noVlansAtAll = (c: ProjectConfig): boolean =>
+  !c.network.switch.vlan8021q && networkSwitches(c).every((i) => !canVlan(c, i));
 export const canVlan = ({ network }: WithSwitches, index: number): boolean =>
   network.switch.own?.[switchId(index)]?.vlan ?? network.switch.vlan8021q;
 export const canLacp = ({ network }: WithSwitches, index: number): boolean =>

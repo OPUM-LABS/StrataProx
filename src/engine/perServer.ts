@@ -1,9 +1,12 @@
+import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { guestVlans } from './guestVlans.ts';
+import { linkVlans } from './switchPortPlan.ts';
 import { describeNics } from '../model/derive.ts';
 import { configForNode, nodesWithOwnNicNames, nodesWithOwnPorts } from '../model/nicNames.ts';
 import type { PlanStorage } from '../model/extraStorage.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
-import { describeLink, netAddress, planForNode, planNetwork, type Link, type NetworkPlan, type PlanNet, type RoleAssignment } from './networkGenerator.ts'; // prettier-ignore
+import { describeLink, netAddress, planForNode, planNetwork, type Link, type NetworkPlan, type PlanNet, type RoleAssignment, roleLabel } from './networkGenerator.ts'; // prettier-ignore
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { allNodes, rangeOf, roleIp } from './networkRenderer.ts';
 import { networkRows } from './networks.ts';
@@ -23,6 +26,17 @@ export function byServer(config: ProjectConfig, textOf: (node: number) => string
   return groups.size === 1
     ? [...groups.keys()][0]!
     : [...groups].map(([text, hosts]) => `${text} (${hosts.join(', ')})`).join('; ');
+}
+
+/** The same for a small place: `nic4, pve3: nic5` – what most servers have, then the others. */
+export function mostlyBy(config: ProjectConfig, textOf: (node: number) => string): string {
+  const groups = new Map<string, string[]>();
+  for (const n of allNodes(config)) {
+    const text = textOf(n.index);
+    groups.set(text, [...(groups.get(text) ?? []), n.hostname]);
+  }
+  const [first, ...rest] = [...groups].sort((a, b) => b[1].length - a[1].length);
+  return [first?.[0] ?? '', ...rest.map(([text, hosts]) => `${hosts.join(', ')}: ${text}`)].join(', '); // prettier-ignore
 }
 
 /** The network ports, e.g. `2× 10 GbE + 2× 1 GbE`, by server where they differ. */
@@ -196,6 +210,43 @@ export function netPorts(config: ProjectConfig, plan: NetworkPlan, locale: Local
   });
 }
 
+/** Every bridge, ready to be shown: its port, its VLANs, what it is for. Empty with only the main one. */
+export function bridgeTable(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+): { name: string; port: string; vlans: string; note: string }[] {
+  if (plan.bridges.length < 2) return [];
+  const M = MESSAGES[locale];
+  const plans = new Map(allNodes(config).map((n) => [n.index, planForNode(config, n.index, plan)]));
+  return plan.bridges.map((b) => ({
+    name: b.name,
+    port: byServer(config, (node) => plans.get(node)!.bridges.find((x) => x.name === b.name)?.port || M.wizard.bridges.noPort), // prettier-ignore
+    vlans: byServer(config, (node) => {
+      const p = plans.get(node)!;
+      const link = p.links.find((l) => l.bridge === b.name);
+      if (!link) return '—';
+      const { untagged, tagged } = linkVlans(configForNode(config, node), p, link);
+      const plain = untagged === null ? [] : [untagged === 'native' ? M.wizard.network.untagged : `${untagged} (${M.wizard.network.untagged})`]; // prettier-ignore
+      return [...plain, ...tagged].join(', ') || '—';
+    }),
+    note: b.more ? b.more.note || '—' : M.wizard.bridges.forVms,
+  }));
+}
+
+/** The networks of the VMs that are a VLAN on their bridge, beside the first one. */
+export const guestVlanRows = (config: ProjectConfig, plan: NetworkPlan, locale: Locale) =>
+  guestVlans(config).map((v) => {
+    const vm = trafficPorts(config, plan, locale, (x) => x).find((r) => r.a.role === 'vm');
+    return { name: v.name || `VLAN ${v.vlan}`, iface: vm?.iface ?? '—', carrier: vm?.carrier ?? '—', vlan: v.vlan, subnet: v.subnet || '—' }; // prettier-ignore
+  });
+
+/** What a line about traffic is called; a VNet by what it is for. */
+export const trafficName = (config: ProjectConfig, a: RoleAssignment, locale: Locale): string => {
+  const alias = a.vnet && config.network.sdn.vnets.find((v) => v.id === a.vnet)?.alias;
+  return alias ? `${alias} (${a.vnet})` : roleLabel(a.role, locale);
+};
+
 /**
  * The interface that has each network on the servers, as read, where all of them agree: a VLAN
  * can sit on the bond although the plan puts it on the bridge.
@@ -204,10 +255,16 @@ export function interfacesRead(
   config: ProjectConfig,
   plan: NetworkPlan,
   servers: Record<string, ServerFacts>,
+  /** The cluster as it runs, while the design has a change of it: what was read is about that. */
+  before?: ProjectConfig,
 ): Map<string, string> {
   const reads = currentReads(servers);
+  const ran = before && planNetwork(before);
+  const ifaceOf = (c: ProjectConfig, base: NetworkPlan, role: TrafficRole) =>
+    allNodes(c).map((n) => planForNode(c, n.index, base).assignments.find((a) => a.role === role)?.iface).join(); // prettier-ignore
   const out = new Map<string, string>();
   for (const a of plan.assignments) {
+    if (before && ran && ifaceOf(before, ran, a.role) !== ifaceOf(config, plan, a.role)) continue;
     const names = allNodes(config).map((n) => {
       const ip = roleIp(plan, a.role, n);
       const has = reads[String(n.index)]?.live.ifaces.find((i) =>
@@ -219,6 +276,24 @@ export function interfacesRead(
     if (first && names.every((x) => x === first)) out.set(a.role, first);
   }
   return out;
+}
+
+/** Networks of the servers with packets of another size on some of them. */
+export function mtuDiffers(
+  config: ProjectConfig,
+): { role: TrafficRole; by: { mtu: number; hosts: string[] }[] }[] {
+  const base = planNetwork(config);
+  const found = new Map<TrafficRole, Map<number, string[]>>();
+  for (const n of allNodes(config))
+    for (const a of planForNode(config, n.index, base).assignments) {
+      if (!a.hostAddressed || a.sharesAddressWith) continue;
+      const by = found.get(a.role) ?? new Map<number, string[]>();
+      by.set(a.mtu, [...(by.get(a.mtu) ?? []), n.hostname]);
+      found.set(a.role, by);
+    }
+  return [...found].flatMap(([role, by]) =>
+    by.size < 2 ? [] : [{ role, by: [...by].map(([mtu, hosts]) => ({ mtu, hosts })) }],
+  );
 }
 
 /** The notes of the plan; one that names a port says on which server it is called that. */

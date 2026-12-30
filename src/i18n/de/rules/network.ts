@@ -43,7 +43,7 @@ export const network: Translation<typeof en> = {
   sdnProblem: (p) => {
     switch (p.code) {
       case 'noVnets':
-        return `Zone ${p.zone} hat keine VNets – Gäste können sich nicht damit verbinden`;
+        return `Zone ${p.zone} hat keine VNets – VMs können sich nicht damit verbinden`;
       case 'duplicateId':
         return `Die VNet-ID ${p.id} wird doppelt verwendet`;
       case 'duplicateTag':
@@ -53,7 +53,7 @@ export const network: Translation<typeof en> = {
       case 'tagRange':
         return `${p.id}: VLAN-Tag ${p.tag} liegt über 4094 (VLAN-Zonen verwenden 802.1Q-IDs)`;
       case 'infraVlan':
-        return `${p.id} verwendet VLAN ${p.tag}, das auch den eigenen ${role(p.role)}-Verkehr der Hosts trägt – Gäste wären Teil dieses Netzes`;
+        return `${p.id} verwendet VLAN ${p.tag}, das auch den eigenen ${role(p.role)}-Verkehr der Hosts trägt – VMs wären Teil dieses Netzes`;
       case 'gatewayWithoutSubnet':
         return `${p.id}: Ein Gateway benötigt ein Subnetz`;
       case 'gatewayOutside':
@@ -65,7 +65,7 @@ export const network: Translation<typeof en> = {
       case 'vnetOverlap':
         return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
       case 'noGateway':
-        return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Servern – ohne Subnetz und Gateway können ihre Gäste das VNet nicht verlassen`;
+        return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Servern – ohne Subnetz und Gateway können ihre VMs das VNet nicht verlassen`;
       case 'noCoreRoute':
         return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz ausserhalb des Clusters ${p.subnets} nicht – trage die Core-Router ein, setze auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
     }
@@ -154,8 +154,24 @@ export const network: Translation<typeof en> = {
     title: (n) =>
       n === 1 ? 'Eine VM liegt ausserhalb ihres Netzes' : `${n} VMs liegen ausserhalb ihres Netzes`,
     detail:
-      'Die feste Adresse gehört nicht zum Netz, in dem der Gast ist: Er erreicht weder sein Gateway noch die anderen dort. Ändere die Adresse, oder gib dem Gast das Netz, für das er gedacht ist.',
+      'Die feste Adresse gehört nicht zum Netz, in dem die VM ist: Sie erreicht weder ihr Gateway noch die anderen dort. Ändere die Adresse, oder gib der VM das Netz, für das sie gedacht ist.',
     note: (address, subnet) => `${address} liegt nicht in ${subnet}`,
+  },
+  'network.vms-moved': {
+    label: 'Mit der Änderung behält jede VM ihr Netz',
+    title: (n) => (n === 1 ? 'Eine VM landet in einem anderen Netz' : `${n} VMs landen in einem anderen Netz`), // prettier-ignore
+    cut: (n) => (n === 1 ? 'Eine VM verliert mit dieser Änderung ihr Netz' : `${n} VMs verlieren mit dieser Änderung ihr Netz`), // prettier-ignore
+    detail:
+      'Niemand fasst diese VMs an, aber die Bridge oder das VLAN, in dem sie sind, ändert sich. Gib ihm wieder einen eigenen Port mit seinem VLAN, oder zieh zuerst die VMs um.',
+    none: (network) => `${network} erreicht dann nichts mehr`,
+    into: (network, other) => `${network} ist dann im Netz ${other}`,
+  },
+  'network.mtu-differs': {
+    label: 'Jedes Netz hat auf allen Servern dieselbe Paketgrösse',
+    title: (nets) => `Nicht auf jedem Server dieselbe Paketgrösse: ${nets}`,
+    at: (mtu, hosts) => `MTU ${mtu} auf ${hosts}`,
+    detail: (nets) =>
+      `${nets}. Kleine Pakete kommen durch, grosse gehen verloren: Das Netz sieht gut aus und bleibt hängen. Es passiert dort, wo das Management ungetaggt auf demselben Port läuft wie der Speicher: Leg es dort auf einen anderen Port, oder schalte grosse Pakete für alle Server aus.`,
   },
   'network.vm-cut-off': {
     label: 'Firewall und Backup-Server kommen in die Netze, für die sie da sind',
@@ -170,7 +186,7 @@ export const network: Translation<typeof en> = {
     label: 'Der Weg zwischen den Netzen hängt nicht vom Cluster ab',
     title: 'Die Firewall läuft auf dem Cluster, dem sie dient',
     detail: (cluster, pair) =>
-      `Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis ${cluster ? 'der Cluster seine Mehrheit hat' : 'der Server läuft'} und ${pair ? 'eine der VMs' : 'die VM der Firewall'} gestartet ist. Lass sie vor allen anderen Gästen starten, und halte einen Computer oder einen Port im Netz der Server bereit, damit du ohne sie zu ihnen kommst.`,
+      `Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis ${cluster ? 'der Cluster seine Mehrheit hat' : 'der Server läuft'} und ${pair ? 'eine der VMs' : 'die VM der Firewall'} gestartet ist. Lass sie vor allen anderen VMsn starten, und halte einen Computer oder einen Port im Netz der Server bereit, damit du ohne sie zu ihnen kommst.`,
   },
   'spof.router-one-switch': {
     label: 'Der Weg ins Internet erreicht beide Switches',
@@ -180,9 +196,9 @@ export const network: Translation<typeof en> = {
     },
     detail: {
       router:
-        'Fällt dieser Switch aus, haben die Gäste kein Internet und erreichen kein anderes Netz, obwohl es einen zweiten Switch gibt. Halte ein Kabel zum anderen bereit, oder nimm eine Firewall mit einem Kabel zu jedem.',
+        'Fällt dieser Switch aus, haben die VMs kein Internet und erreichen kein anderes Netz, obwohl es einen zweiten Switch gibt. Halte ein Kabel zum anderen bereit, oder nimm eine Firewall mit einem Kabel zu jedem.',
       firewall:
-        'Fällt dieser Switch aus, haben die Gäste kein Internet und erreichen kein anderes Netz, obwohl es einen zweiten Switch gibt. Ein zweites Kabel zum anderen Switch schliesst die Lücke: als LACP, wenn die Switches als einer arbeiten, sonst als Failover-Paar.',
+        'Fällt dieser Switch aus, haben die VMs kein Internet und erreichen kein anderes Netz, obwohl es einen zweiten Switch gibt. Ein zweites Kabel zum anderen Switch schliesst die Lücke: als LACP, wenn die Switches als einer arbeiten, sonst als Failover-Paar.',
     },
   },
   'rooms.between': {
@@ -220,7 +236,7 @@ export const network: Translation<typeof en> = {
   },
   'network.bridge-port': {
     label: 'Weitere Bridges haben eigene Ports',
-    title: (bridge, net) => `Gäste auf ${bridge} sind im Netz ${net}`,
+    title: (bridge, net) => `VMs auf ${bridge} sind im Netz ${net}`,
     hit: (bridge, port, net) => `${bridge} ist auf ${port}, mit ${net}`,
     detail: (hits) =>
       `${hits}. Der Port trägt dieses Netz ungetaggt, also ist auch alles auf der Bridge darin: Bei einer WAN-Bridge ist das das Internet. Gib der Bridge einen eigenen Port, oder leg das Netz auf einen anderen.`,
@@ -288,9 +304,9 @@ export const network: Translation<typeof en> = {
     title: { router: 'Nur ein Internet-Router', firewall: 'Nur eine Firewall' },
     detail: {
       router:
-        'Fällt er aus, haben die Gäste kein Internet und erreichen kein anderes Netz; der Cluster selbst läuft weiter. Sichere seine Einstellungen ausserhalb von ihm, damit schnell ein anderer an seine Stelle tritt.',
+        'Fällt er aus, haben die VMs kein Internet und erreichen kein anderes Netz; der Cluster selbst läuft weiter. Sichere seine Einstellungen ausserhalb von ihm, damit schnell ein anderer an seine Stelle tritt.',
       firewall:
-        'Fällt sie aus, haben die Gäste kein Internet und erreichen kein anderes Netz; der Cluster selbst läuft weiter. Eine zweite, die übernimmt, schliesst die Lücke. Ohne sie: Sichere die Einstellungen ausserhalb von ihr und wisse, welches Gerät an ihre Stelle tritt.',
+        'Fällt sie aus, haben die VMs kein Internet und erreichen kein anderes Netz; der Cluster selbst läuft weiter. Eine zweite, die übernimmt, schliesst die Lücke. Ohne sie: Sichere die Einstellungen ausserhalb von ihr und wisse, welches Gerät an ihre Stelle tritt.',
     },
   },
   'spof.single-nic': {
@@ -322,7 +338,7 @@ export const network: Translation<typeof en> = {
     label: 'Switches sind redundant',
     title: 'Ein einzelner Switch ist ein Single Point of Failure',
     detailNoHa:
-      'Fällt der einzige Switch aus, verlieren die Server einander und ihre Gäste das Netz, bis er ersetzt ist. Zwei Switches (MLAG/Stacking) verwenden, oder einen Ersatz bereithalten.',
+      'Fällt der einzige Switch aus, verlieren die Server einander und ihre VMs das Netz, bis er ersetzt ist. Zwei Switches (MLAG/Stacking) verwenden, oder einen Ersatz bereithalten.',
     detail:
       'Fällt der einzige Switch aus, verlieren alle Server gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
   },
@@ -342,7 +358,7 @@ export const network: Translation<typeof en> = {
     label: 'Die Weboberfläche übersteht den Ausfall eines Switches',
     title: (link) => `Management nur an einem Switch: ${link}`,
     detail:
-      'Fällt dieser Switch aus, laufen die Gäste weiter, aber Weboberfläche und SSH jedes Servers sind nicht erreichbar, bis er zurück ist. Ein zweiter Port gleicher Geschwindigkeit am anderen Switch hält den Zugang offen.',
+      'Fällt dieser Switch aus, laufen die VMs weiter, aber Weboberfläche und SSH jedes Servers sind nicht erreichbar, bis er zurück ist. Ein zweiter Port gleicher Geschwindigkeit am anderen Switch hält den Zugang offen.',
   },
   'network.oob-none': {
     label: 'Out-of-Band-Management ist geplant',
@@ -378,7 +394,13 @@ export const network: Translation<typeof en> = {
     label: 'Links schnell genug für Migration und Speicher',
     title: 'Gemeinsamer Speicher über Links unter 10 GbE',
     detail: (target, gbps) =>
-      `Die gesamte Disk-I/O der Gäste läuft über das Netzwerk zum ${target}. Mit ${gbps} GbE wird das zum Engpass für VMs, Live-Migration und Backups; empfohlen sind 10 GbE oder mehr.`,
+      `Die gesamte Disk-I/O der VMs läuft über das Netzwerk zum ${target}. Mit ${gbps} GbE wird das zum Engpass für VMs, Live-Migration und Backups; empfohlen sind 10 GbE oder mehr.`,
+  },
+  'network.slow-migration': {
+    label: 'VMs ziehen über einen schnellen Port um',
+    title: (gbps) => `VMs ziehen über einen Port mit ${gbps} GbE um`,
+    detail: (link, gbps, fast) =>
+      `Die Migration läuft auf ${link} (${gbps} GbE), obwohl es Ports mit ${fast} GbE gibt. Einen Server vor der Wartung leer zu machen, dauert dann ein Vielfaches und füllt so lange diesen Port. Leg die Migration auf einen schnelleren.`,
   },
   'network.lacp-unsupported': {
     label: 'Bonding-Modus',
@@ -402,12 +424,12 @@ export const network: Translation<typeof en> = {
     label: 'SDN-Voraussetzungen',
     title: (zone) => `SDN-${zone === 'simple' ? 'Simple' : zone.toUpperCase()}-Zone`,
     detail: {
-      vlan: 'VLAN-Zonen taggen den Gastverkehr auf der VM-Bridge: Alle VNet-Tags auf den Switch-Ports der Server zulassen (Trunk). Änderungen werden erst nach „Anwenden“ wirksam.',
+      vlan: 'VLAN-Zonen taggen den Verkehr der VMs auf der VM-Bridge: Alle VNet-Tags auf den Switch-Ports der Server zulassen (Trunk). Änderungen werden erst nach „Anwenden“ wirksam.',
       vxlan:
-        'VXLAN tunnelt den Gastverkehr zwischen den Servern über das Management-Netz. Gäste müssen eine MTU 50 Byte unter der des Underlays verwenden (1450 bei einem 1500er-Netz), oder das Underlay braucht Jumbo Frames.',
-      evpn: 'EVPN routet per BGP zwischen den VNets auf den Servern (Anycast-Gateway). frr-pythontools auf jedem Server installieren, die Gast-MTU 50 Byte unter die des Underlays setzen und die Exit-Knoten vom Upstream-Router aus erreichbar machen.',
+        'VXLAN tunnelt den Verkehr der VMs zwischen den Servern über das Management-Netz. VMs müssen eine MTU 50 Byte unter der des Underlays verwenden (1450 bei einem 1500er-Netz), oder das Underlay braucht Jumbo Frames.',
+      evpn: 'EVPN routet per BGP zwischen den VNets auf den Servern (Anycast-Gateway). frr-pythontools auf jedem Server installieren, die MTU der VMs 50 Byte unter die des Underlays setzen und die Exit-Knoten vom Upstream-Router aus erreichbar machen.',
       simple:
-        'Simple-Zonen erstellen auf jedem Server eine isolierte Bridge: Gäste auf verschiedenen Servern erreichen einander nicht, und SNAT ist der einzige Weg nach aussen. Gut für Testumgebungen, nicht für HA-Gäste.',
+        'Simple-Zonen erstellen auf jedem Server eine isolierte Bridge: VMs auf verschiedenen Servern erreichen einander nicht, und SNAT ist der einzige Weg nach aussen. Gut für Testumgebungen, nicht für HA-VMs.',
     },
   },
   'sdn.config': {
@@ -416,15 +438,15 @@ export const network: Translation<typeof en> = {
     detail: (problems) => `${problems}.`,
   },
   'sdn.overlap': {
-    label: 'Gastnetze sind von der Infrastruktur getrennt',
+    label: 'Netze der VMs sind von der Infrastruktur getrennt',
     title: 'SDN-Design erfordert Aufmerksamkeit',
     detail: (problems) => `${problems}.`,
   },
   'network.sdn-for-cluster': {
-    label: 'Cluster legt seine Gastnetze mit SDN fest',
-    title: 'Gastnetze ohne SDN',
+    label: 'Cluster legt die Netze seiner VMs mit SDN fest',
+    title: 'Netze der VMs ohne SDN',
     detail:
-      'Ohne SDN ist ein Gastnetz nur eine Nummer: Jede VM hat ihren VLAN-Tag, und nirgends steht, welche Netze es gibt und wer sie benutzen darf. Proxmox SDN legt sie einmal für den ganzen Cluster fest, mit Namen und Rechten, und schreibt sie auf jeden Server (Rechenzentrum → SDN). Das lohnt sich bei vielen Netzen oder mehreren Personen; wenige VLANs auf einer Bridge gehen gut ohne.',
+      'Ohne SDN ist ein Netz für VMs nur eine Nummer: Jede VM hat ihren VLAN-Tag, und nirgends steht, welche Netze es gibt und wer sie benutzen darf. Proxmox SDN legt sie einmal für den ganzen Cluster fest, mit Namen und Rechten, und schreibt sie auf jeden Server (Rechenzentrum → SDN). Das lohnt sich bei vielen Netzen oder mehreren Personen; wenige VLANs auf einer Bridge gehen gut ohne.',
   },
   'sdn.vlan-switch': {
     label: 'VLAN-Zone hat VLAN-Unterstützung am Switch',
@@ -442,7 +464,7 @@ export const network: Translation<typeof en> = {
     label: 'VLAN-aware Bridges haben VLAN-Unterstützung',
     title: 'VLAN-aware Bridges ohne VLAN-Unterstützung am Switch',
     detail:
-      'Ein Switch ohne 802.1Q verwirft getaggten Gastverkehr. VLANs auf den Switch-Ports aktivieren (Trunk) oder VLAN-aware Bridges deaktivieren.',
+      'Ein Switch ohne 802.1Q verwirft getaggten Verkehr der VMs. VLANs auf den Switch-Ports aktivieren (Trunk) oder VLAN-aware Bridges deaktivieren.',
   },
   'network.host-names': {
     label: 'Server- und Gerätenamen sind eindeutig',

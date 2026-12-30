@@ -61,7 +61,7 @@ function inSdn(c: ProjectConfig): ProjectConfig {
   const main = old.find((v) => v.id === sdn.mainVnet) ?? old.find((v) => v.tag === vm.id);
   const now = network.guestVlans ?? [];
   const rest = old.filter((v) => v !== main);
-  const nameOf = (o: GuestVlan) => o.name.replace(/[^\w\s().-]/g, ' ').trim();
+  const nameOf = (o: GuestVlan) => o.name.replace(/[^\p{L}\p{N}\s()._-]/gu, ' ').trim();
   // The one with this number, else the one with this name that has another number now.
   const known = new Map<GuestVlan, Vnet>();
   for (const same of [
@@ -85,7 +85,6 @@ function inSdn(c: ProjectConfig): ProjectConfig {
       const v = known.get(o);
       const id = v?.id ?? idFor(o.vlan);
       taken.add(id);
-      // Proxmox VE takes only these here.
       const alias = v && !v.alias && nameOf(o) === v.id ? '' : nameOf(o);
       const there = v ?? { id, alias, tag: o.vlan, subnet: o.subnet, gateway: '', snat: false };
       return { ...fitted(there, o.vlan, o.subnet), alias };

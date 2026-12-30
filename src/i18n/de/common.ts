@@ -70,7 +70,11 @@ export const common: Translation<typeof en> = {
     offsite:
       'Eine weitere Kopie der Backups in einem anderen Gebäude, damit Feuer oder Ransomware nicht beide zerstören.',
     room: 'Ein Ort mit eigener Stromversorgung und eigenem Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was in einem Raum steht, fällt mit ihm aus.',
-    vnet: 'Ein Netz für Gäste, das das SDN auf jedem Server unter einem Namen anlegt; eine VM wählt es wie eine Bridge. Seine Zone sagt, wie es zwischen den Servern läuft: meist als VLAN.',
+    bridge:
+      'Worin die VMs eines Servers stecken, wie ein Switch in ihm drin (vmbr0). Mit einem Port erreichen sie das Netz, ohne einen nur einander.',
+    linuxVlan:
+      'Ein VLAN für die Server selbst, zum Beispiel vmbr0.30: Jeder Server bekommt darin eine Adresse. VMs nutzen es nicht.',
+    vnet: 'Ein Netz für VMs, das das SDN auf jedem Server unter einem Namen anlegt; eine VM wählt es wie eine Bridge. Seine Zone sagt, wie es zwischen den Servern läuft: meist als VLAN.',
     guest: 'Eine virtuelle Maschine oder ein Container: alles, was auf den Servern läuft.',
     retention:
       'Welche Backups bleiben. „Prune“ entfernt die, die keine Regel mehr behält; der Platz kommt mit der nächsten Garbage Collection zurück.',
@@ -102,6 +106,8 @@ export const common: Translation<typeof en> = {
     pbs: 'PBS',
     offsite: 'Externe Kopie',
     room: 'Raum',
+    bridge: 'Bridge',
+    linuxVlan: 'Linux VLAN',
     vnet: 'VNet und Zone',
     guest: 'Gast',
     retention: 'Prune',

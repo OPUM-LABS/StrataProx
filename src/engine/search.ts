@@ -2,6 +2,7 @@ import { plannedJobs } from '../model/backupTargets.ts';
 import { UPS_TROUBLES } from './upsGuide.ts';
 import { guestGuide } from './guestGuide.ts';
 import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
+import { networksUsed } from './networkUse.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
 import { type AppHas, SEARCH_PAGES } from './searchPages.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -57,7 +58,7 @@ export interface SearchHost {
 
 /** Words that say nothing about what is looked for: “how do I replace a disk”. */
 const FILLERS = new Set(
-  'how do does did i to a an the my is are of for in on it not can wie kann ich ein eine einen der die das den dem mein meine zu im am ist sind auf nicht man'.split(
+  'how do does did i to a an the my is are of for fur in on it not can wie kann ich ein eine einen der die das den dem mein meine zu im am ist sind auf nicht man'.split(
     ' ',
   ),
 );
@@ -447,6 +448,19 @@ export function searchEntries(
       ...(off ? { off: true } : {}),
     });
   }
+
+  // The networks by the names somebody gave them.
+  const named = networksUsed(config, locale).filter((n) => /^(?:vnet|vlan|net):/.test(n.key));
+  const bridges = (config.network.bridges ?? []).map((b, i) => ({ key: `bridge:${i}`, name: [b.name, b.note].filter(Boolean).join(' · '), vlan: null, subnet: b.subnet })); // prettier-ignore
+  for (const n of [...named, ...bridges])
+    page(
+      `network-${n.key}`,
+      'setting',
+      [n.name, [n.vlan && `vlan ${n.vlan}`, n.subnet].filter(Boolean).join(' ')],
+      label('network'),
+      toHash({ view: 'wizard', step: 'network' }),
+      [`[data-network="${n.key}"]`],
+    );
 
   // Pages, then their sections.
   const bar = t.app.topBar;

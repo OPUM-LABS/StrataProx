@@ -52,6 +52,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ],
     ...['storage.sites-single-array', 'storage.sites-ceph', 'storage.extra-local-ha'],
     ...['storage.shared-single-uplink', 'storage.metro-paths', 'backup.single-uplink'],
+    ...['network.vms-moved', 'network.mtu-differs'],
     ...['network.address-conflict', 'operations.no-alerts', 'operations.ceph-alerts'],
     ...['power.short-runtime', 'live.corosync-link', 'live.single-port', 'live.ram'],
     ...['live.killed', 'live.swap', 'live.swap-zfs'],
@@ -109,6 +110,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...[
       'compute.vcpu-ratio',
       'network.slow-links',
+      'network.slow-migration',
       'network.slow-switch-ports',
       'backup.slow-line',
       'network.switch-vlan',

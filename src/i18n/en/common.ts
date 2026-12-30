@@ -90,7 +90,11 @@ export const common = {
     offsite:
       'A further copy of the backups in another building, so a fire or ransomware cannot destroy both.',
     room: 'A place with its own power and fire protection: a server room, a rack room or a building. Whatever stands in a room fails with it.',
-    vnet: 'A network for guests that the SDN creates on every server under one name; a VM picks it like a bridge. Its zone says how it travels between the servers: usually as a VLAN.',
+    bridge:
+      'What the VMs of a server are plugged into, like a switch inside it (vmbr0). With a port they reach the network, without one only each other.',
+    linuxVlan:
+      'A VLAN for the servers themselves, such as vmbr0.30: each server gets an address in it. VMs do not use it.',
+    vnet: 'A network for VMs that the SDN creates on every server under one name; a VM picks it like a bridge. Its zone says how it travels between the servers: usually as a VLAN.',
     guest: 'A virtual machine or a container: whatever runs on the servers.',
     retention:
       'Which backups stay. “Prune” removes those that no rule keeps any more; the space comes back with the next garbage collection.',
@@ -125,6 +129,8 @@ export const common = {
     pbs: 'PBS',
     offsite: 'Offsite copy',
     room: 'Room',
+    bridge: 'Bridge',
+    linuxVlan: 'Linux VLAN',
     vnet: 'VNet and zone',
     guest: 'Guest',
     retention: 'Prune',

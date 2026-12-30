@@ -2,6 +2,7 @@ import { PassingBanner } from './components/ui/PassingBanner.tsx';
 import type { FreeStart } from './model/freeStart.ts';
 import type { StartValues } from './model/startValues.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lastStep, rememberStep } from './lib/lastStep.ts';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HomeView } from './components/home/HomeView.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
@@ -280,6 +281,10 @@ export default function App() {
   const firstStep = STEP_META[0]!.id;
   const goToStep = (step: WizardStep) => navigate({ view: 'wizard', step });
   const step = route.view === 'wizard' ? route.step : null;
+  // Coming back from another page, one goes on where one was.
+  useEffect(() => {
+    if (step) rememberStep(activeId, step);
+  }, [activeId, step]);
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   /** The page of Operation this one is or belongs to. */
   const operation = operationPage(route.view);
@@ -368,7 +373,7 @@ export default function App() {
           onViewChange={(v) =>
             navigate(
               v === 'wizard'
-                ? { view: 'wizard', step: firstStep }
+                ? { view: 'wizard', step: lastStep(activeId) ?? firstStep }
                 : v === 'home' || v === 'docs' || v === 'guests' || v === 'operation'
                   ? { view: v }
                   : { view: 'output', tab: 'overview' },

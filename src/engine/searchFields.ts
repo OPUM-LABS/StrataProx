@@ -318,6 +318,20 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'vlan color colour farbe tagged untagged getaggt ungetaggt switch port',
   },
   {
+    field: 'network.add',
+    step: 'network',
+    label: (t) => t.wizard.guestVlans.addSearch,
+    words:
+      'add vlan new vlan network for vms new network port group portgroup vnet linux vlan bridge vswitch vlan hinzufügen neues vlan netz für vms neues netz portgruppe',
+  },
+  {
+    field: 'network.addressing.networks',
+    step: 'network',
+    label: (t) => t.wizard.ipPlan.networksSearch,
+    words:
+      'ip plan ip-plan vlan subnet subnetz corosync management migration ceph public ip address adresse',
+  },
+  {
     field: 'network.oob.placement',
     step: 'network',
     label: (t) => t.wizard.network.oobTitle,
@@ -390,13 +404,6 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'servers',
     label: (t) => t.wizard.network.dnsDomain,
     words: 'dns fqdn',
-  },
-  {
-    field: 'network.addressing.networks',
-    step: 'network',
-    label: (t) => t.wizard.ipPlan.networks,
-    words:
-      'ip plan ip-plan vlan subnet subnetz corosync management migration ceph public ip address adresse',
   },
   {
     field: 'network.addressing.gateway',

@@ -82,6 +82,11 @@ export function RoutedField({ of, name }: { of: string | null; name: string }) {
   );
 }
 
+/** A line below the settings, across all of them. */
+export const RowNote = ({ children }: { children: ReactNode }) => (
+  <p className="col-span-full text-xs text-slate-600 dark:text-slate-400">{children}</p>
+);
+
 /** Takes the network away, and closes its settings. */
 export function RemoveNetwork({ label, onRemove }: { label: string; onRemove: () => boolean }) {
   const { show } = useContext(OpenRow);

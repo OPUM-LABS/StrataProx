@@ -44,7 +44,7 @@ export function LinkCell({
       <button
         type="button"
         {...button}
-        className={`flex h-full min-h-28 w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${LIT} ${
+        className={`flex h-full min-h-28 w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-[1] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${LIT} ${
           {
             out: 'border-dashed border-red-600 opacity-70 dark:border-red-400',
             chosen: 'border-accent-500 bg-accent-500/20',

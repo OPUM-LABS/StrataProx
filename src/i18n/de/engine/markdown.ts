@@ -74,6 +74,8 @@ export const markdown: Translation<typeof en> = {
   traffic: 'Verkehr & VLANs',
   trafficHead: ['Verkehr', 'Interface', 'Träger', 'VLAN', 'Subnetz', 'Server-Adressen', 'MTU'],
   untagged: 'untagged',
+  bridges: 'Bridges',
+  bridgesHead: ['Bridge', 'Port', 'VLANs', 'Wofür'],
   shares: (role) => `teilt ${role}`,
   ports: 'Physische Ports (pro Server)',
   shared: 'Gateway, DNS und Zeitserver',

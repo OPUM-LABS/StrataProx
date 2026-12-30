@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { networkMoves } from '../../engine/changedDevices.ts';
 import { whatChanged } from '../../engine/whatChanged.ts';
 import { tellUndone } from '../../lib/undone.ts';
 import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
@@ -30,7 +31,11 @@ export function HeldEdit() {
   const facts = useMemo(() => {
     if (!held) return [];
     const next = held.edit(config);
-    const known = changePicture(config, next, [], {}, locale).facts;
+    // Which network goes where says more than how many VLANs there are.
+    const moves = networkMoves(config, next, T).map((c, i) => ({
+      ...{ group: `net ${i}`, label: c.label, from: c.from || null, to: c.to || null },
+    }));
+    const known = [...moves, ...changePicture(config, next, [], {}, locale).facts];
     if (known.length > 0) return known;
     // What does not show in the numbers of the cluster: the settings themselves.
     const as = (c: ProjectConfig) => ({ config: c }) as ProjectData;

@@ -9,6 +9,7 @@ import { FindingLines } from './FindingLines.tsx';
 import { LineBox } from '../ui/Lines.tsx';
 import { useExpert } from '../../lib/expert.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { FixedNote } from './FixedNote.tsx';
 import { HealthCounts } from './HealthCounts.tsx';
 import { ScoreRing } from './ScoreRing.tsx';
@@ -29,6 +30,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
   const { findings, counts, score } = evaluation;
   const { card, dialog } = useRisks();
   const here = open(findings).filter((f) => f.step === step);
+  const toSay = useOpenItems().filter((i) => i.step === step && i.kind !== 'finding').length;
   const fresh = useProject((s) => untouched(s.config));
   const { notYet } = t.score;
   const expert = useExpert();
@@ -58,13 +60,15 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
         ) : (
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">{t.withCount(s.concerns.step, here.length)}</h3>
-            {here.length === 0 ? (
+            {here.length === 0 && toSay > 0 ? null : here.length === 0 ? (
               <Fine text={s.clear.step} />
             ) : (
               <LineBox>
                 <FindingLines findings={here} dated {...card} />
               </LineBox>
             )}
+            {/* Questions are no findings, but the number above the page counts both. */}
+            {toSay > 0 && <p className="text-sm">{s.toSay(toSay)}</p>}
           </section>
         )}
       </div>

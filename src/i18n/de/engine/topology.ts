@@ -113,6 +113,7 @@ export const topology: Translation<typeof en> = {
     storage: 'Speicher / Migration',
     ceph: 'Ceph',
     backup: 'Backup',
+    server: 'Weitere Netze der Server',
     witness: 'QDevice',
   },
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>

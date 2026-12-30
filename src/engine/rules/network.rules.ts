@@ -1,3 +1,4 @@
+import { mtuDiffers } from '../perServer.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { switchWord } from '../switchNames.ts';
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
@@ -15,7 +16,12 @@ import {
 } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
-import { SDN_ZONE_LABEL, sdnProblems, type SdnProblemText } from '../sdnGenerator.ts';
+import {
+  SDN_ZONE_LABEL,
+  sdnProblems,
+  withVnetNames,
+  type SdnProblemText,
+} from '../sdnGenerator.ts';
 import {
   routerSwitches,
   managementOnOne,
@@ -343,6 +349,30 @@ export const networkRules: Rule[] = [
         : null,
   },
   {
+    // Moving a server's VMs away takes hours then, although fast ports are there.
+    id: 'network.slow-migration',
+    ports: true,
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.migrationNetwork,
+    evaluate: ({ config, d, t }) => {
+      if (!d.isCluster) return undefined;
+      const plan = planNetwork(config);
+      const at = plan.assignments.find((a) => a.role === 'migration');
+      const link = plan.links.find((l) => l.name === at?.link);
+      const fast = Math.max(0, ...plan.links.map((l) => l.gbps));
+      if (!at || at.sharesAddressWith || !link || link.gbps >= 10 || fast < 10) return null;
+      const r = t.network['network.slow-migration'];
+      return {
+        severity: config.meta.running ? 'info' : 'warning',
+        title: r.title(link.gbps),
+        detail: r.detail(link.name, link.gbps, fast),
+        inputs: { link: link.name, gbps: link.gbps },
+      };
+    },
+  },
+  {
     id: 'network.lacp-unsupported',
     category: 'network',
     step: 'network',
@@ -374,6 +404,27 @@ export const networkRules: Rule[] = [
             inputs: {},
           }
         : null,
+  },
+  {
+    // Small packets get through, large ones do not: the worst kind of fault to look for.
+    id: 'network.mtu-differs',
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.networkConfig,
+    evaluate: ({ config, t, locale }) => {
+      const nets = mtuDiffers(config);
+      if (nets.length === 0) return null;
+      const r = t.network['network.mtu-differs'];
+      const name = MESSAGES[locale].common.labels.trafficRole;
+      const at = (n: (typeof nets)[number]) => n.by.map((b) => r.at(b.mtu, b.hosts.join(', '))).join(', '); // prettier-ignore
+      return {
+        severity: 'critical',
+        title: r.title(nets.map((n) => name[n.role]).join(', ')),
+        detail: r.detail(nets.map((n) => `${name[n.role]}: ${at(n)}`).join('; ')),
+        inputs: { nets: nets.map((n) => `${n.role}:${at(n)}`).join('|') },
+      };
+    },
   },
   {
     id: 'network.jumbo-frames',
@@ -424,7 +475,9 @@ export const networkRules: Rule[] = [
         severity: 'critical',
         title: t.network['sdn.config'].title,
         detail: t.network['sdn.config'].detail(
-          problems.map((p) => t.network.sdnProblem(inWords(p.text, locale))).join('; '),
+          problems
+            .map((p) => t.network.sdnProblem(inWords(withVnetNames(config, p.text), locale)))
+            .join('; '),
         ),
         inputs: { problems: problems.map((p) => p.message).join('|') },
       };
@@ -445,7 +498,9 @@ export const networkRules: Rule[] = [
         severity: 'warning',
         title: t.network['sdn.overlap'].title,
         detail: t.network['sdn.overlap'].detail(
-          problems.map((p) => t.network.sdnProblem(inWords(p.text, locale))).join('; '),
+          problems
+            .map((p) => t.network.sdnProblem(inWords(withVnetNames(config, p.text), locale)))
+            .join('; '),
         ),
         inputs: { problems: problems.map((p) => p.message).join('|') },
       };

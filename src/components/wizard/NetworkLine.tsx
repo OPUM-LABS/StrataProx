@@ -1,6 +1,8 @@
 import { ChevronDown } from 'lucide-react';
-import { useContext, useId, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { scrollBehavior } from '../../lib/scroll.ts';
 import { useT } from '../../i18n/index.ts';
+import { RoutedText } from './RoutedBy.tsx';
 import { OpenRow } from './openRow.ts';
 import { useVlanColor } from './useVlanColor.ts';
 
@@ -24,6 +26,7 @@ function Swatch({ vlan }: { vlan: number | null }) {
 }
 
 export interface OnServers {
+  /** With the servers, where it is not the same on each. */
   names: string;
   /** e.g. “Linux VLAN”; only where there is room. */
   kind?: string | undefined;
@@ -43,6 +46,7 @@ export function NetworkLine({
   note,
   alert,
   linked = false,
+  wrap = false,
   children,
 }: {
   /** Which one it is (openRow.ts); also `data-network`. */
@@ -56,13 +60,16 @@ export function NetworkLine({
   /** Its VLAN has a colour, as the ports of the switches show it; left out = it has none. */
   color?: number | null | undefined;
   subnet?: string;
-  routed?: ReactNode;
+  /** Who routes it is asked by this key (RoutedBy.tsx); null = nobody has to. */
+  routed?: string | null;
   /** In place of all these facts. */
   note?: ReactNode;
   /** What is wrong, seen without opening it. */
   alert?: ReactNode;
   /** A link can lead to one of its settings: they are there while it is closed. */
   linked?: boolean;
+  /** All of its VLANs are to be read, on as many lines as that takes. */
+  wrap?: boolean;
   /** The settings; without any there is nothing to open. */
   children?: ReactNode;
 }) {
@@ -70,10 +77,16 @@ export function NetworkLine({
   const id = useId();
   const { open: now, show } = useContext(OpenRow);
   const open = now === row;
+  // One that has just been added is open from the start, and may be far down.
+  const line = useRef<HTMLLIElement>(null);
+  const [isNew] = useState(open);
+  useEffect(() => {
+    if (isNew) line.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+  }, [isNew]);
   const small = 'hidden truncate text-[13px] @min-[32rem]:block';
   const facts = [on?.names, vlan && /^\d/.test(vlan) ? `VLAN ${vlan}` : vlan, subnet];
   return (
-    <li data-network={row} className="py-1">
+    <li ref={line} data-network={row} className="py-1">
       <div
         className={`relative isolate grid min-h-9 grid-cols-[minmax(0,1fr)_1.25rem] items-center gap-x-2.5 rounded-md px-1 py-1 text-sm ${
           children ? 'hover:bg-slate-100 dark:hover:bg-slate-800/60' : ''
@@ -111,14 +124,17 @@ export function NetworkLine({
                 <span className={`hidden @min-[45rem]:inline ${muted}`}> · {on.kind}</span>
               )}
             </span>
-            <span title={vlan} className={`font-mono ${small}`}>
+            <span
+              title={vlan}
+              className={`font-mono ${wrap ? 'hidden text-[13px] wrap-break-word @min-[32rem]:block' : small}`}
+            >
               {vlan}
             </span>
             <span title={subnet} translate="no" className={`font-mono ${small}`}>
               {subnet}
             </span>
             <span className={`hidden truncate text-[13px] @min-[37rem]:block ${muted}`}>
-              {routed}
+              {routed !== undefined && <RoutedText of={routed} />}
             </span>
           </>
         )}
@@ -145,6 +161,7 @@ export function NetworkLine({
             className={`col-span-2 pl-3.5 text-[13px] @min-[32rem]:hidden ${muted}`}
           >
             {facts.filter((x) => x && x !== '–').join(' · ')}
+            {routed !== undefined && <RoutedText of={routed} told />}
           </span>
         )}
       </div>

@@ -6,7 +6,11 @@ import type { ProjectConfig } from '../model/schema.ts';
 import { allSwitches, canLacp, canVlan, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { upsRooms } from '../model/ups.ts';
 import { deviceLabel } from './deviceList.ts';
-import { planNetwork } from './networkGenerator.ts';
+import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+import { networkRows } from './networks.ts';
+import { mostlyBy } from './perServer.ts';
+import { linkVlans } from './switchPortPlan.ts';
 import { designDevices, rackDevices, rackPlan } from './rackPlan.ts';
 import { cableName, portList, speedsOf, switchFaces, type SwitchFace } from './switchFaces.ts';
 
@@ -258,6 +262,84 @@ function powerChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
   ];
 }
 
+// ------------------------------------------------------------------------ networks
+
+/** What each network is on the servers, the ports of the bridges, and the bonds. */
+function networkChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
+  const bridges = (s: Seen) => (s.config.network.bridges ?? []).map((x) => x.name);
+  const [was, is] = [bridges(a), bridges(b)];
+  // The same bridge under another name, not one that went and one that came.
+  const renamed = new Map(
+    was.length === is.length ? was.flatMap((n, i) => (n !== is[i] && !was.includes(is[i]!) ? [[is[i]!, n] as const] : [])) : [], // prettier-ignore
+  );
+  const facts = (s: Seen, only: 'names' | 'vlans'): Facts => {
+    const { config, t } = s;
+    const base = planNetwork(config);
+    const plans = new Map(
+      allNodes(config).map((n) => [n.index, planForNode(config, n.index, base)]),
+    );
+    const by = (text: (p: NetworkPlan) => string | undefined) =>
+      mostlyBy(config, (node) => text(plans.get(node)!) ?? '–');
+    const old = (name: string) => renamed.get(name) ?? name;
+    if (only === 'vlans')
+      return new Map(
+        base.links.map((l) => [
+          l.name,
+          {
+            label: w.vlansOf(l.name),
+            text: by((p) => {
+              const link = p.links.find((x) => x.name === l.name);
+              const v = link && linkVlans(config, p, link);
+              const names = v && [...(v.untagged === null ? [] : [v.untagged === 'native' ? w.plain : `${v.untagged} ${w.plain}`]), ...v.tagged]; // prettier-ignore
+              return names?.join(', ');
+            }),
+          },
+        ]),
+      );
+    return new Map<string, Fact>([
+      ...networkRows(config, base).flatMap((r): [string, Fact][] =>
+        r.kind === 'own' && r.role !== 'vm'
+          ? [[r.role, { label: t.common.labels.trafficRole[r.role], text: by((p) => p.assignments.find((x) => x.role === r.role)?.iface) }]] // prettier-ignore
+          : [],
+      ),
+      ...base.nets.map((n): [string, Fact] => [
+        n.id,
+        { label: n.name || `VLAN ${n.vlan}`, text: by((p) => p.nets.find((x) => x.id === n.id)?.iface) }, // prettier-ignore
+      ]),
+      ...base.bridges.map((x): [string, Fact] => [
+        `bridge ${s === b ? old(x.name) : x.name}`,
+        {
+          label: w.bridge(x.name),
+          text: by((p) => p.bridges.find((y) => y.name === x.name)?.port || t.wizard.bridges.noPort), // prettier-ignore
+        },
+      ]),
+      [
+        'bonds',
+        {
+          label: w.bonds,
+          text: by((p) => p.links.filter((l) => l.kind === 'bond').map((l) => `${l.name} (${l.members.map((m) => m.name).join(' + ')})`).join(', ')), // prettier-ignore
+        },
+      ],
+    ]);
+  };
+  const names = [...renamed].map(([to, from]) => ({ label: w.bridgeName, from, to }));
+  const moved = differing(facts(a, 'names'), facts(b, 'names'));
+  const rows = [...names, ...moved];
+  // Only the VLANs of the ports are others: then those are told.
+  return rows.length > 0 ? rows : differing(facts(a, 'vlans'), facts(b, 'vlans'), true);
+}
+
+/** Where networks and bridges are now that were somewhere else, for the name of a change. */
+export const networkMoves = (
+  before: ProjectConfig,
+  after: ProjectConfig,
+  t: Messages,
+): DeviceChange[] => {
+  const locale: Locale = t === MESSAGES.de ? 'de' : 'en';
+  const seen = (config: ProjectConfig): Seen => ({ config, locale, t });
+  return networkChanges(seen(before), seen(after), t.projects.whatChanged.devices);
+};
+
 // ------------------------------------------------------------------ names and rooms
 
 function nameChanges(a: Seen, b: Seen): DeviceChange[] {
@@ -310,6 +392,11 @@ const AREAS: {
     paths: ['network.switch.own', 'network.switch.more', 'network.switch.third'],
     field: 'network.switch.redundantSwitches',
     changes: switchChanges,
+  },
+  {
+    paths: ['network.portLayout', 'network.nodePorts', 'network.serverNets', 'network.bridges'],
+    field: 'network.addressing.networks',
+    changes: networkChanges,
   },
   { paths: ['racks'], field: 'racks.use', changes: rackChanges },
   { paths: ['power.ups', 'power.rooms', 'power.watts'], field: 'power.ups', changes: powerChanges },

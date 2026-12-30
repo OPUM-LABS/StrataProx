@@ -27,11 +27,14 @@ export interface PickedVlan {
 export function VlanPick({
   vlans,
   here,
+  plainNames,
   onSet,
 }: {
   vlans: readonly PickedVlan[];
   /** What the port is called, for what moved to it. */
   here: string;
+  /** What is without a number there; missing = everything of the design that is. */
+  plainNames?: string;
   /** null as the VLAN = none goes untagged. Tells why it cannot be. */
   onSet: (vlan: Vlan | null, as: As) => Refused | null;
 }) {
@@ -49,7 +52,8 @@ export function VlanPick({
   const [wrong, setWrong] = useState(false);
   const errorId = useId();
   const on = config.network.switch.vlan8021q;
-  const names = (v: Vlan) => known.get(String(v))?.names.join(', ') ?? '';
+  const names = (v: Vlan) =>
+    (v === 'native' ? plainNames : undefined) ?? known.get(String(v))?.names.join(', ') ?? '';
   const nameOf = (v: Vlan) => names(v) || `VLAN ${v}`;
   const label = (v: Vlan) =>
     v === 'native'

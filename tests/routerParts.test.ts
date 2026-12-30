@@ -39,7 +39,7 @@ describe('the ports of a firewall', () => {
     const plain = portsOf(cleanConfig()).switches[0]!;
     expect(a!.rows).toEqual(plain.rows);
     expect(cableTablesText(cableTables(c, planNetwork(c)), texts)).toMatch(
-      /Firewall +LAN .*10 GbE +native +100/,
+      /Firewall +LAN .*10 GbE +no number +100/,
     );
     expect(cableTablesCsv(cableTables(c, planNetwork(c)), texts.columns, texts.native)).toContain(
       'Firewall LAN',

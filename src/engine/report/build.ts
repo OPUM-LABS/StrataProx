@@ -79,7 +79,10 @@ import {
   nicsByServer,
   planNotes,
   portGroups,
+  bridgeTable,
+  guestVlanRows,
   netPorts,
+  trafficName,
   trafficPorts,
   interfacesRead,
 } from '../perServer.ts';
@@ -1491,7 +1494,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
       t.trafficHead,
       trafficPorts(config, plan, locale, t.meshCarrier)
         .map(({ a, iface, carrier }) => [
-          roleLabel(a.role, locale),
+          trafficName(config, a, locale),
           real.get(a.role) ?? iface,
           carrier,
           vlanLabel(a, t.untagged),
@@ -1502,6 +1505,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
           a.mtu,
         ])
         .concat(
+          guestVlanRows(config, plan, locale).map((v) => [v.name, v.iface, v.carrier, `${v.vlan}`, v.subnet, '—', 1500]), // prettier-ignore
           netPorts(config, plan, locale).map((n) => [
             n.name,
             n.iface,
@@ -1515,6 +1519,9 @@ function network({ config, plan, locale, project }: Context): Block[] {
       true,
     ),
   );
+  const bridges = bridgeTable(config, plan, locale);
+  if (bridges.length > 0)
+    out.push(heading(2, t.bridges), table(t.bridgesHead, bridges.map((b) => [b.name, b.port, b.vlans, b.note]))); // prettier-ignore
   const notes = planNotes(config, plan, locale);
   if (notes.length) out.push(heading(2, t.notes), list(notes));
   return out;

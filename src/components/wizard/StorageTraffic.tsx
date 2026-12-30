@@ -1,6 +1,9 @@
 import { pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
 import { useMemo } from 'react';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { jumboBlocked } from '../../engine/networkUse.ts';
 import { sameOutcome } from '../../engine/portPlan.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -25,6 +28,9 @@ export function StorageTraffic() {
   const off = useInactive();
   const labels = t.common.labels;
   const config = useProject((x) => x.config);
+  const plan = useNetworkPlan();
+  const blocked = jumboBlocked(config, plan);
+  const servers = allNodes(config).length;
   const changeStorages = useProject((x) => x.changeStorages);
   /** The ports are the same with it and without. */
   const same = useMemo(() => {
@@ -71,6 +77,11 @@ export function StorageTraffic() {
         onChange={(jumboFramesStorage) => updateNetwork({ jumboFramesStorage })}
         inactive={off('network.jumboFramesStorage')}
       />
+      {blocked.map(({ link, hosts }) => (
+        <Callout key={link}>
+          {t.wizard.serverPorts.jumboNot(link, hosts.length === servers ? '' : hosts.join(', '))}
+        </Callout>
+      ))}
 
       {isCluster && (
         <Segmented

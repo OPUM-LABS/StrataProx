@@ -87,13 +87,17 @@ export function switchCabling(
   const ring0 = ringLink('corosync0');
   const ring1 = ringLink('corosync1');
   const load = [0, 0];
+  const at = (l: Link) => plan.nics.findIndex((n) => n.ref === l.members[0]!.ref);
   const place = (l: Link, sw: number) => {
     out[l.name] = [sw];
     load[sw]!++;
   };
   const single0 = singles.find((l) => l.name === ring0);
   const single1 = singles.find((l) => l.name === ring1 && l !== single0);
-  if (single0) place(single0, 0);
+  // Both links on one port: that one stays where the order of the ports puts it, also when the
+  // other link has only just been moved there.
+  const alone = plan.links.filter((l) => l.members.length === 1).sort((a, b) => at(a) - at(b));
+  if (single0) place(single0, ring0 === ring1 ? alone.indexOf(single0) % 2 : 0);
   if (single1) place(single1, 1);
   // The two paths to a SAN too.
   const path2 = singles.find((l) => l.name === ringLink('storage2'));

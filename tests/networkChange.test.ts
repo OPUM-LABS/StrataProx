@@ -167,7 +167,7 @@ describe('the network safety net (v1.9 item 3)', () => {
     const [one, two] = steps(renamed);
     expect(one!.files).toEqual([]);
     expect(one!.commands).not.toContain('ifreload');
-    expect(one!.title).toBe('Network cards of pve1 first');
+    expect(one!.title).toBe('Correct the names of the network cards of pve1');
     expect(two!.files).toHaveLength(1);
   });
 

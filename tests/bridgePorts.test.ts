@@ -8,6 +8,7 @@ import {
 import { addBridge } from '../src/engine/moreBridges.ts';
 import { planForNode, planNetwork } from '../src/engine/networkGenerator.ts';
 import { addServerNet, withSeat } from '../src/engine/serverNets.ts';
+import { portSets, withLinks, withoutDefaultVlan } from '../src/engine/serverPorts.ts';
 import { GuestSchema } from '../src/model/guests.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { cleanConfig } from './helpers.ts';
@@ -85,9 +86,12 @@ describe('the VLANs a bridge carries', () => {
     const guests = [guest(100, 'vmbr1'), guest(101, 'vmbr1 VLAN 70')];
     const cut = (x: ProjectConfig) => guestsWithoutVlan(x, planNetwork(x), 'vmbr1', guests);
     const on = withBridgeOn(c, bridgePlaces(c, 'vmbr1')[0]!.at, 'vmbr1', ref);
-    // Nobody said anything about the VLAN of this port yet.
+    // Nobody said anything about the VLAN of this port yet, also with a tagged network beside it.
     expect(cut(on)).toEqual([]);
-    const moved = withSeat(on, 'migration', { bridge: 'vmbr1' });
-    expect(cut(moved).map((g) => g.id)).toEqual([100]);
+    expect(cut(withSeat(on, 'migration', { bridge: 'vmbr1' }))).toEqual([]);
+    const none = withoutDefaultVlan(on, ref);
+    if ('no' in none) throw new Error(none.no);
+    const said = withLinks(on, portSets(on)[0]!, () => none.layout);
+    expect(cut(said).map((g) => g.id)).toEqual([100]);
   });
 });

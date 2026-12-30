@@ -1043,7 +1043,7 @@ export const output = {
       linkText:
         'The project travels in the link itself: nothing is uploaded, and whoever has the link can read it.',
       fileInstead:
-        'Or the project file. Unlike the link, it always holds everything: the data read from the servers, the guests, the ticks and the log.',
+        'Or the project file. Unlike the link, it always holds everything, with all names: the data read from the servers, the VMs, the ticks and the log. “Leave out names” does not count for it.',
       fileText:
         'Everything you entered, incl. accepted risks, ticks and the log. To open it again: Projects → New project → A project file.',
       file: 'Download project file',

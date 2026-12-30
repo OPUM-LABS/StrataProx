@@ -18,7 +18,13 @@ import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceLabel } from './deviceList.ts';
 import { routedNetworks, routerSpeed } from './router.ts';
 import { MANAGEMENT_SWITCH, routerCables, switchCabling, uplinksOf } from './switchFailure.ts'; // prettier-ignore
-import { letterOf, networkSwitches, onlyForMaintenance, switchKey } from '../model/switches.ts';
+import {
+  letterOf,
+  networkSwitches,
+  noVlansAtAll,
+  onlyForMaintenance,
+  switchKey,
+} from '../model/switches.ts';
 
 /**
  * The switch side of the plan, vendor-neutral: one row per cable from a server to a switch,
@@ -81,19 +87,24 @@ export interface SwitchPortPlan {
 }
 
 /** VLANs on a link: the untagged one and the tagged ones (the VNets of an SDN VLAN zone too). */
-function linkVlans(
+export function linkVlans(
   config: ProjectConfig,
   plan: NetworkPlan,
   link: Link,
 ): { untagged: number | 'native' | null; tagged: number[] } {
   const vlans = config.network.addressing.vlans;
   const here = plan.assignments.filter((a) => a.link === link.name);
+  // Switches that know none have one network on a port, without a number.
+  if (noVlansAtAll(config))
+    return { untagged: here.length > 0 || link.open ? 'native' : null, tagged: [] };
   // VNets without a VLAN (tunnels, routing) are not on the wire as a network of their own.
   const plain = here.find((a) => a.vlan === null && !a.vnet);
   const network = (role: TrafficRole) => (role === 'vm' ? guestNetwork(config) : vlans[role]);
   const own = plain ? (network(plain.sharesAddressWith ?? plain.role).id ?? 'native') : null;
   // Nothing of the plan goes untagged: what somebody chose for a further network does.
-  const untagged = own ?? (config.network.switch.vlan8021q ? (link.native ?? null) : null);
+  // The VMs of a further bridge go untagged too, in a VLAN nobody gave a number.
+  const chosen = config.network.switch.vlan8021q ? (link.native ?? null) : null;
+  const untagged = own ?? chosen ?? (link.open ? 'native' : null);
   const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
   // The further networks of the guests go where the guests are.
   if (here.some((a) => a.role === 'vm')) for (const v of guestVlans(config)) tagged.add(v.vlan);

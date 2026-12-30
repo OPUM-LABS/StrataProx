@@ -59,9 +59,10 @@ export function OpenChange({
   const servers = useProject((s) => s.servers);
   const prepared = useProject((s) => s.prepared?.length ?? 0);
   const backupServer = useProject((s) => s.backupServer);
+  const guests = useProject((s) => s.guests);
   const plan = useMemo(
-    () => buildChangePlan(config, change, locale, servers, backupServer),
-    [config, change, locale, servers, backupServer],
+    () => buildChangePlan(config, change, locale, servers, backupServer, guests),
+    [config, change, locale, servers, backupServer, guests],
   );
   // A step of these two stages is what StrataProx can look at itself.
   const [opened] = useState(() => Date.now());

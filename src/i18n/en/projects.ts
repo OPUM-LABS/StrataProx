@@ -248,6 +248,11 @@ export const projects = {
     /** Device by device (engine/changedDevices.ts). */
     devices: {
       ports: (name: string) => `${name}: ports`,
+      bridge: (name: string) => `Port of ${name}`,
+      bridgeName: 'Name of the bridge',
+      bonds: 'Bonds',
+      vlansOf: (port: string) => `VLANs on ${port}`,
+      plain: 'untagged',
       rows: (name: string) => `${name}: order of the ports`,
       ...{ oneRow: 'one row', fromTop: 'from the top left', fromBelow: 'from the bottom left' },
       port: (name: string, port: string) => `${name}, port ${port}`,

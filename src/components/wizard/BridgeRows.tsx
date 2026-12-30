@@ -2,7 +2,11 @@ import { useContext, useMemo } from 'react';
 import { bridgeVlans, guestsWithoutVlan } from '../../engine/bridgePorts.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
 import { bridgeNameTaken, moreBridges } from '../../engine/moreBridges.ts';
-import { portViews } from '../../engine/perServer.ts';
+import { guestCalled } from '../../engine/guestReach.ts';
+import { planForNode } from '../../engine/networkGenerator.ts';
+import { guestsOn } from '../../engine/networkUse.ts';
+import { mostlyBy } from '../../engine/perServer.ts';
+import type { Guest } from '../../model/guests.ts';
 import { bridgeKey } from '../../engine/router.ts';
 import { serverInterfaces } from '../../engine/serverInterfaces.ts';
 import { asVlan } from '../../engine/serverNets.ts';
@@ -14,9 +18,9 @@ import { BridgeNameSchema, MoreBridgeSchema, type MoreBridge } from '../../model
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Info } from '../ui/Info.tsx';
-import { RemoveNetwork, RoutedField, TextField } from './NetworkFields.tsx';
+import { RemoveNetwork, RoutedField, RowNote, TextField } from './NetworkFields.tsx';
+import { SubnetField } from './SubnetField.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
-import { RoutedText } from './RoutedBy.tsx';
 import { OpenRow } from './openRow.ts';
 import { BridgeSitsOn } from './SitsOn.tsx';
 
@@ -31,12 +35,11 @@ function useBridgeFacts(name: string) {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   return useMemo(() => {
-    const at = portViews(config, plan).map(
-      (v) => v.plan.bridges.find((b) => b.name === name)?.port,
-    );
+    const port = (node: number) =>
+      planForNode(config, node, plan).bridges.find((b) => b.name === name)?.port;
     const vlans = bridgeVlans(config, plan, name);
     return {
-      on: { names: [...new Set(at.map((port) => port || T.bridges.noPort))].join(', ') },
+      on: { names: mostlyBy(config, (node) => port(node) || T.bridges.noPort) },
       vlan: vlans?.map((v) => (v === 'native' ? T.network.untagged : v)).join(', ') ?? '–',
     };
   }, [config, plan, name, T]);
@@ -51,14 +54,16 @@ function useNotAVlan() {
   return {
     parse: (parse: (text: string) => ParseResult<string>) => (text: string) => {
       const v = asVlan(config, text);
-      return v ? { ok: false as const, error: t.isVlan[v.no ?? 'can'](text.trim(), v.on, v.vlan) } : parse(text); // prettier-ignore
+      if (!v) return parse(text);
+      const say = t.isVlan[v.no ?? (v.under ? 'under' : 'can')];
+      return { ok: false as const, error: say(text.trim(), v.on, v.vlan) };
     },
     offer: (text: string) => {
       const v = asVlan(config, text);
       const seat = v?.seat;
       if (!seat || v.no) return null;
       return {
-        label: t.make(text.trim()),
+        label: t.make(`${v.on}.${v.vlan}`),
         run: (was: string) => {
           add(was, v.vlan, seat);
           show(`net:${config.network.serverNets?.length ?? 0}`);
@@ -68,21 +73,69 @@ function useNotAVlan() {
   };
 }
 
-function Aware({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+function Aware({
+  checked,
+  needed,
+  onChange,
+}: {
+  checked: boolean;
+  /** Linux VLANs on it need it, whatever is chosen here. */
+  needed: boolean;
+  onChange: (on: boolean) => void;
+}) {
   const T = useT();
   return (
     <span className="flex items-center gap-1.5 self-end py-1.5 text-sm">
       <label className="flex cursor-pointer items-center gap-2">
         <input
           type="checkbox"
-          checked={checked}
+          checked={checked || needed}
+          disabled={needed && !checked}
           onChange={(e) => onChange(e.target.checked)}
           className="h-4 w-4 accent-accent-500"
         />
         {T.wizard.bridges.aware}
+        {needed && !checked && (
+          <span className="text-xs text-slate-600 dark:text-slate-400">
+            ({T.wizard.bridges.awareNeeded})
+          </span>
+        )}
       </label>
       <Info of={T.wizard.backup.vlanAwareLabel}>{T.wizard.backup.vlanAwareDescription}</Info>
     </span>
+  );
+}
+
+/** So many VMs are named. */
+const TOLD = 12;
+
+/** Who is on it, by name. */
+function OnIt({ guests }: { guests: readonly Guest[] }) {
+  const t = useT().wizard.bridges;
+  const names = guests.slice(0, TOLD).map(guestCalled).join(', ');
+  const more = guests.length > TOLD ? ` ${t.moreOnIt(guests.length - TOLD)}` : '';
+  return (
+    <RowNote>
+      {t.onIt}: {names ? `${names}${more}` : t.nobody}
+    </RowNote>
+  );
+}
+
+const useGuestsOn = (name: string) => {
+  const config = useProject((s) => s.config);
+  const guests = useProject((s) => s.guests);
+  return useMemo(() => guestsOn(config, name, guests), [config, name, guests]);
+};
+
+/** Whose address is on the bridge itself: a network of the servers without a tag. */
+function useItself(name: string) {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const runs = useProject((s) => s.change?.before ?? s.asRuns);
+  const plan = useNetworkPlan();
+  return useMemo(
+    () => [...serverInterfaces(config, plan, servers, runs)].find(([, i]) => i.names[0] === name)?.[0], // prettier-ignore
+    [config, plan, servers, runs, name],
   );
 }
 
@@ -91,24 +144,21 @@ export function MainBridge() {
   const T = useT();
   const t = T.wizard.bridges;
   const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
   const setBridge = useProject((s) => s.setBridge);
   const updateFeatures = useProject((s) => s.updateFeatures);
-  const plan = useNetworkPlan();
   const name = mainBridge(config);
+  const plan = useNetworkPlan();
+  const on = useGuestsOn(name);
+  const itself = useItself(name);
   const facts = useBridgeFacts(name);
   const vlan = useNotAVlan();
-  /** The network of the servers whose address is on the bridge itself. */
-  const itself = useMemo(
-    () => [...serverInterfaces(config, plan, servers)].find(([, i]) => i.names[0] === name)?.[0],
-    [config, plan, servers, name],
-  );
   return (
     <NetworkLine
       row="bridge:main"
       name={name}
       mono
-      sub={t.forVms}
+      sub={on.length > 0 ? t.count(on.length) : t.forVms}
+      wrap
       {...facts}
       subnet={itself ? config.network.addressing.vlans[itself].subnet : '–'}
       linked
@@ -128,6 +178,7 @@ export function MainBridge() {
       <div data-field="backup.features.vlanAwareBridges" className="self-end">
         <Aware
           checked={config.backup.features.vlanAwareBridges}
+          needed={plan.bridges[0]?.vlanAware ?? false}
           onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
         />
       </div>
@@ -136,6 +187,8 @@ export function MainBridge() {
           {t.addressOf(T.common.labels.trafficRole[itself])}
         </p>
       )}
+      <OnIt guests={on} />
+      <RowNote>{t.stays}</RowNote>
     </NetworkLine>
   );
 }
@@ -151,7 +204,6 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
   const T = useT();
   const t = T.wizard.bridges;
   const config = useProject((s) => s.config);
-  const guests = useProject((s) => s.guests);
   const change = useProject((s) => s.changeBridge);
   const remove = useProject((s) => s.removeBridge);
   const facts = useBridgeFacts(b.name);
@@ -161,18 +213,22 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
     return r.ok && bridgeNameTaken(config, r.value, b.name) ? { ok: false, error: t.taken } : r;
   };
   const plan = useNetworkPlan();
-  const cut = guestsWithoutVlan(config, plan, b.name, guests);
-  const uses = (id: string) => id === b.name || id.startsWith(`${b.name} VLAN `);
-  const on = guests.filter((g) => uses(g.network) || g.nets.some((x) => uses(x.network)));
+  const on = useGuestsOn(b.name);
+  const cut = guestsWithoutVlan(config, plan, b.name, on);
+  const itself = useItself(b.name);
+  const aware = plan.bridges.find((x) => x.name === b.name)?.vlanAware ?? false;
   return (
     <NetworkLine
       row={row}
       name={b.name}
       mono
-      {...(b.note && { sub: b.note })}
+      {...((b.note || on.length > 0) && {
+        sub: [b.note, on.length > 0 && t.count(on.length)].filter(Boolean).join(' · '),
+      })}
+      wrap
       {...facts}
-      subnet={b.subnet || '–'}
-      routed={<RoutedText of={bridgeKey(b.name)} />}
+      subnet={b.subnet || (itself ? config.network.addressing.vlans[itself].subnet : '–')}
+      routed={bridgeKey(b.name)}
       alert={
         cut.length > 0 && (
           <div
@@ -205,18 +261,22 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
         mono
       />
       <BridgeSitsOn name={b.name} />
-      <TextField
-        label={T.wizard.network.colSubnet}
+      <SubnetField
         hint={t.subnetHint}
         of={b.name}
         value={b.subnet}
         parse={parseSubnet}
         onCommit={(subnet) => change(b.name, { subnet })}
         placeholder={t.noSubnet}
-        mono
       />
       <RoutedField of={bridgeKey(b.name)} name={b.note || b.name} />
-      <Aware checked={b.vlanAware} onChange={(vlanAware) => change(b.name, { vlanAware })} />
+      <Aware
+        checked={b.vlanAware}
+        needed={aware}
+        onChange={(vlanAware) => change(b.name, { vlanAware })}
+      />
+      {itself && <RowNote>{t.addressOf(T.common.labels.trafficRole[itself])}</RowNote>}
+      <OnIt guests={on} />
       <RemoveNetwork
         label={t.remove(b.name)}
         onRemove={() => {

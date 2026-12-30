@@ -79,6 +79,12 @@ export interface Link {
   bridge?: string;
   /** As in `PortLink`: the VLAN somebody wants untagged, and those let through as well. */
   native?: number | null;
+  plain?: true;
+  /**
+   * The VMs on a further bridge here go untagged, in a VLAN without a number: no network of the
+   * servers does, and nobody said that nothing is to.
+   */
+  open?: true;
   vlans?: number[];
   /** Networks of `network.serverNets` that are here. */
   nets?: string[];
@@ -438,6 +444,14 @@ export function planNetwork(
       }
     }
   }
+
+  for (const l of links)
+    if (
+      l.purposes.includes('bridge') &&
+      (l.native === undefined || l.plain) &&
+      !assignments.some((a) => a.link === l.name && a.vlan === null)
+    )
+      l.open = true;
 
   // Mesh-carried roles.
   if (mesh) {
@@ -882,6 +896,7 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
       mtu: 1500,
     };
     if (def.native !== undefined) link.native = def.native;
+    if (def.plain) link.plain = true;
     if (def.vlans?.length) link.vlans = def.vlans;
     if (def.nets?.length) {
       link.nets = def.nets;

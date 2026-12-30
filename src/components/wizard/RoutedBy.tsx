@@ -11,13 +11,23 @@ const KINDS = ['router', 'firewall', 'switch'] as const;
 const ALL = 'all:';
 
 /** Who routes one network, to be read. */
-export function RoutedText({ of: key }: { of: string | null }) {
+export function RoutedText({
+  of: key,
+  told = false,
+}: {
+  of: string | null;
+  /** Only who does, with a dot before it, and nothing where nobody does or has said it. */
+  told?: boolean;
+}) {
   const t = useT().wizard.router;
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  if (key === null) return t.by.none;
-  const way = wayOf(config, plan, key);
-  return way === null ? t.open : way === undefined ? '–' : way === 'servers' ? t.bySdnShort : t.by[way]; // prettier-ignore
+  const way = key === null ? 'none' : wayOf(config, plan, key);
+  if (told && (!way || way === 'none')) return null;
+  if (way === null) return t.open;
+  if (way === undefined) return '–';
+  const text = way === 'servers' ? t.bySdnShort : t.by[way === 'router' ? (config.network.router?.kind ?? 'router') : way]; // prettier-ignore
+  return told ? ` · ${text}` : text;
 }
 
 /**
@@ -80,7 +90,7 @@ export function RoutedBy({ of: key, name }: { of: string | null; name: string })
       <optgroup label={t.all}>
         {KINDS.map((kind) => (
           <option key={kind} value={ALL + kind}>
-            {t.by[kind]}
+            {t.forAll(t.by[kind])}
           </option>
         ))}
         {router && <option value={ALL}>{t.clear}</option>}

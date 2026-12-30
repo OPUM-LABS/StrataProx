@@ -100,7 +100,7 @@ describe('the search', () => {
         'free space': 'guests-usage', 'back up now': 'guest-backups', 'backup media': 'guest-backups', 'single point of failure': 'health', 'second admin': 'access-users', 'virtio-win': 'moves-help', 'virtio win': 'moves-help', dongle: 'moves', 'new vm': 'guest-new',  'storage full': 'guests-usage', 'failed disk': 'repair-disk', 'replace server': 'swap-server', 'dead server': 'repair-server',
         'maintenance mode': 'maintenance', 'migrate vm': 'maintenance', vmotion: 'maintenance', 'delete file': 'bring-back', 'restore vm': 'bring-back',
         'power failure': 'trouble-off-on', 'shut down': 'trouble-off-on', offline: 'trouble', emergency: 'trouble', slow: 'trouble-slow', latency: 'trouble-slow',
-        'last backup': 'guest-backups', 'more memory': 'more-hardware', 'port group': 'section-networks', vcenter: 'trouble-addresses',
+        'last backup': 'guest-backups', 'more memory': 'more-hardware', 'port group': 'field-network.add', vcenter: 'trouble-addresses',
         'how do I replace a disk': 'repair-disk', 'mail does not work': 'trouble', pve3: 'server-3', '192.0.2.13': 'server-3', ser123: 'server-3',
       }; // prettier-ignore
       const e = list('en');

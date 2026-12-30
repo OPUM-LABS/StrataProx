@@ -25,6 +25,8 @@ export type RuleTexts = Messages['rules'];
 
 export interface RuleContext {
   config: ProjectConfig;
+  /** The cluster as it runs, while the design has a change of it; undefined = nobody knows. */
+  before?: ProjectConfig | undefined;
   d: Derived;
   /** The servers as last read; null = not read. */
   live: LiveCluster | null;

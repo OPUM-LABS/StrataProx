@@ -176,8 +176,26 @@ export const network = {
     title: (n: number) =>
       n === 1 ? 'A VM is outside its network' : `${n} VMs are outside their network`,
     detail:
-      'The fixed address does not belong to the network the guest is in: it reaches neither its gateway nor the others there. Change the address, or put the guest into the network it is meant for.',
+      'The fixed address does not belong to the network the VM is in: it reaches neither its gateway nor the others there. Change the address, or put the VM into the network it is meant for.',
     note: (address: string, subnet: string) => `${address} is not in ${subnet}`,
+  },
+  'network.vms-moved': {
+    label: 'The change leaves every VM its network',
+    title: (n: number) =>
+      n === 1 ? 'A VM ends up in another network' : `${n} VMs end up in another network`,
+    cut: (n: number) =>
+      n === 1 ? 'A VM loses its network with this change' : `${n} VMs lose their network with this change`, // prettier-ignore
+    detail:
+      'Nobody touches these VMs, but the bridge or VLAN they are in changes. Give it a port of its own with its VLAN again, or move the VMs first.',
+    none: (network: string) => `${network} reaches nothing any more`,
+    into: (network: string, other: string) => `${network} is in the network ${other} then`,
+  },
+  'network.mtu-differs': {
+    label: 'Every network has one packet size on all servers',
+    title: (nets: string) => `Not the same packet size on every server: ${nets}`,
+    at: (mtu: number, hosts: string) => `MTU ${mtu} on ${hosts}`,
+    detail: (nets: string) =>
+      `${nets}. Small packets get through and large ones are lost, so the network looks fine and stalls. It happens where the management network runs untagged on the same port as the storage: put it on another port there, or turn off large packets for all servers.`,
   },
   'network.vm-cut-off': {
     label: 'The firewall and the backup server get into the networks they serve',
@@ -202,9 +220,9 @@ export const network = {
     },
     detail: {
       router:
-        'When this switch fails, the guests have no internet and reach no other network, although there is a second switch. Keep a cable ready for the other one, or use a firewall with a cable to each.',
+        'When this switch fails, the VMs have no internet and reach no other network, although there is a second switch. Keep a cable ready for the other one, or use a firewall with a cable to each.',
       firewall:
-        'When this switch fails, the guests have no internet and reach no other network, although there is a second switch. A second cable to the other switch closes the gap: as LACP when the switches act as one, otherwise as a failover pair.',
+        'When this switch fails, the VMs have no internet and reach no other network, although there is a second switch. A second cable to the other switch closes the gap: as LACP when the switches act as one, otherwise as a failover pair.',
     },
   },
   'rooms.between': {
@@ -242,7 +260,7 @@ export const network = {
   },
   'network.bridge-port': {
     label: 'Further bridges are on ports of their own',
-    title: (bridge: string, net: string) => `Guests on ${bridge} are in the network ${net}`,
+    title: (bridge: string, net: string) => `VMs on ${bridge} are in the network ${net}`,
     hit: (bridge: string, port: string, net: string) => `${bridge} is on ${port}, with ${net}`,
     detail: (hits: string) =>
       `${hits}. The port carries that network untagged, so everything on the bridge is in it as well: with a WAN bridge that is the internet. Give the bridge a port of its own, or move the network elsewhere.`,
@@ -311,9 +329,9 @@ export const network = {
     title: { router: 'Only one internet router', firewall: 'Only one firewall' },
     detail: {
       router:
-        'When it fails, the guests have no internet and reach no other network; the cluster itself goes on. Keep its settings saved outside of it, so that another one takes its place quickly.',
+        'When it fails, the VMs have no internet and reach no other network; the cluster itself goes on. Keep its settings saved outside of it, so that another one takes its place quickly.',
       firewall:
-        'When it fails, the guests have no internet and reach no other network; the cluster itself goes on. A second one that takes over closes the gap. Without it, keep the settings saved outside of it and know which device takes its place.',
+        'When it fails, the VMs have no internet and reach no other network; the cluster itself goes on. A second one that takes over closes the gap. Without it, keep the settings saved outside of it and know which device takes its place.',
     },
   },
   'spof.single-nic': {
@@ -345,7 +363,7 @@ export const network = {
     label: 'Switches are redundant',
     title: 'Single switch is a single point of failure',
     detailNoHa:
-      'If the only switch fails, the servers lose each other and their guests lose the network until it is replaced. Use two switches (MLAG/stacking), or keep a spare one ready.',
+      'If the only switch fails, the servers lose each other and their VMs lose the network until it is replaced. Use two switches (MLAG/stacking), or keep a spare one ready.',
     detail:
       'If the only switch fails, every server loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
   },
@@ -365,7 +383,7 @@ export const network = {
     label: 'The web interface survives the loss of a switch',
     title: (link: string) => `Management only on one switch: ${link}`,
     detail:
-      'If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open.',
+      'If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open.',
   },
   'network.oob-none': {
     label: 'Out-of-band management is planned',
@@ -401,7 +419,13 @@ export const network = {
     label: 'Links fast enough for migration and storage',
     title: 'Shared storage over sub-10 GbE links',
     detail: (target: 'SAN' | 'NAS', gbps: number) =>
-      `All guest disk I/O goes over the network to the ${target}. At ${gbps} GbE this becomes the bottleneck for VMs, live migration and backups; 10 GbE or more is recommended.`,
+      `All VM disk I/O goes over the network to the ${target}. At ${gbps} GbE this becomes the bottleneck for VMs, live migration and backups; 10 GbE or more is recommended.`,
+  },
+  'network.slow-migration': {
+    label: 'VMs move over a fast port',
+    title: (gbps: number) => `VMs move over a port with ${gbps} GbE`,
+    detail: (link: string, gbps: number, fast: number) =>
+      `Migration runs on ${link} (${gbps} GbE), although there are ports with ${fast} GbE. Emptying a server before maintenance then takes many times as long, and fills that port meanwhile. Put Migration on a faster one.`,
   },
   'network.lacp-unsupported': {
     label: 'Bonding mode',
@@ -425,12 +449,12 @@ export const network = {
     label: 'SDN prerequisites',
     title: (zone: SdnZoneType) => `SDN ${zone === 'simple' ? 'simple' : zone.toUpperCase()} zone`,
     detail: {
-      vlan: 'VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply.',
+      vlan: 'VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply.',
       vxlan:
-        'VXLAN tunnels guest traffic between the servers over the management network. Guests must use an MTU 50 bytes below the underlay (1450 on a 1500 network), or the underlay needs jumbo frames.',
-      evpn: 'EVPN routes between VNets on the servers (anycast gateway) using BGP. Install frr-pythontools on every server, set the guest MTU 50 bytes below the underlay, and make the exit nodes reachable from your upstream router.',
+        'VXLAN tunnels VM traffic between the servers over the management network. VMs must use an MTU 50 bytes below the underlay (1450 on a 1500 network), or the underlay needs jumbo frames.',
+      evpn: 'EVPN routes between VNets on the servers (anycast gateway) using BGP. Install frr-pythontools on every server, set the MTU of the VMs 50 bytes below the underlay, and make the exit nodes reachable from your upstream router.',
       simple:
-        'Simple zones create an isolated bridge on every server: guests on different servers cannot reach each other, and SNAT is the only way out. Good for labs, not for HA guests.',
+        'Simple zones create an isolated bridge on every server: VMs on different servers cannot reach each other, and SNAT is the only way out. Good for labs, not for HA VMs.',
     } satisfies Record<SdnZoneType, string>,
   },
   'sdn.config': {
@@ -440,16 +464,16 @@ export const network = {
     detail: (problems: string) => `${problems}.`,
   },
   'sdn.overlap': {
-    label: 'Guest networks are separate from infrastructure',
+    label: 'Networks of VMs are separate from infrastructure',
     title: 'SDN design needs attention',
     /** `problems`: sentences from sdnProblem(), joined with "; ". */
     detail: (problems: string) => `${problems}.`,
   },
   'network.sdn-for-cluster': {
-    label: 'Cluster defines its guest networks with SDN',
-    title: 'Guest networks without SDN',
+    label: 'Cluster defines the networks of its VMs with SDN',
+    title: 'Networks of VMs without SDN',
     detail:
-      'Without SDN a guest network is only a number: every VM has its VLAN tag, and nothing says which networks exist or who may use them. Proxmox SDN defines them once for the whole cluster, with a name and permissions, and writes them to every server (Datacenter → SDN). It is worth it with many networks or several people; a few VLANs on one bridge work well without it.',
+      'Without SDN a network for VMs is only a number: every VM has its VLAN tag, and nothing says which networks exist or who may use them. Proxmox SDN defines them once for the whole cluster, with a name and permissions, and writes them to every server (Datacenter → SDN). It is worth it with many networks or several people; a few VLANs on one bridge work well without it.',
   },
   'sdn.vlan-switch': {
     label: 'VLAN zone has switch VLAN support',
@@ -467,7 +491,7 @@ export const network = {
     label: 'VLAN-aware bridges have VLAN support',
     title: 'VLAN-aware bridges without switch VLAN support',
     detail:
-      'Tagged guest traffic is dropped by a switch without 802.1Q. Enable VLANs on the switch ports (trunk), or turn off VLAN-aware bridges.',
+      'Tagged VM traffic is dropped by a switch without 802.1Q. Enable VLANs on the switch ports (trunk), or turn off VLAN-aware bridges.',
   },
   'network.host-names': {
     label: 'Server and device names are unique',

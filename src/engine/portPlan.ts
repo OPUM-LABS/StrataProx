@@ -107,6 +107,7 @@ export function explicitLayout(
       ...(mode ? { bondMode: mode } : {}),
       ...(c.link.purposes.includes('bridge') ? { bridge: c.link.bridge! } : {}),
       ...(mine?.native !== undefined && { native: mine.native }),
+      ...(mine?.plain && { plain: true }),
       ...(mine?.vlans && { vlans: mine.vlans }),
       ...(mine?.nets && { nets: mine.nets }),
     };
@@ -127,10 +128,12 @@ export function withAutoPorts(c: ProjectConfig): ProjectConfig {
 }
 
 /** The untagged VLAN of a link where it is none of the networks there. */
-const outside = (p: NetworkPlan, l: Link): number | null =>
-  p.assignments.some((a) => a.link === l.name && a.vlan === null && !a.vnet)
-    ? null
-    : (l.native ?? null);
+const outside = (p: NetworkPlan, l: Link): number | 'open' | null =>
+  l.open
+    ? 'open'
+    : p.assignments.some((a) => a.link === l.name && a.vlan === null && !a.vnet)
+      ? null
+      : (l.native ?? null);
 
 /** What two assignments come to on the servers: links, addresses and cables. */
 const outcome = (p: NetworkPlan) =>

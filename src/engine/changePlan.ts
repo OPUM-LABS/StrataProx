@@ -7,7 +7,11 @@ import { hostName } from '../model/naming.ts';
 import { renderAnswerFile } from './answerFile.ts';
 import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
 import { renderSetupScript } from './setupScript.ts';
-import { guestVlans } from './guestVlans.ts';
+import { guestVlanId, guestVlans } from './guestVlans.ts';
+import { guestNetworks, networkCalled, type GuestNetwork } from './guestGuide.ts';
+import { guestsSwitched, movedGuests } from './guestReach.ts';
+import type { Guest } from '../model/guests.ts';
+import { pveAlias } from '../model/schema.ts';
 import { pbsStore } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import {
@@ -71,7 +75,7 @@ import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { networkCidr } from '../lib/ipv4.ts';
 import { changeNames, guestMoves, guestNames, usesHardware } from './changeNames.ts';
-import { guestStorageIds } from './guestList.ts';
+import { guestNetworkIds, guestStorageIds } from './guestList.ts';
 import { letterOf } from '../model/switches.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { pruneChange } from './pruneChange.ts';
@@ -652,6 +656,34 @@ function harmless({ items }: ChangeDiff, before: ProjectConfig, target: ProjectC
   );
 }
 
+const named = (g: Guest) => (g.name ? `${g.name} (${g.id})` : String(g.id));
+
+/**
+ * Commands that put network cards from one bridge to another, with everything else they have, above
+ * all their MAC address. On a server that does not have the VM nothing happens.
+ */
+export function guestsToBridge(
+  guests: readonly Guest[],
+  from: Pick<GuestNetwork, 'bridge' | 'tag'>,
+  to: Pick<GuestNetwork, 'bridge' | 'tag'>,
+): string[] {
+  const edits = [
+    `s/bridge=${from.bridge}(,|$)/bridge=${to.bridge}\\1/`,
+    ...(from.tag === to.tag ? [] : ['s/,tag=[0-9]+//', ...(to.tag === null ? [] : [`s/$/,tag=${to.tag}/`])]), // prettier-ignore
+  ].join('; ');
+  const mine = `bridge=${from.bridge}${from.tag === null ? '' : `.*,tag=${from.tag}`}(,|$)`;
+  return (['qm', 'pct'] as const).flatMap((tool) => {
+    const ids = guests
+      .filter((g) => (g.kind === 'container') === (tool === 'pct'))
+      .map((g) => g.id);
+    if (ids.length === 0) return [];
+    const config = `${tool} config $id 2>/dev/null`;
+    return [
+      `for id in ${ids.join(' ')}; do for n in $(${config} | sed -nE '/${mine}/s/^(net[0-9]+):.*/\\1/p'); do ${tool} set $id --$n "$(${config} | sed -nE "s/^$n: //p" | sed -E '${edits}')"; done; done`,
+    ];
+  });
+}
+
 export interface ChangePlan extends ChangeDiff {
   /** Why it cannot work: then there are no steps. */
   blockers: ChangeBlocker[];
@@ -722,8 +754,12 @@ export function buildChangePlan(
   reads: Record<string, ServerFacts> = {},
   /** The backup server as read: its rule may keep more than the design says. */
   backupServer?: BackupServerFacts,
+  /** The guests as the design has them now, to name those the change is about. */
+  guests: readonly Guest[] = [],
 ): ChangePlan {
   const real = changeNames(reads);
+  /** VMs the change takes the network from, or puts into another one, though nobody moved them. */
+  const taken = movedGuests(change.before, design, guests);
   const t = MESSAGES[locale].engine.change;
   const diff = diffProjects(change.before, design);
   // The steps are those for one and the same storage of new VMs; a step of its own names the new.
@@ -1032,6 +1068,7 @@ export function buildChangePlan(
   const cephGoes = hasCeph(before) && !hasCeph(target) && isCluster(target);
   const changeSteps = [
     ...repair,
+    ...takenStep(),
     ...(qdeviceEarly ? qdeviceOn : []),
     ...firewall,
     ...cables.add,
@@ -1670,8 +1707,8 @@ export function buildChangePlan(
       diff.unplanned.includes('pbsPlacement') && /^(oob\/bmc-)?pbs(\/|$)/.test(row.key);
     const added = all.added.filter(({ row }) => !listed.has(row.host));
     const removed = all.removed.filter(({ row }) => !waits(row));
-    const line = ({ table, row }: CableAt) => {
-      const text = x.line(table.title, row.at, [row.host, row.port].filter(Boolean).join(' '));
+    const line = ({ table, row }: CableAt, old = false) => {
+      const text = x.line(table.title, row.at, [row.host, row.port].filter(Boolean).join(' '), old);
       // A server's ports are in the steps about its network; of a device nothing else says it.
       const vlan = row.node === 0 && row.to === undefined && typeof row.untagged === 'number';
       return vlan ? `${text} · ${x.access(row.untagged as number, row.mtu)}` : text;
@@ -1714,7 +1751,15 @@ export function buildChangePlan(
           ]
         : [],
       remove: removed.length
-        ? [step('change.cables.remove', 'prep', x.removeTitle, x.removeDetail, removed.map(line))]
+        ? [
+            step(
+              'change.cables.remove',
+              'prep',
+              x.removeTitle,
+              x.removeDetail,
+              removed.map((c) => line(c, true)),
+            ),
+          ]
         : [],
     };
   }
@@ -1923,6 +1968,22 @@ export function buildChangePlan(
     const x = t.vlans;
     const net = diff.items.flatMap((i) => (i.kind === 'network' ? [i.change] : []));
     const out: PlanStep[] = [];
+    // A bridge or VNet with another name, or VMs somebody put elsewhere in the design.
+    const nets = [before, target].map((c) => guestNetworks(c, planNetwork(c), locale));
+    const switched = guestsSwitched(change.guests ?? [], guests).flatMap((s) => {
+      const [from, to] = [networkCalled(nets[0]!, s.from), networkCalled(nets[1]!, s.to)];
+      return from && to && (from.bridge !== to.bridge || from.tag !== to.tag) ? [{ ...s, from, to }] : []; // prettier-ignore
+    });
+    if (switched.length > 0)
+      out.push(
+        step('change.vlans.switched', 'network', x.switchedTitle, x.switchedDetail, [
+          x.switchedWhere,
+          ...switched.flatMap((s) => [
+            x.switchedLine(s.guests.map((g) => named(g)).join(', '), s.from.id, s.to.id),
+            ...guestsToBridge(s.guests, s.from, s.to),
+          ]),
+        ]),
+      );
     const sdn = planSdn(target, plan);
     const toSdn = net.some((c) => c.area === 'stack' && c.to === 'sdn');
     for (const c of net) {
@@ -1953,6 +2014,7 @@ export function buildChangePlan(
             x.guestRemoveDetail(c.vlan),
             [
               `grep -rl 'tag=${c.vlan}\\b' /etc/pve/nodes/*/qemu-server /etc/pve/nodes/*/lxc   ${x.guestFind}`,
+              ...inNetwork(guestVlanId(before, c.vlan)),
             ],
           ),
         );
@@ -1976,7 +2038,7 @@ export function buildChangePlan(
         if (c.op === 'change' && v) {
           const opts = [
             ...(sdn.type !== 'simple' ? [`--tag ${v.tag}`] : []),
-            `--alias ${v.alias ? `'${v.alias.replace(/'/g, `'\\''`)}'` : "''"}`,
+            `--alias '${pveAlias(v.alias)}'`,
           ];
           lines.push(x.vnetChange(c.id), `pvesh set /cluster/sdn/vnets/${c.id} ${opts.join(' ')}`);
           const was = oldVnets.get(c.id);
@@ -2047,6 +2109,7 @@ export function buildChangePlan(
           x.guestsDetail(oldTag, newTag ?? null),
           [
             `grep -lE "tag=${oldTag}([,]|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.onTag(oldTag)}`,
+            ...inNetwork(mainBridge(before)),
             ...(newTag
               ? [
                   `qm set <VMID> --net0 virtio,bridge=${mainBridge(target)},tag=${newTag}   ${x.retag}`,
@@ -2057,6 +2120,28 @@ export function buildChangePlan(
       );
     }
     return out;
+  }
+
+  /** The VMs in this network as the project knows them, for a comment. */
+  function inNetwork(id: string): string[] {
+    const here = (change.guests ?? guests).filter((g) => !g.draft && guestNetworkIds(g).includes(id)); // prettier-ignore
+    return here.length > 0 ? [t.vlans.inDesign(here.map(named).join(', '))] : [];
+  }
+
+  /** Before anything else: who is cut off by it, by name. */
+  function takenStep(): PlanStep[] {
+    if (taken.length === 0) return [];
+    const x = t.vlans;
+    const label = MESSAGES[locale].common.labels.trafficRole;
+    return [
+      step(
+        'change.vlans.taken',
+        'prep',
+        x.takenTitle,
+        x.takenDetail,
+        taken.map((m) => x.takenLine(named(m.guest), m.id, m.into === null ? '' : label[m.into])),
+      ),
+    ];
   }
 
   /**

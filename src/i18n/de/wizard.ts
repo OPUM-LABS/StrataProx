@@ -436,6 +436,7 @@ export const wizard: Translation<typeof en> = {
   },
   ipPlan: {
     networks: 'Alle Netze',
+    networksSearch: 'Alle Netze: VLAN, Subnetz, Bridge',
     table: {
       groups: {
         servers: 'Netze der Server',
@@ -446,7 +447,7 @@ export const wizard: Translation<typeof en> = {
       },
       about: {
         servers:
-          'In jedem dieser Netze haben die Server eine eigene Adresse. Unter dem Namen steht die Schnittstelle, die sie hat: die Bridge selbst oder ein Linux VLAN wie vmbr0.30, also ein VLAN nur für den Server. VMs nutzen es nicht.',
+          'In jedem dieser Netze haben die Server eine eigene Adresse. „Auf den Servern“ nennt die Schnittstelle, die sie hat: die Bridge selbst oder ein Linux VLAN wie vmbr0.30, also ein VLAN nur für den Server. VMs nutzen es nicht.',
         vnets:
           'Ein VNet ist ein Netz für VMs, einmal für den ganzen Cluster angelegt (SDN). In einer VM wählst du es mit seinem Namen, und Proxmox VE setzt das VLAN. Die Server brauchen darin keine Adresse.',
         vms: 'Netze für VMs auf der Bridge: Jede VM bekommt das VLAN als Tag an ihrer Netzwerkkarte. Die Server brauchen darin keine Adresse.',
@@ -462,6 +463,7 @@ export const wizard: Translation<typeof en> = {
       usesOf: 'nutzt das Netz von',
       usesAria: (traffic) => `Netz, das ${traffic} nutzt`,
       noSecondLink: 'kein zweiter Link',
+      stays: 'Jeder Server braucht es, darum kann es nicht weg.',
       own: 'Eigenes Netz',
       because: {
         noVlans: (other) =>
@@ -605,6 +607,7 @@ export const wizard: Translation<typeof en> = {
       corosyncOwn: 'Corosync bekommt einen eigenen Port',
       corosyncShared: 'Corosync teilt sich einen Link',
       storageOwn: 'Speicherverkehr auf eigenem Link',
+      storageBeside: (others) => `Speicher teilt sich den Link mit ${others}`,
       storageShared: 'Speicher teilt sich den VM-Link',
       fullMesh: 'Full Mesh für den Speicher',
       switchRedundant: 'Übersteht einen Switch-Ausfall',
@@ -752,6 +755,7 @@ export const wizard: Translation<typeof en> = {
       jumbo: 'grosse Pakete (MTU 9000)',
       addresses: (subnet, gateway) => `${subnet} · Gateway ${gateway}`,
       ownNetwork: 'hat eigene Ports',
+      besideNetwork: (others) => `teilt seine Ports mit ${others}`,
       sharedNetwork: 'teilt die Ports der VMs',
       jobs: (n) => (n === 1 ? '1 Job' : `${n} Jobs`),
       keeps: (n) => `behält ${n} Backups`,
@@ -1110,6 +1114,7 @@ export const wizard: Translation<typeof en> = {
   guestVlans: {
     title: 'Weitere Netze für VMs',
     add: 'Netz hinzufügen',
+    addSearch: 'Netz für VMs oder für die Server hinzufügen',
     forVms: 'für VMs',
     full: 'Mehr Netze sind nicht möglich.',
     addVlan: 'VLAN',
@@ -1120,10 +1125,14 @@ export const wizard: Translation<typeof en> = {
     name: 'Name',
     namePlaceholder: 'z. B. Helpdesk',
     remove: (name) => `Das Netz ${name} entfernen`,
-    taken: 'Dieses VLAN hat schon etwas anderes',
+    taken: (by, vlan, free) => `VLAN ${vlan} hat schon ${by}. Frei ist ${free}.`,
+    subnetTaken: (by) => `Diese Adressen hat schon ${by}`,
+    notANetwork: (subnet) => `Das ist eine einzelne Adresse. Das Netz ist ${subnet}`,
+    useSubnet: (subnet) => `${subnet} nehmen`,
+    inPve: (name) => `In Proxmox VE: ${name}`,
     vlanNeeded: 'Eine Zahl von 1 bis 4094',
     guestsInIt: (guests) =>
-      `In diesem Netz sind Gäste auf den Servern: ${guests}. Füge ein neues Netz hinzu und zieh sie dann einzeln um.`,
+      `In diesem Netz sind VMs auf den Servern: ${guests}. Füge ein neues Netz hinzu und zieh sie dann einzeln um.`,
     inUse: (name, guests) =>
       `Das Netz ${name} wird noch benutzt von: ${guests}. Trotzdem entfernen?`,
   },
@@ -1134,9 +1143,13 @@ export const wizard: Translation<typeof en> = {
     sitsOn: 'Liegt auf',
     hint: 'Es zieht auf jedem Server um. Eine Bridge ohne Port steht nicht in der Liste: Dort würden sich die Server nicht erreichen.',
     differs: 'nicht auf jedem Server gleich',
+    free: 'frei',
+    addresses: (range) => `Adressen der Server: ${range}`,
     isVlan: {
       can: (text, on, vlan) =>
         `${text} ist keine Bridge, sondern ein Linux VLAN: VLAN ${vlan} auf ${on}, für die Server.`,
+      under: (text, on, vlan) =>
+        `${text.split('.')[0]} gehört zur Bridge ${on}, also liegt das Linux VLAN darauf: ${on}.${vlan}.`,
       unknown: (text, on) =>
         `${text} wäre ein Linux VLAN, aber ${on} gibt es nicht auf jedem Server.`,
       noPort: (text, on) =>
@@ -1148,7 +1161,7 @@ export const wizard: Translation<typeof en> = {
   },
   bridges: {
     title: 'Bridges',
-    text: 'Jede Bridge der Server. Eine VM hängt an einer Bridge, direkt oder über ein VNet. „intern“ = sie hat keinen Port: Gäste darauf erreichen nur einander, auf demselben Server.',
+    text: 'Jede Bridge der Server. Eine VM hängt an einer Bridge, direkt oder über ein VNet. „intern“ = sie hat keinen Port: VMs darauf erreichen nur einander, auf demselben Server.',
     aware: 'VLAN-fähig',
     name: 'Name',
     taken: 'Eine andere Bridge oder ein Netz heisst schon so.',
@@ -1160,16 +1173,31 @@ export const wizard: Translation<typeof en> = {
     noSubnet: 'Server ohne Adresse',
     remove: (name) => `Bridge ${name} entfernen`,
     inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
+    vms: {
+      cut: (guests) => `Dann ohne Netz: ${guests}`,
+      into: (guests, network) => `Dann im Netz ${network}: ${guests}`,
+      sure: 'Trotzdem machen?',
+    },
     addressOf: (network) =>
       `Im Netz ${network} haben die Server ihre Adresse auf dieser Bridge selbst.`,
     forVms: 'für VMs',
+    forVmsShort: 'VMs',
+    count: (n) => (n === 1 ? '1 VM' : `${n} VMs`),
+    onIt: 'VMs darauf',
+    nobody: 'keine',
+    moreOnIt: (n) => `und ${n} weitere`,
+    awareNeeded: 'nötig für die Linux VLANs darauf',
+    stays: 'Diese Bridge trägt die Netze der VMs, darum kann sie nicht weg.',
+    noneFree: 'Kein Port ist frei.',
+    morePorts: 'Einen bei den Server-Ports hinzufügen',
     sitsOnAt: (hosts) => `Liegt auf, bei ${hosts}`,
     noDefault: (guests) =>
       `${guests} nutzen diese Bridge ohne Tag, aber ihr Port hat kein Standard-VLAN: Was sie senden, endet am Switch.`,
     toPort: 'Am Port wählen',
-    sitsOnMain: 'Die VLANs der VMs gehen mit. Die Netze der Server bleiben, wo sie sind.',
+    sitsOnMain:
+      'Die VLANs der VMs gehen mit, und auch weitere Linux VLANs, die darauf liegen. Management, Corosync, Speicher und Migration bleiben auf ihrem Port.',
     sitsOnHint:
-      'VMs erreichen das Netz über diesen Port. Ohne einen erreichen sie nur einander, auf demselben Server.',
+      'VMs erreichen das Netz über diesen Port. Ohne einen erreichen sie nur einander, auf demselben Server. Weitere Linux VLANs, die auf der Bridge liegen, gehen mit.',
     internal: 'Kein Port (intern)',
   },
   router: {
@@ -1194,6 +1222,7 @@ export const wizard: Translation<typeof en> = {
     /** Of the lists in the table. */
     this: 'Dieses Netz',
     all: 'Alle Netze',
+    forAll: (device) => `${device}, für alle Netze`,
     gatewayTitle: 'Gateway, DNS und Zeitserver',
     known: {
       title: (names) => `Ist es das? ${names}`,
@@ -1216,7 +1245,7 @@ export const wizard: Translation<typeof en> = {
     whichHint: 'Dann werden ihr Server und ihr Start bei jeder Auslesung geprüft.',
     noGuest: 'Nicht gewählt',
     networksNote:
-      'Netze von Speicher, Ceph und Corosync stehen nicht hier: Sie sollten unter sich bleiben.',
+      'Netze von Speicher, Ceph und Corosync werden nicht geroutet: Sie bleiben unter sich.',
     by: {
       router: 'Internet-Router',
       firewall: 'Firewall',
@@ -1286,6 +1315,9 @@ export const wizard: Translation<typeof en> = {
     free: 'frei',
     selected: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
     createBond: 'Bond erstellen',
+    vmsOn: (bridge) => `VMs auf ${bridge}`,
+    jumboNot: (link, hosts) =>
+      `Nicht auf ${link}${hosts && ` von ${hosts}`}: Dort läuft das Management ungetaggt, und es braucht normale Pakete. Leg es auf einen anderen Port, oder gib ihm eine VLAN-ID.`,
     bondText: {
       lacp: 'Sie arbeiten dann als ein Port, beide gleichzeitig (LACP). Die Switch-Ports werden zu einer LAG.',
       speeds:
