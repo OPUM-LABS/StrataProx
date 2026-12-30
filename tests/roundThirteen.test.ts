@@ -3,7 +3,9 @@ import { billOfMaterials } from '../src/engine/billOfMaterials.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { oobPlan } from '../src/engine/oobPlan.ts';
 import { withSwitchesDrawn } from '../src/engine/placesKept.ts';
-import { switchFaces, withDrawn } from '../src/engine/switchFaces.ts';
+import { withLinkAt } from '../src/engine/plugIn.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import { switchFaces, withDrawn, withGroups } from '../src/engine/switchFaces.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
 import { withNewStorage } from '../src/model/storageEdit.ts';
@@ -64,18 +66,25 @@ describe('switches nobody has entered', () => {
 
 describe('an RJ45 cable when its switch has only slots free', () => {
   /** Switch A and B full of slots, C with jacks; the maintenance shares the switches. */
-  const start = () => {
+  const start = (linked = true) => {
     const p = sample('ceph-3-node');
     p.config = withMaintenance(withSwitchCount(p.config, 3), 'shared');
     for (const f of facesOf(p.config)) p.config.switchFaces = withDrawn(p.config.switchFaces, f);
     const faces = p.config.switchFaces!.faces;
     const jacks = facesOf(p.config).map((f) => f.ports.filter((x) => x.plug === 'rj45' && x.cable).length); // prettier-ignore
-    faces['0']!.groups = [
-      { count: jacks[0]!, speed: '1G', name: '' },
-      { count: 24, speed: '10G', name: '' },
-    ];
-    delete faces['0']!.plugs;
+    (['0', '1'] as const).forEach((id, i) => {
+      faces[id]!.groups = [
+        { count: jacks[i]!, speed: '1G', name: '' },
+        { count: 24, speed: '10G', name: '' },
+      ];
+      delete faces[id]!.plugs;
+    });
     faces.oob!.groups = [{ count: 24, speed: '1G', name: '' }];
+    if (linked) {
+      const [a, , c] = facesOf(p.config);
+      const port = a!.ports.filter((x) => !x.cable).at(-1)!;
+      p.config.switchFaces = withLinkAt(withDrawn(p.config.switchFaces, a!), a!, port, c!);
+    }
     const store = createProjectStore(memory());
     store.getState().loadProject(p);
     return store;
@@ -84,12 +93,35 @@ describe('an RJ45 cable when its switch has only slots free', () => {
     ...c,
     power: { ...c.power, connection: 'network', ups: 'one' },
   });
+  const onC = (c: ProjectConfig) => facesOf(c).find((f) => f.id === 'oob')!.cables.filter((x) => x.of !== 'own' && x.of !== 'peer'); // prettier-ignore
+  it('is back at its usual switch once that has a jack free again', () => {
+    const s = start();
+    s.getState().changeRooms(withUps);
+    expect(onC(s.getState().config).length).toBeGreaterThan(0);
+    // More jacks at Switch A.
+    const { config } = s.getState();
+    const [a] = facesOf(config);
+    const [jacks, slots] = a!.groups;
+    s.getState().setSwitchFaces(withGroups(config.switchFaces, a!, [{ ...jacks!, count: jacks!.count + 8 }, slots!])); // prettier-ignore
+    expect(s.getState().config.network.jackOn).toBeUndefined();
+    expect(onC(s.getState().config)).toEqual([]);
+  });
+  it('does not go to a switch without a way to the others, and such a one is said', () => {
+    const s = start(false);
+    s.getState().changeRooms(withUps);
+    const { config } = s.getState();
+    expect(config.network.jackOn).toBeUndefined();
+    const alone = structuredClone(config);
+    alone.network.jackOn = { 'oob/bmc-1': 'oob' };
+    const said = (c: ProjectConfig) => evaluate(c).findings.some((f) => f.ruleId === 'network.switches-apart'); // prettier-ignore
+    expect([said(config), said(alone)]).toEqual([false, true]);
+  });
   it('goes to another one in the room that has a jack', () => {
     const s = start();
     s.getState().changeRooms(withUps);
     const { config } = s.getState();
     expect(ProjectConfigSchema.safeParse(config).success).toBe(true);
-    const bad = facesOf(config).flatMap((f) => f.ports.filter((p) => p.misfit && p.cable?.plug === 'rj45')); // prettier-ignore
+    const bad = facesOf(config).flatMap((f) => f.ports.filter((p) => p.misfit && p.cable?.plug === 'rj45' && p.cable.of !== 'peer')); // prettier-ignore
     expect(bad.map((p) => p.cable!.key)).toEqual([]);
     const moved = Object.values(config.network.jackOn ?? {});
     expect(moved.length).toBeGreaterThan(0);

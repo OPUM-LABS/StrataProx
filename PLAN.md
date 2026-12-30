@@ -1131,6 +1131,8 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   the cables of the picture also while ports are only assumed. The RJ45 cable of a remote maintenance port or
   a UPS goes to another switch in the same room when the usual one has only slots free (`network.jackOn`,
   `withJacksFound`); a cable that is in its port already stays there.
+  Only a switch with a way to the others counts, the cable goes back once its usual switch has an RJ45 port
+  free, and the check for switches without a cable to the others counts the remote maintenance too.
 - ✅ **What was left of the round.** Between two switches that act as one, one of the two cables can be taken
   out (`network.switch.pairCables`), with a warning and a way back. The failover tests have a room and a path
   to the SAN. Which socket at the back is which port is kept (`network.sockets`, by the name of the port) and

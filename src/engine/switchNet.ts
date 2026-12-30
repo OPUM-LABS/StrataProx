@@ -86,7 +86,7 @@ export function switchesApart(
     new Set(
       group.flatMap((i) =>
         (faceOf(i)?.cables ?? [])
-          .filter((c) => c.of !== 'peer' && c.of !== 'mgmt')
+          .filter((c) => c.of !== 'peer')
           .flatMap((c) => {
             const v = vlans.get(switchId(i))?.get(c.key);
             return v ? listOf(v) : [];
