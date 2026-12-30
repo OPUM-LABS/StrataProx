@@ -13,8 +13,8 @@ export function StopRead({
 }: {
   /** What is read; of a cluster that is read with its password, its address. */
   name: string;
-  /** The connection. */
-  server?: string | undefined;
+  /** The connection, or several that are read at once. */
+  server?: string | readonly string[] | undefined;
   className?: string;
 }) {
   const t = useT().service.reads;
@@ -29,7 +29,7 @@ export function StopRead({
       onClick={() => {
         setAsked(true);
         // If it cannot be reached just now, it can be asked again.
-        void (server ? stopRead(server) : stopClusterRead(name))
+        void (server ? Promise.all([server].flat().map(stopRead)) : stopClusterRead(name))
           .catch(() => undefined)
           .then(refreshConnections)
           .finally(() => setAsked(false));

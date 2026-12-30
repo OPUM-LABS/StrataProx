@@ -437,7 +437,21 @@ export const wizard: Translation<typeof en> = {
   ipPlan: {
     networks: 'Alle Netze',
     table: {
-      groups: { servers: 'Server', vms: 'VMs', bridges: 'Weitere Bridges', oob: 'Fernwartung' },
+      groups: {
+        servers: 'Netze der Server',
+        vms: 'VLANs für VMs',
+        vnets: 'VNets',
+        bridges: 'Bridges',
+        oob: 'Fernwartung',
+      },
+      about: {
+        servers:
+          'In jedem dieser Netze haben die Server eine eigene Adresse. Unter dem Namen steht die Schnittstelle, die sie hat: die Bridge selbst oder ein Linux VLAN wie vmbr0.30, also ein VLAN nur für den Server. VMs nutzen es nicht.',
+        vnets:
+          'Ein VNet ist ein Netz für VMs, einmal für den ganzen Cluster angelegt (SDN). In einer VM wählst du es mit seinem Namen, und Proxmox VE setzt das VLAN. Die Server brauchen darin keine Adresse.',
+        vms: 'Netze für VMs auf der Bridge: Jede VM bekommt das VLAN als Tag an ihrer Netzwerkkarte. Die Server brauchen darin keine Adresse.',
+      },
+      kinds: { bridge: 'Bridge', vlan: 'Linux VLAN', bond: 'Bond', port: 'Port' },
       vlanOrTag: 'VLAN / Tag',
       remove: (network) => `Das Netz ${network} entfernen`,
       usesOf: 'nutzt das Netz von',
@@ -1115,7 +1129,7 @@ export const wizard: Translation<typeof en> = {
   },
   bridges: {
     title: 'Bridges',
-    text: 'Die meisten Cluster brauchen nur diese. Eine weitere ist für Gäste, die ein Netz getrennt von den anderen brauchen, etwa eine Firewall mit dem Internetanschluss an einem eigenen Port. „intern“ = sie hat keinen Port: Gäste darauf erreichen nur einander, auf demselben Server.',
+    text: 'Jede Bridge der Server. Eine VM hängt an einer Bridge, direkt oder über ein VNet. „intern“ = sie hat keinen Port: Gäste darauf erreichen nur einander, auf demselben Server.',
     aware: 'VLAN-fähig',
     name: 'Name',
     taken: 'Eine andere Bridge oder ein Netz heisst schon so.',
@@ -1129,6 +1143,7 @@ export const wizard: Translation<typeof en> = {
     inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
     details: (name) => `Bridge ${name}: mehr`,
     ports: (ports) => `Ports: ${ports}`,
+    addressOf: (network) => `Adresse von ${network}`,
     toPorts: 'Ihren Port wählen',
   },
   router: {

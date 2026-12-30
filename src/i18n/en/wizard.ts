@@ -449,11 +449,21 @@ export const wizard = {
     /** The networks this design needs, one line each. */
     table: {
       groups: {
-        servers: 'Servers',
-        vms: 'VMs',
-        bridges: 'Other bridges',
+        servers: 'Networks of the servers',
+        vms: 'VLANs for VMs',
+        vnets: 'VNets',
+        bridges: 'Bridges',
         oob: 'Remote maintenance',
       },
+      /** What the lists are. */
+      about: {
+        servers:
+          'The servers have an address of their own in each of these. Below the name stands the interface that has it: the bridge itself, or a Linux VLAN such as vmbr0.30, which is a VLAN for the server alone. VMs do not use it.',
+        vnets:
+          'A VNet is a network for VMs, made once for the whole cluster (SDN). In a VM you choose it by its name, and Proxmox VE sets the VLAN. The servers need no address in it.',
+        vms: 'Networks for VMs on the bridge: each VM gets the VLAN as a tag at its network card. The servers need no address in it.',
+      },
+      kinds: { bridge: 'bridge', vlan: 'Linux VLAN', bond: 'bond', port: 'port' },
       vlanOrTag: 'VLAN / tag',
       remove: (network: string) => `Remove the network ${network}`,
       usesOf: 'uses the network of',
@@ -1140,7 +1150,7 @@ export const wizard = {
   },
   bridges: {
     title: 'Bridges',
-    text: 'Most clusters need only this one. Another one is for guests that need a network apart from the others, such as a firewall with the internet connection on a port of its own. “internal” = it has no port: guests on it reach only each other, on the same server.',
+    text: 'Every bridge of the servers. A VM is on a bridge, directly or through a VNet. “internal” = it has no port: guests on it reach only each other, on the same server.',
     aware: 'VLAN-aware',
     name: 'Name',
     taken: 'Another bridge or network has this name.',
@@ -1155,6 +1165,7 @@ export const wizard = {
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
     details: (name: string) => `Bridge ${name}: more`,
     ports: (ports: string) => `Ports: ${ports}`,
+    addressOf: (network: string) => `address of ${network}`,
     toPorts: 'Choose its port',
   },
   router: {

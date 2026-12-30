@@ -4,6 +4,7 @@ import { mainBridge } from '../../engine/mainBridge.ts';
 import { bridgeNameTaken, moreBridges } from '../../engine/moreBridges.ts';
 import { portViews } from '../../engine/perServer.ts';
 import { bridgeKey } from '../../engine/router.ts';
+import { serverInterfaces } from '../../engine/serverInterfaces.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -104,49 +105,84 @@ function Aware({ checked, onChange }: { checked: boolean; onChange: (on: boolean
   );
 }
 
-/** The bridge the networks of the VMs are on, with its ports: the head of their lines. */
+/** The bridge the networks of the VMs are on: what it carries stands in the lists above. */
 export function MainBridge() {
   const T = useT();
   const t = T.wizard.bridges;
+  const x = T.wizard.ipPlan.table;
+  const role = T.common.labels.trafficRole;
   const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   const setBridge = useProject((s) => s.setBridge);
   const updateFeatures = useProject((s) => s.updateFeatures);
+  const plan = useNetworkPlan();
   const portsOf = useBridgePorts();
   const [open, setOpen] = useState(false);
   const name = mainBridge(config);
+  /** The networks of the servers that are on it, itself or as a VLAN. */
+  const found = useMemo(() => serverInterfaces(config, plan, servers), [config, plan, servers]);
+  const on = [...found].flatMap(([r, i]) => i.names.every((n) => n === name || n.startsWith(`${name}.`)) ? [{ role: r, itself: i.names[0] === name }] : []); // prettier-ignore
+  const { stack, sdn, addressing } = config.network;
+  const vms = stack === 'linux' ? [x.groups.vms] : sdn.zoneType === 'vlan' ? [x.groups.vnets] : [];
+  const address = on.find((o) => o.itself);
   return (
-    <div className="flex flex-col gap-2 bg-slate-100 px-2 pb-1.5 dark:bg-slate-800">
-      <div className="flex min-w-0 items-center gap-2">
-        <Opener id={MAIN} name={name} open={open} onOpen={() => setOpen(!open)} />
-        <span translate="no" className={`min-w-0 truncate font-mono ${muted}`}>
-          {portsOf(name)}
-        </span>
-        <Info of={t.title}>{t.text}</Info>
-        <AssumedMark field="network.bridge" />
-      </div>
-      {/* A link to one of these opens it: they are there, only not shown. */}
-      <div data-opened-by={MAIN} hidden={!open} className={open ? DETAILS : undefined}>
-        <Field label={t.name} hint={T.wizard.network.bridgeHint} field="network.bridge">
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={name}
-              parse={parseMain}
-              onCommit={setBridge}
-              mono
+    <li data-network="bridge:main" className="py-2">
+      <NetworkLine
+        name={
+          <>
+            <span className="block text-sm">
+              {[...vms, ...on.map((o) => role[o.role])].join(', ')}
+            </span>
+            <span className="mt-1 flex items-center gap-2">
+              <Opener id={MAIN} name={name} open={open} onOpen={() => setOpen(!open)} />
+              <AssumedMark field="network.bridge" />
+            </span>
+          </>
+        }
+        vlan={
+          <span className={muted}>
+            {config.backup.features.vlanAwareBridges ? t.aware : T.wizard.network.untagged}
+          </span>
+        }
+        subnet={
+          <span className="block px-2">
+            <span className="block font-mono text-[13px]">
+              {address ? addressing.vlans[address.role].subnet : ''}
+            </span>
+            <span className={`block ${muted}`}>
+              {address ? t.addressOf(role[address.role]) : t.noSubnet}
+            </span>
+            <span title={portsOf(name)} className={`block truncate ${muted}`}>
+              {t.ports(portsOf(name))}
+            </span>
+          </span>
+        }
+        routed={null}
+      >
+        {/* A link to one of these opens it: they are there, only not shown. */}
+        <div data-opened-by={MAIN} hidden={!open} className={open ? DETAILS : undefined}>
+          <Field label={t.name} hint={T.wizard.network.bridgeHint} field="network.bridge">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={name}
+                parse={parseMain}
+                onCommit={setBridge}
+                mono
+              />
+            )}
+          </Field>
+          <div data-field="backup.features.vlanAwareBridges">
+            <Aware
+              checked={config.backup.features.vlanAwareBridges}
+              onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
             />
-          )}
-        </Field>
-        <div data-field="backup.features.vlanAwareBridges">
-          <Aware
-            checked={config.backup.features.vlanAwareBridges}
-            onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
-          />
+          </div>
+          <PortLink />
         </div>
-        <PortLink />
-      </div>
-    </div>
+      </NetworkLine>
+    </li>
   );
 }
 

@@ -8,8 +8,9 @@ import {
   sharePartners,
   type NetworkRow,
 } from '../../engine/networks.ts';
-import { moreBridges } from '../../engine/moreBridges.ts';
+import { mainBridge } from '../../engine/mainBridge.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
+import { serverInterfaces } from '../../engine/serverInterfaces.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { networkCidr } from '../../lib/ipv4.ts';
@@ -44,6 +45,7 @@ export function NetworkTable() {
   const plan = useNetworkPlan();
   const rows = useMemo(() => networkRows(config, plan), [config, plan]);
   const { stack } = config.network;
+  const onBridge = t.wizard.guestVlans.addHere(mainBridge(config));
   const servers = rows.filter((r) => r.role !== 'vm');
   const vms = rows.filter((r) => r.role === 'vm' && r.kind !== 'vnets');
   const ofVms = (
@@ -70,7 +72,7 @@ export function NetworkTable() {
         <span>{n.colSubnet}</span>
         <span>{t.wizard.router.column}</span>
       </div>
-      <TableGroup title={x.groups.servers}>
+      <TableGroup title={x.groups.servers} info={x.about.servers}>
         {servers.map((r) => (
           <li key={r.role} data-network={r.role} className="py-2">
             <Row row={r} plan={plan} />
@@ -78,19 +80,29 @@ export function NetworkTable() {
         ))}
       </TableGroup>
       {stack === 'sdn' ? (
-        <TableGroup title={x.groups.vms} field="network.sdn" head={<MainBridge />}>
+        <TableGroup
+          title={x.groups.vnets}
+          info={x.about.vnets}
+          field="network.sdn"
+          // Tunnels between the servers are on no bridge.
+          on={config.network.sdn.zoneType === 'vlan' ? onBridge : undefined}
+        >
           {ofVms}
         </TableGroup>
       ) : (
-        <TableGroup title={x.groups.vms} field="network.guestVlans" head={<MainBridge />}>
+        <TableGroup
+          title={x.groups.vms}
+          info={x.about.vms}
+          field="network.guestVlans"
+          on={onBridge}
+        >
           {ofVms}
         </TableGroup>
       )}
-      {moreBridges(config).length > 0 && (
-        <TableGroup title={x.groups.bridges} field="network.bridges">
-          <BridgeRows />
-        </TableGroup>
-      )}
+      <TableGroup title={x.groups.bridges} info={t.wizard.bridges.text} field="network.bridges">
+        <MainBridge />
+        <BridgeRows />
+      </TableGroup>
       <TableGroup title={x.groups.oob}>
         <li data-network="oob" className="py-2">
           <OobNetworkRow />
@@ -211,6 +223,8 @@ function OwnRow({
   const inManagement =
     networkCidr(vlan.subnet) === networkCidr(config.network.addressing.vlans.management.subnet);
   const wayKey = role === 'management' || inManagement ? 'management' : role === 'vm' ? 'vm' : null;
+  const reads = useProject((s) => s.servers);
+  const iface = useMemo(() => serverInterfaces(config, plan, reads).get(role), [config, plan, reads, role]); // prettier-ignore
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
   return (
@@ -221,6 +235,14 @@ function OwnRow({
             <Term id="corosync">{label[role]}</Term>
           ) : (
             label[role]
+          )}
+          {iface && iface.names.length > 0 && (
+            <span title={iface.names.join(', ')} className={`mt-0.5 block truncate ${muted}`}>
+              <span translate="no" className="font-mono">
+                {iface.names.join(', ')}
+              </span>
+              {iface.kind && ` · ${x.kinds[iface.kind]}`}
+            </span>
           )}
           {role === 'management' && (
             <span className="mt-1 block empty:hidden">

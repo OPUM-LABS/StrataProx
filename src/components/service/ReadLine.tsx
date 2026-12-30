@@ -56,6 +56,7 @@ export function ReadLine({
   );
   const wrong = outcome?.lines.filter((l) => l.state === 'fail') ?? [];
   const connected = cluster !== undefined || backup !== undefined;
+  const running = [cluster, backup].flatMap((s) => (s?.reading ? [s] : []));
   const time = (iso: string) => new Date(iso).toLocaleString(dates);
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -89,12 +90,13 @@ export function ReadLine({
             <span aria-live="polite">{busy ? r.running : at ? r.again : r.now}</span>
           </Button>
         )}
-        {/* In the panel each has its own beside it. */}
-        {canEdit &&
-          !told &&
-          [cluster, backup]
-            .filter((s) => s?.reading)
-            .map((s) => <StopRead key={s!.id} name={s!.last?.name || s!.address} server={s!.id} />)}
+        {/* One for all that is read here; in the panel each has its own beside it. */}
+        {canEdit && !told && running.length > 0 && (
+          <StopRead
+            name={running.map((s) => s.last?.name || s.address).join(', ')}
+            server={running.map((s) => s.id)}
+          />
+        )}
       </div>
       {canEdit && reading.outdated && !told && (
         <p className="text-amber-800 dark:text-amber-300">
