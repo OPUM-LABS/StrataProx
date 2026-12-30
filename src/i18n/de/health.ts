@@ -91,6 +91,7 @@ export const health: Translation<typeof en> = {
       adActivation: 'Über Active Directory aktivieren',
       adminNetwork: 'Nur das Management-Netz zulassen',
       switchLink: 'Ein Kabel zwischen den Switches einstecken',
+      pairCables: 'Ein zweites Kabel zwischen den Switches planen',
       rackLengths: 'Die Längen herausnehmen, die für ein Rack zu lang sind',
       fibre: 'Für die langen Kabel Glasfaser nehmen',
       oneNetwork: 'Ein Netz für beide Pfade nutzen',

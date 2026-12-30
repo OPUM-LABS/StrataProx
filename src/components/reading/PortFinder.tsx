@@ -1,4 +1,4 @@
-import { ArrowRight, Lightbulb, Power } from 'lucide-react';
+import { ArrowRight, Check, Lightbulb, Power } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { placeOf } from '../../engine/bareServers.ts';
 import { planForNode } from '../../engine/networkGenerator.ts';
@@ -18,6 +18,7 @@ import { inputClass } from '../ui/Field.tsx';
 import { ServerPick } from '../ui/ServerPick.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { portUsage } from '../wizard/portUsage.ts';
+import { Socket } from './Socket.tsx';
 import { useLivePorts } from './useLivePorts.ts';
 import { useReadingState } from './useReadingState.ts';
 
@@ -168,6 +169,15 @@ function Ports({
   const plan = useMemo(() => planForNode(config, node, base), [config, node, base]);
   const nics = useMemo(() => namedNics(config, node), [config, node]);
   const away = m.silent > SILENT;
+  // Not by itself: while somebody looks for ports, one loose cable goes through all of them.
+  const hear = useProject((s) => s.hearSwitches);
+  const said = useProject((s) => s.servers[String(node)]?.live.neighbours);
+  const heard = m.ports.flatMap((p) =>
+    p.up && p.neighbour?.name
+      ? [{ nic: p.name, name: p.neighbour.name, port: p.neighbour.port }]
+      : [],
+  );
+  const kept = JSON.stringify(heard) === JSON.stringify(said ?? []);
   // The last one that changed: the one somebody has in the hand.
   const latest = latestOf(m);
   const at = (n: { group: number; position: number }) => `${n.group}.${n.position}`;
@@ -197,6 +207,7 @@ function Ports({
         </Button>
       </div>
       <p className="text-sm">{m.silent > LOST ? t.lost : t.how}</p>
+      <p className={muted}>{t.socketHint}</p>
       {/* It stands in its place all the time, so the list below never jumps under the finger. */}
       <p role="status" className="min-h-5 text-sm font-medium">
         {latest ? (latest.up ? t.pluggedIn : t.pulled)(latest.name) : ''}
@@ -211,7 +222,7 @@ function Ports({
             return (
               <li
                 key={p.name}
-                className={`grid items-center gap-x-4 gap-y-1.5 border-l-4 px-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] ${
+                className={`grid items-center gap-x-4 gap-y-1.5 border-l-4 px-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] ${
                   now ? 'border-l-accent-500 bg-accent-500/10' : 'border-l-transparent'
                 }`}
               >
@@ -255,6 +266,7 @@ function Ports({
                 ) : (
                   <span className={muted}>{t.unknown}</span>
                 )}
+                <Socket node={node} port={p.name} />
                 <div className="flex flex-col items-start gap-0.5">
                   <Button
                     icon={
@@ -275,6 +287,19 @@ function Ports({
             );
           })}
       </ul>
+      {heard.length > 0 && !away && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span className="min-w-0 flex-1 basis-72">{kept ? t.switchesKept : t.switchesAsk}</span>
+          {!kept && (
+            <Button
+              icon={<Check className="h-4 w-4" aria-hidden />}
+              onClick={() => hear(node, heard)}
+            >
+              {t.switchesTake(heard.length)}
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

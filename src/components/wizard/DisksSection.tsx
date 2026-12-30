@@ -157,7 +157,7 @@ function Alike({
               aria-label={d.otherOn(hostname)}
               onClick={() => onOpen(open ? null : node)}
             >
-              {open ? d.close : d.other}
+              {open ? d.close : here.some(({ p }) => differs(p)) ? d.edit : d.other}
             </Button>
           ))}
       </div>

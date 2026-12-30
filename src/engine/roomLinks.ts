@@ -7,7 +7,7 @@ import {
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, PEER_CABLES, peerPairs, cableToSwitch, maintenanceApart, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
+import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, peerCables, peerPairs, cableToSwitch, maintenanceApart, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { oobPlan } from './oobPlan.ts';
@@ -70,7 +70,8 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
   // Those that leave the room have a length nobody has said yet, or one of their own.
   for (const [use, cables] of Object.entries({
     mesh: (plan.mesh?.cabling ?? []).filter((c) => apart(serverRoom(c.a.node), serverRoom(c.b.node))).length, // prettier-ignore
-    peer: peerPairs(config).filter(([a, b]) => apart(roomOf(a), roomOf(b))).length * PEER_CABLES,
+    peer:
+      peerPairs(config).filter(([a, b]) => apart(roomOf(a), roomOf(b))).length * peerCables(config),
   }) as ['mesh' | 'peer', number][]) {
     const of = runs.filter((r) => r.use === use);
     const run = of.find((r) => r.count === cables && r.cable.lengthM === 0) ?? of.find((r) => r.cable.lengthM === 0) ?? of[0]; // prettier-ignore

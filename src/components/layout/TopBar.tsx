@@ -121,7 +121,7 @@ export function TopBar({
         type="button"
         onClick={() => (v === 'change' ? onPlanChange() : onViewChange(v))}
         aria-current={shown === v ? 'page' : undefined}
-        className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm whitespace-nowrap transition-colors ${
+        className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm whitespace-nowrap max-sm:px-2 transition-colors ${
           shown === v
             ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
             : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -189,10 +189,10 @@ export function TopBar({
           )
         ) : (
           <>
-            {/* In one row of its own where there is no room beside the name; it scrolls then. */}
+            {/* In a row of its own where there is no room beside the name; on a phone in as many as it takes, as nobody looks for what is outside the screen. */}
             <ul
               ref={tabs}
-              className={`flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto lg:flex-wrap dark:border-slate-800 dark:bg-slate-950 ${goesOn}`}
+              className={`flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible lg:flex-wrap dark:border-slate-800 dark:bg-slate-950 ${goesOn}`}
             >
               {!preparing && tab('home', t.home.title, House)}
               {tab('wizard', t.app.topBar.wizard, Wand2)}

@@ -215,17 +215,17 @@ export const wizard: Translation<typeof en> = {
   hardware: {
     every: 'In jedem Server',
     one: 'Im Server',
-    everyHint:
-      'Was hier steht, gilt für alle Server. Hat einer andere Hardware, sag es bei diesem Server.',
+    everyHint: 'Was hier steht, gilt für alle Server. Weicht einer ab, sag es bei diesem Server.',
     perServer: 'Server für Server',
     coresEach: 'Kerne je CPU',
     model: 'Modell, z. B. Hersteller und Typ',
     card: 'Karte für Passthrough',
-    other: 'Andere Hardware',
-    otherOn: (host) => `Andere Hardware in ${host}`,
-    otherIn: 'Andere Hardware in …',
-    ports: 'Andere Netzwerkports …',
-    differs: 'hat andere Hardware',
+    other: 'Weicht von den anderen ab',
+    edit: 'Seine Hardware ändern',
+    otherOn: (host) => `Die Hardware von ${host} weicht von den anderen ab`,
+    otherIn: 'Ein Server weicht ab …',
+    ports: 'Seine Netzwerkports weichen ab …',
+    differs: 'weicht von den anderen ab',
     cpu: (cpus, cores) => `${cpus} × ${cores} Kerne`,
     cpuOpen: 'Kerne offen',
     ramOpen: 'RAM offen',
@@ -244,6 +244,10 @@ export const wizard: Translation<typeof en> = {
     ha: 'VMs auf einem anderen Server neu starten, wenn einer ausfällt (HA)',
     haHint:
       'Dafür muss der Platz eines Servers frei bleiben: Die Balken oben zeigen, bis wohin. Ohne HA startest du die VMs selbst wieder.',
+    vmIds: 'Nummernbereich der VMs (optional)',
+    vmIdsHint:
+      'Proxmox VE gibt jeder VM und jedem Container eine Nummer, ab 100. Einen eigenen Bereich brauchst du nur bei mehreren Clustern: Dann gibt es keine Nummer doppelt, eine VM kann in einen anderen Cluster umziehen, und Backups kommen sich nie in die Quere. Vorhandene Gäste behalten ihre Nummer.',
+    vmIdsExample: 'z. B. 2000-2999',
     from: 'Woher kommen die VMs?',
     sources: { none: 'Neue VMs', vmware: 'VMware', hyperv: 'Hyper-V' },
   },
@@ -392,7 +396,7 @@ export const wizard: Translation<typeof en> = {
     reset: 'Wie die anderen',
     resetAria: (host) => `${host}: wie die anderen`,
     resetOne: (host) => `${host} wie die anderen`,
-    otherIn: 'Andere Ports in …',
+    otherIn: 'Ein Server weicht ab …',
     hasOther: 'hat andere Ports',
     haveOther: 'haben andere Ports',
     portsOf: (hosts) => `Ports von ${hosts}`,
@@ -954,8 +958,11 @@ export const wizard: Translation<typeof en> = {
       switches: 'Mit einem anderen Switch verbinden',
       devices: 'Ein weiteres Kabel eines Geräts',
     },
-    peerStays:
-      'Dieses Kabel gibt es, weil die beiden Switches als einer arbeiten: StrataProx plant zwei, damit eines ausfallen darf. Es fällt weg, wenn unter „Arbeitet als ein Switch mit“ keiner steht.',
+    peerTwo:
+      'Die beiden Switches arbeiten als einer, und StrataProx plant zwei Kabel dazwischen, damit eines ausfallen darf.',
+    peerOne:
+      'Die beiden Switches arbeiten als einer, aber nur über dieses Kabel: Fällt es aus, sind es wieder zwei.',
+    peerSecond: 'Ein zweites planen',
     removeCable: 'Dieses Kabel entfernen',
     otherEnd: 'Das andere Ende steckt dort in einem freien Port. Dort kannst du es umstecken.',
     onSwitch: 'An Switch',

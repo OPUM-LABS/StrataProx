@@ -337,12 +337,13 @@ export const storage: Translation<typeof en> = {
     one: 'Im Server',
     everyHint:
       'Gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server, unten bei „Wo die Speicher sind“.',
-    other: 'Andere Disks',
-    otherOn: (host) => `Andere Disks in ${host}`,
+    other: 'Weicht von den anderen ab',
+    edit: 'Seine Disks ändern',
+    otherOn: (host) => `Die Disks von ${host} weichen von den anderen ab`,
     close: 'Schliessen',
-    differs: 'hat andere Disks',
+    differs: 'weicht von den anderen ab',
     same: (n) => `${n} gleiche Server:`,
-    otherIn: 'Andere Disks in …',
+    otherIn: 'Ein Server weicht ab …',
     except: (hosts, n) =>
       `Ausser ${hosts}: ${n === 1 ? 'hat' : 'haben'} andere Disks, siehe unten.`,
     asOthers: 'Wie die anderen',

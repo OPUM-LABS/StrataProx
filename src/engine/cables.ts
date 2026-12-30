@@ -193,8 +193,8 @@ export function transceiver(kind: CableKind, speed: NicSpeed): string | null {
 export const fibrePlug = (kind: CableKind, speed: NicSpeed): 'LC' | 'MPO' =>
   kind === 'multimode' && (speed === '40G' || speed === '100G') ? 'MPO' : 'LC';
 
-/** Between two switches that act as one, so that one cable can fail. */
-export const PEER_CABLES = 2;
+/** Between two switches that act as one: two, so that one can fail, unless somebody took one out. */
+export const peerCables = ({ network }: ProjectConfig): number => network.switch.pairCables ?? 2;
 /** The switches with cables between them: each group that acts as one, one after the other. */
 export const peerPairs = (config: ProjectConfig): [number, number][] =>
   actingAsOne(config).flatMap((g) => g.slice(1).map((b, i): [number, number] => [g[i]!, b]));
@@ -352,7 +352,7 @@ function peerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
     const room = (s: NicSpeed) =>
       ports.filter((p) => gbps(p) >= gbps(s)).length - needs.filter((n) => gbps(n) >= gbps(s)).length; // prettier-ignore
     const possible =
-      put.length > 0 ? put : [...new Set(ports)].filter((s) => room(s) >= PEER_CABLES);
+      put.length > 0 ? put : [...new Set(ports)].filter((s) => room(s) >= peerCables(config));
     if (possible.length === 0) continue;
     const here =
       put.length > 0
@@ -489,7 +489,7 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
     for (const [x, y] of peerPairs(config)) {
       const speed = choice('peer')?.speed ?? peerSpeed(config, plan);
       const apart = isBetweenRooms(switchRoom(config, x), switchRoom(config, y));
-      add({ use: 'peer', key: 'peer', count: PEER_CABLES, speed, cable: cableOf(config, speed, choice('peer'), apart) }); // prettier-ignore
+      add({ use: 'peer', key: 'peer', count: peerCables(config), speed, cable: cableOf(config, speed, choice('peer'), apart) }); // prettier-ignore
     }
   for (const { speed, cable } of linkCables(config, plan))
     add({ use: 'link', key: 'link', count: 1, speed, cable });

@@ -688,6 +688,22 @@ export const checklist: Translation<typeof en> = {
       recover: (link) =>
         `Wieder einstecken; beide Ports von ${link} müssen wieder \`MII Status: up\` zeigen.`,
     },
+    room: {
+      title: (room) => `Failover-Test: ${room} fällt aus`,
+      action: (room) =>
+        `In einem Wartungsfenster alles in ${room} auf einmal ausschalten: die Server hart über ihr BMC, den Switch und den Speicher dort. Vom anderen Raum aus zusehen.`,
+      recover: (room, ceph) =>
+        `${room} wieder einschalten, zuerst den Switch, dann die Server; alle müssen in den Cluster zurückkommen${ceph ? ' und `ceph -s` muss wieder HEALTH_OK melden' : ''}.`,
+    },
+    path: {
+      title: (host) => `Failover-Test: ein Pfad von ${host} zum SAN fällt aus`,
+      action: (link, host) =>
+        `Das Kabel von ${link} an ${host} ziehen, während eine VM auf dem SAN schreibt, zum Beispiel eine grosse Datei kopiert.`,
+      expect:
+        'Die VM hält höchstens einige Sekunden an und läuft weiter; `multipath -ll` zeigt einen Pfad als failed und einen als active.',
+      recover: (link) =>
+        `${link} wieder einstecken; nach etwa einer Minute müssen beide Pfade wieder active sein.`,
+    },
     firewall: {
       title: 'Failover-Test: Eine Firewall fällt aus',
       action:

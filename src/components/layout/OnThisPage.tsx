@@ -79,7 +79,8 @@ export function OnThisPage() {
         className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium shadow-lg focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-600 dark:bg-slate-800"
       >
         <List className="h-4 w-4" aria-hidden />
-        {t.onThisPage}
+        {/* On a phone the words would cover what one reads. */}
+        <span className="max-sm:sr-only">{t.onThisPage}</span>
       </button>
     </div>
   );

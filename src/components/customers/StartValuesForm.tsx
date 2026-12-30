@@ -95,6 +95,7 @@ export function StartValuesForm({
     const names = [...namesByPattern(next, p).values()];
     return [...new Set([names[0], names.at(-1)])].join(', ');
   };
+  const times = next.network.addressing.timeServers ?? [];
   const types = Object.keys(usual.network.naming.types) as DeviceType[];
   return (
     <LateEdits value={true}>
@@ -224,11 +225,13 @@ export function StartValuesForm({
           <span translate="no" className="font-mono text-[13px] wrap-anywhere">
             {[...servers, '…'].join(', ')}
             {devices.length > 0 && ` · ${[...new Set(devices)].slice(0, 4).join(', ')}`}
+            {times.length > 0 && ` · ${n.timeServers}: ${times.join(', ')}`}
           </span>
         </p>
         <p
           role="status"
-          className={`min-h-5 text-sm ${note?.ok === false ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}
+          // In sight wherever the field is that was just left.
+          className={`min-h-5 text-sm ${note ? 'sticky bottom-3 z-10 w-fit rounded-sm border border-current bg-white px-3 py-1 dark:bg-slate-900' : ''} ${note?.ok === false ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}
         >
           {note?.text ?? ''}
         </p>

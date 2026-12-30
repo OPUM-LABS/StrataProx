@@ -98,6 +98,12 @@ export const network: Translation<typeof en> = {
     detail: (cables) =>
       `${cables}. So stünde es auf der Bestellliste. Nimm für den langen Weg Glasfaser, oder korrigiere die Länge: bei den Server-Ports oder auf der Karte des Switch-Ports.`,
   },
+  'network.pair-one-cable': {
+    label: 'Switches, die als einer arbeiten, haben zwei Kabel dazwischen',
+    title: 'Ein Kabel hält zwei Switches zusammen',
+    detail:
+      'Fällt es aus, glaubt jeder der beiden, er sei allein. Je nach Hersteller schaltet dann einer seine Ports ab, oder beide machen weiter, und die Bonds der Server gehen nicht mehr. Zwei Kabel verhindern das.',
+  },
   'network.switch-loop': {
     label: 'Die Kabel zwischen den Switches bilden keine Schleife',
     title: (switches) => `${switches}: mehr als ein Weg dazwischen`,

@@ -17,8 +17,10 @@ import { isInUse } from '../../lib/inUse.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { PortFinder } from '../reading/PortFinder.tsx';
+import { Socket } from '../reading/Socket.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Fold } from '../ui/Fold.tsx';
+import { Info } from '../ui/Info.tsx';
 import { ServerPick, type ServerChoice } from '../ui/ServerPick.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { portUsage } from './portUsage.ts';
@@ -112,6 +114,12 @@ export function NicNames() {
               <th scope="col" className="py-1.5 pr-3 font-medium">
                 {s.colUsedFor}
               </th>
+              {(node > 0 || nodes.length === 1) && (
+                <th scope="col" className="py-1.5 pr-3 font-medium">
+                  {t.portFinder.socket}{' '}
+                  <Info of={t.portFinder.socket}>{t.portFinder.socketHint}</Info>
+                </th>
+              )}
               <th scope="col" className="py-1.5 font-medium">
                 {node
                   ? s.colNameOn(nodes[node - 1]!.hostname)
@@ -136,6 +144,11 @@ export function NicNames() {
                 <td className="py-2 pr-3 text-slate-600 dark:text-slate-400">
                   {portUsage(plan, nic.name, t)}
                 </td>
+                {(node > 0 || nodes.length === 1) && (
+                  <td className="py-1 pr-3">
+                    <Socket node={node || 1} port={nic.name} named />
+                  </td>
+                )}
                 <td className="w-56 py-1">
                   {node ? (
                     <ValidatedInput

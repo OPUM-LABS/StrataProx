@@ -251,7 +251,7 @@ const AT: Record<Exclude<FitKind, `backup${string}`>, FitFinding['at']> = {
   vlan: { step: 'network', field: 'network.addressing.vlans' },
   host: { step: 'servers', field: 'cluster.deployment' },
   cluster: { step: 'servers', field: 'cluster.clusterName' },
-  vmid: { step: 'servers', field: 'cluster.vmIds' },
+  vmid: { step: 'cluster', field: 'cluster.vmIds' },
 };
 
 /**

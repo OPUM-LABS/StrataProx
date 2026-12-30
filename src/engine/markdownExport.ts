@@ -1,3 +1,4 @@
+import { socketTable } from './socketTable.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import type { Brand } from './report/brand.ts';
 import { asMarkdown } from '../lib/textBlocks.ts';
@@ -268,6 +269,11 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
         }),
       ),
     );
+  }
+  const sockets = socketTable(config, plan, locale);
+  if (sockets.length > 0) {
+    h(4, t.sockets);
+    p(table(t.socketsHead, sockets));
   }
   if (plan.mesh) {
     h(4, t.mesh(MESH_MODE_LABEL[plan.mesh.mode]));

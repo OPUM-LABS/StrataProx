@@ -102,6 +102,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setDevices: (s) => s().setDevices([{ connection: 'x' } as never]),
   setNicName: (s) => s().setNicName(0, 0, 'eno1'),
   namePort: (s) => s().namePort(1, 0, 0, 'eno9'),
+  setSocket: (s) => s().setSocket(1, 'nic0', '1'),
   setNodeNicName: (s) => s().setNodeNicName(1, 0, 0, 'eno9'),
   setOrderModel: (s) => s().setOrderModel('servers', 'Example 1000'),
   setPortCables: (s) => s().setPortCables(['nic0'], { kind: 'cat6a' } as never),
@@ -140,6 +141,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
 
 /** Not edits of the design as somebody makes them, with the reason. */
 const NOT_HERE: Record<string, string> = {
+  hearSwitches: 'what the switches say at a server, as a read of it',
   startRemoval: 'begins a change of the cluster, which can be cancelled as a whole',
   answerQuestion: 'only a cluster that was read has questions; config.meta like confirmDesign',
   applyServer: 'takes a read into the design; reading again is the way to another one',

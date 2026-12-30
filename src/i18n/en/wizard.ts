@@ -221,16 +221,17 @@ export const wizard = {
     every: 'In every server',
     one: 'In the server',
     everyHint:
-      'What is entered here counts for all servers. Where one has other hardware, say so at that server.',
+      'What is entered here counts for all servers. Where one differs, say so at that server.',
     perServer: 'Server by server',
     coresEach: 'cores each',
     model: 'Model, e.g. vendor and type',
     card: 'Card for passthrough',
-    other: 'Other hardware',
-    otherOn: (host: string) => `Other hardware in ${host}`,
-    otherIn: 'Other hardware in …',
-    differs: 'has other hardware',
-    ports: 'Other network ports …',
+    other: 'Differs from the others',
+    edit: 'Change its hardware',
+    otherOn: (host: string) => `The hardware of ${host} differs from the others`,
+    otherIn: 'A server differs …',
+    differs: 'differs from the others',
+    ports: 'Its network ports differ …',
     cpu: (cpus: number, cores: number) => `${cpus} × ${cores} cores`,
     cpuOpen: 'cores open',
     ramOpen: 'RAM open',
@@ -250,6 +251,10 @@ export const wizard = {
     ha: 'Restart VMs on another server when one fails (HA)',
     haHint:
       'The room of one server then has to stay free: the bars above show up to where. Without it, you start the VMs again yourself.',
+    vmIds: 'Number range of the VMs (optional)',
+    vmIdsHint:
+      'Proxmox VE gives every VM and container a number, from 100 on. You need a range of its own only with several clusters: then no number exists twice, a VM can move to another cluster, and backups never meet. Guests that are there keep their number.',
+    vmIdsExample: 'e.g. 2000-2999',
     from: 'Where do the VMs come from?',
     sources: { none: 'New VMs', vmware: 'VMware', hyperv: 'Hyper-V' },
   },
@@ -400,7 +405,7 @@ export const wizard = {
     reset: 'Same as the others',
     resetAria: (host: string) => `${host}: same as the others`,
     resetOne: (host: string) => `${host} same as the others`,
-    otherIn: 'Other ports in …',
+    otherIn: 'A server differs …',
     hasOther: 'has other ports',
     haveOther: 'have other ports',
     portsOf: (hosts: string) => `Ports of ${hosts}`,
@@ -1031,8 +1036,11 @@ export const wizard = {
     itemNote: 'Note',
     itemNoteHint: 'For example the room, or the socket in the wall.',
     removeItem: (name: string) => `Remove ${name}`,
-    peerStays:
-      'This cable is there because the two switches act as one: StrataProx plans two, so that one can fail. It goes when “Acts as one switch with” is none.',
+    peerTwo:
+      'The two switches act as one, and StrataProx plans two cables between them, so that one can fail.',
+    peerOne:
+      'The two switches act as one, but only over this cable: if it fails, they are two again.',
+    peerSecond: 'Plan a second one',
     removeCable: 'Remove this cable',
     slow: (port: string, cable: string) => `The port has ${port}, the cable ${cable}.`,
     noRoom:

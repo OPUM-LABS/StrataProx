@@ -341,3 +341,30 @@ function withPairsLinked(before: ProjectConfig, after: ProjectConfig): ProjectCo
     return { ...next, switchFaces: withLinkAt(withDrawn(next.switchFaces, a), a, port, b) };
   }, after);
 }
+
+/**
+ * One cable less between two switches that act as one: this one goes, and the other stays in its
+ * port. `null` = the second one is planned again.
+ */
+export function withPairCables(
+  c: ProjectConfig,
+  face: SwitchFace,
+  gone: string | null,
+): ProjectConfig {
+  const rest = { ...c.network.switch };
+  delete rest.pairCables;
+  const network = { ...c.network, switch: gone === null ? rest : { ...rest, pairCables: 1 as const } }; // prettier-ignore
+  const next = { ...c, network };
+  const cable = face.cables.find((x) => x.key === gone);
+  if (!cable?.far || !c.switchFaces) return next;
+  // The first one has the name of the one that stays: it takes over the port of the other.
+  const number = (key: string) => Number(key.split('/')[1]);
+  if (number(cable.key) % 2 === 0) return next;
+  const faces = { ...c.switchFaces.faces };
+  for (const { on, key } of [{ on: face.id, key: cable.key }, cable.far]) {
+    const f = faces[on];
+    const to = f?.place?.[`peer/${number(key) + 1}`];
+    if (f && to !== undefined) faces[on] = { ...f, place: { ...f.place, [key]: to } };
+  }
+  return { ...next, switchFaces: { ...c.switchFaces, faces } };
+}

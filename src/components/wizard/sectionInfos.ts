@@ -53,7 +53,7 @@ const MAIN = new Set([
 
 /** The settings behind each section, to tell whether any was changed. */
 const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
-  purpose: (c) => [isHomelab(c), serverState(c), c.meta.pveVersion, c.cluster.vmIds ?? null],
+  purpose: (c) => [isHomelab(c), serverState(c), c.meta.pveVersion],
   servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.clusterName],
   quorum: ({ cluster: x }) => [x.qdevice, x.qdeviceDualUplink, x.qdeviceUplink, x.qdeviceAddress],
   rooms: ({ rooms, racks, power: p }) => [
@@ -67,8 +67,8 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
     [c.coresPerSocket, c.socketsPerNode, c.ramPerNodeGb, c.nodes],
     [f.gpuPassthrough, f.gpuServers, order?.models?.servers],
   ],
-  load: ({ cluster: { compute: c, haRequired }, backup: { features: f }, migration }) => [
-    [c.loadFrom, c.plannedRamGb, c.plannedVcpu, haRequired, f.nestedVirt, migration.source],
+  load: ({ cluster: { compute: c, haRequired, vmIds }, backup: { features: f }, migration }) => [
+    [c.loadFrom, c.plannedRamGb, c.plannedVcpu, haRequired, f.nestedVirt, migration.source, vmIds ?? null], // prettier-ignore
   ],
   licensing: ({ backup: b, windows }) => [
     [b.repository, b.subscription, b.pbsSubscription, windows],

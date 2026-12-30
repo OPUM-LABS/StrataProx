@@ -271,6 +271,11 @@ export function withCardNames(
   const next = structuredClone(config);
   const to = new Map(renames.map((r) => [r.from, r.to]));
   const { network } = next;
+  const sockets = network.sockets?.[String(node)];
+  if (sockets)
+    network.sockets![String(node)] = Object.fromEntries(
+      Object.entries(sockets).map(([name, x]) => [to.get(name) ?? name, x]),
+    );
   const own = network.nodePorts?.[String(node)];
   const full = (n: number) => {
     const groups = (own && n === node ? own.nicGroups : network.nicGroups).map((g) =>

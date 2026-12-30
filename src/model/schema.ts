@@ -717,6 +717,14 @@ export const RouterSchema = z.object({
 });
 export type RouterConfig = z.infer<typeof RouterSchema>;
 
+/** `1`, `Gb2`, `OCP 1`: as it is printed on the case, or counted. */
+export const SocketSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9 ./-]{0,11}$/, {
+    error: 'Up to 12 letters and digits, such as 1 or Gb2',
+  });
+
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
   /**
@@ -729,6 +737,8 @@ export const NetworkSchema = z.object({
     lacp8023ad: z.boolean(),
     /** Two switches for the servers, not one; with LACP they must act as one (derive.ts). */
     redundantSwitches: z.boolean(),
+    /** Cables between two that act as one; missing = two, so that one can fail. */
+    pairCables: z.literal(1).optional(),
     /** Free ports per switch for the servers; 0 = not specified (no check). */
     portsPerSwitch: z.number().int().min(0).max(1024).default(0),
     /** The third switch is one like the others, not only for remote maintenance. */
@@ -806,6 +816,8 @@ export const NetworkSchema = z.object({
    * (engine/serverCabling.ts); `portSwitch` counts for all.
    */
   nodeSwitches: z.record(NodeKeySchema, z.record(PortRefSchema, z.enum(SWITCH_IDS))).optional(),
+  /** What stands at the back of a server beside a port, by its name (model/sockets.ts). */
+  sockets: z.record(NodeKeySchema, z.record(z.string().max(64), SocketSchema)).optional(),
   /** Ports that have no cable on purpose, by node number (model/noCable.ts). */
   noCable: z
     .record(NodeKeySchema, z.array(PortRefSchema).max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP))

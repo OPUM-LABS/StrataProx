@@ -32,8 +32,6 @@ interface SegmentedProps<T extends string> {
   /** `pills` = compact inline buttons; `cards` = larger tiles with descriptions. */
   variant?: 'pills' | 'cards';
   columns?: 2 | 3 | 4;
-  /** Cards that do not need the whole width. */
-  narrow?: boolean;
   hint?: ReactNode;
   /** The hint also stays in the expert view. */
   always?: boolean;
@@ -63,7 +61,6 @@ export function Segmented<T extends string>({
   onChange,
   variant = 'pills',
   columns = 2,
-  narrow,
   hint: given,
   always,
   field,
@@ -101,7 +98,7 @@ export function Segmented<T extends string>({
       <div
         className={`${inactive ? 'pointer-events-none opacity-50' : ''} ${
           isCards
-            ? `grid grid-cols-1 gap-2 ${COLS[columns]} ${narrow ? 'max-w-2xl' : ''}`
+            ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
             : `inline-flex w-fit divide-x divide-slate-300 overflow-hidden rounded-sm border border-slate-300 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-950 ${size === 'sm' ? 'max-w-full flex-nowrap overflow-x-auto!' : 'flex-wrap'}`
         }`}
       >

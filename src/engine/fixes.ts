@@ -61,6 +61,7 @@ export const FIX_IDS = [
     'switchLink',
     'fastStorage',
     'twoNetworks',
+    'pairCables',
     'rackLengths',
     'fibre',
     'oneNetwork',
@@ -314,6 +315,11 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     delete storage.twoNetworks;
     return { ...c, storage };
   },
+  pairCables: (c) => {
+    const rest = { ...c.network.switch };
+    delete rest.pairCables;
+    return withNetwork(c, { switch: rest });
+  },
   rackLengths: withRackLengths,
   fibre: withFibreForLong,
   adminNetwork: (c) => ({ ...c, security: { ...c.security, adminSources: [] } }),
@@ -324,6 +330,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'network.vm-cut-off': ['fastManagement'],
   'storage.san-one-network': ['twoNetworks'],
   'storage.paths-one-bond': ['oneNetwork'],
+  'network.pair-one-cable': ['pairCables'],
   'network.cable-too-long': ['fibre', 'rackLengths'],
   'cluster.pve-eol': ['pve9'],
   'quorum.site-loss': ['qdevice', 'qdeviceRoomC'],

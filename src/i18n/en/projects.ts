@@ -268,6 +268,7 @@ export const projects = {
       'network.portSwitch': 'Which switch a port goes to',
       'network.nodeSwitches': 'Which switch a port of a single server goes to',
       'network.cables': 'Cables',
+      'network.sockets': 'Sockets at the back of the servers',
       'network.noCable': 'Ports without a cable, on purpose',
       'network.nodePorts': 'Servers with other ports',
       'network.storageFirst': 'Which port carries what',

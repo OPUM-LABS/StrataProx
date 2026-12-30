@@ -688,6 +688,22 @@ export const checklist = {
       recover: (link: string) =>
         `Plug it back in; both ports of ${link} must show \`MII Status: up\` again.`,
     },
+    room: {
+      title: (room: string) => `Failover test: ${room} fails`,
+      action: (room: string) =>
+        `In a maintenance window, power off everything in ${room} at once: its servers hard through their BMC, its switch and its storage. Watch from the other room.`,
+      recover: (room: string, ceph: boolean) =>
+        `Power ${room} back on, the switch first, then the servers; all must rejoin the cluster${ceph ? ' and `ceph -s` must return to HEALTH_OK' : ''}.`,
+    },
+    path: {
+      title: (host: string) => `Failover test: one path of ${host} to the SAN fails`,
+      action: (link: string, host: string) =>
+        `Pull the cable of ${link} on ${host} while a VM on the SAN writes, for example copies a large file.`,
+      expect:
+        'the VM halts for a few seconds at most and goes on; `multipath -ll` shows one path as failed and one as active.',
+      recover: (link: string) =>
+        `Plug ${link} back in; after about a minute both paths must be active again.`,
+    },
     firewall: {
       title: 'Failover test: one firewall fails',
       action:

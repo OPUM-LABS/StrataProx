@@ -38,6 +38,9 @@ export const bom = {
       ...(two && ups === 'two' ? ['each on its own UPS'] : []),
       `the plug must fit ${ups === 'none' ? 'the socket' : ups === 'two' ? 'the UPS' : 'the UPS or the socket'}`,
     ].join('; '),
+  powerCableRoom: 'Power cable with C13, for the socket in the room or the UPS',
+  powerCableRoomReason:
+    'one per power supply; often in the box of the device; above 2000 W a server may need C19',
   powerCable: 'Power cable C13 to C14, about 1.5 m',
   powerCableReason: 'one per power supply; above 2000 W a server may need C19',
   cpu: (cores: number) => `CPU with ${cores} cores`,

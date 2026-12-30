@@ -1,4 +1,5 @@
 import { withRacksKept } from '../engine/rackPlan.ts';
+import { withSocket } from '../model/sockets.ts';
 import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import { withStartValues, type StartValues } from '../model/startValues.ts';
 import { withUpsKept } from '../model/upsKept.ts';
@@ -251,6 +252,10 @@ export interface ProjectState extends ProjectData {
   setNodeNicName: (node: number, group: number, position: number, name: string) => void;
   /** This port of the server is the one with that name; the one that had it gets the other. */
   namePort: (node: number, group: number, position: number, name: string) => void;
+  /** Which socket at the back a port of a server is; '' = not known. */
+  setSocket: (node: number, port: string, socket: string) => void;
+  /** What the switches said at the ports of a server while it was looked at. */
+  hearSwitches: (node: number, list: { nic: string; name: string; port: string }[]) => void;
   /** The model wanted for a line of the order list; '' = none. */
   setOrderModel: (line: string, model: string) => void;
   /** What one piece costs; null = not known. */
@@ -1018,6 +1023,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => withNodeNicName(c, node, group, position, name)),
           namePort: (node, group, position, name) =>
             setConfig((c) => withPortNamed(c, node, group, position, name)),
+          setSocket: (node, port, socket) =>
+            setConfig((c) => withSocket(c, node, port, socket), 'drawn'),
+          hearSwitches: (node, list) =>
+            set((s) => {
+              const key = String(node);
+              const facts = s.servers[key];
+              if (!facts) return {};
+              const live = { ...facts.live, neighbours: list };
+              return { servers: { ...s.servers, [key]: { ...facts, live } } };
+            }),
           changeAdmin: (edit) => setConfig(edit),
           changeBackup: (edit) => setConfig(edit),
           updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),

@@ -1126,6 +1126,14 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What was left of the round.** Between two switches that act as one, one of the two cables can be taken
+  out (`network.switch.pairCables`), with a warning and a way back. The failover tests have a room and a path
+  to the SAN. Which socket at the back is which port is kept (`network.sockets`, by the name of the port) and
+  stands in the documents; what the switches say at the ports is taken over with one click
+  (`hearSwitches`). Without racks the power cables are on the order list all the same. On a phone all steps
+  and tabs are in sight. In the design, how far the servers are has its drawings, cards with a drawing take
+  the whole width, the number range of the VMs stands under “What runs on them”, and a server whose
+  hardware or disks are not like the others “differs from the others”.
 - ✅ **After the eleventh test round.** Five people played with what is new. A project's customer is settled
   when it is made (`ProjectLibrary.askWhose`), and a copy, a version or the state before a change stays with
   the customer of its original. In an open change, names, cables, racks and places are part of it (`'drawn'`

@@ -9,7 +9,7 @@ import {
   type Plugged,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
-import { staysHere } from '../../engine/plugIn.ts';
+import { staysHere, withPairCables } from '../../engine/plugIn.ts';
 import { switchLags } from '../../engine/switchLags.ts';
 import type { PortVlans } from '../../engine/portVlans.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -68,6 +68,8 @@ export function SwitchPortCard({
   const all = withDrawn(config.switchFaces, face);
   const set = useProject((x) => x.setSwitchFaces);
   const setCable = useProject((x) => x.setDeviceCable);
+  const changeSwitches = useProject((x) => x.changeSwitches);
+  const oneLeft = config.network.switch.pairCables === 1;
   const speed = (x: FacePort['speed']) => T.common.num(NIC_SPEED_LABEL[x]);
   const c = port.cable;
   const own = c && all.own?.find((o) => o.id === c.key);
@@ -247,7 +249,28 @@ export function SwitchPortCard({
           ) : (
             reason?.stays && <p className={muted}>{s.stays[reason.stays]}</p>
           )}
-          {!own && c.of === 'peer' && <p className={muted}>{s.peerStays}</p>}
+          {!own && c.of === 'peer' && (
+            <>
+              <p className={muted}>{oneLeft ? s.peerOne : s.peerTwo}</p>
+              <Button
+                variant={oneLeft ? 'secondary' : 'danger'}
+                className="w-fit"
+                icon={
+                  oneLeft ? (
+                    <Plus className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  )
+                }
+                onClick={() => {
+                  onClose();
+                  changeSwitches((x) => withPairCables(x, face, oneLeft ? null : c.key), true);
+                }}
+              >
+                {oneLeft ? s.peerSecond : s.removeCable}
+              </Button>
+            </>
+          )}
           {own && (
             <Button
               variant="danger"

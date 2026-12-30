@@ -1,27 +1,13 @@
 import { useT } from '../../i18n/index.ts';
 import { isInUse } from '../../lib/inUse.ts';
-import { readsBare } from '../../lib/service.ts';
 import { keepPlace } from '../../lib/scroll.ts';
-import { allInstalled, keptAs, SERVER_STATES, serverState } from '../../lib/serverState.ts';
-import type { ParseResult } from '../../lib/parsers.ts';
-import { VmIdRangeSchema, type VmIdRange } from '../../model/schema.ts';
+import { allInstalled, keptAs, serverState } from '../../lib/serverState.ts';
 import { isHomelab } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
-import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-
-/** `2000-2999`; empty = as Proxmox VE does it. */
-const parseVmIds = (text: string): ParseResult<VmIdRange | null> => {
-  if (!text.trim()) return { ok: true, value: null };
-  const m = /^\s*(\d{1,9})\s*[-–]\s*(\d{1,9})\s*$/.exec(text);
-  const r = VmIdRangeSchema.safeParse(m && { from: Number(m[1]), to: Number(m[2]) });
-  return r.success
-    ? { ok: true, value: r.data }
-    : { ok: false, error: 'Two numbers from 100 on, such as 2000-2999' };
-};
+import { ServerStateCards } from './ServerStateCards.tsx';
 
 /** `Label: text`, one for each choice, for the pop-up beside a question. */
 const Choices = ({ of }: { of: readonly { label: string; description: string }[] }) =>
@@ -37,7 +23,7 @@ const Choices = ({ of }: { of: readonly { label: string; description: string }[]
  */
 export function BasicsSection() {
   const t = useT();
-  const { purpose: p, mode: m } = t.wizard;
+  const { purpose: p } = t.wizard;
   const b = t.serverList.basics;
   const config = useProject((s) => s.config);
   // Nobody asks how far the servers of a running cluster are.
@@ -79,23 +65,11 @@ export function BasicsSection() {
             onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
           />
         </PanelRow>
-        <PanelRow cols={1}>
-          <VmIds />
-        </PanelRow>
         {!there && (
           <PanelRow cols={1}>
-            <Segmented
+            <ServerStateCards
               field="meta.mode"
               label={b.state}
-              hint={
-                <Choices
-                  of={SERVER_STATES.map((id) =>
-                    id === 'bare' && readsBare
-                      ? { ...m.states[id], description: m.bareRead }
-                      : m.states[id],
-                  )}
-                />
-              }
               value={state}
               onChange={(next) =>
                 // What is still open stands above, and changes with the answer.
@@ -105,41 +79,10 @@ export function BasicsSection() {
                   updateInstall(install);
                 })
               }
-              options={SERVER_STATES.map((id) => ({ value: id, label: m.states[id].label }))}
             />
           </PanelRow>
         )}
       </div>
     </FormSection>
-  );
-}
-
-/** The numbers of the VMs of this cluster, `2000-2999`, so that no other one has them. */
-function VmIds() {
-  const vmIds = useProject((s) => s.config.cluster.vmIds);
-  const change = useProject((s) => s.changeHardware);
-  const b = useT().serverList.basics;
-  return (
-    <Field label={b.vmIds} hint={b.vmIdsHint} field="cluster.vmIds">
-      {(id, hint) => (
-        <ValidatedInput
-          id={id}
-          describedBy={hint}
-          value={vmIds ?? null}
-          format={(v) => (v ? `${v.from}-${v.to}` : '')}
-          parse={parseVmIds}
-          onCommit={(next) =>
-            change((c) => {
-              const cluster = { ...c.cluster };
-              delete cluster.vmIds;
-              return { ...c, cluster: next ? { ...cluster, vmIds: next } : cluster };
-            })
-          }
-          placeholder={b.vmIdsExample}
-          className="max-w-56"
-          mono
-        />
-      )}
-    </Field>
   );
 }

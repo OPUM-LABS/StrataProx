@@ -67,7 +67,7 @@ export function RoomsBetween() {
         )}
       </p>
       {links.lines.length > 0 && (
-        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-3">
           <Field
             label={r.distance}
             hint={r.distanceHint}
@@ -92,7 +92,6 @@ export function RoomsBetween() {
             onChange={(way) => update({ between: { way, fibres: between?.fibres ?? 0 } })}
             variant="cards"
             columns={3}
-            narrow
             options={(['direct', 'fibre', 'none'] as const).map((value) => ({
               value,
               label: b.ways[value].label,

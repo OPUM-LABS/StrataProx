@@ -76,6 +76,7 @@ const STAYS = [
 /** Names, and texts of the user: gone or replaced. */
 const GOES = [
   'network.addressing.timeServers[]',
+  'network.sockets{}{}',
   ...['meta.name', 'meta.kept.of', 'meta.guestKey', 'meta.hidden{}', 'cluster.clusterName'],
   ...['migration.host', 'migration.user', 'migration.folder'],
   ...['network.sdn.zoneId', 'network.sdn.vnets[].id', 'network.sdn.vnets[].alias'],

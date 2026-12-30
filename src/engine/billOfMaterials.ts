@@ -40,7 +40,7 @@ import { allNodes } from './networkRenderer.ts';
 import { backupSize } from './backupSize.ts';
 import { powerPlan, stripsForUps, stripsOf } from './power.ts';
 import { roomLinks } from './roomLinks.ts';
-import { rackPlan, type RackKind } from './rackPlan.ts';
+import { designDevices, rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan, switchTitle, type SwitchPorts } from './switchPortPlan.ts';
 import { switchId, actsAsOneWith, letterOf, onlyForMaintenance } from '../model/switches.ts';
@@ -551,6 +551,9 @@ export function billOfMaterials(
     add('pdu', 'rack', sum(strips.map((x) => x.count)), t.pdu(most), t.pduReason(strips.some((x) => x.count > 1), config.power.ups)); // prettier-ignore
     add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason); // prettier-ignore
   }
+  // On a table the devices need power all the same.
+  if (config.racks?.use === 'none')
+    add('power-cable', 'rack', sum(designDevices(config, locale).map((x) => x.feeds)), t.powerCableRoom, t.powerCableRoomReason); // prettier-ignore
   const power = powerPlan(config);
   // Without racks nobody asked for strips; a UPS with too few outlets needs one all the same.
   const short = racks ? [] : stripsForUps(config);

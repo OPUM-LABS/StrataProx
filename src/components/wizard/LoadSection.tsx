@@ -21,6 +21,7 @@ import { PanelRow } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+import { VmIds } from './VmIds.tsx';
 
 const parseRam = integerParser(0, 10_000_000, { emptyAs: 0 });
 const parseVcpu = integerParser(0, 1_000_000, { emptyAs: 0 });
@@ -146,6 +147,9 @@ export function LoadSection() {
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </a>
           )}
+        </PanelRow>
+        <PanelRow cols={1}>
+          <VmIds />
         </PanelRow>
       </div>
     </FormSection>

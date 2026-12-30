@@ -8,17 +8,19 @@ export function ServerStateCards({
   value,
   onChange,
   field,
+  label,
 }: {
   value: ServerState;
   onChange: (state: ServerState) => void;
-  /** In the design, whose section has the question as its line. */
+  /** In the design, which has a shorter question. */
   field?: string;
+  label?: string;
 }) {
   const m = useT().wizard.mode;
   return (
     <Segmented<ServerState>
-      {...(field ? { field, hideLabel: true } : {})}
-      label={m.question}
+      {...(field ? { field } : {})}
+      label={label ?? m.question}
       variant="cards"
       columns={3}
       value={value}

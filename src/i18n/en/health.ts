@@ -94,6 +94,7 @@ export const health = {
       adActivation: 'Activate through Active Directory',
       adminNetwork: 'Allow only the management network',
       switchLink: 'Plug in a cable between the switches',
+      pairCables: 'Plan a second cable between the switches',
       rackLengths: 'Take the lengths out that are too long for a rack',
       fibre: 'Take fibre for the long cables',
       oneNetwork: 'Use one network for both paths',

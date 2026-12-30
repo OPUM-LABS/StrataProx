@@ -574,7 +574,8 @@ function ownCableChange(
 }
 /** Cables between two switches that come or go. */
 export function switchLinkChange(before: ProjectConfig, after: ProjectConfig) {
-  if (same(before.switchFaces ?? null, after.switchFaces ?? null)) return { added: 0, removed: 0 };
+  const on = (c: ProjectConfig) => [c.switchFaces ?? null, c.network.switch.pairCables ?? null];
+  if (same(on(before), on(after))) return { added: 0, removed: 0 };
   const c = cableChange(planOf(before), planOf(after));
   const links = (list: readonly CableAt[]) => list.filter(({ row }) => row.to !== undefined).length;
   return { added: links(c.added), removed: links(c.removed) };

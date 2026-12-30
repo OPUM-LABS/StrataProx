@@ -22,7 +22,7 @@ import {
   deviceCables,
   linkCables,
   type CableRun,
-  PEER_CABLES,
+  peerCables,
   peerPairs,
   cableToSwitch,
 } from './cables.ts';
@@ -322,7 +322,7 @@ function cablesOf(
       const from = pair.map((i) => used.get(i) ?? 0);
       for (const [side, i] of pair.entries()) {
         const other = pair[1 - side]!;
-        for (let k = 1; k <= PEER_CABLES; k++)
+        for (let k = 1; k <= peerCables(config); k++)
           add(at(i), {
             ...{ key: `peer/${from[side]! + k}`, of: 'peer', speed: peer.speed },
             ...ofRun(peer),
@@ -330,7 +330,7 @@ function cablesOf(
             far: { on: at(other), key: `peer/${from[1 - side]! + k}` },
             device: deviceName(config, switchKey(other)) ?? names.switchName(letterOf(config, other), false), // prettier-ignore
           });
-        used.set(i, from[side]! + PEER_CABLES);
+        used.set(i, from[side]! + peerCables(config));
       }
     }
   }

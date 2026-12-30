@@ -12,7 +12,7 @@ import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
 import { routedNetworks } from '../router.ts';
 import { switchFaces } from '../switchFaces.ts';
-import { reach, tooLongCables } from '../cables.ts';
+import { peerCables, peerPairs, reach, tooLongCables } from '../cables.ts';
 import { switchLoop } from '../switchLoop.ts';
 import { cutOffServers, islandsOf, switchesApart } from '../switchNet.ts';
 import { allRows, switchPortPlan } from '../switchPortPlan.ts';
@@ -68,6 +68,22 @@ export const cablingRules: Rule[] = [
         ...{ severity: 'warning', title: r.title },
         detail: r.detail(what.join('; ')),
         inputs: { cables: what.join('|') },
+      };
+    },
+  },
+  {
+    id: 'network.pair-one-cable',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.portsPerSwitch',
+    docs: DOCS.bond,
+    evaluate: ({ config, t }) => {
+      const pairs = peerPairs(config);
+      if (pairs.length === 0 || peerCables(config) > 1) return null;
+      const r = t.network['network.pair-one-cable'];
+      return {
+        ...{ severity: 'warning', title: r.title, detail: r.detail },
+        inputs: { pairs: pairs.map((p) => p.join('-')).join('|') },
       };
     },
   },

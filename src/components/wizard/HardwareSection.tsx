@@ -276,14 +276,13 @@ function OneServer({
         )}
         {onOpen && (
           <Button
-            variant="ghost"
             className="ml-auto px-2! py-1!"
             icon={<SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />}
             aria-expanded={open}
             aria-label={h.otherOn(hostname)}
             onClick={() => onOpen(!open)}
           >
-            {open ? t.storage.disks.close : h.other}
+            {open ? t.storage.disks.close : own ? h.edit : h.other}
           </Button>
         )}
       </div>

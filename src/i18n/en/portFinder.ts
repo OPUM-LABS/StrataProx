@@ -38,6 +38,15 @@ export const portFinder = {
   off: 'Switch it off',
   goOn: 'Go on with the installation',
   first: 'Take them into the design below; then you can find out which port is which.',
+  socket: 'Socket',
+  socketAria: (port: string) => `Socket at the back of the server for ${port}`,
+  socketHint:
+    'What stands beside it on the case, or counted from the left: 1, 2, 3. It is then in the documents, for whoever plugs in the cables.',
+  switchesAsk:
+    'Are the cables in as they will stay? Then the design can take over which switch and which port each one goes to.',
+  switchesKept: 'The switches and their ports are in the design as they are now.',
+  switchesTake: (n: number) =>
+    n === 1 ? 'Take over 1 switch port' : `Take over ${n} switch ports`,
   here: 'something happens here',
   lost: 'It does not answer. Is the cable in that it reports through, and is the server on? If it was switched off, start it from the stick again: your choices stay.',
   lastKnown: (what: string) => `last: ${what}`,

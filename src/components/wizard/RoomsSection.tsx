@@ -80,7 +80,7 @@ export function RoomsSection() {
 
   return (
     <FormSection id="rooms" title={r.title} terms={['room']}>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="flex flex-col gap-3">
         <Segmented
           field="racks.use"
           label={r.racks}
@@ -89,7 +89,6 @@ export function RoomsSection() {
           onChange={(use) => updateRacks({ use })}
           variant="cards"
           columns={3}
-          narrow
           options={(['none', 'existing', 'new'] as const).map((value) => ({
             value,
             label: r.rackUse[value],

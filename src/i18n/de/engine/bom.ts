@@ -43,6 +43,9 @@ export const bom: Translation<typeof en> = {
       ...(two && ups === 'two' ? ['jede an ihrer eigenen USV'] : []),
       `der Stecker muss ${ups === 'none' ? 'in die Steckdose' : ups === 'two' ? 'zur USV' : 'zur USV oder in die Steckdose'} passen`,
     ].join('; '),
+  powerCableRoom: 'Stromkabel mit C13, für die Steckdose im Raum oder die USV',
+  powerCableRoomReason:
+    'eines pro Netzteil; liegt oft beim Gerät; über 2000 W braucht ein Server vielleicht C19',
   powerCable: 'Stromkabel C13 auf C14, etwa 1.5 m',
   powerCableReason: 'eines pro Netzteil; über 2000 W braucht ein Server vielleicht C19',
   cpu: (cores) => `CPU mit ${cores} Kernen`,

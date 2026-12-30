@@ -41,6 +41,14 @@ export const portFinder: Translation<typeof en> = {
   goOn: 'Mit der Installation weitermachen',
   first:
     'Übernimm sie unten in die Planung; dann lässt sich herausfinden, welcher Port welcher ist.',
+  socket: 'Buchse',
+  socketAria: (port) => `Buchse hinten am Server für ${port}`,
+  socketHint:
+    'Was am Gehäuse daneben steht, oder von links gezählt: 1, 2, 3. Es steht dann in den Dokumenten, für alle, die Kabel einstecken.',
+  switchesAsk:
+    'Stecken die Kabel so, wie sie bleiben? Dann kann die Planung übernehmen, zu welchem Switch und welchem Port jedes geht.',
+  switchesKept: 'Die Switches und ihre Ports stehen so in der Planung, wie sie jetzt sind.',
+  switchesTake: (n) => (n === 1 ? '1 Switch-Port übernehmen' : `${n} Switch-Ports übernehmen`),
   here: 'hier tut sich etwas',
   lost: 'Er antwortet nicht. Steckt das Kabel, über das er sich meldet, und ist der Server an? War er aus, starte ihn noch einmal vom Stick: Deine Auswahl bleibt.',
   lastKnown: (what) => `zuletzt: ${what}`,

@@ -106,6 +106,7 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
     },
     ['freeVlans', 'shareNetworks'],
   ],
+  'network.pair-one-cable': [(c) => void (c.network.switch.pairCables = 1), ['pairCables']],
   'network.cable-too-long': [
     (c) => void (c.network.cables = { '1.0': { kind: 'dac', lengthM: 20 } }),
     ['fibre', 'rackLengths'],

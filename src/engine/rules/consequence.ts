@@ -38,7 +38,12 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['spof.boot-disk', 'corosync.no-dedicated-link', 'corosync.single-link'],
     ...['ceph.dedicated-network', 'ceph.capacity', 'ceph.osd-count', 'mesh.routing-mode'],
     ...['storage.capacity', 'storage.local-ha', 'storage.local-single', 'storage.multipath'],
-    ...['storage.san-one-network', 'storage.paths-one-bond', 'network.switch-loop'],
+    ...[
+      'storage.san-one-network',
+      'storage.paths-one-bond',
+      'network.switch-loop',
+      'network.pair-one-cable',
+    ],
     ...['storage.sites-single-array', 'storage.sites-ceph', 'storage.extra-local-ha'],
     ...['storage.shared-single-uplink', 'storage.metro-paths', 'backup.single-uplink'],
     ...['network.address-conflict', 'operations.no-alerts', 'operations.ceph-alerts'],

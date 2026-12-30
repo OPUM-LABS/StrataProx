@@ -60,7 +60,8 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
       {(current || page === 'health') && <DesignUndo current={current ?? 'health'} />}
       <ol
         ref={listRef}
-        className={`flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col ${goesOn}`}
+        // On a phone all of them are in sight: what is beside the screen, nobody looks for.
+        className={`flex gap-1 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col ${goesOn}`}
       >
         {STEP_META.map((step, i) => {
           const active = step.id === current;
@@ -83,7 +84,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
                 type="button"
                 onClick={() => onSelect(step.id)}
                 aria-current={active ? 'step' : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left max-sm:gap-1.5 max-sm:px-1.5 max-sm:py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
                   active
                     ? 'bg-slate-200/70 text-slate-900 dark:bg-slate-800 dark:text-white'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'
@@ -120,7 +121,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
 
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
-                    <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />
+                    <Icon className="h-3.5 w-3.5 opacity-70 max-sm:hidden" aria-hidden />
                     {t.common.steps[step.id].title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
@@ -161,7 +162,7 @@ function Beside({
       <a
         href={toHash(route)}
         aria-current={active ? 'page' : undefined}
-        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
+        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 transition-colors max-sm:gap-1.5 max-sm:px-1.5 max-sm:py-1.5 focus-visible:outline-2 focus-visible:outline-accent-500 ${
           active
             ? 'bg-slate-200/70 text-slate-900 dark:bg-slate-800 dark:text-white'
             : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'

@@ -1,4 +1,6 @@
 import { switchWord } from './switchNames.ts';
+import { siteName, siteOf } from '../model/derive.ts';
+import { twoStorageNetworks } from '../model/inactive.ts';
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -167,6 +169,20 @@ export function failoverTests(
           t.bond.recover(s.link),
         );
         break;
+      case 'site': {
+        const room = MESSAGES[locale].wizard.cluster.sites.roomOption(siteName(config, s.site));
+        const stays = nodes.find((n) => siteOf(config, n.index) !== s.site);
+        if (!stays) break;
+        add(
+          `validate.fail-room-${s.site === 0 ? 'a' : 'b'}`,
+          s,
+          t.room.title(room),
+          t.room.action(room),
+          clusterWatch(t.on(stays.hostname)),
+          t.room.recover(room, ceph),
+        );
+        break;
+      }
       case 'router': {
         // One alone would simply be off: there is nothing to see but the outage.
         const router = routerOf(config);
@@ -203,6 +219,17 @@ export function failoverTests(
         break;
       }
     }
+  }
+  // The one thing two paths are for; the simulation of a cable only knows bonds.
+  const [one, two] = (['storage', 'storage2'] as const).map((r) => plan.assignments.find((a) => a.role === r)); // prettier-ignore
+  if (one && two && one.link !== two.link && twoStorageNetworks(config)) {
+    const action = t.path.action(one.link, host(1));
+    steps.push({
+      ...{ id: 'validate.fail-san-path', phase: 'validate', title: t.path.title(host(1)) },
+      detail: `${action} ${t.expect} ${t.path.expect} ${t.path.recover(one.link)}`,
+      commands: [t.on(host(1)), 'multipath -ll', `ip -br link show ${one.link}`].join('\n'),
+      test: { action, expect: t.path.expect, recover: t.path.recover(one.link) },
+    });
   }
   return steps;
 }

@@ -265,6 +265,7 @@ export const projects: Translation<typeof en> = {
       'network.portSwitch': 'Welcher Port an welchen Switch geht',
       'network.nodeSwitches': 'Welcher Port eines einzelnen Servers an welchen Switch geht',
       'network.cables': 'Kabel',
+      'network.sockets': 'Buchsen hinten an den Servern',
       'network.noCable': 'Ports ohne Kabel, mit Absicht',
       'network.nodePorts': 'Server mit anderen Ports',
       'network.storageFirst': 'Welcher Port was trägt',

@@ -81,8 +81,8 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   },
   {
     field: 'cluster.vmIds',
-    step: 'servers',
-    label: (t) => t.serverList.basics.vmIds,
+    step: 'cluster',
+    label: (t) => t.wizard.load.vmIds,
     words: 'vmid next id number range nummer bereich container',
   },
   {

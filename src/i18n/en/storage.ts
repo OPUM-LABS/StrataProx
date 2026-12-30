@@ -332,12 +332,13 @@ export const storage = {
     one: 'In the server',
     everyHint:
       'Counts for all servers. Where one has other disks, say so at that server, below under “Where the storages are”.',
-    other: 'Other disks',
-    otherOn: (host: string) => `Other disks in ${host}`,
+    other: 'Differs from the others',
+    edit: 'Change its disks',
+    otherOn: (host: string) => `The disks of ${host} differ from the others`,
     close: 'Close',
-    differs: 'has other disks',
+    differs: 'differs from the others',
     same: (n: number) => `${n} servers alike:`,
-    otherIn: 'Other disks in …',
+    otherIn: 'A server differs …',
     except: (hosts: string, n: number) =>
       `Except ${hosts}: ${n === 1 ? 'it has' : 'they have'} other disks, see below.`,
     asOthers: 'As the others',

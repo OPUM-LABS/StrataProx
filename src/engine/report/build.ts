@@ -1,3 +1,4 @@
+import { socketTable } from '../socketTable.ts';
 import { addressFacts } from '../summaryFacts.ts';
 import { upsForServers } from '../../model/ups.ts';
 import { powerPlan } from '../power.ts';
@@ -1443,6 +1444,8 @@ function network({ config, plan, locale, project }: Context): Block[] {
       ),
     );
   }
+  const sockets = socketTable(config, plan, locale);
+  if (sockets.length > 0) out.push(heading(2, t.sockets), table(t.socketsHead, sockets));
   const real = interfacesRead(config, plan, project.servers ?? {});
   out.push(
     heading(2, t.traffic),

@@ -6,7 +6,7 @@ import type { WizardStep } from './routes.ts';
  */
 const SHOWN_IN: readonly [RegExp, WizardStep][] = [
   [
-    /^(meta\.(mode|purpose)|cluster\.(deployment|nodeCount|clusterName|vmIds|qdevice|qdeviceDualUplink|qdeviceAddress)|inventory)$/,
+    /^(meta\.(mode|purpose)|cluster\.(deployment|nodeCount|clusterName|qdevice|qdeviceDualUplink|qdeviceAddress)|inventory)$/,
     'servers',
   ],
   [/^network\.(naming\.|addressing\.domain$)/, 'servers'],
@@ -14,7 +14,7 @@ const SHOWN_IN: readonly [RegExp, WizardStep][] = [
   [/^rooms\.offsite$/, 'backup'],
   [/^storage\.(dedicatedStorageNetwork|storageTopology|meshMode)$/, 'network'],
   [/^backup\.features\.vlanAwareBridges$/, 'network'],
-  [/^(backup\.features|migration)\./, 'cluster'],
+  [/^((backup\.features|migration)\.|cluster\.vmIds$)/, 'cluster'],
   [/^storage\.extra\.\d+\.room$/, 'rooms'],
   [/^(rooms|racks|power)\./, 'rooms'],
   [/^(operations|notifications|monitoring|manager|security)\./, 'operations'],

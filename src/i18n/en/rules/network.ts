@@ -120,6 +120,12 @@ export const network = {
     detail: (cables: string) =>
       `${cables}. It would be on the order list like this. Take fibre for the long way, or correct the length: at the server ports, or on the card of the switch port.`,
   },
+  'network.pair-one-cable': {
+    label: 'Switches that act as one have two cables between them',
+    title: 'One cable holds two switches together',
+    detail:
+      'If it fails, each of the two believes that it is alone. Depending on the maker, one of them then switches its ports off, or both go on and the bonds of the servers no longer work. Two cables avoid that.',
+  },
   'network.switch-loop': {
     label: 'The cables between the switches make no loop',
     title: (switches: string) => `${switches}: more than one way between them`,

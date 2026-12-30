@@ -10,7 +10,12 @@ import { withoutServers } from '../src/model/serverEdit.ts';
 import { buildChangePlan, diffProjects } from '../src/engine/changePlan.ts';
 import { withOwnNetwork } from '../src/engine/networks.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { withLinkAt, withWaysKept } from '../src/engine/plugIn.ts';
+import { billOfMaterials } from '../src/engine/billOfMaterials.ts';
+import { failoverTests } from '../src/engine/failoverTests.ts';
+import { namedNics, withPortNamed } from '../src/model/nicNames.ts';
+import { socketOf, withSocket } from '../src/model/sockets.ts';
+import type { ServerFacts } from '../src/model/serverFacts.ts';
+import { withLinkAt, withPairCables, withWaysKept } from '../src/engine/plugIn.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { switchFaces, withDrawn } from '../src/engine/switchFaces.ts';
 import { withNetworkMoved } from '../src/engine/addressesKept.ts';
@@ -355,4 +360,91 @@ describe('smaller things', () => {
     const text = JSON.stringify(buildReport(p));
     expect(text).toContain('192.0.2.7');
   });
+});
+
+describe('one cable less between two switches that act as one', () => {
+  const pair = () => {
+    const c = sample('ceph-3-node').config;
+    // Somebody arranged both switches.
+    const faces = facesOf(c).slice(0, 2);
+    c.switchFaces = faces.reduce((all, f) => withDrawn(all, f), c.switchFaces);
+    for (const f of faces)
+      c.switchFaces!.faces[f.id]!.place = Object.fromEntries(
+        f.ports.flatMap((p) => (p.cable ? [[p.cable.key, p.number]] : [])),
+      );
+    return c;
+  };
+  const ports = (c: ProjectConfig) =>
+    facesOf(c)[0]!.ports.filter((p) => p.cable?.key.startsWith('peer/')).map((p) => p.number); // prettier-ignore
+  it('takes out the one that was chosen, and the other stays in its port', () => {
+    const c = pair();
+    const at = (key: string) => facesOf(c)[0]!.ports.find((p) => p.cable?.key === key)!.number;
+    const [first, second] = [at('peer/1'), at('peer/2')];
+    const less = (key: string) => ports(withPairCables(c, facesOf(c)[0]!, key));
+    expect(less('peer/1')).toEqual([second]);
+    expect(less('peer/2')).toEqual([first]);
+  });
+  it('is a warning with a way back, and on a running cluster a change', () => {
+    const c = withPairCables(pair(), facesOf(pair())[0]!, 'peer/2');
+    expect(rules(c)).toContain('network.pair-one-cable');
+    expect(peers(withPairCables(c, facesOf(c)[0]!, null))).toHaveLength(2);
+    const s = running();
+    s().changeSwitches((x) => withPairCables(x, facesOf(x)[0]!, 'peer/2'), true);
+    expect(s().held).toBeDefined();
+    s().answerHeld('change', 'One less');
+    expect(ids(s)).toEqual(['change.cables.remove']);
+  });
+});
+
+describe('what a failure is tried with', () => {
+  const tests = (c: ProjectConfig) => failoverTests(c, planNetwork(c)).map((t) => t.id);
+  it('has a room where the cluster survives it, and a path to the SAN', () => {
+    expect(tests(sample('metro-4-node').config)).toEqual(
+      expect.arrayContaining(['validate.fail-room-a', 'validate.fail-room-b']),
+    );
+    const c = sample('san-4-node').config;
+    expect(tests(c)).not.toContain('validate.fail-san-path');
+    c.storage.sharedBlockProtocol = 'iscsi';
+    c.storage.twoNetworks = true;
+    expect(tests(c)).toContain('validate.fail-san-path');
+  });
+});
+
+describe('the sockets at the back', () => {
+  it('stay with the port, not with its use, and are in the documents', () => {
+    const p = sample('ceph-3-node');
+    const [a, b] = namedNics(p.config, 1);
+    let c = withSocket(p.config, 1, a!.name, '2');
+    c = withPortNamed(c, 1, b!.group, b!.position, a!.name);
+    expect(socketOf(c, 1, a!.name)).toBe('2');
+    // Two ports cannot be one socket.
+    c = withSocket(c, 1, b!.name, '2');
+    expect(socketOf(c, 1, a!.name)).toBe('');
+    p.config = c;
+    p.config.report.level = 'full';
+    expect(JSON.stringify(buildReport(p))).toContain('Sockets at the back');
+    expect(withSocket(c, 1, b!.name, '').network.sockets).toBeUndefined();
+  });
+  it('and what the switches say goes into the picture of the switches', () => {
+    const p = sample('ceph-3-node');
+    const [nic] = namedNics(p.config, 1);
+    const facts = { live: { ifaces: [], neighbours: null } } as unknown as ServerFacts;
+    const s = createProjectStore(memory());
+    s.getState().loadProject(p);
+    s.setState({ servers: { '1': facts } });
+    s.getState().hearSwitches(1, [{ nic: nic!.name, name: 'sw-office', port: '12' }]);
+    const { config, servers } = s.getState();
+    const read = switchFaces(config, planNetwork(config), servers).flatMap((f) => f.cables.map((x) => x.read)); // prettier-ignore
+    expect(read).toContain('12');
+  });
+});
+
+it('without racks the devices still need power cables', () => {
+  const c = sample('ceph-3-node').config;
+  const count = (use: 'none' | 'new') => {
+    const x = { ...c, racks: { use } };
+    return billOfMaterials(x, planNetwork(x)).find((l) => l.id === 'power-cable')?.count;
+  };
+  expect(count('none')).toBeGreaterThan(5);
+  expect(count('none')).toBe(count('new'));
 });
