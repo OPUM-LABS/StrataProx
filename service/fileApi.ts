@@ -119,6 +119,9 @@ export function fileApi(
     case 'change': {
       const f = mine(x, id, 'edit');
       const change: FileChange = { id };
+      const was = given.was as { name?: unknown; note?: unknown } | undefined;
+      if (typeof was?.name === 'string' && typeof was.note === 'string')
+        change.was = { name: was.name, note: was.note };
       if (typeof given.name === 'string') change.name = given.name;
       if (typeof given.note === 'string') change.note = given.note;
       if (given.kind !== undefined) {

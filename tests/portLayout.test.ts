@@ -11,10 +11,15 @@ const withLayout = (config: ProjectConfig, portLayout: PortLink[]): ProjectConfi
   network: { ...config.network, portLayout },
 });
 
+/** One of the samples has its ports arranged by hand. */
+const automatic = (c: ProjectConfig) => {
+  delete c.network.portLayout;
+  return c;
+};
 const ceph4x10 = cleanConfig({ network: { nicGroups: [{ count: 4, speed: '10G' }] } });
 
 describe('manual port layout', () => {
-  it.each(SAMPLES.map((s) => [s.title, s.build().config] as const))(
+  it.each(SAMPLES.map((s) => [s.title, automatic(s.build().config)] as const))(
     '%s: taking over the automatic layout changes nothing',
     (_, config) => {
       const auto = planNetwork(config);

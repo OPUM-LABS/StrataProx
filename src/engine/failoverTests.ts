@@ -1,5 +1,6 @@
 import { switchWord } from './switchNames.ts';
-import { siteName, siteOf } from '../model/derive.ts';
+import { siteName, siteOf, siteRoom, switchRoom } from '../model/derive.ts';
+import { nameableDevices } from '../model/naming.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -10,8 +11,13 @@ import type { ChecklistStep } from './checklistGenerator.ts';
 import { failureOptions, simulateFailure, type FailureScenario } from './failures.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
-import { letterOf } from '../model/switches.ts';
+import { letterOf, networkSwitches } from '../model/switches.ts';
 import { uplinksOf } from './switchFailure.ts';
+
+const siteOfRoom = (room: string): 0 | 1 => (room === 'b' ? 1 : 0);
+/** Whether a SAN or NAS stands in the room. */
+const storageIn = (config: ProjectConfig, site: 0 | 1): boolean =>
+  nameableDevices(config).some((d) => /^(?:nas|san)-/.test(d.key) && d.room === siteRoom(site));
 
 /**
  * Guided failover tests for the Verify stage (PLAN.md v1.6 item 5): one per failure the
@@ -177,8 +183,12 @@ export function failoverTests(
           `validate.fail-room-${s.site === 0 ? 'a' : 'b'}`,
           s,
           t.room.title(room),
-          t.room.action(room),
-          clusterWatch(t.on(stays.hostname)),
+          t.room.action(
+            room,
+            networkSwitches(config).some((i) => siteOfRoom(switchRoom(config, i)) === s.site),
+            storageIn(config, s.site),
+          ),
+          clusterWatch(mgmtDown(s) ? t.onConsole(stays.hostname) : t.on(stays.hostname)),
           t.room.recover(room, ceph),
         );
         break;

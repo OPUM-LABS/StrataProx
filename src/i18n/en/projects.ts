@@ -10,6 +10,10 @@ export const projects = {
     welcome: 'Welcome to StrataProx',
     customers: 'Do you look after several customers?',
     toCustomers: 'Add them first',
+    /** On the website, at once: what it can do and what not. */
+    webOnly:
+      'Here in the browser it plans and makes the documents and commands. Reading, installing and watching servers needs the self-hosted StrataProx, which is free as well.',
+    webGet: 'How to get it',
     welcomeText:
       'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; choose how your first one starts.',
     newName: 'New Proxmox VE project',
@@ -150,6 +154,7 @@ export const projects = {
   customers: {
     title: 'Customers and projects',
     forWhom: 'For which customer?',
+    choose: 'Choose …',
     others: 'Projects',
     own: 'Our own',
     add: 'New customer',
@@ -290,7 +295,7 @@ export const projects = {
       'rooms.qdevice': 'Which room something stands in',
       'rooms.oob': 'Which room something stands in',
       'rooms.router': 'Which room something stands in',
-      'rooms.both': 'Which room something stands in',
+      'rooms.both': 'A second room',
       ...{ meta: 'About the project', cluster: 'Servers and cluster', network: 'Network' },
       ...{ storage: 'Storage', backup: 'Backup', install: 'Installation' },
       ...{ operations: 'Tasks', security: 'Security', notifications: 'Notifications' },
@@ -308,8 +313,8 @@ export const projects = {
     variant: (name: string) => `${name} (from this browser)`,
     offline:
       'StrataProx cannot be reached. Your changes are kept in this browser and sent when it is back.',
-    conflict: (name: string, variant: string) =>
-      `“${name}” was changed in another browser meanwhile. It now shows that version; your changes are kept as “${variant}”.`,
+    conflict: (name: string, variant: string, who: string) =>
+      `${who} has changed “${name}” meanwhile. It now shows that version; your changes are kept as “${variant}”.`,
     deleted: (name: string, variant: string) =>
       `“${name}” was deleted in another browser meanwhile. Your changes are kept as “${variant}”.`,
     gone: (name: string) =>
@@ -319,6 +324,16 @@ export const projects = {
       `StrataProx has “${name}” no more, though nobody deleted it. It is still in this browser: move it in to keep it there again.`,
     closed: (name: string) =>
       `You no longer have access to “${name}”, which was open here. An administrator can tell you why.`,
+    cancelled: (name: string, change: string, who: string) =>
+      `${who} has cancelled the change “${change}” of “${name}”: the project is as it was before it. What was in it is under Projects → “Versions of this project”.`,
+    notSaved: (name: string) => `You may only look at “${name}” now. This was not saved any more:`,
+    notSavedText: 'What you had written',
+    renumbered: (name: string, from: number, to: number) =>
+      `Your “${name}” has the number ${to} now: ${from} was taken at the same moment.`,
+    lost: (names: string, who: string) =>
+      `${who} removed ${names} at the same moment, so what you changed there is gone.`,
+    removed: (what: string, mine: string, who: string) =>
+      `${what}: ${who} removed ${mine || 'what you had open'}`,
     somebody: 'Somebody',
     theirs: (who: string) => `${who} has just changed this project:`,
     atOnce: (who: string, name: string) => `${who} and you changed “${name}” at the same time`,
@@ -393,7 +408,9 @@ export const projects = {
     left: (hosts: string) =>
       `The key could not be removed from: ${hosts}. The deployment is kept; end it without them if they are gone.`,
   },
-  failed: 'The project could not be switched',
+  nameLong: (n: number) => `At most 80 characters; this has ${n}.`,
+  nameNone: 'A project needs a name.',
+  failed: 'That did not work',
   failedBody: (reason: string) => `Nothing was changed. Reason: ${reason}`,
   imported: (name: string) => `“${name}” was added to your projects and opened.`,
   /** A running cluster as a new project (PLAN.md v1.29). */
@@ -704,6 +721,8 @@ export const projects = {
     readFailed: 'The collector did not finish:',
     notOurs: (name: string) =>
       `${name} is no file of StrataProx: neither a project nor a file of the collector script.`,
+    broken: (name: string) =>
+      `${name} is a project of StrataProx, but cut off or damaged. Save it as a file once more.`,
     dropHint: 'Drop to import: a project file or a file of the collector script',
     dropped: 'This is a file of the collector script',
     droppedText:
@@ -760,7 +779,7 @@ export const projects = {
       'For a forum or someone outside. Without customer, company and introduction, people, mail addresses, your names for the project, servers, devices, rooms and storages, texts of your own and accepted risks. IP addresses stay: the design means nothing without them.',
     holds: 'What the link holds',
     never:
-      'Never in it: the delivery address, who does which task, notes on tasks and tests, the log, and who accepted a risk.',
+      'Never in it: prices, who helps, the approval, the delivery address, who does which task, notes on tasks and tests, the log, and who accepted a risk.',
     contents: {
       design: (n: number) =>
         `The design of ${n === 1 ? '1 server' : `${n} servers`}, with IP addresses and networks`,
@@ -797,6 +816,8 @@ export const projects = {
     link: 'Link',
   },
   openLink: {
+    called: (name: string, as: string) =>
+      `There is a project “${name}” already; this one is called “${as}”.`,
     title: 'Open a shared project',
     reading: 'Reading the project from the link…',
     found: (name: string) => `This link holds the project “${name}”.`,
@@ -1112,7 +1133,7 @@ export const projects = {
     namePlaceholder: 'e.g. Add a fourth server',
     nameHint: 'A short name; the state before is later kept under it.',
     start: 'Start the change',
-    started: (date: string) => `Started ${date}`,
+    started: (date: string, by: string) => `Started ${date}${by && ` by ${by}`}`,
     editTarget: 'Edit the target in the design',
     finish: 'Finish the change',
     finishConfirm:

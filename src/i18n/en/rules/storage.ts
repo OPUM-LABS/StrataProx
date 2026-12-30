@@ -247,6 +247,14 @@ export const storage = {
     detail:
       'With a ZFS mirror on the boot disks, the installer creates local-zfs and no local-lvm. Choose ZFS instead, or give LVM-thin disks of its own.',
   },
+  'storage.guest-data': {
+    label: 'The planned data follows the VMs',
+    title: (need: string, planned: string) =>
+      `The VMs bring ${need}, the design counts with ${planned}`,
+    titleNone: (need: string) => `The VMs bring ${need}, and no data to store is entered`,
+    detail:
+      'The space, the backups, the time of a restore and the documents are reckoned with “Data to store”. Take over the disks of the guests there, with room to grow.',
+  },
   'storage.capacity': {
     label: 'The storage has room for the planned data',
     titleNoFit: (planned: string) => `${planned} does not fit on the storage`,

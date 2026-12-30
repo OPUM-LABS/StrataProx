@@ -24,14 +24,25 @@ export function Socket({
   const t = useT().portFinder;
   const socket = useProject((s) => socketOf(s.config, node, port));
   const set = useProject((s) => s.setSocket);
+  const all = useProject((s) => s.config.network.sockets?.[String(node)]);
+  /** Two ports are not one socket: a slip must not take it from the other one without a word. */
+  const mine = (text: string): ParseResult<string> => {
+    const r = parse(text);
+    if (!r.ok || !r.value) return r;
+    const same = r.value.toLowerCase();
+    const other = Object.entries(all ?? {}).find(
+      ([p, x]) => p !== port && x.toLowerCase() === same,
+    );
+    return other ? { ok: false, error: t.socketTaken(r.value, other[0]) } : r;
+  };
   return (
     <ValidatedInput
       value={socket}
-      parse={parse}
+      parse={mine}
       onCommit={(x) => set(node, port, x)}
       {...(named ? {} : { placeholder: t.socket })}
       ariaLabel={t.socketAria(port)}
-      className="w-24"
+      className="w-36"
       mono
     />
   );

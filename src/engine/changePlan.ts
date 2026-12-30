@@ -1670,6 +1670,12 @@ export function buildChangePlan(
       const vlan = row.node === 0 && row.to === undefined && typeof row.untagged === 'number';
       return vlan ? `${text} · ${x.access(row.untagged as number, row.mtu)}` : text;
     };
+    // The port a server gets now knows nothing yet of its bond and its networks.
+    const lineNew = (c: CableAt) => {
+      const { row } = c;
+      const says = row.node > 0 ? x.trunk(row.lag, row.untagged, row.tagged, row.mtu) : '';
+      return says ? `${line(c)} · ${says}` : line(c);
+    };
     const bundled = added.some(({ row }) => row.to !== undefined && row.lag);
     return {
       add: added.length
@@ -1679,7 +1685,7 @@ export function buildChangePlan(
               'prep',
               x.addTitle,
               `${x.addDetail}${bundled ? ` ${x.lagFirst}` : ''}`,
-              added.map(line),
+              added.map(lineNew),
             ),
           ]
         : [],

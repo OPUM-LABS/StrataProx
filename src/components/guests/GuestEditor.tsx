@@ -76,7 +76,15 @@ const parseGateway = zodParser(GuestGatewaySchema);
  * One saved guest: every valid change goes straight into the project, and all of them can be
  * taken back until another guest is open (PLAN.md v1.28).
  */
-export function GuestEditor({ guest, creating }: { guest: Guest; creating: GuestCreating }) {
+export function GuestEditor({
+  guest,
+  creating,
+  onRenumber,
+}: {
+  guest: Guest;
+  creating: GuestCreating;
+  onRenumber: (from: number, to: number) => void;
+}) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
@@ -249,6 +257,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
                   others={others}
                   onCommit={(next) => {
                     // Under another ID it is not the one on the servers.
+                    onRenumber(guest.id, next);
                     set({ id: next, seen: false });
                     open(next);
                   }}

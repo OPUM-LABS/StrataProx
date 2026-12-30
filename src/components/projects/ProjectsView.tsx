@@ -12,7 +12,8 @@ import {
   type LibraryResult,
   type ProjectEntry,
 } from '../../store/projectLibrary.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { isUntouched } from '../../lib/emptyProject.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { FirstStepsHint } from '../access/FirstSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
@@ -66,15 +67,18 @@ export function ProjectsView({
     if (next.length === 2) onCompare(next[0]!, next[1]!);
     else setChosen(next);
   };
+  const untouched = useProject((s) => isUntouched(pickProjectData(s)));
   const projects = useMemo(
     () =>
       index.projects
+        // Nobody made that one: it is open because one has to be.
+        .filter((e) => !e.standsIn || (e.id === index.activeId && !untouched))
         .map((e) =>
           e.id === index.activeId ? { ...e, name: liveName, updatedAt: liveUpdated } : e,
         )
         // By name: a card stays where it is, whatever somebody changes or opens meanwhile.
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
-    [index, liveName, liveUpdated],
+    [index, liveName, liveUpdated, untouched],
   );
   const nameOf = (id: string) => {
     const c = access.customers.find((x) => x.id === access.projects[id]?.customer);
@@ -276,7 +280,9 @@ export function ProjectsView({
       {several && (
         <Group list={shown.filter((e) => !access.projects[e.id])} isKept={isKept} tiles={tiles} />
       )}
-      {shown.length === 0 && <p className="text-sm">{t.notFound(find.trim())}</p>}
+      {shown.length === 0 && (projects.length > 0 || !several) && (
+        <p className="text-sm">{projects.length === 0 ? cs.noProject : t.notFound(find.trim())}</p>
+      )}
 
       <OrphanDeployments orphans={orphans} onChanged={lookAgain} />
       {hasService && mayMake(access) && (

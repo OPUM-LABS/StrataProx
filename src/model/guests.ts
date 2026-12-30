@@ -206,6 +206,8 @@ export const GuestSchema = z.object({
    * wanted all the same; not set = no read since v2.0 told, then `adopted` does.
    */
   seen: z.boolean().optional(),
+  /** Tells two apart that two people planned in the same moment, both still as they come. */
+  made: z.string().max(40).optional(),
   /** It came from another cluster then: a read of before cannot have found it. */
   cameAt: z.iso.datetime({ offset: true }).optional(),
   /** It moves to another cluster of the same customer. */

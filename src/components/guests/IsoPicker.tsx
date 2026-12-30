@@ -17,7 +17,11 @@ export function IsoPicker({
   const t = useT().guests.create.iso;
   const choices = isoChoices(servers);
   if (!choices && !guest.iso)
-    return <p className="text-xs text-slate-600 dark:text-slate-400">{t.unread}</p>;
+    return (
+      <p className="text-xs text-slate-600 dark:text-slate-400">
+        {Object.keys(servers).length > 0 ? t.unread : t.noServers}
+      </p>
+    );
   const pick = (
     label: string,
     hint: string,

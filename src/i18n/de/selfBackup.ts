@@ -244,7 +244,7 @@ export const selfBackup: Translation<typeof en> = {
     loginsNote: (at) =>
       `Noch kann sich sonst niemand hier anmelden, darum können die Logins vom ${at} zurückkommen. Lass weg, wer seither gegangen ist. Kennt jemand das Passwort von damals nicht mehr, lade die Person später neu ein.`,
     ownNote:
-      'Dein eigener Login bleibt der, mit dem du jetzt angemeldet bist. Der Eintrag in der Authenticator-App und die Wiederherstellungscodes aus der Zeit des Backups gelten nicht mehr: Entfern sie.',
+      'Dein eigener Login bleibt der, mit dem du jetzt angemeldet bist. Er ist ein anderer als zur Zeit des Backups: Ein Eintrag in der Authenticator-App und Wiederherstellungscodes von damals gelten nicht mehr.',
     settings: 'Einstellungen',
     setting: {
       zone: 'Zeitzone',

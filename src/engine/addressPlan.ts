@@ -124,11 +124,18 @@ export function networkOfDevice(plan: NetworkPlan, d: PlanDevice): RoleAssignmen
   return ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? d.network;
 }
 
+/** Where StrataProx itself is reached: in use, though no design says so. */
+const own = new Set<string>();
+export const noteOwnAddress = (url: string) => {
+  const host = /^(?:https?:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?\/?$/i.exec(url.trim())?.[1];
+  if (host && !host.startsWith('127.')) own.add(host);
+};
+
 /** A free host address: from .5 up, leaving room for servers added later. */
 function freeAddress(config: ProjectConfig, subnet: string, taken: Set<number>): string | null {
   const { network, size } = parseCidr(subnet);
   const first = config.network.addressing.firstHostId;
-  const free = (id: number) => id < size - 1 && !taken.has(network + id);
+  const free = (id: number) => id < size - 1 && !taken.has(network + id) && !own.has(intToIp(network + id)); // prettier-ignore
   const forServers = (id: number) => id >= first && id < first + MAX_NODES;
   const last = Math.min(size - 2, 4096);
   for (let id = 5; id <= last; id++) if (!forServers(id) && free(id)) return intToIp(network + id);

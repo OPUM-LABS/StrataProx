@@ -5,6 +5,7 @@ import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, ServerRoom } from '../model/schema.ts';
 import { serversIn, upsForServers, upsRooms, type Ups } from '../model/ups.ts';
 import { designDevices, powerStrips, rackDevices, type Rack, type RackPlan } from './rackPlan.ts';
+import { simulateFailure } from './failures.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -158,6 +159,16 @@ export interface PowerFile {
   download: string;
 }
 
+/** The rooms with a UPS that can be shut down alone: HA starts their guests in the other one. */
+export function roomsThatMayFail(config: ProjectConfig, plan: NetworkPlan): PowerRoom[] {
+  const rooms = serverPower(config)?.rooms ?? [];
+  if (rooms.length < 2 || !config.cluster.haRequired) return [];
+  return rooms.filter(
+    (r) =>
+      simulateFailure(config, plan, { kind: 'site', site: r.room === 'b' ? 1 : 0 }).verdict !== 'outage', // prettier-ignore
+  );
+}
+
 /** The NUT files, one set per room and, with USB, one for the server the UPS is plugged into. */
 export function powerFiles(
   config: ProjectConfig,
@@ -199,7 +210,10 @@ export function powerFiles(
     ];
   };
   // With HA across two rooms, a server also asks whether the other room still has power.
-  const asksOther = rooms.length > 1 && config.cluster.haRequired;
+  // Only where that one goes on alone: else nothing would start there, and all of them stop in order.
+  const survives = roomsThatMayFail(config, plan);
+  const asks = (room: PowerRoom) => survives.some((r) => r.room === room.room);
+  const asksOther = rooms.some(asks);
 
   rooms.forEach((room, r) => {
     const other = rooms[1 - r];
@@ -223,7 +237,7 @@ export function powerFiles(
     add('/etc/nut/nut.conf', [`MODE=${usb ? 'netserver' : 'standalone'}`], on, suffix);
     add(
       '/etc/nut/ups.conf',
-      [room, ...(!usb && asksOther && other ? [other] : [])].flatMap((x) =>
+      [room, ...(!usb && asks(room) && other ? [other] : [])].flatMap((x) =>
         x.ups.flatMap((_, k) => driver(x, k)),
       ),
       on,
@@ -253,7 +267,7 @@ export function powerFiles(
         POWERDOWN_SCRIPT,
         script(
           config,
-          asksOther && other
+          asks(room) && other
             ? other.ups.map((u) => `${u}@${usb ? ip(other.hosts[0]!) : 'localhost'}`)
             : [],
           t,

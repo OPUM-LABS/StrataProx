@@ -11,6 +11,13 @@ export function isEmptyProject(project: ProjectData): boolean {
   return createdAt === updatedAt && nothingIn(project);
 }
 
+/** Empty, and nothing ticked, accepted or noted either: nobody misses it when it goes. */
+export const isUntouched = (project: ProjectData): boolean =>
+  isEmptyProject(project) &&
+  Object.entries(project).every(
+    ([key, v]) => key === 'config' || v === undefined || (typeof v === 'object' && v !== null && Object.keys(v).length === 0), // prettier-ignore
+  );
+
 /** The same for the same content: reading a file puts the fields into the order of the schema. */
 export const inOrder = (_: string, v: unknown): unknown =>
   v && typeof v === 'object' && !Array.isArray(v)

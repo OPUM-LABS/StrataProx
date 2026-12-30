@@ -6,7 +6,7 @@ import {
   nodesWithOwnPorts,
 } from '../model/nicNames.ts';
 import { allNodes } from './networkRenderer.ts';
-import type { ProjectConfig, RiskAcceptance } from '../model/schema.ts';
+import type { ProjectConfig, RiskAcceptance, Move } from '../model/schema.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
@@ -177,6 +177,8 @@ export function evaluate(
   /** The servers as read, for the gaps on them. */
   servers: Record<string, ServerFacts> = {},
   guests: readonly Guest[] = [],
+  /** VMs of the old platform that are still to move here. */
+  moves: readonly Move[] = [],
 ): Evaluation {
   const d = derive(config);
   // What was read before a server is installed anew says nothing about how it runs.
@@ -206,7 +208,7 @@ export function evaluate(
   };
 
   for (const rule of rules) {
-    const ctx = { config, d, live, raid, guests, t, locale };
+    const ctx = { config, d, live, raid, guests, moves, t, locale };
     const answer = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
     const found = answer && rule.ports ? withWhose(config, answer, t.network.portNamesOf) : answer;
     const rated =

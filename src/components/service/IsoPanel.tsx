@@ -1,3 +1,4 @@
+import { noteOwnAddress } from '../../engine/addressPlan.ts';
 import { STORAGE_PREFIX } from '../../lib/appInfo.ts';
 import { isoUrlProblem, withHttps } from '../../lib/isoUrl.ts';
 import { CircleCheck, Download, Trash2, Upload } from 'lucide-react';
@@ -297,6 +298,8 @@ export function IsoPanel({
                   className={`${inputClass} font-mono`}
                   value={typed}
                   onChange={(e) => setUrl(e.target.value)}
+                  // From now on nothing else is suggested that address.
+                  onBlur={() => noteOwnAddress(url)}
                 />
               )}
             </Field>

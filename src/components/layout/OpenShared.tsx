@@ -2,7 +2,10 @@ import { FolderPlus, Link2Off } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { decodeShare, shareContents, type ShareResult } from '../../lib/shareLink.ts';
+import { hasService } from '../../lib/service.ts';
+import { makesFor, useAccess, workFor } from '../../store/access.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { ForCustomer } from '../projects/ForCustomer.tsx';
 import { ShareContents } from '../output/ShareContents.tsx';
 import { Button } from '../ui/Button.tsx';
 
@@ -20,6 +23,8 @@ export function OpenShared({
   onDone: (result: LibraryResult | null) => void;
 }) {
   const [result, setResult] = useState<ShareResult | null>(null);
+  const access = useAccess();
+  const [customer, setCustomer] = useState('');
   const t = useT();
   const o = t.projects.openLink;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -79,6 +84,10 @@ export function OpenShared({
   }
 
   const project = result.project;
+  const { name } = project.config.meta;
+  // Whose it is decides who sees it: asked wherever there is more than one.
+  const asks = hasService && access.customers.length > 1 && makesFor(access).length > 0;
+  const as = projectLibrary().nameFor(name);
   return (
     <section className={box}>
       <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
@@ -90,11 +99,20 @@ export function OpenShared({
         <p className="text-sm font-medium">{t.projects.share.holds}</p>
         <ShareContents contents={shareContents(project)} />
       </div>
+      {asks && <ForCustomer ask onChange={setCustomer} />}
+      {as !== name && (!asks || customer) && <p className="text-sm">{o.called(name, as)}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
           icon={<FolderPlus className="h-4 w-4" />}
-          onClick={() => onDone(projectLibrary().add(project))}
+          disabled={asks && !customer}
+          onClick={() => {
+            const next = structuredClone(project);
+            next.config.meta.name = as;
+            const done = projectLibrary().add(next);
+            workFor(null);
+            onDone(done);
+          }}
         >
           {o.open}
         </Button>

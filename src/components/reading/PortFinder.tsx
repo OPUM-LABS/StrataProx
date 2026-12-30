@@ -1,3 +1,5 @@
+import { withSwitchesHeard } from '../../engine/switchesHeard.ts';
+import { stable } from '../../lib/mergeProjects.ts';
 import { ArrowRight, Check, Lightbulb, Power } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { placeOf } from '../../engine/bareServers.ts';
@@ -64,6 +66,7 @@ export function PortFinder() {
     const node = read && placeOf(servers, read.facts, nodes.length);
     return node ? [{ machine: m, node, host: nodes[node - 1]!.hostname }] : [];
   });
+  placed.sort((a, b) => a.node - b.node);
   const shown = placed.find((x) => x.machine.id === chosen) ?? placed[0];
   return (
     <div className="flex flex-col gap-3">
@@ -177,7 +180,12 @@ function Ports({
       ? [{ nic: p.name, name: p.neighbour.name, port: p.neighbour.port }]
       : [],
   );
-  const kept = JSON.stringify(heard) === JSON.stringify(said ?? []);
+  const servers = useProject((s) => s.servers);
+  // What taking over would make of the design: nothing left to do only when that is the same.
+  const taken = withSwitchesHeard(config, servers, node, heard);
+  const kept = stable(heard) === stable(said ?? []) && stable(taken.config) === stable(config);
+  /** Planned with a cable, and nothing is plugged in. */
+  const silent = m.ports.filter((p) => !p.up && plan.links.some((l) => !l.purposes.includes('unused') && l.members.some((x) => x.name === p.name))).map((p) => p.name); // prettier-ignore
   // The last one that changed: the one somebody has in the hand.
   const latest = latestOf(m);
   const at = (n: { group: number; position: number }) => `${n.group}.${n.position}`;
@@ -275,7 +283,8 @@ function Ports({
                         aria-hidden
                       />
                     }
-                    disabled={away || m.leaving || m.blinking === p.name}
+                    // One at a time: whoever looks at the back must see the right light.
+                    disabled={away || m.leaving || m.blinking !== null}
                     onClick={() => void act(() => blinkPort(m.id, p.name))}
                   >
                     {m.blinking === p.name ? t.blinking : t.blink}
@@ -289,7 +298,15 @@ function Ports({
       </ul>
       {heard.length > 0 && !away && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <span className="min-w-0 flex-1 basis-72">{kept ? t.switchesKept : t.switchesAsk}</span>
+          <span className="min-w-0 flex-1 basis-72">
+            {kept ? (taken.open.length > 0 ? '' : t.switchesKept) : t.switchesAsk}
+            {kept && taken.open.length > 0 && (
+              <span className="font-medium text-amber-800 dark:text-amber-300">
+                {t.switchesOpen(taken.open.map((x) => `${x.nic}: ${t.neighbour(x.name, x.port)}`))}
+              </span>
+            )}
+            {silent.length > 0 && <span className="block">{t.switchesSilent(silent)}</span>}
+          </span>
           {!kept && (
             <Button
               icon={<Check className="h-4 w-4" aria-hidden />}

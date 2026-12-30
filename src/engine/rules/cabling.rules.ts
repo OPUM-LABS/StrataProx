@@ -12,7 +12,7 @@ import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
 import { routedNetworks } from '../router.ts';
 import { switchFaces } from '../switchFaces.ts';
-import { peerCables, peerPairs, reach, tooLongCables } from '../cables.ts';
+import { peerCables, peerPairs, plainLinks, reach, tooLongCables } from '../cables.ts';
 import { switchLoop } from '../switchLoop.ts';
 import { cutOffServers, islandsOf, switchesApart } from '../switchNet.ts';
 import { allRows, switchPortPlan } from '../switchPortPlan.ts';
@@ -78,7 +78,9 @@ export const cablingRules: Rule[] = [
     field: 'network.switch.portsPerSwitch',
     docs: DOCS.bond,
     evaluate: ({ config, t }) => {
-      const pairs = peerPairs(config);
+      const own = plainLinks(config).map((l) => l.pair.toSorted().join());
+      // One somebody plugged in by hand is a second one, too.
+      const pairs = peerPairs(config).filter((p) => !own.includes(p.toSorted().join()));
       if (pairs.length === 0 || peerCables(config) > 1) return null;
       const r = t.network['network.pair-one-cable'];
       return {

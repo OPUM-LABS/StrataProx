@@ -9,6 +9,9 @@ export const COFFEE_URL = 'https://buymeacoffee.com/opum_labs';
 /** What a licence is for, and how to get one. */
 export const LICENCE_GUIDE =
   'https://github.com/OPUM-LABS/StrataProx/blob/main/service/docs/own-logo.md';
+/** Where somebody on the website finds the edition with servers. */
+export const SELF_HOSTED_GUIDE =
+  'https://github.com/OPUM-LABS/StrataProx/blob/main/service/README.md';
 /** The public website: the same app, without a service behind it. */
 export const APP_SITE = { origin: 'https://opum-labs.github.io', pathname: '/StrataProx/' };
 /** How the installer gets addresses from StrataProx in Docker. */

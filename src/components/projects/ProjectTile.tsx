@@ -512,6 +512,11 @@ function RenameForm({
         onChange={(e) => setValue(e.target.value)}
         className={inputClass}
       />
+      {!parsed.ok && (
+        <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+          {value.trim() ? t.projects.nameLong(value.trim().length) : t.projects.nameNone}
+        </p>
+      )}
       {number !== undefined && (
         <NumberField
           kind="projects"

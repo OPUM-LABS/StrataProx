@@ -62,6 +62,19 @@ describe('project link', () => {
     expect(withServers.ok && withServers.project.servers['1']?.hardware.serial).toBe('SECRET-SN');
   });
 
+  it('notices a single wrong letter, wherever it is', async () => {
+    const good = await encodeShare(SAMPLES[0]!.build(NOW));
+    const right = await decodeShare(good);
+    const wrong: number[] = [];
+    for (let i = 2; i < good.length; i += 7) {
+      const letter = good[i] === 'A' ? 'B' : 'A';
+      const r = await decodeShare(good.slice(0, i) + letter + good.slice(i + 1));
+      // Bits nobody reads change nothing.
+      if (r.ok && JSON.stringify(r) !== JSON.stringify(right)) wrong.push(i);
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('says why a broken link cannot be opened', async () => {
     const good = await encodeShare(SAMPLES[0]!.build(NOW));
     // Cut off while copying.

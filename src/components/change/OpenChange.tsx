@@ -11,7 +11,8 @@ import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
 import { goToSection } from '../../lib/sections.ts';
 import type { Change, ProjectData } from '../../model/schema.ts';
-import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { useAccess } from '../../store/access.ts';
+import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { changePlace } from '../../lib/filePlace.ts';
@@ -74,6 +75,9 @@ export function OpenChange({
   /** Guests to create or to change have pages of their own. */
   const guestWork = useGuestRows().some((r) => r.status === 'planned' || r.status === 'different');
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
+  const access = useAccess();
+  const { activeId } = useLibraryIndex();
+  const others = access.projects[activeId]?.open ?? [];
   const next = changeNext(plan, ticks);
   const blocked = plan.blockers.length > 0;
   const begun = plan.change.filter((s) => isDone(ticks, s.key)).length;
@@ -136,7 +140,7 @@ export function OpenChange({
       {replaced && <DeploymentReplaces host={replaced.hostname} />}
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-slate-600 dark:text-slate-400">
-          {c.started(date.format(new Date(change.startedAt)))}
+          {c.started(date.format(new Date(change.startedAt)), change.by ?? '')}
         </span>
         <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={onEditTarget}>
           {c.editTarget}
@@ -152,6 +156,8 @@ export function OpenChange({
             const { guests } = projectStore.getState();
             const { dropped, restored } = guestsBack(guests, change.guests);
             const ask = [
+              // Whoever works on it right now would lose it as well.
+              others.length > 0 && t.projects.sync.here(others.join(', ')),
               begun > 0 ? c.cancelStarted(begun) : c.cancelConfirm,
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),

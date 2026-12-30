@@ -1126,6 +1126,20 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **After the twelfth test round.** Links ask for the customer and carry a check sum (`"check"` in the
+  data, so older versions still read them). The empty project that stands in is nobody's: it is not sent, not
+  listed and goes by itself (`standsIn`, `isUntouched`). The votes of a QDevice count only when a server that
+  is left reaches it (`qdeviceReached` in `engine/switchNet.ts`), with a solution that puts the management
+  network on both switches (`managementBoth`); the test of a power failure, the room tests and the shutdown
+  script only count on what the design survives. Cables between switches that act as one have their speed pair
+  by pair (`peerLinks`, `peerCable`); a change names the ports of faster network cards; a cable for remote
+  maintenance can be put on another switch in the room (`jackKept`). Two people: VMs with one number both stay
+  (`renumbered`), what was removed can be brought back, messages stand beside the page and say who it was,
+  files and tasks of others are not written over, and Undo survives a merge, a reload and what the switches
+  say. “Take over the switch ports” puts every cable where it is (`engine/switchesHeard.ts`), and sockets go
+  with their machine. VMs: lists of RVTools, German headings and units, same names, free numbers, room on one
+  server and one storage (`engine/guestRoom.ts`), a finding when the data entered no longer follows
+  (`storage.guest-data`), and the document lists the VMs that are still to move.
 - ✅ **Ports nobody has entered.** Two switches that act as one are suggested with the same ports, with room
   for the fuller one. A cable that got faster than its assumed port gets another one, and the order list has
   the cables of the picture also while ports are only assumed. The RJ45 cable of a remote maintenance port or

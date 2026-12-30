@@ -80,6 +80,10 @@ export function fileKind(text: string): 'project' | 'collector' | 'unknown' {
   return kind === 'collector' || kind === 'collector-bundle' ? 'collector' : 'unknown';
 }
 
+/** A saved project that was cut off or damaged on the way. */
+export const isBrokenProject = (text: string): boolean =>
+  fileKind(text) === 'unknown' && /"app"\s*:\s*"strataprox"/.test(text);
+
 /** Reads one server's collector output. */
 export function parseCollected(text: string): CollectorParse {
   const r = readJson(text);

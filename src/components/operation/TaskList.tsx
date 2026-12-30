@@ -64,6 +64,9 @@ function Row({ routine }: { routine: Routine }) {
           ? 'text-amber-600 dark:text-amber-400'
           : 'text-slate-500 dark:text-slate-400';
   const doneToday = last === today && state !== 'problem';
+  const me = signedInAs();
+  /** Only what one has recorded oneself; without a login all of it. */
+  const mayUndo = useProject((s) => !me || (s.taskLog ?? []).some((e) => e.task === step.key && e.day === today && (!e.who || e.who === me))); // prettier-ignore
   const doneBy = entry && entryTexts(entry, locale).who;
   const facts = [
     every ? v.every[every] : o.task.once,
@@ -125,14 +128,16 @@ function Row({ routine }: { routine: Routine }) {
               {v.routines.isDone}
             </span>
             {/* Pressed by accident: back to what was recorded before. */}
-            <Button
-              icon={<Undo2 aria-hidden className="h-4 w-4" />}
-              title={entry?.by === 'read' ? o.task.undoRead : undefined}
-              onClick={() => record(step.key, null)}
-            >
-              {o.task.undo}
-              <span className="sr-only">: {step.title}</span>
-            </Button>
+            {mayUndo && (
+              <Button
+                icon={<Undo2 aria-hidden className="h-4 w-4" />}
+                title={entry?.by === 'read' ? o.task.undoRead : undefined}
+                onClick={() => record(step.key, null, { who: signedInAs() })}
+              >
+                {o.task.undo}
+                <span className="sr-only">: {step.title}</span>
+              </Button>
+            )}
           </div>
         ) : state === 'waits' ? null : (
           <Button

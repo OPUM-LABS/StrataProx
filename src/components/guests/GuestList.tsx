@@ -1,3 +1,5 @@
+import { readGuests } from '../../engine/guestLoad.ts';
+import { stillToCome } from '../../engine/moves.ts';
 import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Table2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestDiskGb, guestNotices, guestSystem, guestTotals } from '../../engine/guestList.ts';
@@ -57,6 +59,8 @@ export function GuestList() {
     [guests, config, plan, servers, locale],
   );
   const num = (x: number) => t.common.num(String(x));
+  const moves = useProject((s) => s.moves);
+  const coming = stillToCome(moves ?? [], new Set([...guests, ...(readGuests(config, servers)?.guests ?? [])].map((g) => g.id))).length; // prettier-ignore
   // Of a guest that is gone, the project first asks.
   const total = guestTotals(all.filter((r) => r.status !== 'gone').map((r) => r.guest));
   const tools = guests.length >= SEARCH_FROM;
@@ -99,6 +103,17 @@ export function GuestList() {
         )
       }
     >
+      {coming > 0 && (
+        <p className="text-sm">
+          {l.coming(coming)}{' '}
+          <a
+            href={toHash({ view: 'moves' })}
+            className="font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+          >
+            {l.toMoves}
+          </a>
+        </p>
+      )}
       {guests.length === 0 ? (
         <>
           <p className="text-sm text-slate-600 dark:text-slate-400">{l.empty}</p>

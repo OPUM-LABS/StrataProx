@@ -240,7 +240,7 @@ export const selfBackup = {
     loginsNote: (at: string) =>
       `Nobody else can sign in here yet, so the logins of ${at} can come back. Leave out whoever has gone since. If somebody no longer knows the password of then, invite them again later.`,
     ownNote:
-      'Your own login stays the one you sign in with now. The entry in the authenticator and the recovery codes from the time of the backup no longer count: remove them.',
+      'Your own login stays the one you sign in with now. It is another one than at the time of the backup: an authenticator entry and recovery codes from then no longer count.',
     settings: 'Settings',
     setting: {
       zone: 'Time zone',

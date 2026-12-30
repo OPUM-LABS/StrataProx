@@ -1,3 +1,4 @@
+import { priceOf } from '../../lib/price.ts';
 import { ArrowDown, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -49,10 +50,9 @@ const parseModel = zodParser(OrderModelSchema);
 const parseItem = zodParser(OrderItemSchema);
 const parseReason = zodParser(OwnPartSchema.shape.reason);
 const parseCount = integerParser(1, 100_000);
-const wholePrice = integerParser(0, MAX_PRICE);
 /** Empty = nobody has said; 0 is a price. */
 const parsePrice = (text: string): ParseResult<number | null> =>
-  text.trim() === '' ? { ok: true, value: null } : wholePrice(text.replace(/['’\s]/g, ''));
+  text.trim() === '' ? { ok: true, value: null } : priceOf(text, MAX_PRICE);
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /** What to buy for this design: from it, and what the user adds or already has. */

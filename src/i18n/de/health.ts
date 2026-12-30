@@ -98,6 +98,7 @@ export const health: Translation<typeof en> = {
       twoNetworks: 'Zwei Netze für das SAN, eines je Pfad',
       fastStorage: 'Dem Speicher die schnelleren Ports geben',
       freeVlans: 'Jedem Netz ein eigenes VLAN geben',
+      managementBoth: 'Das Management-Netz mit beiden Switches verbinden',
       fastManagement: 'Management und Backups auf die schnellsten Ports legen',
       autoPorts: 'StrataProx die Ports verteilen lassen',
       shareNetworks: 'Ein Netz für beide nutzen',
@@ -286,6 +287,8 @@ export const health: Translation<typeof en> = {
         ? '1 akzeptiertes Risiko, zur Hälfte seiner Punkte'
         : `${n} akzeptierte Risiken, je zur Hälfte ihrer Punkte`,
     floor: 'Unter 0 geht sie nicht.',
+    noRead: (n) =>
+      `${n} weitere ${n === 1 ? 'wurde' : 'wurden'} auf den Servern gefunden und ${n === 1 ? 'zählt' : 'zählen'} nicht: Die Zahl gilt der Planung.`,
     noInfo: 'Empfehlungen kosten nichts.',
     noUnknown: (n) =>
       n === 1

@@ -14,7 +14,9 @@ export function openProjectFile(
 ): ImportOutcome | { library: LibraryResult } {
   const result = parseProjectFile(text);
   if (!result.ok) return { ok: false, errors: result.errors };
-  if (name) result.project.config.meta.name = name.slice(0, 80);
+  const { meta } = result.project.config;
+  // Loaded once more, the two must not look the same.
+  meta.name = name ? name.slice(0, 80) : projectLibrary().nameFor(meta.name);
   const added = projectLibrary().begin(result.project);
   if (!added.ok) return { library: added };
   return { ok: true, name: result.project.config.meta.name };

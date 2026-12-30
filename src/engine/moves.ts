@@ -33,8 +33,10 @@ const HEADINGS = {
   os: ['os', 'system', 'betriebssystem', 'guest os', 'os according to the configuration file', 'os according to the vmware tools'], // prettier-ignore
   firmware: ['firmware', 'generation', 'firmware (bios/uefi) or generation (1/2)', 'firmware (bios/uefi) oder generation (1/2)'], // prettier-ignore
   cores: ['numcpu', 'cpus', 'cpu', 'vcpu', 'vcpus', 'cores', 'kerne', 'processorcount'],
-  memoryGb: ['memorygb', 'ram', 'ram (gb)', 'ram gb', 'memory (gb)', 'speicher (gb)'],
-  memoryMb: ['memory', 'memorymb', 'memory (mb)', 'memory mib'],
+  memoryGb: ['memorygb', 'ram', 'ram (gb)', 'ram gb', 'ram in gb', 'memory (gb)', 'memory gb', 'memory in gb', 'speicher (gb)', 'speicher in gb', 'arbeitsspeicher', 'arbeitsspeicher (gb)', 'arbeitsspeicher in gb', 'hauptspeicher', 'hauptspeicher (gb)'], // prettier-ignore
+  memoryMb: ['memory', 'memorymb', 'memory (mb)', 'memory mb', 'memory mib', 'ram (mb)', 'ram mb', 'arbeitsspeicher (mb)'], // prettier-ignore
+  template: ['template', 'vorlage'],
+  power: ['powerstate', 'power state', 'state', 'status', 'zustand'],
   disks: ['disks', 'disks (gb)', 'disk', 'disk (gb)', 'diskgb', 'platten (gb)'],
   diskMib: [
     'total disk capacity mib',
@@ -89,10 +91,30 @@ const number = (t: string) => {
   const n = Number(t.replace(/[^\d.,]/g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 };
+/** In GB; a unit in the cell counts for more than the one in the heading. */
+const inGb = (t: string, usual: 'GB' | 'MB'): number => {
+  const unit = /(t|g|m)i?b\s*$/i.exec(t)?.[1]?.toUpperCase() ?? usual[0];
+  const n = number(t);
+  return unit === 'T' ? n * 1024 : unit === 'M' ? Math.round(n / 102.4) / 10 : n;
+};
 const yes = (t: string) => /^(true|yes|ja|1|x|wahr)$/i.test(t);
 const isDc = (name: string) => /(^|[^a-z])(ad)?dc-?\d*($|[^a-z])/i.test(name);
 
-export type MovesRead = { ok: true; moves: Move[]; skipped: number } | { ok: false };
+/** What somebody should know about a list that was read: how many VMs, or which. */
+export interface MovesNotes {
+  /** The list says nothing about these. */
+  memory: number;
+  disks: number;
+  cores: number;
+  /** Left out: nothing runs in them. */
+  templates: string[];
+  /** Switched off on the old platform. */
+  off: string[];
+  /** Names that several have. */
+  twice: string[];
+}
+export type MovesRead =
+  { ok: true; moves: Move[]; skipped: number; notes: MovesNotes } | { ok: false };
 
 /** A list of VMs, from the old platform or filled in by hand. */
 export function parseMoves(text: string, config: ProjectConfig, plan: NetworkPlan): MovesRead {
@@ -105,6 +127,9 @@ export function parseMoves(text: string, config: ProjectConfig, plan: NetworkPla
       if (names.includes(name) && !at.has(column)) at.set(column, i);
   });
   if (!at.has('name')) return { ok: false };
+  const notes: MovesNotes = { memory: 0, disks: 0, cores: 0, templates: [], off: [], twice: [] };
+  // In a list of RVTools “Disks” says how many there are, not how large.
+  const counted = at.has('diskMib') || at.has('template');
   const networks = guestNetworks(config, plan);
   const moves: Move[] = [];
   let skipped = 0;
@@ -119,15 +144,28 @@ export function parseMoves(text: string, config: ProjectConfig, plan: NetworkPla
     const firmware = cell('firmware').toLowerCase();
     // Our own list has both in one cell: `10.10.40.21, VLAN 40`.
     const vlan = number(cell('vlan')) || number(/vlan\s*(\d+)/i.exec(`${cell('address')} ${cell('network')}`)?.[1] ?? ''); // prettier-ignore
-    const network = networks.find((n) => n.tag === vlan && vlan > 0)?.id ?? '';
+    if (yes(cell('template'))) {
+      notes.templates.push(name);
+      continue;
+    }
+    if (/off|aus|stopped|suspended/i.test(cell('power'))) notes.off.push(name);
+    // Without a VLAN, a network that is called the same here is the one.
+    const old = cell('network').toLowerCase();
+    const network =
+      networks.find((n) => n.tag === vlan && vlan > 0)?.id ??
+      (vlan === 0 && old
+        ? networks.find((n) => [n.id, ...n.label.split(' · ')].some((x) => x.toLowerCase() === old))
+            ?.id
+        : undefined) ??
+      '';
     const mib = number(cell('diskMib'));
-    const disks = cell('disks').split(/[\s,;+/]+/).map(number).filter((n) => n > 0); // prettier-ignore
+    const disks = counted ? [] : cell('disks').replace(/\s+(?=[tgm]i?b)/gi, '').split(/[\s,;+/]+/).map((x) => inGb(x, 'GB')).filter((n) => n > 0); // prettier-ignore
     const parsed = MoveSchema.safeParse({
       ...{ id: `m${moves.length + 1}`, name, os: cell('os').slice(0, 160) },
       firmware: /uefi|efi|^2$/.test(firmware) ? 'uefi' : /bios|^1$/.test(firmware) ? 'bios' : '',
       cores: Math.round(number(cell('cores'))),
       ...(at.has('vlan') || vlan > 0 ? { oldVlan: Math.min(4094, Math.round(vlan)) } : {}),
-      memoryGb: number(cell('memoryGb')) || Math.round(number(cell('memoryMb')) / 102.4) / 10,
+      memoryGb: inGb(cell('memoryGb'), 'GB') || inGb(cell('memoryMb'), 'MB'),
       disks: disks.length > 0 ? disks : mib > 0 ? [Math.ceil(mib / 1024)] : [],
       ...{
         network,
@@ -142,18 +180,33 @@ export function parseMoves(text: string, config: ProjectConfig, plan: NetworkPla
     if (parsed.success) moves.push(parsed.data);
     else skipped++;
   }
-  return moves.length > 0 ? { ok: true, moves, skipped } : { ok: false };
+  notes.memory = moves.filter((m) => m.memoryGb === 0).length;
+  notes.disks = moves.filter((m) => m.disks.length === 0).length;
+  notes.cores = moves.filter((m) => m.cores === 0).length;
+  const names = moves.map((m) => m.name.toLowerCase());
+  notes.twice = [...new Set(moves.map((m) => m.name).filter((n) => names.indexOf(n.toLowerCase()) !== names.lastIndexOf(n.toLowerCase())))]; // prettier-ignore
+  return moves.length > 0 ? { ok: true, moves, skipped, notes } : { ok: false };
 }
 
-/** Another list read later: what was decided for a VM stays, by its name. */
+/**
+ * Another list read later: what was decided for a VM stays, by its name. Of several with one name,
+ * each is the one with the same MAC address, then the same address, then the next in the list.
+ */
 export function mergeMoves(had: readonly Move[], read: readonly Move[]): Move[] {
   const fold = (s: string) => s.trim().toLowerCase();
-  const known = new Map(had.map((m) => [fold(m.name), m]));
+  const left = [...had];
+  const takeOut = (m: Move): Move | undefined => {
+    const same = left.filter((x) => fold(x.name) === fold(m.name));
+    const one =
+      same.find((x) => m.mac && x.mac === m.mac) ??
+      same.find((x) => m.address && x.address === m.address) ??
+      same[0];
+    if (one) left.splice(left.indexOf(one), 1);
+    return one;
+  };
   let next = Math.max(0, ...had.map((m) => Number(m.id.slice(1))));
-  const seen = new Set<string>();
   const out = read.map((m): Move => {
-    const old = known.get(fold(m.name));
-    seen.add(fold(m.name));
+    const old = takeOut(m);
     // A new VM in a network that was chosen before belongs there, too.
     const same = had.find((x) => x.oldNetwork && x.oldNetwork === m.oldNetwork)?.network ?? '';
     if (!old) return { ...m, id: `m${++next}`, network: m.network || same };
@@ -169,7 +222,7 @@ export function mergeMoves(had: readonly Move[], read: readonly Move[]): Move[] 
       },
     };
   });
-  return [...had.filter((m) => !seen.has(fold(m.name))), ...out].slice(0, MAX_MOVES);
+  return [...left, ...out].slice(0, MAX_MOVES);
 }
 
 /** The list with what became of it, for a spreadsheet; `parseMoves` reads it again. */

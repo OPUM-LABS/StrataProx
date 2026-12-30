@@ -15,7 +15,6 @@ import {
   extraRoom,
   isMetro,
   twoRoomsInUse,
-  qdeviceFailsWith,
   qdeviceRoom,
   serversAt,
   siteName,
@@ -41,6 +40,7 @@ import { poolsOn, storageCapacity } from './storageCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { switchWord } from './switchNames.ts';
+import { qdeviceVotesLost } from './switchNet.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
 import { networkSwitches } from '../model/switches.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -444,8 +444,7 @@ function siteEffects(
   // Quorum: a QDevice in another room keeps its votes; one in this room loses them too.
   // The same for one whose only switch stands here; the switch's own effects say so.
   if (d.hasQDevice && qdeviceRoom(config) === room) add('warning', t.site.qdeviceDown(own));
-  const votes =
-    d.expectedVotes - lost.length - (qdeviceFailsWith(config, room) ? d.qdeviceVotes : 0);
+  const votes = d.expectedVotes - lost.length - qdeviceVotesLost(config, plan, site);
   const quorate = votes >= d.quorum;
   if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired), ALL);

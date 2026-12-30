@@ -6,16 +6,25 @@ import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
 
 /** For whom the project is that is made here; asked only when there is a choice. */
-export function ForCustomer({ onChange }: { onChange?: (customer: string) => void } = {}) {
+export function ForCustomer({
+  onChange,
+  ask = false,
+}: {
+  onChange?: (customer: string) => void;
+  /** Nothing is chosen before somebody does: what came from elsewhere is of nobody here yet. */
+  ask?: boolean;
+} = {}) {
   const t = useT();
   const access = useAccess();
   const { activeId } = useLibraryIndex();
   const may = makesFor(access);
-  const [chosen, setChosen] = useState(() => customerForNew(activeId, access) ?? '');
+  const [chosen, setChosen] = useState(() => (ask ? '' : (customerForNew(activeId, access) ?? '')));
   if (access.customers.length < 2 || may.length === 0) return null;
   const value = may.some((c) => c.id === chosen)
     ? chosen
-    : (customerForNew(activeId, access) ?? '');
+    : ask
+      ? ''
+      : (customerForNew(activeId, access) ?? '');
   return (
     <Field label={t.projects.customers.forWhom} className="max-w-md">
       {(id) => (
@@ -29,6 +38,11 @@ export function ForCustomer({ onChange }: { onChange?: (customer: string) => voi
           }}
           className={inputClass}
         >
+          {value === '' && (
+            <option value="" disabled>
+              {t.projects.customers.choose}
+            </option>
+          )}
           {may.map((c) => (
             <option key={c.id} value={c.id}>
               {customerLabel(c, t)}

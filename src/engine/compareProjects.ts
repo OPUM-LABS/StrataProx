@@ -40,6 +40,7 @@ function keyNumbers(project: ProjectData, locale: Locale): Facts {
     locale,
     servers,
     project.guests,
+    project.moves,
   );
   const ha = haReadiness(config, plan.derived, evaluation, locale);
   const progress = planProgress(buildDeploymentPlan(config, plan, locale, servers), checklistState);

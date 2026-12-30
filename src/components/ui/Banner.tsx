@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 
 type Tone = 'error' | 'warning' | 'success' | 'info';
@@ -29,15 +29,22 @@ interface BannerProps {
   title: ReactNode;
   children?: ReactNode;
   onDismiss?: () => void;
+  /** Comes into sight whenever this is another one: what went wrong stands at the top of the page. */
+  shows?: unknown;
 }
 
-export function Banner({ tone, title, children, onDismiss }: BannerProps) {
+export function Banner({ tone, title, children, onDismiss, shows }: BannerProps) {
+  const self = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (shows) self.current?.scrollIntoView({ block: 'nearest' });
+  }, [shows]);
   const { box, Icon, icon = '' } = TONES[tone];
   const t = useT();
   return (
     <div
+      ref={self}
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex gap-3 rounded-lg border px-4 py-3 text-sm ${box}`}
+      className={`flex scroll-mt-24 gap-3 rounded-lg border px-4 py-3 text-sm ${box}`}
     >
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${icon}`} aria-hidden />
       <div className="min-w-0 flex-1">

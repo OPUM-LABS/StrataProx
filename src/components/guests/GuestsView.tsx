@@ -1,4 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useT } from '../../i18n/index.ts';
+import { bringBack, forgetRemoved, useRemovedGuest } from '../../store/removedGuest.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
 import { useRoute } from '../../lib/hashNav.ts';
 import { keepEditsOf } from '../../store/guestEdits.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -18,11 +22,17 @@ import { useGuestJob } from './useGuestJob.ts';
  * or the guide.
  */
 export function GuestsView() {
+  const t = useT().guests.list;
   const guests = useProject((s) => s.guests);
   const [route] = useRoute();
   const openId = route.view === 'guests' ? route.guest : undefined;
   const guest = guests.find((g) => g.id === openId);
   const creating = useGuestJob();
+  /** By its number now, the one it had when its form was opened. */
+  const [first, setFirst] = useState<ReadonlyMap<number, number>>(new Map());
+  const createdAt = useProject((s) => s.config.meta.createdAt);
+  const removed = useRemovedGuest(createdAt);
+  useEffect(() => forgetRemoved, []);
   useEffect(() => keepEditsOf(openId), [openId]);
   useEffect(() => () => keepEditsOf(undefined), []);
   return (
@@ -34,9 +44,20 @@ export function GuestsView() {
       ) : guest && route.view === 'guests' && route.leave ? (
         <GuestLeave guest={guest} />
       ) : guest ? (
-        <GuestEditor key={guest.id} guest={guest} creating={creating} />
+        <GuestEditor
+          key={first.get(guest.id) ?? guest.id}
+          guest={guest}
+          creating={creating}
+          // The same form under another number: what is typed next must not be lost.
+          onRenumber={(from, to) => setFirst((m) => new Map(m).set(to, m.get(from) ?? from))}
+        />
       ) : (
         <>
+          {removed && (
+            <Banner tone="info" title={t.removed(removed.name)} onDismiss={forgetRemoved}>
+              <Button onClick={bringBack}>{t.bringBack}</Button>
+            </Banner>
+          )}
           <GuestsIntro />
           {guests.length > 0 && <GuestUsage />}
           <GuestList />

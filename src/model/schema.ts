@@ -721,8 +721,8 @@ export type RouterConfig = z.infer<typeof RouterSchema>;
 export const SocketSchema = z
   .string()
   .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9 ./-]{0,11}$/, {
-    error: 'Up to 12 letters and digits, such as 1 or Gb2',
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N} ._/()-]{0,31}$/u, {
+    error: 'Up to 32 letters and digits, such as 1, Gb2 or PCIe 3 / port B',
   });
 
 export const NetworkSchema = z.object({
@@ -821,6 +821,8 @@ export const NetworkSchema = z.object({
    * goes, when the switch it would go to has no RJ45 port free; missing = the usual one.
    */
   jackOn: z.record(z.string().max(100), SwitchIdSchema).optional(),
+  /** Those of them somebody has put there: StrataProx leaves them where they are. */
+  jackKept: z.array(z.string().max(100)).max(200).optional(),
   /** What stands at the back of a server beside a port, by its name (model/sockets.ts). */
   sockets: z.record(NodeKeySchema, z.record(z.string().max(64), SocketSchema)).optional(),
   /** Ports that have no cable on purpose, by node number (model/noCable.ts). */
@@ -2165,6 +2167,8 @@ export type Repair = z.infer<typeof RepairSchema>;
 export const ChangeSchema = z.object({
   name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
   startedAt: isoDate,
+  /** Who began it; missing = without a login. */
+  by: z.string().max(80).optional(),
   before: ProjectConfigSchema,
   /** The guests as they were then; missing in changes begun before v2.1. */
   guests: GuestsSchema.optional(),

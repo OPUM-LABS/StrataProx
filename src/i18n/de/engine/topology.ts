@@ -117,7 +117,7 @@ export const topology: Translation<typeof en> = {
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>
     `Cluster mit ${nodes} Servern · ${votes} Stimmen, Quorum ${quorum}, verkraftet ${tolerated} ${tolerated === 1 ? 'Serverausfall' : 'Serverausfälle'}`,
   captionStandalone: 'Einzelner Server',
-  redundantSwitches: 'redundante Switches',
+  redundantSwitches: 'mehrere Switches',
   singleSwitch: 'ein Switch',
   manySwitches: (n) => `${n} Switches`,
   front: {
@@ -213,6 +213,10 @@ export const topology: Translation<typeof en> = {
       `${link} ist ausgefallen: Weboberfläche, SSH und API sind nicht erreichbar.`,
     migrationDown: (link) => `${link} ist ausgefallen: Live-Migration steht.`,
     backupNetworkDown: (link) => `${link} ist ausgefallen: Backups stehen.`,
+    qdeviceNoWay:
+      'Kein Server erreicht das QDevice mehr: Seine Stimme fehlt, bis der Switch zurück ist.',
+    upsUnheard: (names) =>
+      `Die Server hören die USV nicht mehr (${names}): Fällt jetzt der Strom aus, gehen sie hart aus.`,
     qdeviceDown: (letter) =>
       `Das QDevice (an Switch ${letter}) ist nicht erreichbar: seine Stimme fehlt, bis es zurück ist.`,
     storageHostDown: (ids, letter) =>

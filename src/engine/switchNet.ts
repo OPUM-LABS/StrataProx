@@ -1,11 +1,19 @@
 import type { ProjectConfig } from '../model/schema.ts';
-import { allSwitches, onlyForMaintenance, switchId, THIRD_SWITCH } from '../model/switches.ts';
+import { containsIp } from '../lib/ipv4.ts';
+import { qdeviceFailsWith, serversAt, siteRoom, switchRoom } from '../model/derive.ts';
+import {
+  allSwitches,
+  networkSwitches,
+  onlyForMaintenance,
+  switchId,
+  THIRD_SWITCH,
+} from '../model/switches.ts';
 import { peerPairs, plainLinks } from './cables.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { PortVlans, VlansAt } from './portVlans.ts';
 import type { SwitchFace } from './switchFaces.ts';
-import { switchCabling } from './switchFailure.ts';
+import { qdeviceSwitches, switchCabling } from './switchFailure.ts';
 import type { TrafficRole } from '../model/schema.ts';
 
 /**
@@ -161,4 +169,42 @@ export function cutOffServers(
       return cut.length > 0 ? [{ role, nodes: cut }] : [];
     }),
   ];
+}
+
+/**
+ * Whether a server that is left still reaches the QDevice: only then its votes count. The votes go
+ * over the network its address is in, or else over that of the management, where the way out is.
+ */
+export function qdeviceReached(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  { down = [], lost = [] }: { down?: readonly number[]; lost?: readonly number[] },
+): boolean {
+  const home = qdeviceSwitches(config).filter((i) => !down.includes(i));
+  if (home.length === 0) return false;
+  const pairs = switchPairs(config).filter((p) => !p.some((i) => down.includes(i)));
+  // Switches without a cable between them are told apart by a finding of their own.
+  const whole = islandsOf(config).length === 1;
+  const near = new Set(home.flatMap((i) => [...reachedFrom(pairs, i)]));
+  const address = config.cluster.qdeviceAddress;
+  const own = plan.assignments.find((a) => a.hostAddressed && address !== '' && containsIp(a.subnet, address)); // prettier-ignore
+  const { link } = own ?? plan.assignments.find((a) => a.role === 'management') ?? {};
+  if (!link) return true;
+  return allNodes(config).some((n) => {
+    if (lost.includes(n.index)) return false;
+    const at = switchCabling(config, planForNode(config, n.index, plan), n.index)[link];
+    // On the mesh, or nowhere in the plan: no switch takes it away.
+    if (!at || at.length === 0) return true;
+    return at.some((i) => !down.includes(i) && (!whole || near.has(i)));
+  });
+}
+
+/** The votes of the QDevice that are missing when this room fails. */
+export function qdeviceVotesLost(config: ProjectConfig, plan: NetworkPlan, site: 0 | 1): number {
+  const { hasQDevice, qdeviceVotes } = plan.derived;
+  if (!hasQDevice) return 0;
+  const room = siteRoom(site);
+  const down = networkSwitches(config).filter((i) => switchRoom(config, i) === room);
+  const gone = qdeviceFailsWith(config, room) || !qdeviceReached(config, plan, { down, lost: serversAt(config, site) }); // prettier-ignore
+  return gone ? qdeviceVotes : 0;
 }

@@ -488,6 +488,8 @@ export const checklist = {
     title: 'Configure multipath',
     detail: (paths: number) =>
       `Install multipath-tools, add the LUN WWIDs and verify ${paths} active paths per LUN.`,
+    detailOneNetwork:
+      'Install multipath-tools and add the LUN WWIDs. Both paths go over one network, so with one address on each side only one path shows. Give each path a network of its own first (Networking) for two.',
     detailMetro: (paths: number) =>
       `Install multipath-tools, add the LUN WWIDs and verify ${paths * 2} paths per LUN: ${paths} to each array.`,
     wwidComment: '# WWID',
@@ -690,8 +692,8 @@ export const checklist = {
     },
     room: {
       title: (room: string) => `Failover test: ${room} fails`,
-      action: (room: string) =>
-        `In a maintenance window, power off everything in ${room} at once: its servers hard through their BMC, its switch and its storage. Watch from the other room.`,
+      action: (room: string, sw: boolean, storage: boolean) =>
+        `In a maintenance window, power off everything in ${room} at once: its servers hard through their BMC${sw && storage ? ', its switch and its storage' : sw ? ' and its switch' : storage ? ' and its storage' : ''}. Watch from the other room.`,
       recover: (room: string, ceph: boolean) =>
         `Power ${room} back on, the switch first, then the servers; all must rejoin the cluster${ceph ? ' and `ceph -s` must return to HEALTH_OK' : ''}.`,
     },
@@ -796,8 +798,8 @@ export const checklist = {
   },
   'validate.power': {
     title: 'Test the power failure',
-    detail: (cluster: boolean, rooms: boolean) =>
-      `In a maintenance window, before the VMs matter. First pull the mains plug of the UPS for a minute: the status must change to OB and nothing may stop. ${rooms ? 'Then shut down one room alone, with its plugs out: its guests must start in the other room. At last, ' : 'Then, '}with the plugs of all UPSs out, start the real shutdown${cluster ? ' on all servers at the same time' : ''} and measure the time; it must stay well below 10 minutes. If the mains comes back before the battery is empty, the servers stay off: switch them on from their BMC.`,
+    detail: (cluster: boolean, rooms: string[], several: boolean) =>
+      `In a maintenance window, before the VMs matter. First pull the mains plug of the UPS for a minute: the status must change to OB and nothing may stop. ${rooms.length > 0 ? `Then shut down ${rooms.length > 1 ? 'one room' : rooms[0]} alone, with its plugs out: its guests must start in the other room. ${rooms.length > 1 ? '' : 'Not the other room: without it the cluster stops. '}At last, ` : several ? 'Do not shut down a single room to try it: this design does not survive that. Then, ' : 'Then, '}with the plugs of all UPSs out, start the real shutdown${cluster ? ' on all servers at the same time' : ''} and measure the time; it must stay well below 10 minutes. If the mains comes back before the battery is empty, the servers stay off: switch them on from their BMC.`,
     runtimeComment: '# seconds the battery lasts at the current load',
     fsdComment: '# on every server: shuts down as if the battery were empty',
     back: '# once the power is back and all servers are up:',

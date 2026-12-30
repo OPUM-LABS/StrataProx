@@ -45,6 +45,14 @@ export const portFinder = {
   switchesAsk:
     'Are the cables in as they will stay? Then the design can take over which switch and which port each one goes to.',
   switchesKept: 'The switches and their ports are in the design as they are now.',
+  switchesOpen: (ports: string[]) =>
+    `Not in the design as they are: ${ports.join('; ')}. Look at the ports of that switch under “Switches & cables”.`,
+  switchesSilent: (ports: string[]) =>
+    `${ports.join(', ')}: planned with a cable, but nothing is plugged in.`,
+  socketTaken: (socket: string, port: string) =>
+    `“${socket}” is already ${port}. If that is wrong, empty it there first.`,
+  notThere: (port: string, host: string, has: string) =>
+    `${host} has no port “${port}”. It has: ${has}`,
   switchesTake: (n: number) =>
     n === 1 ? 'Take over 1 switch port' : `Take over ${n} switch ports`,
   here: 'something happens here',

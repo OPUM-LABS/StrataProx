@@ -1,5 +1,6 @@
 import type { Locale } from '../i18n/types.ts';
-import { NIC_SPEED_GBPS } from '../model/derive.ts';
+import { NIC_SPEED_GBPS, switchRoom } from '../model/derive.ts';
+import { upsRooms } from '../model/ups.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig, SwitchFacesConfig, SwitchId } from '../model/schema.ts';
 import { withUplink } from '../model/storageEdit.ts';
@@ -173,7 +174,13 @@ export function staysHere(
   cable: Plugged,
   to: SwitchId,
 ): Stays | null {
-  if (cable.of === 'mgmt') return 'maintenance';
+  if (isJack(config, cable)) {
+    if (cable.of === 'mgmt' && config.network.oob.placement !== 'shared') return 'maintenance';
+    const from = switchFaces(config, plan).find((f) => f.cables.some((x) => x.key === cable.key));
+    const [here, there] = [from ? switchIndex(from.id) : 0, switchIndex(to)];
+    if (!networkSwitches(config).includes(there)) return 'only';
+    return switchRoom(config, here) === switchRoom(config, there) ? null : 'room';
+  }
   if (cable.of === 'peer') return 'switches';
   if (cable.of === 'own' || cable.of === 'server') return null;
   if (!movable(config, plan).has(cable.key)) {
@@ -181,6 +188,27 @@ export function staysHere(
     return run && run.device !== 'router' && run.count > 1 ? 'both' : 'room';
   }
   return networkSwitches(config).includes(switchIndex(to)) ? null : 'only';
+}
+
+/** A port for remote maintenance or a UPS: which switch in the room it goes to does not matter to it. */
+const isJack = (config: ProjectConfig, cable: Plugged): boolean =>
+  cable.of === 'mgmt' ||
+  upsRooms(config).some((r) => r.names.some((name) => cable.key === `${name}/1`));
+
+/** Somebody puts its cable on this switch (`network.jackOn`); on its usual one nothing is noted. */
+function withJackOn(c: ProjectConfig, key: string, to: SwitchId): ProjectConfig {
+  const jackOn = { ...c.network.jackOn };
+  delete jackOn[key];
+  const kept = (c.network.jackKept ?? []).filter((k) => k !== key);
+  const plain = { ...c, network: { ...c.network, jackOn, jackKept: kept } };
+  const usual = switchFaces(plain, planNetwork(plain)).find((f) => f.cables.some((x) => x.key === key)); // prettier-ignore
+  if (usual?.id !== to) {
+    jackOn[key] = to;
+    kept.push(key);
+  }
+  if (Object.keys(jackOn).length === 0) delete (plain.network as Partial<typeof plain.network>).jackOn; // prettier-ignore
+  if (kept.length === 0) delete (plain.network as Partial<typeof plain.network>).jackKept;
+  return plain;
 }
 
 /** `server-2/0.1`: the server, and the port as all of them have it. */
@@ -219,6 +247,10 @@ function onSwitch(
 ): ProjectConfig {
   const index = switchIndex(to.id);
   const server = portOfServer(cable.key);
+  if (isJack(c, cable)) {
+    const faces = without(withDrawn(c.switchFaces, to), from, cable.key);
+    return { ...withJackOn(c, cable.key, to.id), switchFaces: faces };
+  }
   if (!server) {
     const next = withMovedHere(c, { face: from, cable, port: '' }, to, 1);
     // Drawn as before: what is in port 1 stays there.

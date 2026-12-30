@@ -1,3 +1,4 @@
+import { freeSpace } from './guestRoom.ts';
 import type { FitLink } from '../lib/customerFit.ts';
 import { containsIp } from '../lib/ipv4.ts';
 import { PBS_ID, usesPbs } from '../model/backupTargets.ts';
@@ -71,7 +72,9 @@ export function suggestLeaving(
     const same =
       there.find((n) => n.subnet !== '' && n.subnet === old?.subnet) ??
       there.find((n) => wireTag(to.config, n) !== null && wireTag(to.config, n) === wireTag(from, old)); // prettier-ignore
-    // With one network only there is nothing to choose.
+    // With one network on both sides there is nothing to choose; else a machine of a DMZ would land
+    // in the only one there without a word.
+    if (!same && here.filter((n) => n.subnet !== '').length > 1) return '';
     return same?.id ?? (there.filter((n) => n.subnet !== '').length === 1 ? there.find((n) => n.subnet !== '')!.id : ''); // prettier-ignore
   });
   return {
@@ -92,7 +95,7 @@ export function needsAddress(guest: Guest, to: OtherCluster, v: Leaving): boolea
 
 export type LeaveNote =
   /** It cannot go like this. */
-  | 'noStorage' | 'openNet' | 'idTaken' | 'older'
+  | 'noStorage' | 'tooSmall' | 'openNet' | 'idTaken' | 'older'
   /** To do before. */
   | 'device' | 'folders' | 'ha' | 'snapshots' | 'replication' | 'address' | 'memory' | 'key'
   /** To know. */
@@ -101,7 +104,7 @@ export interface LeaveFinding {
   id: LeaveNote;
   level: 'stop' | 'do' | 'know';
 }
-const STOPS: readonly LeaveNote[] = ['noStorage', 'openNet', 'idTaken', 'older'];
+const STOPS: readonly LeaveNote[] = ['noStorage', 'tooSmall', 'openNet', 'idTaken', 'older'];
 const KNOWS: readonly LeaveNote[] = ['container', 'offline', 'experimental', 'backups', 'size'];
 
 /** Whether it may go on running: only when nothing about its network changes. */
@@ -144,6 +147,8 @@ export function leaveFindings(
   const ram = to.config.cluster.compute.ramPerNodeGb;
   const is: Record<LeaveNote, boolean> = {
     noStorage: !guestStorages(to.config, isContainer(guest)).some((s) => s.id === v.storage),
+    // It could never fit there, however empty that one is.
+    tooSmall: guestDiskGb(guest) > (freeSpace(to.config, null, v.storage) ?? Infinity),
     openNet: v.nets.some((n) => n === ''),
     idTaken: to.guestIds.includes(v.id),
     older: to.config.meta.pveVersion < from.meta.pveVersion,

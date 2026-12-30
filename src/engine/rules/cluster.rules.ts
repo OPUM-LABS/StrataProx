@@ -1,3 +1,5 @@
+import { planNetwork } from '../networkGenerator.ts';
+import { qdeviceVotesLost } from '../switchNet.ts';
 import { KMS_MIN_SERVERS, windowsLicensing } from '../../model/windowsLicensing.ts';
 import {
   computeSizing,
@@ -53,19 +55,25 @@ export const clusterRules: Rule[] = [
       // A QDevice in room C keeps its votes when a room fails; one in a server room goes too, and
       // so does one whose only switch stands there.
       const qdevice = d.hasQDevice ? qdeviceRoom(config) : null;
+      const plan = planNetwork(config);
       const stops = ([0, 1] as const).filter(
         (s) =>
-          d.expectedVotes -
-            serversAt(config, s).length -
-            (qdeviceFailsWith(config, siteRoom(s)) ? d.qdeviceVotes : 0) <
+          d.expectedVotes - serversAt(config, s).length - qdeviceVotesLost(config, plan, s) <
           d.quorum,
       );
+      // It stands well, but the servers that are left have no way to it.
+      const unreached = (s: 0 | 1) =>
+        !qdeviceFailsWith(config, siteRoom(s)) && qdeviceVotesLost(config, plan, s) > 0;
       const tt = t.cluster['quorum.site-loss'];
       if (stops.length === 2)
         return {
           severity: 'critical',
           title: tt.titleBoth,
-          detail: d.hasQDevice ? tt.detailBoth : tt.detailBothNoQdevice,
+          detail: !d.hasQDevice
+            ? tt.detailBothNoQdevice
+            : unreached(0) || unreached(1)
+              ? tt.detailQdeviceWay(siteName(config, unreached(0) ? 0 : 1))
+              : tt.detailBoth,
           inputs: {
             a: serversAt(config, 0).length,
             b: serversAt(config, 1).length,
@@ -96,9 +104,11 @@ export const clusterRules: Rule[] = [
               ? tt.detailQdeviceHere(letter)
               : qdeviceFailsWith(config, siteRoom(stops[0]!))
                 ? tt.detailQdeviceSwitch(letter)
-                : d.isEvenNodeCount
-                  ? tt.detailOne(letter)
-                  : tt.detailOneOdd(letter),
+                : unreached(stops[0]!)
+                  ? tt.detailQdeviceWay(letter)
+                  : d.isEvenNodeCount
+                    ? tt.detailOne(letter)
+                    : tt.detailOneOdd(letter),
           inputs: {
             a: serversAt(config, 0).length,
             b: serversAt(config, 1).length,

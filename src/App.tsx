@@ -17,7 +17,7 @@ import { ChangeRail } from './components/layout/ChangeRail.tsx';
 import { TopBar } from './components/layout/TopBar.tsx';
 import { PageFileDrop } from './components/import/PageFileDrop.tsx';
 import type { CollectorText } from './store/takeReads.ts';
-import { fileKind } from './engine/collector.ts';
+import { fileKind, isBrokenProject } from './engine/collector.ts';
 import { openProjectFile, type ImportOutcome } from './store/openProjectFile.ts';
 import { importSession, setImportSession, useImportSession } from './store/importSession.ts';
 import { ChangeView } from './components/change/ChangeView.tsx';
@@ -132,9 +132,15 @@ export default function App() {
   const restoredFrom = useProject((s) => s.restoredFrom);
   const saveFailed = useSaveFailed();
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
-  const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
-  const noOutcome = useCallback(() => setImportOutcome(null), []);
-  const [libraryError, setLibraryError] = useState<string | null>(null);
+  /** With the project that was open then: on the page of another one it says nothing any more. */
+  const [outcome, setOutcome] = useState<{ of: string; is: ImportOutcome } | null>(null);
+  const importOutcome = outcome && (outcome.is.ok || outcome.of === activeId) ? outcome.is : null;
+  const setImportOutcome = (is: ImportOutcome | null) => setOutcome(is && { of: activeId, is });
+  const noOutcome = useCallback(() => setOutcome(null), []);
+  const [libraryError, setLibraryProblem] = useState<{ error: string } | null>(null);
+  // A new object each time: the same problem once more comes into sight again.
+  const setLibraryError = (error: string | null) =>
+    setLibraryProblem(error === null ? null : { error });
   const [disclaimerSeen, setDisclaimerSeen] = useState(
     () => localStorage.getItem(DISCLAIMER_KEY) === 'seen',
   );
@@ -217,13 +223,15 @@ export default function App() {
       projectId: null,
     });
   };
-  const dropFiles = (files: CollectorText[]) => {
+  /** Files that are none of ours, or a project that is cut off: said, and nothing else is done. */
+  const sayUnknown = (files: CollectorText[]) => {
     const unknown = files.filter((f) => fileKind(f.text) === 'unknown');
-    if (unknown.length > 0)
-      setImportOutcome({
-        ok: false,
-        errors: unknown.map((f) => t.projects.importCluster.notOurs(f.source)),
-      });
+    const c = t.projects.importCluster;
+    const say = (f: CollectorText) => (isBrokenProject(f.text) ? c.broken : c.notOurs)(f.source);
+    if (unknown.length > 0) setImportOutcome({ ok: false, errors: unknown.map(say) });
+  };
+  const dropFiles = (files: CollectorText[]) => {
+    sayUnknown(files);
     const opened = files
       .filter((f) => fileKind(f.text) === 'project')
       .map((f) => openProject(f.text))
@@ -258,10 +266,11 @@ export default function App() {
   /** Files on the start page: a project opens, what the collector wrote goes to the import. */
   const startWithFiles = (files: CollectorText[], name: string) => {
     const saved = files.filter((f) => fileKind(f.text) === 'project');
-    const rest = files.filter((f) => fileKind(f.text) !== 'project');
+    const rest = files.filter((f) => fileKind(f.text) === 'collector');
     // Of several, each keeps its own name.
     const called = saved.length === 1 ? name : '';
     const opened = saved.map((f) => openProject(f.text, called)).some(Boolean);
+    sayUnknown(files);
     if (rest.length > 0) {
       toImport(rest);
       navigate({ view: 'import' });
@@ -441,17 +450,21 @@ export default function App() {
               </Banner>
             )}
             {saveFailed && (
-              <Banner tone="error" title={t.app.saveFailedTitle}>
-                <p>{hasService ? t.app.saveFailedService : t.app.saveFailedBody}</p>
-              </Banner>
+              // In sight wherever somebody types: all of it would be gone.
+              <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-10 rounded-lg bg-white shadow-lg dark:bg-slate-900">
+                <Banner tone="error" title={t.app.saveFailedTitle}>
+                  <p>{hasService ? t.app.saveFailedService : t.app.saveFailedBody}</p>
+                </Banner>
+              </div>
             )}
             {libraryError && (
               <Banner
                 tone="error"
                 title={t.projects.failed}
+                shows={libraryError}
                 onDismiss={() => setLibraryError(null)}
               >
-                {t.projects.failedBody(libraryError)}
+                {t.projects.failedBody(t.common.validationError(libraryError.error))}
               </Banner>
             )}
             {dropped.length > 0 && (
@@ -480,6 +493,7 @@ export default function App() {
               <Banner
                 tone="error"
                 title={t.app.importFailed}
+                shows={outcome}
                 onDismiss={() => setImportOutcome(null)}
               >
                 <ul className="list-disc space-y-0.5 pl-4 font-mono text-xs">

@@ -48,6 +48,13 @@ export const portFinder: Translation<typeof en> = {
   switchesAsk:
     'Stecken die Kabel so, wie sie bleiben? Dann kann die Planung übernehmen, zu welchem Switch und welchem Port jedes geht.',
   switchesKept: 'Die Switches und ihre Ports stehen so in der Planung, wie sie jetzt sind.',
+  switchesOpen: (ports) =>
+    `Nicht so in der Planung, wie sie sind: ${ports.join('; ')}. Sieh dir die Ports dieses Switches unter „Switches & Kabel“ an.`,
+  switchesSilent: (ports) =>
+    `${ports.join(', ')}: mit einem Kabel geplant, aber es steckt nichts drin.`,
+  socketTaken: (socket, port) =>
+    `„${socket}“ ist schon ${port}. Ist das falsch, leere es zuerst dort.`,
+  notThere: (port, host, has) => `${host} hat keinen Port „${port}“. Er hat: ${has}`,
   switchesTake: (n) => (n === 1 ? '1 Switch-Port übernehmen' : `${n} Switch-Ports übernehmen`),
   here: 'hier tut sich etwas',
   lost: 'Er antwortet nicht. Steckt das Kabel, über das er sich meldet, und ist der Server an? War er aus, starte ihn noch einmal vom Stick: Deine Auswahl bleibt.',

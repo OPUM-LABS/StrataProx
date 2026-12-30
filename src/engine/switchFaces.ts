@@ -22,8 +22,8 @@ import {
   deviceCables,
   linkCables,
   type CableRun,
-  peerCables,
-  peerPairs,
+  peerCable,
+  peerLinks,
   cableToSwitch,
 } from './cables.ts';
 import { namedNics } from '../model/nicNames.ts';
@@ -155,7 +155,7 @@ function portsOf(
 }
 
 /** The port a switch means; null when the picture has none like it. */
-function portCalled(ports: readonly FacePort[], read: string): FacePort | null {
+export function portCalled(ports: readonly FacePort[], read: string): FacePort | null {
   const named = ports.find((p) => p.label.toLowerCase() === last(read).trim().toLowerCase());
   const told = portNumber(read);
   if (named) return named;
@@ -314,26 +314,21 @@ function cablesOf(
   if (onlyForMaintenance(config))
     oob.ports.filter((p) => p.cabled && p.switch === null).forEach((p) => mgmt('oob', p));
 
-  const peer = cableRuns(config, plan).find((r) => r.use === 'peer');
-  if (peer) {
-    /** How many it has already: one in the middle of a stack has cables to both sides. */
-    const used = new Map<number, number>();
-    for (const pair of peerPairs(config)) {
-      const from = pair.map((i) => used.get(i) ?? 0);
-      for (const [side, i] of pair.entries()) {
-        const other = pair[1 - side]!;
-        for (let k = 1; k <= peerCables(config); k++)
+  if (cableRuns(config, plan).some((r) => r.use === 'peer'))
+    for (const link of peerLinks(config)) {
+      const { speed, cable } = peerCable(config, plan, link);
+      for (const [side, i] of link.pair.entries()) {
+        const other = link.pair[1 - side]!;
+        for (const [k, key] of link.keys[side]!.entries())
           add(at(i), {
-            ...{ key: `peer/${from[side]! + k}`, of: 'peer', speed: peer.speed },
-            ...ofRun(peer),
-            port: t.cable(k),
-            far: { on: at(other), key: `peer/${from[1 - side]! + k}` },
+            ...{ key, of: 'peer', speed },
+            ...ofRun({ key: 'peer', cable }),
+            port: t.cable(k + 1),
+            far: { on: at(other), key: link.keys[1 - side]![k]! },
             device: deviceName(config, switchKey(other)) ?? names.switchName(letterOf(config, other), false), // prettier-ignore
           });
-        used.set(i, from[side]! + peerCables(config));
       }
     }
-  }
 
   const links = linkCables(config, plan);
   for (const o of config.switchFaces?.own ?? []) {
@@ -471,6 +466,12 @@ export function switchFaces(
       // Suggested ports are as their cables need them.
       if (guessed && c.plug && !onlySlots(p.speed)) p.plug = c.plug;
       p.misfit = misfitOf(c, p);
+      // The switch itself says that this cable is in it: so the port is as fast as that.
+      if (guessed && c.read && c.speed && NIC_SPEED_GBPS[p.speed] < NIC_SPEED_GBPS[c.speed]) {
+        p.speed = c.speed;
+        p.plug = c.plug ?? usualPlug(c.speed);
+        p.misfit = misfitOf(c, p);
+      }
       p.slow = c.speed !== null && NIC_SPEED_GBPS[p.speed] < NIC_SPEED_GBPS[c.speed];
       return true;
     };
@@ -586,6 +587,12 @@ function plugsOf(
   return other.length > 0 ? Object.fromEntries(other.map((p) => [p.number, p.plug])) : undefined;
 }
 
+/** The ports with another speed than their group. */
+const speedsApart = (face: SwitchFace): Record<string, NicSpeed> | undefined => {
+  const other = face.ports.filter((p) => p.speed !== face.groups[p.group]!.speed);
+  return other.length > 0 ? Object.fromEntries(other.map((p) => [p.number, p.speed])) : undefined;
+};
+
 /** What is said about the switches, with the ports of this one as they are drawn. */
 export const withDrawn = (
   all: SwitchFacesConfig | undefined,
@@ -593,7 +600,10 @@ export const withDrawn = (
 ): SwitchFacesConfig =>
   all?.faces[face.id]
     ? all
-    : withFace(all, face.id, { groups: face.groups, plugs: plugsOf(face.ports, face.groups) });
+    : withFace(all, face.id, {
+        ...{ groups: face.groups, plugs: plugsOf(face.ports, face.groups) },
+        speeds: speedsApart(face),
+      });
 
 /** The cables are plugged in as they are drawn: the proposal stays as it is. */
 export const asDrawn = (all: SwitchFacesConfig, face: SwitchFace): SwitchFacesConfig =>

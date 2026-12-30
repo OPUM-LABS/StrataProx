@@ -1,3 +1,4 @@
+import { guestsWithoutRoom, roomWords } from './guestRoom.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { memoryFull, sizeOf } from './guestSizing.ts';
 import { killedText, memoryText } from './memoryTexts.ts';
@@ -103,9 +104,12 @@ export function newGuest(
 
 /** Puts a new guest on the plan's first storage and network. */
 export function placeGuest(guest: Guest, config: ProjectConfig, plan: NetworkPlan): Guest {
+  const [storage] = guestStorages(config, guest.kind === 'container');
   return {
     ...guest,
-    storage: guestStorages(config, guest.kind === 'container')[0]?.id ?? '',
+    storage: storage?.id ?? '',
+    // As the design says of the VMs; on a disk of one server HA has nothing to start it from.
+    ha: config.cluster.haRequired && config.cluster.deployment === 'cluster' && storage !== undefined && !local(storage), // prettier-ignore
     network: guestNetworks(config, plan)[0]?.id ?? '',
   };
 }
@@ -384,7 +388,11 @@ export function savedNotices(
   const others = rivals(guest, guests, config, servers);
   return {
     memory: gaps.memory ?? [],
-    warnings: [...guestProblems(guest, others, config, plan, locale), ...gaps.warnings],
+    warnings: [
+      ...guestProblems(guest, others, config, plan, locale),
+      ...roomWords(guestsWithoutRoom(guests, config, liveCluster(servers, config.cluster.nodeCount)).find((x) => x.guest.id === guest.id), locale), // prettier-ignore
+      ...gaps.warnings,
+    ],
     notes: [...gaps.notes, ...(config.meta.running ? planLimits(guest, config, plan, locale) : [])],
   };
 }

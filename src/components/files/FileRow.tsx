@@ -229,6 +229,8 @@ function Edit({
   const [name, setName] = useState(f.name);
   const [kind, setKind] = useState(f.kind);
   const [note, setNote] = useState(f.note ?? '');
+  /** What this form began with; the list may show a newer state by now. */
+  const [was] = useState({ name: f.name, note: f.note ?? '' });
   const [project, setProject] = useState(f.project ?? '');
   /** What it belongs to in the project; as it is, also when that is gone. */
   const now = f.of && f.project ? (placeOf(f.of, placesOf(f.project))?.place.key ?? 'gone') : '';
@@ -239,6 +241,7 @@ function Edit({
   const save = () => {
     const to = places.find((p) => p.key === place);
     onSave({
+      was,
       ...{ name: name.trim(), kind, note, project, until, warn },
       // One that is not touched keeps what it says.
       ...((place !== now || project !== (f.project ?? '')) && {

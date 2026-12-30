@@ -7,6 +7,15 @@ import type {
 } from '../../model/schema.ts';
 
 /** Words and labels used across the app. */
+/** What the parser and the browser say, in words. */
+function plainValidation(message: string): string {
+  if (message.startsWith('Not valid JSON')) return 'The file is cut off or damaged.';
+  if (/quota/i.test(message))
+    return 'This browser has no more room. Delete projects you no longer need, then try again.';
+  const m = /^(\S+): Too (small|big): expected \S+ to be [<>]=?(\S+)$/.exec(message);
+  return m ? `${m[1]}: must be ${m[2] === 'small' ? 'at least' : 'at most'} ${m[3]}` : message;
+}
+
 export const common = {
   language: 'Language',
   none: 'none',
@@ -18,7 +27,7 @@ export const common = {
    */
   /** Localises the decimal point of an already formatted number such as `1.92 TB`. */
   num: (formatted: string): string => formatted,
-  validationError: (message: string): string => message,
+  validationError: plainValidation,
   /** The search over everything (components/search). */
   search: {
     open: 'Search',

@@ -64,6 +64,7 @@ export function projectCard(
       locale,
       servers,
       guests,
+      project.moves,
     ] as const),
   );
   const progress = planProgress(plan, checklistState);

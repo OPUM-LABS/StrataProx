@@ -1,3 +1,4 @@
+import { crc32 } from './zip.ts';
 import type { Guest } from '../model/guests.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import {
@@ -45,6 +46,11 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
   const body = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
+
+/** One letter changed on the way can still give a project that reads well, with other numbers. */
+const sumOf = (json: string): string =>
+  crc32(new TextEncoder().encode(json)).toString(16).padStart(8, '0');
+const CHECK = /,"check":"([0-9a-f]{8})"\}$/;
 
 function toBase64Url(bytes: Uint8Array): string {
   let bin = '';
@@ -317,7 +323,8 @@ export async function encodeShare(
   }
   const short = JSON.stringify(file);
   // A link that opens as something else would be worse than a long one.
-  const json = sameProject(full, short) ? short : full;
+  const plain = sameProject(full, short) ? short : full;
+  const json = `${plain.slice(0, -1)},"check":"${sumOf(plain)}"}`;
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
   return `${VERSION}.${toBase64Url(packed)}`;
 }
@@ -343,6 +350,10 @@ export async function decodeShare(payload: string): Promise<ShareResult> {
     // Cut off while copying, or changed by hand.
     return { ok: false, error: { kind: 'damaged' } };
   }
+  // Links from before this have no sum.
+  const sum = CHECK.exec(json)?.[1];
+  if (sum && sumOf(json.replace(CHECK, '}')) !== sum)
+    return { ok: false, error: { kind: 'damaged' } };
   const parsed = parseProjectFile(json);
   return parsed.ok
     ? { ok: true, project: parsed.project }

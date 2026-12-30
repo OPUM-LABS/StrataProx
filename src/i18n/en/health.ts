@@ -101,6 +101,7 @@ export const health = {
       twoNetworks: 'Two networks for the SAN, one for each path',
       fastStorage: 'Give the storage the faster ports',
       freeVlans: 'Give each network a VLAN of its own',
+      managementBoth: 'Connect the management network to both switches',
       fastManagement: 'Put management and backups on the fastest ports',
       autoPorts: 'Let StrataProx arrange the ports',
       shareNetworks: 'Use one network for both',
@@ -293,6 +294,8 @@ export const health = {
         ? '1 accepted risk, at half its points'
         : `${n} accepted risks, each at half its points`,
     floor: 'It does not go below 0.',
+    noRead: (n: number) =>
+      `${n} more ${n === 1 ? 'was' : 'were'} found on the servers and ${n === 1 ? 'does' : 'do'} not count: the number is about the design.`,
     noInfo: 'Recommendations cost nothing.',
     noUnknown: (n: number) =>
       n === 1

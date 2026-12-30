@@ -33,7 +33,7 @@ function leaves(a: unknown, b: unknown, path: Path, out: { path: Path; a: unknow
   else out.push({ path, a, b });
 }
 
-const QUIET = new Set(['updatedAt', 'createdAt']);
+const QUIET = new Set(['made', 'updatedAt', 'createdAt']);
 
 /** The setting a path in the design belongs to: the longest one that begins like it. */
 export function settingAt(path: Path): { field: string; label: (t: Messages) => string } | null {

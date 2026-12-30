@@ -19,9 +19,11 @@ const link =
 export function SyncNotices({ notices }: { notices: readonly SyncNotice[] }) {
   const t = useT().projects.sync;
   if (notices.length === 0) return null;
-  const old = notices.filter((n) => n.kind !== 'theirs' && n.kind !== 'merged');
+  const own = ['theirs', 'merged', 'notSaved'];
+  const old = notices.filter((n) => !own.includes(n.kind));
   return (
-    <div className="sticky top-[calc(var(--header-h,4rem)+var(--guide-h,0px)+0.5rem)] z-[17] flex flex-col gap-2 rounded-md bg-slate-50 print:hidden dark:bg-slate-950">
+    // Beside the page, not above it: nothing somebody is about to click moves away.
+    <div className="fixed right-4 bottom-4 z-30 flex max-h-[60vh] w-[26rem] max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-md bg-slate-50 shadow-lg max-lg:bottom-20 print:hidden dark:bg-slate-950">
       {old.length > 0 && (
         <Banner
           tone="info"
@@ -30,17 +32,62 @@ export function SyncNotices({ notices }: { notices: readonly SyncNotice[] }) {
         >
           {old.map((n, i) => (
             <p key={i}>
-              {(t[n.kind as 'conflict'] as (...a: string[]) => string)(n.name, n.variant)}
+              {(t[n.kind as 'conflict'] as (...a: string[]) => string)(
+                n.name,
+                n.variant,
+                n.by || t.somebody,
+              )}
             </p>
           ))}
         </Banner>
       )}
       {notices
         .filter((n) => !old.includes(n))
-        .map((n) => (
-          <Changes key={`${n.kind} ${n.id}`} notice={n} />
-        ))}
+        .map((n) =>
+          n.kind === 'notSaved' ? (
+            <NotSaved key={`${n.kind} ${n.id}`} notice={n} />
+          ) : (
+            <Changes key={`${n.kind} ${n.id}`} notice={n} />
+          ),
+        )}
     </div>
+  );
+}
+
+/** The texts somebody wrote, wherever they stand. */
+function textsIn(a: unknown, b: unknown): string[] {
+  if (a === b) return [];
+  if (typeof b === 'string') return b.length > 12 ? [b] : [];
+  if (typeof b !== 'object' || b === null) return [];
+  return Object.entries(b).flatMap(([k, v]) =>
+    k === 'updatedAt' ? [] : textsIn((a as Record<string, unknown> | undefined)?.[k], v),
+  );
+}
+
+/** What was typed when the right to edit went: to copy it, as it is saved nowhere. */
+function NotSaved({ notice: n }: { notice: SyncNotice }) {
+  const t = useT();
+  const s = t.projects.sync;
+  const all = whatChanged(n.before!, n.after!, t);
+  if (all.length === 0) return null;
+  return (
+    <Banner
+      tone="warning"
+      title={s.notSaved(n.name)}
+      onDismiss={() => serviceProjects()?.dismissNotices((x) => x === n)}
+    >
+      <p>{all.map((c) => (c.to ? `${c.label}: ${c.to}` : c.label)).join(' · ')}</p>
+      {textsIn(n.before, n.after).map((text, i) => (
+        <textarea
+          key={i}
+          readOnly
+          rows={4}
+          value={text}
+          aria-label={s.notSavedText}
+          className="mt-2 w-full rounded-sm border border-current bg-transparent p-2 font-mono text-[13px]"
+        />
+      ))}
+    </Banner>
   );
 }
 
@@ -49,30 +96,41 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
   const s = t.projects.sync;
   const w = t.projects.whatChanged;
   const who = n.by || s.somebody;
-  const [taken, setTaken] = useState<number[]>([]);
-  const all = n.before && n.after ? whatChanged(n.before, n.after, t) : [];
+  const [taken, setTaken] = useState<Clash[]>([]);
+  const steps = [...(n.earlier ?? []), ...(n.before && n.after ? [n as Required<typeof n>] : [])];
+  // Of one thing changed twice, only what it is now.
+  const all = steps
+    .map((x) => whatChanged(x.before, x.after, t))
+    .reduceRight((late, early) => {
+      const known = new Set(late.map((c) => c.label));
+      return [...early.filter((c) => !known.has(c.label)), ...late];
+    }, []);
   const clashes = n.clashes ?? [];
   // What both changed stands below, with its answer.
   const twice = new Set(
     clashes.map((c) => `${pathLabel(c.path, t).label} ${valueText(c.theirs, t)}`),
   );
   const alone = all.filter((c) => !twice.has(`${c.label} ${c.to}`));
-  if (all.length === 0 && clashes.length === 0) return null;
-  const take = (c: Clash, i: number) => {
+  const more = [
+    ...(n.renumbered ?? []).map((x) => s.renumbered(x.name, x.from, x.to)),
+    ...(n.lost?.length ? [s.lost(n.lost.join(', '), who)] : []),
+  ];
+  if (all.length === 0 && clashes.length === 0 && more.length === 0) return null;
+  const take = (c: Clash) => {
     const now: ProjectData | null = projectLibrary().read(n.id!);
     const next = now && withMine(now, c);
     if (!next) return;
     next.config.meta.updatedAt = new Date().toISOString();
     projectLibrary().put(n.id!, next);
-    setTaken([...taken, i]);
+    setTaken([...taken, c]);
   };
   return (
     <Banner
-      tone={clashes.length > 0 ? 'warning' : 'info'}
+      tone={clashes.length + (n.lost?.length ?? 0) > 0 ? 'warning' : 'info'}
       title={
         n.kind !== 'merged'
           ? s.theirs(who)
-          : clashes.length > 0
+          : clashes.length + (n.lost?.length ?? 0) > 0
             ? s.atOnce(who, n.name)
             : s.merged(who, n.name)
       }
@@ -98,23 +156,30 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
         ))}
         {alone.length > SHOWN && ` ${w.more(alone.length - SHOWN)}`}
       </p>
+      {more.map((x) => (
+        <p key={x} className="mt-1">
+          {x}
+        </p>
+      ))}
       {clashes.length > 0 && (
         <>
           <p className="mt-2 font-medium">{s.clash(who)}</p>
           <ul className="mt-1 flex flex-col gap-1.5">
-            {clashes.slice(0, SHOWN).map((c, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {clashes.slice(-SHOWN).map((c) => (
+              <li key={c.path.join('/')} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>
-                  {s.clashLine(
-                    pathLabel(c.path, t).label,
-                    valueText(c.theirs, t),
-                    valueText(c.mine, t),
-                  )}
+                  {c.theirs === undefined
+                    ? s.removed(pathLabel(c.path, t).label, valueText(c.mine, t), who)
+                    : s.clashLine(
+                        pathLabel(c.path, t).label,
+                        valueText(c.theirs, t),
+                        valueText(c.mine, t),
+                      )}
                 </span>
-                {taken.includes(i) ? (
+                {taken.includes(c) ? (
                   <span role="status">{s.tookMine}</span>
                 ) : (
-                  <Button onClick={() => take(c, i)}>{s.takeMine}</Button>
+                  <Button onClick={() => take(c)}>{s.takeMine}</Button>
                 )}
               </li>
             ))}

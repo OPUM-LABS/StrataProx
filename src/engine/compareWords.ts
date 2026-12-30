@@ -1,3 +1,4 @@
+import { stillToCome } from './moves.ts';
 import { hasBackup } from '../model/backupTargets.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -81,7 +82,7 @@ function sideOf(p: ProjectData, locale: Locale): Side {
     spaceTb: mainSpace(config)?.usableTb || null,
     ramGb: room.ramGb,
     vcpus: room.vcpus,
-    guests: p.guests.length,
+    guests: p.guests.length + stillToCome(p.moves ?? [], new Set(p.guests.map((g) => g.id))).length, // prettier-ignore
     problems: new Map(
       findings
         .filter((f) => f.status === 'open' && f.severity !== 'info')

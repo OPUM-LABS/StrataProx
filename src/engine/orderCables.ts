@@ -55,7 +55,8 @@ export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRu
       ...(rest > 0 ? [{ ...run, count: rest }] : []),
       ...speeds.map((speed) => ({
         ...{ ...run, speed, count: mine.filter((s) => s.speed === speed).length },
-        ...{ cable: cableOf(config, speed, kindAt(speed) ? { ...choice, kind: kindAt(speed) } : choice), port: true as const }, // prettier-ignore
+        // As long as before: only what it ends in is another.
+        ...{ cable: cableOf(config, speed, kindAt(speed) ? { ...choice, kind: kindAt(speed) } : choice, run.far === true), port: true as const }, // prettier-ignore
       })),
     ];
   });

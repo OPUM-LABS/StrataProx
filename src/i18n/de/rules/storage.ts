@@ -248,6 +248,13 @@ export const storage: Translation<typeof en> = {
     detail:
       'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähle stattdessen ZFS, oder gib LVM-thin eigene Disks.',
   },
+  'storage.guest-data': {
+    label: 'Die geplante Datenmenge folgt den VMs',
+    title: (need, planned) => `Die VMs bringen ${need} mit, die Planung rechnet mit ${planned}`,
+    titleNone: (need) => `Die VMs bringen ${need} mit, und es ist keine Datenmenge eingetragen`,
+    detail:
+      'Platz, Backups, die Dauer einer Wiederherstellung und die Dokumente rechnen mit „Zu speichernde Daten“. Übernimm dort die Disks der Gäste, mit Reserve für das Wachstum.',
+  },
   'storage.capacity': {
     label: 'Der Speicher hat Platz für die geplanten Daten',
     titleNoFit: (planned) => `${dec(planned)} passen nicht auf den Speicher`,

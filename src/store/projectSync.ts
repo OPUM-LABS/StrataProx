@@ -1,8 +1,9 @@
 import { shortHash } from '../lib/shortHash.ts';
+import { isUntouched } from '../lib/emptyProject.ts';
 import { isEmptyProject } from './newProject.ts';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
-import { mergeProjects, onlyPrepared, type Clash } from '../lib/mergeProjects.ts';
+import { mergeProjects, onlyPrepared, type Clash, type Renumbered } from '../lib/mergeProjects.ts';
 import type { ProjectInfo, StoredProject, User } from '../lib/serviceTypes.ts';
 import type { Access } from './access.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
@@ -135,7 +136,11 @@ export interface SyncNotice {
     /** Two changed it at once: both counted, except for the `clashes`. */
     | 'merged'
     /** It is none of theirs any more. */
-    | 'closed';
+    | 'closed'
+    /** Somebody else cancelled the open change, called `variant`. */
+    | 'cancelled'
+    /** They may only look now: `before` is what counts, `after` what they had typed. */
+    | 'notSaved';
   name: string;
   variant: string;
   id?: string;
@@ -144,6 +149,12 @@ export interface SyncNotice {
   before?: ProjectData;
   after?: ProjectData;
   clashes?: Clash[];
+  /** What the others did before that, each step by itself: what was edited here between is not theirs. */
+  earlier?: { before: ProjectData; after: ProjectData }[];
+  /** VMs of this browser that got another number. */
+  renumbered?: Renumbered[];
+  /** People changed here and removed by the other. */
+  lost?: string[];
 }
 export interface SyncView {
   status: SyncStatus;
@@ -159,6 +170,10 @@ export interface SyncView {
   me: string;
 }
 
+/** The change that was open is gone, and it was not finished. */
+const endedBy = (before: ProjectData, now: ProjectData): boolean =>
+  !now.change && (now.history?.length ?? 0) === (before.history?.length ?? 0);
+
 /** A short, stable fingerprint of a project. */
 export const hashOf = (project: ProjectData): string => shortHash(JSON.stringify(project));
 
@@ -172,6 +187,7 @@ export function createProjectSync({
   storage,
   api,
   variantName,
+  onRenumbered = () => undefined,
   lock = (run) => run(),
   build = '',
   onGone = () => undefined,
@@ -193,6 +209,8 @@ export function createProjectSync({
   onAccess?: (access: Access) => void;
   /** For whom a new project is; null = as the service has it, or nobody. */
   customerForNew?: () => string | null;
+  /** A VM of this browser got another number. */
+  onRenumbered?: (x: Renumbered) => void;
 }) {
   /** The customer of a project, also of one that only waits here or is gone from the service. */
   const ownerOf = (id: string): string | undefined =>
@@ -211,12 +229,28 @@ export function createProjectSync({
     me: '',
   };
   const notice = (n: SyncNotice) => {
-    // Of what somebody does now, the last one is enough; from where it began, though.
-    const last = view.notices.find((x) => x.kind === 'theirs' && x.id === n.id);
-    const next = n.kind === 'theirs' && last?.before ? { ...n, before: last.before } : n;
-    const others = view.notices.filter((x) => !(n.kind === 'theirs' && x === last));
-    show({ notices: [...others, next].slice(-MAX_NOTICES) });
+    // Of what somebody does now, one message is enough, with every step of it.
+    const adds = n.kind === 'theirs' || n.kind === 'merged';
+    const last = adds ? view.notices.find((x) => x.kind === n.kind && x.id === n.id) : undefined;
+    const at = (c: Clash) => c.path.join('/');
+    const next: SyncNotice =
+      last?.before && last.after
+        ? {
+            ...n,
+            earlier: [...(last.earlier ?? []), { before: last.before, after: last.after }].slice(-20), // prettier-ignore
+            // Of one place only the latest: an older text must not come back over the newer one.
+            clashes: [
+              ...(last.clashes ?? []).filter((c) => !n.clashes?.some((x) => at(x) === at(c))),
+              ...(n.clashes ?? []),
+            ],
+            renumbered: [...(last.renumbered ?? []), ...(n.renumbered ?? [])],
+            lost: [...new Set([...(last.lost ?? []), ...(n.lost ?? [])])],
+          }
+        : n;
+    show({ notices: [...view.notices.filter((x) => x !== last), next].slice(-MAX_NOTICES) });
   };
+  /** The open project as last sent or taken. */
+  const last = new Map<string, ProjectData>();
   /** By project, the version it cannot be read or is not taken in. */
   const unreadable = new Map<string, { name: string; at: string }>();
   const refused = new Map<string, { name: string; at: string }>();
@@ -284,6 +318,7 @@ export function createProjectSync({
     if (!r.ok) throw new Error(r.error);
     const tag = p.tags?.at(-1);
     s.known[p.id] = { revision: p.revision, hash: current(p.id)!.hash, ...(tag && { tag }) };
+    if (p.id === library.getIndex().activeId) last.set(p.id, library.read(p.id)!);
     return true;
   }
 
@@ -302,19 +337,25 @@ export function createProjectSync({
     if (k.tag && theirs.tags && !theirs.tags.includes(k.tag)) return false;
     const r = mergeProjects(base.project, mine, other.project);
     if (!r) return false;
-    if (!take(s, theirs)) return false;
-    if (hashOf(r.project) !== hashOf(other.project)) {
+    if (hashOf(r.project) === hashOf(other.project)) {
+      if (!take(s, theirs)) return false;
+    } else {
+      // In one go: what was edited here stays as it is all the time, and with it the way back.
       const put = library.put(theirs.id, r.project);
       if (!put.ok) throw new Error(put.error);
+      const tag = theirs.tags?.at(-1);
+      s.known[theirs.id] = { revision: theirs.revision, hash: hashOf(other.project), ...(tag && { tag }) }; // prettier-ignore
       again = true;
     }
+    for (const x of r.renumbered ?? []) onRenumbered(x);
     const { name } = other.project.config.meta;
     const open = library.getIndex().activeId === theirs.id;
     const news = open && !onlyPrepared(base.project, other.project);
-    if (news || r.clashes.length > 0)
+    if (news || r.clashes.length > 0 || r.renumbered || r.lost)
       notice({
         ...{ kind: 'merged', name, variant: '', id: theirs.id, by: theirs.by ?? '' },
         ...{ before: base.project, after: other.project, clashes: r.clashes },
+        ...{ ...(r.renumbered && { renumbered: r.renumbered }), ...(r.lost && { lost: r.lost }) },
       });
     return true;
   }
@@ -330,15 +371,18 @@ export function createProjectSync({
     kind: SyncNotice['kind'],
     here = false,
     as = data.config.meta.name,
+    by = '',
   ) {
     const name = variantName(data.config.meta.name);
     const copy = structuredClone(data);
     copy.config.meta.name = name;
+    // Not a second cluster that runs: a copy to look at, folded below the project.
+    if (copy.config.meta.running) copy.config.meta.kept = { of: of.slice(0, 80) };
     const before = new Set(ids());
     const r = library.keep(copy, of);
     if (!r.ok) throw new Error(r.error);
     if (here) s.local.push(...ids().filter((id) => !before.has(id)));
-    notice({ kind, name: as, variant: name });
+    notice({ kind, name: as, variant: name, ...(by && { by }) });
   }
 
   /** The service has it no more, and nobody deleted it: it stays here, to be moved in. */
@@ -353,10 +397,16 @@ export function createProjectSync({
   function dropGone(s: SyncState, id: string, kind: 'gone' | 'purged' | 'closed' = 'gone') {
     const open = library.getIndex().activeId === id;
     const name = library.list().find((p) => p.id === id)?.name ?? '';
+    const mine = library.read(id);
+    const was = last.get(id);
     delete s.known[id];
     library.drop(id);
+    last.delete(id);
     show({ notices: view.notices.filter((n) => n.id !== id) });
     if (!open) return;
+    // Typed in the last second: it can still be copied.
+    if (kind === 'closed' && mine && was && hashOf(mine) !== hashOf(was))
+      notice({ kind: 'notSaved', name, variant: '', before: was, after: mine });
     notice({ kind, name, variant: '' });
     onGone();
   }
@@ -436,8 +486,7 @@ export function createProjectSync({
     }
   }
 
-  /** `others`: the service has projects already. */
-  async function send(s: SyncState, deleted: string[], others: boolean) {
+  async function send(s: SyncState, deleted: string[]) {
     for (const id of ids()) {
       if (s.local.includes(id)) continue;
       const now = current(id);
@@ -453,7 +502,7 @@ export function createProjectSync({
       const data = now.data()!;
       // It only stands in for one that is gone; nobody made it.
       const alone = library.list().find((p) => p.id === id)?.standsIn;
-      if (!k && others && alone && isEmptyProject(data)) continue;
+      if (!k && alone && isUntouched(data)) continue;
       const customer = k ? null : (ownerOf(id) ?? customerForNew());
       if (!k && access.known && !mayMakeFor(customer)) {
         // They may make none for this customer: it stays in this browser, and goes to no other.
@@ -476,7 +525,7 @@ export function createProjectSync({
         s.known[id] = { revision: r.revision, hash, ...(r.tag && { tag: r.tag }) };
       else if ('conflict' in r) {
         if (!(await merge(s, r.conflict))) {
-          keepVariant(s, id, latest(), 'conflict');
+          keepVariant(s, id, latest(), 'conflict', false, undefined, r.conflict.by);
           take(s, r.conflict);
         }
       } else if (deleted.includes(id)) {
@@ -536,6 +585,11 @@ export function createProjectSync({
       const open = library.getIndex().activeId === p.id;
       const before = open && k && stored.by && stored.by !== view.me ? library.read(p.id) : null;
       if (!take(s, stored)) whole = false;
+      else if (before?.change && endedBy(before, library.read(p.id)!))
+        notice({
+          ...{ kind: 'cancelled', name: p.name, variant: before.change.name },
+          ...{ id: p.id, by: stored.by! },
+        });
       else if (before && !onlyPrepared(before, library.read(p.id)!))
         notice({
           ...{ kind: 'theirs', name: p.name, variant: '', id: p.id, by: stored.by! },
@@ -563,7 +617,15 @@ export function createProjectSync({
   async function undo(s: SyncState, id: string, hash: string) {
     if (putBack.get(id) === hash) return;
     putBack.set(id, hash);
-    take(s, await api.get(id));
+    const stored = await api.get(id);
+    // Typed before anybody knew that they may only look: shown once more, to copy it.
+    const [mine, theirs] = [current(id)?.data(), parseProjectFile(stored.text)];
+    if (mine && theirs.ok)
+      notice({
+        ...{ kind: 'notSaved', name: mine.config.meta.name, variant: '', id },
+        ...{ before: theirs.project, after: mine },
+      });
+    take(s, stored);
     writeState(s);
   }
   const mayMakeFor = (customer: string | null) =>
@@ -633,7 +695,7 @@ export function createProjectSync({
         library.repaired();
         if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
         takeAway(s, list);
-        await send(s, list.deleted ?? [], list.projects.length > 0);
+        await send(s, list.deleted ?? []);
         await fetchChanges(s);
         showProblems();
         show({ status: 'synced', problem: '' });

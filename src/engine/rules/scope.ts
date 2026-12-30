@@ -112,6 +112,7 @@ const APPLIES: Record<string, Applies> = {
   'storage.local-ha': ha,
   'storage.local-single': cluster,
   'storage.local-zfs-boot': zfs,
+  'storage.guest-data': (c) => c.meta.running !== true,
   'storage.capacity': (c) =>
     c.storage.primary !== 'ceph' || c.storage.extra.some((e) => e.kind !== 'ceph' && e.dataTb),
   'storage.multipath': san,

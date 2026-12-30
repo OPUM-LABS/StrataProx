@@ -218,6 +218,38 @@ export const plainLinks = (config: ProjectConfig): PlainLink[] => {
   });
 };
 
+/**
+ * The cables between switches that act as one, pair by pair, with their keys at both ends: one in
+ * the middle of a stack has cables to both sides.
+ */
+export function peerLinks(
+  config: ProjectConfig,
+): { pair: [number, number]; keys: [string[], string[]] }[] {
+  // prettier-ignore
+  const used = new Map<number, number>();
+  return peerPairs(config).map((pair) => {
+    const keys = pair.map((i) => {
+      const from = used.get(i) ?? 0;
+      used.set(i, from + peerCables(config));
+      return Array.from({ length: peerCables(config) }, (_, k) => `peer/${from + k + 1}`);
+    }) as [string[], string[]];
+    return { pair, keys };
+  });
+}
+
+/** Those between these two: as fast as both of them allow, whatever a third one has. */
+export function peerCable(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  link: ReturnType<typeof peerLinks>[number],
+): { speed: NicSpeed; cable: Cable } {
+  const choice = config.order?.cables?.peer;
+  const speed = choice?.speed ?? peerSpeed(config, plan, link);
+  const [x, y] = link.pair;
+  const apart = isBetweenRooms(switchRoom(config, x), switchRoom(config, y));
+  return { speed, cable: cableOf(config, speed, choice, apart) };
+}
+
 export type CableUse = 'server' | 'mesh' | 'oob' | 'peer' | 'link' | 'own' | 'device';
 
 export interface CableRun {
@@ -231,6 +263,8 @@ export interface CableRun {
   count: number;
   speed: NicSpeed;
   cable: Cable;
+  /** It goes to the other room. */
+  far?: boolean;
   /** Of these, so many stay in the room; missing = all of them are alike. */
   near?: { count: number; cable: Cable };
 }
@@ -276,6 +310,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
     out.push({
       ...{ use: 'device', device, key, count, speed: s },
       cable: alone ? { ...cable, lengthM: 0 } : cable,
+      ...(far && { far }),
       ...(far && near > 0 && { near: { count: near, cable: cableOf(config, s, choice, false) } }),
       ...(storage ? { storage } : {}),
     });
@@ -331,7 +366,11 @@ export function portSpeeds(config: ProjectConfig, index: number): NicSpeed[] | n
  * have ports for that. Plugged into slower ones, or with the fast ones taken by the servers, they
  * are of the speed of those ports: a faster cable would only cost more.
  */
-function peerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
+function peerSpeed(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  { pair, keys }: ReturnType<typeof peerLinks>[number],
+): NicSpeed {
   const top = fastestToSwitch(plan);
   const gbps = (s: NicSpeed) => NIC_SPEED_GBPS[s];
   const { switches } = switchPortPlan(config, plan);
@@ -340,11 +379,13 @@ function peerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
     return Array.from({ length: at.length ? r.count : 0 }, (_, i) => ({ speed: r.speed, on: at[i % at.length]! })); // prettier-ignore
   });
   let speed = top;
-  for (const index of new Set(peerPairs(config).flat())) {
-    const ports = portSpeeds(config, index);
+  for (const [side, index] of pair.entries()) {
+    // On a running cluster they are in the ports they were drawn in: faster servers change nothing.
+    const drawn = config.network.switch.drawn?.[switchId(index)];
+    const ports = portSpeeds(config, index) ?? drawn?.groups.flatMap((g) => Array.from({ length: g.count }, () => g.speed)); // prettier-ignore
     if (!ports) continue;
-    const place = config.switchFaces?.faces[switchId(index)]?.place ?? {};
-    const put = Object.entries(place).flatMap(([key, n]) => key.startsWith('peer/') ? (ports[n - 1] ?? []) : []); // prettier-ignore
+    const place = config.switchFaces?.faces[switchId(index)]?.place ?? drawn?.place ?? {};
+    const put = Object.entries(place).flatMap(([key, n]) => keys[side]!.includes(key) ? (ports[n - 1] ?? []) : []); // prettier-ignore
     const needs = [
       ...(switches.find((s) => s.index === index)?.rows ?? []).map((r) => r.speed),
       ...devices.filter((d) => d.on === index).map((d) => d.speed),
@@ -486,11 +527,13 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
   });
   const choice = (key: string) => config.order?.cables?.[key];
   if (plan.links.some((l) => !l.purposes.includes('unused')))
-    for (const [x, y] of peerPairs(config)) {
-      const speed = choice('peer')?.speed ?? peerSpeed(config, plan);
-      const apart = isBetweenRooms(switchRoom(config, x), switchRoom(config, y));
-      add({ use: 'peer', key: 'peer', count: peerCables(config), speed, cable: cableOf(config, speed, choice('peer'), apart) }); // prettier-ignore
-    }
+    for (const link of peerLinks(config))
+      add({
+        use: 'peer',
+        key: 'peer',
+        count: peerCables(config),
+        ...peerCable(config, plan, link),
+      });
   for (const { speed, cable } of linkCables(config, plan))
     add({ use: 'link', key: 'link', count: 1, speed, cable });
   for (const { speed, cable } of ownCables(config))
@@ -503,7 +546,7 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
       add({ use: 'oob', key: 'oob', count, speed: '1G', cable: { ...cableOf(config, '1G', choice('oob'), far), kind: 'copper' } }); // prettier-ignore
   for (const { near, ...run } of deviceCables(config, plan)) {
     add({ ...run, count: run.count - (near?.count ?? 0) });
-    if (near) add({ ...run, ...near });
+    if (near) add({ ...run, ...near, far: false });
   }
   return [...out.values()];
 }

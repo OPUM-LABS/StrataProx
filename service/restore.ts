@@ -300,8 +300,16 @@ export class Restore {
         throw new ServiceError('backupBefore');
       }
       const done: RestoreDone = {
-        ...{ before, invited: [], failed: [] },
-        counts: { projects: 0, connections: 0, people: 0, settings: 0, files: 0, snippets: 0 },
+        ...{ before, invited: [], failed: [], own: login.ownIn(session, dir) },
+        counts: {
+          projects: 0,
+          customers: 0,
+          connections: 0,
+          people: 0,
+          settings: 0,
+          files: 0,
+          snippets: 0,
+        },
       };
       const attempt = (
         what: RestoreDone['failed'][number]['what'],
@@ -324,7 +332,7 @@ export class Restore {
       const needed = new Set(taken.map((p) => p.customer));
       for (const c of theirs?.customers ?? [])
         if (choice.customers.includes(c.id) || (needed.has(c.id) && !customers.has(c.id)))
-          attempt('project', c.name, () => customers.takeBack(dir, c));
+          if (attempt('project', c.name, () => customers.takeBack(dir, c))) done.counts.customers++;
 
       if (choice.connections.length > 0 && view.key === 'take')
         attempt('connection', 'read_key', () => servers.takeKey(dir));

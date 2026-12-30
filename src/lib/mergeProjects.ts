@@ -1,4 +1,5 @@
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
+import { peopleOf, withPeople } from '../model/people.ts';
 import type { ProjectData } from '../model/schema.ts';
 
 /**
@@ -6,6 +7,13 @@ import type { ProjectData } from '../model/schema.ts';
  * started with. What only one of them touched counts. Where both changed the same value, the one
  * that was saved first stays, and the other is told, so that nobody loses anything unseen. Pure.
  */
+
+/** Two made a VM in the same moment, both with the next free number: mine gets another one. */
+export interface Renumbered {
+  name: string;
+  from: number;
+  to: number;
+}
 
 export interface Clash {
   /** Keys down to the value. */
@@ -41,6 +49,23 @@ function keyOf(list: Json[]): ((v: Json) => string) | undefined {
   return undefined;
 }
 const unique = (list: string[]) => new Set(list).size === list.length;
+
+/** Entries both of them made, with numbers StrataProx gave: two things, not one changed twice. */
+function apart(base: Json[], mine: Json[], theirs: Json[], renumbered: Renumbered[]): Json[] {
+  const id = (v: Json) => (v as Obj).id as number;
+  const old = new Set(base.map(id));
+  const others = new Map(theirs.map((v) => [id(v), v]));
+  const used = new Set([...base, ...mine, ...theirs].map(id));
+  return mine.map((v) => {
+    const other = others.get(id(v));
+    if (old.has(id(v)) || !other || same(v, other)) return v;
+    let to = id(v);
+    while (used.has(to)) to++;
+    used.add(to);
+    renumbered.push({ name: String((v as Obj).name ?? ''), from: id(v), to });
+    return { ...(v as Obj), id: to };
+  });
+}
 
 function lists(
   base: Json[],
@@ -116,7 +141,7 @@ export function mergeProjects(
   base: ProjectData,
   mine: ProjectData,
   theirs: ProjectData,
-): { project: ProjectData; clashes: Clash[] } | null {
+): { project: ProjectData; clashes: Clash[]; renumbered?: Renumbered[]; lost?: string[] } | null {
   const made = new Set([base, mine, theirs].map((p) => p.config.meta.createdAt));
   // Reset, imported anew, or a change was finished: its state is one whole.
   if (made.size > 1) return null;
@@ -138,17 +163,26 @@ export function mergeProjects(
     `${p.history?.length ?? 0} ${p.change ? p.change.startedAt : ''}`;
   if (new Set([base, mine, theirs].map(count)).size > 1) return null;
   const clashes: Clash[] = [];
+  const renumbered: Renumbered[] = [];
+  mine = { ...mine, guests: apart(base.guests, mine.guests, theirs.guests, renumbered) as ProjectData['guests'] }; // prettier-ignore
   const merged = value(base, mine, theirs, [], clashes) as ProjectData;
   const at = [mine, theirs]
     .map((p) => p.config.meta.updatedAt)
     .sort()
     .at(-1)!;
   merged.config.meta.updatedAt = at;
+  // Of somebody who was removed, what was set for them goes as well; whoever set it is told.
+  const now = new Set(merged.config.security.admins);
+  const were = new Map(peopleOf(base.config).map((p) => [p.name, stable(p)]));
+  const lost = peopleOf(mine.config).filter((p) => !now.has(p.name) && were.has(p.name) && were.get(p.name) !== stable(p)); // prettier-ignore
+  merged.config = withPeople(merged.config, peopleOf(merged.config));
   const read = parseProjectFile(serializeProject(merged, new Date(at)));
   return read.ok
     ? {
         project: read.project,
         clashes: clashes.filter((c) => !['updatedAt', 'touched'].includes(String(c.path.at(-1)))),
+        ...(renumbered.length > 0 && { renumbered }),
+        ...(lost.length > 0 && { lost: lost.map((p) => p.name) }),
       }
     : null;
 }
@@ -162,8 +196,10 @@ export function withMine(project: ProjectData, { path, mine }: Clash): ProjectDa
       const list = at as Json[];
       const key = keyOf(list);
       const n = typeof k === 'number' ? k : key ? list.findIndex((v) => key(v) === k) : -1;
-      if (n < 0) return null;
-      if (i === path.length - 1) list[n] = mine;
+      // Somebody took it away meanwhile: mine brings it back.
+      if (n < 0 && i === path.length - 1 && mine !== undefined) list.push(mine);
+      else if (n < 0) return null;
+      else if (i === path.length - 1) list[n] = mine;
       else at = list[n];
     } else if (isObj(at)) {
       if (i === path.length - 1) {

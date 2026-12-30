@@ -1,3 +1,4 @@
+import { guestDataTb } from '../guestLoad.ts';
 import { withoutServers } from '../../model/serverEdit.ts';
 import { pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
 import { zfsOnHdd } from '../zfsAdvice.ts';
@@ -530,6 +531,31 @@ export const storageRules: Rule[] = [
           cap.replicated,
         ),
         inputs: { kind: cap.kind, planned: tight.plannedTb, usable: cap.usableTb },
+      };
+    },
+  },
+  {
+    // Entered once, and the list of the VMs grew since: every sum behind it is too small.
+    id: 'storage.guest-data',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.plannedDataTb',
+    docs: DOCS.storage,
+    evaluate: ({ config, guests, moves, live, t }) => {
+      // On a cluster that runs, the storages say themselves how full they are.
+      if (config.meta.running || live) return undefined;
+      const need = guestDataTb(guests, config, null, moves);
+      if (need === 0) return undefined;
+      const ceph = config.storage.primary === 'ceph';
+      const planned = ceph ? config.storage.ceph.plannedDataTb : config.storage.plannedDataTb;
+      if (need <= planned * 1.05 + 0.1) return null;
+      const r = t.storage['storage.guest-data'];
+      return {
+        severity: planned > 0 ? 'warning' : 'info',
+        title: planned > 0 ? r.title(formatTb(need), formatTb(planned)) : r.titleNone(formatTb(need)), // prettier-ignore
+        detail: r.detail,
+        ...(ceph && { field: 'storage.ceph.plannedDataTb' }),
+        inputs: { need, planned },
       };
     },
   },

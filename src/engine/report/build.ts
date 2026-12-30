@@ -1,3 +1,4 @@
+import { sizeGb, stillToCome } from '../moves.ts';
 import { socketTable } from '../socketTable.ts';
 import { addressFacts } from '../summaryFacts.ts';
 import { upsForServers } from '../../model/ups.ts';
@@ -225,6 +226,7 @@ export function buildReport(
       locale,
       project.servers,
       project.guests,
+      project.moves,
     ),
     locale,
     level,
@@ -1036,7 +1038,42 @@ function migration({ config, locale }: Context): Block[] {
 }
 
 /** The guests saved in the project, without drafts; a customer sees what there is, not how it is connected. */
-function guests({ project, config, plan, locale, level, running }: Context): Block[] {
+/** The VMs of the old platform that are still to move here, by the evening they are planned for. */
+function movesHere({ project, config, plan, locale }: Context): Block[] {
+  const live = readGuests(config, project.servers ?? {});
+  const taken = new Set([...(project.guests ?? []), ...(live?.guests ?? [])].map((g) => g.id));
+  const list = stillToCome(project.moves ?? [], taken);
+  if (list.length === 0) return [];
+  const M = MESSAGES[locale];
+  const t = M.engine.report.guests;
+  const gb = (x: number) => (x > 0 ? M.common.num(formatGb(x)) : '–');
+  const networks = guestNetworks(config, plan, locale);
+  const sorted = list.toSorted((a, b) => (a.evening || 999) - (b.evening || 999) || a.name.localeCompare(b.name, locale, { numeric: true })); // prettier-ignore
+  return [
+    heading(2, t.movesTitle),
+    text(t.movesText(list.length)),
+    table(
+      [t.id, t.name, t.cores, t.memory, t.disk, t.network, t.evening, t.state],
+      sorted.map((m) => [
+        m.vmid ?? '–',
+        m.name,
+        m.cores || '–',
+        gb(m.memoryGb),
+        gb(sizeGb(m)),
+        networkCalled(networks, m.network)?.label ?? (m.oldNetwork || '–'),
+        m.evening || '–',
+        t.moveState[m.state],
+      ]),
+      true,
+    ),
+  ];
+}
+
+function guests(x: Context): Block[] {
+  return [...guestsHere(x), ...movesHere(x)];
+}
+
+function guestsHere({ project, config, plan, locale, level, running }: Context): Block[] {
   const live = readGuests(config, project.servers ?? {});
   const known = (project.guests ?? []).filter(
     (g) => !g.draft && guestStatus(g, live).status !== 'gone',

@@ -11,6 +11,8 @@ export const cluster = {
       'It gets no more updates since August 2026, security fixes included. Plan new servers with Proxmox VE 9.',
   },
   'quorum.site-loss': {
+    detailQdeviceWay: (letter: string) =>
+      `When room ${letter} fails, the servers that are left no longer reach the QDevice: their management network hangs on the switch there. So its votes are missing too, and there is no majority. Connect the management network to a switch in each room.`,
     detailQdeviceSwitch: (letter: string) =>
       `The QDevice hangs on one switch only, and that one stands in room ${letter}: losing the room takes the servers there and the QDevice’s votes, and the other room is left without a majority. Connect the QDevice to a switch in each room.`,
     detailSwitches: (letter: string, count: number) =>

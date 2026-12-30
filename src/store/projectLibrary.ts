@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { isEmptyProject, newProject } from './newProject.ts';
+import { isUntouched } from '../lib/emptyProject.ts';
 import { freeName } from '../lib/projectCard.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -114,7 +115,12 @@ export function createProjectLibrary(
     }
     let id = newId();
     while (found.some((f) => f.id === id)) id = newId();
-    const next = { activeId: id, projects: [entryOf(id, live), ...found] };
+    // An empty one is nobody's: it is there because one has to be open.
+    const first = {
+      ...entryOf(id, live),
+      ...(isUntouched(live) && { standsIn: true as const }),
+    };
+    const next = { activeId: id, projects: [first, ...found] };
     writeIndex(next);
     return next;
   }
@@ -177,9 +183,12 @@ export function createProjectLibrary(
   /** Projects with the open one's live name and date. */
   function withLive(i: LibraryIndex): ProjectEntry[] {
     const data = pickProjectData(store.getState());
-    return i.projects.map((p) =>
-      p.id === i.activeId ? { ...p, ...entryOf(p.id, data, p.customer) } : p,
-    );
+    return i.projects.map(({ standsIn, ...p }) => {
+      if (p.id !== i.activeId) return { ...p, ...(standsIn && { standsIn }) };
+      // Once somebody works in it, it is a project like the others.
+      const still = standsIn && isUntouched(data);
+      return { ...p, ...entryOf(p.id, data, p.customer), ...(still && { standsIn }) };
+    });
   }
 
   /**
@@ -199,7 +208,10 @@ export function createProjectLibrary(
       : isNew
         ? whose(of)
         : index.projects.find((p) => p.id === id)?.customer;
-    const projects = withLive(index);
+    // An empty one that nobody made goes as soon as another is open.
+    const left = index.activeId;
+    const all = withLive(index);
+    const projects = all.filter((p) => p.id === id || p.id !== left || !p.standsIn);
     try {
       saveActive();
       if (isNew) storage.setItem(projectKey(id), compact(project, now()));
@@ -214,6 +226,7 @@ export function createProjectLibrary(
         activeId: id,
         projects: isNew ? [...projects, entry] : projects.map((p) => (p.id === id ? entry : p)),
       });
+      if (projects.length < all.length) storage.removeItem(projectKey(left));
       return { ok: true };
     } catch (e) {
       // The room for it was there before.
@@ -327,14 +340,25 @@ export function createProjectLibrary(
       try {
         store.getState().loadProject(project);
         saveActive();
-        const projects = withLive(index).map((p) =>
-          p.id === activeId && customer ? { ...p, customer } : p,
+        // Somebody made this one, however little is in it yet.
+        const projects = withLive(index).map(
+          ({ standsIn, ...p }) =>
+          p.id === activeId ? { ...p, ...(customer && { customer }) } : { ...p, ...(standsIn && { standsIn }) }, // prettier-ignore
         );
         commit({ ...index, projects });
         return { ok: true };
       } catch (e) {
         return fail(e);
       }
+    },
+
+    /** The name for a project that comes in: with a number when its customer has one called so. */
+    nameFor(name: string): string {
+      const mine = whose();
+      return freeName(
+        name,
+        withLive(index).flatMap((p) => (p.standsIn || whose(p.id) !== mine ? [] : [p.name])),
+      );
     },
 
     /** Adds a project (import, sample) as a new entry and opens it; the open one is kept. */
@@ -402,6 +426,7 @@ export function createProjectLibrary(
 
     /** Deletes a project; the open one only after switching to another. The last one stays. */
     remove(id: string): LibraryResult {
+      if (!index.projects.some((p) => p.id === id)) return { ok: true };
       if (index.projects.length <= 1)
         return { ok: false, error: 'The last project cannot be deleted' };
       if (id === index.activeId) {
@@ -412,6 +437,8 @@ export function createProjectLibrary(
       try {
         commit({ ...index, projects: index.projects.filter((p) => p.id !== id) });
         storage.removeItem(projectKey(id));
+        // There is room again: what the browser did not take before is saved now.
+        if (store.saving.failed()) store.setState({});
         return { ok: true };
       } catch (e) {
         return fail(e);

@@ -9,6 +9,8 @@ export const cluster: Translation<typeof en> = {
       'Es bekommt seit August 2026 keine Updates mehr, auch keine Sicherheitskorrekturen. Neue Server mit Proxmox VE 9 planen.',
   },
   'quorum.site-loss': {
+    detailQdeviceWay: (letter) =>
+      `Fällt Raum ${letter} aus, erreichen die übrigen Server das QDevice nicht mehr: Ihr Management-Netz hängt am Switch dort. Damit fehlen auch seine Stimmen, und es gibt keine Mehrheit. Verbinde das Management-Netz mit einem Switch in jedem Raum.`,
     detailQdeviceSwitch: (letter) =>
       `Das QDevice hängt nur an einem Switch, und der steht in Raum ${letter}: Fällt der Raum aus, fehlen seine Server und die Stimmen des QDevice, und dem anderen Raum fehlt die Mehrheit. Verbinde das QDevice mit einem Switch in jedem Raum.`,
     detailSwitches: (letter, count) =>

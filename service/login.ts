@@ -321,6 +321,8 @@ export class Login {
     const all = stored?.role === 'admin';
     const names = new Map(this.accounts().map((a) => [a.id, a.name]));
     const mine = (user: string) => all || user === stored?.name;
+    // The first account can have a name of its own beside the one it signs in with.
+    const shownAs = (user: string) => (user === FIRST_USER && this.firstName) || user;
     return {
       me: this.user(token) ?? { name: '', role: 'member', rights: {} },
       users: all ? this.users() : [],
@@ -332,6 +334,7 @@ export class Login {
           since: new Date(s.since).toISOString(),
         }))
         .filter((s) => mine(s.user))
+        .map((s) => ({ ...s, user: shownAs(s.user) }))
         .toReversed(),
       recovery: {
         left: stored?.recovery?.codes.length ?? 0,
@@ -339,7 +342,8 @@ export class Login {
       },
       records: this.signIns
         .list()
-        .filter((r) => all || (r.event !== 'failed' && (r.user ?? FIRST_USER) === stored?.name)),
+        .filter((r) => all || (r.event !== 'failed' && (r.user ?? FIRST_USER) === stored?.name))
+        .map((r) => (r.user ? { ...r, user: shownAs(r.user) } : r)),
     };
   }
 
@@ -527,6 +531,27 @@ export class Login {
       return typeof read.shown === 'string' && NAME.test(read.shown) ? read.shown : '';
     } catch {
       return '';
+    }
+  }
+  /**
+   * Whether whoever is signed in signs in now as they did at the time of a backup: `same`, with
+   * another authenticator or password (`other`), or they are not in it (`none`).
+   */
+  ownIn(token: string, dir: string): 'same' | 'other' | 'none' {
+    const me = this.bySession(token);
+    if (!me) return 'none';
+    const then =
+      me.name === FIRST_USER
+        ? Login.firstOf(dir)
+        : Login.kept(dir).find((u) => !u.invite && fold(u.name) === fold(me.name));
+    if (!then?.secret) return 'none';
+    return then.secret === me.secret && then.hash === me.hash ? 'same' : 'other';
+  }
+  private static firstOf(dir: string): Partial<StoredLogin> | null {
+    try {
+      return JSON.parse(readFileSync(join(dir, 'login.json'), 'utf8')) as Partial<StoredLogin>;
+    } catch {
+      return null;
     }
   }
   private static kept(dir: string): StoredUser[] {

@@ -1,5 +1,7 @@
+import { withoutJobGuest } from '../engine/backupJobs.ts';
 import { withRacksKept } from '../engine/rackPlan.ts';
 import { withSocket } from '../model/sockets.ts';
+import { signedInAs } from '../lib/recordedBy.ts';
 import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import { withStartValues, type StartValues } from '../model/startValues.ts';
 import { withUpsKept } from '../model/upsKept.ts';
@@ -88,7 +90,14 @@ import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepPower } from '../engine/measuredPower.ts';
-import { keptAs, withBareServers, withoutMoved, type Placed } from '../engine/bareServers.ts';
+import { withSwitchesHeard } from '../engine/switchesHeard.ts';
+import {
+  keptAs,
+  withBareServers,
+  withMachinesMoved,
+  withoutMoved,
+  type Placed,
+} from '../engine/bareServers.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
 import type { Taken } from '../engine/verifyServers.ts';
 import { guestsBack } from '../engine/changeGuests.ts';
@@ -579,6 +588,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
          * `drawn`: names, cables and places in the design. Nobody is asked about them, but with a
          * change open they are part of it, so that cancelling it takes them back as well.
          */
+        /** Something beside the design was changed: the project is of today all the same. */
+        const touchProject = () =>
+          set((s) => ({
+            config: { ...s.config, meta: { ...s.config.meta, updatedAt: now().toISOString() } },
+          }));
         const setConfig = (fn: (c: Config) => Config, known: boolean | 'drawn' = false) =>
           set((s) => {
             // Cables on a switch somebody arranged keep their ports, also those that came later.
@@ -1039,11 +1053,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => withSocket(c, node, port, socket), 'drawn'),
           hearSwitches: (node, list) =>
             set((s) => {
-              const key = String(node);
-              const facts = s.servers[key];
-              if (!facts) return {};
-              const live = { ...facts.live, neighbours: list };
-              return { servers: { ...s.servers, [key]: { ...facts, live } } };
+              if (!s.servers[String(node)]) return {};
+              const { config, servers } = withSwitchesHeard(s.config, s.servers, node, list);
+              const meta = { ...config.meta, updatedAt: now().toISOString() };
+              // An edit of the design like the others: “Undo” takes it back.
+              return { config: { ...config, meta }, servers, reordered: {} };
             }),
           changeAdmin: (edit) => setConfig(edit),
           changeBackup: (edit) => setConfig(edit),
@@ -1204,7 +1218,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const log = s.taskLog ?? [];
               if (!day) {
                 // Back to the time before the newest entry; a date without one just goes.
-                const newest = newestEntries(log).get(stepId);
+                // Never one somebody else has made: only one's own, or one of nobody.
+                const { who: me = '' } = entry;
+                const mine = me ? log.filter((e) => !e.who || e.who === me) : log;
+                const newest = newestEntries(mine).get(stepId);
+                if (!newest && log.some((e) => e.task === stepId)) return {};
                 return withLog(s, stepId, newest ? log.filter((e) => e !== newest) : log);
               }
               const { title = '', who = '', result = 'ok', note = '' } = entry;
@@ -1276,7 +1294,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             get().storeServer(node, facts);
           },
           takeBareServers: (list, installs = false) => {
-            const { config, guests, moves } = get();
+            const { guests, moves } = get();
+            const { config, heard } = withMachinesMoved(get().config, get().servers, list);
             const servers = withoutMoved(get().servers, list);
             const read = withBareServers(config, list, servers);
             const next =
@@ -1284,10 +1303,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ? { ...read, install: { ...read.install, ...installChoice('iso') } }
                 : read;
             const kept = list.map((x) => [String(x.node), keptAs(next, x)] as const);
-            const all = { ...servers, ...Object.fromEntries(kept) };
+            let all = { ...servers, ...Object.fromEntries(kept) };
+            let design = next;
+            // The cables are at the machine: the design has them where they are.
+            for (const { node } of list) {
+              const said = heard[String(node)];
+              if (!said) continue;
+              const ports = said.map((n) => ({ nic: n.nic, name: n.name, port: n.port ?? '' }));
+              ({ config: design, servers: all } = withSwitchesHeard(design, all, node, ports));
+            }
             set({
               config: withGuestLoad(
-                { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } },
+                { ...design, meta: { ...next.meta, updatedAt: now().toISOString() } },
                 guests,
                 all,
                 moves,
@@ -1374,6 +1401,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ? { services: renumbered(s.services, replaces, guest.id) }
                 : {}),
             }));
+            touchProject();
             // Nobody gave a load yet: from the first guest on it is the sum of the guests.
             setConfig((c) => {
               const { compute } = c.cluster;
@@ -1390,7 +1418,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ? { services: withoutGuest(s.services, id) }
                 : {}),
             }));
-            setConfig((c) => c);
+            touchProject();
+            const { config, servers } = get();
+            const runs = readGuests(config, servers)?.guests.some((g) => g.id === id);
+            // A job would go on naming one that is no longer here, down to the script.
+            setConfig((c) => (runs ? c : withoutJobGuest(c, id)));
           },
           answerHeld: (what, name = '') => {
             const { held } = get();
@@ -1407,6 +1439,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                     change: {
                       name: name.trim(),
                       startedAt: now().toISOString(),
+                      ...(signedInAs() && { by: signedInAs().slice(0, 80) }),
                       before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
                       guests: structuredClone(s.guests),
                       ...(repair ? { repair } : {}),
@@ -1434,6 +1467,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 change: {
                   name: name.trim(),
                   startedAt: now().toISOString(),
+                  ...(signedInAs() && { by: signedInAs().slice(0, 80) }),
                   before: structuredClone(turned.config),
                   guests: structuredClone(s.guests),
                   ...(node < nodeCount ? { moved: node } : {}),
@@ -1560,7 +1594,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set((s) => {
               if (!s.change || s.preparing) return {};
               // The documents' settings are not part of the change.
-              const config = { ...s.change.before, report: s.config.report };
+              const { before } = s.change;
+              const meta = { ...before.meta, updatedAt: now().toISOString() };
+              const config = { ...before, meta, report: s.config.report };
               return {
                 ...asBefore({ ...pickProjectData(s), config }, s.change),
                 guests: guestsBack(s.guests, s.change.guests).guests,
@@ -1744,7 +1780,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   },
             ),
           approvePlan: (who) =>
-            set((s) => ({ approval: who ? approvalNow(s, who, now().toISOString()) : undefined })),
+            set((s) => ({
+              config: { ...s.config, meta: { ...s.config.meta, updatedAt: now().toISOString() } },
+              approval: who ? approvalNow(s, who, now().toISOString()) : undefined,
+            })),
           setReady: (what, at) =>
             set((s) => {
               const ready = { ...s.ready, [what]: at ?? undefined };

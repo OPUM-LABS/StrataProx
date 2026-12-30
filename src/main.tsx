@@ -1,3 +1,4 @@
+import { noteOwnAddress } from './engine/addressPlan.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
@@ -31,6 +32,7 @@ if (import.meta.env.PROD && !hasService && 'serviceWorker' in navigator)
 startLookOnly();
 startPagesAtTop();
 keepPreparing();
+if (hasService) noteOwnAddress(window.location.origin);
 createRoot(root).render(
   <StrictMode>
     <PageGuard about="">

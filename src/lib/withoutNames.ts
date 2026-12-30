@@ -147,6 +147,8 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     c.network.jackOn = Object.fromEntries(
       Object.entries(c.network.jackOn).filter(([key]) => /^oob\/bmc-/.test(key)),
     );
+  if (c.network.jackKept)
+    c.network.jackKept = c.network.jackKept.filter((key) => /^oob\/bmc-/.test(key));
   if (c.switchFaces?.own)
     c.switchFaces.own = c.switchFaces.own.map(({ device, ...x }, i) => ({
       ...x,
@@ -172,7 +174,7 @@ export function projectWithoutNames(project: ProjectData): ProjectData {
     ...(change
       ? {
           change: {
-            ...{ ...change, name: NAMELESS_CHANGE, guests: undefined },
+            ...{ ...change, name: NAMELESS_CHANGE, guests: undefined, by: undefined },
             before: configWithoutNames(change.before),
           },
         }

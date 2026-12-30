@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { failureOptions, simulateFailure } from '../src/engine/failures.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { managementOnBoth } from '../src/engine/portPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { backupSwitch, qdeviceSwitch, storageSwitch } from '../src/engine/switchFailure.ts';
 import { buildTopology } from '../src/engine/topology.ts';
@@ -21,7 +22,7 @@ import { cleanConfig, splitRooms } from './helpers.ts';
 import type { DeepPartial } from './helpers.ts';
 
 /** Four servers with an iSCSI SAN, two switches, a QDevice and a PBS with an offsite copy. */
-const plan = (patch: DeepPartial<ProjectConfig> = {}) =>
+const planOnOne = (patch: DeepPartial<ProjectConfig> = {}) =>
   cleanConfig({
     ...patch,
     cluster: {
@@ -46,6 +47,11 @@ const plan = (patch: DeepPartial<ProjectConfig> = {}) =>
     },
     network: { switch: { redundantSwitches: true }, ...patch.network },
   });
+/** With the management on both switches: else a QDevice is out of reach when the one it is on fails. */
+const plan = (...a: Parameters<typeof planOnOne>) => {
+  const c = planOnOne(...a);
+  return managementOnBoth(c) ?? c;
+};
 const roomDown = (c: ProjectConfig, site: 0 | 1) =>
   simulateFailure(c, planNetwork(c), { kind: 'site', site });
 const effects = (c: ProjectConfig, site: 0 | 1) =>

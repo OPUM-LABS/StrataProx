@@ -579,6 +579,7 @@ export const guests: Translation<typeof en> = {
       none: 'Noch nicht gewählt',
       on: (nodes) => `auf ${nodes}`,
       hint: 'Fehlt es? In Proxmox VE: Speicher → ISO-Images → Von URL herunterladen, dann die Server neu einlesen.',
+      noServers: 'Das ISO wählst du, sobald die Server laufen und eingelesen sind.',
       driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt.',
       unread:
         'Lies die Server mit dem aktuellen Collector neu ein, dann kannst du das ISO hier wählen.',
@@ -693,6 +694,9 @@ export const guests: Translation<typeof en> = {
     oneDown: 'mit einem ausgefallenen Server',
     diskFree: (tb) => `${tb} frei`,
     diskOf: (tb) => `${tb} insgesamt; der Rest ist die Reserve für Ausfälle und Wachstum`,
+    realComes: (tb) => `${tb} mehr geplant`,
+    noRoom: (names) =>
+      `Haben so, wie es jetzt ist, nirgends Platz: ${names}. Die Seite jeder VM sagt, was fehlt.`,
     realFull: (id, percent) => `${id} ist laut letztem Auslesen zu ${percent} % voll`,
     realLimit: (percent) =>
       `bis ${percent} % passt eine ausgefallene Disk oder ein Server noch hinein`,
@@ -895,6 +899,11 @@ export const guests: Translation<typeof en> = {
     onlyContainers: 'Nur Container',
     shown: (n, all) => `${n} von ${all} Gästen.`,
     showAll: 'Alle zeigen',
+    removed: (name) => `${name} wurde aus dem Projekt entfernt.`,
+    bringBack: 'Zurückholen',
+    coming: (n) =>
+      `${n} weitere ${n === 1 ? 'VM steht' : 'VMs stehen'} auf der Liste derer, die noch hierher umziehen. In den Summen zählen sie mit.`,
+    toMoves: 'Zur Liste',
     empty: 'Noch keine Gäste. Plane oben den ersten oder übernimm weiter unten bestehende.',
     system: {
       linux: 'Linux-VM',
@@ -957,6 +966,10 @@ export const guests: Translation<typeof en> = {
       address: (ip, name) => `${name} nutzt die Adresse ${ip} schon.`,
       storage: (id) => `Den Speicher ${id} gibt es im Plan nicht.`,
       network: (id) => `Das Netzwerk ${id} gibt es im Plan nicht.`,
+      noMemory: (need, host, free) =>
+        `Kein Server hat ${need} GB Arbeitsspeicher frei: Am meisten hat ${host}, ${free} GB.`,
+      noSpace: (id, need, free) =>
+        `${id} hat ${free} GB Platz dafür, die geplanten Disks brauchen ${need} GB.`,
     },
   },
   check: {

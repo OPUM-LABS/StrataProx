@@ -196,6 +196,9 @@ const FIXED: Record<string, string> = {
   'At most 80 characters': 'Höchstens 80 Zeichen',
   'The short name of the plugin, such as cf': 'Der Kurzname des Plugins, etwa cf',
   'Letters, digits, spaces, dots, dashes': 'Buchstaben, Ziffern, Leerzeichen, Punkte, Striche',
+  'Up to 32 letters and digits, such as 1, Gb2 or PCIe 3 / port B':
+    'Bis zu 32 Buchstaben und Ziffern, etwa 1, Gb2 oder PCIe 3 / Port B',
+  'Enter a price, such as 1650 or 12.50': 'Einen Preis eingeben, etwa 1650 oder 12,50',
   'Enter a whole number': 'Ganze Zahl eingeben',
   'At most 24 characters': 'Höchstens 24 Zeichen',
   'Letters, digits, spaces and . _ ( ) / & , + - only':
@@ -261,6 +264,12 @@ const WHAT: Record<string, string> = {
 
 /** German for the English validation messages; unknown messages stay English. */
 function translateValidation(message: string): string {
+  if (message.startsWith('Not valid JSON')) return 'Die Datei ist abgeschnitten oder beschädigt.';
+  if (/quota/i.test(message))
+    return 'Dieser Browser hat keinen Platz mehr. Lösche Projekte, die du nicht mehr brauchst, und versuch es noch einmal.';
+  const limit = /^(\S+): Too (small|big): expected \S+ to be [<>]=?(\S+)$/.exec(message);
+  if (limit)
+    return `${limit[1]}: muss ${limit[2] === 'small' ? 'mindestens' : 'höchstens'} ${limit[3]} sein`;
   const fixed = FIXED[message];
   if (fixed) return fixed;
   let m = /^Must be between (\S+) and (\S+)( TB)?$/.exec(message);

@@ -72,7 +72,7 @@ export const bom: Translation<typeof en> = {
   switchOthers: (n, switches) =>
     `${n} für Backup-Server, Speicher und Ähnliches${switches === 1 ? '' : ', auf beiden zusammen'}`,
   switchCopper: (n) =>
-    `${n} davon sind Kupfer (RJ45): Nimm einen Switch, der auch solche Ports hat, ein Kupfermodul für jeden, oder leg sie auf einen anderen Switch, der sie hat (Netzwerk → Server-Ports)`,
+    `${n} davon sind Kupfer (RJ45): Nimm einen Switch, der auch solche Ports hat, ein Kupfermodul für jeden, oder plane sie auf einem anderen Switch, der sie hat`,
   switchUplinks: 'dazu Uplinks',
   switchEntered: (letter, ports) =>
     `eingetragene Ports${letter ? ` von Switch ${letter}` : ''}: ${ports}`,

@@ -11,6 +11,7 @@ export const admin: Translation<typeof en> = {
     none: 'Nur root meldet sich an. Dann kann das Protokoll nicht sagen, wer was getan hat.',
     nobody: 'Niemand hier hat alle Rechte: Nur root könnte an den Servern etwas ändern.',
     add: 'Person hinzufügen',
+    goneNow: (name) => `Jemand anders hat ${name} gerade entfernt oder umbenannt.`,
     nameAria: 'Namen der neuen Personen',
     badName: (name) => `„${name}“ geht nicht: Buchstaben, Ziffern, Punkte und Striche.`,
     there: (name) => `${name} ist schon in der Liste.`,

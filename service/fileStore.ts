@@ -366,9 +366,13 @@ export class FileStore {
     return kept;
   }
 
-  change({ id, name, kind, note, project, of, until, warn, settled }: FileChange) {
+  change({ id, was, name, kind, note, project, of, until, warn, settled }: FileChange) {
     this.ready();
     const next = { ...this.get(id) };
+    // Somebody else was faster: theirs must not go without a word.
+    if (was && next.removed) throw new ServiceError('fileGone');
+    if (was && (was.name !== next.name || was.note !== (next.note ?? '')))
+      throw new ServiceError('fileNewer');
     if (name !== undefined) next.name = cleanName(name);
     if (kind !== undefined) {
       if (!FILE_KINDS.includes(kind)) throw new ServiceError('input');

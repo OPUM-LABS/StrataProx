@@ -613,6 +613,9 @@ export const service = {
     dhcpRights:
       'StrataProx may not be a DHCP server here. Run install.sh --deploy again, which allows it; with Docker, use compose.host.yaml or compose.macvlan.yaml.',
     noVsphere: 'What answers there is no vCenter and no ESXi host.',
+    fileNewer:
+      'Somebody else has changed this file meanwhile. Copy what you wrote, close the form and open it again: then you see their state.',
+    fileGone: 'Somebody else has removed this file meanwhile. You find it under “Removed”.',
     snippetGone:
       'This snippet is no longer there: somebody has deleted it. If you still need what you wrote, copy it into a new one.',
     snippetNewer:

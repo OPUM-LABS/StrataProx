@@ -67,7 +67,7 @@ export const bom = {
   switchOthers: (n: number, switches: number) =>
     `${n} for the backup server, storage and the like${switches === 1 ? '' : ', on both together'}`,
   switchCopper: (n: number) =>
-    `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports)`,
+    `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or plan them on another switch that has them`,
   switchUplinks: 'plus uplinks',
   switchEntered: (letter: string | null, ports: string) =>
     `ports entered${letter ? ` for Switch ${letter}` : ''}: ${ports}`,

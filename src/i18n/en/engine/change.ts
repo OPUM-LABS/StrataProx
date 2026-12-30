@@ -968,6 +968,20 @@ export const change = {
       'Plug each one in as soon as its device or network card is there. The ports of a switch are only named where the design knows them.',
     access: (vlan: number, mtu: number) =>
       `untagged VLAN ${vlan}${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
+    trunk: (
+      lag: string | null,
+      untagged: number | 'native' | null,
+      tagged: readonly number[],
+      mtu: number,
+    ) =>
+      [
+        lag && `LACP ${lag}`,
+        typeof untagged === 'number' && `untagged VLAN ${untagged}`,
+        tagged.length > 0 && `tagged ${tagged.join(', ')}`,
+        mtu > 1500 && `MTU ${mtu}`,
+      ]
+        .filter(Boolean)
+        .join(', '),
     lagFirst:
       'Several cables between two switches need their LAG on both sides before the second one is plugged in: without it they are a loop.',
     moveTitle: 'Move cables to another port',

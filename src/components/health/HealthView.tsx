@@ -227,6 +227,9 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
           </dl>
           <ul className="mt-2 flex flex-col gap-0.5 text-xs text-slate-600 dark:text-slate-400">
             {lost > 100 && <li>{s.floor}</li>}
+            {counts.critical + counts.warning > critical + warning && (
+              <li>{s.noRead(counts.critical + counts.warning - critical - warning)}</li>
+            )}
             {counts.info > 0 && <li>{s.noInfo}</li>}
             {unknown.length > 0 && (
               <li>

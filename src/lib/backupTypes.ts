@@ -212,9 +212,11 @@ export interface RestoreChoice {
 export interface RestoreDone {
   /** The backup of before, to go back. */
   before: string;
+  /** How whoever did it signs in now, beside the backup: as then, otherwise, or not in it. */
+  own: 'same' | 'other' | 'none';
   /** Codes that are shown only this once. */
   invited: { name: string; code: string; until: string }[];
-  counts: { projects: number; connections: number; people: number; settings: number; files: number; snippets: number }; // prettier-ignore
+  counts: { projects: number; customers: number; connections: number; people: number; settings: number; files: number; snippets: number }; // prettier-ignore
   /** What could not be taken, by name. */
   failed: {
     what: 'project' | 'connection' | 'person' | 'setting' | 'deployment' | 'file';

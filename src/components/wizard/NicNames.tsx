@@ -45,6 +45,9 @@ export function NicNames() {
     [config, node, basePlan],
   );
   const customised = useMemo(() => new Set(nodesWithOwnNicNames(config)), [config]);
+  /** The network cards of this server as read; empty = not read. */
+  const cards = useProject((x) => x.servers[String(node)]?.nics);
+  const has = (cards ?? []).map((i) => i.name);
   const pve9 = config.meta.pveVersion === 9;
   const t = useT();
   const s = t.wizard.nicNames;
@@ -168,6 +171,11 @@ export function NicNames() {
                       ariaLabel={s.nameAria(nic.slot, t.common.num(NIC_SPEED_LABEL[nic.speed]))}
                       mono
                     />
+                  )}
+                  {node > 0 && has.length > 0 && !has.includes(nic.name) && (
+                    <p className="mt-1 text-[13px] font-medium text-amber-800 dark:text-amber-300">
+                      {t.portFinder.notThere(nic.name, nodes[node - 1]!.hostname, has.join(', '))}
+                    </p>
                   )}
                 </td>
               </tr>

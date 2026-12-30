@@ -53,7 +53,8 @@ const OneSource = SecuritySchema.shape.adminSources.element;
 export function PeopleSection() {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeAdmin);
-  const [open, setOpen] = useState<number | null>(null);
+  /** By name: when somebody else removes one, the form must not go on with the next person. */
+  const [open, setOpen] = useState<string | null>(null);
   const t = useT();
   const a = t.admin.people;
   const b = t.wizard.backup;
@@ -67,17 +68,17 @@ export function PeopleSection() {
           <p className="px-4 py-3 text-sm">{a.none}</p>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-            {people.map((p, i) => (
+            {people.map((p) => (
               <ListRow
-                key={i}
+                key={p.name}
                 of={p.name}
-                open={open === i}
-                onOpen={() => setOpen(open === i ? null : i)}
+                open={open === p.name}
+                onOpen={() => setOpen(open === p.name ? null : p.name)}
                 onRemove={() => {
                   change((c) => withoutPerson(c, p.name));
                   setOpen(null);
                 }}
-                editor={<PersonEditor person={p} />}
+                editor={<PersonEditor person={p} onRename={setOpen} />}
               >
                 <span className="min-w-28 font-mono font-medium break-all">{p.name}</span>
                 <span className="min-w-40">{a.roles[p.role].label}</span>
@@ -87,6 +88,11 @@ export function PeopleSection() {
           </ul>
         )}
         <div className={`${line} flex flex-col gap-2`}>
+          {open !== null && !people.some((p) => p.name === open) && (
+            <p role="status" className={warn}>
+              {a.goneNow(open)}
+            </p>
+          )}
           <AddPerson />
           {people.length > 0 && !people.some((p) => p.role === 'all') && (
             <p className={warn}>{a.nobody}</p>
@@ -160,7 +166,13 @@ function AddPerson() {
   );
 }
 
-function PersonEditor({ person: p }: { person: Person }) {
+function PersonEditor({
+  person: p,
+  onRename,
+}: {
+  person: Person;
+  onRename: (name: string) => void;
+}) {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeAdmin);
   const t = useT();
@@ -191,7 +203,10 @@ function PersonEditor({ person: p }: { person: Person }) {
                   ? { ok: false as const, error: a.there(r.value) }
                   : r;
               }}
-              onCommit={(name) => set({ name })}
+              onCommit={(name) => {
+                set({ name });
+                onRename(name);
+              }}
               mono
             />
           )}

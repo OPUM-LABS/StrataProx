@@ -62,7 +62,7 @@ describe('parseProjectFile rejects bad input with readable errors', () => {
 describe('projectFileName', () => {
   it.each([
     ['Homelab Cluster', 'homelab-cluster.strataprox.json'],
-    ['  Zürich DC / Rack 4 ', 'zurich-dc-rack-4.strataprox.json'],
+    ['  Zürich DC / Rack 4 ', 'zuerich-dc-rack-4.strataprox.json'],
     ['!!!', 'project.strataprox.json'],
   ])('%s → %s', (name, expected) => expect(projectFileName(name)).toBe(expected));
 });

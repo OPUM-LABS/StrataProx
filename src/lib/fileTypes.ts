@@ -113,6 +113,8 @@ export interface NewFile {
 /** What can be changed afterwards; a missing one stays as it is. */
 export interface FileChange {
   id: string;
+  /** Name and note as they were when the form was opened: another state meanwhile is not written over. */
+  was?: { name: string; note: string };
   name?: string;
   kind?: FileKind;
   note?: string;

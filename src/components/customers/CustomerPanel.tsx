@@ -418,7 +418,8 @@ function Leave({
       ),
   );
   const [people, setPeople] = useState<string[] | null>(null);
-  const gone = people ?? only.map((u) => u.name);
+  // Nobody by itself: a colleague may only have had nothing else to do yet.
+  const gone = people ?? [];
   const go = async () => {
     try {
       // What this browser has not sent yet would come back as a project of its own.

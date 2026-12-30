@@ -1,3 +1,4 @@
+import { stable } from '../lib/mergeProjects.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 
@@ -71,10 +72,12 @@ const AT_ONCE_MS = 50;
 const TYPING_MS = 1500;
 
 /** Without the time stamp, which every edit changes. */
+/** … and without the name of the project, which is changed at the top of every page. */
 const plain = (key: string, v: unknown): unknown =>
-  key === 'config.meta' && v ? { ...(v as object), updatedAt: '' } : v;
+  key === 'config.meta' && v ? { ...(v as object), updatedAt: '', name: '' } : v;
+/** A page that is loaded again has the fields in another order. */
 const same = (key: string, a: unknown, b: unknown): boolean =>
-  a === b || JSON.stringify(plain(key, a)) === JSON.stringify(plain(key, b));
+  a === b || stable(plain(key, a)) === stable(plain(key, b));
 
 function partsOf(p: ProjectData): Map<string, unknown> {
   const out = new Map<string, unknown>(ALONG.map((k) => [k, p[k]]));
@@ -226,8 +229,17 @@ export function createDesignHistory(
     } else {
       // From another page: what it touched has no way back any more.
       const touched = (e: Edit) => [...parts.keys()].some((k) => e.parts.has(k));
-      done = done.slice(done.findLastIndex(touched) + 1);
       if (undone.some(touched)) undone = [];
+      // Edits of other parts keep theirs.
+      const gone = new Set(parts.keys());
+      done = done
+        .toReversed()
+        .filter((e) => {
+          const free = [...e.parts.keys()].every((k) => !gone.has(k));
+          if (!free) for (const k of e.parts.keys()) gone.add(k);
+          return free;
+        })
+        .toReversed();
     }
     if (done.at(-1)?.parts.size === 0) done.pop();
     done = done.slice(-MAX_EDITS);
@@ -246,7 +258,8 @@ export function createDesignHistory(
       if (key.startsWith('config.')) setPart(config, key, part[side]);
       else patch[key] = part[side];
     }
-    config.meta = { ...(config.meta as ProjectConfig['meta']), updatedAt: now().toISOString() };
+    const { name } = state.config.meta;
+    config.meta = { ...(config.meta as ProjectConfig['meta']), name, updatedAt: now().toISOString() }; // prettier-ignore
     busy = true;
     try {
       store.setState({ ...patch, config: config as unknown as ProjectConfig });

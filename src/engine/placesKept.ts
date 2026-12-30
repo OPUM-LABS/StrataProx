@@ -154,7 +154,8 @@ function withJacksBack(c: ProjectConfig, servers: Record<string, ServerFacts>): 
       0,
     );
   let [out, now] = [c, -1];
-  for (const key of Object.keys(c.network.jackOn ?? {})) {
+  const chosen = c.network.jackKept ?? [];
+  for (const key of Object.keys(c.network.jackOn ?? {}).filter((k) => !chosen.includes(k))) {
     if (now < 0) now = stuck(out);
     const tried = without(out, key);
     const then = stuck(tried);

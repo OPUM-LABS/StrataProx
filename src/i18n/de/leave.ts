@@ -5,6 +5,9 @@ export const leave: Translation<typeof en> = {
   button: 'In einen anderen Cluster umziehen',
   title: (guest) => `${guest} in einen anderen Cluster umziehen`,
   back: (guest) => `Zurück zu ${guest}`,
+  paper: 'Beide Cluster sind erst geplant',
+  paperText: 'Es gibt noch nichts zu kopieren: Die VM kommt einfach in die andere Planung.',
+  paperGo: (name) => `In ${name} übernehmen`,
   trust:
     'Es wird kopiert. Das Alte bleibt ausgeschaltet hier, bis du es selbst löschst: Zurück geht es also immer.',
   none: 'Dieser Kunde hat noch keinen anderen Cluster.',
@@ -38,6 +41,8 @@ export const leave: Translation<typeof en> = {
   choose: 'Wählen …',
   before: 'Vor dem Umzug',
   notes: {
+    tooSmall:
+      'Die Disks sind grösser als der ganze Speicher dort. Wähl einen anderen Speicher oder plane in jenem Cluster mehr Platz.',
     noStorage: 'Der andere Cluster hat keinen passenden Speicher. Plane dort zuerst einen.',
     openNet: 'Wähle für jede Netzwerkkarte ein Netz.',
     idTaken: 'Diese ID ist dort vergeben. Wähle eine andere.',

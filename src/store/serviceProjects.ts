@@ -121,6 +121,11 @@ export function serviceProjects(): ProjectSync | null {
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
     onAccess: setAccess,
     customerForNew: () => customerForNew(library.getIndex().activeId),
+    onRenumbered: ({ from, to }) => {
+      // Whoever is on its page stays with it.
+      if (window.location.hash === toHash({ view: 'guests', guest: from }))
+        window.location.replace(toHash({ view: 'guests', guest: to }));
+    },
     onGone: () => {
       // Pages about all projects stay: the one of the customers may be telling what was deleted.
       if (!/^#\/(customers|projects|access)\b/.test(window.location.hash))

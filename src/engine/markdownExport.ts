@@ -47,6 +47,7 @@ export type ExportProject = Pick<
     Pick<
       ProjectData,
       | 'guests'
+      | 'moves'
       | 'testResults'
       | 'history'
       | 'taskLog'
@@ -131,7 +132,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   const v = M.output.view;
   const plan = planNetwork(config, undefined, locale);
   const d = plan.derived;
-  const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers, project.guests);
+  const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers, project.guests, project.moves); // prettier-ignore
   const ha = haReadiness(config, d, evaluation, locale);
   const dp = buildDeploymentPlan(config, plan, locale, servers);
   const progress = planProgress(dp, checklistState);

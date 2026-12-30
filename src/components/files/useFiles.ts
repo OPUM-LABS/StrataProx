@@ -19,6 +19,8 @@ export interface Files {
   send: (files: readonly File[], about: Omit<NewFile, 'name' | 'kind'> & Partial<NewFile>) => Promise<number>; // prettier-ignore
 }
 
+const AGAIN_MS = 15_000;
+
 /** What is kept for a customer, as far as whoever is signed in may see it; '' = none yet. */
 export function useFiles(customer: string): Files {
   const t = useT();
@@ -43,6 +45,11 @@ export function useFiles(customer: string): Files {
   useEffect(() => {
     // The page asks the service what it knows; nothing is set before it answers.
     look().catch((e: unknown) => setError(why(e)));
+    // What the others do shows up here, too.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') look().catch(() => undefined);
+    }, AGAIN_MS);
+    return () => window.clearInterval(timer);
   }, [look, why]);
   const act = useCallback(
     async (work: () => Promise<unknown>) => {
@@ -54,6 +61,8 @@ export function useFiles(customer: string): Files {
         return true;
       } catch (e) {
         setError(why(e));
+        // It may be another one by now.
+        await look().catch(() => undefined);
         return false;
       }
     },

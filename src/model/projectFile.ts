@@ -63,6 +63,11 @@ export function formatIssues(error: z.ZodError, max = 20): string[] {
 export function projectFileName(name: string): string {
   const slug = name
     .toLowerCase()
+    // As in the names of the other files.
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
     .normalize('NFKD')
     .replace(/[^\w\s-]/g, '')
     .trim()

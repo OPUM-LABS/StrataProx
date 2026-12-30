@@ -396,7 +396,7 @@ export function RestoredPanel({ done, onClose }: { done: RestoreDone; onClose: (
   const shown = useShown();
   const { counts } = done;
   const what = (
-    ['projects', 'files', 'snippets', 'connections', 'people', 'settings'] as const
+    ['projects', 'customers', 'files', 'snippets', 'connections', 'people', 'settings'] as const
   ).flatMap((k) => (counts[k] > 0 ? [t.counts[k](counts[k])] : []));
   const failed = done.failed.map((f) =>
     f.what === 'setting' && f.name in t.setting
@@ -436,7 +436,8 @@ export function RestoredPanel({ done, onClose }: { done: RestoreDone; onClose: (
             <p className="mt-1">{t.invitedUntil(shown.at(done.invited[0]!.until))}</p>
           </div>
         )}
-        <p className="max-w-prose text-sm">{t.ownNote}</p>
+        {/* What is still valid must not be thrown away. */}
+        {done.own === 'other' && <p className="max-w-prose text-sm">{t.ownNote}</p>}
         <div className="flex flex-wrap gap-2">
           {counts.projects > 0 && (
             <Button variant="primary" onClick={() => openPage({ view: 'projects' })}>

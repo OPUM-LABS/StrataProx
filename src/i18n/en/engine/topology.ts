@@ -113,7 +113,7 @@ export const topology = {
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>
     `${nodes}-server cluster · ${votes} votes, quorum ${quorum}, tolerates ${tolerated} server failure${tolerated === 1 ? '' : 's'}`,
   captionStandalone: 'Single server',
-  redundantSwitches: 'redundant switches',
+  redundantSwitches: 'more than one switch',
   singleSwitch: 'single switch',
   manySwitches: (n: number) => `${n} switches`,
   front: {
@@ -213,6 +213,10 @@ export const topology = {
     managementDown: (link: string) => `${link} is down: web UI, SSH and API are unreachable.`,
     migrationDown: (link: string) => `${link} is down: live migration stops.`,
     backupNetworkDown: (link: string) => `${link} is down: backups stop.`,
+    qdeviceNoWay:
+      'No server reaches the QDevice any more: its vote is missing until the switch is back.',
+    upsUnheard: (names: string) =>
+      `The servers no longer hear the UPS (${names}): if the power fails now, they stop hard.`,
     qdeviceDown: (letter: string) =>
       `The QDevice (connected to Switch ${letter}) is unreachable: no tie-break vote until it is back.`,
     storageHostDown: (ids: string, letter: string) =>

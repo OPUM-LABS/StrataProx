@@ -68,8 +68,10 @@ export interface BackupSize {
 export function backupDataTb(config: ProjectConfig, guestsTb = 0): number | null {
   const own = config.backup.dataTb;
   if (own > 0) return own;
-  if (guestsTb > 0) return guestsTb;
-  return guestsDataTb(config);
+  const planned = guestsDataTb(config);
+  // A first VM on the list is not all there will be: until the cluster runs, the larger number counts.
+  if (guestsTb > 0) return config.meta.running ? guestsTb : Math.max(guestsTb, planned ?? 0);
+  return planned;
 }
 
 /** Null when the data size is unknown or nothing is ever pruned. */

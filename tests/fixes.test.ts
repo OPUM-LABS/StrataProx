@@ -471,7 +471,7 @@ describe('every finding with a solution', () => {
       fixableRules().sort(),
     );
     const seen = new Set(Object.values(CASES).flatMap(([, ids]) => ids));
-    expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual([]);
+    expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual(['managementBoth']);
   });
 
   it.each(Object.entries(CASES))('%s is solved', (ruleId, [change, ids]) => {
@@ -493,6 +493,19 @@ describe('every finding with a solution', () => {
       expect(f.added.every((x) => x.severity !== 'critical')).toBe(true);
       expect(f.asChange).toBe(false);
     }
+  });
+
+  it('gives the servers of both rooms a way to the QDevice', () => {
+    const c = cleanConfig();
+    c.cluster.nodeCount = 4;
+    c.cluster.qdevice = 'available';
+    c.cluster.qdeviceDualUplink = true;
+    c.rooms.servers = ['a', 'a', 'b', 'b'];
+    c.rooms.switches = ['a', 'b'];
+    c.rooms.qdevice = 'c';
+    const fix = solutions(project(c), 'quorum.site-loss').find((f) => f.id === 'managementBoth');
+    expect(fix).toBeDefined();
+    expect(evaluate(fix!.config).findings.map((f) => f.ruleId)).not.toContain('quorum.site-loss');
   });
 
   it('gives storages that share a link ports of their own', () => {

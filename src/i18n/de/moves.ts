@@ -148,6 +148,13 @@ export const moves: Translation<typeof en> = {
       `Die Planung nennt ${all} VMs, diese Liste hat ${n}. Die Planung rechnet weiter mit ihrer eigenen Zahl und ihrer eigenen Datenmenge.`,
     whole: 'Die Liste ist vollständig',
     bad: 'In dieser Datei gibt es keine Spalte mit Namen. Die erste Zeile muss sagen, was die Spalten sind, zum Beispiel „Name“.',
+    noMemory: (n) => `Bei ${n} fehlt der Arbeitsspeicher: Es gibt keine Spalte dafür.`,
+    noCores: (n) => `Bei ${n} fehlen die vCPUs.`,
+    noDisks: (n) =>
+      `Bei ${n} fehlt die Grösse der Disks, Zeit und Platz lassen sich also nicht berechnen.`,
+    templates: (names) => `Vorlagen sind ausgelassen: ${names}.`,
+    off: (names) => `Dort ausgeschaltet: ${names}. Müssen sie überhaupt umziehen?`,
+    twice: (names) => `Mehrere heissen gleich: ${names}.`,
     read: (n, skipped) =>
       `${n} ${n === 1 ? 'VM' : 'VMs'} gelesen${skipped ? `, ${skipped} ${skipped === 1 ? 'Zeile' : 'Zeilen'} ohne Namen ausgelassen` : ''}.`,
     save: 'Als Tabelle speichern',
@@ -161,6 +168,7 @@ export const moves: Translation<typeof en> = {
     none: 'Noch nicht geplant',
     n: (n) => `Abend ${n}`,
     test: 'der Test',
+    longer: (hours) => `kann länger dauern als die ${hours} h eines Abends`,
     sum: (time) => `insgesamt ${time}`,
     tooLong: 'Das ist mehr, als du hast. Verschieb etwas auf einen anderen Abend.',
     lineHint: 'Alle Zeiten auf dieser Seite bauen darauf auf.',

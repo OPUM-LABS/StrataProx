@@ -123,6 +123,38 @@ export const withoutMoved = (servers: Reads, list: readonly Placed[]): Reads =>
     ),
   );
 
+/**
+ * What was found out at a machine goes with it when it becomes another server: which socket is which
+ * port, and what the switches said at its ports. What stood at its place goes with that machine.
+ */
+export function withMachinesMoved(
+  config: ProjectConfig,
+  servers: Reads,
+  list: readonly Placed[],
+): {
+  config: ProjectConfig;
+  heard: Record<string, NonNullable<ServerFacts['live']['neighbours']>>;
+} {
+  const from = new Map(list.map((x) => [x.node, placeOf(servers, x.facts, Infinity)]));
+  const heard = Object.fromEntries(
+    [...from].flatMap(([node, at]) => {
+      const said = at ? servers[String(at)]?.live.neighbours : null;
+      return said ? [[String(node), said] as const] : [];
+    }),
+  );
+  const moved = [...from].filter(([node, at]) => at !== null && at !== node);
+  if (moved.length === 0) return { config, heard };
+  const was = config.network.sockets ?? {};
+  const touched = new Set(moved.flatMap(([node, at]) => [String(node), String(at)]));
+  const sockets = Object.fromEntries([
+    ...Object.entries(was).filter(([k]) => !touched.has(k)),
+    ...moved.flatMap(([node, at]) => (was[String(at)] ? [[String(node), was[String(at)]!] as const] : [])), // prettier-ignore
+  ]);
+  const network = { ...config.network, sockets };
+  if (Object.keys(sockets).length === 0) delete (network as Partial<typeof network>).sockets;
+  return { config: { ...config, network }, heard };
+}
+
 /** The read as the project keeps it: under the name the server gets. */
 export const keptAs = (config: ProjectConfig, { node, facts }: Placed): ServerFacts => {
   const host = hostName(config, node);

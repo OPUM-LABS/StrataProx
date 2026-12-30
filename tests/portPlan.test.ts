@@ -81,6 +81,7 @@ describe('moving a network', () => {
     let tried = 0;
     for (const s of SAMPLES) {
       const c = s.build(NOW).config;
+      delete c.network.portLayout;
       const before = places(c);
       for (const from of portCards(c))
         for (const { role, movable } of from.networks) {

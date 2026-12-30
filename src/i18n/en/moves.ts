@@ -150,6 +150,13 @@ export const moves = {
       `The design says ${all} VMs, this list has ${n}. The design goes on counting with its own number and its own amount of data.`,
     whole: 'The list is complete',
     bad: 'There is no column with names in this file. The first line has to say what the columns are, for example “Name”.',
+    noMemory: (n: number) => `The memory is missing for ${n}: no column for it was found.`,
+    noCores: (n: number) => `The vCPUs are missing for ${n}.`,
+    noDisks: (n: number) =>
+      `The size of the disks is missing for ${n}, so the time and the space cannot be reckoned.`,
+    templates: (names: string) => `Templates are left out: ${names}.`,
+    off: (names: string) => `Switched off there: ${names}. Do they have to move at all?`,
+    twice: (names: string) => `Several have the same name: ${names}.`,
     read: (n: number, skipped: number) =>
       `${n} ${n === 1 ? 'VM' : 'VMs'} read${skipped ? `, ${skipped} ${skipped === 1 ? 'line' : 'lines'} without a name left out` : ''}.`,
     save: 'Save as a table',
@@ -163,6 +170,7 @@ export const moves = {
     none: 'Not planned yet',
     n: (n: number) => `Evening ${n}`,
     test: 'the test',
+    longer: (hours: number) => `can take longer than the ${hours} h of an evening`,
     sum: (time: string) => `${time} in all`,
     tooLong: 'This is more than you have. Move something to another evening.',
     lineHint: 'Every time on this page builds on it.',

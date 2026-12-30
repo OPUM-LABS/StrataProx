@@ -5,7 +5,7 @@ import type { Messages } from '../../i18n/messages.ts';
 import type { Guest } from '../../model/guests.ts';
 import type { LiveCluster } from '../liveCluster.ts';
 import type { RaidTrouble } from '../raidControllers.ts';
-import type { ProjectConfig, RiskAcceptance } from '../../model/schema.ts';
+import type { ProjectConfig, RiskAcceptance, Move } from '../../model/schema.ts';
 
 export type Severity = 'critical' | 'warning' | 'info';
 
@@ -32,6 +32,8 @@ export interface RuleContext {
   raid: RaidTrouble[];
   /** The project's VMs and containers. */
   guests: readonly Guest[];
+  /** VMs that are still to move here. */
+  moves: readonly Move[];
   /** Texts for the findings, in the language being evaluated. */
   t: RuleTexts;
   locale: Locale;

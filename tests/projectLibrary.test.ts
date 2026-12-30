@@ -28,7 +28,9 @@ function memory(initial: Record<string, string> = {}) {
 
 function setup(initial: Record<string, string> = {}) {
   const storage = memory(initial);
-  const store = createProjectStore(storage, () => NOW);
+  // As in life, an edit is later than what it is made to.
+  let ms = 0;
+  const store = createProjectStore(storage, () => new Date(NOW.getTime() + ++ms));
   let n = 0;
   const lib = createProjectLibrary(
     store,
@@ -126,6 +128,7 @@ describe('project library', () => {
   it('renames and deletes, never the last project', () => {
     const { lib, store, storage } = setup();
     expect(lib.remove('p1').ok).toBe(false);
+    store.getState().updateCluster({ nodeCount: 5 });
     lib.create();
     expect(lib.rename('p1', 'Old').ok).toBe(true);
     expect(lib.read('p1')!.config.meta.name).toBe('Old');
@@ -139,13 +142,45 @@ describe('project library', () => {
   });
 
   it('gives every new project a name of its own', () => {
-    const { lib } = setup();
+    const { lib, store } = setup();
+    store.getState().updateCluster({ nodeCount: 5 });
     lib.create();
     lib.create();
     const [first, ...others] = lib.list().map((p) => p.name);
     expect(others).toEqual([`${first} 2`, `${first} 3`]);
   });
 
+  it('lets the empty project nobody made go, but never one with work in it', () => {
+    const { lib, store, storage } = setup();
+    lib.create();
+    expect(lib.list().map((p) => p.id)).toEqual(['p2']);
+    expect(storage.data[projectKey('p1')]).toBeUndefined();
+    // The last one is deleted: an empty one stands in, and goes with the next.
+    expect(lib.drop('p2').ok).toBe(true);
+    expect(lib.list()).toMatchObject([{ id: 'p3', standsIn: true }]);
+    store.getState().setChecklistStep('prepare.firmware', true);
+    lib.create();
+    expect(lib.list().map((p) => p.id)).toEqual(['p3', 'p4']);
+    expect(lib.list()[0]).not.toHaveProperty('standsIn');
+  });
+  it('saves again by itself once there is room', () => {
+    const { lib, store, storage } = setup();
+    store.getState().updateMeta({ name: 'A' });
+    lib.create();
+    storage.fill(true);
+    store.getState().updateMeta({ name: 'Typed while full' });
+    expect(storage.data[STORAGE_KEY]).not.toContain('Typed while full');
+    // A deleted project makes room.
+    const { removeItem } = storage;
+    storage.removeItem = (k: string) => {
+      removeItem(k);
+      storage.fill(false);
+    };
+    const { setItem } = storage;
+    storage.setItem = (k: string, v: string) => (k === LIBRARY_KEY ? void (storage.data[k] = v) : setItem(k, v)); // prettier-ignore
+    expect(lib.remove('p1').ok).toBe(true);
+    expect(storage.data[STORAGE_KEY]).toContain('Typed while full');
+  });
   it('copies a project that is not open, without opening the copy', () => {
     const { lib, store } = setup();
     store.getState().updateCluster({ nodeCount: 5 });
@@ -199,7 +234,8 @@ describe('project library', () => {
   });
 
   it('rebuilds a broken index from the saved projects', () => {
-    const { lib, storage } = setup();
+    const { lib, storage, store } = setup();
+    store.getState().updateCluster({ nodeCount: 5 });
     lib.create();
     storage.data[LIBRARY_KEY] = 'not json';
     const again = createProjectLibrary(
@@ -225,6 +261,7 @@ describe('project library', () => {
     // Two tabs: each its own store and library over the same storage.
     const storeA = createProjectStore(storage, () => NOW);
     const tabA = createProjectLibrary(storeA, storage, id, () => NOW);
+    storeA.getState().updateCluster({ nodeCount: 4 });
     storeA.getState().updateMeta({ name: 'X' });
     const storeB = createProjectStore(storage, () => NOW);
     const tabB = createProjectLibrary(storeB, storage, id, () => NOW);

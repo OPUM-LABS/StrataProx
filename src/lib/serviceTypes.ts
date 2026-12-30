@@ -120,6 +120,8 @@ export type ServiceErrorCode =
   /** Files of customers: their folder is not there or cannot be written; one is too large. */
   | 'filesFolder'
   /** Somebody else changed the snippet meanwhile. */
+  | 'fileNewer'
+  | 'fileGone'
   | 'snippetNewer'
   /** Somebody else deleted it, or it never was theirs to see. */
   | 'snippetGone'

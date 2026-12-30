@@ -1,5 +1,5 @@
 import { deviceName } from '../model/naming.ts';
-import { twoStorageNetworks } from '../model/inactive.ts';
+import { pathedSans, twoStorageNetworks } from '../model/inactive.ts';
 import { cableTables, cableTablesText } from './cableTable.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
@@ -94,7 +94,7 @@ import {
 import { exportFolder, pathPs } from './moves.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
-import { powerPlan, serverPower, powerReturnCommands } from './power.ts';
+import { powerPlan, roomsThatMayFail, serverPower, powerReturnCommands } from './power.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 
@@ -1055,7 +1055,9 @@ const STEPS: StepDef[] = [
       title: x.t['storage.multipath'].title,
       detail: isMetro(x.c.storage)
         ? x.t['storage.multipath'].detailMetro(x.c.storage.multipathPaths)
-        : x.t['storage.multipath'].detail(sanPaths(x.c)),
+        : pathedSans(x.c).some((p) => p.main) && !twoStorageNetworks(x.c)
+          ? x.t['storage.multipath'].detailOneNetwork
+          : x.t['storage.multipath'].detail(sanPaths(x.c)),
       commands: `apt install multipath-tools\n/lib/udev/scsi_id -g -u -d /dev/sdX   ${x.t['storage.multipath'].wwidComment}\nmultipath -a <WWID>\nsystemctl restart multipathd\nmultipath -ll`,
     }),
   },
@@ -1359,7 +1361,10 @@ const STEPS: StepDef[] = [
         title: t.title,
         detail: t.detail(
           x.d.isCluster,
-          serverPower(x.c)!.rooms.length > 1 && x.c.cluster.haRequired,
+          serverPower(x.c)!.rooms.length > 1
+            ? roomsThatMayFail(x.c, x.plan).map((r) => r.name)
+            : [],
+          serverPower(x.c)!.rooms.length > 1,
         ),
         commands: [
           `upsc ${serverPower(x.c)!.rooms[0]!.ups[0]!}@localhost battery.runtime   ${t.runtimeComment}`,

@@ -119,3 +119,13 @@ export function jobCommand(job: BackupJob): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/** No job names this guest any more; one for this guest alone goes, unless it is the only job. */
+export function withoutJobGuest(c: ProjectConfig, id: number): ProjectConfig {
+  const { jobs } = c.backup;
+  if (!jobs?.some((j) => j.guests.includes(id))) return c;
+  const next = jobs
+    .map((j) => (j.guests.includes(id) ? { ...j, guests: j.guests.filter((g) => g !== id) } : j))
+    .filter((j, i) => jobs[i]!.guests.length === j.guests.length || j.all || j.pool || j.guests.length > 0); // prettier-ignore
+  return { ...c, backup: { ...c.backup, jobs: next.length > 0 ? next : jobs } };
+}

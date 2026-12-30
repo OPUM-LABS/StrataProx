@@ -445,6 +445,7 @@ describe('collected servers against the plan', SCRIPT_TEST, () => {
     'rebuilds the “%s” sample from its servers’ files',
     (_, sample) => {
       const real = sample.build().config;
+      delete real.network.portLayout;
       real.network.nicGroups = real.network.nicGroups.map((g, gi) => ({
         ...g,
         names: Array.from({ length: g.count }, (_, i) => `ens${gi}f${i}`),

@@ -210,6 +210,10 @@ describe('restoring StrataProx', { timeout: 60_000 }, () => {
     const done = await one.take({ ...choice, people: { Eva: 'login', Max: 'invite' } });
     expect(done.failed).toEqual([]);
     expect(done.counts).toMatchObject({ projects: 2, connections: 1, people: 2 });
+    // This one was set up anew: the authenticator entry of the backup is another one.
+    expect(done.own).toBe('other');
+    // Whoever signs in as at the time of the backup is told nothing.
+    expect(old.login.ownIn(old.session, old.dir)).toBe('same');
     expect([one.name(P1), one.customers.nameOf(one.customers.ofProject(P1))]).toEqual(['Cluster', 'Nord AG']); // prettier-ignore
     expect(one.customers.ofServer(PVE)).toBe(nord);
     expect(readdirSync(join(one.dir, 'reads', PVE)).sort()).toEqual(['2026-11-29.json.gz', '2026-11-30.json.gz', 'days.json']); // prettier-ignore
@@ -422,7 +426,7 @@ describe('restoring StrataProx', { timeout: 60_000 }, () => {
   });
 
   it('says what came back in both languages', () => {
-    const done: RestoreDone = { before: 'x', invited: [], failed: [], counts: { projects: 1, connections: 2, people: 0, settings: 1, files: 2, snippets: 1 } }; // prettier-ignore
+    const done: RestoreDone = { before: 'x', own: 'same', invited: [], failed: [], counts: { projects: 1, customers: 1, connections: 2, people: 0, settings: 1, files: 2, snippets: 1 } }; // prettier-ignore
     for (const l of ['en', 'de'] as const)
       for (const k of [
         'projects',

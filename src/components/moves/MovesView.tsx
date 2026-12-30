@@ -79,7 +79,21 @@ export function MovesView() {
     const r = parseMoves(csv, config, plan);
     if (!r.ok) return setTold({ ok: false, text: m.list.bad });
     keep(mergeMoves(moves, r.moves), true);
-    setTold({ ok: true, text: m.list.read(r.moves.length, r.skipped) });
+    const { notes: n } = r;
+    const short = (names: string[]) =>
+      names.slice(0, 5).join(', ') + (names.length > 5 ? ' …' : '');
+    const more = [
+      n.memory > 0 && m.list.noMemory(n.memory),
+      n.cores > 0 && m.list.noCores(n.cores),
+      n.disks > 0 && m.list.noDisks(n.disks),
+      n.templates.length > 0 && m.list.templates(short(n.templates)),
+      n.off.length > 0 && m.list.off(short(n.off)),
+      n.twice.length > 0 && m.list.twice(short(n.twice)),
+    ];
+    setTold({
+      ok: true,
+      text: [m.list.read(r.moves.length, r.skipped), ...more].filter(Boolean).join(' '),
+    });
   };
   const change = (id: string, patch: Partial<Move>) =>
     setMoves((all) => {
@@ -422,6 +436,9 @@ export function MovesView() {
                         {e > 0 && sum[1]! > 0 && (
                           <span className="text-sm font-normal text-slate-600 dark:text-slate-400">
                             {m.evenings.sum(span(sum[0]!, sum[1]!))}
+                            {own.length === 1 &&
+                              sum[1]! > hours * 60 &&
+                              ` · ${m.evenings.longer(hours)}`}
                           </span>
                         )}
                       </h3>

@@ -106,6 +106,8 @@ const STATUS: Record<ServiceError['code'], number> = {
   backupShell: 409,
   unlock: 403,
   filesFolder: 409,
+  fileNewer: 409,
+  fileGone: 404,
   snippetNewer: 409,
   snippetGone: 404,
   fileSize: 413,

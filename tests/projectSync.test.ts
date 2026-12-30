@@ -137,11 +137,11 @@ describe('projects kept by the service', () => {
     const a = browser(api);
     const b = browser(api);
     await a.sync.pass();
-    // An untouched project in an empty service is sent without asking.
-    expect(projects.list().projects).toHaveLength(1);
-    await b.sync.pass();
+    // Nobody made the empty one: it stays here.
+    expect(projects.list().projects).toHaveLength(0);
     a.store.getState().updateMeta({ name: 'Plan' });
     await a.sync.pass();
+    expect(projects.list().projects).toHaveLength(1);
     await b.sync.pass();
     expect(b.store.getState().config.meta.name).toBe('Plan');
 

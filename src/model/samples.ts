@@ -1,3 +1,4 @@
+import { managementOnBoth } from '../engine/portPlan.ts';
 import { evaluate } from '../engine/rulesEngine.ts';
 import { createDefaultConfig } from './defaults.ts';
 import type { ProjectConfig, ProjectData, RiskAcceptance } from './schema.ts';
@@ -351,6 +352,8 @@ export const SAMPLES: Sample[] = [
       c.backup.pbsDiskTb = 50;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
+      // Else the QDevice would be out of reach when room B fails.
+      Object.assign(c, managementOnBoth(c));
     },
     { 'backup.slow-line': SLOW_RESTORE },
   ),

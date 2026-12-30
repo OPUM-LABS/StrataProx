@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { managementOnBoth } from '../src/engine/portPlan.ts';
 import { failureOptions, simulateFailure, type FailureScenario } from '../src/engine/failures.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { buildTopology } from '../src/engine/topology.ts';
@@ -152,6 +153,11 @@ describe('failure simulations', () => {
     it('keeps a QDevice with a NIC on each switch voting', () => {
       const c = sample('homelab-2-node');
       c.network.switch.redundantSwitches = true;
+      // The management of the servers hangs on Switch B alone: without it none of them reaches it.
+      expect(texts(c, { kind: 'switch', index: 1 })).toContain(
+        'No server reaches the QDevice any more: its vote is missing until the switch is back.',
+      );
+      Object.assign(c, managementOnBoth(c));
       for (const index of [0, 1]) {
         const topo = buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index } });
         expect(topo.boxes.find((x) => x.id === 'qdevice')!.failed).toBeUndefined();

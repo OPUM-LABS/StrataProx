@@ -6,6 +6,7 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { useRoute } from '../../lib/hashNav.ts';
 import type { Guest, GuestKind } from '../../model/guests.ts';
+import { removeWithWayBack } from '../../store/removedGuest.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 
 /** The servers as last read, and what the list and the open guest have in common. */
@@ -16,11 +17,16 @@ export function useGuestActions() {
   const plan = useNetworkPlan();
   const [, navigate] = useRoute();
   const live = useMemo(() => liveGuests(servers, allNodes(config).length), [servers, config]);
-  const liveIds = live?.guests.map((g) => g.id) ?? [];
+  const moves = useProject((s) => s.moves);
+  // Those that are still to move here have their numbers already.
+  const liveIds = [
+    ...(live?.guests.map((g) => g.id) ?? []),
+    ...(moves ?? []).flatMap((m) => m.vmid ?? []),
+  ];
 
   const open = (guest?: number) => navigate({ view: 'guests', guest });
   const add = (guest: Guest) => {
-    projectStore.getState().saveGuest(guest);
+    projectStore.getState().saveGuest({ ...guest, made: Math.random().toString(36).slice(2, 12) });
     open(guest.id);
   };
   return {
@@ -39,7 +45,7 @@ export function useGuestActions() {
     remove: (guest: Guest) => {
       if (!window.confirm(t.removeConfirm(guest.name))) return;
       open();
-      projectStore.getState().removeGuest(guest.id);
+      removeWithWayBack(guest);
     },
   };
 }

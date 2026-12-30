@@ -1,3 +1,4 @@
+import { SELF_HOSTED_GUIDE } from '../../lib/appInfo.ts';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freeStart, nextStart } from '../../engine/clusterFit.ts';
@@ -80,6 +81,19 @@ export function StartView({
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
             {first ? t.welcomeText : t.text}
           </p>
+          {first && !hasService && (
+            <p className="mt-1 max-w-3xl text-sm">
+              {t.webOnly}{' '}
+              <a
+                href={SELF_HOSTED_GUIDE}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+              >
+                {t.webGet}
+              </a>
+            </p>
+          )}
         </div>
         {!first && (
           <Button variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} onClick={onBack}>

@@ -64,7 +64,11 @@ export function cableChange(
   const [a, b] = [others(was), others(now)];
   for (const [k, to] of b) {
     const from = a.get(k);
-    if (from) pair(from, to);
+    // For a port of another speed it is another cable, and it goes into another port.
+    if (from && from.row.speed !== to.row.speed) {
+      out.added.push(to);
+      out.removed.push(from);
+    } else if (from) pair(from, to);
     else out.added.push(to);
   }
   for (const [k, from] of a) if (!b.has(k)) out.removed.push(from);

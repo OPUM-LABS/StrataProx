@@ -12,6 +12,10 @@ export const projects: Translation<typeof en> = {
     welcome: 'Willkommen bei StrataProx',
     customers: 'Kümmerst du dich um mehrere Kunden?',
     toCustomers: 'Füge sie zuerst hinzu',
+    /** On the website, at once: what it can do and what not. */
+    webOnly:
+      'Hier im Browser plant es und macht die Dokumente und Befehle. Um Server einzulesen, zu installieren und zu überwachen, braucht es das selbst betriebene StrataProx, das auch kostenlos ist.',
+    webGet: 'So bekommst du es',
     welcomeText:
       'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
     newName: 'Neues Proxmox-VE-Projekt',
@@ -148,6 +152,7 @@ export const projects: Translation<typeof en> = {
   customers: {
     title: 'Kunden und Projekte',
     forWhom: 'Für welchen Kunden?',
+    choose: 'Wählen …',
     others: 'Projekte',
     own: 'Eigene',
     add: 'Neuer Kunde',
@@ -287,7 +292,7 @@ export const projects: Translation<typeof en> = {
       'rooms.qdevice': 'In welchem Raum etwas steht',
       'rooms.oob': 'In welchem Raum etwas steht',
       'rooms.router': 'In welchem Raum etwas steht',
-      'rooms.both': 'In welchem Raum etwas steht',
+      'rooms.both': 'Ein zweiter Raum',
       ...{ meta: 'Über das Projekt', cluster: 'Server und Cluster', network: 'Netzwerk' },
       ...{ storage: 'Speicher', backup: 'Backup', install: 'Installation' },
       ...{ operations: 'Aufgaben', security: 'Sicherheit', notifications: 'Benachrichtigungen' },
@@ -305,8 +310,8 @@ export const projects: Translation<typeof en> = {
     variant: (name) => `${name} (aus diesem Browser)`,
     offline:
       'StrataProx ist nicht erreichbar. Deine Änderungen bleiben in diesem Browser und werden gesendet, sobald er wieder da ist.',
-    conflict: (name, variant) =>
-      `„${name}“ wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; deine Änderungen sind als „${variant}“ erhalten.`,
+    conflict: (name, variant, who) =>
+      `${who} hat „${name}“ inzwischen geändert. Es zeigt jetzt diesen Stand; deine Änderungen sind als „${variant}“ erhalten.`,
     deleted: (name, variant) =>
       `„${name}“ wurde inzwischen in einem anderen Browser gelöscht. Deine Änderungen sind als „${variant}“ erhalten.`,
     gone: (name) =>
@@ -316,6 +321,17 @@ export const projects: Translation<typeof en> = {
       `StrataProx hat „${name}“ nicht mehr, obwohl niemand es gelöscht hat. In diesem Browser ist es noch: Übernimm es, damit es dort wieder erhalten ist.`,
     closed: (name) =>
       `Du hast keinen Zugriff mehr auf „${name}“, das hier offen war. Die Administration kann dir sagen, warum.`,
+    cancelled: (name, change, who) =>
+      `${who} hat die Änderung „${change}“ von „${name}“ abgebrochen: Das Projekt ist wieder wie davor. Was darin war, steht unter Projekte → „Versionen dieses Projekts“.`,
+    notSaved: (name) =>
+      `Du darfst „${name}“ jetzt nur noch ansehen. Das wurde nicht mehr gespeichert:`,
+    notSavedText: 'Was du geschrieben hattest',
+    renumbered: (name, from, to) =>
+      `Dein „${name}“ hat jetzt die Nummer ${to}: ${from} wurde im selben Moment vergeben.`,
+    lost: (names, who) =>
+      `${who} hat ${names} im selben Moment entfernt, deine Änderung daran ist also weg.`,
+    removed: (what, mine, who) =>
+      `${what}: ${who} hat ${mine || 'das, was du offen hattest,'} entfernt`,
     somebody: 'Jemand',
     theirs: (who) => `${who} hat dieses Projekt gerade geändert:`,
     atOnce: (who, name) => `${who} und du habt „${name}“ gleichzeitig geändert`,
@@ -389,7 +405,9 @@ export const projects: Translation<typeof en> = {
     left: (hosts) =>
       `Der Schlüssel liess sich nicht entfernen von: ${hosts}. Die Bereitstellung bleibt; beende sie ohne diese, wenn es sie nicht mehr gibt.`,
   },
-  failed: 'Das Projekt konnte nicht gewechselt werden',
+  nameLong: (n) => `Höchstens 80 Zeichen; das sind ${n}.`,
+  nameNone: 'Ein Projekt braucht einen Namen.',
+  failed: 'Das hat nicht geklappt',
   failedBody: (reason) => `Es wurde nichts geändert. Grund: ${reason}`,
   imported: (name) => `„${name}“ wurde zu den Projekten hinzugefügt und geöffnet.`,
   /** Richtet einen verlorenen Cluster neu ein. */
@@ -700,6 +718,8 @@ export const projects: Translation<typeof en> = {
     readFailed: 'Der Collector lief nicht durch:',
     notOurs: (name) =>
       `${name} ist keine Datei von StrataProx: weder ein Projekt noch eine Datei des Collector-Skripts.`,
+    broken: (name) =>
+      `${name} ist ein Projekt von StrataProx, aber abgeschnitten oder beschädigt. Speichere es noch einmal als Datei.`,
     dropHint: 'Zum Importieren ablegen: eine Projektdatei oder eine Datei des Collector-Skripts',
     dropped: 'Das ist eine Datei des Collector-Skripts',
     droppedText:
@@ -755,7 +775,7 @@ export const projects: Translation<typeof en> = {
       'Für ein Forum oder jemanden ausserhalb. Ohne Kunde, Firma und Einleitung, Personen, Mailadressen, deine Namen für Projekt, Server, Geräte, Räume und Speicher, eigene Texte und akzeptierte Risiken. IP-Adressen bleiben: Ohne sie sagt der Entwurf nichts aus.',
     holds: 'Was im Link steckt',
     never:
-      'Nie darin: die Lieferadresse, wer welche Aufgabe macht, Notizen zu Aufgaben und Tests, das Protokoll und wer ein Risiko akzeptiert hat.',
+      'Nie darin: Preise, wer hilft, die Freigabe, die Lieferadresse, wer welche Aufgabe macht, Notizen zu Aufgaben und Tests, das Protokoll und wer ein Risiko akzeptiert hat.',
     contents: {
       design: (n) =>
         `Der Entwurf mit ${n} Server${n === 1 ? '' : 'n'}, samt IP-Adressen und Netzwerken`,
@@ -794,6 +814,7 @@ export const projects: Translation<typeof en> = {
     link: 'Link',
   },
   openLink: {
+    called: (name, as) => `Es gibt schon ein Projekt „${name}“; dieses heisst dann „${as}“.`,
     title: 'Geteiltes Projekt öffnen',
     reading: 'Projekt wird aus dem Link gelesen…',
     found: (name) => `Dieser Link enthält das Projekt „${name}“.`,
@@ -1109,7 +1130,7 @@ export const projects: Translation<typeof en> = {
     namePlaceholder: 'z. B. Einen vierten Server hinzufügen',
     nameHint: 'Ein kurzer Name; der Stand vorher wird später darunter aufbewahrt.',
     start: 'Änderung beginnen',
-    started: (date) => `Begonnen ${date}`,
+    started: (date, by) => `Begonnen ${date}${by && ` von ${by}`}`,
     editTarget: 'Das Ziel in der Planung bearbeiten',
     finish: 'Änderung abschliessen',
     finishConfirm:

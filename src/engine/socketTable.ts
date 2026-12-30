@@ -4,6 +4,7 @@ import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { namedNics } from '../model/nicNames.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { socketOf } from '../model/sockets.ts';
+import { cableTables } from './cableTable.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -17,6 +18,16 @@ export function socketTable(
   locale: Locale = 'en',
 ): string[][] {
   const { num } = MESSAGES[locale].common;
+  if (!config.network.sockets) return [];
+  const tables = cableTables(config, plan, {}, locale);
+  /** Where the other end goes: what stands at the switch, and its port. */
+  const farOf = (node: number, nic: string): [string, string] => {
+    for (const t of tables) {
+      const row = t.rows.find((r) => r.node === node && r.port === nic);
+      if (row) return [t.title, row.at || '–'];
+    }
+    return ['–', '–'];
+  };
   return allNodes(config).flatMap(({ index, hostname }) => {
     const { links } = planForNode(config, index, plan);
     return namedNics(config, index)
@@ -24,7 +35,10 @@ export function socketTable(
         const socket = socketOf(config, index, nic.name);
         const link = links.find((l) => l.members.some((m) => m.name === nic.name));
         const used = link && link.name !== nic.name ? link.name : (link?.bridge ?? '–');
-        return socket ? [[hostname, socket, nic.name, num(NIC_SPEED_LABEL[nic.speed]), used]] : [];
+        const far = farOf(index, nic.name);
+        // One nobody has looked up yet is there as well: it needs its cable, too.
+        if (!socket && far[0] === '–') return [];
+        return [[hostname, socket || '?', nic.name, num(NIC_SPEED_LABEL[nic.speed]), used, ...far]];
       })
       .sort((a, b) => a[1]!.localeCompare(b[1]!, undefined, { numeric: true }));
   });

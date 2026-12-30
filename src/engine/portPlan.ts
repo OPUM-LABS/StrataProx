@@ -1,3 +1,4 @@
+import { switchCabling } from './switchFailure.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { PortLink, PortRole, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import {
@@ -160,6 +161,25 @@ export function moveNetwork(
       return { ...l, roles: l.ports.includes(to) && !l.mesh ? [...roles, port] : roles };
     }),
   );
+}
+
+/**
+ * The management network on ports that go to more than one switch, so that no single switch, and no
+ * room, takes it away from every server. Null when it is so, or no such ports are free for it.
+ */
+export function managementOnBoth(c: ProjectConfig): ProjectConfig | null {
+  if (c.network.nodePorts) return null;
+  const plan = planNetwork(c);
+  const cabling = switchCabling(c, plan);
+  const wide = (name: string | undefined) => new Set(name ? cabling[name] : []).size > 1;
+  if (wide(plan.assignments.find((a) => a.role === 'management')?.link)) return null;
+  const [best] = plan.links
+    .filter(
+      (l) => wide(l.name) && !l.purposes.includes('corosync') && !l.purposes.includes('storage'),
+    ) // prettier-ignore
+    .sort((x, y) => y.gbps - x.gbps);
+  const port = best?.members[0]?.ref;
+  return port ? withLayout(c, moveNetwork(c, 'management', port)) : null;
 }
 
 /**

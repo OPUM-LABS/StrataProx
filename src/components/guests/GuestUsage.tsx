@@ -9,6 +9,8 @@ import { formatTb } from '../../engine/cephCapacity.ts';
 import { cephFill, cephLimit } from '../../engine/storageFill.ts';
 import { mainSpace } from '../../engine/storageCapacity.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
+import { liveCluster } from '../../engine/liveCluster.ts';
+import { guestsWithoutRoom } from '../../engine/guestRoom.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -37,6 +39,8 @@ export function GuestUsage() {
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  const there = new Set(liveCluster(servers, config.cluster.nodeCount)?.guests.map((g) => g.id));
   const updateCompute = useProject((s) => s.updateCompute);
   const { load, dataTb, run, readAt } = useGuestLoad();
   const num = t.common.num;
@@ -53,6 +57,9 @@ export function GuestUsage() {
   const space = mainSpace(config);
   const limit = cephLimit(config);
   const real = run && limit !== null ? cephFill(servers) : null;
+  const noRoom = guestsWithoutRoom(guests, config, liveCluster(servers, config.cluster.nodeCount));
+  /** The planned disks on it, as a share of the whole. */
+  const comes = real ? guests.filter((g) => !g.draft && !g.seen && !there.has(g.id)).flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks]).filter((d) => (d.storage || real.id) === real.id).reduce((n, d) => n + d.sizeGb * 2 ** 30, 0) / real.totalBytes : 0; // prettier-ignore
   const follows = compute.loadFrom === 'guests';
   const own = compute.plannedRamGb > 0 || compute.plannedVcpu > 0;
   const differs =
@@ -80,8 +87,9 @@ export function GuestUsage() {
     real && {
       name: u.disk,
       used: u.realFull(real.id, Math.round(real.share * 100)),
-      of: '',
-      share: real.share / limit!,
+      of: comes > 0 ? u.realComes(num(formatTb((comes * real.totalBytes) / 1e12))) : '',
+      // With what is planned to come: it has to fit as well.
+      share: (real.share + comes) / limit!,
       tight: 0.9,
       note: u.realLimit(Math.round(limit! * 100)),
       // The number the servers show as well, not its share of the limit.
@@ -111,6 +119,11 @@ export function GuestUsage() {
         run ? (readAt ? u.running(new Date(readAt).toLocaleString(dates)) : u.unread) : u.planning
       }
     >
+      {noRoom.length > 0 && (
+        <p className="text-sm font-medium text-red-700 dark:text-red-400">
+          {u.noRoom(noRoom.map((x) => x.guest.name).join(', '))}
+        </p>
+      )}
       {bars.length > 0 && (
         <ul className="flex flex-col gap-3.5">
           {bars.map((b) => {

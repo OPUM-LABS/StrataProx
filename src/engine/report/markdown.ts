@@ -74,12 +74,15 @@ export function reportMarkdown(report: Report, alone = false): string {
       `**${escape(report.subtitle)}**`,
       report.facts.map(([k, v]) => `- ${k}: ${escape(v)}`).join('\n'),
       ...report.intro.map((p) => line(escape(p))),
-      ...report.chapters.flatMap((c) => [
-        `## ${escape(c.title)}`,
-        ...c.blocks
-          .filter((b) => !alone || (b.kind !== 'diagram' && b.kind !== 'picture'))
-          .map((b) => block(b, 2, report.diagramFile)),
-      ]),
+      ...report.chapters.flatMap((c) => {
+        const blocks = c.blocks.filter(
+          (b) => !alone || (b.kind !== 'diagram' && b.kind !== 'picture'),
+        );
+        // One that only had pictures would be a heading over nothing.
+        return blocks.length === 0 && c.blocks.length > 0
+          ? []
+          : [`## ${escape(c.title)}`, ...blocks.map((b) => block(b, 2, report.diagramFile))];
+      }),
       '---',
       f.madeBy && `${f.madeBy} [${f.org}](${f.orgUrl})`,
       `_${f.disclaimer}_`,

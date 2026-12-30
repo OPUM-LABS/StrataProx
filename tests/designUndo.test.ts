@@ -122,7 +122,12 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   updateCompute: (s) => s().updateCompute({ ramPerNodeGb: 777 }),
   updateFeatures: (s) => s().updateFeatures({ nestedVirt: true }),
   updateInstall: (s) => s().updateInstall({ keyboard: 'fr' }),
-  updateMeta: (s) => s().updateMeta({ name: 'Another name' }),
+  hearSwitches: {
+    first: (s) =>
+      s().takeBareServers([{ node: 2, facts: bareFacts(factsOf(JSON.parse(collected(machine(2))) as never)) }]), // prettier-ignore
+    edit: (s) => s().hearSwitches(2, [{ nic: 'nic0', name: 'sw-office', port: '12' }]),
+  },
+  updateMeta: (s) => s().updateMeta({ mode: 'existing' }),
   updateMigration: (s) => s().updateMigration({ source: 'vmware' }),
   updateMonitoring: (s) => s().updateMonitoring({ system: 'influxdb' }),
   takeStartValues: (s) => s().takeStartValues({ pattern: 'abc-pve-###', domain: 'example.com' }),
@@ -141,7 +146,6 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
 
 /** Not edits of the design as somebody makes them, with the reason. */
 const NOT_HERE: Record<string, string> = {
-  hearSwitches: 'what the switches say at a server, as a read of it',
   startRemoval: 'begins a change of the cluster, which can be cancelled as a whole',
   answerQuestion: 'only a cluster that was read has questions; config.meta like confirmDesign',
   applyServer: 'takes a read into the design; reading again is the way to another one',

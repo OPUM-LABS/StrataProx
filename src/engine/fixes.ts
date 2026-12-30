@@ -1,3 +1,5 @@
+import { isTwoSites } from '../model/derive.ts';
+import { qdeviceVotesLost } from './switchNet.ts';
 import { leastRuntime, withRuntime } from '../model/ups.ts';
 import { builtConfig } from './asBuilt.ts';
 import { isInUse } from '../lib/inUse.ts';
@@ -17,7 +19,7 @@ import { diffProjects } from './changePlan.ts';
 import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { withSwitchesLinked } from './plugIn.ts';
-import { managementOnFast, withAutoPorts, withFastStorage } from './portPlan.ts';
+import { managementOnBoth, managementOnFast, withAutoPorts, withFastStorage } from './portPlan.ts';
 import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
 
 /**
@@ -51,6 +53,7 @@ export const FIX_IDS = [
     'offsiteOutside',
     'backupBoth',
     'fastManagement',
+    'managementBoth',
   ] as const),
   ...(['retention', 'datastore', 'encrypt', 'mail', 'sshKeys', 'ups', 'battery'] as const),
   ...(['subscription', 'adActivation', 'adminNetwork'] as const),
@@ -105,6 +108,13 @@ const withRooms = (c: Config, patch: Partial<Config['rooms']>): Config => ({
   rooms: { ...c.rooms, ...patch },
 });
 
+/** In two rooms its vote only helps when the servers of either reach it without the other. */
+const withWay = (c: Config): Config => {
+  const plan = planNetwork(c);
+  const far = isTwoSites(c) && ([0, 1] as const).some((s) => qdeviceVotesLost(c, plan, s) > 0);
+  return (far && !c.meta.running && managementOnBoth(c)) || c;
+};
+
 /** With a manual port layout or servers of their own kind, nobody but the user knows where to. */
 const ports = (c: Config, speed: NicSpeed, count = 2, rdma = false): Config | null =>
   c.network.portLayout || c.network.nodePorts
@@ -136,9 +146,9 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     c.cluster.nodeCount < 3 ? withCluster(servers(c, 3), { qdevice: 'none' }) : null,
   // An even number needs the tie-breaker.
   fourthServer: (c) => withCluster(withQdeviceRoom(servers(c, 4)), { qdevice: 'available' }),
-  qdevice: (c) => withCluster(withQdeviceRoom(c), { qdevice: 'available' }),
+  qdevice: (c) => withWay(withCluster(withQdeviceRoom(c), { qdevice: 'available' })),
   noQdevice: (c) => withCluster(c, { qdevice: 'none' }),
-  qdeviceRoomC: (c) => withRooms(c, { qdevice: 'c' }),
+  qdeviceRoomC: (c) => withWay(withRooms(c, { qdevice: 'c' })),
   qdeviceBoth: (c) => withCluster(c, { qdeviceDualUplink: true }),
   moreRam: (c, solved) => {
     const { compute } = c.cluster;
@@ -275,6 +285,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   offsite: (c) => withBackup(c, { offsiteCopy: true }),
   offsiteOutside: (c) => withRooms(c, { offsite: 'external' }),
   fastManagement: managementOnFast,
+  managementBoth: managementOnBoth,
   backupBoth: (c) => withBackup(c, { dualUplink: true }),
   // At least as much as a new project keeps; what reaches further stays.
   retention: (c) => {
@@ -333,7 +344,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'network.pair-one-cable': ['pairCables'],
   'network.cable-too-long': ['fibre', 'rackLengths'],
   'cluster.pve-eol': ['pve9'],
-  'quorum.site-loss': ['qdevice', 'qdeviceRoomC'],
+  'quorum.site-loss': ['qdevice', 'qdeviceRoomC', 'managementBoth'],
   'quorum.ha-single-node': ['threeServers', 'haOff'],
   'quorum.two-node-no-qdevice': ['qdevice', 'threeServers'],
   'quorum.even-no-qdevice': ['qdevice'],
@@ -446,6 +457,7 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
         locale,
         project.servers,
         project.guests,
+        project.moves,
       ] as const),
     );
   const still = (e: Evaluation) => e.findings.find((f) => f.ruleId === finding.ruleId);

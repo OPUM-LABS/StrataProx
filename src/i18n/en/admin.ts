@@ -9,6 +9,7 @@ export const admin = {
     none: 'Only root signs in. Then the log cannot tell who did what.',
     nobody: 'Nobody here has every right: only root could change the servers.',
     add: 'Add a person',
+    goneNow: (name: string) => `Somebody else has removed or renamed ${name} just now.`,
     nameAria: 'Names of the new people',
     badName: (name: string) => `“${name}” does not work: letters, digits, dots and dashes.`,
     there: (name: string) => `${name} is in the list already.`,

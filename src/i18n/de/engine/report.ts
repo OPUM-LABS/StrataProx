@@ -799,6 +799,17 @@ export const report: Translation<typeof en> = {
     memory: 'RAM',
     disk: 'Disk',
     storage: 'Speicher',
+    movesTitle: 'Noch hierher umzuziehen',
+    movesText: (n) =>
+      `${n === 1 ? 'Eine VM' : `${n} VMs`} der alten Plattform. In den Summen dieses Dokuments zählen sie mit.`,
+    evening: 'Abend',
+    state: 'Stand',
+    moveState: {
+      planned: 'geplant',
+      moved: 'umgezogen',
+      confirmed: 'umgezogen und bestätigt',
+      back: 'zurück',
+    },
     networkTitle: 'Netzwerk und Betrieb',
     network: 'Netzwerk',
     address: 'IP-Adresse',

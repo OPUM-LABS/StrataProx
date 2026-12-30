@@ -574,6 +574,7 @@ export const guests = {
       none: 'Not chosen yet',
       on: (nodes: string) => `on ${nodes}`,
       hint: 'Missing? In Proxmox VE: storage → ISO Images → Download from URL, then read the servers again.',
+      noServers: 'The ISO is chosen once the servers run and have been read.',
       driversHint: 'The file virtio-win.iso from the Fedora project.',
       unread: 'Read the servers again with the current collector to choose the ISO here.',
     },
@@ -685,6 +686,9 @@ export const guests = {
     oneDown: 'with one server down',
     diskFree: (tb: string) => `${tb} left`,
     diskOf: (tb: string) => `${tb} in all; the rest is the reserve for failures and growth`,
+    realComes: (tb: string) => `${tb} more planned`,
+    noRoom: (names: string) =>
+      `Fit nowhere as it is now: ${names}. The page of each says what is missing.`,
     realFull: (id: string, percent: number) => `${id} is ${percent} % full, as last read`,
     realLimit: (percent: number) => `up to ${percent} % a failed disk or server still fits`,
     vcpus: (n: number) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
@@ -883,6 +887,11 @@ export const guests = {
     onlyContainers: 'Containers only',
     shown: (n: number, all: number) => `${n} of ${all} guests.`,
     showAll: 'Show all',
+    removed: (name: string) => `${name} was removed from the project.`,
+    bringBack: 'Bring it back',
+    coming: (n: number) =>
+      `${n} more ${n === 1 ? 'VM is' : 'VMs are'} on the list of those that still move here. They count in the sums.`,
+    toMoves: 'To the list',
     empty: 'No guests yet. Plan the first one above, or take over existing ones below.',
     system: {
       linux: 'Linux VM',
@@ -945,6 +954,10 @@ export const guests = {
       address: (ip: string, name: string) => `${name} already uses the address ${ip}.`,
       storage: (id: string) => `The storage ${id} is not in the plan.`,
       network: (id: string) => `The network ${id} is not in the plan.`,
+      noMemory: (need: string, host: string, free: string) =>
+        `No server has ${need} GB of memory free: ${host} has the most, ${free} GB.`,
+      noSpace: (id: string, need: string, free: string) =>
+        `${id} has ${free} GB of space for it, the planned disks need ${need} GB.`,
     },
   },
   check: {

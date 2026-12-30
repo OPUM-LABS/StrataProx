@@ -1,6 +1,6 @@
 import { pathedSans } from '../model/inactive.ts';
 import { upsRooms } from '../model/ups.ts';
-import { cutOffServers, type CutOff } from './switchNet.ts';
+import { cutOffServers, islandsOf, qdeviceReached, type CutOff } from './switchNet.ts';
 import { itemsAlone } from './switchItems.ts';
 import {
   hasCeph,
@@ -527,15 +527,24 @@ export function simulateSwitchFailure(
   }
   // Out-of-band management on the cluster switches: the BMCs on this one are out of reach.
   const oob = oobPlan(config, locale);
-  const bmcs = down
+  // Also on a switch that had its way to the others over one of these.
+  const [most = []] = islandsOf(config, down).toSorted((a, b) => b.length - a.length);
+  const alone = islandsOf(config).length === 1 ? networkSwitches(config).filter((i) => !down.includes(i) && !most.includes(i)) : []; // prettier-ignore
+  const bmcs = [...down, ...alone]
     .flatMap((i) => oobOnSwitch(oob, i))
     .map((p) => (p.device === p.port ? p.device : `${p.device} (${p.port})`));
   if (bmcs.length) add('info', t.oobLost(bmcs.join(', ')));
+  // The servers ask a UPS over the network whether there still is power.
+  if (config.power.connection === 'network') {
+    const deaf = upsRooms(config).flatMap((r) => r.names.filter((name) => reach(deviceSwitches(config, 'ups', 1, undefined, name)) === 'cut')); // prettier-ignore
+    if (deaf.length > 0) add('warning', t.upsUnheard(deaf.join(', ')), true);
+  }
   // A QDevice with a second NIC keeps its vote over the other switch, whichever fails.
   const votes = qdeviceSwitches(config);
   if (cluster && config.cluster.qdevice === 'available') {
-    if (reach(votes) === 'left') add('info', t.qdeviceOtherSwitch(leftOf(votes)));
     if (reach(votes) === 'cut') add('warning', t.qdeviceDown(letter));
+    else if (!qdeviceReached(config, plan, { down })) add('warning', t.qdeviceNoWay);
+    else if (reach(votes) === 'left') add('info', t.qdeviceOtherSwitch(leftOf(votes)));
   }
   // Veeam, or a PBS that is its own machine (a PBS VM moves with the cluster). One with a
   // second NIC on Switch A keeps running on the other switch, whichever fails.

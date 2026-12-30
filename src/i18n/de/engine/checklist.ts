@@ -483,6 +483,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Multipath konfigurieren',
     detail: (paths: number) =>
       `multipath-tools installieren, die WWIDs der LUNs hinzufügen und ${paths} aktive Pfade pro LUN prüfen.`,
+    detailOneNetwork:
+      'multipath-tools installieren und die WWIDs der LUNs hinzufügen. Beide Pfade gehen über ein Netz, mit einer Adresse auf jeder Seite erscheint also nur ein Pfad. Für zwei gib zuerst jedem Pfad ein eigenes Netz (Netzwerk).',
     detailMetro: (paths: number) =>
       `multipath-tools installieren, die WWIDs der LUNs hinzufügen und ${paths * 2} Pfade pro LUN prüfen: ${paths} zu jedem Array.`,
     wwidComment: '# WWID',
@@ -690,8 +692,8 @@ export const checklist: Translation<typeof en> = {
     },
     room: {
       title: (room) => `Failover-Test: ${room} fällt aus`,
-      action: (room) =>
-        `In einem Wartungsfenster alles in ${room} auf einmal ausschalten: die Server hart über ihr BMC, den Switch und den Speicher dort. Vom anderen Raum aus zusehen.`,
+      action: (room, sw, storage) =>
+        `In einem Wartungsfenster alles in ${room} auf einmal ausschalten: die Server hart über ihr BMC${sw && storage ? ', den Switch und den Speicher dort' : sw ? ' und den Switch dort' : storage ? ' und den Speicher dort' : ''}. Vom anderen Raum aus zusehen.`,
       recover: (room, ceph) =>
         `${room} wieder einschalten, zuerst den Switch, dann die Server; alle müssen in den Cluster zurückkommen${ceph ? ' und `ceph -s` muss wieder HEALTH_OK melden' : ''}.`,
     },
@@ -795,8 +797,8 @@ export const checklist: Translation<typeof en> = {
   },
   'validate.power': {
     title: 'Den Stromausfall testen',
-    detail: (cluster, rooms) =>
-      `In einem Wartungsfenster, bevor die VMs wichtig sind. Zuerst für eine Minute den Netzstecker der USV ziehen: Der Status muss auf OB wechseln, und nichts darf stoppen. ${rooms ? 'Danach einen Raum allein herunterfahren, seine Stecker gezogen: Seine Gäste müssen im anderen Raum starten. Zuletzt' : 'Danach'} die Stecker aller USVs ziehen, das echte Herunterfahren${cluster ? ' auf allen Servern gleichzeitig' : ''} auslösen und die Zeit messen; sie muss deutlich unter 10 Minuten liegen. Kommt der Strom zurück, bevor die Batterie leer ist, bleiben die Server aus: über ihr BMC einschalten.`,
+    detail: (cluster, rooms, several) =>
+      `In einem Wartungsfenster, bevor die VMs wichtig sind. Zuerst für eine Minute den Netzstecker der USV ziehen: Der Status muss auf OB wechseln, und nichts darf stoppen. ${rooms.length > 0 ? `Danach ${rooms.length > 1 ? 'einen Raum' : rooms[0]} allein herunterfahren, die Stecker dort gezogen: Die Gäste müssen im anderen Raum starten. ${rooms.length > 1 ? '' : 'Nicht den anderen Raum: Ohne ihn stoppt der Cluster. '}Zuletzt` : several ? 'Keinen einzelnen Raum zur Probe herunterfahren: Das übersteht diese Planung nicht. Danach' : 'Danach'} die Stecker aller USVs ziehen, das echte Herunterfahren${cluster ? ' auf allen Servern gleichzeitig' : ''} auslösen und die Zeit messen; sie muss deutlich unter 10 Minuten liegen. Kommt der Strom zurück, bevor die Batterie leer ist, bleiben die Server aus: über ihr BMC einschalten.`,
     runtimeComment: '# so viele Sekunden hält die Batterie bei der jetzigen Last',
     fsdComment: '# auf jedem Server: fährt herunter, als wäre die Batterie leer',
     back: '# sobald der Strom zurück ist und alle Server laufen:',

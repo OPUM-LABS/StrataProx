@@ -3,6 +3,9 @@ export const leave = {
   button: 'Move to another cluster',
   title: (guest: string) => `Move ${guest} to another cluster`,
   back: (guest: string) => `Back to ${guest}`,
+  paper: 'Both clusters are only planned',
+  paperText: 'There is nothing to copy yet: the VM simply goes into the other plan.',
+  paperGo: (name: string) => `Take it over into ${name}`,
   trust:
     'It is copied. The old one stays here, switched off, until you delete it yourself, so you can always go back.',
   none: 'This customer has no other cluster yet.',
@@ -36,6 +39,8 @@ export const leave = {
   choose: 'Choose …',
   before: 'Before the move',
   notes: {
+    tooSmall:
+      'Its disks are larger than the whole storage there. Choose another storage, or plan more space in that cluster.',
     noStorage: 'The other cluster has no storage for it. Plan one there first.',
     openNet: 'Choose a network for each of its network cards.',
     idTaken: 'This ID is taken there. Choose another one.',

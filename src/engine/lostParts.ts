@@ -1,5 +1,5 @@
 import { pathedSans, twoStorageNetworks } from '../model/inactive.ts';
-import { cutOffServers } from './switchNet.ts';
+import { cutOffServers, qdeviceVotesLost } from './switchNet.ts';
 import {
   cephStorage,
   hasCeph,
@@ -10,7 +10,6 @@ import {
 import {
   extraRoom,
   isMetro,
-  qdeviceFailsWith,
   serversAt,
   siteRoom,
   storageRoom,
@@ -286,8 +285,7 @@ export function lostParts(
       const down = serversAt(config, scenario.site);
       lost.sites.push(scenario.site);
       serversDown(config, plan, lost, down);
-      const { qdeviceVotes } = plan.derived;
-      quorum(config, plan, lost, down, qdeviceFailsWith(config, room) ? qdeviceVotes : 0);
+      quorum(config, plan, lost, down, qdeviceVotesLost(config, plan, scenario.site));
       const { storage } = config;
       if (isMetro(storage)) {
         // The array there; without a witness the other one stops too (no tie-breaker).

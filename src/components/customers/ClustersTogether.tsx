@@ -1,3 +1,4 @@
+import { openPage } from '../../lib/hashNav.ts';
 import { ArrowRight, CircleCheck, ShieldCheck, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -231,7 +232,10 @@ function FindingRow({
       onResult(r);
       if (!r.ok) return;
     }
-    goToField(x.at.step, x.at.field);
+    // To the VM itself, where its number is changed.
+    const id = x.kind === 'vmid' ? Number(x.items[0]?.what) : 0;
+    if (id) openPage({ view: 'guests', guest: id });
+    else goToField(x.at.step, x.at.field);
   };
   return (
     <li className="flex items-start gap-3 px-3 py-3 text-sm">

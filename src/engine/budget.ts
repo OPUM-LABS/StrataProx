@@ -64,13 +64,17 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
   }
   const once = [...groups].map(([group, sum]) => ({ group, sum }));
   return {
-    ...{ currency, once, missing, lines: single.length, perYear, listEuro },
-    onceTotal: once.reduce((a, b) => a + b.sum, 0),
+    // As many as the list has, those with a list price among them.
+    ...{ currency, once, missing, lines: wanted.length, perYear, listEuro },
+    onceTotal: Math.round(once.reduce((a, b) => a + b.sum, 0) * 100) / 100,
   };
 }
 
-/** `CHF 12’400`, without cents. */
+/** `CHF 12’400`, with cents only where there are some. */
 export const money = (amount: number, currency: Currency, locale: 'en' | 'de'): string =>
-  new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(
-    amount,
-  );
+  new Intl.NumberFormat(locale, {
+    ...{ style: 'currency', currency },
+    ...(Number.isInteger(Math.round(amount * 100) / 100)
+      ? { maximumFractionDigits: 0 }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  }).format(amount);

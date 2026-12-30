@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { failureOptions, simulateFailure } from '../src/engine/failures.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { managementOnBoth } from '../src/engine/portPlan.ts';
 import { qdeviceGuide } from '../src/engine/qdeviceGuide.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { buildTopology } from '../src/engine/topology.ts';
@@ -12,7 +13,7 @@ import { cleanConfig, splitRooms } from './helpers.ts';
 import type { DeepPartial } from './helpers.ts';
 
 /** A SAN cluster on two sites: `a` servers in room A, `b` in room B. */
-const sites = (a: number, b: number, patch: DeepPartial<ProjectConfig> = {}) =>
+const sitesOnOne = (a: number, b: number, patch: DeepPartial<ProjectConfig> = {}) =>
   cleanConfig({
     ...patch,
     cluster: {
@@ -30,6 +31,11 @@ const sites = (a: number, b: number, patch: DeepPartial<ProjectConfig> = {}) =>
       ...patch.storage,
     },
   });
+/** With the management on both switches: else a QDevice is out of reach when the one it is on fails. */
+const sites = (...a: Parameters<typeof sitesOnOne>) => {
+  const c = sitesOnOne(...a);
+  return managementOnBoth(c) ?? c;
+};
 const hit = (c: ProjectConfig, id: string) => evaluate(c).findings.find((f) => f.ruleId === id);
 const siteDown = (c: ProjectConfig, site: 0 | 1) =>
   simulateFailure(c, planNetwork(c), { kind: 'site', site });

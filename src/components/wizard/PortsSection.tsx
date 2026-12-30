@@ -1,3 +1,6 @@
+import { canDeploy } from '../../lib/service.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useReadingState } from '../reading/useReadingState.ts';
 import { Plus } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { allNodes } from '../../engine/networkRenderer.ts';
@@ -36,6 +39,8 @@ const CHANGE = 'ports-change';
 
 /** “Server ports”: which ones there are, what each carries, and the switch it goes to. */
 export function PortsSection() {
+  const { activeId } = useLibraryIndex();
+  const liveNow = (useReadingState(canDeploy ? activeId : null).state?.live.length ?? 0) > 0;
   const config = useProject((s) => s.config);
   const updateMeta = useProject((s) => s.updateMeta);
   const addNicGroup = useProject((s) => s.addNicGroup);
@@ -176,6 +181,9 @@ export function PortsSection() {
       <Fold
         title={t.wizard.nicNames.title}
         text={given > 0 ? g.summary.namesGiven(given) : g.summary.namesAuto}
+        // A server is on and tells what happens at its ports: that is what somebody came for.
+        key={String(liveNow)}
+        startsOpen={liveNow}
       >
         <NicNames />
         {/* What stands there is how the servers are; new names need a restart of each. */}

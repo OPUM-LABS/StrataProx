@@ -18,6 +18,7 @@ import {
   suggestLeaving,
   type LeaveNote,
 } from '../../engine/clusterMove.ts';
+import { serversRun } from '../../engine/guestLoad.ts';
 import { guestNetworks, guestStorages } from '../../engine/guestGuide.ts';
 import { guestDiskGb } from '../../engine/guestList.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
@@ -58,6 +59,7 @@ export function GuestLeave({ guest }: { guest: Guest }) {
   const locale = useLocale();
   const [, navigate] = useRoute();
   const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   const saveGuest = useProject((s) => s.saveGuest);
   const { live: read, open } = useGuestActions();
   const { targets, link } = useMoveTargets();
@@ -163,9 +165,16 @@ export function GuestLeave({ guest }: { guest: Guest }) {
     s === 'open' && v.way === 'direct' ? t.steps.openDirect : t.steps[s];
   const manager = config.manager ?? to.config.manager;
   const name = config.meta.name;
+  /** Neither has servers yet: there is nothing to copy, only two plans. */
+  const paper = !live && !guest.seen && !serversRun(config, servers) && !to.config.meta.running;
   const finish = () => {
     setFailed('');
-    const next = arrived(guest, to, v);
+    const came = arrived(guest, to, v);
+    if (paper) {
+      delete came.seen;
+      delete came.cameAt;
+    }
+    const next = came;
     projectStore.getState().removeGuest(guest.id);
     if (!to.may) return navigate({ view: 'guests' });
     const r = projectLibrary().switchTo(to.id);
@@ -302,7 +311,21 @@ export function GuestLeave({ guest }: { guest: Guest }) {
           );
         })}
       </Box>
-      <ol className="flex flex-col gap-2">
+      {paper && (
+        <Box title={t.paper}>
+          <p className="max-w-3xl text-sm">{t.paperText}</p>
+          <Button
+            variant="primary"
+            className="w-fit"
+            disabled={stopped}
+            icon={<Check className="h-4 w-4" aria-hidden />}
+            onClick={finish}
+          >
+            {to.may ? t.paperGo(to.name) : t.endOnly}
+          </Button>
+        </Box>
+      )}
+      <ol className={`flex flex-col gap-2 ${paper ? 'hidden' : ''}`}>
         {LEAVE_STEPS.map((s, i) => {
           const done = v.done.includes(s);
           const next = LEAVE_STEPS[i + 1];

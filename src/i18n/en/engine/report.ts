@@ -764,6 +764,17 @@ export const report = {
     memory: 'Memory',
     disk: 'Disk',
     storage: 'Storage',
+    movesTitle: 'Still to move here',
+    movesText: (n: number) =>
+      `${n === 1 ? 'One VM' : `${n} VMs`} of the old platform. They count in the sums of this document.`,
+    evening: 'Evening',
+    state: 'State',
+    moveState: {
+      planned: 'planned',
+      moved: 'moved',
+      confirmed: 'moved and confirmed',
+      back: 'went back',
+    },
     networkTitle: 'Network and operation',
     network: 'Network',
     address: 'IP address',

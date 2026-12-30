@@ -965,6 +965,15 @@ export const change: Translation<typeof en> = {
     addDetail:
       'Jedes einstecken, sobald sein Gerät oder die Netzwerkkarte da ist. Die Ports eines Switches stehen nur dort, wo die Planung sie kennt.',
     access: (vlan, mtu) => `VLAN ${vlan} untagged${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
+    trunk: (lag, untagged, tagged, mtu) =>
+      [
+        lag && `LACP ${lag}`,
+        typeof untagged === 'number' && `VLAN ${untagged} untagged`,
+        tagged.length > 0 && `tagged ${tagged.join(', ')}`,
+        mtu > 1500 && `MTU ${mtu}`,
+      ]
+        .filter(Boolean)
+        .join(', '),
     lagFirst:
       'Mehrere Kabel zwischen zwei Switches brauchen ihre LAG auf beiden Seiten, bevor das zweite eingesteckt wird: Ohne sie sind sie eine Schleife.',
     moveTitle: 'Kabel an einen anderen Port umstecken',
