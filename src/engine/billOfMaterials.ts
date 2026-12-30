@@ -48,7 +48,8 @@ import { oobCables, oobPlan } from './oobPlan.ts';
 import {
   dualHomed,
   qdeviceDualHomed,
-  routerDual,
+  routerCables,
+  routerSwitches,
   storageDualHomed,
   deviceSwitches,
   switchedStorages,
@@ -370,10 +371,9 @@ export function billOfMaterials(
     const devices = (at: (index: number) => boolean) =>
       cableRuns(config, plan).reduce((n, run) => {
         if (run.use !== 'device' || !run.device) return n;
-        // Those of a firewall go to the first two.
         const homes =
           run.device === 'router'
-            ? [0]
+            ? routerCables(config).map((c) => c.switch)
             : deviceSwitches(config, run.device, run.count, run.storage);
         return n + Array.from({ length: run.count }, (_, i) => homes[i % homes.length]!).filter(at).length; // prettier-ignore
       }, 0);
@@ -587,7 +587,7 @@ export function billOfMaterials(
     const reason = [
       t.firewallReason(routedNetworks(config, plan).filter((x) => x.by === 'router').length),
       ...(pair ? [t.firewallPair] : []),
-      ...(!pair && routerDual(config) ? [t.dualNics] : []),
+      ...(!pair && routerSwitches(config).length > 1 ? [t.dualNics] : []),
     ].join('; ');
     add('firewall', 'other', pair ? 2 : 1, t.firewall(speed(routerSpeed(config, plan))), reason);
   }

@@ -17,8 +17,7 @@ import { allNodes, roleIp } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems, type SdnProblemText } from '../sdnGenerator.ts';
 import {
-  routerDual,
-  routerSwitch,
+  routerSwitches,
   managementOnOne,
   singleSwitchLinks,
   storageNetwork,
@@ -880,12 +879,13 @@ export const networkRules: Rule[] = [
     evaluate: ({ config, t }) => {
       const router = routerOf(config);
       if (!router || !isRouterDevice(router) || switchCount(config) < 2) return undefined;
-      if (routerDual(config)) return null;
+      const [at, other] = routerSwitches(config);
+      if (at === undefined || other !== undefined) return null;
       const r = t.network['spof.router-one-switch'];
-      const letter = letterOf(config, routerSwitch(config));
+      const letter = letterOf(config, at);
       return {
         severity: config.cluster.haRequired && router.kind === 'firewall' ? 'warning' : 'info',
-        title: r.title[router.kind](switchWord(config, routerSwitch(config))),
+        title: r.title[router.kind](switchWord(config, at)),
         detail: r.detail[router.kind],
         inputs: { kind: router.kind, switch: letter },
       };

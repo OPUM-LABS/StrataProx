@@ -132,7 +132,8 @@ function Device({ device: d, faces }: { device: DeviceFace; faces: readonly Swit
                   aria-haspopup="dialog"
                   aria-label={p.portAria(`${d.title}, ${link.name}`, runs.map((r) => `${r.tag} ${r.name}`).join(', ') || p.nothing)} // prettier-ignore
                   ports={link.ports.map((x) => {
-                    const word = l.switchTo(switchWord(config, switchIndex(x.on)), 1);
+                    const at = switchWord(config, switchIndex(x.on));
+                    const word = /^[A-Z]$/.test(at) ? l.switchTo(at, 1) : at;
                     return {
                       id: String(x.n),
                       name: x.cable.port || s.port(x.n),

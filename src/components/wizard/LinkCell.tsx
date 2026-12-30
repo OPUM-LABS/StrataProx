@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { RollText } from '../ui/RollText.tsx';
 import { speedColors, type CellPort, type Runs } from './linkCell.ts';
 import { LIT } from './lightCables.ts';
 
@@ -30,7 +31,6 @@ export function LinkCell({
   return (
     <div
       className="flex min-w-0 flex-col"
-      // One alone has as many names to show as two together.
       style={{ flex: `${Math.max(1.35, ports.length)} 1 0`, maxWidth: `${ports.length * 11}rem` }}
     >
       <button
@@ -58,30 +58,30 @@ export function LinkCell({
                 style={speedColors(p.speed)}
               />
               <span className="flex justify-between gap-1 px-1.5 pt-1 font-mono text-xs">
-                <span translate="no" className="min-w-0 truncate font-medium" title={p.name}>
-                  {p.name}
-                </span>
+                <RollText text={p.name} className="flex-1 font-medium" />
                 <span className="shrink-0 text-slate-600 dark:text-slate-400">{p.speed}</span>
               </span>
-              <span className={`truncate px-1.5 pb-1 ${muted}`}>{p.text}</span>
+              <span className={`flex px-1.5 pb-1 ${muted}`}>
+                <RollText text={p.text} className="flex-1" />
+              </span>
             </span>
           ))}
         </span>
         {band && (
-          <span className="border-y border-slate-400 px-1.5 py-0.5 text-xs dark:border-slate-600">
-            {band}
+          <span className="flex border-y border-slate-400 px-1.5 py-0.5 text-xs dark:border-slate-600">
+            <RollText text={band} className="flex-1" />
           </span>
         )}
         <span className="flex flex-1 flex-col gap-0.5 px-1.5 py-1 text-xs">
           {runs.map((r) => (
-            <span key={r.key} className="flex min-w-0 items-start gap-1">
+            <span key={r.key} className="flex min-w-0 items-center gap-1">
               <span
                 aria-hidden
-                className={`mt-1 shrink-0 ${r.untagged ? 'h-1 w-2.5' : 'mx-px h-2 w-2 rounded-[1px]'}`}
+                className={`shrink-0 ${r.untagged ? 'h-1 w-2.5' : 'mx-px h-2 w-2 rounded-[1px]'}`}
                 style={{ background: r.color }}
               />
               <span className="font-mono">{r.tag}</span>
-              <span className="min-w-0 break-words hyphens-auto">{r.name}</span>
+              <RollText text={r.name} className="flex-1" />
             </span>
           ))}
           {nothing && <span className={muted}>{nothing}</span>}

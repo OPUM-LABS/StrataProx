@@ -288,7 +288,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   otherBackup: (c) => (c.meta.running ? null : withBackup(c, { solution: 'other' })),
   firewallBoth: (c) =>
     c.network.router?.kind === 'firewall'
-      ? withNetwork(c, { router: { ...c.network.router, bothSwitches: true } })
+      ? withNetwork(c, { router: { ...c.network.router, bothSwitches: true, on: undefined } })
       : null,
   pbsOwn: (c) => withBackup(c, { pbsPlacement: 'dedicated' }),
   offsite: (c) => withBackup(c, { offsiteCopy: true }),

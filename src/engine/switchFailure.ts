@@ -300,18 +300,30 @@ export function jackSwitch(config: ProjectConfig, key: string, usual: number): n
 /** The other one of the first two, for a second NIC. */
 export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
 
-/** The switch a firewall or router is connected to; a pair has one on each. */
-export const routerSwitch = (config: ProjectConfig): number =>
-  switchIn(config, config.rooms.router ?? 'a') ?? 0;
-export const routerDual = (config: ProjectConfig): boolean => {
+/**
+ * The cables of a firewall or router beside the servers, each with its switch: the first goes to one
+ * in its room, a second one to the other, unless somebody picked another.
+ */
+export function routerCables(
+  config: ProjectConfig,
+): { key: 'router' | 'router-2' | 'router/2'; switch: number }[] {
   const r = routerOf(config);
-  return (
-    r !== null &&
-    isRouterDevice(r) &&
-    (isRouterPair(r) || routerOnBoth(r)) &&
-    switchCount(config) > 1
-  );
-};
+  if (!r || !isRouterDevice(r)) return [];
+  const several = switchCount(config) > 1;
+  const first = switchIn(config, config.rooms.router ?? 'a') ?? 0;
+  const second = isRouterPair(r) ? 'router-2' : routerOnBoth(r) && several ? 'router/2' : null;
+  const keys = second ? (['router', second] as const) : (['router'] as const);
+  return keys.map((key, i) => {
+    const id = r.on?.[key];
+    const picked = id === undefined ? -1 : switchIndex(id);
+    const usual = i === 1 && several ? otherSwitch(first) : first;
+    return { key, switch: networkSwitches(config).includes(picked) ? picked : usual };
+  });
+}
+/** The switches a firewall or router is connected to, each once. */
+export const routerSwitches = (config: ProjectConfig): number[] => [
+  ...new Set(routerCables(config).map((c) => c.switch)),
+];
 
 /** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
 export function storageSwitch(
@@ -598,7 +610,7 @@ export function simulateSwitchFailure(
     else add('warning', routing.otherSwitchMaybe);
   } else if (router && isRouterDevice(router)) {
     const name = routing.the[router.kind];
-    const at = routerDual(config) ? [0, 1] : [routerSwitch(config)];
+    const at = routerSwitches(config);
     if (reach(at) === 'cut') add('critical', routing.onSwitch(name, letter));
     else if (reach(at) === 'left' && isRouterPair(router))
       add('warning', routing.oneOfPair(letter));

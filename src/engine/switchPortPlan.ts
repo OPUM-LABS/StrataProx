@@ -3,7 +3,7 @@ import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { isWithoutCable } from '../model/noCable.ts';
-import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
+import { isRouterDevice, routerOf } from '../model/router.ts';
 import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { guestVlans } from './guestVlans.ts';
 import {
@@ -17,7 +17,7 @@ import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceLabel } from './deviceList.ts';
 import { routedNetworks, routerSpeed } from './router.ts';
-import { MANAGEMENT_SWITCH, otherSwitch, routerDual, routerSwitch, switchCabling, uplinksOf } from './switchFailure.ts'; // prettier-ignore
+import { MANAGEMENT_SWITCH, routerCables, switchCabling, uplinksOf } from './switchFailure.ts'; // prettier-ignore
 import { letterOf, networkSwitches, onlyForMaintenance, switchKey } from '../model/switches.ts';
 
 /**
@@ -200,17 +200,14 @@ function routerRows(config: ProjectConfig, plan: NetworkPlan, locale: Locale): S
   const tagged = [...new Set(mine.flatMap((n) => (n.vlan === null ? [] : [n.vlan])))].sort(
     (a, b) => a - b,
   );
-  const first = routerSwitch(config);
-  const pair = isRouterPair(router);
-  const both = routerOnBoth(router) && routerDual(config);
-  const keys = pair ? ['router', 'router-2'] : both ? ['router', 'router/2'] : ['router'];
-  return keys.map((key, i) => {
+  return routerCables(config).map(({ key, switch: on }, i, all) => {
+    const both = all[1]?.key === 'router/2';
     const device = both ? 'router' : key;
     const host = deviceName(config, device) ?? deviceLabel(config, device, locale);
     const port = both ? `LAN ${i + 1}` : 'LAN';
     return {
       key,
-      ...{ switch: i === 1 && routerDual(config) ? otherSwitch(first) : first, node: 0, host },
+      ...{ switch: on, node: 0, host },
       ...{ port, link: 'LAN', lag: null, speed: routerSpeed(config, plan) },
       ...{ untagged: mine.some((n) => n.vlan === null) ? 'native' : null, tagged, mtu: 1500 },
       description: `${host} ${port}`,

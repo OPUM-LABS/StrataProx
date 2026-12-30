@@ -553,6 +553,45 @@
 }
 
 /* Something runs whose end is not known: a part of the bar goes along it. */
+/* Text on one line (components/ui/RollText.tsx): too long, it rolls while its button is pointed at. */
+.roll {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  /* So that the text knows how much room there is (100cqw). */
+  container-type: inline-size;
+}
+.roll > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(button:hover, button:focus-visible) .roll > span {
+    width: max-content;
+    min-width: 100%;
+    overflow: visible;
+    animation: roll 2.5s linear infinite alternate;
+  }
+}
+@keyframes roll {
+  0%,
+  20% {
+    transform: none;
+  }
+  /* What fits stays: it is as wide as the room. */
+  80%,
+  100% {
+    transform: translateX(min(0px, calc(100cqw - 100%)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button:hover, button:focus-visible) .roll > span {
+    white-space: normal;
+  }
+}
+
 @keyframes running-bar {
   from {
     transform: translateX(-100%);

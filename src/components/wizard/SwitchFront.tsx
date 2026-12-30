@@ -13,6 +13,7 @@ import { freePortKey, onlyVlans, vlanMarks, type PortVlans } from '../../engine/
 import { useT } from '../../i18n/index.ts';
 import { isBlocked, misfitOf, plugName } from '../../engine/plugs.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { RollText } from '../ui/RollText.tsx';
 import { PlugMark } from '../ui/PlugMark.tsx';
 import { lights, LIT } from './lightCables.ts';
 import { vlanWords } from './vlanWords.ts';
@@ -376,7 +377,9 @@ export function SwitchFront({
                       </span>
                       {c && <DeviceName cable={c} />}
                       {c?.port && (
-                        <span className="w-full truncate px-1 font-mono text-[10px]">{c.port}</span>
+                        <span className="flex w-full px-1 font-mono text-[10px]">
+                          <RollText text={c.port} className="flex-1" />
+                        </span>
                       )}
                       {v && <VlanMarks vlans={v} colorOf={colorOf} />}
                     </button>
@@ -443,14 +446,21 @@ export function VlanMarks({
 /** What is at the other end; without a port there, its name has the second line too. */
 function DeviceName({ cable }: { cable: Plugged }) {
   const line = 'w-full px-1 text-[11px] font-medium';
-  if (cable.port) return <span className={`truncate ${line}`}>{cable.device}</span>;
+  if (cable.port)
+    return (
+      <span className={`flex ${line}`}>
+        <RollText text={cable.device} className="flex-1" />
+      </span>
+    );
   // As many letters as a narrow port has room for.
   const { first, rest, number } = inTwoLines(cable.device, 9);
   return (
     <>
-      <span className={`truncate ${line}`}>{first}</span>
+      <span className={`flex ${line}`}>
+        <RollText text={first} className="flex-1" />
+      </span>
       <span className={`flex gap-1 ${line}`}>
-        {rest && <span className="truncate">{rest}</span>}
+        {rest && <RollText text={rest} className="flex-1" />}
         <span className="shrink-0">{number}</span>
       </span>
     </>

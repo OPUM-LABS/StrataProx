@@ -728,6 +728,8 @@ export const RouterSchema = z.object({
   pair: z.boolean().default(false),
   /** One firewall with a cable to each of the two switches. */
   bothSwitches: z.boolean().optional(),
+  /** Its cables (`router`, `router-2`, `router/2`) on switches somebody picked; missing = by its room. */
+  on: z.partialRecord(z.enum(['router', 'router-2', 'router/2']), SwitchIdSchema).optional(),
   /** The VMs it is, by their numbers. */
   guests: z.array(z.int().min(1).max(999_999_999)).max(2).default([]),
   /** Networks that go another way (engine/router.ts): over the switch, or nowhere. */

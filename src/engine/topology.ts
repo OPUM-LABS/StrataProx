@@ -48,11 +48,9 @@ import {
 import {
   managerSwitch,
   qdeviceSwitch,
-  otherSwitch,
   backupSwitch,
   dualHomed,
-  routerDual,
-  routerSwitch,
+  routerSwitches,
   storageSwitches,
   backupSwitches,
   qdeviceSwitches,
@@ -773,11 +771,11 @@ export function buildTopology(
   const firstOf = (at: number[], home: number) => (at.includes(home) ? home : at[0]!);
   const secondOf = (at: number[], home: number) => at.find((i) => i !== firstOf(at, home));
   if (routerBox && ownDevice) {
-    const target = routerSwitch(config);
+    const [target, other] = routerSwitches(config) as [number, number?];
     const base = { box: routerBox, tone: passes[0] ?? ('muted' as Tone), traffic: passes, steps: ['network'] as WizardStep[] }; // prettier-ignore
     hostLinks.push({ ...base, id: 'router-link', target, second: false });
-    if (routerDual(config))
-      hostLinks.push({ ...base, id: 'router-link-b', target: otherSwitch(target), second: true });
+    if (other !== undefined)
+      hostLinks.push({ ...base, id: 'router-link-b', target: other, second: true });
   }
   if (witness) {
     const tone: Tone = d.hasQDevice ? 'witness' : 'muted';

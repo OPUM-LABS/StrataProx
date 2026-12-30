@@ -2,12 +2,13 @@ import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, switchRoom } from '../model/derive.ts';
 import { upsRooms } from '../model/ups.ts';
 import { planStorages } from '../model/extraStorage.ts';
-import type { ProjectConfig, SwitchFacesConfig, SwitchId } from '../model/schema.ts';
+import type { ProjectConfig, RouterConfig, SwitchFacesConfig, SwitchId } from '../model/schema.ts';
 import { withUplink } from '../model/storageEdit.ts';
 import { allSwitches, networkSwitches, switchId, switchIndex, switchKey, uplinkOf } from '../model/switches.ts'; // prettier-ignore
 import { deviceCables, peerPairs, plainLinks } from './cables.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { portVlans } from './portVlans.ts';
+import { routerCables } from './switchFailure.ts';
 import { switchesApart } from './switchNet.ts';
 import { withPortOnAll, withServerPortOn } from './serverCabling.ts';
 import { asDrawn, cableName, switchFaces, withCableAt, withDrawn, withItem, withoutItems, type FacePort, type Plugged, type SwitchFace } from './switchFaces.ts'; // prettier-ignore
@@ -57,7 +58,8 @@ export function plugChoices(
   noted: readonly string[] = [],
 ): PlugChoices {
   const index = switchIndex(face.id);
-  const can = networkSwitches(config).includes(index) ? movable(config, plan) : new Set<string>();
+  const here = networkSwitches(config).includes(index);
+  const can = here ? movable(config, plan) : new Set<string>();
   const items = new Set((config.switchFaces?.own ?? []).flatMap((o) => (o.far ? [] : [o.id])));
   const devices = devicesThere(config, locale);
   const known = new Set([
@@ -70,7 +72,7 @@ export function plugChoices(
       .filter((f) => f.id !== face.id)
       .flatMap((f) =>
         f.cables
-          .filter((c) => can.has(c.key) || items.has(c.key))
+          .filter((c) => can.has(c.key) || items.has(c.key) || (here && isRouterCable(c.key)))
           .map((cable) => ({ face: f, cable, port: portOf(f, cable.key) })),
       ),
     switches: otherSwitches(config, index, locale),
@@ -91,6 +93,26 @@ const without = (all: SwitchFacesConfig, face: SwitchFace, key: string): SwitchF
   return { ...all, faces: { ...all.faces, [face.id]: { ...at, place } } };
 };
 
+type RouterCable = keyof NonNullable<RouterConfig['on']>;
+const isRouterCable = (key: string): key is RouterCable => /^router(?:-2|\/2)?$/.test(key);
+
+/** This cable of the firewall or router goes to this switch; the others stay where they are. */
+function withRouterOn(c: ProjectConfig, key: RouterCable, to: SwitchId): ProjectConfig {
+  const { router } = c.network;
+  if (!router) return c;
+  const put = (on: NonNullable<RouterConfig['on']>): ProjectConfig => {
+    const next = { ...router, on };
+    if (Object.keys(on).length === 0) delete (next as RouterConfig).on;
+    return { ...c, network: { ...c.network, router: next } };
+  };
+  const on = { ...router.on };
+  delete on[key];
+  const plain = put(on);
+  // Where it goes anyway nothing is noted.
+  const usual = routerCables(plain).find((x) => x.key === key)?.switch;
+  return usual === switchIndex(to) ? plain : put({ ...on, [key]: to });
+}
+
 /** What hangs on another switch comes to this one, into this port. */
 export function withMovedHere(
   c: ProjectConfig,
@@ -110,6 +132,7 @@ export function withMovedHere(
       own: next.switchFaces.own.map((o) => (o.id === cable.key ? { ...o, on: face.id } : o)),
     };
   else if (store) next = withUplink(next, store, { dual: false, pick });
+  else if (isRouterCable(cable.key)) next = withRouterOn(next, cable.key, face.id);
   else if (device === 'qdevice')
     next = { ...next, cluster: { ...next.cluster, qdeviceDualUplink: false, qdeviceUplink: pick } };
   else next = { ...next, backup: { ...next.backup, dualUplink: false, uplink: pick } };
@@ -165,8 +188,8 @@ export const withPort = (c: Plugged, port: string): string => `${cableName(c)} (
 export type Stays = 'maintenance' | 'switches' | 'both' | 'room' | 'only';
 
 /**
- * Null = it can. The plan has one switch for all of the remote maintenance, and says by the room
- * where the firewall goes; a device with a cable to each switch has them for a failure.
+ * Null = it can. The plan has one switch for all of the remote maintenance; a device with a cable to
+ * each switch has them for a failure.
  */
 export function staysHere(
   config: ProjectConfig,
@@ -183,9 +206,11 @@ export function staysHere(
   }
   if (cable.of === 'peer') return 'switches';
   if (cable.of === 'own' || cable.of === 'server') return null;
+  if (isRouterCable(cable.key))
+    return networkSwitches(config).includes(switchIndex(to)) ? null : 'only';
   if (!movable(config, plan).has(cable.key)) {
     const run = deviceCables(config, plan).find((r) => cable.key.startsWith(`${r.key}/`));
-    return run && run.device !== 'router' && run.count > 1 ? 'both' : 'room';
+    return run && run.count > 1 ? 'both' : 'room';
   }
   return networkSwitches(config).includes(switchIndex(to)) ? null : 'only';
 }

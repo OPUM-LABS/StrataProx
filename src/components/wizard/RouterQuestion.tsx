@@ -72,14 +72,16 @@ export function RouterQuestion({ children }: { children: ReactNode }) {
             label={t.pair}
             description={t.pairText}
             checked={router.pair}
-            onChange={(pair) => change({ pair, guests: router.guests.slice(0, pair ? 2 : 1) })}
+            onChange={(pair) =>
+              change({ pair, on: undefined, guests: router.guests.slice(0, pair ? 2 : 1) })
+            }
           />
           {router.place === 'device' && !router.pair && twoSwitches && (
             <Toggle
               label={t.both}
               description={t.bothText}
               checked={router.bothSwitches === true}
-              onChange={(bothSwitches) => change({ bothSwitches })}
+              onChange={(bothSwitches) => change({ bothSwitches, on: undefined })}
             />
           )}
           {router.place === 'vm' && <WhichVm router={router} onChange={change} />}

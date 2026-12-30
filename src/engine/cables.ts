@@ -13,7 +13,7 @@ import {
 import { onEthernet, onHba, planStorages, storageDetails } from '../model/extraStorage.ts';
 import { nameableDevices } from '../model/naming.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
-import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
+import { isRouterDevice, routerOf } from '../model/router.ts';
 import type { CableChoice, CableKind, NicSpeed, ProjectConfig, SwitchId, SwitchPlug } from '../model/schema.ts'; // prettier-ignore
 import {
   actingAsOne,
@@ -35,9 +35,7 @@ import {
   backupHosts,
   dualHomed,
   qdeviceDualHomed,
-  otherSwitch,
-  routerDual,
-  routerSwitch,
+  routerCables,
   deviceSwitches,
   storageDualHomed,
   switchCount,
@@ -300,7 +298,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
     const count = config.network.devicePorts?.[key]?.count ?? usual;
     // The arrays of a mirrored pair stand one in each room, each at a switch there.
     const pair = device === 'san' && isMetro(config.storage) && planStorages(config).some((p) => p.main && p.id === storage); // prettier-ignore
-    const at = device === 'router' ? [routerSwitch(config), ...(count > 1 ? [otherSwitch(routerSwitch(config))] : [])] : deviceSwitches(config, device, count, storage, key); // prettier-ignore
+    const at = device === 'router' ? routerCables(config).map((c) => c.switch) : deviceSwitches(config, device, count, storage, key); // prettier-ignore
     // Of two firewalls each stands in a room of its own where there are two.
     const rooms = device === 'router' ? routerRooms(config) : [roomOfDevice(config, device, storage, key)]; // prettier-ignore
     const crosses = Array.from({ length: count }, (_, k) => !pair && isBetweenRooms(rooms[k % rooms.length]!, switchRoom(config, at[k % at.length]!))); // prettier-ignore
@@ -325,12 +323,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       add(h, h, dualHomed(config, h) ? 2 : 1, host);
   const router = routerOf(config);
   if (router && isRouterDevice(router))
-    add(
-      'router',
-      'router',
-      isRouterPair(router) || routerDual(config) ? 2 : 1,
-      routerSpeed(config, plan),
-    );
+    add('router', 'router', routerCables(config).length, routerSpeed(config, plan));
   if (managerRoom(config)) add('pdm', 'pdm', 1, '1G');
   // The network card of a UPS: the servers ask it over the network.
   if (config.power.connection === 'network')

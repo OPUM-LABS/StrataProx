@@ -241,6 +241,14 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
     },
     backup: { ...c.backup, uplink: pickAt(c.backup.uplink) },
   };
+  if (network.router?.on) {
+    const on = Object.fromEntries(
+      Object.entries(network.router.on).flatMap(([key, id]) =>
+        idAt(id) ? [[key, idAt(id)!]] : [],
+      ),
+    ) as NonNullable<typeof network.router.on>;
+    next.network = { ...next.network, router: { ...network.router, on } };
+  }
   if (network.devices)
     next.network = {
       ...next.network,
@@ -294,7 +302,7 @@ export function switchParts(c: Config, index: number): SwitchPart[] {
   const { network, racks, switchFaces, backup, cluster, storage } = c;
   const face = switchFaces?.faces[id];
   const pick = index < 2 ? uplinkOf(index) : id;
-  const picks = [...Object.values(network.portSwitch ?? {}), ...Object.values(network.nodeSwitches ?? {}).flatMap((x) => Object.values(x)), backup.uplink, cluster.qdeviceUplink, storage.sharedUplink, ...storage.extra.map((e) => e.uplink?.pick)]; // prettier-ignore
+  const picks = [...Object.values(network.portSwitch ?? {}), ...Object.values(network.nodeSwitches ?? {}).flatMap((x) => Object.values(x)), backup.uplink, cluster.qdeviceUplink, storage.sharedUplink, ...storage.extra.map((e) => e.uplink?.pick), ...Object.values(network.router?.on ?? {})]; // prettier-ignore
   const said: Record<SwitchPart, boolean> = {
     name: !!network.naming.devices?.[key],
     ports: !!face,

@@ -123,12 +123,13 @@ describe('a cable that goes to another switch', () => {
       );
     const c = design((x) => void (x.network.router = { kind: 'firewall', place: 'device', pair: false, guests: [] })); // prettier-ignore
     expect(why(c, 'oob', (k) => k.startsWith('oob/'), '0')).toBe('maintenance');
-    expect(why(c, '0', (k) => k === 'router', '1')).toBe('room');
+    expect(why(c, '0', (k) => k === 'router', '1')).toBeNull();
+    expect(why(c, '0', (k) => k === 'router', 'oob')).toBe('only');
     expect(why(c, '0', (k) => k === 'pbs/1', 'oob')).toBe('only');
     const two = design((x) => void (x.backup.dualUplink = true));
     expect(why(two, '0', (k) => k.startsWith('pbs/'), '1')).toBe('both');
     // Nothing happens then, wherever it was dropped.
-    expect(send(c, 'router', '0', '1', 3)).toEqual(c);
+    expect(send(two, 'pbs/1', '0', '1', 3)).toEqual(two);
   });
 });
 

@@ -25,7 +25,8 @@ export function useSwitchPorts(node: number): ReadonlyMap<string, SwitchPort> {
     return new Map(
       switchFaces(config, plan, servers, locale, true).flatMap((f) => {
         const word = switchWord(config, switchIndex(f.id));
-        const name = t.portLayout.switchTo(word, 1);
+        // One with a name of its own is known by that; the room is for the port.
+        const name = /^[A-Z]$/.test(word) ? t.portLayout.switchTo(word, 1) : word;
         return f.cables
           .filter((c) => c.key.startsWith(mine))
           .map((c): [string, SwitchPort] => {
