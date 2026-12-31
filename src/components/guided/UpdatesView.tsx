@@ -2,6 +2,7 @@ import { ArrowDown } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   afterUpdate,
+  guestsBackHome,
   beforeRound,
   checkCommands,
   currentServer,
@@ -346,12 +347,25 @@ function Before({
   const lines = useMemo(() => {
     const now = Math.max(clock, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
     return beforeRound(
-      { config: edited, servers, change, asRuns, checklistState, backupServer, updateRound: round },
+      { config: edited, servers, change, asRuns, checklistState, backupServer, updateRound: round, guests }, // prettier-ignore
       now,
       locale,
       only === undefined,
+      only,
     );
-  }, [edited, servers, change, asRuns, checklistState, backupServer, round, clock, locale, only]);
+  }, [
+    edited,
+    servers,
+    change,
+    asRuns,
+    checklistState,
+    backupServer,
+    round,
+    guests,
+    clock,
+    locale,
+    only,
+  ]);
   const start = useCallback(
     () =>
       only === undefined
@@ -709,6 +723,8 @@ function After({
   const [who, setWho] = useState(recordedBy);
   const others = config.backup.solution.includes('pbs') || config.cluster.qdevice === 'available';
   const count = Object.keys(round.done).length;
+  const servers = useProject((s) => s.servers);
+  const home = useMemo(() => guestsBackHome(round, config, servers), [round, config, servers]);
   const finish = () => {
     rememberRecordedBy(who.trim());
     if (count > 0 && !out)
@@ -729,8 +745,18 @@ function After({
     <>
       {partsOf(config).includes('empty') && count > 0 && (
         <>
-          <p className="text-sm">{t.finish.read}</p>
-          <ReadLine />
+          {home ? (
+            <CheckLines
+              lines={[
+                home.away.length === 0
+                  ? { state: 'pass', text: t.finish.home(home.back) }
+                  : { state: 'fail', text: t.finish.notHome(home.away.join(', ')) },
+              ]}
+            />
+          ) : (
+            <p className="text-sm">{t.finish.read}</p>
+          )}
+          <ReadLine primary={!home} />
         </>
       )}
       {/* With each server, StrataProx has taken it back itself. */}
@@ -751,7 +777,11 @@ function After({
           ...(round.skipped.length > 0
             ? [t.finish.skipped(round.skipped.map(hostOf).join(', '))]
             : []),
-          ...(out ? [m.finishText] : count > 0 ? [t.finish.text] : []),
+          ...(out
+            ? [home?.away.length === 0 ? m.finishSeen : m.finishText]
+            : count > 0
+              ? [t.finish.text]
+              : []),
         ]}
       />
       {!out && (

@@ -22,6 +22,7 @@ export const bom: Translation<typeof en> = {
   csvHeader: ['Gruppe', 'Anzahl', 'pro Server', 'Position', 'Modell', 'Grund'],
   isThere: (what) => `schon vorhanden: ${what}`,
   servers: 'Proxmox-VE-Server',
+  upgrades: (n, hosts) => `davon ${n} für ${hosts}, schon da, aber mit weniger`,
   serversCluster: (n) => `Cluster mit ${n} Servern`,
   serversSingle: 'einzelner Server',
   serverHeight: (units) => `${units} ${units === 1 ? 'Höheneinheit' : 'Höheneinheiten'} hoch`,
@@ -205,6 +206,7 @@ export const bom: Translation<typeof en> = {
   listPrice: (price) => `${price} pro Jahr (Listenpreis, netto)`,
   sales: {
     servers: 'Server',
+    upgrades: (n) => `davon ${n} zum Aufrüsten von Servern, die wir schon haben`,
     serversCluster: (n) => `für Proxmox VE (Linux); ${n} Server bilden einen Cluster`,
     serversSingle: 'für Proxmox VE (Linux)',
     serverHeight: (units) =>

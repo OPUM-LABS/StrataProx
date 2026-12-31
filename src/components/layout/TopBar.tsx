@@ -28,6 +28,7 @@ import { ActivityButton } from './ActivityPanel.tsx';
 import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 import { isHandedOver } from '../../lib/inUse.ts';
+import { waitingChanges } from '../../lib/pausedChange.ts';
 import { ProjectName } from './ProjectName.tsx';
 
 interface TopBarProps {
@@ -73,6 +74,8 @@ export function TopBar({
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const changeName = useProject((s) => s.change?.name ?? null);
+  const repairs = useProject((s) => s.change?.repair !== undefined);
+  const waitsToo = useProject((s) => waitingChanges(s.change).map((w) => w.change.name).join('“, “')); // prettier-ignore
   const running = useProject(isHandedOver);
   const preparing = useProject((s) => s.preparing !== undefined);
   const runningChange = useProject((s) => s.preparing?.main.change?.name ?? null);
@@ -257,7 +260,13 @@ export function TopBar({
           <p className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-1.5 text-sm sm:px-6">
             <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden />
             <strong className="font-semibold">{t.projects.change.banner(changeName)}</strong>
-            <span>{t.projects.change.bannerText}</span>
+            <span>
+              {waitsToo
+                ? t.projects.change.paused.bar(waitsToo)
+                : repairs
+                  ? t.projects.change.bannerRepair
+                  : t.projects.change.bannerText}
+            </span>
             {view !== 'change' && (
               <button
                 type="button"

@@ -1,6 +1,8 @@
 import type { Guest } from '../model/guests.ts';
 import { netName, netsApart, sameKind } from './guestCompare.ts';
 import { guestNetworks } from './guestGuide.ts';
+import { TEXT_DATES } from '../i18n/dates.ts';
+import { deleteCopy, testCopies } from './testCopy.ts';
 import { asOf, coverOf, guestsRead } from './guestCover.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -38,6 +40,9 @@ export const readsSince = (reads: Reads, since: number): Reads =>
   Object.fromEntries(
     Object.entries(currentReads(reads)).filter(([, f]) => Date.parse(f.collectedAt) >= since),
   );
+
+const shortDate = (at: number, locale: Locale) =>
+  new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(at);
 
 const newestFirst = (reads: Reads) =>
   Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
@@ -89,7 +94,8 @@ export function backupLines(
     }
     const hours = Math.max(0, Math.round((now - last.end * 1000) / 3_600_000));
     const recent = now - last.end * 1000 <= RECENT_BACKUP_MS;
-    const age = hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24));
+    // Of an old read, the hours would be those of that day: a date stays true.
+    const age = now !== clock ? t.on(shortDate(last.end * 1000, locale)) : hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24)); // prettier-ignore
     const missed = coverOf(list, all, now).filter((c) => c.missed && c.guest.node === f.host).map((c) => name(c.guest)); // prettier-ignore
     if (last.result === 'failed')
       lines.push({
@@ -107,6 +113,9 @@ export function backupLines(
         text: recent ? t.backupOk(f.host, age) : t.backupOld(f.host, age),
       });
   }
+  const { testCopy } = MESSAGES[locale].engine.backupState;
+  for (const g of testCopies(reads))
+    lines.push({ ...{ state: 'fail', help: 'testCopy', key: `copy:${g.id}`, host: g.node }, text: testCopy(`${g.name} (${g.id})`, g.node, deleteCopy(g)) }); // prettier-ignore
   return [...lines, ...storedLines(list, all, now, locale, config.backup.schedule)];
 }
 
@@ -126,6 +135,7 @@ export function healthLines(
     during,
     daily = false,
     round = false,
+    replaced = false,
   }: {
     failed?: Repair | undefined;
     during?: Change;
@@ -133,6 +143,8 @@ export function healthLines(
     daily?: boolean;
     /** A round through the servers is open: until its end Ceph is told to leave its data alone. */
     round?: boolean;
+    /** The dead server was taken out: the one that answers is the new one. */
+    replaced?: boolean;
   } = {},
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
@@ -154,6 +166,11 @@ export function healthLines(
   const unread = expected.filter((n) => !reads[String(n.index)]).map((n) => n.hostname);
   if (unread.length > 0) lines.push({ state: 'unknown', text: t.serversUnread(unread.join(', ')) });
 
+  const lost = during?.repair?.kind === 'server' ? gone : dead;
+  const old = nodes.find((n) => n.index === lost)?.hostname;
+  // Up to the step that takes it out this is the old one: then there is nothing to replace.
+  if (old && !replaced && all[0]!.live.online?.includes(old))
+    lines.push({ state: 'unknown', text: t.answersAgain(old) });
   if (nodes.length > 1) {
     const quorum = all.map((f) => f.live.quorate);
     if (quorum.some((q) => q === false))
@@ -262,7 +279,12 @@ export function provenSteps(
   const joined = (host: string) =>
     members?.includes(host) === true && online?.includes(host) === true;
   // A dead server that was installed again under its name is online, and was read since.
-  const back = (host: string) => joined(host) && reads[String(indexOf(host))] !== undefined;
+  const dead = change.repair?.kind === 'server' ? allNodes(before).find((n) => n.index === change.repair!.node)?.hostname : undefined; // prettier-ignore
+  const left = plan.change.find((s) => s.id === `change.repair.${dead}.leave`);
+  /** Never taken out, it is the old one that answers again: nothing of the new one is done. */
+  const anew = (host: string) => host !== dead || !left || done(left);
+  const back = (host: string) =>
+    anew(host) && joined(host) && reads[String(indexOf(host))] !== undefined;
   const osdsUp = (host: string) => ceph?.osds.filter((o) => o.host === host && o.up && o.in).length;
   const planned = (host: string) => osdLayout(target, indexOf(host)).osdsPerNode;
 
@@ -331,7 +353,10 @@ export function provenSteps(
     if (m.startsWith('ceph.') && m !== 'ceph.replicas' && ceph) {
       const hosts = plan.items.flatMap((i) => (i.kind === 'add-server' ? [i.host] : []));
       const own = hosts.length > 0 ? hosts : [m.slice('ceph.'.length)];
-      return own.every((h) => osdsUp(h) === planned(h)) && newest.live.cephHealth === 'HEALTH_OK';
+      return (
+        own.every((h) => anew(h) && osdsUp(h) === planned(h)) &&
+        newest.live.cephHealth === 'HEALTH_OK'
+      );
     }
     if (m === 'mtu.check')
       return nodes.every((n) => verify.passing.includes(`network.mtu@${n.index}`));

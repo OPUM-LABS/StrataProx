@@ -2304,19 +2304,22 @@ const PlainChangeSchema = z.object({
     .object({ id: z.string().regex(/^[\w-]{1,64}$/), at: isoDate, by: z.string().max(120) })
     .optional(),
 });
+const waiting = <T extends z.ZodType>(change: T) =>
+  z.object({
+    change,
+    config: ProjectConfigSchema,
+    guests: GuestsSchema,
+    ticks: z.record(z.string(), z.boolean()),
+  });
 export const ChangeSchema = PlainChangeSchema.extend({
   /**
    * Something failed while a change was open: that one waits, with its target, its guests and its
-   * ticks, until the repair is finished or cancelled (lib/pausedChange.ts).
+   * ticks, until the repair is finished or cancelled (lib/pausedChange.ts). A repair can wait like
+   * that as well, with the change behind it, when something else fails meanwhile.
    */
-  paused: z
-    .object({
-      change: PlainChangeSchema,
-      config: ProjectConfigSchema,
-      guests: GuestsSchema,
-      ticks: z.record(z.string(), z.boolean()),
-    })
-    .optional(),
+  paused: waiting(
+    PlainChangeSchema.extend({ paused: waiting(PlainChangeSchema).optional() }),
+  ).optional(),
 });
 export type Change = z.infer<typeof ChangeSchema>;
 export type PausedChange = NonNullable<Change['paused']>;
@@ -2375,12 +2378,17 @@ export const ChangeLogSchema = z.object({
   then: z.object({ remove: z.int().min(1).max(MAX_NODES) }).optional(),
   /** Steps that were not ticked when it was finished. */
   open: z.int().min(0),
+  /** It was cancelled after so many steps: the servers are not as before it. */
+  left: z.int().min(1).optional(),
   /** The documents were filed before it, and nobody has filed new ones since. */
   unfiled: z.literal(true).optional(),
   /** What the user writes about it. */
   note: z.string().max(2000).default(''),
 });
 export type ChangeLog = z.infer<typeof ChangeLogSchema>;
+/** The last one that was finished: one that was left has not made the servers what they are. */
+export const lastFinished = (history: readonly ChangeLog[] | undefined): ChangeLog | undefined =>
+  history?.findLast((h) => h.left === undefined);
 export const MAX_HISTORY = 500;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -2444,28 +2452,25 @@ const upgradeBootDisk = (config: unknown): unknown => {
 const upgradeConfig = (config: unknown) =>
   upgradeBootDisk(upgradeCores(upgradePbsSubscription(upgradeSites(config))));
 
+/** A change, and what waits behind it. */
+const upgradeChange = (change: Record<string, unknown>): Record<string, unknown> => ({
+  ...change,
+  before: upgradeConfig(change.before),
+  ...(isObject(change.paused) && {
+    paused: {
+      ...change.paused,
+      config: upgradeConfig(change.paused.config),
+      ...(isObject(change.paused.change) && { change: upgradeChange(change.paused.change) }),
+    },
+  }),
+});
+
 const upgradeProject = (data: unknown): unknown => {
   if (!isObject(data)) return data;
-  const { change } = data;
-  const paused = isObject(change) && isObject(change.paused) ? change.paused : null;
   return {
     ...data,
     config: upgradeConfig(data.config),
-    ...(isObject(change) && {
-      change: {
-        ...change,
-        before: upgradeConfig(change.before),
-        ...(paused && {
-          paused: {
-            ...paused,
-            config: upgradeConfig(paused.config),
-            ...(isObject(paused.change) && {
-              change: { ...paused.change, before: upgradeConfig(paused.change.before) },
-            }),
-          },
-        }),
-      },
-    }),
+    ...(isObject(data.change) && { change: upgradeChange(data.change) }),
     ...(isObject(data.asRuns) && { asRuns: upgradeBootDisk(data.asRuns) }),
     ...(isObject(data.approval) && {
       approval: { ...data.approval, config: upgradeConfig(data.approval.config) },
@@ -2551,6 +2556,8 @@ export const RestoreTestSchema = z.object({
   part: z.enum(['restore', 'look', 'remove']),
   result: z.enum(['ok', 'problem']).default('ok'),
   note: z.string().max(1000).default(''),
+  /** StrataProx has restored the copy. */
+  there: z.boolean().optional(),
   /** How long the restore took. */
   minutes: z.number().int().min(0).max(100_000).nullable().default(null),
 });

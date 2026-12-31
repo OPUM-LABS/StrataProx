@@ -1,5 +1,5 @@
 import { backupJobsOf, jobGuests } from './backupJobs.ts';
-import { poolRead } from './storageFill.ts';
+import { poolSize } from './poolSize.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { planVlans } from './portVlans.ts';
 import { backupsAway } from '../model/backupTargets.ts';
@@ -297,7 +297,7 @@ export function confirmedFacts(
   // Pools of one server, by the name of their storage.
   const sizes = new Map(
     config.storage.extra.flatMap((e) => {
-      const read = poolRead(servers, e.id);
+      const read = poolSize(config, servers, e.id);
       return read ? [[L.extra(e.id), Math.round(read.sizeTb)] as const] : [];
     }),
   );

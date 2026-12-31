@@ -5,6 +5,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { currentReads, type LiveGuest } from '../../model/serverFacts.ts';
+import { useGuestCover } from '../operation/useGuestCover.ts';
 import { useDoubt } from '../operation/useOperation.ts';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -33,6 +34,8 @@ export function GuestNow({ live }: { live: LiveGuest }) {
     };
   }, [servers, live]);
   const { at, doubt } = useDoubt();
+  const cover = useGuestCover()?.find((c) => c.guest.id === live.id);
+  const tested = useProject((s) => s.restoreTests?.done.findLast((x) => x.guest === live.id));
   const num = (n: number) => T.common.num(String(Math.round(n * 10) / 10));
   const percent = (part: number, all: number) => Math.round((part / all) * 100);
   const unknown = (text: string = t.unknown) => <span className={muted}>{text}</span>;
@@ -88,6 +91,11 @@ export function GuestNow({ live }: { live: LiveGuest }) {
           <button type="button" className={link} onClick={() => goToPart('guest-backups')}>
             {backup.verified === null ? t.unchecked : backup.verified ? t.sound : t.damaged}
           </button>
+          {cover?.missed && (
+            <span className="block text-red-700 dark:text-red-400">
+              {T.wizard.backup.stored.missed}
+            </span>
+          )}
           {backup.verified === false && (
             <ShieldAlert
               className="ml-1 inline h-4 w-4 text-red-700 dark:text-red-400"
@@ -96,16 +104,25 @@ export function GuestNow({ live }: { live: LiveGuest }) {
           )}
         </>
       ) : storesRead ? (
-        <>
-          <span className="font-medium text-red-700 dark:text-red-400">{t.none}</span>{' '}
-          <a href={toHash({ view: 'loss' })} className={link}>
-            {t.toBackup}
-          </a>
-        </>
+        <span className="font-medium text-red-700 dark:text-red-400">{t.none}</span>
       ) : (
         unknown(live.check?.backup === true ? t.inJob : t.unknown)
       ),
     ],
+    ...(tested
+      ? [
+          [
+            t.tested,
+            <span className={tested.result === 'ok' ? '' : 'text-red-700 dark:text-red-400'}>
+              {new Date(`${tested.day}T12:00:00`).toLocaleDateString(dates, {
+                dateStyle: 'medium',
+              })}
+              {': '}
+              {T.guided.restore[tested.result === 'ok' ? 'ok' : 'problem']}
+            </span>,
+          ] satisfies [string, ReactNode],
+        ]
+      : []),
     [t.onboot, flag(live.check?.onboot)],
     [t.ha, flag(live.check?.ha)],
   ];
@@ -132,6 +149,9 @@ export function GuestNow({ live }: { live: LiveGuest }) {
         ))}
       </dl>
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <a href={toHash({ view: 'loss', guest: live.id })} className={link}>
+          {t.toBackup}
+        </a>
         <a href={toHash({ view: 'trouble', guest: live.id })} className={link}>
           {T.trouble.help}
         </a>

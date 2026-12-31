@@ -12,7 +12,7 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {rounds.map((r) => (
-        <li key={r.kind}>
+        <li key={`${r.kind} ${r.name}`}>
           <a
             href={toHash(r.route)}
             className="flex items-start justify-between gap-3 rounded-md border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm hover:bg-amber-500/20 focus-visible:outline-2 focus-visible:outline-accent-500"

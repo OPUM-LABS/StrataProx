@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
@@ -39,12 +40,14 @@ export function storedLines(
   // Only when a storage for backups was read is there anything to say.
   if (all.every((c) => c.worth === 'unknown')) return [];
   const lines: CheckLine[] = [];
+  // A date, as the number of days would stand still with an old read.
+  const day = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' });
   /** Of many, the line on a page says how many, and the names open with it. */
   const brief = (names: string[], text: (n: number) => string) =>
     names.length > 3 ? { brief: { text: text(names.length), names } } : {};
   const named = (list: readonly GuestCover[]) => list.map((c) => nameOf(c.guest));
   const aged = (list: readonly GuestCover[]) =>
-    list.map((c) => t.withDays(nameOf(c.guest), c.days ?? 0));
+    list.map((c) => t.withDay(nameOf(c.guest), day.format((c.newest?.newest ?? 0) * 1000)));
   // Also of a guest in no job: it may be the only copy there is.
   const damaged = named(all.filter((c) => c.worth === 'damaged'));
   if (damaged.length > 0)

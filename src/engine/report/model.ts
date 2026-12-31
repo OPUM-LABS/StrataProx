@@ -45,7 +45,8 @@ export type Block =
   | { kind: 'step'; done: boolean; title: string; note: string; detail: Rich; blocks: Block[] };
 
 export interface Chapter {
-  id: ReportChapter;
+  /** `state`: how the cluster really is, before every chapter somebody can choose. */
+  id: ReportChapter | 'state';
   title: string;
   blocks: Block[];
 }

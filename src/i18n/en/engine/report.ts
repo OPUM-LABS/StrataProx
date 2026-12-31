@@ -73,6 +73,21 @@ export const report = {
   yes: 'Yes',
   no: 'No',
 
+  state: {
+    title: 'How it is today',
+    broken: 'Broken, or to be looked at soon',
+    missing: 'In this document, but not on the servers',
+    missingText:
+      'The document describes the installation as it was designed. The last read of the servers found these differences:',
+    more: (n: number) => `… and ${n} more`,
+    open: (change: string, day: string) =>
+      `A change is under way since ${day}: **${change}**. This document shows the installation as it was before it; parts of it may be different by now.`,
+    waits: (change: string, day: string) =>
+      `Another change, begun on ${day}, waits meanwhile: **${change}**. Some of it may be on the servers already.`,
+    readBefore: (change: string, day: string) =>
+      `The servers were read on ${day}, before the change **${change}** was finished. What this document says of what was read is from before it.`,
+    nobodyHears: 'Nobody is entered who gets the messages about failures.',
+  },
   taskLog: {
     intro: 'What was done to look after the cluster, as recorded in StrataProx.',
     head: ['Day', 'Task', 'Done by', 'Result'],
@@ -157,10 +172,10 @@ export const report = {
       osdWait: 'Wait until `ceph -s` says HEALTH_OK: the copies are then complete again.',
       oneDisk: 'Replace one disk at a time, with the steps in StrataProx under “Change”.',
       poolBeside: (pools: string) =>
-        `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it and copy the data over: \`zpool replace <POOL> <OLD> <NEW>\`. The steps with all names are in StrataProx under “Change”.`,
+        `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it and copy the data over: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. The steps with all names are in StrataProx under “Change”.`,
       zfsFind: 'Find the disk: `zpool status` names it, the inventory has its serial number.',
       zfsReplace:
-        'Swap it and copy the data over: `zpool replace <POOL> <OLD> <NEW>`. Wait until `zpool status` shows no “resilver” any more.',
+        'Swap it and copy the data over: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Wait until `zpool status` shows no “resilver” any more.',
       bootFind:
         'Find the disk: `zpool status rpool` names it, the inventory has its serial number.',
       bootReplace:
@@ -298,6 +313,10 @@ export const report = {
       n === 1 ? 'Runs the virtual machines' : 'Run the virtual machines',
     cephTitle: 'Shared storage across all servers',
     ceph: (copies: number) => `Everything is stored ${copies} times, on different servers`,
+    exceptOnOne: (n: number) =>
+      n === 1
+        ? 'Except for 1, which is on one server only'
+        : `Except for ${n}, which are on one server only`,
     ownTitle: 'Storage in every server',
     replication: 'Every server regularly copies its data to another one',
     own: 'Every server keeps the data of its own virtual machines',
@@ -490,6 +509,7 @@ export const report = {
     replicaLoss: 'Changes made since the last copy, usually a few minutes, are lost.',
     localDisks: (names: string) =>
       `Virtual machines on the server’s own extra storage (${names}) stay off until it is back.`,
+    failedOne: 'the failed server',
     dataDisk: 'One data disk',
     dataDiskLocal:
       'The virtual machines on this disk stop. The disk is replaced and they are restored from the backup; changes since then are lost. A hardware RAID avoids this.',
@@ -588,6 +608,7 @@ export const report = {
     inUse: (used: string, all: string, at: string) => `${used} of ${all} in use on ${at}`,
     dedup: (factor: string) => `deduplication ${factor} ×`,
     test: 'Restore is tested',
+    testedOn: (day: string, guest: string) => `Last on ${day}, with ${guest}; it worked`,
     every: { month: 'Every month', quarter: 'Every quarter', year: 'Every year' },
   },
 

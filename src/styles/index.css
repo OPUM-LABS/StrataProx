@@ -550,6 +550,11 @@
 [data-finding='critical'] {
   --finding-color: var(--color-red-500);
 }
+/* Nobody has answered it yet: to be seen, but not as something wrong. */
+[data-finding='question'] {
+  --finding-color: var(--color-accent-500);
+  outline-style: dashed;
+}
 .field-flash {
   border-radius: 6px;
   outline: 2px solid var(--finding-color, var(--color-accent-500));
@@ -765,7 +770,9 @@
 @media screen and (width < 40rem) {
   .phone-table > table {
     display: block;
-    min-width: 0;
+    /* Some have the width of their columns with them. */
+    width: auto !important;
+    min-width: 0 !important;
   }
   .phone-table thead {
     position: absolute;
@@ -790,6 +797,10 @@
   .phone-table thead:has(button) th {
     width: auto;
     min-width: 0;
+  }
+  /* Sums under columns that are none here. */
+  .phone-table tfoot {
+    display: none;
   }
   .phone-table tbody,
   .phone-table tbody tr {
@@ -827,5 +838,9 @@
   }
   .dark .phone-table tbody :is(td, th)[data-label]:not([data-label=''])::before {
     color: var(--color-slate-400);
+  }
+  /* A document is on white paper in the dark as well. */
+  .phone-table.report-table tbody :is(td, th)[data-label]:not([data-label=''])::before {
+    color: var(--color-slate-600);
   }
 }

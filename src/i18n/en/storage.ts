@@ -450,6 +450,8 @@ export const storage = {
       servers === 1 ? `${pool} in the pool` : `${servers} servers, each pool ${pool}`,
     rawMixed: (servers: number) => `${servers} servers with different pools`,
     asRead: 'As the last read says: its size, and what is on it.',
+    asReadOther:
+      'Its size is that of the last read, grown or shrunk in the measure of the other disks you plan; what is on it is as read.',
     usableReplicated: 'with one replica per VM',
     usableTwoRooms: 'each room holds every VM',
     usableAlone: 'for VMs',

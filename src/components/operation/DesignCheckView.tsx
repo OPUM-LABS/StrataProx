@@ -4,6 +4,7 @@ import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
+import { lastFinished } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { usePendingEdits } from '../change/usePendingEdits.ts';
 import { CheckResult } from '../output/CheckResult.tsx';
@@ -36,7 +37,7 @@ export function DesignCheckView() {
     [state, network, locale],
   );
   const read = report.oldest !== '';
-  const last = useProject((s) => s.history?.at(-1));
+  const last = useProject((s) => lastFinished(s.history));
   const before = read && last && Date.parse(last.finishedAt) > Date.parse(report.oldest);
   return (
     <div className="flex flex-col gap-5">

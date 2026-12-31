@@ -41,7 +41,7 @@ export const checklist: Translation<typeof en> = {
     oobSeparate: (subnet, letter, vlan) =>
       `Jeden BMC- und Management-Port unten mit Switch ${letter}${vlan === undefined ? '' : vlan === null ? ', ungetaggt,' : ` in VLAN ${vlan}`} verkabeln und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
     oobShared: (subnet, vlan) =>
-      `Jeden BMC- und Management-Port unten mit den Cluster-Switches verkabeln, ${vlan === null ? 'untagged' : `in VLAN ${vlan}`}, und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
+      `Jeden BMC- und Management-Port unten mit den Cluster-Switches verkabeln, ${vlan === null ? 'ungetaggt' : `in VLAN ${vlan}`}, und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
     toSwitch: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
     inBand: 'In-Band, kein Kabel',
     listingTitle: 'Out-of-Band-Adressen',
@@ -584,9 +584,9 @@ export const checklist: Translation<typeof en> = {
   'backup.job': {
     title: 'Backup-Job anlegen',
     detail: (schedule) =>
-      `Alle Gäste, im Snapshot-Modus (ohne Unterbrechung), um ${schedule}. Neue Gäste sind automatisch dabei. Die Aufbewahrung hält der Prune-Job auf dem PBS.`,
+      `Alle Gäste, im Snapshot-Modus (ohne Unterbruch), um ${schedule}. Neue Gäste sind automatisch dabei. Die Aufbewahrung hält der Prune-Job auf dem PBS.`,
     detailJobs: (n) =>
-      `${n === 1 ? 'Ein Job' : `${n} Jobs`} wie im Plan, im Snapshot-Modus (ohne Unterbrechung). Ein Job mit einer Liste von Gästen lässt neue aus, bis sie eingetragen sind.`,
+      `${n === 1 ? 'Ein Job' : `${n} Jobs`} wie im Plan, im Snapshot-Modus (ohne Unterbruch). Ein Job mit einer Liste von Gästen lässt neue aus, bis sie eingetragen sind.`,
     detailStorage:
       'Backups auf einen Speicher sind volle Kopien. Dort löscht der Job selbst die alten.',
     listComment: '# der Job und sein nächster Lauf',
@@ -1015,7 +1015,7 @@ Von Proxmox getestet mit ESXi 6.5 bis 8.0.`,
 - Sie hat ihr Netzwerk, und jemand kann sich anmelden.${backup ? '\n- Sie ist im nächsten Backup und lässt sich wiederherstellen.' : ''}`,
   },
   'migrate.waves': {
-    title: 'VMware: die VMs gruppenweise umziehen',
+    title: 'VMware: die VMs gruppenweise herüberholen',
     detail: (disks, hours) =>
       `Für jede VM:
 1. In VMware herunterfahren.
@@ -1084,7 +1084,7 @@ Die alte Backup-Software behalten, falls alte Backups noch gelesen werden müsse
     onServer: '# auf einem Proxmox-VE-Server; fragt nach dem Passwort',
   },
   'migrate.hyperv-waves': {
-    title: 'Hyper-V: die VMs gruppenweise umziehen',
+    title: 'Hyper-V: die VMs gruppenweise herüberholen',
     detail: (hours) =>
       `Für jede VM:
 1. Bei einem Failover-Cluster aus den Clusterrollen nehmen, damit kein anderer Host sie startet.

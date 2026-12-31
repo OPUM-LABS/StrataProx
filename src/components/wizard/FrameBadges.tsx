@@ -118,7 +118,10 @@ export function FrameBadges({ root }: { root: RefObject<HTMLElement | null> }) {
             style={{ top: s.top, left: s.left }}
             title={titles.join('\n')}
             aria-label={t.health.showWarning(titles.join('; '))}
-            onClick={() => showFindings(list.map((f) => f.ruleId)) || setShown(s.field)}
+            // Several at once do not fit into the list: the second would slip out of sight.
+            onClick={() =>
+              (list.length === 1 && showFindings(list.map((f) => f.ruleId))) || setShown(s.field)
+            }
             className={`absolute z-[5] flex h-[22px] min-w-[22px] cursor-pointer items-center justify-center gap-0.5 rounded-md px-1 text-xs font-semibold hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
               worst(list) ? 'bg-red-600 text-white' : 'bg-amber-400 text-slate-950'
             }`}

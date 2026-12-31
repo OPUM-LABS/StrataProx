@@ -2,6 +2,7 @@ import type { StoredBackups } from '../model/backupFacts.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { liveGuests } from './guestCompare.ts';
+import { isTestCopy } from './testCopy.ts';
 import { newestBackup, storedBackups, type GuestBackup } from './storedBackups.ts';
 
 /**
@@ -17,6 +18,8 @@ export const OLD_DAYS = 8;
 export const LATE_DAYS = 2;
 /** One run takes no longer; an older backup is of the run before. */
 const RUN_HOURS = 16;
+/** Within one run, the next guest is saved sooner than this. */
+const GAP_HOURS = 6;
 
 export const isDaily = (schedule: string): boolean =>
   /^(daily|(\*-\*-\* )?\d{1,2}:\d{2}(:\d{2})?)$/.test(schedule.trim());
@@ -54,6 +57,10 @@ export function worthOf(
 export const isUseless = (w: BackupWorth): boolean =>
   w === 'none' || w === 'damaged' || w === 'old';
 
+/** There is a backup that brings it back, whether a job made it or a person. */
+export const hasOne = (c: Pick<GuestCover, 'worth'>): boolean =>
+  c.worth !== 'unknown' && !isUseless(c.worth);
+
 export interface GuestCover {
   guest: LiveGuest;
   /** Whether a backup job has it; null = no read tells. */
@@ -77,6 +84,19 @@ export function coverOf(
 ): GuestCover[] {
   const stored = storedBackups(reads);
   const daily = isDaily(schedule);
+  /** When the failed run of a server began, by the first guest it saved. */
+  const beganAt = (host: string, end: number): number | null => {
+    const saved = guests.flatMap((g) => {
+      const b = g.node === host && g.check?.backup && stored ? newestBackup(stored, g.id) : null;
+      return b && b.newest <= end && end - b.newest <= RUN_HOURS * 3600 ? [b.newest] : [];
+    });
+    // Of several, one that is hours before the rest was saved by hand.
+    const sorted = saved.toSorted((a, b) => b - a);
+    const gap = sorted.findIndex((t, i) => i > 0 && sorted[i - 1]! - t > GAP_HOURS * 3600);
+    const run = gap < 0 ? sorted : sorted.slice(0, gap);
+    return run.length > 1 || gap > 0 ? run.at(-1)! : null;
+  };
+  const begins = new Map(reads.map((f) => [f.host, f.backups?.[0]?.result === 'failed' ? beganAt(f.host, f.backups[0].end) : null])); // prettier-ignore
   return guests.map((guest) => {
     const newest = stored && newestBackup(stored, guest.id);
     const last = reads.find((f) => f.host === guest.node)?.backups?.[0];
@@ -85,7 +105,7 @@ export function coverOf(
       ...{ guest, job: guest.check?.backup ?? null, newest },
       worth: worthOf(stored, guest.id, now, daily),
       days: newest ? Math.max(0, Math.floor((now / 1000 - newest.newest) / DAY)) : null,
-      missed: Boolean(failed && guest.check?.backup && newest && last!.end - newest.newest > RUN_HOURS * 3600), // prettier-ignore
+      missed: Boolean(failed && guest.check?.backup && newest && newest.newest < (begins.get(guest.node) ?? last!.end - RUN_HOURS * 3600)), // prettier-ignore
       without: guest.check?.noBackup ?? [],
     };
   });
@@ -93,7 +113,7 @@ export function coverOf(
 
 /** The guests that are on the servers; null = no read lists them. */
 export const guestsRead = (reads: readonly ServerFacts[]): readonly LiveGuest[] | null =>
-  liveGuests(Object.fromEntries(reads.entries()), 0)?.guests ?? null;
+  liveGuests(Object.fromEntries(reads.entries()), 0)?.guests.filter((g) => !isTestCopy(g)) ?? null;
 
 /** Every guest that is on the servers; null = no read tells which there are. */
 export function guestCover(

@@ -45,17 +45,7 @@ export type StartWith = (typeof START_WITH)[number];
 
 /** Pages whose address is only their name. */
 const PLAIN_VIEWS = [
-  ...([
-    'home',
-    'health',
-    'projects',
-    'docs',
-    'operation',
-    'tasks',
-    'ceph',
-    'loss',
-    'check',
-  ] as const),
+  ...(['home', 'health', 'projects', 'docs', 'operation', 'tasks', 'ceph', 'check'] as const),
   ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'files', 'snippets', 'backups', 'deploy', 'moves', 'services'] as const), // prettier-ignore
 ] as const;
 
@@ -101,7 +91,7 @@ export type Route =
   /** Whether everything would come back after a loss. */
   /** Ceph in numbers. */
   | { view: 'ceph' }
-  | { view: 'loss' }
+  | { view: 'loss'; guest?: number }
   /** A running cluster beside its design. */
   | { view: 'check' }
   /** What StrataProx reads: servers, NAS, firewalls and other devices. */
@@ -176,7 +166,7 @@ export function parseHash(hash: string): Route {
   if (view === 'maintenance' && /^[1-9]\d?$/.test(sub ?? '')) return { view, node: Number(sub) };
   if (view === 'trouble' && /^server-[1-9]\d?$/.test(sub ?? ''))
     return { view, node: Number(sub!.slice('server-'.length)) };
-  if (view === 'trouble' || view === 'bring-back')
+  if (view === 'trouble' || view === 'bring-back' || view === 'loss')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
   if (view === 'servers')
     return /^[1-9]\d?$/.test(sub ?? '') ? { view, node: Number(sub) } : { view };
@@ -204,7 +194,7 @@ export function toHash(route: Route): string {
     return route.guest ? `#/guests/${route.guest}${route.leave ? '/move' : ''}` : '#/guests';
   if (route.view === 'maintenance') return `#/maintenance/${route.node}`;
   if (route.view === 'trouble' && route.node) return `#/trouble/server-${route.node}`;
-  if (route.view === 'trouble' || route.view === 'bring-back')
+  if (route.view === 'trouble' || route.view === 'bring-back' || route.view === 'loss')
     return route.guest ? `#/${route.view}/${route.guest}` : `#/${route.view}`;
   if (route.view === 'customers')
     return route.customer ? `#/customers/${route.customer}` : '#/customers';

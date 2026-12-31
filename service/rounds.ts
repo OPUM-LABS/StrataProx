@@ -126,7 +126,7 @@ export class RoundRunner {
     this.jobs.set(id, job);
     const stop = new AbortController();
     this.running.set(id, stop);
-    const ended = this.activity?.begin({ kind: 'round', project: id, name: host, round: kind, does: step }); // prettier-ignore
+    const ended = this.activity?.begin({ kind: 'round', project: id, name: host, round: kind, does: step, ...(guest === undefined ? {} : { guest, about: project.guests.find((g) => g.id === guest)?.name ?? '' }) }); // prettier-ignore
     const target = {
       id: host,
       ...{ host: at.host, port: at.port, hostKey: given.hostKey },

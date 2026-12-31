@@ -46,15 +46,20 @@ export function NumberStepper({
   useEffect(() => onUndone(() => setDraft(String(value))), [value]);
 
   const t = useT();
+  /** What was typed and cannot be: without a word, the old number would just be back. */
+  const [refused, setRefused] = useState('');
   const commit = (n: number) => onChange(Math.min(max, Math.max(min, n)));
   const settle = () => {
     const n = Number(draft);
     if (late && draft !== '' && Number.isInteger(n) && n !== value && n >= min && n <= max)
       onChange(n); // prettier-ignore
-    else setDraft(String(value));
+    else {
+      setRefused(draft !== '' && n !== value ? draft : '');
+      setDraft(String(value));
+    }
   };
 
-  return (
+  const field = (
     <div className="inline-flex w-fit items-stretch overflow-hidden rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
       <button
         type="button"
@@ -80,6 +85,7 @@ export function NumberStepper({
           if (!late && e.target.value !== '' && Number.isInteger(n) && n >= min && n <= max)
             onChange(n);
         }}
+        onFocus={() => setRefused('')}
         onBlur={settle}
         onKeyDown={(e) => {
           if (e.key === 'Enter') settle();
@@ -95,6 +101,15 @@ export function NumberStepper({
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
+    </div>
+  );
+  if (refused === '') return field;
+  return (
+    <div className="flex w-fit flex-col gap-1">
+      {field}
+      <p role="status" className="max-w-48 text-xs text-amber-800 dark:text-amber-300">
+        {t.common.outOfRange(refused, min, max)}
+      </p>
     </div>
   );
 }

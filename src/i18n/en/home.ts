@@ -17,6 +17,8 @@ export const home = {
       text: 'Once the servers are there, say so in the design; then it goes on with setting them up. What stands under Prepare for the switches and addresses can be done meanwhile.',
       go: 'They are there',
     },
+    sizeOpen:
+      'No VMs are entered yet, so nothing says whether these servers are large enough for them.',
     toOrder: {
       title: 'The design is finished: order the parts',
       text: 'The list says what to buy, for the supplier as an Excel or Word file. Once the servers are there, say so under Design → Servers; then it goes on with setting them up.',
@@ -90,6 +92,9 @@ export const home = {
     approved: 'The plan was checked and approved',
     changeBegun: (name: string) => `Change begun: ${name}`,
     changeDone: (name: string) => `Change finished: ${name}`,
+    changeWaits: (name: string) => `Change begun, waits for a repair: ${name}`,
+    changeLeft: (name: string, steps: number) =>
+      `Change cancelled after ${steps === 1 ? '1 step' : `${steps} steps`}: ${name}`,
     task: (title: string, ok: boolean) => (ok ? `Done: ${title}` : `Went wrong: ${title}`),
     restore: (name: string, ok: boolean) =>
       ok ? `Restore of ${name} tested: it works` : `Restore of ${name} tested: it failed`,

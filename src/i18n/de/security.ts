@@ -45,7 +45,7 @@ export const security: Translation<typeof en> = {
   },
   holes: 'Bekannte Lücken',
   holesText: (time) =>
-    `Stand: eingelesen am ${time}. Zuerst kommt, wo etwas zu tun ist, das Dringendste oben.`,
+    `Stand: gelesen am ${time}. Zuerst kommt, wo etwas zu tun ist, das Dringendste oben.`,
   by: { label: 'Ordnung', machine: 'Nach Maschine', package: 'Nach Paket' },
   search: 'Name, Paket, CVE suchen …',
   noMatch: 'Nichts passt.',
@@ -104,9 +104,9 @@ export const security: Translation<typeof en> = {
       'Die Pakete liegen in einer Datenbank, die StrataProx von aussen nicht lesen konnte. Das ist so bei RHEL 8 und seinen Verwandten, und in Containern auf einer Maschine neben dem Cluster.',
     release: (system) =>
       `Zu genau dieser Version hat TrueNAS nichts veröffentlicht (${system}). Seine Liste führt jede Version einzeln, deshalb lässt sich hier nichts sagen. Die neuesten stehen darin.`,
-    agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
+    agent: () => 'Der Guest Agent dieser VM hat nicht geantwortet.',
     refused: () =>
-      'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie RHEL und seine Verwandten schalten das aus.',
+      'Der Guest Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie RHEL und seine Verwandten schalten das aus.',
     files: () =>
       'Diese VM hat die Liste ihrer Pakete nicht herausgegeben. Das geht mit Debian, Ubuntu und Alpine.',
   },
@@ -142,7 +142,7 @@ export const security: Translation<typeof en> = {
     intro:
       'StrataProx schaut nur in eine VM, wenn du es erlaubst. Dafür bekommt die VM ein Tag in Proxmox VE.',
     points: [
-      'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
+      'Der Guest Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
       'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
       'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter Betrieb → Verbindungen.',
     ],
@@ -161,12 +161,12 @@ export const security: Translation<typeof en> = {
     noneYet:
       'Noch keine. Unter Betrieb → Verbindungen fügst du ein NAS, eine Firewall, eine VM oder einen Switch hinzu, und StrataProx behält sie hier im Auge.',
     count: (read, byHand) =>
-      `${read === 1 ? '1 wird' : `${read} werden`} von StrataProx ausgelesen, um ${byHand} kümmerst du dich selbst.`,
+      `${read === 1 ? '1 wird' : `${read} werden`} von StrataProx gelesen, um ${byHand} kümmerst du dich selbst.`,
     nothingDue: 'Dort ist gerade nichts zu tun.',
     connect: 'Hinzufügen',
     connectTitle: (name) => (name ? `${name} hinzufügen` : 'Gerät hinzufügen'),
     cancel: 'Abbrechen',
-    planned: (name) => `${name}: in deinem Entwurf, aber nicht verbunden`,
+    planned: (name) => `${name}: in deiner Planung, aber nicht verbunden`,
     connectIt: 'Verbinden',
     leaves:
       'StrataProx meldet sich einmal an und hinterlässt dort zwei Dinge: ein kleines Skript und einen Schlüssel, der nur dieses Skript starten kann. Das Skript liest, welche Pakete installiert sind, und ändert nichts. Danach liest StrataProx jede Nacht ohne Passwort.',
@@ -175,16 +175,16 @@ export const security: Translation<typeof en> = {
     password: 'Sein Passwort',
     passwordNote: 'Das Passwort wird für diese eine Verbindung verwendet und nirgends aufbewahrt.',
     wrong: 'Die Maschine nimmt dieses Passwort für dieses Konto nicht an.',
-    which: 'Ist es ein Gerät aus deinem Entwurf?',
+    which: 'Ist es ein Gerät aus deiner Planung?',
     another: 'Nein, ein anderes',
-    go: 'Verbinden und auslesen',
+    go: 'Verbinden und lesen',
     byHand: 'Oder selbst einen Block auf der Maschine ausführen',
     byHandText:
       'Für Maschinen, auf denen sich niemand mit einem Passwort anmeldet. Kopier den Block dort in eine Root-Shell, zum Beispiel nach `sudo -i`. Seine letzte Zeile zeigt den Fingerabdruck.',
-    script: 'Auslesen erlauben',
+    script: 'Lesen erlauben',
     ranIt: 'Der Block lief dort, verbinden',
-    last: (at) => `ausgelesen ${at}`,
-    never: 'noch nicht ausgelesen',
+    last: (at) => `gelesen ${at}`,
+    never: 'noch nicht gelesen',
     kind: {
       label: 'Was ist es?',
       linux: 'Linux-Maschine',
@@ -328,7 +328,7 @@ export const security: Translation<typeof en> = {
       renew: 'Neue Version eintragen',
       entered: (at) => `Version eingetragen ${at}`,
       removeText: (name) =>
-        `Mit dem Passwort nimmt StrataProx auch seinen Schlüssel von ${name}. In beiden Fällen wird hier gelöscht, was ausgelesen wurde.`,
+        `Mit dem Passwort nimmt StrataProx auch seinen Schlüssel von ${name}. In beiden Fällen wird hier gelöscht, was gelesen wurde.`,
       removeConfirm: (name) =>
         `${name} nur aus StrataProx entfernen? Der Schlüssel bleibt im Konto auf dem NAS, bis du seine Zeile löschst. Sie endet mit „strataprox-nas“.`,
       removeEntered: (name) => `${name} aus StrataProx entfernen?`,
@@ -355,20 +355,20 @@ export const security: Translation<typeof en> = {
         truenas: 'Installiere das Update auf dem NAS selbst: System → Update.',
       },
     },
-    guest: (id) => `VM ${id} dieses Clusters, von innen ausgelesen`,
+    guest: (id) => `VM ${id} dieses Clusters, von innen gelesen`,
     outdated:
-      'Das Skript dort ist von einem älteren StrataProx. Richte es neu ein; das nächtliche Auslesen läuft weiter.',
+      'Das Skript dort ist von einem älteren StrataProx. Richte es neu ein; das nächtliche Lesen läuft weiter.',
     failed: 'das Skript lief nicht bis zum Ende.',
     data: 'die Antwort ist nicht vollständig.',
     gone: 'Eine Maschine dieses Projekts ist nicht mehr verbunden.',
     forget: 'Von der Liste nehmen',
     removeText: (name) =>
-      `Mit dem Passwort nimmt StrataProx auch seinen Schlüssel und das Skript von ${name}. In beiden Fällen wird hier gelöscht, was ausgelesen wurde.`,
+      `Mit dem Passwort nimmt StrataProx auch seinen Schlüssel und das Skript von ${name}. In beiden Fällen wird hier gelöscht, was gelesen wurde.`,
     removeBoth: 'Entfernen, auch dort',
     removeConfirm: (name) =>
       `${name} nur aus StrataProx entfernen? Der Schlüssel bleibt dort, bis du auf der Maschine „sh /root/strataprox-machine.sh --remove“ ausführst.`,
     others: (n) => `Verbunden, aber nicht in diesem Projekt (${n})`,
-    othersText: 'StrataProx liest auch diese Maschinen aus. Übernimm eine, oder entferne sie.',
+    othersText: 'StrataProx liest auch diese Maschinen. Übernimm eine, oder entferne sie.',
   },
   stale: {
     title: 'Aktualisiert, aber die alte Version läuft noch',
@@ -463,10 +463,10 @@ export const security: Translation<typeof en> = {
     vm: 'VMs, für die es niemand erlaubt hat',
     vmSoon: 'VMs, für die es erlaubt ist: Das nächste Lesen zeigt es',
     vmSystem:
-      'VMs mit einem System, bei dem der Gast-Agent nicht hilft, wie RHEL, AlmaLinux, SLES oder Windows',
-    vmAgent: 'VMs, deren Gast-Agent nicht antwortet',
+      'VMs mit einem System, bei dem der Guest Agent nicht hilft, wie RHEL, AlmaLinux, SLES oder Windows',
+    vmAgent: 'VMs, deren Guest Agent nicht antwortet',
     vmRefused: 'VMs, die die Liste ihrer Pakete nicht herausgegeben haben',
-    container: 'Container, deren Server nicht eingelesen wurde',
+    container: 'Container, deren Server nicht gelesen wurde',
     system: 'Systeme, für die es noch keine Liste gibt',
     old: 'Systeme, die keine Reparaturen mehr bekommen',
     packages: 'Maschinen, deren Pakete nicht bekannt sind',
@@ -484,7 +484,7 @@ export const security: Translation<typeof en> = {
       'Die Anwendungen auf diesen UniFi-Geräten, etwa Network und Protect, ausser du hast sie auch eingetragen',
     noList: 'Das meiste von IPFire, denn es veröffentlicht keine Liste seiner Lücken',
     byHand: 'Geräte, um die du dich selbst kümmerst, weil StrataProx nicht hineinsieht',
-    devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
+    devices: 'Geräte aus deiner Planung, die hier nicht verbunden sind',
     devicesText:
       'Den Backup-Server, Linux-Maschinen und NAS verbindest du unter Betrieb → Verbindungen. Dort trägst du auch Switches, USVs und Ähnliches ein: StrataProx sieht nicht hinein, aber es erinnert und warnt dich.',
     appsOther: (n) =>

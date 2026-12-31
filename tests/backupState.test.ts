@@ -46,7 +46,7 @@ describe('the backups of the guests', () => {
 
   it('are named when one is missing, too old, damaged or never checked', () => {
     expect(lines([guest(100)]).join()).toContain('fail: In a backup job, but no backup is there: g200 (200)'); // prettier-ignore
-    expect(lines([guest(100), guest(200, { newest: S - 12.5 * DAY })]).join()).toContain('fail: The newest backup is too old: g200 (200): 12 days'); // prettier-ignore
+    expect(lines([guest(100), guest(200, { newest: S - 12.5 * DAY })]).join()).toContain('fail: The newest backup is too old: g200 (200): 10 Dec 2026'); // prettier-ignore
     const damaged = lines([guest(100), guest(200, { verified: false, damaged: 1 })]);
     expect(damaged.join()).toContain('fail: The backup server found damage in the newest backup of: g200'); // prettier-ignore
     expect(damaged.join()).not.toContain('found it sound');

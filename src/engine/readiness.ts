@@ -5,7 +5,7 @@ import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.
 import type { BackupStanding } from '../lib/backupTypes.ts';
 import { runningState } from '../lib/operation.ts';
 import { offsiteCopy } from './backupState.ts';
-import { guestCover, isUseless } from './guestCover.ts';
+import { guestCover, hasOne, isUseless } from './guestCover.ts';
 
 /**
  * What would be missing if the whole cluster were lost today (PLAN.md, “Rebuild after a loss”,
@@ -50,7 +50,7 @@ export interface ReadyItem {
   at?: string;
   /**
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
-   * the last backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all,
+   * the last backup, `byHand` in no job but with a backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all,
    * `here` StrataProx backs itself up only onto its own disk, `accepted` that risk, `looked` somebody did in the other product, `noGuests` yet.
    */
   why?:
@@ -67,6 +67,7 @@ export interface ReadyItem {
     | 'copyFailed'
     | 'notTold'
     | 'sameBuilding'
+    | 'byHand'
     | 'here';
   /** Guests without a backup, or servers whose last backup failed. */
   names?: string[];
@@ -119,7 +120,8 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   );
   const list = guestCover(config, project.servers, now);
   if (!list) return { id, state: 'unknown' };
-  const without = list.filter((c) => c.job === false);
+  // In no job, but with a backup somebody made by hand: that one brings it back.
+  const without = list.filter((c) => c.job === false && !hasOne(c));
   if (without.length > 0)
     return { id, state: 'missing', names: without.map((c) => nameOf(c.guest)) };
   // On a server the last job can be of one guest only; a failed one is worth a look all the same.
@@ -129,6 +131,9 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   const useless = list.filter((c) => isUseless(c.worth));
   if (useless.length > 0)
     return { id, state: 'missing', why: 'unusable', names: useless.map((c) => nameOf(c.guest)) };
+  const byHand = list.filter((c) => c.job === false);
+  if (byHand.length > 0)
+    return { id, state: 'old', why: 'byHand', names: byHand.map((c) => nameOf(c.guest)) };
   if (list.some((c) => c.job === null)) return { id, state: 'unknown' };
   // Nothing says how the backups are: neither their storages nor the last runs were read.
   const ran = (host: string) => (reads.find((f) => f.host === host)?.backups?.length ?? 0) > 0;

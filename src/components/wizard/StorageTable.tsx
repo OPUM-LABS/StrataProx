@@ -25,6 +25,7 @@ import {
   tableWidth,
 } from './tableStyles.ts';
 import { HEALTH_TAG, useDiskHealth } from './useDiskHealth.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { useDisksText } from './useDisksText.ts';
 
 const link =
@@ -128,7 +129,7 @@ export function StorageTable({
         />
       )}
       {/* `relative`: what only a screen reader hears must not stand out of it. */}
-      <div data-field="storage.ceph.nodes" className="relative overflow-x-auto">
+      <PhoneTable data-field="storage.ceph.nodes">
         <table className={tableFrame} style={tableWidth(columns.length)}>
           <thead>
             <tr>
@@ -162,12 +163,13 @@ export function StorageTable({
                       {l.newVms}
                     </span>
                   )}
-                  {x.kind === 'ceph' && x.all && (
+                  {x.kind === 'ceph' && x.all && x.cells.some((c) => c.length > 0) && (
                     <span className={`block tabular-nums ${muted}`}>{room(x.all)}</span>
                   )}
                   {kindOf(x) && <span className={`block wrap-anywhere ${muted}`}>{kindOf(x)}</span>}
                 </th>
-                {x.kind === 'shared' ? (
+                {x.kind === 'shared' ||
+                (x.kind === 'ceph' && x.cells.every((c) => c.length === 0)) ? (
                   <td colSpan={columns.length} className="px-2.5 py-2">
                     {x.all ? (
                       <Room of={x.all} limit={fullAt('volume')} />
@@ -203,7 +205,7 @@ export function StorageTable({
             ))}
           </tbody>
         </table>
-      </div>
+      </PhoneTable>
       <div ref={details} aria-live="polite" className="scroll-mb-4 empty:hidden">
         {cell && cell.length > 0 && (
           <Details

@@ -13,8 +13,8 @@ const bitlockerDe = ({ tpm }: PrepareFor) =>
     : '';
 
 export const moves: Translation<typeof en> = {
-  title: 'VMs hierher umziehen',
-  rail: 'VMs umziehen',
+  title: 'VMs herüberholen',
+  rail: 'VMs herüberholen',
   intro:
     'Von VMware oder Hyper-V, eine nach der anderen: welche VM wann, mit ihren eigenen Befehlen, was an ihr besonders ist und was geschafft ist.',
   from: 'Woher kommen sie?',
@@ -424,8 +424,8 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
       '**Hier hat jeder Server seine eigenen Disks.** Darum richten die Befehle auch eine Kopie auf einem anderen Server ein, alle 15 Minuten neu, und die Hochverfügbarkeit startet die VM von dort. Was seit der letzten Kopie geschrieben wurde, geht dann verloren. Führe die Befehle auf dem Server aus, auf dem die VM ist. Am Schluss muss `pvesr status` für sie „OK“ zeigen; die erste Kopie dauert eine Weile.',
     finishAgent: (windows) =>
       windows
-        ? 'Der Gast-Agent, den es dafür braucht, kam mit den Treibern.'
-        : 'Installiere in der VM auch den Gast-Agenten: `apt install qemu-guest-agent`, oder mit der Paketverwaltung deines Linux.',
+        ? 'Der Guest Agent, den es dafür braucht, kam mit den Treibern.'
+        : 'Installiere in der VM auch den Guest Agent: `apt install qemu-guest-agent`, oder mit der Paketverwaltung deines Linux.',
     virtioText:
       'Windows läuft jetzt von einer langsamen Art Disk, damit es sicher startet. Gib ihm zuerst eine kleine zweite Disk, damit Windows den schnellen Treiber lädt.',
     virtioThen: `Schau jetzt **in Windows** im Geräte-Manager: Ist dort eine neue Disk, ohne gelbes Zeichen?
@@ -535,7 +535,7 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     `Diese VM kam von ${from}. Solange die alte ausgeschaltet noch da ist, kann sie zurück.`,
   toPage: 'Den Umzug VM für VM planen',
   card: {
-    title: 'VMs von VMware oder Hyper-V umziehen',
+    title: 'VMs von VMware oder Hyper-V herüberholen',
     text: 'Welche wann, mit ihren eigenen Befehlen, und was geschafft ist.',
   },
   left: (n) => (n === 1 ? '1 VM muss noch umziehen' : `${n} VMs müssen noch umziehen`),

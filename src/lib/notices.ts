@@ -74,7 +74,12 @@ export function newsOf(
   marks: ReadMarks,
 ): News {
   const told = new Set(notices.map((n) => n.server));
-  const news = finished.filter((i) => isNew(i, marks));
+  // The same went well since: nobody has to do anything about it any more.
+  const solved = (i: ActivityItem) =>
+    i.state === 'failed' &&
+    (i.kind === 'read' || i.kind === 'readOnce') &&
+    finished.some((x) => x.state === 'done' && x.kind === i.kind && (x.end ?? '') > (i.end ?? '') && (i.server ? x.server === i.server : x.project === i.project)); // prettier-ignore
+  const news = finished.filter((i) => isNew(i, marks) && !solved(i));
   return {
     major: [
       // A question stays until it is answered: something stands still because of it.

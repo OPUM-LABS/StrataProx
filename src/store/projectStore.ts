@@ -91,7 +91,8 @@ import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
-import { pausedOf, resumed } from '../lib/pausedChange.ts';
+import { lastFinished } from '../model/schema.ts';
+import { canWait, doneSteps, pausedOf, resumed } from '../lib/pausedChange.ts';
 import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepKnown } from '../engine/measuredPower.ts';
@@ -1550,9 +1551,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             ),
           startRepair: (name, repair) => {
             const s = get();
-            // One waits already: this repair has to end before the next.
-            if (s.preparing || s.change?.paused) return;
-            const then = s.history?.at(-1)?.then;
+            // Two wait already: this repair has to end before the next.
+            if (s.preparing || (s.change && !canWait(s.change))) return;
+            const then = lastFinished(s.history)?.then;
             if (!s.change) return s.startChange(name, { repair, then });
             const waits = s.change;
             const at = now().toISOString();
@@ -1732,13 +1733,25 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ...asBefore({ ...pickProjectData(s), config }, s.change),
                 guests: guestsBack(s.guests, s.change.guests).guests,
               };
-              const goesOn = resumed(back, s.change, false);
-              if (goesOn) return { ...back, ...goesOn };
+              const done = doneSteps(s.checklistState);
+              // What was done on the servers is not undone with it: that must not get lost.
+              const history =
+                done.length > 0
+                  ? {
+                      history: [
+                        ...(s.history ?? []),
+                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length }, // prettier-ignore
+                      ].slice(-MAX_HISTORY),
+                    }
+                  : {};
+              const goesOn = resumed(back, s.change, done);
+              if (goesOn) return { ...back, ...history, ...goesOn };
               // Prepared before it was started: so it is again, with what was edited since.
               const { prepared: was, name } = s.change;
               const others = (s.prepared ?? []).filter((p) => p.id !== was?.id);
               return {
                 ...back,
+                ...history,
                 change: undefined,
                 ...(was && others.length < MAX_PREPARED
                   ? { prepared: [...others, { ...was, name, base: structuredClone(back.config), config: s.config }] } // prettier-ignore
@@ -1825,7 +1838,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   }
                 : { change: undefined, checklistState: ticks },
             );
-            const goesOn = resumed(get(), s.change, true);
+            // The ports it needed are on the switches now: no later change has to buy them.
+            if (get().config.network.switch.drawn)
+              set(({ config: c }) => {
+                const sw = { ...c.network.switch };
+                delete sw.drawn;
+                return { config: { ...c, network: { ...c.network, switch: sw } } };
+              });
+            const goesOn = resumed(get(), s.change, null);
             if (goesOn) set(goesOn);
             followGuests();
             return before;

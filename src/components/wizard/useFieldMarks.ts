@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from 'react';
 import { framedFindings, markFields, type FieldMark } from '../../lib/fieldMarks.ts';
 import { updateSectionMarks } from '../../lib/sections.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { useOpenItems } from './useOpenItems.ts';
 
 /**
  * Outlines the controls that open findings point at, red for critical and yellow for a
@@ -11,9 +12,12 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
  */
 export function useFieldMarks(root: RefObject<HTMLElement | null>): void {
   const { findings } = useEvaluation();
-  const key = [...framedFindings(findings)]
-    .map(([field, list]) => `${field}=${list[0]!.severity}`)
-    .join('|');
+  const items = useOpenItems();
+  const key = [
+    ...items.flatMap((i) => (i.kind === 'finding' ? [] : [`${i.field}=question`])),
+    // What is wrong with a setting weighs more than a question about it.
+    ...[...framedFindings(findings)].map(([field, list]) => `${field}=${list[0]!.severity}`),
+  ].join('|');
 
   useEffect(() => {
     const el = root.current;

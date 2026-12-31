@@ -13,6 +13,7 @@ import { useT } from '../../i18n/index.ts';
 
 const FATE: Record<ServerFate, { icon: LucideIcon; style: string }> = {
   failed: { icon: TriangleAlert, style: 'border-red-600 bg-red-500/10 dark:border-red-500' },
+  disk: { icon: TriangleAlert, style: 'border-amber-600 bg-amber-500/10 dark:border-amber-500' },
   stays: { icon: Server, style: 'border-slate-300 dark:border-slate-700' },
   new: {
     icon: Plus,

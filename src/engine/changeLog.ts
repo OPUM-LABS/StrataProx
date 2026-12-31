@@ -58,6 +58,8 @@ export function changeLog(
 /** The same in words, without its name and note. */
 export function logLines(entry: ChangeLog, locale: Locale): string[] {
   const t = MESSAGES[locale].engine.change.log;
+  // What it was about stands in its name; nothing of it is said to be done.
+  if (entry.left) return [t.left(entry.left)];
   return [
     ...(entry.added.length ? [t.added(entry.added.join(', '))] : []),
     ...(entry.removed.length ? [t.removed(entry.removed.join(', '))] : []),

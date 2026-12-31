@@ -2,7 +2,7 @@ import type { backupState as en } from '../../en/engine/backupState.ts';
 import type { Translation } from '../../types.ts';
 
 export const backupState: Translation<typeof en> = {
-  withDays: (guest, days) => `${guest}: ${days} Tage`,
+  withDay: (guest, day) => `${guest}: ${day}`,
   none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
   old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,
   many: {
@@ -17,6 +17,8 @@ export const backupState: Translation<typeof en> = {
       ? `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`
       : `Das neuste Backup ${n === 1 ? 'des Gastes' : `der ${n} Gäste`}, von denen ein Job bekannt ist, ist jünger als ${days} Tage. Von ${others} weiteren ist kein Job bekannt.`,
   nowhere: (names) => `Von ${names} wurde kein Backup gefunden, und es ist kein Job dafür bekannt.`,
+  testCopy: (name, host, command) =>
+    `${host}: Die Kopie eines Tests der Wiederherstellung ist noch da: ${name}. \`${command}\``,
   damaged: (guests) =>
     `Der Backup-Server fand Schäden im neusten Backup von: ${guests}. Mach jetzt ein neues.`,
   checked: (n) =>

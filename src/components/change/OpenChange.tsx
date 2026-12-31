@@ -9,9 +9,11 @@ import { buildChangePlan } from '../../engine/changePlan.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
-import { doneOf } from '../../lib/pausedChange.ts';
+import { canWait, waitingChanges } from '../../lib/pausedChange.ts';
+import { goesOnAfter, waitingSteps } from '../../lib/goesOn.ts';
+import { useChangeNews } from '../../store/changeNews.ts';
 import { goToSection } from '../../lib/sections.ts';
-import { MAX_PREPARED, type Change, type ProjectData } from '../../model/schema.ts';
+import { MAX_PREPARED, type Change } from '../../model/schema.ts';
 import { useAccess } from '../../store/access.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
@@ -41,13 +43,10 @@ export function OpenChange({
   change,
   onEditTarget,
   onFinished,
-  onCancelled,
 }: {
   change: Change;
   onEditTarget: () => void;
-  /** With the project as it was, to bring the change back. */
-  onCancelled: (project: ProjectData) => void;
-  onFinished: (beforeName: string, result: LibraryResult) => void;
+  onFinished: (result: LibraryResult) => void;
 }) {
   const config = useProject((s) => s.config);
   const ticks = useProject((s) => s.checklistState);
@@ -58,6 +57,7 @@ export function OpenChange({
   const c = t.projects.change;
   const files = useProjectFiles();
   const servers = useProject((s) => s.servers);
+  const news = useChangeNews((s) => s.set);
   const prepared = useProject((s) => s.prepared?.length ?? 0);
   const backupServer = useProject((s) => s.backupServer);
   const guests = useProject((s) => s.guests);
@@ -71,15 +71,23 @@ export function OpenChange({
     (f) => Date.parse(f.collectedAt) > opened - FRESH_MS && !f.outdated,
   );
   const picture = useMemo(
-    () => changePicture(change.before, config, plan.items, change, locale, plan.change, servers),
-    [change, config, plan, locale, servers],
+    () => changePicture(change.before, config, plan.items, change, locale, plan.change, servers, change.guests && { before: change.guests, after: guests }), // prettier-ignore
+    [change, config, plan, locale, servers, guests],
   );
   /** Guests to create or to change have pages of their own. */
   const guestWork = useGuestWork().length > 0;
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const access = useAccess();
-  const { activeId } = useLibraryIndex();
+  const { activeId, projects } = useLibraryIndex();
   const others = access.projects[activeId]?.open ?? [];
+  const waits = useMemo(
+    () =>
+      waitingChanges(change).map((p) => ({
+        name: p.change.name,
+        steps: waitingSteps(p, servers, locale),
+      })),
+    [change, servers, locale],
+  );
   const next = changeNext(plan, ticks);
   const blocked = plan.blockers.length > 0;
   const begun = plan.change.filter((s) => isDone(ticks, s.key)).length;
@@ -91,7 +99,10 @@ export function OpenChange({
     after: c.stages.after.intro,
   };
   const finish = () => {
-    const name = c.beforeName(change.before.meta.name, change.name);
+    // The same change can come twice, such as a disk of the same pool.
+    const plain = c.beforeName(change.before.meta.name, change.name);
+    const same = projects.filter((p) => p.name === plain || p.name.startsWith(`${plain} (`)).length;
+    const name = same > 0 ? `${plain} (${same + 1})` : plain;
     const facts = picture.facts.map((f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`);
     // Whoever says that it runs already has to see what all is in it.
     const all = facts.slice(0, NAMED).map((f) => `• ${f}`);
@@ -105,7 +116,13 @@ export function OpenChange({
     const left = mine.slice(0, NAMED).map((l) => `• ${l.text}`);
     if (left.length > 0) ask.unshift([c.finishDiffers, ...left, ...(mine.length > NAMED ? [`… (${mine.length})`] : [])].join('\n')); // prettier-ignore
     if (!window.confirm(ask.join('\n\n'))) return;
-    onFinished(name, projectLibrary().finishChange(name, next.open, facts));
+    const r = projectLibrary().finishChange(name, next.open, facts);
+    onFinished(r);
+    if (r.ok) {
+      const now = pickProjectData(projectStore.getState());
+      const of = now.config.meta.createdAt;
+      news({ cancelled: null, finished: { of, name, next: goesOnAfter(change, now, locale) } });
+    }
     window.scrollTo({ top: 0 });
   };
   const g = c.guide;
@@ -144,19 +161,31 @@ export function OpenChange({
   return (
     <>
       {replaced && <DeploymentReplaces host={replaced.hostname} />}
-      {change.paused && (
-        <Banner tone="info" title={c.paused.waits(change.paused.change.name)}>
+      {waits.map(({ name, steps }) => (
+        <Banner key={name} tone="info" title={c.paused.waits(name)}>
           <p>{c.paused.goesOn}</p>
-          {doneOf(change.paused) > 0 && <p>{c.paused.begun(doneOf(change.paused))}</p>}
+          {steps.length > 0 && (
+            <>
+              <p>{c.paused.begun(steps.length)}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {steps.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </Banner>
-      )}
+      ))}
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-slate-600 dark:text-slate-400">
           {c.started(date.format(new Date(change.startedAt)), change.by ?? '')}
         </span>
-        <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={onEditTarget}>
-          {c.editTarget}
-        </Button>
+        {/* A repair leaves the design as it is. */}
+        {!change.repair && (
+          <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={onEditTarget}>
+            {c.editTarget}
+          </Button>
+        )}
         {/* Done, but not ticked one by one. */}
         {!blocked && next.at !== 'target' && next.at !== 'finish' && (
           <Button onClick={finish}>{c.finishEarly}</Button>
@@ -170,16 +199,18 @@ export function OpenChange({
             const ask = [
               // Whoever works on it right now would lose it as well.
               others.length > 0 && t.projects.sync.here(others.join(', ')),
-              begun > 0 ? c.cancelStarted(begun) : c.cancelConfirm,
+              begun > 0 ? (replaced ? c.cancelDead(begun, replaced.hostname) : c.cancelStarted(begun)) : c.cancelConfirm, // prettier-ignore
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),
               change.prepared && prepared < MAX_PREPARED && c.cancelPrepared,
-              change.paused && c.paused.back(change.paused.change.name),
+              change.paused && c.paused.backSoon(change.paused.change.name),
             ];
             if (!window.confirm(ask.filter(Boolean).join('\n\n'))) return;
             const project = structuredClone(pickProjectData(projectStore.getState()));
             cancel();
-            onCancelled(project);
+            const now = pickProjectData(projectStore.getState());
+            const { createdAt: of, updatedAt: at } = now.config.meta;
+            news({ finished: null, cancelled: { of, project, at, next: goesOnAfter(change, now, locale) } }); // prettier-ignore
           }}
         >
           {c.cancel}
@@ -188,7 +219,7 @@ export function OpenChange({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <WaitUntil change={change} />
-        {!change.paused && (
+        {canWait(change) && (
           <Button
             variant="ghost"
             icon={<TriangleAlert className="h-4 w-4" aria-hidden />}

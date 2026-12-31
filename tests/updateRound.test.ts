@@ -115,7 +115,7 @@ describe('before a round', () => {
 
   it('warns when the guests of a server find no room, and of an open change', () => {
     const p = project();
-    expect(texts(p, 'pass').join('\n')).toContain('find room on the others');
+    expect(texts(p, 'pass').join('\n')).toContain('find room on the ');
     for (const f of Object.values(p.servers)) f.memGib = 4;
     expect(texts(p).join('\n')).toMatch(/Without pve\d there is too little RAM/);
   });

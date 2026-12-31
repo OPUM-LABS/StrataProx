@@ -143,7 +143,7 @@ export const topology: Translation<typeof en> = {
       up: 'alles aktiv',
       partly: 'nicht alles aktiv',
       down: 'aus',
-      unread: 'nicht eingelesen',
+      unread: 'nicht gelesen',
     },
   },
   live: {
@@ -151,19 +151,19 @@ export const topology: Translation<typeof en> = {
     link: (host, link) => `${host}: ${link} ist aus`,
     ports: (host, link, up, all) => `${host}: nur ${up} von ${all} Ports von ${link} sind aktiv`,
     storage: (id, hosts) => `${id} ist auf ${hosts} nicht aktiv`,
-    allUp: (at) => `Eingelesen am ${at}: Alle Server und Links sind aktiv.`,
-    some: (at, what) => `Eingelesen am ${at}: ${what}.`,
+    allUp: (at) => `Gelesen am ${at}: Alle Server und Links sind aktiv.`,
+    some: (at, what) => `Gelesen am ${at}: ${what}.`,
     servers: (n) => `${n} Server aus`,
     links: (n) => `${n} ${n === 1 ? 'Link' : 'Links'} nicht ganz aktiv`,
     storages: (n) => `${n} Speicher nicht überall aktiv`,
-    unread: (hosts) => `Noch nicht eingelesen: ${hosts}.`,
+    unread: (hosts) => `Noch nicht gelesen: ${hosts}.`,
     notThere: (what) => `In der Planung, aber nicht auf den Servern: ${what}.`,
   },
   signs: {
     label: 'Zeichen',
     warning: 'Warnung',
     critical: 'kritisch',
-    down: 'beim letzten Einlesen aus',
+    down: 'beim letzten Lesen aus',
     noCable: 'ohne Kabel, mit Absicht',
     shown: (shown, total) =>
       shown === total
@@ -203,6 +203,8 @@ export const topology: Translation<typeof en> = {
     netApart: (hosts, net) =>
       `${net}: ${hosts} erreicht die anderen nicht mehr, weil zwischen ihren Switches kein Kabel bleibt.`,
     vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,
+    bridgeDown: (bridge, link) =>
+      `${link} ist ausgefallen, das einzige Kabel von ${bridge}: Die VMs auf ${bridge} verlieren ihr Netzwerk.`,
     cephPublicDown: (link) =>
       `${link} ist ausgefallen: Das Public-Netz von Ceph fehlt, VM-Disks hängen.`,
     cephClusterDown: (link) =>

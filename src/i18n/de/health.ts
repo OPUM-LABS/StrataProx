@@ -63,7 +63,7 @@ export const health: Translation<typeof en> = {
       oobSwitch: 'Der Fernwartung einen eigenen Switch geben',
       vlans: 'Switches mit VLANs nehmen',
       lacp: 'Die Switches wie einen arbeiten lassen (LACP)',
-      sdn: 'Die Gastnetze mit SDN festlegen',
+      sdn: 'Die Netze für VMs mit SDN festlegen',
       threeCopies: 'Drei Kopien halten',
       enterpriseSsd: 'Enterprise-SSDs für die VMs nehmen',
       enterpriseBoot: 'Enterprise-SSDs als Boot-Disks nehmen',
@@ -150,7 +150,7 @@ export const health: Translation<typeof en> = {
     live: (n) => `Auf den laufenden Servern (${n})`,
     design: (n) => `In der Planung (${n})`,
     liveText: (day) =>
-      `Wie am ${day} ausgelesen. Keine Einstellung der Planung repariert das; es verschwindet, sobald die Server erneut ausgelesen sind.`,
+      `Wie am ${day} gelesen. Keine Einstellung der Planung behebt das. Ist es auf den Servern behoben, verschwindet es beim nächsten Lesen.`,
     accepted: 'Akzeptierte Risiken',
     acceptedText:
       'Du hast entschieden, damit zu leben. Sie kommen zurück, wenn sich die Einstellungen dahinter ändern. An dem Tag, an dem du sie wieder ansehen willst, sind sie eine Aufgabe auf der Seite Betrieb.',
@@ -171,6 +171,7 @@ export const health: Translation<typeof en> = {
   },
   showWarning: (titles) => `Die Warnung zeigen: ${titles}`,
   aboutSetting: 'Zu dieser Einstellung',
+  withChange: 'Prüfung der Planung, mit der Änderung',
   sidebar: {
     allClear: 'Nichts Kritisches und keine Warnungen.',
     concerns: {
@@ -180,8 +181,9 @@ export const health: Translation<typeof en> = {
     clear: {
       step: 'Was hier bisher eingetragen ist, ist in Ordnung.',
     },
-    toSay: (n) =>
-      n === 1 ? 'Eine Frage ist noch offen: Sie steht im Kasten oben auf der Seite.' : `${n} Fragen sind noch offen: Sie stehen im Kasten oben auf der Seite.`, // prettier-ignore
+    toSay: (n) => (n === 1 ? 'Eine Frage ist noch offen:' : `${n} Fragen sind noch offen:`),
+    advice: (n) =>
+      n === 1 ? '1 Empfehlung zu diesem Schritt' : `${n} Empfehlungen zu diesem Schritt`,
     ports: 'Ports pro Server',
     portsHint:
       'Zahl und Breite = Geschwindigkeit in Gbit/s. Die Farben sind die der Live-Topologie: was ein Port trägt.',

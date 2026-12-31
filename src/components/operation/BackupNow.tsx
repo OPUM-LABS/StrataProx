@@ -8,6 +8,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { MayRun, RunStep } from '../guided/RunStep.tsx';
 import { RoundJobContext, useRoundJob } from '../guided/roundJob.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { Banner } from '../ui/Banner.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { StepText } from '../ui/StepText.tsx';
@@ -18,16 +19,25 @@ import { useLiveGuests } from './useLiveGuests.ts';
  * A backup of one guest right away: by a button, as a command, or in Proxmox VE, with its own
  * names in every step.
  */
-export function BackupNow({ cover }: { cover: readonly GuestCover[] }) {
+export function BackupNow({
+  cover,
+  guest: asked,
+}: {
+  cover: readonly GuestCover[];
+  guest?: number | undefined;
+}) {
   const t = useT().wizard.backup.stored.now;
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   const guests = useLiveGuests();
-  // Whose newest one is damaged, or who has none, is the likely reason to come here.
-  const needs = cover.find((c) => c.worth === 'damaged') ?? cover.find((c) => c.worth === 'none');
-  const [chosen, setChosen] = useState<number | null>(needs?.guest.id ?? null);
+  // Whose last run failed is the likely reason to come here. Of the others nobody can tell, and the
+  // first without a backup may be the one with the most disks.
+  const missed = cover.filter((c) => c.missed || c.worth === 'damaged');
+  const [chosen, setChosen] = useState<number | null>(
+    asked ?? (missed.length === 1 ? missed[0]!.guest.id : null),
+  );
   /** Of whom one was just made. */
   const [done, setDone] = useState<number | null>(null);
   const runs = useMemo(
@@ -38,7 +48,12 @@ export function BackupNow({ cover }: { cover: readonly GuestCover[] }) {
     (job) => setDone(job.guest ?? null),
     (job) => job.kind === 'backups' && job.step === 'save',
   );
+  const running = jobs.job?.kind === 'backups' && jobs.job.step === 'save' && jobs.job.result === null ? jobs.job : null; // prettier-ignore
   if (guests.length === 0) return null;
+  const called = (id: number) => {
+    const name = guests.find((g) => g.id === id)?.name;
+    return name ? `${name} (${id})` : String(id);
+  };
   const guest = guests.find((g) => g.id === chosen);
   const way = backupNowWay(runs, servers, chosen);
   const node = serverUpdates(runs, servers).find((s) => s.host === guest?.node)?.node;
@@ -50,7 +65,19 @@ export function BackupNow({ cover }: { cover: readonly GuestCover[] }) {
     />
   );
   return (
-    <Fold id="backup-now" title={t.title} text={t.text}>
+    <Fold
+      id="backup-now"
+      title={t.title}
+      text={t.text}
+      startsOpen={asked !== undefined || running !== null || done !== null}
+    >
+      {done !== null && (
+        <div role="status">
+          <Banner tone="success" title={t.done(called(done))} onDismiss={() => setDone(null)}>
+            <ReadLine primary />
+          </Banner>
+        </div>
+      )}
       <GuestSelect label={t.which} empty={t.choose} value={chosen} onChange={setChosen} />
       {guest && (
         <>
@@ -70,7 +97,6 @@ export function BackupNow({ cover }: { cover: readonly GuestCover[] }) {
           ) : (
             command
           )}
-          {done === guest.id && <ReadLine primary />}
           <Fold title={t.inPve}>
             <StepText
               text={t.steps(

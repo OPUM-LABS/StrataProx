@@ -18,6 +18,8 @@ export const home: Translation<typeof en> = {
       text: 'Sind die Server da, sag es in der Planung; dann geht es mit dem Einrichten weiter. Was unter Vorbereiten zu Switches und Adressen steht, geht schon vorher.',
       go: 'Sie sind da',
     },
+    sizeOpen:
+      'Es sind noch keine VMs eingetragen, also sagt nichts, ob diese Server für sie gross genug sind.',
     toOrder: {
       title: 'Die Planung ist fertig: Bestell die Teile',
       text: 'Die Liste sagt, was zu kaufen ist, für den Lieferanten auch als Excel- oder Word-Datei. Sind die Server da, sag es unter Planung → Server; dann geht es mit dem Einrichten weiter.',
@@ -33,10 +35,10 @@ export const home: Translation<typeof en> = {
       go: 'Zu den Aufgaben',
     },
     read: {
-      never: 'Lies die Server aus',
-      again: 'Lies die Server neu aus',
+      never: 'Lies die Server',
+      again: 'Lies die Server neu',
       failed:
-        'Der letzte Versuch, sie auszulesen, hat nicht geklappt. Was hier steht, stammt vom Auslesen davor.',
+        'Der letzte Versuch, sie zu lesen, hat nicht geklappt. Was hier steht, stammt vom Lesen davor.',
     },
     show: 'Zeig es mir',
     goOn: 'Weitermachen',
@@ -57,7 +59,7 @@ export const home: Translation<typeof en> = {
       n === 1
         ? '1 Punkt auf der Bestellliste ist offen'
         : `${n} Punkte auf der Bestellliste sind offen`,
-    asOf: (when) => `Stand des letzten Auslesens, ${when}. Seither kann es sich geändert haben.`,
+    asOf: (when) => `Stand des letzten Lesens, ${when}. Seither kann es sich geändert haben.`,
     more: (n) => (n === 1 ? 'und 1 weiterer Punkt' : `und ${n} weitere Punkte`),
     toDesign: 'Die ganze Prüfung der Planung',
     toOperation: 'Zum Betrieb',
@@ -70,8 +72,8 @@ export const home: Translation<typeof en> = {
   facts: {
     title: 'Auf einen Blick',
     planned: 'So ist es geplant',
-    read: (at) => `Ausgelesen am ${at}`,
-    unread: 'So ist es geplant. Die Server wurden noch nicht ausgelesen.',
+    read: (at) => `Gelesen am ${at}`,
+    unread: 'So ist es geplant. Die Server wurden noch nicht gelesen.',
     hardware: 'Jeder Server',
     guests: 'VMs und Container',
     guestsPlanned: (n, memory) =>
@@ -92,6 +94,9 @@ export const home: Translation<typeof en> = {
     approved: 'Der Plan wurde geprüft und freigegeben',
     changeBegun: (name) => `Änderung begonnen: ${name}`,
     changeDone: (name) => `Änderung abgeschlossen: ${name}`,
+    changeWaits: (name) => `Änderung begonnen, wartet auf eine Reparatur: ${name}`,
+    changeLeft: (name, steps) =>
+      `Änderung abgebrochen nach ${steps === 1 ? '1 Schritt' : `${steps} Schritten`}: ${name}`,
     task: (title, ok) => (ok ? `Erledigt: ${title}` : `Ging schief: ${title}`),
     restore: (name, ok) =>
       ok

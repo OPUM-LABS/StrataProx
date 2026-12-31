@@ -39,6 +39,7 @@ import { canDeploy } from '../../lib/service.ts';
 import { sayInUse } from '../../store/endSetup.ts';
 import { useDeployment } from '../service/useDeployment.ts';
 import { isInUse } from '../../lib/inUse.ts';
+import { canWait } from '../../lib/pausedChange.ts';
 import { goToElement, goToField } from '../../lib/focusField.ts';
 import { isLocal, planStorages, storageNodes } from '../../model/extraStorage.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
@@ -172,7 +173,7 @@ export function FailedMeanwhile({
   initial?: Repair | undefined;
 }) {
   const c = useT().projects.change.paused;
-  const waits = change.paused?.change.name;
+  const waits = canWait(change) ? undefined : change.paused!.change.name;
   return (
     <Repairs
       initial={initial}

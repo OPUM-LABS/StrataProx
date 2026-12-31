@@ -32,6 +32,7 @@ export const LINE_HELP = {
   storedLate: 'today',
   storedNowhere: 'today',
   storedDamaged: 'today',
+  testCopy: 'week',
   storeGone: 'now',
   storeFull: 'today',
   filling: 'week',

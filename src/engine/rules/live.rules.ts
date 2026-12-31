@@ -542,7 +542,10 @@ export const liveRules: Rule[] = [
       if (hit.length === 0) return null;
       const r = t.live['live.ssd-wear'];
       const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n * 10) / 10));
-      const items = hit.map(({ host, disk, wear, state, years }) => {
+      // What is about to fail stands before what is only worn.
+      const order = ['failing', 'errors', 'worn', 'soon', 'watch'];
+      const first = hit.toSorted((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
+      const items = first.map(({ host, disk, wear, state, years }) => {
         // Without what was written in all, the years come from the whole life, not from today's load.
         const now = wear?.written ? writesPerDay(wear).now : null;
         // An SSD with errors or a problem of its own does not suffer from the writes.

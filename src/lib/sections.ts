@@ -8,7 +8,7 @@ import { STORAGE_PREFIX } from './appInfo.ts';
  * are folded, and the worst open finding in each, so a folded section still shows it.
  */
 
-export type SectionMark = 'critical' | 'warning';
+export type SectionMark = 'critical' | 'warning' | 'question';
 
 export interface SectionEntry {
   id: string;
@@ -138,7 +138,7 @@ export function updateSectionMarks(root: HTMLElement): void {
   for (const el of root.querySelectorAll<HTMLElement>('[data-section]')) {
     const has = (m: SectionMark) =>
       el.dataset.finding === m || el.querySelector(`[data-finding="${m}"]`) !== null;
-    const mark = has('critical') ? 'critical' : has('warning') ? 'warning' : null;
+    const mark = has('critical') ? 'critical' : has('warning') ? 'warning' : has('question') ? 'question' : null; // prettier-ignore
     if (mark) marks[el.dataset.section!] = mark;
   }
   const same =

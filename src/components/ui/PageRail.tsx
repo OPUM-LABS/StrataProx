@@ -32,7 +32,10 @@ export function PageRail({
   const list = useScrollCurrentIntoView<HTMLUListElement>(current);
   return (
     <nav aria-label={label} className="print:hidden">
-      <ul ref={list} className={`flex gap-1 overflow-x-auto lg:flex-col ${goesOn}`}>
+      <ul
+        ref={list}
+        className={`flex gap-1 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible lg:flex-col ${goesOn}`}
+      >
         {pages.map(({ route, title, icon: Icon, count = 0, countLabel }) => {
           const active = route.view === current;
           return (

@@ -12,7 +12,7 @@ export const install: Translation<typeof en> = {
     '# Den Management-Port wählen, z. B. über seine MAC-Adresse (siehe: proxmox-auto-install-assistant device-info -t network):',
   vlan93: '# Management-VLAN: braucht ein Proxmox-VE-ISO ab 9.3.',
   vlanPve8: (id) =>
-    `# Das Management-Netz nutzt VLAN ${id}: Während der Installation muss der Switch-Port es untagged führen.`,
+    `# Das Management-Netz nutzt VLAN ${id}: Während der Installation muss der Switch-Port es ungetaggt führen.`,
   disksMirror:
     '# TODO: die zwei Boot-Disks wählen (Namen oder Filter, nicht beides). Alles darauf wird gelöscht.',
   diskSingle:

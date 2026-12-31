@@ -99,7 +99,7 @@ export function projectCard(
     readAt: health.readAt,
     stale: health.stale,
     unknown: unknownOf(health).length,
-    rounds: openRounds(project).filter((r) => r.kind !== 'change'),
+    rounds: openRounds(project).filter((r) => r.kind !== 'change' && r.kind !== 'waits'),
   };
 }
 

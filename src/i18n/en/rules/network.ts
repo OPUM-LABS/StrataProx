@@ -393,6 +393,7 @@ export const network = {
   'spof.single-uplink': {
     label: 'VMs, storage and Corosync survive the loss of a switch',
     title: (links: string) => `Only on one switch: ${links}`,
+    onBridge: (bridge: string) => `VMs on ${bridge}`,
     what: (traffic: ('vm' | 'ceph' | 'storage' | 'corosync')[]) =>
       traffic
         .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'storage', corosync: 'Corosync' })[x])

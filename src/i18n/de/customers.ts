@@ -21,8 +21,7 @@ export const customers: Translation<typeof en> = {
   toProjects: 'Zu den Projekten',
   standing: {
     needs: 'braucht dich',
-    unknown:
-      'Nicht alles ist bekannt: Manche Server wurden länger nicht oder nicht ganz ausgelesen.',
+    unknown: 'Nicht alles ist bekannt: Manche Server wurden länger nicht oder nicht ganz gelesen.',
     well: 'Alles in Ordnung',
     planned: 'Noch nichts in Betrieb, nur Pläne',
     empty: 'Noch kein Projekt',

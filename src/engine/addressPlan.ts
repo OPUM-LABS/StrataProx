@@ -9,6 +9,7 @@ import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { csvFile } from '../lib/csv.ts';
+import type { WizardStep } from '../lib/routes.ts';
 import { containsIp, intToIp, ipToInt, networkCidr, overlaps, parseCidr } from '../lib/ipv4.ts';
 import { isMetro, usesHba } from '../model/derive.ts';
 import { planStorages, type PlanStorage } from '../model/extraStorage.ts';
@@ -573,6 +574,15 @@ export interface DeviceConflict {
 
 /** The line of a device in the table of the addresses. */
 export const deviceField = (key: string) => `network.addressing.devices.${key}`;
+/** Devices whose address is entered with the device itself as well. */
+const ENTERED: Record<string, { step: WizardStep; field: string }> = {
+  pbs: { step: 'backup', field: 'backup.pbsAddress' },
+  offsite: { step: 'backup', field: 'backup.offsiteAddress' },
+  qdevice: { step: 'servers', field: 'cluster.qdeviceAddress' },
+  pdm: { step: 'operations', field: 'manager.address' },
+};
+export const enteredAt = (devices: readonly { key: string }[]) =>
+  devices.flatMap((d) => ENTERED[d.key] ?? []);
 
 /**
  * Entered device addresses something else already has. The witness may share the address of

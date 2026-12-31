@@ -24,6 +24,7 @@ import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { useGuestActions } from './useGuestActions.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { useGuestRows } from './useGuestRows.ts';
 
 interface View {
@@ -236,11 +237,11 @@ export function GuestTable() {
           <p role="status" className="text-xs text-slate-600 dark:text-slate-400">
             {l.shown(rows.length, guests.length)} {t.legend}
           </p>
-          <div
+          <PhoneTable
             tabIndex={0}
             role="region"
             aria-label={t.title}
-            className="relative overflow-auto sm:max-h-[calc(100vh-var(--header-h,4rem)-2rem)] bg-white dark:bg-slate-900 rounded-sm border border-slate-300 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
+            className="sm:overflow-y-auto sm:max-h-[calc(100vh-var(--header-h,4rem)-2rem)] bg-white dark:bg-slate-900 rounded-sm border border-slate-300 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
           >
             {/* Separate borders: collapsed ones do not move along with sticky cells. */}
             <table className="w-full border-separate border-spacing-0 text-sm">
@@ -304,7 +305,7 @@ export function GuestTable() {
                 </tfoot>
               )}
             </table>
-          </div>
+          </PhoneTable>
         </>
       )}
     </div>

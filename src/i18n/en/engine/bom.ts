@@ -19,6 +19,7 @@ export const bom = {
   csvHeader: ['group', 'count', 'per server', 'item', 'model', 'reason'],
   isThere: (what: string) => `already there: ${what}`,
   servers: 'Proxmox VE server',
+  upgrades: (n: number, hosts: string) => `${n} of them for ${hosts}, already there with less`,
   serversCluster: (n: number) => `${n}-server cluster`,
   serversSingle: 'standalone server',
   serverHeight: (units: number) => `${units} rack unit${units === 1 ? '' : 's'} high`,
@@ -202,6 +203,7 @@ export const bom = {
   /** Instead of the texts above, in the document for the sales department (forSales). */
   sales: {
     servers: 'Server',
+    upgrades: (n: number) => `${n} of them to upgrade servers we have already`,
     serversCluster: (n: number) => `for Proxmox VE (Linux); ${n} servers form one cluster`,
     serversSingle: 'for Proxmox VE (Linux)',
     serverHeight: (units: number) => `at most ${units} rack unit${units === 1 ? '' : 's'} high`,

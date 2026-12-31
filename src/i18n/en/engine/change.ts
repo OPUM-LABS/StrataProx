@@ -24,6 +24,8 @@ export const change = {
       quorum: '# Quorate: Yes, and every server listed',
       ceph: '# HEALTH_OK',
       ha: '# no service in “error”',
+      pool: '# on every server: all pools are healthy',
+      poolIll: '# on every server: only the pool with the failed disk may show up',
     },
     /** Something is broken already, so the cluster cannot be healthy. */
     failed: {
@@ -123,6 +125,20 @@ export const change = {
     contentDetailDropped:
       'First make sure nothing of the content it gives up is left on it (move it, as for a storage taken away), then change the content types.',
     nothingLeft: '# nothing left',
+    growTitle: (pool: string, host: string) => `Put larger disks into ${pool} on ${host}`,
+    growBroken:
+      'The pool has lost a disk already. Begin with that one: until it is replaced, taking out another can cost everything on it.',
+    growDetail: (disks: number) =>
+      `The pool goes on running. All ${disks} disks are swapped, one at a time, and the next one only when the pool is healthy again; copying takes hours, often a day, per disk. The room grows with the last one. Have a fresh backup of everything on it before you begin.`,
+    growLook: '# “ONLINE” everywhere, else first what is wrong',
+    growExpand: '# it takes the new room by itself after the last disk',
+    growNames: '# the names of the disks, with their serial numbers',
+    growEach: (disks: number) =>
+      `the lines from here to “status” once for each of the ${disks} disks:`,
+    growSwap: 'pull the old disk by its serial number, put the new one in, look up its name',
+    growWait: '# wait for “resilvered … with 0 errors” and ONLINE before the next disk',
+    growLast: 'after the last one:',
+    growDone: '# SIZE has grown; if not: zpool online -e with the name of each disk',
     pathsTitle: (id: string, from: number, to: number) => `Paths to ${id}: ${from} → ${to}`,
     usesTitle: (id: string) => `Find what still uses ${id}`,
     usesDetail:
@@ -328,6 +344,8 @@ export const change = {
     veeam: 'Veeam makes the backups: check in Veeam that every guest has a fresh one.',
     otherBackup: (name: string) =>
       `${name || 'Another backup solution'} makes the backups: check there that every guest has a fresh one.`,
+    answersAgain: (host: string) =>
+      `${host} answers again. Is it well, and nothing of it was taken out yet? Then cancel this change: there is nothing to replace.`,
     guestsUnknown: 'The guests could not be read.',
     noGuests: 'There are no guests to back up.',
     uncovered: (guests: string) => `No backup job covers: ${guests}`,
@@ -336,6 +354,7 @@ export const change = {
     covered: (n: number) => `A backup job covers every guest (${n}).`,
     hours: (n: number) => (n <= 1 ? 'within the last hour' : `${n} hours ago`),
     days: (n: number) => `${n} days ago`,
+    on: (day: string) => `on ${day}`,
     backupsUnread: (host: string) =>
       `${host}: the last backups were not read. The server is not connected, or its key still uses an older script.`,
     noBackupYet: (host: string) => `${host}: no finished backup was found.`,
@@ -372,6 +391,14 @@ export const change = {
     storageOff: (host: string, ids: string) => `${host}: storage not active: ${ids}`,
   },
   /** One line for a finished change (changeLog.ts). */
+  guestFacts: {
+    gb: (n: string) => `${n} GB`,
+    cores: 'vCPUs',
+    ram: 'RAM',
+    disk: 'disks',
+    storage: 'storage',
+    network: 'network',
+  },
   log: {
     added: (hosts: string) => `Added: ${hosts}`,
     removed: (hosts: string) => `Removed: ${hosts}`,
@@ -394,6 +421,10 @@ export const change = {
       rooms: 'rooms',
       settings: 'settings',
     },
+    left: (n: number) =>
+      n === 1
+        ? 'Cancelled after 1 step, which is still done on the servers'
+        : `Cancelled after ${n} steps, which are still done on the servers`,
     open: (n: number) => (n === 1 ? '1 step was not ticked' : `${n} steps were not ticked`),
   },
   firewall: {
@@ -519,14 +550,16 @@ export const change = {
       `# HEALTH_WARN is expected until the disks of the new ${host} are in`,
     guestsTitle: (host: string) => `Start the other guests of ${host} elsewhere`,
     guestsDetail: (host: string, disks: 'shared' | 'replica' | 'local', ha: boolean) =>
-      `${ha ? `HA guests are back already. ` : ''}${disks === 'shared' ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : disks === 'local' ? `The disks of ${host}'s guests were only on ${host}: restore the guests from backups on a server that stays, instead of moving their configuration.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`} Do not move a guest that HA already started.`,
+      `${ha ? `HA guests are back already. ` : ''}${disks === 'shared' ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : disks === 'local' ? `The disks of ${host}'s guests were only on ${host}: restore the guests from backups on a server that stays, instead of moving their configuration.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`}${ha ? ' Do not move a guest that HA already started.' : ''}`,
     /** Some of its guests were on its own disks. */
     someLost: (host: string) =>
-      `Not all of them: what lay on the disks of ${host} itself is gone with it and comes back from a backup.`,
+      `Not all of them: what lay on the disks of ${host} itself is out of reach with it. Those named below come from a backup now, or with their disks once ${host} is installed again: a later step brings them back.`,
+    restoreEach:
+      'restore every guest you need now from a backup, on this server; the others come back with their disks in a later step',
     fromBackup: (guest: string, storage: string) =>
-      `${guest} was on ${storage}, on its own disks: restore it from a backup, do not move its configuration`,
+      `${guest} was on ${storage}, on its own disks: restore it from a backup if you cannot wait, and do not move its configuration`,
     noBackup: (guest: string, storage: string) =>
-      `${guest} was on ${storage}, on its own disks, and no backup of it is known: keep the disks of this server, they are all there is`,
+      `${guest} was on ${storage}, on its own disks, and no backup of it is known: its disks are all there is. Keep them, a later step brings it back`,
     wasOff: (guest: string) => `${guest} was off: leave it off`,
     guestsList: '# its guests',
     guestsMove: '# one per guest',
@@ -539,9 +572,39 @@ export const change = {
     monConf: (host: string) => `# remove the [mon.${host}] section and its address in mon_host`,
     leaveTitle: (host: string) => `Remove ${host} from the cluster`,
     leaveDetail: (host: string, stays: string) =>
-      `On ${stays}: ${host} leaves the cluster while it is off; then its folder and host key go. Its guests' configuration must have been moved out of its folder first.`,
+      `On ${stays}: ${host} leaves the cluster while it is off. The configuration of the guests that are still in its folder is copied first, then the folder goes.`,
+    keepConfig: '# the configuration of its guests, kept on this server',
+    keepLook: (files: string) =>
+      `# must show ${files}: if not, stop here. Whoever else is still there comes back the same way`,
+    keepLookAny: '# whoever is still in its folder is in the copy: compare them',
+    quoted: (step: string) => `“${step}”`,
+    touched: (change: string, host: string, steps: string) =>
+      `“${change}” has already changed ${host}: ${steps}. Look there first, it may be the reason.`,
+    asBefore: (change: string, host: string, steps: string) =>
+      `“${change}” had already done this on ${host}: ${steps}. Here ${host} is set up as it was before that, so its cables and switch ports have to be as below again; once this repair is finished, those steps are open again.`,
+    disksTitle: (host: string) => `Keep the disks of ${host} that hold guests`,
+    disksDetail:
+      'The installation erases the disks it is given, so take these out before it starts and label them.',
+    disksData: (storages: string) =>
+      `The disks of ${storages}: note the slot of each one and put them back once Proxmox VE is installed.`,
+    disksSystem: (storages: string) =>
+      `The boot disks hold guests too (${storages}): install on new ones, and put the old ones into free slots afterwards. Only if every guest on them is restored from a backup, and looked at, may they be erased.`,
+    disksGuests: (host: string) => `guests of ${host} may be on it`,
+    backTitle: (host: string) => `Bring back what was only on ${host}`,
+    backDetail:
+      'With the old disks in again: the pools first, then the configuration of the guests that was kept, then the guests. Leave out whoever was restored from a backup meanwhile. If a pool cannot be imported, only the backup is left.',
+    importList: '# lists the pools on the disks that are in again, with their numbers',
+    importPool: '# -f, as it was last used by the old installation',
+    importOther: (storage: string) =>
+      `# ${storage}: its disks are there again; LVM shows up by itself, a directory needs its mount point`,
+    importSystem: '# the pool of the old boot disks, under another name',
+    exportSystem: '# once the guests run, the old boot disks can go',
+    storageActive: '# must say active',
+    homeTitle: (host: string) => `Move the guests back to ${host}`,
+    homeDetail: (host: string) =>
+      `Those that were started elsewhere, once ${host} is healthy again. HA moves its own guests by itself where a rule says so. A VM moves while it runs, a container restarts.`,
     delnode: '# it is off',
-    leftovers: '# its folder, once no guest configuration is left in it',
+    leftovers: '# its folder; only with the copy above',
     updatecerts: '# the new host key of the reinstalled server, for every server',
   },
   upgrade: {
@@ -757,6 +820,7 @@ export const change = {
     storageStays: '# the address of an entry cannot be changed; the backups stay on the server',
     keyBack: '# only if the backups are encrypted',
     title: (title: string) => `Update: ${title}`,
+    job: 'Change the backup job',
     detail: (detail: string) =>
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
@@ -842,6 +906,8 @@ export const change = {
             : 'ZFS: the VMs are no longer copied to another server';
         case 'mark':
           return `New VMs go on: ${c.from} → ${c.to}`;
+        case 'grow':
+          return `Larger disks in ${c.id}: ${c.disks} × ${c.from} TB → ${c.disks} × ${c.to} TB`;
         case 'extraPaths':
           return `Paths to ${c.id}: ${c.from} → ${c.to}`;
       }
@@ -980,7 +1046,7 @@ export const change = {
   cables: {
     addTitle: 'New cables, and where each one goes',
     addDetail:
-      'Plug each one in as soon as its device or network card is there. The ports of a switch are only named where the design knows them.',
+      'This is the list for the steps below: each cable goes in together with its device or network card, not before. Tick it once you have the cables at hand. The ports of a switch are only named where the design knows them.',
     access: (vlan: number, mtu: number) =>
       `untagged VLAN ${vlan}${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
     trunk: (
@@ -1010,6 +1076,8 @@ export const change = {
     removeTitle: 'Pull the cables nothing uses any more',
     removeDetail:
       'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',
+    oldCable: (speed: string) => `the old ${speed} cable; the name is that of before this change`,
+    notThat: (port: string) => `leave the new cable in ${port} alone: that one is in use`,
     nowCalled: (port: string) => `this port is called ${port} by now`,
     line: (sw: string, port: string, to: string, old = false) =>
       port

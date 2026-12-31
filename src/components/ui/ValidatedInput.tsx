@@ -68,10 +68,15 @@ export function ValidatedInput<T>({
   const errorId = id ? `${id}-error` : undefined;
   const instead = error ? offer?.(draft) : null;
   const box = useRef<HTMLDivElement>(null);
+  /** What was typed and could not be: without a word, the old value would just be back. */
+  const [refused, setRefused] = useState<{ text: string; is: string } | null>(null);
   /** What stood there before, unless the way out below the field is what comes next. */
   const restore = (to: EventTarget | null) => {
     if (to instanceof Node && box.current?.contains(to)) return;
-    if (!result.ok && format(before.current) !== formatted) onCommit(before.current);
+    if (result.ok) return;
+    if (format(before.current) === formatted) return;
+    setRefused({ text: draft.trim().slice(0, 60), is: format(before.current) });
+    onCommit(before.current);
   };
 
   return (
@@ -91,6 +96,7 @@ export function ValidatedInput<T>({
           // Back from the button below: it is still the same edit.
           if (e.relatedTarget && box.current?.contains(e.relatedTarget)) return;
           before.current = value;
+          setRefused(null);
         }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return;
@@ -117,6 +123,11 @@ export function ValidatedInput<T>({
       {error && (
         <p id={errorId} className="mt-1 text-xs text-red-700 dark:text-red-400">
           {t.common.validationError(error)}
+        </p>
+      )}
+      {!error && refused && refused.is === formatted && refused.text !== '' && (
+        <p role="status" className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+          {t.common.notTaken(refused.text, refused.is)}
         </p>
       )}
       {instead && (

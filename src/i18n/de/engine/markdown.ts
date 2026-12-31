@@ -18,7 +18,7 @@ export const markdown: Translation<typeof en> = {
       pictures: 'die Übersicht und die Topologie',
       network: 'IP-Adressen und Switch-Ports als Tabellen',
       change: 'der Plan der offenen Änderung, mit seinen Dateien und dem, was zu bestellen ist',
-      collector: 'liest die Server ein; er ändert nichts',
+      collector: 'liest die Server; es ändert nichts',
       project: 'das Projekt, um es wieder in StrataProx zu öffnen',
     },
   },

@@ -15,8 +15,8 @@ export const guided: Translation<typeof en> = {
     address: 'Seine Adresse',
     signIn: 'Anmelden und beginnen',
     forget: 'Passwort vergessen',
-    busy: (host) =>
-      `StrataProx arbeitet noch an ${host}. Es geht nur ein Schritt nach dem anderen.`,
+    busy: (host, what, since) =>
+      `StrataProx arbeitet seit ${since} noch an ${host}: „${what}“. Es geht nur ein Schritt nach dem anderen; der Befehl unten geht trotzdem.`,
     output: 'Was der Server sagt',
     goOn: 'Du kannst die Seite verlassen: Es läuft weiter.',
     again: 'Nochmals versuchen',
@@ -74,15 +74,15 @@ export const guided: Translation<typeof en> = {
     },
     waits: (host) =>
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
-    reads: 'Er ist wieder da. Jetzt werden die Server eingelesen …',
-    readsEnd: 'Alles ist erledigt. Noch einmal auslesen, damit die Seiten es zeigen …',
-    readsLists: 'Sie haben nachgesehen. Jetzt werden die Server ausgelesen …',
-    readsNow: 'Installiert, ein Neustart ist nicht nötig. Jetzt werden die Server ausgelesen …',
+    reads: 'Er ist wieder da. Jetzt werden die Server gelesen …',
+    readsEnd: 'Alles ist erledigt. Noch einmal lesen, damit die Seiten es zeigen …',
+    readsLists: 'Sie haben nachgesehen. Jetzt werden die Server gelesen …',
+    readsNow: 'Installiert, ein Neustart ist nicht nötig. Jetzt werden die Server gelesen …',
     ok: {
       lists: 'Die Server haben nach Updates gesehen.',
       server: 'Er ist aktualisiert und gesund.',
       order: 'Die Reihenfolge ist gesetzt.',
-      look: 'Es ist erlaubt. Beim nächsten Auslesen schaut StrataProx hinein.',
+      look: 'Es ist erlaubt. Beim nächsten Lesen schaut StrataProx hinein.',
       'look-off': 'StrataProx schaut nicht mehr hinein.',
       noout: 'Ceph lässt die Daten, wo sie sind.',
       'noout-off': 'Ceph darf wieder Daten verschieben.',
@@ -131,8 +131,11 @@ export const guided: Translation<typeof en> = {
     script: {
       covered: '%s ist im Job.',
       notCovered: '%s ist nicht im Job.',
-      coverNoJob:
-        'Den Backup-Job %s gibt es nicht mehr, oder er nennt keine Gäste. Lies die Server nochmals aus.',
+      coverGone:
+        'Der Backup-Job %s antwortet nicht. Falls er gelöscht wurde, lies die Server noch einmal. Es wurde nichts geändert.',
+      coverNoPerl:
+        'Auf diesem Server fehlt das Perl-Modul JSON::PP, das den Job liest. Es wurde nichts geändert. Führ den Befehl von Hand auf einem anderen Server aus.',
+      coverNoJob: 'Der Backup-Job %s nennt keine Gäste mehr. Lies die Server noch einmal.',
       coverFailed: 'Proxmox VE hat die Änderung am Backup-Job nicht angenommen.',
       orderSet: '%s: startet als Nummer %s.',
       orderSame: '%s: startet schon als Nummer %s.',
@@ -167,8 +170,7 @@ export const guided: Translation<typeof en> = {
       guestRuns: '%s läuft.',
       guestOff: '%s ist aus. Starte ihn stattdessen.',
       guestGone: '%s ist auf keinem Server mehr.',
-      guestElsewhere:
-        '%s ist jetzt auf %s. Lies die Server neu ein und versuch es dann noch einmal.',
+      guestElsewhere: '%s ist jetzt auf %s. Lies die Server neu und versuch es dann noch einmal.',
       noReboot: '%s ist nicht heruntergefahren und wurde darum nicht neu gestartet.',
       guestRestarts: '%s wurde heruntergefahren und startet wieder.',
       notStarted: '%s startete nicht.',
@@ -240,6 +242,7 @@ export const guided: Translation<typeof en> = {
       text: 'Bring die letzten Dinge in Ordnung.',
     },
     finish: 'Die Wartung abschliessen',
+    finishSeen: 'Ging oben ein Schritt nicht durch, mach ihn von Hand, bevor du abschliesst.',
     finishText:
       'Schau in der Weboberfläche, ob die Gäste wieder sind, wo sie waren. Ging oben ein Schritt nicht durch, mach ihn von Hand, bevor du abschliesst.',
   },
@@ -295,8 +298,8 @@ export const guided: Translation<typeof en> = {
     progress: (n, of) => `${n} von ${of} fertig`,
     before: {
       oldRead: (hosts) =>
-        `In den letzten 24 Stunden nicht ausgelesen: ${hosts}. Lies zuerst die Server aus.`,
-      read: 'Alle Server wurden in den letzten 24 Stunden ausgelesen.',
+        `In den letzten 24 Stunden nicht gelesen: ${hosts}. Lies zuerst die Server.`,
+      read: 'Alle Server wurden in den letzten 24 Stunden gelesen.',
       well: 'Dem Cluster geht es gut.',
       backupsUnknown:
         'Über die Backups ist nicht alles bekannt: Schau sie dir an, bevor du weitermachst.',
@@ -304,6 +307,9 @@ export const guided: Translation<typeof en> = {
       short: (host, gb) =>
         `Ohne ${host} reicht der RAM nicht: Für seine Gäste fehlen etwa ${gb} GB. Schalte für diese Zeit einige aus.`,
       room: 'Die Gäste jedes Servers finden auf den anderen Platz.',
+      roomOthers: 'Alle anderen Gäste finden auf den Servern Platz, die bleiben.',
+      off: (names) =>
+        `Diese können nicht umziehen und sind aus, solange ihr Server weg ist: ${names}. Sag es denen, die damit arbeiten.`,
       twoServers:
         'Mit zwei Servern und ohne dritte Stimme kann der übrige nichts starten oder ändern, während der andere neu startet. Die laufenden Gäste laufen weiter.',
       broken: (host) =>
@@ -344,7 +350,7 @@ export const guided: Translation<typeof en> = {
       text: 'Sie müssen nicht durchgegangen werden.',
       leaveOut: 'Auslassen',
     },
-    asOf: (at) => `Stand des Auslesens vom ${at}.`,
+    asOf: (at) => `Stand des Lesens vom ${at}.`,
     lookedText:
       'Jeder Server sieht selbst nach Updates, meist einmal am Tag. Was seither herauskam, steht noch nicht in der Tabelle.',
     parts: {
@@ -369,13 +375,13 @@ export const guided: Translation<typeof en> = {
         `Können nicht umziehen, weil sie Hardware, einen Ordner oder eine Disk nutzen, die nur dieser Server hat: ${names}. Sie sind aus, bis er zurück ist.`,
       wait: 'Mach weiter, wenn hier nichts mehr läuft. Das zeigt, was noch läuft:',
       done: 'Der Server ist leer: weiter',
-      look: 'Lies die Server aus: Dann sieht StrataProx, ob hier noch etwas läuft.',
+      look: 'Lies die Server: Dann sieht StrataProx, ob hier noch etwas läuft.',
       unseen: 'Ich habe selbst nachgesehen: Hier läuft nichts',
       still: (names) => `Diese laufen noch darauf: ${names}`,
       stillText:
         'Was der Server sagt, nennt den Grund. Verschieb sie oder fahr sie herunter, dann versuch es noch einmal. Schalte den Server so nicht aus.',
       moreText:
-        'Einige kamen erst nach dem letzten Auslesen hierher und sind darum noch nicht eingeplant. Plane sie ein, dann verschieb die Gäste noch einmal.',
+        'Einige kamen erst nach dem letzten Lesen hierher und sind darum noch nicht eingeplant. Plane sie ein, dann verschieb die Gäste noch einmal.',
       more: 'Auch einplanen',
       anyway: 'Weiter, obwohl Gäste darauf laufen',
     },
@@ -406,8 +412,8 @@ export const guided: Translation<typeof en> = {
       wrong: 'Etwas ist noch nicht in Ordnung. Geh so nicht zum nächsten Server weiter.',
     },
     after: {
-      notRead: 'Der Server wurde seit seinem Update nicht ausgelesen.',
-      notReadWork: 'Der Server wurde seit deiner Arbeit nicht ausgelesen.',
+      notRead: 'Der Server wurde seit seinem Update nicht gelesen.',
+      notReadWork: 'Der Server wurde seit deiner Arbeit nicht gelesen.',
       updated: 'Kein Update wartet mehr.',
       left: (n) => (n === 1 ? '1 Update wartet noch.' : `${n} Updates warten noch.`),
       updatesUnknown: 'Ob noch Updates warten, ist nicht bekannt.',
@@ -434,7 +440,10 @@ export const guided: Translation<typeof en> = {
     skipped: 'ausgelassen',
     finish: {
       noout: 'Ceph darf wieder Daten verschieben. Es sollte bald HEALTH_OK sein:',
-      read: 'Lies die Server noch einmal aus: Die Gäste sind seit dem letzten Auslesen umgezogen.',
+      home: (n) =>
+        `Eben gelesen: ${n === 1 ? 'Der Gast ist wieder da und läuft' : `Alle ${n} Gäste sind wieder da und laufen`}.`,
+      notHome: (names) => `Eben gelesen: nicht zurück, oder sie laufen nicht: ${names}`,
+      read: 'Lies die Server noch einmal: Die Gäste sind seit dem letzten Lesen umgezogen.',
       others:
         'Auch der Backup-Server und die dritte Stimme bekommen Updates: Führe apt update und apt full-upgrade auch dort aus.',
       skipped: (hosts) => `Ausgelassen, ihre Updates warten also noch: ${hosts}`,
@@ -450,7 +459,7 @@ export const guided: Translation<typeof en> = {
       go: 'Aufgeben',
       goBack: 'Alles ist zurückgestellt: aufgeben',
       goLeave: 'So lassen und aufgeben',
-      read: 'Lies die Server danach noch einmal aus, damit StrataProx weiss, wo die Gäste sind.',
+      read: 'Lies die Server danach noch einmal, damit StrataProx weiss, wo die Gäste sind.',
       keep: 'Weitermachen',
     },
   },
@@ -462,8 +471,7 @@ export const guided: Translation<typeof en> = {
     open: 'Netzwerkkarten umbenennen',
     goOn: 'Weiter mit den neuen Namen',
     nothing: 'Alle Netzwerkkarten haben schon einen Namen wie nic0. Es ist nichts zu tun.',
-    noRead:
-      'StrataProx muss die Server zuerst auslesen. Daraus nimmt es die Karten und ihre Netze.',
+    noRead: 'StrataProx muss die Server zuerst lesen. Daraus nimmt es die Karten und ihre Netze.',
     onlyRunning:
       'Das ist für Server, die schon laufen. Neue bekommen diese Namen, wenn StrataProx sie einrichtet.',
     guide: 'Der Weg zu den neuen Namen',
@@ -494,7 +502,7 @@ export const guided: Translation<typeof en> = {
       version: (hosts) =>
         `Das Werkzeug dafür kommt mit Proxmox VE 9, das hier fehlt: ${hosts}. Mach zuerst das Upgrade.`,
       noMac: (hosts) =>
-        `Die Adresse einer Netzwerkkarte ist nicht bekannt auf: ${hosts}. Lies die Server neu aus.`,
+        `Die Adresse einer Netzwerkkarte ist nicht bekannt auf: ${hosts}. Lies die Server neu.`,
       updates: 'Eine Update-Runde ist offen. Schliess sie zuerst ab.',
       console:
         'Halte einen Weg zu jedem Server bereit, der sein Netz nicht braucht: die Konsole der Fernwartung, oder Bildschirm und Tastatur.',
@@ -587,7 +595,7 @@ export const guided: Translation<typeof en> = {
         'Änderungen am Netz warten schon: %s. Wende sie zuerst unter System -> Netzwerk an oder verwirf sie.',
       noCard: '%s ist nicht da.',
       otherCard:
-        '%s ist eine andere Karte als die mit der Adresse %s. Lass StrataProx den Server neu auslesen.',
+        '%s ist eine andere Karte als die mit der Adresse %s. Lass StrataProx den Server neu lesen.',
       virtual:
         '%s ist eine virtuelle Funktion einer anderen Karte; das Werkzeug kann sie nicht benennen.',
       taken: 'Eine andere Karte heisst %s.',
@@ -632,7 +640,7 @@ export const guided: Translation<typeof en> = {
     goOn: 'Mit dem Test weitermachen',
     running: (name) => `Ein Test ist offen: ${name}`,
     count: (n, of) => `${n} von ${of} VMs und Containern kamen in einem Test zurück.`,
-    noGuests: 'Kein Gast mit einem Backup ist bekannt. Lies zuerst die Server aus.',
+    noGuests: 'Kein Gast mit einem Backup ist bekannt. Lies zuerst die Server.',
     lastTests: 'Die letzten Tests',
     ok: 'kam zurück',
     problem: 'klappte nicht',
@@ -698,13 +706,14 @@ export const guided: Translation<typeof en> = {
       minutesHint: 'Freiwillig. Gut zu wissen für den Tag, an dem es zählt.',
       doneByHand: 'Ich habe sie von Hand wiederhergestellt und abgeschottet',
       done: 'Wiederhergestellt und abgeschottet',
+      there: 'Die Kopie ist schon da und vom Netzwerk getrennt. Weiter mit dem nächsten Schritt.',
     },
     look: {
       text: 'Starte sie, öffne ihre Konsole in Proxmox VE und melde dich an.',
       points:
         'Kommt sie bis zur Anmeldung? Sind die Dateien oder Einträge von gestern da? Laufen ihre Dienste, abgesehen von dem, was das Netzwerk braucht?',
       ask: 'Diese Befehle fragen die Kopie ohne Netzwerk:',
-      agent: 'Sie funktionieren nur, wenn der QEMU-Gast-Agent darin läuft.',
+      agent: 'Sie funktionieren nur, wenn der QEMU Guest Agent darin läuft.',
       result: 'Wie ging es?',
       results: { ok: 'Sie funktioniert', problem: 'Etwas stimmt nicht' },
       note: 'Was hast du angeschaut?',
@@ -716,6 +725,8 @@ export const guided: Translation<typeof en> = {
         `Die Befehle löschen den Gast ${id} nur, wenn er den Namen des Tests trägt. Ein Vertipper trifft so nichts anderes.`,
       who: 'Erledigt von',
       done: 'Gelöscht: Test festhalten',
+      sure: (id, host) =>
+        `StrataProx hat die Kopie ${id} auf ${host} nicht gelöscht. Ist sie wirklich weg? Sonst braucht sie Platz, und das nächste Backup nimmt sie mit.`,
       log: (guest, minutes) =>
         minutes ? `${guest}, in ${minutes} Minuten wiederhergestellt` : guest,
     },

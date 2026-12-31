@@ -204,6 +204,8 @@ export const topology = {
     netApart: (hosts: string, net: string) =>
       `${net}: ${hosts} no longer reaches the others, as no cable is left between their switches.`,
     vmDown: (link: string) => `${link} is down: the VMs lose their network.`,
+    bridgeDown: (bridge: string, link: string) =>
+      `${link} is down, the only cable of ${bridge}: the VMs on ${bridge} lose their network.`,
     cephPublicDown: (link: string) =>
       `${link} is down: Ceph's public network is gone, VM disks stall.`,
     cephClusterDown: (link: string) =>

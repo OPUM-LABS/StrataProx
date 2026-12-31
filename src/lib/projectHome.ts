@@ -5,6 +5,7 @@ import { approvedBy } from '../engine/approval.ts';
 import type { OpenItem } from '../engine/openItems.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import type { ProjectData } from '../model/schema.ts';
+import { waitingChanges } from './pausedChange.ts';
 import type { Urgency } from '../engine/lineHelp.ts';
 import { serviceViews } from '../engine/services.ts';
 import { liveGuests } from '../engine/guestCompare.ts';
@@ -155,7 +156,8 @@ export type HomeEvent = {
 } & (
   | { kind: 'created' | 'deployed' | 'handedOver' }
   | { kind: 'approved' }
-  | { kind: 'changeBegun' | 'changeDone'; name: string }
+  | { kind: 'changeBegun' | 'changeDone' | 'changeWaits'; name: string }
+  | { kind: 'changeLeft'; name: string; steps: number }
   | { kind: 'task'; title: string; ok: boolean }
   | { kind: 'restore'; name: string; ok: boolean }
   | { kind: 'test'; step: string; ok: boolean }
@@ -182,8 +184,13 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
     ...(p.change
       ? [{ kind: 'changeBegun', at: p.change.startedAt, name: p.change.name, who: '' } as const]
       : []),
-    ...(p.history ?? []).map(
-      (h) => ({ kind: 'changeDone', at: h.finishedAt, name: h.name, who: '' }) as const,
+    ...waitingChanges(p.change).map(
+      ({ change: c }) => ({ kind: 'changeWaits', at: c.startedAt, name: c.name, who: '' }) as const,
+    ),
+    ...(p.history ?? []).map((h) =>
+      h.left === undefined
+        ? ({ kind: 'changeDone', at: h.finishedAt, name: h.name, who: '' } as const)
+        : ({ kind: 'changeLeft', at: h.finishedAt, name: h.name, steps: h.left, who: '' } as const),
     ),
     // What a read ticked by itself was done by nobody, night after night.
     ...(p.taskLog ?? [])

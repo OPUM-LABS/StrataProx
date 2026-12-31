@@ -2,7 +2,7 @@ import { CircleCheck, KeyRound, LoaderCircle, Play } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { serverAddress } from '../../engine/roundScript.ts';
 import { useExpert } from '../../lib/expert.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
 import { runRoundStep, scanGuestServer, ServiceFailure } from '../../lib/serviceApi.ts';
@@ -63,6 +63,12 @@ export function RunStep({
   const t = T.guided.run;
   const c = T.guests.create;
   const locale = useLocale();
+  const dates = useDateLocale();
+  const names = useProject((s) => s.guests);
+  const guestName = (id: number) => {
+    const name = names.find((g) => g.id === id)?.name;
+    return name ? `${name} (${id})` : String(id);
+  };
   const jobs = useRunning();
   const { activeId } = useLibraryIndex();
   const { kept, keep, forget } = useRootPassword();
@@ -85,7 +91,7 @@ export function RunStep({
   if (!jobs) return children;
 
   const { job, refresh } = jobs;
-  const mine = job?.kind === kind && job.step === step && job.server === node && (guest === undefined || (step !== 'list' && kind !== 'guest') || job.guest === guest) ? job : null; // prettier-ignore
+  const mine = job?.kind === kind && job.step === step && job.server === node && (guest === undefined || !['list', 'save'].includes(step) && kind !== 'guest' || job.guest === guest) ? job : null; // prettier-ignore
   const running = job !== null && job.result === null;
   const address = (other ?? known).trim();
   const start = async (hostKey: string, password: string) => {
@@ -174,7 +180,18 @@ export function RunStep({
             </Button>
           )}
           {running && !mine && (
-            <p className="text-xs text-slate-600 dark:text-slate-400">{t.busy(job.host)}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {t.busy(
+                job.host,
+                [
+                  t.doing[job.at && job.at !== 'check' ? job.at : job.step](job.host),
+                  job.guest && guestName(job.guest),
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+                new Date(job.startedAt).toLocaleTimeString(dates, { timeStyle: 'short' }),
+              )}
+            </p>
           )}
         </div>
       )}
@@ -290,6 +307,7 @@ export function RunStep({
                   aria-hidden
                 />
                 <span>
+                  {mine.step === 'save' && mine.guest ? `${guestName(mine.guest)}: ` : ''}
                   {saying(mine)} <span className="font-normal">{t.goOn}</span>
                 </span>
               </span>

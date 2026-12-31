@@ -78,7 +78,8 @@ export const lineHelp = {
       todo: '`zfs list -o space` shows what takes the room, old snapshots too. Delete what nobody needs, or give the pool more or larger disks.',
     },
     zfs: {
-      means: 'A disk of the pool failed or reports errors. The next one could take the pool along.',
+      means:
+        'A disk of the pool failed or reports errors. How many more it can lose stands on the card under Change: with a mirror or RAIDZ1, none.',
       todo: 'The card for a disk in a ZFS pool, under Change, says which disk it is as far as the read tells, and has the steps. Order the same size, then replace it. Check that the backups are fresh before you begin.',
     },
     firewallOff: {
@@ -90,13 +91,14 @@ export const lineHelp = {
       todo: '`pve-firewall status` says why; `pve-firewall compile` finds a rule with a mistake. Then `systemctl restart pve-firewall`.',
     },
     uncovered: {
-      means: 'If one of these is deleted, encrypted or damaged, it is gone.',
+      means:
+        'If one of these is deleted, encrypted or damaged, only a backup made by hand brings it back, if there is one.',
       todo: '“Go there” leads to the button and the command that put it into a job. It can be left out on purpose too; then accept the risk in the design check.',
     },
     backupFailed: {
       means:
         'The last run made no backup of at least one guest. The backups from before are there.',
-      todo: 'The log of the task in Proxmox VE (Datacenter → Tasks, vzdump) says why. Often the backup storage is full or was not reachable. Then start the job again with “Run now”.',
+      todo: 'The log of the task in Proxmox VE (Datacenter → Tasks, vzdump) says why. Often the backup storage is full or was not reachable. Then make a backup of those named here: “Go there” leads to “Make a backup now”.',
     },
     storedNone: {
       means: 'A job names these guests, but no storage has a backup of them.',
@@ -119,6 +121,10 @@ export const lineHelp = {
       means:
         'Somebody uses these vulnerabilities already. Whoever reaches the machine could get in.',
       todo: 'The page Security names each machine, with what to update. Begin with those that can be reached from the internet.',
+    },
+    testCopy: {
+      means: 'It takes room, and the next backup includes it. It is no VM of yours.',
+      todo: 'If no restore test is under way right now, delete it with the command in the line, on its server.',
     },
     storedDamaged: {
       means: 'The newest backup cannot be trusted. An older one may still be sound.',

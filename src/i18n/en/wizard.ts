@@ -1657,6 +1657,7 @@ ${
         command: (host: string) => `As a command, on ${host}`,
         to: (host: string, storage: string) => `From ${host} to ${storage}.`,
         inPve: 'Or in Proxmox VE, step by step',
+        done: (guest: string) => `The backup of ${guest} is made.`,
       },
       title: 'Backups of the VMs and containers',
       question: 'Which of them would come back?',
@@ -1689,6 +1690,8 @@ ${
       cover: {
         title: (n: number) =>
           n === 1 ? 'No backup job covers 1 guest' : `No backup job covers ${n} guests`,
+        readFirst:
+          'So the servers may have them in a job by now. Read the servers first: otherwise they could end up in two jobs.',
         which: 'Which of them get a backup from now on?',
         add: (id: string, schedule: string, storage: string, n: number) =>
           `They get into the job ${id}, which saves ${n === 1 ? '1 guest' : `${n} guests`} at ${schedule} to ${storage}. The others in it stay.`,

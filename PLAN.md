@@ -1126,6 +1126,22 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What the sixth round of testers found.** Six invented admins broke things in the middle of a change, saved VMs right now,
+  replaced a dead server, settled every warning of a design, used the phone, and checked the papers against the pages. What could
+  do harm: a dead server's folder is copied before it goes, the disks that hold its guests are named and taken out before the
+  installation, and at the end pools, guests and templates come back and those started elsewhere go home (`engine/deadServer.ts`);
+  a repair that is cancelled half way opens the health check and the steps of a server that was taken out again, and leaves a line
+  in the history (`left`); a read no longer ticks the new server because the old one answers; a second failure can come during a
+  repair (`paused` in `paused`); servers that are there are not ordered again; a bridge with one cable goes down with its switch,
+  on every page and in the rule; the plan says what the waiting change had done on the dead server; no second backup job before
+  the servers were read; old cables are named as old. What was wrong: a pool has one size everywhere (`engine/poolSize.ts`), every
+  paper begins with how it is today (`report/state.ts`), the record that is signed lists what is broken, a VM in no job but with a
+  backup is not called lost, a VM the last run left out is named, copies of restore tests are no VMs (`engine/testCopy.ts`), ports
+  and disks are among what differs, larger VMs are among what a change does. New: larger disks in a pool have steps, open questions
+  have a lasting dashed frame, an address is marked in both steps it is entered in, recommendations are named in their step, a
+  maintenance waits quietly for its server and says who goes off. On the phone commands break into lines, tabs wrap, four more
+  tables are blocks, and what floats steps aside while reading. German has one word for one thing. Replayed on the pretend
+  servers of the test course; never run on real ones.
 - ✅ **From a framed setting to its warning.** The list beside the design led to the setting, but not the other way round. Every
   framed setting has a sign at its corner now (`wizard/FrameBadges.tsx`), which names what it is about; a click opens that
   warning in the list and lights it up (`lib/findingLines.ts`), and it is marked while the pointer is on the setting. On a

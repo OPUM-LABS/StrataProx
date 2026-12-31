@@ -426,6 +426,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
       'change.add.pve2',
       'change.add.pve2.security',
       'change.ceph.pve2',
+      'change.repair.pve2.home',
     ]);
     // Three servers, three copies: Ceph cannot heal before the server is back, so no waiting.
     const ceph = lineOrder(p.change[3]!.commands!);

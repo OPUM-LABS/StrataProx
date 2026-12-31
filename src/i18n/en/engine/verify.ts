@@ -51,6 +51,10 @@ export const verify = {
     `${roles}: ${iface} has ${found}, planned ${planned}`,
   none: 'none',
   ifaceDown: (iface: string) => `${iface} has its address but is down`,
+  portCount: (has: string) => `Network ports: ${has}`,
+  portCountOther: (has: string, wants: string) => `Network ports: ${has}, the design has ${wants}`,
+  disksOther: (storage: string, has: string, wants: string) =>
+    `Disks of ${storage}: ${has}, the design has ${wants}`,
   portsUnnamed:
     'The design has no port names, so ports and bonds are not checked. The names come with the next read of the servers: press “Read the servers again”, then take them over where it asks.',
   bondMissing: (bond: string) => `${bond} does not exist or is no bond`,

@@ -603,6 +603,8 @@ export const projects = {
         unusable: (names: string) =>
           `No backup you could restore from, because it is missing, too old or damaged: ${names}`,
         without: (names: string) => `Without a backup, and gone after a loss: ${names}`,
+        byHand: (names: string) =>
+          `In no backup job. There is a backup, but no new one comes by itself: ${names}`,
         failed: (names: string) => `The last backup failed on ${names}.`,
         none: 'This design has no backups. After a loss, all data would be gone.',
         accepted: (at: string) =>
@@ -980,6 +982,7 @@ export const projects = {
     page: 'Change the cluster',
     onPage: 'On this page',
     banner: (name: string) => `Change “${name}” is open`,
+    bannerRepair: 'Something is being replaced. The design stays as it is.',
     bannerText:
       'The design edits the target: how the cluster should look afterwards, not the cluster as it runs today.',
     tabOpen: 'a change is open',
@@ -1100,6 +1103,8 @@ export const projects = {
       option: (pool: string, host: string, bad: boolean) =>
         `${pool} on ${host}${bad ? ' · a disk is missing or has errors' : ''}`,
       bad: 'At the last read, a disk was missing or the pool had errors.',
+      doneSince: (host: string) =>
+        `A disk of a pool on ${host} was replaced since the last read. Read the servers again before you replace another one.`,
       noSpare: 'If another one fails now, everything on it can be lost.',
       spare: (n: number) =>
         n === 1
@@ -1144,9 +1149,17 @@ export const projects = {
       begun: (steps: number) =>
         `${steps === 1 ? 'One of its steps is' : `${steps} of its steps are`} done already, so the servers may differ from the names and addresses here: this plan goes by the cluster as it was before that change.`,
       one: (name: string) =>
-        `“${name}” waits already. Finish or cancel this repair first, then the next one.`,
+        `“${name}” waits already, and another change behind it. Finish or cancel this repair first, then the next one.`,
       back: (name: string) => `“${name}” goes on where it stood.`,
+      backSoon: (name: string) =>
+        `“${name}” goes on afterwards; its steps the repair may have undone are open again.`,
+      backAgain: (name: string) =>
+        `“${name}” goes on. These steps of it are open again, as the repair may have undone them:`,
       open: 'Has something failed?',
+      bar: (names: string) =>
+        `“${names}” waits until it is done. The design shows the cluster as it was before that.`,
+      order: (name: string) =>
+        `The parts for “${name}”, which waits, are not in this list. They come back with it.`,
     },
     serverLabel: 'Which server?',
     noServer: 'Which server?',
@@ -1193,6 +1206,8 @@ export const projects = {
     finishDiffers: 'As last read, the servers are not as planned yet:',
     finishOpen: (open: number) =>
       `${open === 1 ? 'One step is' : `${open} steps are`} not ticked yet. Finish the change only if the cluster already runs as the target says: from then on StrataProx takes the target for the running cluster.`,
+    cancelDead: (done: number, host: string) =>
+      `${done === 1 ? 'One step is' : `${done} steps are`} ticked. Cancelling only puts the project back, not the servers: what was started elsewhere stays there, and once ${host} was removed from the cluster it does not come back by itself. Only cancel if ${host} runs again and was not removed. Cancel anyway?`,
     cancelStarted: (done: number) =>
       `${done === 1 ? 'One step of the change is' : `${done} steps of the change are`} ticked, so the servers are probably no longer as before. Cancelling only puts the project back, not the servers. Undo the steps on the servers first, or finish the change instead. Cancel anyway?`,
     notPossible: 'Not possible now: why, and what you can do',
@@ -1270,6 +1285,7 @@ export const projects = {
       facts: 'What differs',
       fate: {
         failed: 'failed',
+        disk: 'runs, a disk has failed',
         stays: 'stays',
         new: 'new',
         gone: 'leaves',

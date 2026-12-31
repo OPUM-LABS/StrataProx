@@ -2,14 +2,14 @@ import type { bare as en } from '../en/bare.ts';
 import type { Translation } from '../types.ts';
 
 export const bare: Translation<typeof en> = {
-  title: 'Server auslesen',
+  title: 'Server lesen',
   offer:
     'Starte jeden Server einmal von einem USB-Stick: StrataProx trägt dann seine Prozessoren, den Arbeitsspeicher, die Ports und die Disks ein.',
   offerMore:
     'An den Servern wird nichts verändert, und jeder schaltet sich danach wieder aus, ausser du lässt sie für „Welcher Port ist welcher?“ an. Mit demselben Stick wird später Proxmox VE installiert. Du kannst auch alles unten von Hand eintragen.',
-  begin: 'Server auslesen',
+  begin: 'Server lesen',
   installs:
-    'Dieses Projekt wird schon bereitgestellt. Ein Server, der von dessen ISO startet, wird zuerst ausgelesen und wartet dann dort, bis er zugewiesen ist.',
+    'Dieses Projekt wird schon bereitgestellt. Ein Server, der von dessen ISO startet, wird zuerst gelesen und wartet dann dort, bis er zugewiesen ist.',
   count: (reported, taken, planned) =>
     reported === 0
       ? 'noch keiner hat sich gemeldet'
@@ -23,7 +23,7 @@ export const bare: Translation<typeof en> = {
     iso: 'Öffnet sich, sobald klar ist, wer den Servern ihre Adresse gibt.',
     start: 'Öffnet sich, sobald das ISO gebaut ist.',
   },
-  more: 'Weitere Server auslesen, oder einen noch einmal',
+  more: 'Weitere Server lesen, oder einen noch einmal',
   steps: [
     'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI).',
     'Steck ein Netzwerkkabel am Server ein, im Netz aus Schritt a. Die anderen können warten.',
@@ -39,7 +39,7 @@ export const bare: Translation<typeof en> = {
 - **Nicht erreicht:** Das Kabel steckt in einem anderen Netz, oder nichts gibt ihm eine Adresse.
 - **Anderes Zertifikat:** StrataProx hat seit dem Bau des ISOs ein neues. Bau ein neues ISO.
 - **Sein Bildschirm nennt ein anderes Projekt:** Er ist vom ISO jenes Projekts gestartet und hat sich dort gemeldet. Vergiss ihn dort und starte ihn vom ISO dieses Projekts.
-- **Er zeigt den Installer:** Er liess sich nicht auslesen. Es wird nichts installiert oder gelöscht; schalte ihn aus und trag ihn von Hand ein.`,
+- **Er zeigt den Installer:** Er liess sich nicht lesen. Es wird nichts installiert oder gelöscht; schalte ihn aus und trag ihn von Hand ein.`,
   },
   machines: {
     becomes: (machine) => `${machine} wird`,
@@ -73,7 +73,7 @@ export const bare: Translation<typeof en> = {
   later: {
     word: 'später',
     title:
-      'Die Adresse, die der Server bei der Installation von Proxmox VE bekommt, wie die Planung sie vorsieht. Die, von der er sich gemeldet hat, war nur zum Auslesen. Klick, um das Netz zu ändern.',
+      'Die Adresse, die der Server bei der Installation von Proxmox VE bekommt, wie die Planung sie vorsieht. Die, von der er sich gemeldet hat, war nur zum Lesen. Klick, um das Netz zu ändern.',
     aria: (host, address) => `${host} bekommt später ${address}: das Netz ändern`,
   },
   network: {
@@ -105,24 +105,23 @@ export const bare: Translation<typeof en> = {
     emptyText: (controller) =>
       `${controller} zeigt keine Disks. Entweder steckt dort keine, oder er wartet darauf, dass jemand sagt, was mit ihnen geschehen soll: Stell ihn im Setup des Servers in den HBA-Modus um und starte ihn noch einmal vom Stick.`,
   },
-  still: (card) =>
-    `Alle Server sind ausgelesen, aber StrataProx vergibt auf ${card} noch Adressen.`,
+  still: (card) => `Alle Server sind gelesen, aber StrataProx vergibt auf ${card} noch Adressen.`,
   stopDhcp: 'DHCP stoppen',
-  end: 'Auslesen beenden',
+  end: 'Lesen beenden',
   endConfirm:
-    'Auslesen beenden? StrataProx vergisst die Server, die sich gemeldet haben, und löscht das ISO; ein Stick davon funktioniert nicht mehr, auch nicht zum Installieren. Was schon in der Planung ist, bleibt.',
+    'Lesen beenden? StrataProx vergisst die Server, die sich gemeldet haben, und löscht das ISO; ein Stick davon funktioniert nicht mehr, auch nicht zum Installieren. Was schon in der Planung ist, bleibt.',
   reports: 'Der Server meldet, was in ihm steckt.',
   iso: {
-    text: 'StrataProx baut ein ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Solange es keine Bereitstellung gibt, liest es einen Server nur aus; später installiert ihn dasselbe ISO. Das Token steht darin, also behalte es für dich.',
+    text: 'StrataProx baut ein ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Solange es keine Bereitstellung gibt, liest es einen Server nur; später installiert ihn dasselbe ISO. Das Token steht darin, also behalte es für dich.',
     readsNot: {
-      title: 'Dieses ISO installiert, kann aber nichts auslesen',
+      title: 'Dieses ISO installiert, kann aber nichts lesen',
       text: 'Diese Version von Proxmox VE startet auf eine Art, die StrataProx noch nicht kennt. Bau es aus einer anderen Version oder trag die Server von Hand ein.',
     },
   },
   dhcp: {
     title: 'DHCP für die Server',
     card: 'Netzwerkkarte im Netz der Server',
-    text: 'Ein Server braucht eine Adresse, bevor er sich melden kann. Hat das Netz keinen DHCP-Server, kann StrataProx einer sein, auf nur einer Netzwerkkarte. Er ist aus, bis du ihn startest, und stoppt von selbst, wenn 4 Stunden lang kein neuer Server ausgelesen wurde.',
-    idle: 'StrataProx hat seinen DHCP-Server gestoppt, weil 4 Stunden lang kein neuer Server ausgelesen wurde. Starte ihn wieder, um weitere auszulesen.',
+    text: 'Ein Server braucht eine Adresse, bevor er sich melden kann. Hat das Netz keinen DHCP-Server, kann StrataProx einer sein, auf nur einer Netzwerkkarte. Er ist aus, bis du ihn startest, und stoppt von selbst, wenn 4 Stunden lang kein neuer Server gelesen wurde.',
+    idle: 'StrataProx hat seinen DHCP-Server gestoppt, weil 4 Stunden lang kein neuer Server gelesen wurde. Starte ihn wieder, um weitere zu lesen.',
   },
 };

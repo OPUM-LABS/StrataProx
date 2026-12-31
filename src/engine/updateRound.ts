@@ -132,6 +132,8 @@ export function beforeRound(
   locale: Locale,
   /** Also what matters only for installing updates. */
   updates = true,
+  /** The one server that is taken out; missing = each has its turn. */
+  only?: number,
 ): CheckLine[] {
   const t = MESSAGES[locale].guided.updates.before;
   const { config } = runningState(project);
@@ -159,9 +161,15 @@ export function beforeRound(
     add('unknown', t.backupsUnknown);
   if (project.change) add('fail', t.change);
 
-  const { short } = guestsOfRound(config, project.servers, project.guests);
-  for (const s of short) add('fail', t.short(s.host, s.gb));
-  if (list.length > 1 && short.length === 0) add('pass', t.room);
+  const { short, guests } = guestsOfRound(config, project.servers, project.guests);
+  const its = list.filter((s) => only === undefined || s.node === only).map((s) => s.host);
+  for (const s of short) if (its.includes(s.host)) add('fail', t.short(s.host, s.gb));
+  // Whoever works with them has to know before it starts, not when they are gone.
+  const off = guests.filter((g) => g.how === 'stop' && its.includes(g.node));
+  if (off.length > 0)
+    add('unknown', t.off(off.map((g) => `${g.name || g.id} (${g.id}, ${g.node})`).join(', ')));
+  if (list.length > 1 && !short.some((s) => its.includes(s.host)))
+    add('pass', off.length > 0 ? t.roomOthers : t.room);
   if (list.length === 2 && !hasThirdVote(config)) add('fail', t.twoServers);
   if (!updates) return lines;
 
@@ -229,6 +237,22 @@ export const firstPart = (config: ProjectConfig) => partsOf(config)[0]!;
 /** The server it is the turn of; null = all are done or left out. */
 export const currentServer = (r: UpdateRound): number | null =>
   r.order.find((n) => !r.done[String(n)] && !r.skipped.includes(n)) ?? null;
+
+/** Who is where they were, by a read made after the last step; null = none was. */
+export function guestsBackHome(
+  round: UpdateRound,
+  config: ProjectConfig,
+  servers: Servers,
+): { back: number; away: string[] } | null {
+  const since = Math.max(Date.parse(round.startedAt), ...Object.values(round.done).map((d) => Date.parse(d))); // prettier-ignore
+  const fresh = Object.values(currentReads(servers)).filter((f) => Date.parse(f.collectedAt) > since); // prettier-ignore
+  if (fresh.length === 0) return null;
+  const hosts = new Set(serverUpdates(config, servers).filter((s) => round.done[String(s.node)]).map((s) => s.host)); // prettier-ignore
+  const now = new Map(fresh.flatMap((f) => f.guests.list ?? []).map((g) => [g.id, g]));
+  const mine = round.guests.filter((g) => hosts.has(g.node));
+  const away = mine.filter((g) => now.get(g.id)?.node !== g.node || !now.get(g.id)?.running);
+  return { back: mine.length - away.length, away: away.map((g) => `${g.name || g.id} (${g.id})`) };
+}
 
 /** The round after the part at hand is done. */
 export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R {

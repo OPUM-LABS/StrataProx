@@ -2,10 +2,11 @@ import { allNodes } from '../engine/networkRenderer.ts';
 import { moveProgress } from '../engine/moves.ts';
 import { currentServer } from '../engine/updateRound.ts';
 import type { ProjectData, UpdateRound } from '../model/schema.ts';
+import { waitingChanges } from './pausedChange.ts';
 import type { Route } from './routes.ts';
 
 export interface OpenRound {
-  kind: 'updates' | 'maintenance' | 'nicNames' | 'restore' | 'change' | 'moves';
+  kind: 'updates' | 'maintenance' | 'nicNames' | 'restore' | 'change' | 'waits' | 'moves';
   since?: string;
   /** Whose turn it is, or what it is called. */
   name: string;
@@ -37,7 +38,8 @@ export function openRounds(p: Rounds): OpenRound[] {
     out.push({
       kind: updateRound.for ?? 'updates',
       ...{ since: updateRound.startedAt, name: host(updateRound) },
-      route: { view: 'updates' },
+      // Under the server it is about, where it was begun.
+      route: updateRound.for === 'maintenance' ? { view: 'maintenance', node: currentServer(updateRound) ?? updateRound.order[0]! } : { view: 'updates' }, // prettier-ignore
     });
   if (nicRound)
     out.push({
@@ -56,5 +58,7 @@ export function openRounds(p: Rounds): OpenRound[] {
       ...(change.waitUntil && { waits: { until: change.waitUntil, what: change.waitFor ?? '' } }),
       route: { view: 'change' },
     });
+  for (const { change: c } of waitingChanges(change))
+    out.push({ ...{ kind: 'waits', since: c.startedAt, name: c.name }, route: { view: 'change' } });
   return out;
 }

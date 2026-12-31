@@ -44,6 +44,10 @@ export function EventList({
         return e.changeBegun(x.name);
       case 'changeDone':
         return e.changeDone(x.name);
+      case 'changeWaits':
+        return e.changeWaits(x.name);
+      case 'changeLeft':
+        return e.changeLeft(x.name, x.steps);
       case 'task':
         return e.task(x.title, x.ok);
       case 'restore':

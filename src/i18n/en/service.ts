@@ -213,6 +213,8 @@ export const service = {
     close: 'Close',
     outdated:
       'The collector on the server is too old, so it has to be set up again before the next read.',
+    away: (host: string) =>
+      `${host} does not answer yet: it is out for the work on it, and StrataProx reads through it. It keeps asking by itself until ${host} is back.`,
     toConnection: 'To the connection',
     undecided: (n: number) =>
       `${n === 1 ? '1 server was' : `${n} servers were`} read for the design. Look at what differs, and decide what to take over.`,

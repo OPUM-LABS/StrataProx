@@ -10,13 +10,8 @@ import {
 } from '../../engine/cephCapacity.ts';
 import { spaceOf, TARGET_FILL } from '../../engine/storageCapacity.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import {
-  planStorages,
-  storageDetails,
-  storageNodes,
-  type PlanStorage,
-} from '../../model/extraStorage.ts';
-import { poolRead } from '../../engine/storageFill.ts';
+import { storageDetails, storageNodes, type PlanStorage } from '../../model/extraStorage.ts';
+import { poolSize } from '../../engine/poolSize.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { More } from '../ui/Info.tsx';
 
@@ -55,14 +50,15 @@ function useSpace(p: PlanStorage) {
     const cap = spaceOf(config, p);
     if (!cap) return null;
     // Of one that is there, the server says how large it is and what is on it.
-    // With other disks planned for it, what is there says nothing about how it will be.
-    const had = before && spaceOf(before, planStorages(before).find((x) => x.id === p.id) ?? p);
-    const same = !before || had?.usableTb === cap.usableTb;
-    const read = running && same ? poolRead(reads, p.id) : null;
+    const read = running ? poolSize(config, reads, p.id, before) : null;
     if (read)
       return {
         ...{ usableTb: read.sizeTb, safeTb: read.sizeTb * TARGET_FILL, plannedTb: read.usedTb },
-        ...{ full: read.sizeTb, details: [c.asRead], text: [cap.kind === 'zfs' && c.noteZfsFull] },
+        ...{
+          full: read.sizeTb,
+          details: [read.other ? c.asReadOther : c.asRead],
+          text: [cap.kind === 'zfs' && c.noteZfsFull],
+        },
       };
     const { layout, place } = storageDetails(config, p);
     const servers = storageNodes(config, p).length;

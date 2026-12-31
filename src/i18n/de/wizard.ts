@@ -110,9 +110,9 @@ export const wizard: Translation<typeof en> = {
   },
   mode: {
     question: 'Wie weit sind die Server?',
-    bareReadLine: 'Vom USB-Stick ausgelesen oder von Hand eingetragen',
+    bareReadLine: 'Vom USB-Stick gelesen oder von Hand eingetragen',
     bareRead:
-      'StrataProx liest ihre Hardware von einem USB-Stick aus, oder du trägst sie von Hand ein. Mit demselben Stick wird später Proxmox VE installiert.',
+      'StrataProx liest ihre Hardware über einen USB-Stick, oder du trägst sie von Hand ein. Mit demselben Stick wird später Proxmox VE installiert.',
     states: {
       planned: {
         label: 'Noch nicht gekauft',
@@ -130,22 +130,22 @@ export const wizard: Translation<typeof en> = {
         label: 'Proxmox VE ist installiert',
         description:
           'StrataProx liest die Hardware von den Servern. Die Installation entfällt im Bereitstellungsplan.',
-        line: 'StrataProx liest ihre Hardware aus',
+        line: 'StrataProx liest ihre Hardware',
       },
     },
   },
   inventory: {
-    stepTitle: 'Deine Server einlesen',
+    stepTitle: 'Deine Server lesen',
     railRead: (read, planned) => `${read} von ${planned} gelesen`,
     open: 'Von Servern lesen …',
     title: 'Von Servern lesen',
     intro:
-      'Lies die Server aus, die schon da sind. Pro Server siehst du, was vom Plan abweicht, bevor du es übernimmst: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
+      'Lies die Server, die schon da sind. Pro Server siehst du, was vom Plan abweicht, bevor du es übernimmst: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
     collected: 'Bereits gelesen',
     forget: (host) => `Gelesene Daten von ${host} vergessen`,
-    script: 'Collector-Skript',
+    script: 'Sammelskript',
     steps: {
-      run: '1. Den Collector auf einem Server ausführen, als root',
+      run: '1. Das Sammelskript auf einem Server ausführen, als root',
       cluster: '# Ein Server eines Clusters liest alle:',
       hosts: '# Solange es keinen Cluster gibt, die anderen Server nennen:',
       scriptHint:
@@ -154,7 +154,7 @@ export const wizard: Translation<typeof en> = {
         'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Konten und was sie dürfen, die Firewall-Regeln und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Auf der Website liest sie dein Browser und schickt sie nirgendwohin; ein eigenes StrataProx behält das Gelesene auf seiner Maschine.',
       load: '2. Seine Datei laden',
     },
-    drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
+    drop: 'Dateien des Sammelskripts hier ablegen (mehrere auf einmal)',
     choose: 'Dateien wählen',
     paste: 'Oder die Ausgabe von bash strataprox-collect.sh --stdout einfügen',
     pasted: 'Eingefügte Ausgabe',
@@ -167,20 +167,21 @@ export const wizard: Translation<typeof en> = {
     errors: {
       empty: 'Die Datei ist leer.',
       notJson:
-        'Das ist kein JSON. Die Datei des Collectors laden oder alles einfügen, was er mit --stdout ausgegeben hat.',
+        'Das ist kein JSON. Die Datei des Sammelskripts laden oder alles einfügen, was er mit --stdout ausgegeben hat.',
       project:
         'Das ist ein gespeichertes Projekt und keine Datei, die von Servern gelesen wurde. Öffne es unter Projekte → Neues Projekt → Eine Projektdatei.',
-      notCollector: 'Dieses JSON stammt nicht vom StrataProx-Collector.',
+      notCollector: 'Dieses JSON stammt nicht vom Sammelskript von StrataProx.',
       version:
-        'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',
+        'Diese Datei stammt von einer anderen Version des Sammelskripts. Das Skript oben erneut herunterladen und ausführen.',
       backupServer: 'Das ist ein Backup-Server, kein Server des Clusters.',
-      noNics: 'Die Datei enthält keine Netzwerk-Ports. Lief der Collector auf dem Proxmox-Server?',
+      noNics:
+        'Die Datei enthält keine Netzwerk-Ports. Lief das Sammelskript auf dem Proxmox-Server?',
       unreachable: (detail) =>
-        `Der Collector konnte diesen Server nicht lesen${detail ? `: ${detail}` : ''}. Prüfen, ob er läuft und per SSH als root erreichbar ist, dann erneut ausführen oder den Collector direkt auf diesem Server laufen lassen.`,
+        `Das Sammelskript konnte diesen Server nicht lesen${detail ? `: ${detail}` : ''}. Prüfen, ob er läuft und per SSH als root erreichbar ist, dann erneut ausführen oder das Sammelskript direkt auf diesem Server laufen lassen.`,
     },
     apply: (n) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`,
     applyAll: (n) => `Alle ${n} Server übernehmen`,
-    readAt: (time) => `Eingelesen am ${time}`,
+    readAt: (time) => `Gelesen am ${time}`,
     kept: 'Der Plan sagt dasselbe. Das Projekt verwendet jetzt diesen Stand.',
     useRead: 'Diesen Stand verwenden',
     olderLeftOut:
@@ -225,7 +226,7 @@ export const wizard: Translation<typeof en> = {
     coresEach: 'Kerne je CPU',
     model: 'Modell, z. B. Hersteller und Typ',
     card: 'Karte für Passthrough',
-    other: 'Weicht von den anderen ab',
+    other: 'Ein Server ist anders …',
     edit: 'Seine Hardware ändern',
     otherOn: (host) => `Die Hardware von ${host} weicht von den anderen ab`,
     otherIn: 'Ein Server weicht ab …',
@@ -665,7 +666,7 @@ export const wizard: Translation<typeof en> = {
       goOn: (step, n) => `Weiter: ${step} (${n} offen)`,
       missing: {
         inventory: {
-          title: 'Lies die Server ein',
+          title: 'Lies die Server',
           text: 'Die anderen Schritte gehen von dem aus, was in ihnen steckt.',
         },
         hardware: {
@@ -786,7 +787,8 @@ export const wizard: Translation<typeof en> = {
       keeps: (n) => `behält ${n} Backups`,
       encrypted: 'verschlüsselt',
       data: (tb) => `${tb} zu sichern`,
-      upkeep: (updates, restore) => `Updates ${updates}${restore && ` · Restore-Test ${restore}`}`,
+      upkeep: (updates, restore) =>
+        `Updates ${updates}${restore && ` · Test der Wiederherstellung ${restore}`}`,
       noAddress: 'noch keine Adresse',
       ups: (n) => (n === 1 ? '1 USV' : `${n} USVs`),
       onlyRoot: 'nur root',
@@ -897,7 +899,7 @@ export const wizard: Translation<typeof en> = {
     speedHow:
       'Das Tempo stellst du im Bild ein: Zieh einen Rahmen um mehrere Ports, oder klick einen einzelnen an.',
     speedTouch: (button) =>
-      `Das Tempo stellst du im Bild ein: Tipp auf einen Port, oder unten auf „${button}“ für mehrere.`,
+      `Das Tempo stellst du im Bild ein: Klick auf einen Port, oder unten auf „${button}“ für mehrere.`,
     asOne: 'Arbeitet als ein Switch mit',
     asOneNone: 'keinem',
     asOneMore: (names) => `Auch mit ${names}.`,
@@ -1058,7 +1060,7 @@ export const wizard: Translation<typeof en> = {
     slow: (port, cable) => `Der Port hat ${port}, das Kabel ${cable}.`,
     noRoom:
       'Kein freier Port ist schnell genug für diese hier und hat den richtigen Anschluss. Klick eines an, oder ändere die Ports des Switches:',
-    differs: 'Der Switch sagt beim letzten Einlesen etwas anderes:',
+    differs: 'Der Switch sagt beim letzten Lesen etwas anderes:',
     differsRow: (cable, there, here) => `${cable} steckt in ${there}, nicht in ${here}`,
     alone: 'Nichts verbindet ihn mit den anderen Switches.',
     linkIt: 'Ein Kabel zu ihnen einstecken',
@@ -1266,7 +1268,7 @@ export const wizard: Translation<typeof en> = {
     bothText:
       'Zwei Kabel, eines zu jedem Switch: als LACP, wenn die Switches als einer arbeiten, sonst als Failover-Paar. Dann geht es weiter, wenn ein Switch ausfällt.',
     which: (n) => (n === 0 ? 'Welche VM ist es?' : 'Welche ist die zweite?'),
-    whichHint: 'Dann werden ihr Server und ihr Start bei jeder Auslesung geprüft.',
+    whichHint: 'Dann werden ihr Server und ihr Start bei jeder Lesung geprüft.',
     noGuest: 'Nicht gewählt',
     networksNote:
       'Netze von Speicher, Ceph und Corosync werden nicht geroutet: Sie bleiben unter sich.',
@@ -1293,9 +1295,9 @@ export const wizard: Translation<typeof en> = {
     confirm: 'Ohne Kabel, mit Absicht',
     takeBack: 'Zurücknehmen',
     downText:
-      'Das letzte Einlesen fand keinen Link: Es steckt kein Kabel, oder die Gegenseite ist aus.',
+      'Das letzte Lesen fand keinen Link: Es steckt kein Kabel, oder die Gegenseite ist aus.',
     noCableText:
-      'Du hast gesagt, dass es so sein soll. Das endet von selbst, sobald ein Einlesen einen Link findet.',
+      'Du hast gesagt, dass es so sein soll. Das endet von selbst, sobald ein Lesen einen Link findet.',
   },
   portVlans: {
     default: 'Standard-VLAN (ungetaggt)',
@@ -1516,7 +1518,7 @@ export const wizard: Translation<typeof en> = {
     exitNodes: (nodes) => ` Exit-Knoten: ${nodes} (leiten Verkehr aus dem Overlay heraus).`,
     simpleNote:
       'Jeder Server erhält eine eigene isolierte Bridge; das Gateway liegt auf dem Server selbst.',
-    noVnets: 'Noch keine VNets — für jedes Gastnetz eines hinzufügen.',
+    noVnets: 'Noch keine VNets — für jedes Netz für VMs eines hinzufügen.',
     vnetId: 'VNet-ID',
     vni: 'VNI',
     vlanTag: 'VLAN-Tag',
@@ -1554,14 +1556,14 @@ export const wizard: Translation<typeof en> = {
     guestsLeft: (n) => (n === 1 ? '1 Gast ist in keinem Job.' : `${n} Gäste sind in keinem Job.`),
     server: {
       fillOf: (id, percent) => `${id} ist zu ${percent} % voll.`,
-      fillUnknown: 'Wie voll er ist, sagt das letzte Auslesen nicht.',
+      fillUnknown: 'Wie voll er ist, sagt das letzte Lesen nicht.',
       title: 'Backup-Server jetzt',
       question: 'Was sagt der Backup-Server selbst?',
       why: 'Ist der Backup-Server verbunden, sagt er, wie lange der Platz reicht, wie seine Jobs endeten und was er aufbewahrt. StrataProx übernimmt dann seine Einstellungen in die Planung, statt dich zu fragen. Es liest nur.',
       connect: 'Backup-Server verbinden',
       byHand:
-        'Diese Version im Browser hat keine Verbindung zu deinen Servern. Führe das Collector-Skript auch auf dem Backup-Server aus und lade seine Datei, wie bei den Servern.',
-      readAt: (at) => `Ausgelesen am ${at}`,
+        'Diese Version im Browser hat keine Verbindung zu deinen Servern. Führe das Sammelskript auch auf dem Backup-Server aus und lade seine Datei, wie bei den Servern.',
+      readAt: (at) => `Gelesen am ${at}`,
       store: (name) => `Datastore ${name}`,
       which: 'In welchem Datastore liegen die Backups dieses Clusters?',
       whichHint:
@@ -1635,6 +1637,7 @@ ${
         command: (host) => `Als Befehl, auf ${host}`,
         to: (host, storage) => `Von ${host} auf ${storage}.`,
         inPve: 'Oder in Proxmox VE, Schritt für Schritt',
+        done: (guest) => `Das Backup von ${guest} ist gemacht.`,
       },
       title: 'Backups der VMs und Container',
       question: 'Welche davon kämen zurück?',
@@ -1644,7 +1647,7 @@ ${
             ? 'Die einzige VM hat ein Backup.'
             : `Alle ${all} VMs und Container haben ein Backup.`
           : `${well} von ${all} VMs und Containern haben ein Backup, auf das du dich verlassen kannst.`,
-      notTold: 'Welche Backups es gibt, sagt das letzte Auslesen nicht.',
+      notTold: 'Welche Backups es gibt, sagt das letzte Lesen nicht.',
       job: 'In einem Job',
       yes: 'ja',
       noJob: 'in keinem',
@@ -1669,6 +1672,8 @@ ${
       cover: {
         title: (n) =>
           n === 1 ? '1 Gast ist in keinem Backup-Job' : `${n} Gäste sind in keinem Backup-Job`,
+        readFirst:
+          'Die Server können sie also inzwischen in einem Job haben. Lies zuerst die Server: Sonst landen sie in zwei Jobs.',
         which: 'Welche davon sollen ab jetzt gesichert werden?',
         add: (id, schedule, storage, n) =>
           `Sie kommen in den Job ${id}, der ${n === 1 ? '1 Gast' : `${n} Gäste`} sichert: ${schedule}, auf ${storage}. Die anderen darin bleiben.`,
@@ -1676,9 +1681,9 @@ ${
           `Sie erhalten einen eigenen Job, ${schedule}, auf ${storage}, denn die anderen Jobs lassen sie aus.`,
         room: (tb, storage) =>
           `Ihre Disks sind zusammen ${tb} gross. Das erste Backup braucht bis zu so viel auf ${storage}: Schau nach, ob das dort frei ist.`,
-        none: 'StrataProx kennt hier keinen Speicher für Backups. Richte in Proxmox VE einen ein und lies die Server nochmals aus.',
+        none: 'StrataProx kennt hier keinen Speicher für Backups. Richte in Proxmox VE einen ein und lies die Server nochmals.',
         byHand: 'Oder führe den Befehl selbst aus, auf einem beliebigen Server',
-        done: 'Sie sind im Job. Das erste Backup entsteht beim nächsten Lauf. Lies die Server nochmals aus, damit jede Seite es weiss.',
+        done: 'Sie sind im Job. Das erste Backup entsteht beim nächsten Lauf. Lies die Server nochmals, damit jede Seite es weiss.',
       },
       showAll: (n) => `Alle ${n} zeigen`,
       fewer: 'Weniger zeigen',

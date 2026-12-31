@@ -9,7 +9,7 @@ export function FindingDot({ mark }: { mark: SectionMark }) {
       role="img"
       aria-label={t.common.sections[mark]}
       title={t.common.sections[mark]}
-      className={`h-2 w-2 shrink-0 rounded-full ${mark === 'critical' ? 'bg-red-500' : 'bg-amber-500'}`}
+      className={`h-2 w-2 shrink-0 rounded-full ${mark === 'critical' ? 'bg-red-500' : mark === 'warning' ? 'bg-amber-500' : 'border-2 border-accent-600 dark:border-accent-400'}`}
     />
   );
 }

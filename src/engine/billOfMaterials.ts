@@ -129,6 +129,7 @@ export function heldBy(
   );
 }
 
+const isMachine = (id: string) => id === SERVERS_LINE || /^server-\d+$/.test(id);
 const bySpeed = (a: NicSpeed, b: NicSpeed) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b];
 export function billOfMaterials(
   config: ProjectConfig,
@@ -170,12 +171,20 @@ export function billOfMaterials(
       const { index } = nodes[i]!;
       if (!here.has(index)) return c;
       const holds = serversHold?.[`server-${index}`];
+      // The machine itself is there, whatever was noted of its parts.
+      if (isMachine(id)) return 0;
       return holds ? Math.max(0, c - (holds[partKey({ id, is: more.is })] ?? 0)) : 0;
     });
     const some = left?.some((c) => c > 0) === true && left.some((c, i) => c !== more.perServer![i]);
     const none = left !== undefined && !left.some((c) => c > 0);
     const per = some ? left : more.perServer;
     if (some) count = left.reduce((a, b) => a + b, 0);
+    // More of something for servers that run already: the supplier and whoever builds it in must know.
+    const into = nodes.filter((x, i) => here.has(x.index) && (left?.[i] ?? 0) > 0);
+    if (into.length > 0) {
+      const pieces = into.reduce((sum, x) => sum + left![nodes.indexOf(x)]!, 0);
+      reason = [reason, t.upgrades(pieces, into.map((x) => x.hostname).join(', '))].filter(Boolean).join('; '); // prettier-ignore
+    }
     lines.push({
       ...{ id, group, count, item, reason },
       ...{ there: there?.[id] ?? (none || isThereAlready(config, group)), ...more, ...(per && { perServer: per }) }, // prettier-ignore

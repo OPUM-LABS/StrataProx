@@ -155,10 +155,12 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
           tone: 'round',
           title: round.waits
             ? open.waits(round.name, day(round.waits.until))
-            : o.rounds.titles[round.kind] + (round.kind === 'change' ? `: ${round.name}` : ''),
+            : o.rounds.titles[round.kind] +
+              (round.kind === 'change' || round.kind === 'waits' ? `: ${round.name}` : ''),
           text: round.waits
             ? round.waits.what
             : round.kind !== 'change' &&
+              round.kind !== 'waits' &&
               round.name &&
               o.rounds.at[round.kind](round.name, round.begun),
           ...{ go: to(round.route), label: next.goOn },
@@ -227,6 +229,8 @@ function Next({ data }: { data: HomeData }) {
   const { home, card } = data;
   const item = home.next;
   const planned = card.state === 'planned' && item?.kind === 'plan';
+  // Large enough for what? Of a cluster without VMs in the plan nobody can say.
+  const noGuests = useProject((s) => s.guests.length === 0 && s.config.migration.vms === 0);
   const { ordered } = useOrdered();
   const config = useProject((s) => s.config);
   const { title, text, go, label, fresh } = !item
@@ -247,7 +251,11 @@ function Next({ data }: { data: HomeData }) {
             }
           : // Nobody can set up what nobody has bought.
             {
-              ...{ title: h.toOrder.title, text: h.toOrder.text, label: h.toOrder.go },
+              ...{
+                title: h.toOrder.title,
+                text: noGuests ? `${h.sizeOpen} ${h.toOrder.text}` : h.toOrder.text,
+                label: h.toOrder.go,
+              },
               go: () => openPage({ view: 'output', tab: 'order' }),
               fresh: undefined,
             }

@@ -1,6 +1,4 @@
-import { planStorages } from '../model/extraStorage.ts';
-import { spaceOf } from './storageCapacity.ts';
-import { poolRead } from './storageFill.ts';
+import { poolSize } from './poolSize.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
@@ -13,11 +11,14 @@ import { deviceList } from './deviceList.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { sameMain } from './storageChange.ts';
+import { guestFacts } from './guestFacts.ts';
+import type { Guest } from '../model/guests.ts';
 import { addressFacts, summaryFacts, withUsable } from './summaryFacts.ts';
 
 /** Before and after a change at a glance: its servers, and the facts that differ. Pure. */
 
-export type ServerFate = 'failed' | 'stays' | 'new' | 'gone' | 'replaced' | 'changed';
+/** `disk`: it runs, but one of its disks has failed. */
+export type ServerFate = 'failed' | 'disk' | 'stays' | 'new' | 'gone' | 'replaced' | 'changed';
 
 export interface ChangePicture {
   before: { host: string; fate: ServerFate }[];
@@ -36,6 +37,8 @@ export function changePicture(
   steps?: readonly { id: string }[],
   /** As read: a pool is then as large as the servers say. */
   reads: Record<string, ServerFacts> = {},
+  /** The guests before and after; without them nothing is said of any. */
+  guests?: { before: readonly Guest[]; after: readonly Guest[] },
 ): ChangePicture {
   const was = allNodes(before);
   const is = allNodes(target);
@@ -75,19 +78,14 @@ export function changePicture(
   // What the servers say of a pool counts, not what is reckoned; other disks make it larger or
   // smaller in the same measure.
   for (const { id } of before.storage.extra) {
-    const read = poolRead(reads, id);
-    const spaces = [before, target].map((c) => {
-      const p = planStorages(c).find((x) => x.id === id);
-      return (p && spaceOf(c, p)?.usableTb) ?? 0;
-    });
-    if (!read || !spaces[0]) continue;
     const key = `${t.groups.storage}|${t.labels.extra(id)}` as const;
-    for (const [m, tb] of [
-      [a, spaces[0]],
-      [b, spaces[1]!],
+    for (const [m, c] of [
+      [a, before],
+      [b, target],
     ] as const) {
       const text = m.get(key);
-      if (text) m.set(key, withUsable(text, Math.round((read.sizeTb * tb) / spaces[0]), locale));
+      const size = poolSize(c, reads, id, before);
+      if (text && size) m.set(key, withUsable(text, Math.round(size.sizeTb), locale));
     }
   }
   const places = (c: ProjectConfig) =>
@@ -115,7 +113,14 @@ export function changePicture(
       .map((n) => ({
         host: n.hostname,
         // What will be done to a server stands on the other side.
-        fate: repair?.node === n.index ? 'failed' : fate(n.index) === 'gone' ? 'gone' : 'stays',
+        fate:
+          repair?.node === n.index
+            ? repair.kind === 'server'
+              ? 'failed'
+              : 'disk'
+            : fate(n.index) === 'gone'
+              ? 'gone'
+              : 'stays',
       })),
     after: is.map((n) => ({ host: n.hostname, fate: fate(n.index) })),
     facts: [
@@ -132,6 +137,9 @@ export function changePicture(
             to: b.get(k) ?? null,
           };
         }),
+      ...(guests
+        ? guestFacts(target, guests.before, guests.after, locale).map(({ label, from, to }) => ({ group: MESSAGES[locale].guests.title, label, from, to })) // prettier-ignore
+        : []),
     ],
   };
 }

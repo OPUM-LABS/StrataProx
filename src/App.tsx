@@ -435,7 +435,11 @@ export default function App() {
             </div>
           )}
 
-          <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="flex min-w-0 flex-col gap-4 outline-none max-lg:pb-20 print:pb-0"
+          >
             <ProjectSyncBanner quiet={route.view === 'projects' || route.view === 'customers'} />
             {/* Someone new reads first what to do. */}
             {!first && route.view === 'output' && notice}
@@ -555,7 +559,7 @@ export default function App() {
               ) : route.view === 'ceph' ? (
                 <CephView key={activeId} />
               ) : route.view === 'loss' ? (
-                <LossView key={activeId} />
+                <LossView key={`${activeId} ${route.guest}`} guest={route.guest} />
               ) : route.view === 'connections' ? (
                 <ConnectionsView key={activeId} />
               ) : route.view === 'check' ? (

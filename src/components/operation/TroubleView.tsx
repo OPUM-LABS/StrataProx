@@ -1,6 +1,9 @@
 import { ArrowRight, ChevronRight, ExternalLink, Printer } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { troubleCommands, type TroubleStep } from '../../engine/guestTrouble.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { dataPools } from '../../engine/poolRepair.ts';
+import { currentReads } from '../../model/serverFacts.ts';
 import { buildReport } from '../../engine/report/build.ts';
 import { describedProject } from '../../engine/asBuilt.ts';
 import type { Block } from '../../engine/report/model.ts';
@@ -175,6 +178,7 @@ export function TroubleView({
           ) : (
             <Fold key={c.title} title={c.title} startsOpen={c.title === lost && node !== undefined}>
               {c.title === lost && <LostServer node={node} />}
+              {c.title === t.engine.report.failures.dataDisk && <BrokenPools />}
               <SheetBlocks blocks={c.blocks} />
             </Fold>
           ),
@@ -217,6 +221,32 @@ export function TroubleView({
       </FormSection>
     </OperationPage>
   );
+}
+
+/** The pools that have lost a disk, as read: straight to the steps for them. */
+function BrokenPools() {
+  const t = useT().projects.change;
+  const servers = useProject((s) => s.servers);
+  const config = useProject((s) => s.config);
+  const pools = dataPools(Object.values(currentReads(servers))).filter((p) => p.well === false);
+  const nodes = allNodes(config);
+  return pools.map((p) => {
+    const node = nodes.find((n) => n.hostname === p.host)?.index;
+    return (
+      <p key={p.key} className="text-sm">
+        <span className="block font-medium text-red-700 dark:text-red-400">
+          {t.poolRepair.option(p.name, p.host, true)}.{' '}
+          {p.spare ? t.poolRepair.spare(p.spare) : t.poolRepair.noSpare}
+        </span>
+        {node !== undefined && (
+          <Go
+            route={{ view: 'change', repair: { kind: 'pool-disk', node, pool: p.name } }}
+            label={t.repairName('pool-disk', p.host, p.name)}
+          />
+        )}
+      </p>
+    );
+  });
 }
 
 /** The steps with their commands: away where StrataProx looks itself, but never out of reach. */

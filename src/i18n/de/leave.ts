@@ -2,7 +2,7 @@ import type { Translation } from '../types.ts';
 import type { leave as en } from '../en/leave.ts';
 
 export const leave: Translation<typeof en> = {
-  button: 'In einen anderen Cluster umziehen',
+  button: 'In einen anderen Cluster verschieben',
   title: (guest) => `${guest} in einen anderen Cluster umziehen`,
   back: (guest) => `Zurück zu ${guest}`,
   paper: 'Beide Cluster sind erst geplant',
@@ -15,7 +15,7 @@ export const leave: Translation<typeof en> = {
     `Das Projekt ${name} gibt es nicht mehr, oder du darfst es nicht sehen. Wähle einen anderen Cluster.`,
   on: (name, step, of) => `Zieht um nach ${name}: Schritt ${step} von ${of}`,
   goOn: 'Weiter',
-  cancel: 'Doch nicht umziehen',
+  cancel: 'Doch nicht verschieben',
   where: 'Wohin',
   to: 'Cluster',
   way: 'Wie',

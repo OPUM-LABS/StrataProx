@@ -18,10 +18,10 @@ export const pausedOf = (
   p: Pick<ProjectData, 'config' | 'guests' | 'checklistState'>,
   change: Change,
 ): PausedChange => {
-  const plain = { ...change };
-  delete plain.paused;
+  const inner = change.paused && { ...change.paused, change: { ...change.paused.change } };
+  if (inner) delete inner.change.paused;
   return {
-    change: plain,
+    change: { ...change, paused: inner },
     config: p.config,
     guests: p.guests,
     ticks: Object.fromEntries(Object.entries(p.checklistState).filter(([k]) => isOfChange(k))),
@@ -29,10 +29,26 @@ export const pausedOf = (
 };
 
 /** Steps of it that are done already: they have changed something on the servers. */
-export const doneOf = (p: PausedChange): number =>
-  Object.entries(p.ticks).filter(
-    ([k, v]) => v && isOfChange(k) && !/^change\.(before|after)\./.test(k),
-  ).length;
+export const doneOf = (p: PausedChange): number => doneSteps(p.ticks).length;
+/** Keys of the steps between before and after that are ticked. */
+export const doneSteps = (ticks: Ticks): string[] =>
+  Object.entries(ticks)
+    .filter(([k, v]) => v && isOfChange(k) && !/^change\.(before|after)\./.test(k))
+    .map(([k]) => k);
+
+/** Everything that waits, the one that goes on next first. */
+export const waitingChanges = (change: Change | undefined): PausedChange[] =>
+  change?.paused ? [change.paused, ...waitingChanges(change.paused.change)] : [];
+/** Two can wait: a repair, and the change behind it. */
+export const canWait = (change: Change): boolean => waitingChanges(change).length < 2;
+
+/** Of this dead server something is gone already: its Ceph disks, its place in the cluster. */
+const isGone = (host: string, done: readonly string[]) =>
+  done.some((k) =>
+    [`change.repair.${host}.ceph`, `change.repair.${host}.leave`, `change.add.${host}`].some(
+      (id) => k === id || k.startsWith(`${id}.`),
+    ),
+  );
 
 /** The switches as they were drawn for it: which ports it needs beyond them must not be forgotten. */
 function withDrawn(to: Switches, { drawn }: Switches): Switches {
@@ -54,12 +70,13 @@ function ticksAfter(ticks: Ticks, replaced: string | undefined): Ticks {
 
 /**
  * The change that waited, open again, on the cluster as it is now. What was edited meanwhile stays,
- * unless the change is about the very same. `finished`: the repair was done, not cancelled.
+ * unless the change is about the very same. `done`: the steps of the repair that were ticked when it
+ * was cancelled; null = it was finished. Half a repair has changed the servers as well.
  */
 export function resumed(
   now: Pick<ProjectData, 'config' | 'guests' | 'checklistState'>,
   repair: Change,
-  finished: boolean,
+  done: readonly string[] | null,
 ):
   | (Pick<ProjectData, 'guests' | 'checklistState'> & { config: ProjectConfig; change: Change })
   | null {
@@ -71,15 +88,16 @@ export function resumed(
     fit.config && fit.clashes.length > 0 ? withPrepared(fit.config, fit.clashes) : fit.config;
   const { updatedAt, name } = now.config.meta;
   const target = mine ? { ...mine, network: { ...mine.network, switch: withDrawn(mine.network.switch, config.network.switch) } } : config; // prettier-ignore
-  const replaced =
-    finished && repair.repair?.kind === 'server'
+  const host =
+    repair.repair?.kind === 'server'
       ? allNodes(change.before).find((n) => n.index === repair.repair!.node)?.hostname
       : undefined;
+  const replaced = host && (done === null || isGone(host, done)) ? host : undefined;
   const had: Guest[] = change.guests ?? now.guests;
   return {
     config: { ...target, meta: { ...target.meta, name, updatedAt } },
     guests: mergeValues(had, guests, now.guests).value,
-    checklistState: { ...now.checklistState, ...(finished ? ticksAfter(ticks, replaced) : ticks) },
+    checklistState: { ...now.checklistState, ...ticksAfter(ticks, replaced) },
     change: {
       ...change,
       before: structuredClone(now.config),

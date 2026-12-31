@@ -1,0 +1,90 @@
+import { TEXT_DATES } from '../../i18n/dates.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
+import { operationOf, problemsOf } from '../../lib/operation.ts';
+import { waitingChanges } from '../../lib/pausedChange.ts';
+import { lastFinished } from '../../model/schema.ts';
+import { currentReads } from '../../model/serverFacts.ts';
+import { hearsFailures, targetsOf } from '../notifications.ts';
+import { verifyServers } from '../verifyServers.ts';
+import { heading, list, note, text, type Context } from './context.ts';
+import type { Block } from './model.ts';
+
+/**
+ * What is not as the rest of a document says: broken things, what the design has and no server,
+ * and a change that is under way. It stands first, so that nobody signs or relies on a paper that
+ * tells how it should be. Pure.
+ */
+
+/** So many are named; of the short papers fewer. */
+const NAMED = { page: 5, overview: 5, emergency: 5, design: 15, full: 15 } as const;
+
+const ADDRESS = /\d+(?:\.\d+){3}(?:\/\d+)?/;
+const readsOf = ({ project }: Context) => currentReads(project.servers ?? {});
+const newest = (c: Context): number =>
+  Math.max(0, ...Object.values(readsOf(c)).map((f) => Date.parse(f.collectedAt) || 0));
+
+/** What is broken or missing right now, as the page “Today” says it. */
+export function brokenNow(c: Context, now: number): string[] {
+  if (!c.running || newest(c) === 0) return [];
+  const { project, config, locale } = c;
+  // The text of a line can hold a command; a paper has no button for it.
+  return problemsOf(operationOf({ ...project, config, change: undefined }, now, locale)).map((l) =>
+    l.text.replace(/ `[^`]+`$/, ''),
+  );
+}
+
+/** Messages about failures are sent, and nobody is entered who gets them. */
+export const nobodyHears = ({ config, running }: Context): boolean => {
+  const heard = targetsOf(config).filter(hearsFailures);
+  return running && !heard.some((t) => t.kind !== 'smtp' || t.to.length > 0);
+};
+
+/** What the design has and the servers do not, one line per matter with the servers it is about. */
+export function notOnServers(c: Context): string[] {
+  if (!c.running || newest(c) === 0) return [];
+  const v = verifyServers(c.config, c.plan, readsOf(c), c.locale);
+  // The same on several servers is one line, also where each has an address of its own.
+  const by = new Map<string, { hosts: string[]; texts: string[] }>();
+  const add = (line: string, host?: string) => {
+    const key = line.replace(ADDRESS, '#');
+    const { hosts, texts } = by.get(key) ?? { hosts: [], texts: [] };
+    by.set(key, { hosts: host ? [...hosts, host] : hosts, texts: [...texts, line] });
+  };
+  for (const l of v.cluster) if (l.state === 'fail') add(l.text);
+  for (const s of v.servers)
+    for (const l of s.lines) if (l.state === 'fail') add(l.text, s.node.hostname);
+  return [...by.values()].map(({ hosts, texts }) => {
+    const all = [...new Set(texts.map((x) => ADDRESS.exec(x)?.[0] ?? ''))].join(', ');
+    return `${hosts.length > 0 ? `${hosts.join(', ')}: ` : ''}${texts[0]!.replace(ADDRESS, all)}`;
+  });
+}
+
+export function state(c: Context, now: number): Block[] {
+  if (!c.running) return [];
+  const t = MESSAGES[c.locale].engine.report.state;
+  const { change, history } = c.project;
+  const max = NAMED[c.level];
+  const day = (at: number | string) =>
+    new Intl.DateTimeFormat(TEXT_DATES[c.locale], { dateStyle: 'medium' }).format(new Date(at));
+  const some = (lines: string[]) =>
+    lines.length > max ? [...lines.slice(0, max), t.more(lines.length - max)] : lines;
+  const last = lastFinished(history);
+  const read = newest(c);
+  const broken = brokenNow(c, now);
+  const missing = c.level === 'emergency' ? [] : notOnServers(c);
+  const waits = waitingChanges(change);
+  const out: Block[] = [
+    ...(change ? [note(t.open(change.name, day(change.startedAt)))] : []),
+    ...waits.map((w) => note(t.waits(w.change.name, day(w.change.startedAt)))),
+    ...(last && read > 0 && Date.parse(last.finishedAt) > read
+      ? [note(t.readBefore(last.name, day(read)))]
+      : []),
+    ...(broken.length > 0 ? [heading(2, t.broken), list(some(broken))] : []),
+    ...(missing.length > 0
+      ? [heading(2, t.missing), text(t.missingText), list(some(missing))]
+      : []),
+    // It helps nobody who stands before a broken server.
+    ...(c.level !== 'emergency' && nobodyHears(c) ? [note(t.nobodyHears)] : []),
+  ];
+  return out;
+}

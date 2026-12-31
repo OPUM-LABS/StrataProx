@@ -3,7 +3,7 @@ import type { Translation } from '../types.ts';
 
 export const portFinder: Translation<typeof en> = {
   title: 'Welcher Port ist welcher?',
-  stay: 'Server bleiben nach dem Auslesen an',
+  stay: 'Server bleiben nach dem Lesen an',
   stayText:
     'Ein Server, der vom USB-Stick startet, schaltet sich dann nicht aus: Er meldet hier, was an seinen Ports passiert. Auf seinen Disks ändert sich nichts. Er geht von selbst aus, wenn 2 Stunden lang niemand etwas mit ihm gemacht hat.',
   oldIso: 'Der Stick ist aus der Zeit, bevor Server an bleiben konnten',
@@ -11,7 +11,7 @@ export const portFinder: Translation<typeof en> = {
     'Bau das ISO neu und schreib es auf den Stick; dann starte den Server noch einmal davon.',
   notBegun:
     'Ein Server ohne Proxmox VE kann es selbst sagen: Starte ihn vom USB-Stick von StrataProx, steck ein Kabel ein und sieh hier, welcher Port es war.',
-  toReading: 'Zu „Server auslesen“',
+  toReading: 'Zu „Server lesen“',
   waiting:
     'Noch ist kein Server an. Starte einen vom USB-Stick; nach ein paar Minuten erscheint er hier.',
   notTaken: (n) =>
@@ -61,9 +61,7 @@ export const portFinder: Translation<typeof en> = {
   lastKnown: (what) => `zuletzt: ${what}`,
   still: {
     title: (hosts, n) =>
-      n === 1
-        ? `${hosts} ist seit dem Auslesen noch an`
-        : `${hosts} sind seit dem Auslesen noch an`,
+      n === 1 ? `${hosts} ist seit dem Lesen noch an` : `${hosts} sind seit dem Lesen noch an`,
     text: 'Ohne Neustart und ohne Stick: Lass sie weitermachen, dann erscheinen sie innerhalb einer Minute hier für die Installation.',
     goOn: (n) => (n === 1 ? 'Mit der Installation weitermachen' : `Alle ${n} weitermachen lassen`),
     unnamed: 'Ein Server',

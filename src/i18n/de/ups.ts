@@ -15,7 +15,7 @@ export const ups: Translation<typeof en> = {
   },
   choose: {
     title: 'Deine USV',
-    read: 'Ausgefüllt nach den eingelesenen Servern. Prüfe, ob es stimmt.',
+    read: 'Ausgefüllt nach den gelesenen Servern. Prüfe, ob es stimmt.',
     planned:
       'Ausgefüllt nach deinem Plan. Die Hostnamen und Adressen müssen zu den echten Servern passen.',
     connection: 'Wie hören die Server von der USV?',

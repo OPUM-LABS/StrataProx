@@ -303,10 +303,13 @@ export const output = {
     /** Names in the commands that only a server tells (lib/blanks.ts). */
     blanks: {
       title: 'Fill in, and the commands below are complete',
+      sameDisk:
+        'The old and the new disk have the same name: look them up again, else the pool replaces the disk with itself.',
       names: {
         'OLD-DISK': 'The failed disk, as zpool status calls it',
         'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
         'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
+        'POOL-ID': 'The number of the old pool rpool, as zpool import lists it',
         'OLD-PARTITION': 'The failed partition, as zpool status calls it',
         ID: 'The number of the Ceph disk (OSD)',
         POOL: 'The pool',
@@ -525,6 +528,8 @@ export const output = {
       page: 'To the summary on one page',
     },
     nothing: 'Nothing to order',
+    filesAbove:
+      'The files for Excel, Word and CSV stand beside the list of the change above; what you enter here goes into them.',
     inChange: (name: string) => `What “${name}” needs`,
     inChangeText: 'What the design has more of than the cluster that runs.',
     inChangeNone: (name: string) => `“${name}” needs nothing that has to be bought.`,
@@ -782,6 +787,7 @@ export const output = {
         nicNames: 'Network cards are being renamed',
         restore: 'A restore is being tested',
         change: 'A change is open',
+        waits: 'Another change waits',
         moves: 'VMs are moving here',
       },
       since: (at: string) => `since ${at}`,
@@ -796,6 +802,7 @@ export const output = {
             ? `${guest}: the test has begun, nothing is restored yet.`
             : `The copy of ${guest} is still there.`,
         change: (name: string) => name,
+        waits: (name: string) => name,
         moves: (n: string) => `${n.replace('/', ' of ')} VMs have moved and are confirmed.`,
       },
       go: 'Go on',
@@ -930,6 +937,8 @@ export const output = {
     pdfText: 'Opens the print dialog. Choose “Save as PDF” there.',
     changeOpen: (name: string) => `The document shows the cluster before the change “${name}”`,
     changeOpenText: 'As soon as you finish the change, it shows the target.',
+    changeWaitsText: (name: string) =>
+      `“${name}” waits meanwhile and may be on the servers in part: the document says so at its beginning.`,
     printOrPdf: 'Print or PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText: 'Copies headings, lists and tables to paste. Copy the diagram separately.',

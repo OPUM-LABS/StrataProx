@@ -8,6 +8,9 @@ export const common: Translation<typeof en> = {
   no: 'Nein',
   // Not the points of a price, which is formatted already: `1.110 €`.
   num: (formatted) => formatted.replace(/(\d)\.(\d)(?![\d.]*\s?(?:€|EUR|CHF|USD|\$))/g, '$1,$2'),
+  outOfRange: (text, min, max) => `${text} geht nicht: von ${min} bis ${max}.`,
+  notTaken: (text, is) =>
+    `„${text}“ geht nicht und wurde nicht übernommen: Es gilt weiterhin ${is || 'nichts'}.`,
   validationError: (message: string) => translateValidation(message),
   /** The search over everything (components/search). */
   search: {
@@ -84,7 +87,7 @@ export const common: Translation<typeof en> = {
       'Woher ein Konto kommt: „pam“ sind die Linux-Benutzer der Server, „pve“ die Benutzer von Proxmox VE selbst, andere ein Verzeichnis wie Active Directory. Er steht hinter dem Namen: root@pam.',
     collector:
       'Ein Skript, das liest, wie ein Server eingerichtet ist, und es in eine Datei schreibt. Es ändert nichts und liest keine Passwörter oder Schlüssel.',
-    sdn: 'Software-defined Networking: Gastnetze (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
+    sdn: 'Software-defined Networking: Netze für VMs (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
   },
   termsLabel: 'Erklärt:',
   explain: 'Erklären',
@@ -113,7 +116,7 @@ export const common: Translation<typeof en> = {
     retention: 'Prune',
     garbageCollection: 'Garbage Collection',
     realm: 'Realm',
-    collector: 'Collector',
+    collector: 'Sammelskript',
     sdn: 'SDN',
   },
   termAria: (term) => `Was ist ${term}?`,
@@ -128,6 +131,7 @@ export const common: Translation<typeof en> = {
     expandAll: 'Alle ausklappen',
     critical: 'Kritischer Befund in diesem Abschnitt',
     warning: 'Warnung in diesem Abschnitt',
+    question: 'Eine offene Frage in diesem Abschnitt',
   },
   stepOf: (n, total) => `Schritt ${n} von ${total}`,
   viewDeploymentPlan: 'Bereitstellungsplan anzeigen',

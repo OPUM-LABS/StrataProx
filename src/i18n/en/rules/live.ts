@@ -8,7 +8,7 @@ export const live = {
     label: 'Every guest is in a backup job',
     title: (n: number) => `${guests(n)} without a backup job`,
     detail:
-      'No active backup job of Proxmox VE includes them. If one is deleted, encrypted or damaged, it is gone. Add them to a job, or accept this for guests you can do without.',
+      'No active backup job of Proxmox VE includes them. If one is deleted, encrypted or damaged, only a backup made by hand brings it back, if there is one. Add them to a job, or accept this for guests you can do without.',
   },
   'live.guest-disks': {
     label: 'Backups include all disks',

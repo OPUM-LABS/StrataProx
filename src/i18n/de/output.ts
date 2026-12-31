@@ -5,7 +5,7 @@ export const output: Translation<typeof en> = {
   check: {
     title: 'Mit der Planung vergleichen',
     intro:
-      'Wenn der Aufbau fertig ist, lies die Server erneut aus. Sie pingen dabei jede geplante Adresse mit ihrer MTU an, und nichts wird geändert. Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
+      'Wenn der Aufbau fertig ist, lies die Server erneut. Sie pingen dabei jede geplante Adresse mit ihrer MTU an, und nichts wird geändert. Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
     introApp:
       'StrataProx liest jeden Server erneut, pingt jede geplante Adresse mit ihrer MTU an und vergleicht mit dem Plan. Es ändert nichts und hakt die Schritte ab, die das belegt.',
     fits: 'Alles, was StrataProx vergleichen kann, entspricht der Planung',
@@ -297,12 +297,12 @@ export const output: Translation<typeof en> = {
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     disks: {
-      title: 'Zuerst die Server einlesen, dann das Cluster-Skript herunterladen',
+      title: 'Zuerst die Server lesen, dann das Cluster-Skript herunterladen',
       text: (hosts) =>
-        `Das Skript verwendet nur Disks, von denen es weiss, dass sie leer sind. Noch nicht gelesen: ${hosts}. Das Collector-Skript auf einem Server ausführen und seine Datei hier laden.`,
+        `Das Skript verwendet nur Disks, von denen es weiss, dass sie leer sind. Noch nicht gelesen: ${hosts}. Das Sammelskript auf einem Server ausführen und seine Datei hier laden.`,
       known: 'Die Disks aller Server sind bekannt',
       again:
-        'Die Server erneut einlesen, wenn sich ihre Disks ändern, und das Skript dann neu herunterladen.',
+        'Die Server erneut lesen, wenn sich ihre Disks ändern, und das Skript dann neu herunterladen.',
     },
     server: 'Server',
     next: (stage) => `Weiter: ${stage}`,
@@ -312,10 +312,13 @@ export const output: Translation<typeof en> = {
     notYet: 'Nach den Schritten davor',
     blanks: {
       title: 'Ausfüllen, dann sind die Befehle unten vollständig',
+      sameDisk:
+        'Die alte und die neue Disk haben denselben Namen: Schau sie noch einmal nach, sonst ersetzt der Pool die Disk durch sich selbst.',
       names: {
         'OLD-DISK': 'Die ausgefallene Disk, wie zpool status sie nennt',
         'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
         'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
+        'POOL-ID': 'Die Nummer des alten Pools rpool, wie zpool import sie nennt',
         'OLD-PARTITION': 'Die ausgefallene Partition, wie zpool status sie nennt',
         ID: 'Die Nummer der Ceph-Disk (OSD)',
         POOL: 'Der Pool',
@@ -536,6 +539,8 @@ export const output: Translation<typeof en> = {
       missing: (n, all) => `${n} von ${all} Zeilen haben noch keinen Preis.`,
       page: 'Zur Zusammenfassung auf einer Seite',
     },
+    filesAbove:
+      'Die Dateien für Excel, Word und CSV stehen oben bei der Liste der Änderung; was du hier einträgst, kommt hinein.',
     nothing: 'Nichts zu bestellen',
     inChange: (name) => `Was „${name}“ braucht`,
     inChangeText: 'Was die Planung mehr hat als der Cluster, der läuft.',
@@ -620,7 +625,7 @@ export const output: Translation<typeof en> = {
       undo: 'Rückgängig',
       recorded: (day) => `Eingetragen für ${day}.`,
       undoRead:
-        'Ein Auslesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähle „Aufgabe ändern“.',
+        'Ein Lesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähle „Aufgabe ändern“.',
       byHand: 'Nur ich erledige sie, nicht das Lesen der Server',
       own: 'eigene Aufgabe',
       once: 'einmal',
@@ -758,9 +763,8 @@ export const output: Translation<typeof en> = {
     result: 'Ergebnis',
     readText:
       'Das Lesen ändert nichts. Die Server pingen sich auch gegenseitig an, das zeigt, ob grosse Pakete durchkommen.',
-    readBefore: (change) => `Die Server wurden vor dem Abschluss von „${change}“ ausgelesen`,
-    readBeforeText:
-      'Darum erscheint, was du geändert hast, als Unterschied. Lies sie zuerst neu aus.',
+    readBefore: (change) => `Die Server wurden vor dem Abschluss von „${change}“ gelesen`,
+    readBeforeText: 'Darum erscheint, was du geändert hast, als Unterschied. Lies sie zuerst neu.',
     duringChange: (name) => `Eine Änderung ist offen: ${name}`,
     withEdits: 'Die Planung enthält Änderungen, die noch nicht auf den Servern sind',
     asItRuns:
@@ -804,6 +808,7 @@ export const output: Translation<typeof en> = {
         nicNames: 'Netzwerkkarten werden gerade umbenannt',
         restore: 'Eine Wiederherstellung wird gerade getestet',
         change: 'Eine Änderung ist offen',
+        waits: 'Eine weitere Änderung wartet',
         moves: 'VMs ziehen gerade um',
       },
       since: (at) => `seit ${at}`,
@@ -818,6 +823,7 @@ export const output: Translation<typeof en> = {
             ? `${guest}: Der Test hat begonnen, noch ist nichts wiederhergestellt.`
             : `Die Kopie von ${guest} ist noch da.`,
         change: (name) => name,
+        waits: (name) => name,
         moves: (n) => `${n.replace('/', ' von ')} VMs sind umgezogen und bestätigt.`,
       },
       go: 'Weitermachen',
@@ -834,8 +840,8 @@ export const output: Translation<typeof en> = {
     wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
     memory: {
       title: 'Swap und RAM im schlimmsten Moment',
-      unread: 'Das letzte Auslesen sagt es nicht. Eines mit dem aktuellen Sammelskript schon.',
-      text: 'Was Proxmox VE vor dem letzten Einlesen aufgezeichnet hat. Der Cache von ZFS zählt als frei, weil er Platz macht.',
+      unread: 'Das letzte Lesen sagt es nicht. Eines mit dem aktuellen Sammelskript schon.',
+      text: 'Was Proxmox VE vor dem letzten Lesen aufgezeichnet hat. Der Cache von ZFS zählt als frei, weil er Platz macht.',
       server: 'Server',
       what: 'Was',
       swap: 'Meister Swap',
@@ -955,6 +961,8 @@ export const output: Translation<typeof en> = {
     pdfText: 'Öffnet den Druckdialog. Wähle dort „Als PDF speichern“.',
     changeOpen: (name) => `Das Dokument zeigt den Cluster vor der Änderung „${name}“`,
     changeOpenText: 'Sobald du die Änderung abschliesst, zeigt es das Ziel.',
+    changeWaitsText: (name) =>
+      `„${name}“ wartet so lange und kann zum Teil schon auf den Servern sein: Das Dokument sagt es an seinem Anfang.`,
     printOrPdf: 'Drucken oder PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText:
@@ -1125,9 +1133,9 @@ export const output: Translation<typeof en> = {
         'Alles, was du eingegeben hast, samt akzeptierten Risiken, Häkchen und Protokoll. Zum Wiederöffnen: Projekte → Neues Projekt → Eine Projektdatei.',
       file: 'Projektdatei herunterladen',
       zipText:
-        'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, der Collector und die Projektdatei.',
+        'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, das Sammelskript und die Projektdatei.',
       zipInUse:
-        'Die vollständige Dokumentation, das Notfallblatt, Adressen und Switch-Ports, der Collector und die Projektdatei. Die Skripte für neue Server fehlen: Hier würden sie das Netzwerk überschreiben.',
+        'Die vollständige Dokumentation, das Notfallblatt, Adressen und Switch-Ports, das Sammelskript und die Projektdatei. Die Skripte für neue Server fehlen: Hier würden sie das Netzwerk überschreiben.',
       zipChange: (name) =>
         `Die Dokumentation des Clusters, wie er läuft, das Notfallblatt und die Projektdatei, und in einem eigenen Ordner der Plan der Änderung „${name}“. Setup-Skripte nur für Server, die diese Änderung hinzufügt oder neu installiert.`,
       zipCount: (n) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,

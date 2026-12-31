@@ -14,6 +14,7 @@ import { STEP_META } from '../wizard/steps.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { openQuestions, questionSetting } from '../../engine/confirm.ts';
 import { stepOfField } from '../../lib/designSteps.ts';
+import { isAbout } from '../../lib/fieldMarks.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { useOutcomes } from '../wizard/useOutcomes.ts';
 
@@ -70,7 +71,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
         {STEP_META.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;
-          const items = open.filter((x) => x.step === step.id);
+          const items = open.filter((x) => x.step === step.id || (x.kind === 'finding' && isAbout(x.finding, step.id))); // prettier-ignore
           // What the servers report counts too: a tick beside a broken disk would be wrong.
           const reported = findings.filter((f) => f.live && f.step === step.id && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
           const n = items.length + reported.length;

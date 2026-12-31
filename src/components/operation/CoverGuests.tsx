@@ -39,7 +39,7 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
   );
   const chosen = guests.filter((g) => !left.has(g.id)).map((g) => g.id);
   const host = serverUpdates(runs, servers)[0];
-  /** Of the disks of those chosen, as Proxmox VE sees them. */
+  /** Of the disks of those chosen; Proxmox VE counts a GB as 2^30 bytes, a storage as 10^9. */
   const project = useProject((s) => s.guests);
   const gb = project
     .filter((g) => chosen.includes(g.id))
@@ -90,7 +90,7 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
           </p>
           {gb > 0 && (
             <p className="text-sm font-medium">
-              {t.room(all.common.num(formatTb(gb / 1000)), way.job.storage)}
+              {t.room(all.common.num(formatTb((gb * 2 ** 30) / 1e12)), way.job.storage)}
             </p>
           )}
           {chosen.length > 0 && (

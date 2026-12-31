@@ -1,5 +1,6 @@
 import { validApproval } from '../engine/approval.ts';
-import type { ProjectData } from '../model/schema.ts';
+import { waitingChanges } from './pausedChange.ts';
+import type { Change, ProjectData } from '../model/schema.ts';
 
 /** Who did something, and what colleagues wrote down for each other. */
 const PERSONAL = new Set(['who', 'by', 'note', 'contact']);
@@ -24,15 +25,14 @@ export function withoutNotes(project: ProjectData): ProjectData {
   const p = blank(project) as ProjectData;
   // Without the order nobody could see that it ended because of one.
   if (!validApproval(project)) delete p.approval;
-  const waits = p.change?.paused;
+  const waits = waitingChanges(p.change);
   if (p.change) delete p.change.prepared;
-  if (waits) delete waits.change.prepared;
+  for (const w of waits) delete (w.change as Change).prepared;
   for (const c of [
     p.config,
     p.asRuns,
     p.change?.before,
-    waits?.config,
-    waits?.change.before,
+    ...waits.flatMap((w) => [w.config, w.change.before]),
     p.approval?.config,
   ]) {
     if (!c) continue;

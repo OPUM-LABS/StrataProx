@@ -8,7 +8,7 @@ export const files: Translation<typeof en> = {
   ofCustomer: 'Alles, was für diesen Kunden und seine Projekte abgelegt ist.',
   onlyService: 'Dateien legt nur das selbst betriebene StrataProx ab.',
   notYet: 'StrataProx hat dieses Projekt noch nicht abgelegt. Das geschieht gleich von selbst.',
-  toCustomer: (customer) => `Alle Dateien: ${customer}`,
+  toCustomer: (customer) => `Alle Dateien des Kunden „${customer}“`,
   more: 'Sie bleiben in diesem StrataProx, sind in seinem Backup dabei und nie in einem geteilten Link. Wer den Kunden oder das Projekt sehen darf, sieht auch sie. Leg darin keine Passwörter ab.',
   add: 'Dateien hinzufügen',
   drop: 'oder hier ablegen',

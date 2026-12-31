@@ -138,13 +138,15 @@ export interface PictureFacts {
   reach: string;
   /** The second switch takes over everything, by the failure simulation. */
   switchCovered: boolean;
+  /** So many guests are on the disks of one server only. */
+  onOne: number;
 }
 
 export function overviewSvg(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale,
-  { reach, switchCovered }: PictureFacts,
+  { reach, switchCovered, onOne }: PictureFacts,
 ): string {
   const t = MESSAGES[locale].engine.report.picture;
   const d = plan.derived;
@@ -221,7 +223,12 @@ export function overviewSvg(
   const main = planStorages(config).filter(holdsDisks)[0];
   const inServers =
     storage.primary === 'ceph'
-      ? { title: t.cephTitle, text: t.ceph(cephCapacity(config).size) }
+      ? {
+          title: t.cephTitle,
+          text: [t.ceph(cephCapacity(config).size), onOne > 0 && t.exceptOnOne(onOne)]
+            .filter(Boolean)
+            .join('. '),
+        }
       : storage.primary === 'zfs-replication' && d.isCluster
         ? { title: t.ownTitle, text: t.replication }
         : storage.primary === 'local' || storage.primary === 'zfs-replication'

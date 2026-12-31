@@ -1,0 +1,43 @@
+import { useEffect, useMemo } from 'react';
+import { currentServer } from '../../engine/updateRound.ts';
+import { serverAddress } from '../../engine/roundScript.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { runningState } from '../../lib/operation.ts';
+import { useProject } from '../../store/projectStore.ts';
+import type { Reading } from './useReading.ts';
+
+/** So often StrataProx asks again by itself, for half an hour. */
+const AGAIN_MS = 30_000;
+const TIMES = 60;
+
+/**
+ * The server StrataProx reads through is the one that is out for maintenance, or restarts for its
+ * updates: that it does not answer is no fault. It is asked again until it does. '' = it is not so.
+ */
+export function useAway({ cluster, failed, busy, read }: Reading): string {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const change = useProject((s) => s.change);
+  const asRuns = useProject((s) => s.asRuns);
+  const round = useProject((s) => s.updateRound ?? s.nicRound);
+  const host = useMemo(() => {
+    const node = round && round.part !== 'empty' ? currentServer(round) : null;
+    if (node === null || !cluster || failed?.id !== cluster.id) return '';
+    if (failed.error?.kind !== 'unreachable') return '';
+    // One from before the server was switched off is a fault of its own.
+    if (Date.parse(failed.error.at) < Date.parse(round!.since)) return '';
+    const runs = runningState({ config, servers, change, asRuns }).config;
+    const at = cluster.address.replace(/:\d+$/, '');
+    return serverAddress(runs, servers, node) === at
+      ? (allNodes(runs).find((n) => n.index === node)?.hostname ?? '')
+      : '';
+  }, [round, cluster, failed, config, servers, change, asRuns]);
+  const since = round?.since ?? '';
+  const attempt = failed?.error?.at ?? '';
+  useEffect(() => {
+    if (host === '' || busy || Date.now() - Date.parse(since) > AGAIN_MS * TIMES) return;
+    const timer = window.setTimeout(read, AGAIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [host, busy, since, attempt, read]);
+  return host;
+}

@@ -13,6 +13,7 @@ import { useReadOutcome } from '../../store/takeReads.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { Button } from '../ui/Button.tsx';
 import { StopRead } from './StopRead.tsx';
+import { useAway } from './useAway.ts';
 import { useReading } from './useReading.ts';
 import { useSettingUp } from './useSettingUp.ts';
 
@@ -44,6 +45,7 @@ export function ReadLine({
   const outcome = useReadOutcome(activeId);
   const reading = useReading(into);
   const settingUp = useSettingUp();
+  const away = useAway(reading);
   const { cluster, backup, failed, busy } = reading;
   const at = useMemo(
     () =>
@@ -104,7 +106,12 @@ export function ReadLine({
           {t.outdated} <ToConnection />
         </p>
       )}
-      {failed?.error && !reading.outdated && !told && (
+      {away !== '' && (
+        <p role="status" className="text-slate-600 dark:text-slate-400">
+          {t.away(away)}
+        </p>
+      )}
+      {failed?.error && !away && !reading.outdated && !told && (
         <p role="alert" className="break-words text-red-700 dark:text-red-400">
           {r.failedAt(time(failed.error.at))} {r.kinds[failed.error.kind]} <ToConnection />
         </p>

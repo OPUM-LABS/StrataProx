@@ -19,7 +19,14 @@ const parseCompany = zodParser(ReportSchema.shape.company);
 const parseContact = zodParser(OrderDeliverySchema.shape.contact.unwrap());
 
 /** What the sales department needs beyond the list, and the files for it. */
-export function OrderDocumentSection({ lines }: { lines: BomLine[] }) {
+export function OrderDocumentSection({
+  lines,
+  above = false,
+}: {
+  lines: BomLine[];
+  /** What a change needs has its files beside its list; there is nothing else to order. */
+  above?: boolean;
+}) {
   const t = useT();
   const o = t.output.order;
   const ui = useLocale();
@@ -107,24 +114,25 @@ export function OrderDocumentSection({ lines }: { lines: BomLine[] }) {
           onChange={(language) => updateReport({ language })}
         />
       </PanelRow>
-      <OrderDownloads
-        disabled={none}
-        lines={(l) => billOfMaterials(config, plan, l, { prices: false, forSales: true })}
-      >
-        <Button
-          variant="ghost"
-          disabled={none}
-          onClick={() =>
-            downloadText(
-              `${fileSlug(config.meta.name)}-${o.fileName}.csv`,
-              bomCsv(lines, ui),
-              'text/csv',
-            )
-          }
+      {none && <p className="text-sm">{above ? o.filesAbove : o.nothing}</p>}
+      {!none && (
+        <OrderDownloads
+          lines={(l) => billOfMaterials(config, plan, l, { prices: false, forSales: true })}
         >
-          {t.engine.bom.download}
-        </Button>
-      </OrderDownloads>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              downloadText(
+                `${fileSlug(config.meta.name)}-${o.fileName}.csv`,
+                bomCsv(lines, ui),
+                'text/csv',
+              )
+            }
+          >
+            {t.engine.bom.download}
+          </Button>
+        </OrderDownloads>
+      )}
     </FormSection>
   );
 }

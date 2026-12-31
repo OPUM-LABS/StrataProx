@@ -174,7 +174,9 @@ export interface SyncView {
 
 /** The change that was open is gone, and it was not finished. */
 const endedBy = (before: ProjectData, now: ProjectData): boolean =>
-  !now.change && (now.history?.length ?? 0) === (before.history?.length ?? 0);
+  !now.change &&
+  ((now.history?.length ?? 0) === (before.history?.length ?? 0) ||
+    now.history?.at(-1)?.left !== undefined);
 
 /** A short, stable fingerprint of a project. */
 export const hashOf = (project: ProjectData): string => shortHash(JSON.stringify(project));

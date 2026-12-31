@@ -1,10 +1,10 @@
 import { nodeInfo } from '../../engine/networkRenderer.ts';
 import { Redo2 } from 'lucide-react';
-import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import type { ProjectData, Repair } from '../../model/schema.ts';
+import { lastFinished, type Repair } from '../../model/schema.ts';
+import { useChangeNews, type GoesOn } from '../../store/changeNews.ts';
 import type { LibraryResult } from '../../store/projectLibrary.ts';
-import { projectStore, useProject } from '../../store/projectStore.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { OpenChange } from './OpenChange.tsx';
@@ -28,11 +28,13 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   const change = useProject((s) => s.change);
   const t = useT();
   const c = t.projects.change;
-  const [finished, setFinished] = useState<string | null>(null);
-  /** The project as it was with the change that was just cancelled. */
-  const [cancelled, setCancelled] = useState<{ project: ProjectData; at: string } | null>(null);
+  const of = useProject((s) => s.config.meta.createdAt);
+  const news = useChangeNews();
+  // Of this project only, and only until the next change is under way.
+  const finished = news.finished?.of === of && (!change || change.name === news.finished.next?.name) ? news.finished : null; // prettier-ignore
+  const cancelled = news.cancelled?.of === of ? news.cancelled : null;
   /** The new server is in; the old one can leave. */
-  const next = useProject((s) => s.history?.at(-1)?.then);
+  const next = useProject((s) => lastFinished(s.history)?.then);
   const at = useProject((s) => s.config.meta.updatedAt);
   const load = useProject((s) => s.loadProject);
   const preparing = useProject((s) => s.preparing?.id);
@@ -52,8 +54,12 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
         {!change && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>}
       </header>
       {finished && (
-        <Banner tone="success" title={c.finished(finished)} onDismiss={() => setFinished(null)}>
-          {change && c.paused.back(change.name)}
+        <Banner
+          tone="success"
+          title={c.finished(finished.name)}
+          onDismiss={() => news.set({ finished: null })}
+        >
+          <NowOn next={finished.next} />
         </Banner>
       )}
       {/* Only while nothing else was changed: it would be lost. */}
@@ -63,14 +69,15 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
           <Banner
             tone="info"
             title={c.cancelled(cancelled.project.change!.name)}
-            onDismiss={() => setCancelled(null)}
+            onDismiss={() => news.set({ cancelled: null })}
           >
+            <NowOn next={cancelled.next} />
             <Button
               className="mt-1"
               icon={<Redo2 className="h-4 w-4" aria-hidden />}
               onClick={() => {
                 load(cancelled.project);
-                setCancelled(null);
+                news.set({ cancelled: null });
               }}
             >
               {c.bringBack}
@@ -85,14 +92,8 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
         <OpenChange
           key={change.startedAt}
           change={change}
-          onCancelled={(project) =>
-            setCancelled({ project, at: projectStore.getState().config.meta.updatedAt })
-          }
           onEditTarget={onEditTarget}
-          onFinished={(name, r) => {
-            onDone(r);
-            if (r.ok) setFinished(name);
-          }}
+          onFinished={onDone}
         />
       ) : (
         <StartChange
@@ -105,6 +106,24 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
       {change && !failed && <FailedMeanwhile change={change} />}
       {change && <MeanwhileChanges name={change.name} />}
     </div>
+  );
+}
+
+/** The change that waited goes on, and what of it has to be looked at again. */
+function NowOn({ next }: { next: GoesOn | null }) {
+  const c = useT().projects.change.paused;
+  if (!next) return null;
+  return (
+    <>
+      <p>{next.again.length > 0 ? c.backAgain(next.name) : c.back(next.name)}</p>
+      {next.again.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {next.again.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

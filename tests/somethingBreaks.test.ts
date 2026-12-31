@@ -42,7 +42,7 @@ describe('a server taken out for maintenance', () => {
     expect(round).toMatchObject({ for: 'maintenance', order: [2], part: 'empty' });
     expect(ProjectDataSchema.safeParse({ ...p, updateRound: round }).success).toBe(true);
     expect(openRounds({ ...p, updateRound: round })).toMatchObject([
-      { kind: 'maintenance', name: 'pve2', route: { view: 'updates' } },
+      { kind: 'maintenance', name: 'pve2', route: { view: 'maintenance', node: 2 } },
     ]);
   });
 

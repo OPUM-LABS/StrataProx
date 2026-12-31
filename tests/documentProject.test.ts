@@ -40,7 +40,9 @@ describe('documents while a change is open', () => {
     const sheet = exportFiles(pickProjectData(store.getState())).find((f) =>
       f.path.endsWith('/emergency.md'),
     )!;
-    expect(sheet.data).not.toContain('pve4');
+    // It names the change that is under way, and nothing of what it brings.
+    expect(sheet.data).toContain('A change is under way');
+    expect(String(sheet.data).replaceAll('**Add pve4**', '')).not.toContain('pve4');
     store.getState().finishChange('before');
     expect(text()).toContain('4 servers work together');
   });

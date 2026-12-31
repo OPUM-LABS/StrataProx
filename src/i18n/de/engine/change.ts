@@ -23,6 +23,8 @@ export const change: Translation<typeof en> = {
       quorum: '# Quorate: Yes, und jeder Server aufgeführt',
       ceph: '# HEALTH_OK',
       ha: '# kein Dienst im Zustand „error“',
+      pool: '# auf jedem Server: all pools are healthy',
+      poolIll: '# auf jedem Server: nur der Pool mit der ausgefallenen Disk darf erscheinen',
     },
     failed: {
       backup: (server) =>
@@ -121,6 +123,20 @@ export const change: Translation<typeof en> = {
     contentDetailDropped:
       'Zuerst sicherstellen, dass vom Inhalt, den er abgibt, nichts mehr darauf liegt (umziehen wie bei einem entfernten Speicher), dann die Inhaltstypen ändern.',
     nothingLeft: '# nichts mehr übrig',
+    growTitle: (pool, host) => `Grössere Disks in ${pool} auf ${host} einbauen`,
+    growBroken:
+      'Der Pool hat schon eine Disk verloren. Beginn mit dieser: Bis sie ersetzt ist, kann das Entfernen einer weiteren alles darauf kosten.',
+    growDetail: (disks) =>
+      `Der Pool läuft weiter. Alle ${disks} Disks werden getauscht, eine nach der anderen, und die nächste erst, wenn der Pool wieder gesund ist; das Kopieren dauert pro Disk Stunden, oft einen Tag. Der Platz wächst mit der letzten. Hab vorher ein frisches Backup von allem darauf.`,
+    growLook: '# überall „ONLINE“, sonst zuerst, was nicht stimmt',
+    growExpand: '# nach der letzten Disk nimmt er sich den neuen Platz selbst',
+    growNames: '# die Namen der Disks, mit ihren Seriennummern',
+    growEach: (disks) => `die Zeilen von hier bis „status“ einmal für jede der ${disks} Disks:`,
+    growSwap:
+      'die alte Disk nach ihrer Seriennummer herausnehmen, die neue einsetzen, ihren Namen nachschlagen',
+    growWait: '# auf „resilvered … with 0 errors“ und ONLINE warten, dann die nächste Disk',
+    growLast: 'nach der letzten:',
+    growDone: '# SIZE ist gewachsen; sonst: zpool online -e mit dem Namen jeder Disk',
     pathsTitle: (id, from, to) => `Pfade zu ${id}: ${from} → ${to}`,
     usesTitle: (id) => `Finden, was ${id} noch nutzt`,
     usesDetail:
@@ -328,6 +344,8 @@ export const change: Translation<typeof en> = {
     veeam: 'Veeam macht die Backups: in Veeam prüfen, dass jeder Gast ein frisches hat.',
     otherBackup: (name) =>
       `${name || 'Eine andere Backup-Lösung'} macht die Backups: dort prüfen, dass jeder Gast ein frisches hat.`,
+    answersAgain: (host) =>
+      `${host} antwortet wieder. Geht es ihm gut, und ist noch nichts von ihm entfernt? Dann brich diese Änderung ab: Es gibt nichts zu ersetzen.`,
     guestsUnknown: 'Die Gäste liessen sich nicht lesen.',
     noGuests: 'Es gibt keine Gäste zu sichern.',
     uncovered: (guests) => `Kein Backup-Job umfasst: ${guests}`,
@@ -336,6 +354,7 @@ export const change: Translation<typeof en> = {
     covered: (n) => `Ein Backup-Job umfasst jeden Gast (${n}).`,
     hours: (n) => (n <= 1 ? 'in der letzten Stunde' : `vor ${n} Stunden`),
     days: (n) => `vor ${n} Tagen`,
+    on: (day) => `am ${day}`,
     backupsUnread: (host) =>
       `${host}: Die letzten Backups wurden nicht gelesen. Der Server ist nicht verbunden, oder sein Schlüssel nutzt noch ein älteres Skript.`,
     noBackupYet: (host) => `${host}: Kein beendetes Backup gefunden.`,
@@ -368,6 +387,14 @@ export const change: Translation<typeof en> = {
     haOk: 'Kein HA-Dienst ist in einem Fehlerzustand.',
     storageOff: (host, ids) => `${host}: Speicher nicht aktiv: ${ids}`,
   },
+  guestFacts: {
+    gb: (n) => `${n} GB`,
+    cores: 'vCPUs',
+    ram: 'RAM',
+    disk: 'Disks',
+    storage: 'Speicher',
+    network: 'Netzwerk',
+  },
   log: {
     added: (hosts) => `Hinzugefügt: ${hosts}`,
     removed: (hosts) => `Entfernt: ${hosts}`,
@@ -390,6 +417,10 @@ export const change: Translation<typeof en> = {
       rooms: 'Räume',
       settings: 'Einstellungen',
     },
+    left: (n) =>
+      n === 1
+        ? 'Abgebrochen nach 1 Schritt, der auf den Servern gemacht ist'
+        : `Abgebrochen nach ${n} Schritten, die auf den Servern gemacht sind`,
     open: (n) => (n === 1 ? '1 Schritt war nicht abgehakt' : `${n} Schritte waren nicht abgehakt`),
   },
   firewall: {
@@ -516,13 +547,15 @@ export const change: Translation<typeof en> = {
     stillWarn: (host) => `# HEALTH_WARN ist zu erwarten, bis die Disks des neuen ${host} drin sind`,
     guestsTitle: (host) => `Die anderen Gäste von ${host} anderswo starten`,
     guestsDetail: (host, disks, ha) =>
-      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'} Keinen Gast verschieben, den HA schon gestartet hat.`,
+      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'}${ha ? ' Keinen Gast verschieben, den HA schon gestartet hat.' : ''}`,
     someLost: (host) =>
-      `Nicht für alle: Was auf den Disks von ${host} selbst lag, ist mit ihm weg und kommt aus einem Backup zurück.`,
+      `Nicht für alle: Was auf den Disks von ${host} selbst liegt, ist mit ihm nicht erreichbar. Die unten genannten kommen jetzt aus einem Backup, oder mit ihren Disks, sobald ${host} neu installiert ist: Ein späterer Schritt holt sie zurück.`,
+    restoreEach:
+      'jeden Gast, den du jetzt brauchst, auf diesem Server aus einem Backup wiederherstellen; die anderen kommen in einem späteren Schritt mit ihren Disks zurück',
     fromBackup: (guest, storage) =>
-      `${guest} lag auf ${storage}, auf den eigenen Disks: aus einem Backup wiederherstellen, die Konfiguration nicht verschieben`,
+      `${guest} lag auf ${storage}, auf den eigenen Disks: aus einem Backup wiederherstellen, falls du nicht warten kannst, und die Konfiguration nicht verschieben`,
     noBackup: (guest, storage) =>
-      `${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: Behalte die Disks dieses Servers, mehr gibt es nicht`,
+      `${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: es gibt nur diese Disks. Behalte sie, ein späterer Schritt holt ihn zurück`,
     wasOff: (guest) => `${guest} war aus: aus lassen`,
     guestsList: '# seine Gäste',
     guestsMove: '# einer pro Gast',
@@ -535,9 +568,39 @@ export const change: Translation<typeof en> = {
     monConf: (host) => `# den Abschnitt [mon.${host}] und seine Adresse in mon_host entfernen`,
     leaveTitle: (host) => `${host} aus dem Cluster entfernen`,
     leaveDetail: (host, stays) =>
-      `Auf ${stays}: ${host} verlässt den Cluster, während er aus ist; dann kommen sein Ordner und sein Host-Schlüssel weg. Die Konfiguration seiner Gäste muss vorher aus seinem Ordner verschoben sein.`,
+      `Auf ${stays}: ${host} verlässt den Cluster, während er aus ist. Die Konfiguration der Gäste, die noch in seinem Ordner liegt, wird zuerst kopiert, dann kommt der Ordner weg.`,
+    keepConfig: '# die Konfiguration seiner Gäste, aufbewahrt auf diesem Server',
+    keepLook: (files) =>
+      `# muss ${files} zeigen: sonst hier aufhören. Wer sonst noch da ist, kommt auf demselben Weg zurück`,
+    keepLookAny: '# wer noch in seinem Ordner liegt, ist in der Kopie: vergleiche sie',
+    quoted: (step) => `„${step}“`,
+    touched: (change, host, steps) =>
+      `„${change}“ hat ${host} schon verändert: ${steps}. Schau zuerst dort nach, es kann der Grund sein.`,
+    asBefore: (change, host, steps) =>
+      `„${change}“ hatte auf ${host} schon das gemacht: ${steps}. Hier wird ${host} so eingerichtet, wie er davor war, also müssen auch seine Kabel und Switch-Ports wieder sein wie unten; sobald diese Reparatur abgeschlossen ist, sind jene Schritte wieder offen.`,
+    disksTitle: (host) => `Die Disks von ${host} behalten, auf denen Gäste liegen`,
+    disksDetail:
+      'Die Installation löscht die Disks, die sie bekommt: Nimm diese hier heraus, bevor sie beginnt, und beschrifte sie.',
+    disksData: (storages) =>
+      `Die Disks von ${storages}: Notier von jeder den Schacht und setz sie wieder ein, sobald Proxmox VE installiert ist.`,
+    disksSystem: (storages) =>
+      `Auch auf den Boot-Disks liegen Gäste (${storages}): Installiere auf neue und steck die alten danach in freie Schächte. Nur wenn jeder Gast darauf aus einem Backup wiederhergestellt und angeschaut ist, dürfen sie gelöscht werden.`,
+    disksGuests: (host) => `darauf können Gäste von ${host} liegen`,
+    backTitle: (host) => `Zurückholen, was es nur auf ${host} gab`,
+    backDetail:
+      'Die alten Disks stecken wieder: zuerst die Pools, dann die aufbewahrte Konfiguration der Gäste, dann die Gäste. Lass aus, wer inzwischen aus einem Backup wiederhergestellt ist. Lässt sich ein Pool nicht importieren, bleibt nur das Backup.',
+    importList: '# zeigt die Pools auf den wieder eingesetzten Disks, mit ihren Nummern',
+    importPool: '# -f, weil zuletzt die alte Installation ihn benutzt hat',
+    importOther: (storage) =>
+      `# ${storage}: Seine Disks sind wieder da; LVM erscheint von selbst, ein Verzeichnis braucht seinen Mount-Punkt`,
+    importSystem: '# der Pool der alten Boot-Disks, unter einem anderen Namen',
+    exportSystem: '# sobald die Gäste laufen, können die alten Boot-Disks weg',
+    storageActive: '# muss active sagen',
+    homeTitle: (host) => `Die Gäste zurück auf ${host} verschieben`,
+    homeDetail: (host) =>
+      `Jene, die woanders gestartet wurden, sobald ${host} wieder gesund ist. HA verschiebt seine eigenen Gäste selbst, wo eine Regel es sagt. Eine VM zieht um, während sie läuft, ein Container startet neu.`,
     delnode: '# er ist aus',
-    leftovers: '# sein Ordner, sobald keine Gast-Konfiguration mehr darin liegt',
+    leftovers: '# sein Ordner; nur mit der Kopie von oben',
     updatecerts: '# der neue Host-Schlüssel des neu installierten Servers, für jeden Server',
   },
   upgrade: {
@@ -760,6 +823,7 @@ export const change: Translation<typeof en> = {
     keepKey: '# nur wenn die Backups verschlüsselt sind: Mit dem Eintrag geht auch der Schlüssel',
     storageStays: '# die Adresse eines Eintrags ist fest; die Backups bleiben auf dem Server',
     keyBack: '# nur wenn die Backups verschlüsselt sind',
+    job: 'Den Backup-Job ändern',
     title: (title) => `Anpassen: ${title}`,
     detail: (detail) =>
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
@@ -846,6 +910,8 @@ export const change: Translation<typeof en> = {
             : 'ZFS: Die VMs werden nicht mehr auf einen anderen Server kopiert';
         case 'mark':
           return `Neue VMs kommen auf: ${c.from} → ${c.to}`;
+        case 'grow':
+          return `Grössere Disks in ${c.id}: ${c.disks} × ${c.from} TB → ${c.disks} × ${c.to} TB`;
         case 'extraPaths':
           return `Pfade zu ${c.id}: ${c.from} → ${c.to}`;
       }
@@ -956,7 +1022,7 @@ export const change: Translation<typeof en> = {
     together:
       '# die Switch-Seite, im selben Fenster (Konsole offen: der Server ist abgeschnitten, bis beide passen):',
     line: (sw, port, lag, untagged, tagged, mtu) =>
-      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein untagged VLAN' : untagged === 'native' ? 'untagged, VLAN ohne Nummer' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
+      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein ungetaggtes VLAN' : untagged === 'native' ? 'ungetaggt, VLAN ohne Nummer' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
     unused: (sw, port) => `#   Switch ${sw}, ${port}: nicht mehr genutzt`,
     bondCheck: (mode, members) =>
       `# Bonding Mode: ${mode}; ${members} Mitglieder, jedes MII Status: up`,
@@ -976,14 +1042,14 @@ export const change: Translation<typeof en> = {
   cables: {
     addTitle: 'Neue Kabel, und wohin jedes gehört',
     addDetail:
-      'Jedes einstecken, sobald sein Gerät oder die Netzwerkkarte da ist. Die Ports eines Switches stehen nur dort, wo die Planung sie kennt.',
-    access: (vlan, mtu) => `VLAN ${vlan} untagged${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
+      'Das ist die Liste für die Schritte darunter: Jedes Kabel kommt mit seinem Gerät oder seiner Netzwerkkarte hinein, nicht vorher. Hak es ab, sobald du die Kabel bereit hast. Die Ports eines Switches stehen nur dort, wo die Planung sie kennt.',
+    access: (vlan, mtu) => `VLAN ${vlan} ungetaggt${mtu > 1500 ? `, MTU ${mtu}` : ''}`,
     trunk: (lag, untagged, tagged, mtu) =>
       [
         lag && `LACP ${lag}`,
-        typeof untagged === 'number' && `VLAN ${untagged} untagged`,
-        untagged === 'native' && 'untagged, VLAN ohne Nummer',
-        tagged.length > 0 && `tagged ${tagged.join(', ')}`,
+        typeof untagged === 'number' && `VLAN ${untagged} ungetaggt`,
+        untagged === 'native' && 'ungetaggt, VLAN ohne Nummer',
+        tagged.length > 0 && `getaggt ${tagged.join(', ')}`,
         mtu > 1500 && `MTU ${mtu}`,
       ]
         .filter(Boolean)
@@ -999,6 +1065,8 @@ export const change: Translation<typeof en> = {
     removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
     removeDetail:
       'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',
+    oldCable: (speed) => `das alte Kabel mit ${speed}; der Name ist der von vor dieser Änderung`,
+    notThat: (port) => `das neue Kabel in ${port} stecken lassen: Es ist in Gebrauch`,
     nowCalled: (port) => `dieser Port heisst inzwischen ${port}`,
     line: (sw, port, to, old = false) =>
       port
@@ -1027,7 +1095,7 @@ export const change: Translation<typeof en> = {
       'Ihre Bridge heisst jetzt anders, oder sie sind in der Planung woanders. Bis das erledigt ist, haben sie kein Netz. Die Befehle behalten die MAC-Adresse und alles andere der Netzwerkkarte.',
     switchedWhere: '# auf jedem Server; wo eine VM nicht ist, passiert nichts',
     switchedLine: (names, from, to) => `# ${names}: ${from} → ${to}`,
-    bridgesTitle: 'Die Gäste vom SDN auf die Bridges umziehen',
+    bridgesTitle: 'Die Gäste vom SDN auf die Bridges umstellen',
     bridgesDetail:
       'Die Server bleiben, wie sie sind: Ihre Bridges tragen schon jedes VLAN. Hänge die Netzwerkkarte jedes Gastes von seinem VNet an die Bridge, ein Gast nach dem anderen; sein Netz ist kurz weg. Danach gehen die VNets und die Zone.',
     onVnet: (id) => `# Gäste im VNet ${id}`,
@@ -1078,7 +1146,7 @@ export const change: Translation<typeof en> = {
     lastTitle: (host) => `Alte Netze von ${host} entfernen`,
     lastDetail: 'Nichts nutzt die alten Netze mehr, das ist also die endgültige Datei.',
     risk: {
-      none: 'Ohne Unterbrechung',
+      none: 'Ohne Unterbruch',
       server: 'Ein Server nach dem anderen',
       cluster: 'Der ganze Cluster',
     },
@@ -1091,7 +1159,7 @@ export const change: Translation<typeof en> = {
     },
     planned: 'Unten geplant: ein Schritt pro Server, jeder mit Sicherheitsnetz.',
     plannedOnce: 'Unten geplant, einmal für den ganzen Cluster.',
-    plannedNone: 'Unten geplant: zuerst die Switch-Trunks, dann die Gastnetze.',
+    plannedNone: 'Unten geplant: zuerst die Switch-Trunks, dann die Netze für VMs.',
     plannedCluster:
       'Unten geplant: HA pausiert, jeder Server mit Sicherheitsnetz, Corosync auf dem dokumentierten Weg geändert.',
     zonePending:
@@ -1110,7 +1178,7 @@ export const change: Translation<typeof en> = {
       `Die VMs davon, die hier laufen, sind vom Neuladen bis zu den letzten Befehlen dieses Schritts ohne Netz: ${names}. Geh ihn ohne Pause durch.`,
     cardsTitle: (host) => `Die Namen der Netzwerkkarten von ${host} berichtigen`,
     cards: (host, names) =>
-      `Laut letztem Auslesen hat ${host} kein ${names}: Seine Karten heissen anders als in der Planung. Mit dieser Datei verlöre er sein Netzwerk, darum gibt StrataProx keine. Trag die Namen, die er hat, unter Netzwerk → Namen der Netzwerkports ein, oder lies die Server neu aus, falls die Karten seither umbenannt wurden.`,
+      `Laut letztem Lesen hat ${host} kein ${names}: Seine Karten heissen anders als in der Planung. Mit dieser Datei verlöre er sein Netzwerk, darum gibt StrataProx keine. Trag die Namen, die er hat, unter Netzwerk → Namen der Netzwerkports ein, oder lies die Server neu aus, falls die Karten seither umbenannt wurden.`,
     cardsList: '# die Namen, die die Karten haben',
     minutesLabel: 'Sicherheitsnetz: altes Netzwerk zurücklegen nach (Minuten)',
     pending:
@@ -1146,7 +1214,7 @@ export const change: Translation<typeof en> = {
             ? 'VM-Bridges werden VLAN-aware'
             : 'VM-Bridges sind nicht mehr VLAN-aware';
         case 'guestVlan':
-          return `Netz der Gäste ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'neu' : c.op === 'remove' ? 'entfernt' : 'geändert'}`;
+          return `Netz für VMs ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'neu' : c.op === 'remove' ? 'entfernt' : 'geändert'}`;
         case 'portVlans':
           return 'VLANs anderer Kabel oder freier Switch-Ports';
         case 'serverNet':

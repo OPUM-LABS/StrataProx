@@ -3,7 +3,7 @@ import { channelsOf, withChannels } from './notifications.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
 import { derive, type Derived } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
-import type { ProjectConfig, ReportChapter } from '../model/schema.ts';
+import type { ProjectConfig, ReportChapter, RestoreTests } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { unreadRules } from './rules/unread.ts';
@@ -333,6 +333,7 @@ export function openQuestions(config: ProjectConfig): QuestionId[] {
 export function withSeenAnswers(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
+  tests?: RestoreTests,
 ): ProjectConfig {
   const open = new Set(openQuestions(config));
   const reads = Object.values(currentReads(servers));
@@ -340,6 +341,7 @@ export function withSeenAnswers(
   const stored = reads.flatMap((f) => (f.stored ?? []).filter((s) => s.type === 'pbs').flatMap((s) => s.guests)); // prettier-ignore
   if (open.has('backupChecked') && stored.length > 0 && stored.every((g) => g.verified === true))
     seen.backupChecked = 'yes';
+  if (open.has('restoreTest') && tests?.done.some((x) => x.result === 'ok')) seen.restoreTest = 'yes'; // prettier-ignore
   const walls = reads.map((f) => f.firewall);
   if (open.has('firewall') && walls.length > 0 && walls.every((w) => w !== undefined)) {
     if (walls.every((w) => w.on && w.running)) seen.firewall = 'yes';

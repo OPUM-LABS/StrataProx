@@ -3,7 +3,7 @@ import type { Translation } from '../../types.ts';
 
 export const verify: Translation<typeof en> = {
   oldRead:
-    'Diese Lesung enthält keine Interface-Details (Collector vor v1.5). Das Skript neu herunterladen und die Server nochmals lesen.',
+    'Dieses Lesen enthält keine Interface-Details (Sammelskript vor v1.5). Das Skript neu herunterladen und die Server nochmals lesen.',
   version: (v) => `Proxmox VE ${v}`,
   versionWrong: (v, planned) => `Proxmox VE ${v}, geplant ${planned}`,
   coresUnknown: 'CPU nicht gelesen',
@@ -32,8 +32,8 @@ export const verify: Translation<typeof en> = {
   ringsTogether: (name) =>
     `Beide Corosync-Links gehen zu ${name}. Fällt dieser Switch aus, verliert der Server den Cluster`,
   bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,
-  serverNets: (names) => `Nicht im Entwurf: die Linux VLANs ${names}`,
-  moreBridges: (names) => `Nicht im Entwurf: die Bridges ${names}`,
+  serverNets: (names) => `Nicht in der Planung: die Linux VLANs ${names}`,
+  moreBridges: (names) => `Nicht in der Planung: die Bridges ${names}`,
   bridgeCalled: (there, planned) => `Die Bridge für die Gäste heisst ${there}, nicht ${planned}`,
   faster: (speed, planned) => `${speed}, schneller als die geplanten ${planned}`,
   osdsUnknown: 'Ceph-Disks nicht gelesen',
@@ -50,6 +50,9 @@ export const verify: Translation<typeof en> = {
     `${roles}: ${iface} hat ${found}, geplant ${planned}`,
   none: 'keine',
   ifaceDown: (iface) => `${iface} hat seine Adresse, ist aber down`,
+  portCount: (has) => `Netzwerkports: ${has}`,
+  portCountOther: (has, wants) => `Netzwerkports: ${has}, die Planung hat ${wants}`,
+  disksOther: (storage, has, wants) => `Disks von ${storage}: ${has}, die Planung hat ${wants}`,
   portsUnnamed:
     'Die Planung hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Namen kommen mit dem nächsten Lesen der Server: Lies sie erneut und übernimm sie, wo danach gefragt wird.',
   bondMissing: (bond) => `${bond} gibt es nicht oder ist kein Bond`,

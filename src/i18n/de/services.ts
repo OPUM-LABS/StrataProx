@@ -114,8 +114,8 @@ export const services: Translation<typeof en> = {
     intro:
       'StrataProx kann sehen, welche Programme in einem Gast laufen und welche Gäste einander nutzen. Bei Containern sagt es ihr Server. In eine VM schaut StrataProx nur, wenn du es erlaubst, bei jeder einzeln.',
     points: [
-      'Linux: Der Gast-Agent gibt die Liste der offenen Verbindungen und die Nameserver heraus. In der VM wird nichts ausgeführt.',
-      'Windows: Der Gast-Agent führt zwei Befehle aus, mit den Rechten des Systems. Sie zeigen nur etwas an und ändern nichts.',
+      'Linux: Der Guest Agent gibt die Liste der offenen Verbindungen und die Nameserver heraus. In der VM wird nichts ausgeführt.',
+      'Windows: Der Guest Agent führt zwei Befehle aus, mit den Rechten des Systems. Sie zeigen nur etwas an und ändern nichts.',
       'Gelesen werden nur Verbindungen zu privaten Adressen. Benutzernamen, Passwörter und Inhalte nicht.',
       'Es ist ein Blick auf einen Moment: Was zwei VMs nur nachts miteinander tun, kann fehlen.',
       'Die VM erhält ein Tag in Proxmox VE, das dort alle sehen. Nimm es weg, und StrataProx schaut nicht mehr hinein.',
@@ -124,19 +124,19 @@ export const services: Translation<typeof en> = {
     windowsText:
       'Der erste Befehl zeigt die Dienste von Windows; StrataProx behält davon nur die bekannten, etwa SQL Server. Der zweite zeigt die Verbindungen.',
     oldScript:
-      'Beim letzten Auslesen wurde noch in keinen Gast geschaut. Sind deine Server verbunden, aktualisiere das Skript unter Betrieb → Verbindungen und lies sie dann nochmals aus.',
+      'Beim letzten Lesen wurde noch in keinen Gast geschaut. Sind deine Server verbunden, aktualisiere das Skript unter Betrieb → Verbindungen und lies sie dann nochmals.',
     which: (host) => `Welche VMs auf ${host}?`,
     all: 'Alle wählen',
     none: 'Keine wählen',
-    noAgent: (names) => `Nicht möglich ohne den Gast-Agenten, der hier ausgeschaltet ist: ${names}`,
+    noAgent: (names) => `Nicht möglich ohne den Guest Agent, der hier ausgeschaltet ist: ${names}`,
     allowed: (n) => (n === 1 ? '1 VM ist erlaubt' : `${n} VMs sind erlaubt`),
-    seen: 'beim letzten Auslesen hineingeschaut',
+    seen: 'beim letzten Lesen hineingeschaut',
     waits: 'erlaubt, aber noch nicht hineingeschaut',
     off: 'ist aus',
     failed: {
-      agent: 'ihr Gast-Agent antwortet nicht',
+      agent: 'ihr Guest Agent antwortet nicht',
       refused:
-        'ihr Gast-Agent erlaubt es nicht. Bei RHEL und seinen Verwandten ist das Lesen von Dateien anfangs gesperrt, bei Windows vielleicht das Ausführen von Befehlen.',
+        'ihr Guest Agent erlaubt es nicht. Bei RHEL und seinen Verwandten ist das Lesen von Dateien anfangs gesperrt, bei Windows vielleicht das Ausführen von Befehlen.',
     },
     oneOnly: (tag) =>
       `Willst du es nur für eine VM beenden, entferne bei ihr in Proxmox VE das Tag ${tag}.`,

@@ -2,6 +2,7 @@ import type { Guest } from '../model/guests.ts';
 import { hostName } from '../model/naming.ts';
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
 import {
+  disksOn,
   holdsDisks,
   isLocal,
   planStorages,
@@ -66,7 +67,9 @@ export type StorageChange =
   /** Another storage is the one of new VMs; both are there before and after. */
   | { area: 'mark'; from: string; to: string }
   /** The number of paths to an extra SAN. */
-  | { area: 'extraPaths'; id: string; from: number; to: number };
+  | { area: 'extraPaths'; id: string; from: number; to: number }
+  /** The same pool on larger disks, swapped one after the other; `nodes`: the servers it is on. */
+  | { area: 'grow'; id: string; nodes: number[]; disks: number; from: number; to: number };
 
 /**
  * Whether the data fits where it goes, with Ceph's margins: `ok` up to the recommended fill
@@ -105,6 +108,7 @@ export function classOf(change: StorageChange): StorageClass {
     case 'mirror':
     case 'extraContent':
     case 'extraPaths':
+    case 'grow':
     case 'mark':
     case 'copies':
       return 'settings';
@@ -342,6 +346,26 @@ const sameDisks = (a: StorageDetails, b: StorageDetails): boolean =>
   JSON.stringify([a.layout, a.disks, a.diskNodes]) ===
     JSON.stringify([b.layout, b.disks, b.diskNodes]);
 
+/** Only larger disks in a pool that stands the loss of one: then each is swapped in its place. */
+function growth(
+  before: ProjectConfig,
+  old: PlanStorage,
+  after: ProjectConfig,
+  p: PlanStorage,
+): StorageChange | null {
+  if (p.kind !== 'local-zfs' || old.kind !== 'local-zfs') return null;
+  const [was, is] = [storageDetails(before, old), storageDetails(after, p)];
+  if (was.place !== 'own' || is.place !== 'own' || was.layout !== is.layout) return null;
+  const nodes = storageNodes(after, p);
+  if (nodes.join() !== storageNodes(before, old).join()) return null;
+  const pairs = nodes.map((n) => ({ n, a: disksOn(before, old, n), b: disksOn(after, p, n) }));
+  const same = pairs.every(({ a, b }) => a && b && a.disks === b.disks && a.media === b.media && b.sizeTb >= a.sizeTb); // prettier-ignore
+  const more = pairs.filter(({ a, b }) => a && b && b.sizeTb > a.sizeTb);
+  const first = more[0];
+  if (!same || !first || first.a!.disks < 2) return null;
+  return { area: 'grow', id: p.id, nodes: more.map((x) => x.n), disks: first.a!.disks, from: first.a!.sizeTb, to: first.b!.sizeTb }; // prettier-ignore
+}
+
 /**
  * Extra storages (v1.13 item 6), matched by storage ID: added, removed, or holding other
  * content or another number of SAN paths. The same ID on another kind or protocol is another
@@ -374,7 +398,9 @@ function extraChanges(
     const now = storageDetails(after, p);
     const then = storageDetails(before, old);
     // Its place or its disks; that somebody has said now which they are is no change.
-    if (isLocal(p) && (then.place !== now.place || !sameDisks(then, now))) {
+    const grown = growth(before, old, after, p);
+    if (grown) changes.push(grown);
+    else if (isLocal(p) && (then.place !== now.place || !sameDisks(then, now))) {
       const what = p.kind === 'local-zfs' ? 'zfsDisks' : 'localDisks';
       if (!unplanned.includes(what)) unplanned.push(what);
     }

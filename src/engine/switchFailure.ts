@@ -163,6 +163,20 @@ export function singleSwitchLinks(
     .filter((l) => l.traffic.length > 0);
 }
 
+/** Bridges beside the main one whose only cables reach one of several switches, with their link. */
+export function bridgesOnOne(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): { link: string; bridge: string }[] {
+  const cabling = switchCabling(config, plan);
+  const main = plan.assignments.find((a) => a.role === 'vm')?.link;
+  return uplinksOf(plan).flatMap((l) =>
+    l.bridge && l.name !== main && l.purposes.includes('bridge') && switchesOf(cabling, l.name).length === 1 // prettier-ignore
+      ? [{ link: l.name, bridge: l.bridge }]
+      : [],
+  );
+}
+
 /** The link the web interface and SSH hang on, when it reaches only one of two switches. */
 export function managementOnOne(config: ProjectConfig, plan: NetworkPlan): string | null {
   const link = plan.assignments.find((a) => a.role === 'management')?.link;
@@ -513,6 +527,11 @@ export function simulateSwitchFailure(
 
   let link = roleDown('vm');
   if (link) add('critical', t.vmDown(link));
+  // A bridge beside the main one has cables of its own.
+  const main = plan.assignments.find((a) => a.role === 'vm')?.link;
+  for (const l of uplinksOf(plan))
+    if (l.bridge && l.name !== main && l.purposes.includes('bridge') && links[l.name] === 'down')
+      add('critical', t.bridgeDown(l.bridge, l.name));
   link = roleDown('cephPublic');
   if (link) add('critical', t.cephPublicDown(link));
   link = roleDown('cephCluster');

@@ -1164,8 +1164,9 @@ export interface ActivityItem {
   server?: string;
   /** Of a read: what is read. */
   of?: 'cluster' | 'backup' | 'device';
-  /** Of a guest. */
+  /** Of a guest, and what it is called where `name` is its server. */
   guest?: number;
+  about?: string;
   phase?: 'preview' | 'create';
   /** Of servers that are read for the design, before there is a deployment. */
   reading?: true;

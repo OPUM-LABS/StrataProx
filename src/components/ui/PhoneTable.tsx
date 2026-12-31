@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
 
+/** What can be seen of a cell, without the words for screen readers. */
+const shown = (cell: Element): string => {
+  const all = cell.textContent ?? '';
+  return [...cell.querySelectorAll('.sr-only')]
+    .reduce((text, x) => text.replace(x.textContent ?? '', ''), all)
+    .trim();
+};
+
 /**
  * A table that is one on a wide screen. On a phone each row is a block with every fact under its
  * heading (`.phone-table` in index.css), so that nothing stands outside the screen. The headings
@@ -15,7 +23,8 @@ export function PhoneTable({
   useLayoutEffect(() => {
     const table = box.current?.querySelector('table');
     if (!table) return;
-    const heads = [...table.querySelectorAll('thead th')].map((h) => h.textContent?.trim() ?? '');
+    // Every cell of the head, as the corner of a table is often an empty one of its own kind.
+    const heads = [...table.querySelectorAll('thead tr:last-child > *')].map(shown);
     table.setAttribute('role', 'table');
     for (const part of table.querySelectorAll('thead, tbody'))
       part.setAttribute('role', 'rowgroup');
@@ -27,7 +36,7 @@ export function PhoneTable({
         // The first one is what the row is about.
         const head = i === 0 || (cell as HTMLTableCellElement).colSpan > 1 ? '' : (heads[i] ?? '');
         if (cell.getAttribute('data-label') !== head) cell.setAttribute('data-label', head);
-        cell.toggleAttribute('data-none', i > 0 && cell.textContent?.trim() === '–');
+        cell.toggleAttribute('data-none', i > 0 && shown(cell) === '–');
       });
   });
   return (

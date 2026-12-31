@@ -46,7 +46,7 @@ export const clusterImport: Translation<typeof en> = {
     `Auf den Servern laufen verschiedene Versionen (${v}). Alle auf dieselbe Version bringen.`,
   rooms: 'In welchen Räumen Server, Switches und Storage stehen. Der Plan geht von einem Raum aus.',
 
-  other: (what) => `Nicht ausgelesen: ${what}.`,
+  other: (what) => `Nicht gelesen: ${what}.`,
   left: {
     admins: 'Admin-Konten',
     ssh: 'SSH-Einstellungen',
@@ -78,7 +78,7 @@ export const clusterImport: Translation<typeof en> = {
   notificationsNone: 'Benachrichtigungen: nur die eingebaute Mail an root',
   byMail: (to, server) => `Mail an ${to} über ${server}`,
   mailUser: (user) =>
-    `Benachrichtigungen gehen an die Mail-Adresse des Benutzers ${user}, die nicht ausgelesen wird. Trag sie ein, damit der Entwurf sie kennt.`,
+    `Benachrichtigungen gehen an die Mail-Adresse des Benutzers ${user}, die nicht gelesen wird. Trag sie ein, damit die Planung sie kennt.`,
   mailMore: (addresses) => `Benachrichtigungen gehen auch an ${addresses}`,
   noFailures: 'Keine Benachrichtigungsregel meldet fehlgeschlagene Backups.',
   sendmail: (to) =>
@@ -112,12 +112,12 @@ export const clusterImport: Translation<typeof en> = {
   guestNetwork: (bridge, vlan) =>
     `Gäste auf ${bridge}${vlan === null ? ', ohne VLAN' : `, VLAN ${vlan}`}`,
   guestNetworkOld:
-    'Das Netz der Gäste. Die Datei stammt von einem älteren Skript; das aktuelle ausführen oder es eintragen.',
+    'Das Netz der VMs. Die Datei stammt von einem älteren Skript; das aktuelle ausführen oder es eintragen.',
   guestSubnet: (plan) =>
     `Das Subnetz der Gäste: Die Server kennen es nicht. Im Plan steht ${plan}, bis das richtige eingetragen ist.`,
   guestVlans: (list, bridge) => `Weitere Netze für Gäste: VLAN ${list} auf ${bridge}`,
   guestNetworks: (others, main) =>
-    `Einige Gäste sind in Netzen, für die der Plan keinen Platz hat (${others}). Als Netz der Gäste zeigt er ${main}; die anderen sind in der Liste markiert.`,
+    `Einige Gäste sind in Netzen, für die der Plan keinen Platz hat (${others}). Als Netz der VMs zeigt er ${main}; die anderen sind in der Liste markiert.`,
   bridge: (bridge) => `Die Bridge der Gäste heisst ${bridge}`,
   bridgeName: (bridge) =>
     `Die Bridge der Gäste ist ${bridge}, ein Name, den der Plan nicht übernehmen kann; dort heisst sie vmbr0. In kopierten Befehlen den Namen anpassen.`,

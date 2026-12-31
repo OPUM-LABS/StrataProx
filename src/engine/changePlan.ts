@@ -2,6 +2,7 @@ import { guestsToBridge } from './guestBridge.ts';
 import { upsForServers } from '../model/ups.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { cableChange, type CableAt } from './cableChange.ts';
+import { bringBack, goHome, keepConfigCommands, keepDisks, type OwnStorage } from './deadServer.ts'; // prettier-ignore
 import { cablesOfHost, cableTables, cableTablesText } from './cableTable.ts';
 import { pbsStorageId, plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { hostName } from '../model/naming.ts';
@@ -819,6 +820,14 @@ export function buildChangePlan(
     });
     return `${x.atRisk(name, list.join('; '))} `;
   }
+  /** Ceph and the cluster say nothing about a ZFS pool; `ill`: one of them has lost a disk. */
+  function poolCheck(ill = false): string[] {
+    const any = Object.values(currentReads(reads)).some((f) => (f.zfs?.length ?? 0) > 0);
+    const planned = planStorages(before).some((p) => p.kind === 'local-zfs' || p.kind === 'zfs-replication'); // prettier-ignore
+    return any || planned || ill
+      ? [`zpool status -x   ${ill ? t.before.health.poolIll : t.before.health.pool}`]
+      : [];
+  }
   function backupStep(): PlanStep {
     return step(
       'change.before.backup',
@@ -832,13 +841,16 @@ export function buildChangePlan(
   }
   const beforeSteps = [
     // Of a dead server the guests come first: then this stands after them (repairSteps).
-    ...(harmless(diff, before, target) || failed?.kind === 'server' ? [] : [backupStep()]),
+    ...((!failed && harmless(diff, before, target)) || failed?.kind === 'server' ? [] : [backupStep()]), // prettier-ignore
     step(
       'change.before.health',
       'validate',
       failed ? t.before.failed.title : t.before.health.title,
       failed ? t.before.failed.detail : t.before.health.detail,
-      failed ? healthCommands(before, t, expectFailed(failed.kind)) : healthCommands(before, t),
+      [
+        ...(failed ? healthCommands(before, t, expectFailed(failed.kind)) : healthCommands(before, t)), // prettier-ignore
+        ...poolCheck(failed?.kind === 'pool-disk' || failed?.kind === 'boot-disk'),
+      ],
     ),
   ];
 
@@ -1005,7 +1017,7 @@ export function buildChangePlan(
           id: `change.update.${s.id}`,
           key: `change.update.${s.id}`,
           // What the cluster has none of yet is no update.
-          title: oldSteps.has(item.stepId) ? t.update.title(s.title) : s.title,
+          title: !oldSteps.has(item.stepId) ? s.title : item.stepId === 'backup.job' ? t.update.job : t.update.title(s.title), // prettier-ignore
           detail: `${told}${oldSteps.has(item.stepId) ? t.update.detail(s.detail) : s.detail}`,
           kind: 'hand',
           script: undefined,
@@ -1757,6 +1769,8 @@ export function buildChangePlan(
       return says ? `${line(c)} · ${says}` : line(c);
     };
     const bundled = added.some(({ row }) => row.to !== undefined && row.lag);
+    /** Ports of servers with a cable afterwards, by the names they have then. */
+    const inUse = new Set(cableTables(target, plan, {}, locale).flatMap((s) => s.rows.map((r) => `${r.host} ${r.port}`))); // prettier-ignore
     return {
       add: added.length
         ? [
@@ -1794,9 +1808,20 @@ export function buildChangePlan(
               x.removeTitle,
               x.removeDetail,
               removed.map((c) => {
-                const now = c.row.node > 0 && all.added.find((y) => y.is !== undefined && y.is === c.is); // prettier-ignore
-                const called = now && now.row.port !== c.row.port ? ` · ${x.nowCalled(now.row.port)}` : ''; // prettier-ignore
-                return `${line(c, true)}${called}`;
+                if (c.row.node === 0 || !c.row.port) return line(c, true);
+                const now = all.added.find((y) => y.is !== undefined && y.is === c.is);
+                const same = now?.row.speed === c.row.speed;
+                const called = now && same && now.row.port !== c.row.port ? x.nowCalled(now.row.port) : ''; // prettier-ignore
+                // A name that means another port, or another cable, once the change is done.
+                const taken = !called && inUse.has(`${c.row.host} ${c.row.port}`);
+                return [
+                  line(c, true),
+                  x.oldCable(NIC_SPEED_LABEL[c.row.speed]),
+                  called,
+                  taken && x.notThat(c.row.port),
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
               }),
             ),
           ]
@@ -2498,8 +2523,18 @@ export function buildChangePlan(
         : before.storage.primary === 'zfs-replication'
           ? 'replica'
           : 'shared';
+    const own = ownStorages(n);
+    const config = keepConfigCommands(h, own, locale);
+    /** The guests that are started elsewhere by hand; null = not read. */
+    const moved = real.guestsOf(h)?.filter((g) => !(ha && g.check?.ha === true) && onItsDisks(g).length === 0 && !usesHardware(g)) ?? null; // prettier-ignore
+    /** What the change that waits had done on this very server already. */
+    const waits = change.paused?.change.name ?? '';
+    const touched = doneOn(h);
+    const of = (id: string, s: { title: string; detail: string; commands: string[] }) =>
+      step(`change.repair.${h}.${id}`, 'storage', s.title, s.detail, s.commands);
+    const dead = `${touched && `${x.touched(waits, h, touched)} `}${x.deadDetail(h)}`;
     const out: PlanStep[] = [
-      step(`change.repair.${h}.dead`, 'cluster', x.deadTitle(h), x.deadDetail(h), [
+      step(`change.repair.${h}.dead`, 'cluster', x.deadTitle(h), dead, [
         `ping -c 3 ${roleIp(planNetwork(before), 'management', n) ?? h}   ${x.deadPing(h)}`,
         `pvecm nodes   ${x.deadNodes(h)}`,
       ]),
@@ -2516,6 +2551,7 @@ export function buildChangePlan(
         `${x.guestsDetail(h, where, ha)}${someLost(h) ? ` ${x.someLost(h)}` : ''}`,
         [
           `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
+          x.onHost(stays.hostname),
           ...takeOver(h, stays.hostname, where !== 'local', ha),
         ],
       ),
@@ -2560,21 +2596,34 @@ export function buildChangePlan(
         [
           x.onHost(stays.hostname),
           ...(two ? [`pvecm expected 1   ${x.expected(h)}`] : []),
+          ...config.copy,
           `pvecm delnode ${h}   ${x.delnode}`,
           `pvecm status   ${t.removeServer.quorum}`,
-          `rm -r /etc/pve/nodes/${h}   ${x.leftovers}`,
+          config.remove,
         ],
       ),
+      ...(own.length > 0 ? [of('disks', keepDisks(h, own, locale))] : []),
       ...addSteps(n, stays).map((s) =>
         s.id === `change.add.${h}`
           ? {
               ...s,
               commands: `${s.commands}\npvecm updatecerts   ${x.updatecerts}`,
             }
-          : s,
+          : s.id === `change.add.${h}.prepare` && touched
+            ? { ...s, detail: `${x.asBefore(waits, h, touched)} ${s.detail}` }
+            : s,
       ),
       ...(two && hadHa ? [resume('repair')] : []),
       ...(cephBefore ? [cephStep([n], n.index <= 3 ? 0 : 3)] : []),
+      ...(own.length > 0 ? [of('back', bringBack(h, stays.hostname, own, locale))] : []),
+      ...(where !== 'local' && (moved?.length !== 0 || real.templatesOf(h).length > 0)
+        ? [
+            of(
+              'home',
+              goHome(h, stays.hostname, moved, real.templatesOf(h), where === 'replica', locale),
+            ),
+          ]
+        : []),
     );
     return out;
   }
@@ -3225,6 +3274,34 @@ export function buildChangePlan(
             ),
           ),
         );
+      } else if (c.area === 'grow') {
+        const pools = dataPools(Object.values(currentReads(reads)));
+        for (const n of allNodes(target).filter((m) => c.nodes.includes(m.index))) {
+          const h = n.hostname;
+          const pool = pools.find((p) => p.host === h && p.storages.includes(c.id));
+          const name = pool?.name ?? c.id;
+          settings.push(
+            step(
+              `change.extra.${c.id}.grow.${h}`,
+              'storage',
+              x.growTitle(name, h),
+              `${pool?.well === false ? `${x.growBroken} ` : ''}${x.growDetail(c.disks)}`,
+              [
+                t.shared.onHost(h),
+                `zpool status -v ${name}   ${x.growLook}`,
+                `zpool set autoexpand=on ${name}   ${x.growExpand}`,
+                `ls -l /dev/disk/by-id/ | grep -v part   ${x.growNames}`,
+                `# ${x.growEach(c.disks)}`,
+                `zpool offline ${name} <OLD-DISK>`,
+                `# ${x.growSwap}`,
+                `zpool replace ${name} <OLD-DISK> /dev/disk/by-id/<NEW-DISK>`,
+                `zpool status ${name}   ${x.growWait}`,
+                `# ${x.growLast}`,
+                `zpool list ${name}   ${x.growDone}`,
+              ],
+            ),
+          );
+        }
       } else if (c.area === 'extra' && c.op === 'remove') {
         const p = was.find((y) => y.id === c.id);
         if (p) (leavesWith(p) ? leaving : remove).push(...removeExtra(p, home));
@@ -3408,15 +3485,46 @@ export function buildChangePlan(
     const out = [...lines, ...templates];
     return out.length > 0 ? out : [`# ${t.names.noOthers(ha)}`];
   }
+  /** Titles of the steps of the waiting change that are done on this server already; '' = none. */
+  function doneOn(host: string): string {
+    const { paused } = change;
+    if (!paused) return '';
+    const p = buildChangePlan(paused.config, paused.change, locale, reads, backupServer, paused.guests); // prettier-ignore
+    return p.change
+      .filter((s) => paused.ticks[s.key] === true && s.id.split('.').includes(host))
+      .map((s) => t.repair.quoted(s.title))
+      .join(', ');
+  }
+  /** The storages on disks of a dead server that hold guests; all of them where nothing was read. */
+  function ownStorages(n: NodeInfo): OwnStorage[] {
+    const guests = real.guestsOf(n.hostname) ?? null;
+    const pools = dataPools(Object.values(currentReads(reads))).filter(
+      (p) => p.host === n.hostname,
+    );
+    return planStorages(before)
+      .filter((p) => isLocal(p) && (p.nodes ?? [n.index]).includes(n.index))
+      .map((p) => {
+        const place = p.main ? before.storage.local.place : before.storage.extra[p.index!]?.place;
+        const system = place === 'system';
+        const zfs = p.kind === 'local-zfs';
+        return {
+          id: p.id,
+          pool: !zfs ? null : system ? 'rpool' : pools.find((x) => x.storages.includes(p.id))?.name ?? p.id, // prettier-ignore
+          system,
+          guests: guests && guests.filter((g) => onItsDisks(g).includes(p.id)),
+        };
+      })
+      .filter((s) => s.guests === null || s.guests.length > 0);
+  }
   function someLost(host: string): boolean {
     return (real.guestsOf(host) ?? []).some((g) => onItsDisks(g).length > 0);
   }
   /** The guests of a dead server, started on another one that reaches their disks. */
   function takeOver(host: string, to: string, disksThere: boolean, ha: boolean): string[] {
     const x = t.repair;
-    const guests = disksThere
-      ? real.guestsOf(host)?.filter((g) => !ha || g.check?.ha !== true)
-      : undefined;
+    const guests = real.guestsOf(host)?.filter((g) => !ha || g.check?.ha !== true);
+    // Their configuration stays where it is: without the disks it is of no use elsewhere.
+    if (!disksThere && !guests) return [`# ${x.restoreEach}`];
     const dir = (type: string) => (type === 'vm' ? 'qemu-server' : 'lxc');
     if (!guests || guests.length > 40)
       return [
@@ -3424,7 +3532,11 @@ export function buildChangePlan(
         `mv /etc/pve/nodes/${host}/lxc/<CTID>.conf /etc/pve/nodes/${to}/lxc/`,
         `qm start <VMID>; pct start <CTID>   ${x.guestsStart(to)}`,
       ];
-    if (guests.length === 0) return [`# ${t.names.noOthers(ha)}`];
+    // A template runs nowhere, so nobody misses it until its folder is gone.
+    const templates = disksThere
+      ? real.templatesOf(host).map((x) => `mv /etc/pve/nodes/${host}/qemu-server/${x.id}.conf /etc/pve/nodes/${to}/qemu-server/   # ${t.names.template(x.name)}`) // prettier-ignore
+      : [];
+    if (guests.length === 0) return templates.length > 0 ? templates : [`# ${t.names.noOthers(ha)}`]; // prettier-ignore
     const lost = guests.filter((g) => onItsDisks(g).length > 0);
     const reach = guests.filter((g) => !lost.includes(g));
     const named = (g: LiveGuest) => `${g.name} (${g.id})`.trim();
@@ -3433,14 +3545,14 @@ export function buildChangePlan(
       const none = cover?.find((c) => c.guest.id === g.id)?.worth === 'none';
       return `# ${(none ? x.noBackup : x.fromBackup)(named(g), onItsDisks(g).join(', '))}`;
     });
-    if (reach.length === 0) return onlyBackup;
+    if (reach.length === 0) return [...onlyBackup, ...templates];
     return [
       ...onlyBackup,
       ...reach.map(
         (g) =>
           `mv /etc/pve/nodes/${host}/${dir(g.type)}/${g.id}.conf /etc/pve/nodes/${to}/${dir(g.type)}/${g.name ? `   # ${g.name}` : ''}`,
       ),
-      t.shared.onHost(to),
+      ...templates,
       ...reach.map((g) =>
         usesHardware(g)
           ? `# ${t.names.lostHardware(named(g))}`
@@ -3454,9 +3566,10 @@ export function buildChangePlan(
   function onItsDisks(g: LiveGuest): string[] {
     const known = change.guests?.find((x) => x.id === g.id);
     const ids = known ? guestStorageIds(known) : [];
-    return planStorages(before)
-      .filter((p) => (isLocal(p) || p.kind === 'local-zfs') && ids.includes(p.id))
-      .map((p) => p.id);
+    const own = planStorages(before).filter((p) => isLocal(p) || p.kind === 'local-zfs');
+    const on = own.filter((p) => ids.includes(p.id));
+    // Without a word about it, a VM is on the main storage.
+    return (on.length === 0 && ids.length === 0 ? own.filter((p) => p.main) : on).map((p) => p.id);
   }
   /** Storages that no other server has and that hold disks of this guest: it cannot go anywhere. */
   function onlyOn(g: LiveGuest): string[] {
@@ -3567,6 +3680,7 @@ export function buildChangePlan(
       t.after.health.detail(nodes.length),
       [
         ...healthCommands(target, t),
+        ...poolCheck(),
         ...(isCluster(target) ? [`pvecm nodes   ${t.after.health.nodes}`] : []),
       ],
     ),

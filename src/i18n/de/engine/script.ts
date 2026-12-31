@@ -58,7 +58,7 @@ export const script: Translation<typeof en> = {
       'Den Netzwerkkarten die Namen des Plans geben (%s)? Sie gelten nach dem Neustart, und das geplante Netzwerk braucht sie.',
     namesLater: 'i Die Netzwerkkarten behalten vorerst ihre Namen.',
     nicsDiffer:
-      '! Anzahl, Geschwindigkeit oder Namen der Karten weichen vom Plan ab. Die echten Namen im Schritt Netzwerk eintragen (oder den Server dort einlesen), dann dieses Skript neu herunterladen.',
+      '! Anzahl, Geschwindigkeit oder Namen der Karten weichen vom Plan ab. Die echten Namen im Schritt Netzwerk eintragen (oder den Server dort lesen), dann dieses Skript neu herunterladen.',
     networkAfterReboot:
       'Die Netzwerkkonfiguration folgt nach dem Neustart, wenn die Karten ihre Namen haben.',
     mgmtMoves:

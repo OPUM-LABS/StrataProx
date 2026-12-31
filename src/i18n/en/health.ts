@@ -153,7 +153,7 @@ export const health = {
     live: (n: number) => `On the running servers (${n})`,
     design: (n: number) => `In the design (${n})`,
     liveText: (day: string) =>
-      `As read on ${day}. No setting in the design repairs these; they go away once the servers are read again.`,
+      `As read on ${day}. No setting in the design repairs these. Once they are put right on the servers, the next read takes them away.`,
     accepted: 'Accepted risks',
     acceptedText:
       'You decided to live with these. They come back when the settings behind them change. On the day to look at them again, they are a task on the Operation page.',
@@ -174,6 +174,7 @@ export const health = {
   /** The sign at the frame of a setting. */
   showWarning: (titles: string) => `Show the warning: ${titles}`,
   aboutSetting: 'About this setting',
+  withChange: 'Design check, with the change',
   sidebar: {
     allClear: 'No critical findings and no warnings.',
     concerns: {
@@ -184,7 +185,9 @@ export const health = {
       step: 'Nothing wrong in what is entered here so far.',
     },
     toSay: (n: number) =>
-      n === 1 ? 'One question is still open: it stands in the box at the top of the page.' : `${n} questions are still open: they stand in the box at the top of the page.`, // prettier-ignore
+      n === 1 ? 'One question is still open:' : `${n} questions are still open:`,
+    advice: (n: number) =>
+      n === 1 ? '1 recommendation for this step' : `${n} recommendations for this step`,
     ports: 'Ports per server',
     portsHint:
       'Number and width = speed in Gbit/s. The colours are those of the live topology: what a port carries.',

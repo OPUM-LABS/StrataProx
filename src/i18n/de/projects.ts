@@ -14,7 +14,7 @@ export const projects: Translation<typeof en> = {
     toCustomers: 'Füge sie zuerst hinzu',
     /** On the website, at once: what it can do and what not. */
     webOnly:
-      'Hier im Browser plant es und macht die Dokumente und Befehle. Um Server einzulesen, zu installieren und zu überwachen, braucht es das selbst betriebene StrataProx, das auch kostenlos ist.',
+      'Hier im Browser plant es und macht die Dokumente und Befehle. Um Server zu lesen, zu installieren und zu überwachen, braucht es das selbst betriebene StrataProx, das auch kostenlos ist.',
     webGet: 'So bekommst du es',
     welcomeText:
       'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
@@ -40,7 +40,7 @@ export const projects: Translation<typeof en> = {
       },
       file: {
         title: 'Eine Projektdatei',
-        text: 'Aus StrataProx exportiert oder vom Collector-Skript geschrieben.',
+        text: 'Aus StrataProx exportiert oder vom Sammelskript geschrieben.',
       },
     },
     next: {
@@ -114,11 +114,11 @@ export const projects: Translation<typeof en> = {
     title: (name) => `Versionen von „${name}“`,
     close: 'Schliessen',
     intro:
-      'StrataProx behält die neusten Versionen jedes Projekts, dann eine für alle zehn Minuten, jede Stunde und jeden Tag, 30 Tage lang. Die vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder dem Auslesen anderer Server bleiben länger, und am längsten die, die du mit einem Namen sicherst. Stellst du eine wieder her, wird sie zur aktuellen Version. Die ersetzte bleibt in dieser Liste, so lässt sich auch das rückgängig machen.',
+      'StrataProx behält die neusten Versionen jedes Projekts, dann eine für alle zehn Minuten, jede Stunde und jeden Tag, 30 Tage lang. Die vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder dem Lesen anderer Server bleiben länger, und am längsten die, die du mit einem Namen sicherst. Stellst du eine wieder her, wird sie zur aktuellen Version. Die ersetzte bleibt in dieser Liste, so lässt sich auch das rückgängig machen.',
     loading: 'Wird geladen …',
     none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
     named: (name) => `damals „${name}“ benannt`,
-    byRead: 'Server vom nächtlichen Auslesen aktualisiert',
+    byRead: 'Server vom nächtlichen Lesen aktualisiert',
     marked:
       'Vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder anderen Servern',
     openCopy: 'Als Kopie hinzufügen',
@@ -183,7 +183,7 @@ export const projects: Translation<typeof en> = {
     toPeople: 'Zu den Personen',
     mail: {
       title: 'Bericht für diesen Kunden',
-      text: 'Nach dem nächtlichen Auslesen: was in seinen Projekten nicht stimmt und was fällig ist, und nichts über andere. Er geht zusätzlich zur E-Mail für dein eigenes Team hinaus.',
+      text: 'Nach dem nächtlichen Lesen: was in seinen Projekten nicht stimmt und was fällig ist, und nichts über andere. Er geht zusätzlich zur E-Mail für dein eigenes Team hinaus.',
       to: 'Geht an',
       nobody: 'Noch niemand.',
       language: 'Sprache',
@@ -461,10 +461,10 @@ export const projects: Translation<typeof en> = {
     loading: 'Die Nächte werden gesucht …',
     failed: 'Die Nächte liessen sich nicht laden. Versuch es nochmals.',
     onlyLast:
-      'Hier gibt es keine Nächte zur Auswahl. Das Projekt hat aber noch das letzte Auslesen seiner Server.',
+      'Hier gibt es keine Nächte zur Auswahl. Das Projekt hat aber noch das letzte Lesen seiner Server.',
     onlyDesign:
-      'Die Server dieses Projekts wurden nie ausgelesen. Das neue Projekt hat dann nur, was in der Planung steht.',
-    last: (at) => `Zuletzt ausgelesen: ${at}`,
+      'Die Server dieses Projekts wurden nie gelesen. Das neue Projekt hat dann nur, was in der Planung steht.',
+    last: (at) => `Zuletzt gelesen: ${at}`,
     design: 'Nur die Planung',
     suggested: 'Vorschlag',
     had: (servers, guests) => `${servers} Server, ${guests === 1 ? '1 Gast' : `${guests} Gäste`}`,
@@ -494,7 +494,7 @@ export const projects: Translation<typeof en> = {
       text: 'Hier war es in jener Nacht anders als in der Planung, oder die Planung kann es nicht zeigen.',
     },
     unread: (hosts) =>
-      `In jener Nacht nicht ausgelesen: ${hosts}. Für sie hat das neue Projekt nur, was in der Planung steht.`,
+      `In jener Nacht nicht gelesen: ${hosts}. Für sie hat das neue Projekt nur, was in der Planung steht.`,
     never: {
       title: 'Das hatte StrataProx nie',
       text: 'Es muss von anderswo kommen oder von Hand eingerichtet werden:',
@@ -503,7 +503,7 @@ export const projects: Translation<typeof en> = {
         'Passwörter, zweite Faktoren, Schlüssel, Zertifikate und die Werte von API-Tokens',
       ],
       access:
-        'Benutzer, Rechte und Firewall-Regeln, die in Proxmox VE erstellt wurden: Diese Auslesung hat sie nicht',
+        'Benutzer, Rechte und Firewall-Regeln, die in Proxmox VE erstellt wurden: Das letzte Lesen hat sie nicht',
     },
     createText: (lost) =>
       `„${lost}“ bleibt, wie es ist, mit allen Nächten. Ist davon noch eine Bereitstellung offen, beende sie zuerst: Zwei können nicht dieselben Server einrichten.`,
@@ -516,7 +516,7 @@ export const projects: Translation<typeof en> = {
         'Zuletzt, wenn Cluster, Speicher und Backup-Server eingerichtet sind. Jeder Gast bekommt sein neuestes Backup.',
       back: (n, all) =>
         n === all ? `Alle ${all} Gäste sind zurück` : `${n} von ${all} Gästen sind zurück`,
-      unread: 'Noch wurden keine Gäste ausgelesen',
+      unread: 'Noch wurden keine Gäste gelesen',
       missing: (names) => `Es fehlen noch: ${names}`,
       differs: (names) => `Anders als in jener Nacht: ${names}`,
       then: 'Wenn alle laufen, führ das Skript des Backup-Servers nochmals aus und sag es ihm: Bis dahin löscht es kein altes Backup.',
@@ -562,7 +562,7 @@ export const projects: Translation<typeof en> = {
     takeBack: 'Zurücknehmen',
     act: {
       reads: 'Den Server wählen',
-      read: 'Server auslesen',
+      read: 'Server lesen',
       look: 'Ansehen',
       setting: 'Zur Einstellung',
       key: 'Ausgedruckt und weggelegt',
@@ -580,12 +580,12 @@ export const projects: Translation<typeof en> = {
     items: {
       reads: {
         title: 'Ein Stand, zu dem es zurückgeht',
-        ok: (at) => `Zuletzt ausgelesen am ${at}.`,
+        ok: (at) => `Zuletzt gelesen am ${at}.`,
         missing:
-          'Dieses Projekt folgt keinem Server, darum behält StrataProx keine Nächte. Wähl einen, dann liest es den Cluster jede Nacht aus.',
+          'Dieses Projekt folgt keinem Server, darum behält StrataProx keine Nächte. Wähl einen, dann liest es den Cluster jede Nacht.',
         byHand:
-          'Lies die Server ab und zu aus: Ein Neuaufbau beginnt beim letzten Auslesen. Ein eigenes StrataProx im Netz macht es jede Nacht.',
-        old: (at) => `Zuletzt ausgelesen am ${at}. Seither nicht mehr: Ist der Server erreichbar?`,
+          'Lies die Server ab und zu: Ein Neuaufbau beginnt beim letzten Lesen. Ein eigenes StrataProx im Netz macht es jede Nacht.',
+        old: (at) => `Zuletzt gelesen am ${at}. Seither nicht mehr: Ist der Server erreichbar?`,
       },
       guests: {
         title: 'Ein Backup von jeder VM und jedem Container',
@@ -593,11 +593,13 @@ export const projects: Translation<typeof en> = {
           'Es gibt noch keine VM und keinen Container. Das kommt mit dem ersten Gast an die Reihe.',
         ok: 'Jeder Gast ist in einem Backup-Job, und die letzten endeten gut.',
         notTold:
-          'Jeder Gast ist in einem Backup-Job. Ob die letzten Backups gut endeten, ist nicht bekannt: Beim letzten Auslesen war es nicht zu sehen.',
-        missing: 'Kein Auslesen sagt, ob jeder Gast gesichert wird.',
+          'Jeder Gast ist in einem Backup-Job. Ob die letzten Backups gut endeten, ist nicht bekannt: Beim letzten Lesen war es nicht zu sehen.',
+        missing: 'Kein Lesen sagt, ob jeder Gast gesichert wird.',
         unusable: (names) =>
           `Kein Backup, das sich wiederherstellen liesse, weil es fehlt, zu alt oder beschädigt ist: ${names}`,
         without: (names) => `Ohne Backup, und nach einem Verlust weg: ${names}`,
+        byHand: (names) =>
+          `In keinem Backup-Job. Es gibt ein Backup, aber von selbst kommt kein neues: ${names}`,
         failed: (names) => `Das letzte Backup schlug fehl auf ${names}.`,
         none: 'Diese Planung hat keine Backups. Nach einem Verlust wären alle Daten weg.',
         accepted: (at) =>
@@ -645,7 +647,7 @@ export const projects: Translation<typeof en> = {
         ok: (at) =>
           `Heruntergeladen am ${at}. Liegt sie auf einem anderen Computer, weg vom Cluster?`,
         missing:
-          'Die Planung, das letzte Auslesen und die Liste der Gäste in einer Datei. Damit kann jedes StrataProx den Neuaufbau beginnen, auch ein neues. Namen und Adressen stehen darin, aber keine Passwörter.',
+          'Die Planung, das letzte Lesen und die Liste der Gäste in einer Datei. Damit kann jedes StrataProx den Neuaufbau beginnen, auch ein neues. Namen und Adressen stehen darin, aber keine Passwörter.',
         old: (at) => `Die letzte ist vom ${at}. Lade eine neue herunter.`,
         changed: 'Die Planung wurde seit der letzten geändert. Lade eine neue herunter.',
       },
@@ -681,13 +683,13 @@ export const projects: Translation<typeof en> = {
     guide: {
       title: 'In drei Schritten',
       steps: {
-        read: 'Cluster auslesen',
+        read: 'Cluster lesen',
         check: 'Prüfen, was erkannt wurde',
         create: 'Projekt anlegen',
       },
       now: {
         read: {
-          title: 'Jetzt: den Cluster auslesen',
+          title: 'Jetzt: den Cluster lesen',
           text: 'Wähle unten einen der Wege. Ein Server genügt, er kennt die anderen.',
         },
         check: {
@@ -700,43 +702,43 @@ export const projects: Translation<typeof en> = {
         },
       },
       locked: {
-        check: 'Öffnet sich, sobald der Cluster ausgelesen ist.',
+        check: 'Öffnet sich, sobald der Cluster gelesen ist.',
         create: 'Öffnet sich nach dem Prüfen.',
       },
     },
-    way: 'Wie soll er ausgelesen werden?',
+    way: 'Wie soll er gelesen werden?',
     ways: {
       live: {
-        title: 'StrataProx liest ihn aus',
+        title: 'StrataProx liest ihn',
         text: 'Der einfachste Weg: die Adresse eines Servers und sein root-Passwort, einmal verwendet.',
       },
       script: {
         title: 'Mit einem Skript',
-        text: 'Du führst den Collector auf einem Server aus und lädst seine Datei hier.',
+        text: 'Du führst das Sammelskript auf einem Server aus und lädst seine Datei hier.',
       },
-      file: { title: 'Ich habe die Datei', text: 'Vom Collector-Skript geschrieben.' },
+      file: { title: 'Ich habe die Datei', text: 'Vom Sammelskript geschrieben.' },
     },
     checkText: 'Das wird das Projekt enthalten. Es ist nur hier, bis du es anlegst.',
     goOn: 'Stimmt so, weiter',
     toOperation: 'Zur Seite Betrieb',
-    drop: 'Die Datei hier ablegen: eine Projektdatei oder eine oder mehrere Dateien des Collector-Skripts',
+    drop: 'Die Datei hier ablegen: eine Projektdatei oder eine oder mehrere Dateien des Sammelskripts',
     liveText:
-      'StrataProx meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest nur, die anderen Server über das eigene SSH des Clusters. Das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+      'StrataProx meldet sich einmal mit dem root-Passwort eines Servers an. Das Sammelskript liest nur, die anderen Server über das eigene SSH des Clusters. Das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
     stay: 'Verbunden bleiben',
     stayText:
-      'Dann kann StrataProx den Cluster ohne Passwort neu auslesen und tut das auch jede Nacht. Dafür hinterlässt es zwei Dinge auf diesem Server: den Collector und einen Schlüssel, der nur den Collector starten kann. Beides kannst du jederzeit wieder wegnehmen.',
+      'Dann kann StrataProx den Cluster ohne Passwort neu lesen und tut das auch jede Nacht. Dafür hinterlässt es zwei Dinge auf diesem Server: das Sammelskript und einen Schlüssel, der nur das Sammelskript starten kann. Beides kannst du jederzeit wieder wegnehmen.',
     onceText:
-      'Auf den Servern bleibt nichts zurück. Um sie neu auszulesen, gibst du das Passwort wieder ein.',
+      'Auf den Servern bleibt nichts zurück. Um sie neu zu lesen, gibst du das Passwort wieder ein.',
     address: 'Adresse eines Servers des Clusters',
     showFingerprint: 'Seinen Fingerabdruck zeigen',
     readCluster: 'Cluster lesen',
-    readFailed: 'Der Collector lief nicht durch:',
+    readFailed: 'Das Sammelskript lief nicht durch:',
     notOurs: (name) =>
-      `${name} ist keine Datei von StrataProx: weder ein Projekt noch eine Datei des Collector-Skripts.`,
+      `${name} ist keine Datei von StrataProx: weder ein Projekt noch eine Datei des Sammelskripts.`,
     broken: (name) =>
       `${name} ist ein Projekt von StrataProx, aber abgeschnitten oder beschädigt. Speichere es noch einmal als Datei.`,
-    dropHint: 'Zum Importieren ablegen: eine Projektdatei oder eine Datei des Collector-Skripts',
-    dropped: 'Das ist eine Datei des Collector-Skripts',
+    dropHint: 'Zum Importieren ablegen: eine Projektdatei oder eine Datei des Sammelskripts',
+    dropped: 'Das ist eine Datei des Sammelskripts',
     droppedText:
       'Mach ein neues Projekt aus ihrem Cluster, oder lade sie dort, wofür sie gedacht ist: die Hardware neuer Server in der Planung, die Prüfung nach dem Aufbau oder die Gäste.',
     droppedNew: 'Neues Projekt daraus machen',
@@ -978,6 +980,7 @@ export const projects: Translation<typeof en> = {
     page: 'Den Cluster ändern',
     onPage: 'Auf dieser Seite',
     banner: (name) => `Änderung „${name}“ ist offen`,
+    bannerRepair: 'Etwas wird ersetzt. Die Planung bleibt, wie sie ist.',
     bannerText:
       'Die Planung bearbeitet das Ziel: wie der Cluster danach aussehen soll, nicht den Cluster, wie er heute läuft.',
     tabOpen: 'eine Änderung ist offen',
@@ -1098,6 +1101,8 @@ export const projects: Translation<typeof en> = {
       option: (pool, host, bad) =>
         `${pool} auf ${host}${bad ? ' · eine Disk fehlt oder hat Fehler' : ''}`,
       bad: 'Beim letzten Lesen fehlte eine Disk, oder der Pool hatte Fehler.',
+      doneSince: (host) =>
+        `Seit dem letzten Lesen wurde eine Disk eines Pools auf ${host} ersetzt. Lies die Server noch einmal, bevor du eine weitere ersetzt.`,
       noSpare: 'Fällt jetzt noch eine aus, kann alles darauf verloren gehen.',
       spare: (n) =>
         n === 1
@@ -1141,9 +1146,17 @@ export const projects: Translation<typeof en> = {
       begun: (steps) =>
         `${steps === 1 ? 'Einer ihrer Schritte ist' : `${steps} ihrer Schritte sind`} schon erledigt, die Server können also von den Namen und Adressen hier abweichen: Dieser Plan richtet sich nach dem Cluster, wie er vor jener Änderung war.`,
       one: (name) =>
-        `„${name}“ wartet schon. Schliess zuerst diese Reparatur ab oder brich sie ab, dann kommt die nächste.`,
+        `„${name}“ wartet schon, und dahinter eine weitere Änderung. Schliess zuerst diese Reparatur ab oder brich sie ab, dann kommt die nächste.`,
       back: (name) => `„${name}“ geht dort weiter, wo sie stand.`,
+      backSoon: (name) =>
+        `„${name}“ geht danach weiter; Schritte davon, die die Reparatur rückgängig gemacht haben kann, sind wieder offen.`,
+      backAgain: (name) =>
+        `„${name}“ geht weiter. Diese Schritte davon sind wieder offen, weil die Reparatur sie rückgängig gemacht haben kann:`,
       open: 'Ist etwas ausgefallen?',
+      bar: (names) =>
+        `„${names.replaceAll('“, “', '“, „')}“ wartet, bis sie erledigt ist. Die Planung zeigt den Cluster, wie er davor war.`,
+      order: (name) =>
+        `Die Teile für „${name}“, die wartet, stehen nicht in dieser Liste. Sie kommen mit ihr zurück.`,
     },
     serverLabel: 'Welcher Server?',
     noServer: 'Welcher Server?',
@@ -1186,6 +1199,8 @@ export const projects: Translation<typeof en> = {
     finishDiffers: 'Wie zuletzt gelesen, sind die Server noch nicht wie geplant:',
     finishOpen: (open) =>
       `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann hält StrataProx das Ziel für den laufenden Cluster.`,
+    cancelDead: (done, host) =>
+      `${done === 1 ? 'Ein Schritt ist' : `${done} Schritte sind`} abgehakt. Abbrechen setzt nur das Projekt zurück, nicht die Server: Was woanders gestartet wurde, bleibt dort, und ist ${host} aus dem Cluster entfernt, kommt er nicht von selbst zurück. Brich nur ab, wenn ${host} wieder läuft und nicht entfernt wurde. Trotzdem abbrechen?`,
     cancelStarted: (done) =>
       `${done === 1 ? 'Ein Schritt der Änderung ist' : `${done} Schritte der Änderung sind`} abgehakt, die Server sind also wohl nicht mehr wie vorher. Abbrechen setzt nur das Projekt zurück, nicht die Server. Die Schritte zuerst auf den Servern rückgängig machen, oder die Änderung stattdessen abschliessen. Trotzdem abbrechen?`,
     notPossible: 'Jetzt nicht möglich: warum, und was du tun kannst',
@@ -1266,6 +1281,7 @@ export const projects: Translation<typeof en> = {
       facts: 'Was anders ist',
       fate: {
         failed: 'ausgefallen',
+        disk: 'läuft, eine Disk ist ausgefallen',
         stays: 'bleibt',
         new: 'neu',
         gone: 'geht',

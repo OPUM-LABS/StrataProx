@@ -21,13 +21,13 @@ export const service: Translation<typeof en> = {
     notices: {
       outdated: (name) => `${name}: das Sammelskript ist zu alt`,
       outdatedText:
-        'Richte die Verbindung neu ein, dann kannst du hier wieder auslesen. Das nächtliche Auslesen geht weiter.',
+        'Richte die Verbindung neu ein, dann kannst du hier wieder lesen. Das nächtliche Lesen geht weiter.',
       update: (name) => `${name}: Es gibt eine Aktualisierung für das Skript`,
       version: 'Es gibt ein neueres StrataProx',
-      unread: (name) => `${name} liess sich nicht auslesen`,
+      unread: (name) => `${name} liess sich nicht lesen`,
       unsent: (name) => `Die letzte Nachricht kam nicht an: ${name}`,
       email: 'E-Mail',
-      unsentText: 'StrataProx versucht es nach dem nächsten nächtlichen Auslesen wieder.',
+      unsentText: 'StrataProx versucht es nach dem nächsten nächtlichen Lesen wieder.',
       toSettings: 'Zu den Einstellungen',
     },
     runs: (n) => (n === 1 ? '1 läuft' : `${n} laufen`),
@@ -63,7 +63,7 @@ export const service: Translation<typeof en> = {
       setup: 'Einrichtungsskript',
       cluster: 'Cluster-Skript',
       join: 'dem Cluster beitreten',
-      read: 'auslesen',
+      read: 'lesen',
       backup: 'Skript des Backup-Servers',
       disks: 'Disks leeren',
       restore: 'Gäste zurückholen',
@@ -81,16 +81,16 @@ export const service: Translation<typeof en> = {
     },
     what: {
       read: {
-        stopped: (name) => `Das Auslesen von ${name} wurde angehalten`,
-        running: (name) => `${name} wird ausgelesen`,
-        done: (name) => `${name} wurde ausgelesen`,
-        failed: (name) => `${name} liess sich nicht auslesen`,
+        stopped: (name) => `Das Lesen von ${name} wurde angehalten`,
+        running: (name) => `${name} wird gelesen`,
+        done: (name) => `${name} wurde gelesen`,
+        failed: (name) => `${name} liess sich nicht lesen`,
       },
       readOnce: {
-        stopped: (name) => `Das Auslesen des Clusters von ${name} wurde angehalten`,
-        running: (name) => `Der Cluster von ${name} wird ausgelesen`,
-        done: (name) => `Der Cluster von ${name} wurde ausgelesen`,
-        failed: (name) => `Der Cluster von ${name} liess sich nicht auslesen`,
+        stopped: (name) => `Das Lesen des Clusters von ${name} wurde angehalten`,
+        running: (name) => `Der Cluster von ${name} wird gelesen`,
+        done: (name) => `Der Cluster von ${name} wurde gelesen`,
+        failed: (name) => `Der Cluster von ${name} liess sich nicht lesen`,
       },
       backup: {
         running: () => 'StrataProx wird gesichert',
@@ -171,47 +171,49 @@ export const service: Translation<typeof en> = {
   reads: {
     foreign: {
       title: 'Ein anderer Cluster als der in diesem Projekt',
-      read: 'Was ausgelesen wurde',
+      read: 'Was gelesen wurde',
       own: 'Was dieses Projekt hat',
       cluster: (name) => `Cluster „${name}“`,
       cards: 'Die Namen sind gleich, aber keine einzige Netzwerkkarte: Es sind andere Maschinen.',
-      text: 'Übernimmst du es, ersetzt es, was StrataProx von diesen Servern weiss. Sicherheit, Betrieb und das nächtliche Auslesen handeln dann vom anderen Cluster.',
+      text: 'Übernimmst du es, ersetzt es, was StrataProx von diesen Servern weiss. Sicherheit, Betrieb und das nächtliche Lesen handeln dann vom anderen Cluster.',
       leave: 'Nicht übernehmen',
       take: 'Er gehört hierher, übernehmen',
       stays:
         'Übernimmst du es nicht, ändert sich in diesem Projekt nichts. Ein verbundener Server bleibt unter „Verbindungen“, wo ihn das richtige Projekt übernehmen kann.',
     },
     stop: 'Anhalten',
-    stopOf: (name) => `Auslesen von ${name} anhalten`,
-    stoppedAt: (at) => `Angehalten: ${at}. Was zuletzt ausgelesen wurde, bleibt.`,
-    title: 'Server auslesen',
-    text: 'Das Auslesen ändert nichts an ihnen.',
-    at: (when) => `Ausgelesen am ${when}`,
-    never: 'Noch nicht ausgelesen',
-    settingUp: 'StrataProx richtet diese Server gerade ein und liest sie von selbst aus.',
-    servers: 'Die Server dieses Projekts auslesen',
+    stopOf: (name) => `Lesen von ${name} anhalten`,
+    stoppedAt: (at) => `Angehalten: ${at}. Was zuletzt gelesen wurde, bleibt.`,
+    title: 'Server lesen',
+    text: 'Das Lesen ändert nichts an ihnen.',
+    at: (when) => `Gelesen am ${when}`,
+    never: 'Noch nicht gelesen',
+    settingUp: 'StrataProx richtet diese Server gerade ein und liest sie von selbst.',
+    servers: 'Die Server dieses Projekts lesen',
     devices: (n) => (n === 1 ? '1 andere Maschine' : `${n} andere Maschinen`),
     other: 'Anderer Weg',
     connections: 'Verbindungen',
     connectionsText:
-      'Was StrataProx ausliest oder woran es dich erinnert: die Server, der Backup-Server, NAS, Firewalls und andere Geräte.',
+      'Was StrataProx liest oder woran es dich erinnert: die Server, der Backup-Server, NAS, Firewalls und andere Geräte.',
     serversTitle: 'Server und Backup-Server',
-    serversText: 'StrataProx liest sie über SSH aus. Es ändert nichts an ihnen.',
+    serversText: 'StrataProx liest sie über SSH. Es ändert nichts an ihnen.',
     nightly: (at) =>
-      `Sie werden auch jede Nacht um ${at} ausgelesen. Wann, und was sich geändert hat:`,
+      `Sie werden auch jede Nacht um ${at} gelesen. Wann, und was sich geändert hat:`,
     onlyHosted: 'Nur im selbst betriebenen StrataProx',
     onlyHostedText:
-      'Diese Version im Browser hat keine Verbindung zu deinen Servern. Hier liest du sie von Hand mit dem Sammelskript aus.',
+      'Diese Version im Browser hat keine Verbindung zu deinen Servern. Hier liest du sie von Hand mit dem Sammelskript.',
     connectText:
       'Am besten verbindest du einen Server. StrataProx liest dann alle mit einem Klick aus und jede Nacht von selbst.',
-    once: 'Einmal mit dem root-Passwort auslesen, ohne verbunden zu bleiben',
-    byHand: 'Von Hand mit dem Skript auslesen',
+    once: 'Einmal mit dem root-Passwort lesen, ohne verbunden zu bleiben',
+    byHand: 'Von Hand mit dem Skript lesen',
     close: 'Schliessen',
     outdated:
-      'Das Sammelskript auf dem Server ist zu alt. Richte es neu ein, bevor du wieder ausliest.',
+      'Das Sammelskript auf dem Server ist zu alt. Richte es neu ein, bevor du wieder liest.',
+    away: (host) =>
+      `${host} antwortet noch nicht: Er ist für die Arbeit an ihm aus, und StrataProx liest über ihn. Es fragt von selbst weiter, bis ${host} zurück ist.`,
     toConnection: 'Zur Verbindung',
     undecided: (n) =>
-      `${n === 1 ? '1 Server wurde' : `${n} Server wurden`} für die Planung ausgelesen. Sieh dir an, was abweicht, und entscheide, was du übernimmst.`,
+      `${n === 1 ? '1 Server wurde' : `${n} Server wurden`} für die Planung gelesen. Sieh dir an, was abweicht, und entscheide, was du übernimmst.`,
     decide: 'In der Planung zeigen',
   },
   reading: {
@@ -220,17 +222,17 @@ export const service: Translation<typeof en> = {
       key: (at) => `Schlüssel auf dem Gerät: so, wie ihn diese Version braucht, geprüft am ${at}`,
       update: 'Skript auf dem Server: Es gibt eine Aktualisierung',
       updateText:
-        'Das Auslesen geht wie bisher. Mit der Aktualisierung endet ein Auslesen, das du stoppst, auch auf dem Server, und StrataProx kann jeden Teil des Skripts prüfen.',
+        'Das Lesen geht wie bisher. Mit der Aktualisierung endet ein Lesen, das du stoppst, auch auf dem Server, und StrataProx kann jeden Teil des Skripts prüfen.',
       updateGo: 'Aktualisieren',
       updateAsk: 'Ein Administrator kann es hier aktualisieren.',
-      unknown: 'Skript auf dem Server: bis zum nächsten Auslesen nicht bekannt',
+      unknown: 'Skript auf dem Server: bis zum nächsten Lesen nicht bekannt',
     },
-    none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',
+    none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit.',
     backupHint:
       'Der Proxmox Backup Server lässt sich genauso verbinden. Dann sieht StrataProx auch, ob seine Datastores Platz haben, ob seine Jobs laufen und ob die Kopie an einem anderen Ort aktuell ist.',
     others: (n) => `Für andere Projekte verbunden (${n})`,
     othersText:
-      'StrataProx liest auch diese Server aus, aber sie gehören anscheinend nicht zu diesem Projekt. Übernimm einen nur, wenn er ein Server dieses Clusters ist.',
+      'StrataProx liest auch diese Server, aber sie gehören anscheinend nicht zu diesem Projekt. Übernimm einen nur, wenn er ein Server dieses Clusters ist.',
     usedMore: 'auch von Projekten, die du nicht sehen darfst',
     alsoUsed: (projects) =>
       `Auch ${projects} nutzt diese Verbindung. Dort würde dann ebenfalls nichts mehr gelesen.`,
@@ -238,44 +240,44 @@ export const service: Translation<typeof en> = {
     unused: 'Von keinem Projekt verwendet',
     take: 'Für dieses Projekt verwenden',
     takeConfirm: (address, name) =>
-      `Ist ${address}${name ? ` (${name})` : ''} ein Server des Clusters in diesem Projekt? Was er ausliest, kommt ab jetzt in dieses Projekt.`,
+      `Ist ${address}${name ? ` (${name})` : ''} ein Server des Clusters in diesem Projekt? Was er liest, kommt ab jetzt in dieses Projekt.`,
     connect: 'Server verbinden',
     cancel: 'Abbrechen',
-    now: 'Jetzt auslesen',
-    running: 'Wird ausgelesen …',
+    now: 'Jetzt lesen',
+    running: 'Wird gelesen …',
     use: 'Letzten Stand verwenden',
     remove: 'Entfernen',
     removeConfirm: (address) =>
       `${address} und den letzten Stand aus StrataProx entfernen? Der Schlüssel bleibt auf dem Server, bis du dort „bash /root/strataprox-reader.sh --remove“ ausführst.`,
-    never: 'Noch nicht ausgelesen',
-    lastBackup: (at, name) => `Backup-Server ${name}, ausgelesen ${at}`,
-    last: (at, name, servers) => `${name}, ${servers} Server, ausgelesen ${at}`,
+    never: 'Noch nicht gelesen',
+    lastBackup: (at, name) => `Backup-Server ${name}, gelesen ${at}`,
+    last: (at, name, servers) => `${name}, ${servers} Server, gelesen ${at}`,
     someFailed: (n) =>
-      `${n} Server des Clusters ${n === 1 ? 'konnte' : 'konnten'} nicht ausgelesen werden`,
+      `${n} Server des Clusters ${n === 1 ? 'konnte' : 'konnten'} nicht gelesen werden`,
     failedAt: (at) => `Versuch vom ${at} fehlgeschlagen:`,
     outdated:
       'Das Sammelskript auf diesem Server ist nicht das dieser Version. Ein Teil dessen, was es sagen könnte, fehlt deshalb.',
     outdatedNow:
-      'Richte es unten neu ein, dann kannst du hier wieder auslesen. Das nächtliche Auslesen läuft weiter.',
+      'Richte es unten neu ein, dann kannst du hier wieder lesen. Das nächtliche Lesen läuft weiter.',
     outdatedAsk:
-      'Ein Administrator muss es neu einrichten, dann kannst du hier wieder auslesen. Das nächtliche Auslesen läuft weiter.',
-    script: 'Auslesen erlauben',
+      'Ein Administrator muss es neu einrichten, dann kannst du hier wieder lesen. Das nächtliche Lesen läuft weiter.',
+    script: 'Lesen erlauben',
     checking: 'Wird geprüft …',
     connectText:
       'StrataProx meldet sich einmal mit dem Root-Passwort an und hinterlässt zwei Dinge auf dem Server: das Sammelskript und einen Schlüssel, der nur das Sammelskript starten kann. Danach liest es ohne Passwort, auch jede Nacht. Das Passwort wird nirgends aufbewahrt. In einem Cluster reicht ein Server.',
     compareOn: 'Zum Vergleichen auf der Konsole des Servers ausführen:',
-    connectGo: 'Verbinden und auslesen',
+    connectGo: 'Verbinden und lesen',
     byHand: 'Oder selbst einen Block auf dem Server ausführen',
     byHandText:
       'Für Server, auf denen sich root nicht mit einem Passwort anmelden darf. Kopier den Block in eine Root-Shell des Servers; er hinterlässt dort dieselben zwei Dinge. Seine letzte Zeile zeigt den Fingerabdruck.',
     ranIt: 'Der Block lief dort, verbinden',
-    ranItAgain: 'Der Block lief dort, neu auslesen',
+    ranItAgain: 'Der Block lief dort, neu lesen',
     repair: 'Neu einrichten',
     repairText:
-      'Gib einmal das Root-Passwort des Servers ein. StrataProx bringt das aktuelle Sammelskript und seinen Schlüssel dorthin und liest ihn dann aus.',
-    again: 'Neu auslesen',
+      'Gib einmal das Root-Passwort des Servers ein. StrataProx bringt das aktuelle Sammelskript und seinen Schlüssel dorthin und liest ihn dann.',
+    again: 'Neu lesen',
     removeText: (address) =>
-      `Mit dem Root-Passwort von ${address} nimmt StrataProx auch seinen Schlüssel und das Sammelskript vom Server. In beiden Fällen werden die letzten Auslesungen dieses Servers hier gelöscht; das Projekt bleibt.`,
+      `Mit dem Root-Passwort von ${address} nimmt StrataProx auch seinen Schlüssel und das Sammelskript vom Server. In beiden Fällen werden die letzten Lesungen dieses Servers hier gelöscht; das Projekt bleibt.`,
     removeBoth: 'Entfernen, auch auf dem Server',
     removeOnly: 'Nur hier entfernen',
     printed: 'Das hat nicht geklappt. Das kam zurück:',
@@ -469,9 +471,9 @@ export const service: Translation<typeof en> = {
       'Verbunden unter „Betrieb → Verbindungen“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
     noServers:
       'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Betrieb → Verbindungen“.',
-    settings: 'Welche Server, wann sie ausgelesen werden und wie lange es bleibt',
+    settings: 'Welche Server, wann sie gelesen werden und wie lange es bleibt',
     setText: (at, days) => `Jede Nacht um ${at}, ${days} Tage behalten`,
-    schedule: 'Nächtliches Auslesen',
+    schedule: 'Nächtliches Lesen',
     at: 'Uhrzeit',
     atHint: (zone) => `24 Stunden, in der Zeitzone von StrataProx: ${zone}.`,
     atTitle: 'Stunden und Minuten von 00:00 bis 23:59, zum Beispiel 14:30',
@@ -482,7 +484,7 @@ export const service: Translation<typeof en> = {
     saved: 'Gespeichert.',
     loading: 'Der Verlauf wird geladen …',
     empty:
-      'Noch ist kein Tag behalten. Der erste kommt mit dem nächsten Auslesen, nachts oder mit „Jetzt auslesen“.',
+      'Noch ist kein Tag behalten. Der erste kommt mit dem nächsten Lesen, nachts oder mit „Jetzt lesen“.',
     days: (n: number, from: string) =>
       `${n} ${n === 1 ? 'Tag' : 'Tage'} behalten, der erste vom ${from}.`,
     ssds: 'SSDs',
@@ -522,8 +524,8 @@ export const service: Translation<typeof en> = {
     versions: 'Versionen',
     version: (host: string, what: 'pve' | 'kernel', from: string, to: string) =>
       `${host}: ${what === 'pve' ? 'Proxmox VE' : 'Kernel'} ${from} → ${to}`,
-    serversGone: 'Nicht mehr ausgelesene Server',
-    serversNew: 'Seither ausgelesene Server',
+    serversGone: 'Nicht mehr gelesene Server',
+    serversNew: 'Seither gelesene Server',
     unreadable: 'Der Stand dieses Tages liess sich nicht öffnen.',
   },
   failures: {
@@ -548,7 +550,7 @@ export const service: Translation<typeof en> = {
     address: 'Das ist kein Name und keine IPv4-Adresse.',
     otherHostKey:
       'Der Server zeigt einen anderen Fingerabdruck als den bestätigten. Wurde er neu installiert, verbinde ihn über „Server verbinden“ noch einmal.',
-    stopped: 'Das Auslesen wurde angehalten. Geändert wurde nichts.',
+    stopped: 'Das Lesen wurde angehalten. Geändert wurde nichts.',
     noAnswer: 'Dort antwortet kein SSH-Server.',
     known:
       'Dieser Server ist schon verbunden. Ist er nicht in der Liste, schau unter „Für andere Projekte verbunden“.',
@@ -910,7 +912,7 @@ export const service: Translation<typeof en> = {
         portsTitle: 'Mit einem Router oder einer Firewall dazwischen: das durchlassen',
         portsText:
           'Der Pfeil zeigt, wer die Verbindung öffnet. Im gleichen Netz ist nichts zu tun.',
-        ssh: 'StrataProx richtet die Server ein und liest sie aus, über SSH.',
+        ssh: 'StrataProx richtet die Server ein und liest sie, über SSH.',
         asks: 'Das Installationsprogramm fragt StrataProx, was es installieren soll, und meldet sich am Ende.',
         packages: 'Pakete von Proxmox VE und Debian.',
         names: 'Namen und die Zeit, von den Servern aus dem Plan.',
@@ -923,7 +925,7 @@ export const service: Translation<typeof en> = {
         fromTo: (from, to) => `Von ${from} zu ${to}`,
       },
       sameStick:
-        'Der Stick, mit dem du die Server ausgelesen hast, geht weiterhin, solange seither kein neues ISO gebaut wurde.',
+        'Der Stick, mit dem du die Server gelesen hast, geht weiterhin, solange seither kein neues ISO gebaut wurde.',
       machineSteps: [
         'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI).',
         'Boot-Reihenfolge: zuerst die Disk, dann das ISO. Eine leere Disk wird übersprungen, also startet die Maschine jetzt vom ISO und später von selbst von ihrer Disk. Nur mit einem älteren System auf der Disk: zuerst das ISO, und entferne es, sobald die Maschine installiert ist.',
@@ -1044,7 +1046,7 @@ export const service: Translation<typeof en> = {
       },
       iso: 'Das Installations-ISO',
       isoText:
-        'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder häng es über die Fernwartung der Server ein. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Wurden die Server für die Planung ausgelesen, ist dieses ISO schon hier. Nach dem Ende einer Bereitstellung braucht die nächste ein neues ISO.',
+        'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder häng es über die Fernwartung der Server ein. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Wurden die Server für die Planung gelesen, ist dieses ISO schon hier. Nach dem Ende einer Bereitstellung braucht die nächste ein neues ISO.',
       stored: 'ISOs von Proxmox VE in StrataProx',
       storedHint:
         'Für alle Projekte behalten, auch wenn eine Bereitstellung endet. Wähle das, aus dem gebaut wird.',
@@ -1107,7 +1109,7 @@ export const service: Translation<typeof en> = {
       howToStart: 'So startet eine Maschine vom ISO',
       hasIt: 'hat schon Proxmox VE',
       asRead: (host) =>
-        `Er wurde für die Planung ausgelesen, also ist das ${host}. Port und Boot-Disks sind ausgefüllt: Schau sie an, bevor du zuweist.`,
+        `Er wurde für die Planung gelesen, also ist das ${host}. Port und Boot-Disks sind ausgefüllt: Schau sie an, bevor du zuweist.`,
       disksTwo: 'Genau zwei davon, für den ZFS-Mirror der Planung.',
       disksOne: 'Genau eine davon.',
       disksBundled: 'RAID-Verbund, keine einzelne Disk',
@@ -1136,7 +1138,7 @@ export const service: Translation<typeof en> = {
       port: 'Verwaltungsport',
       cabled: 'Kabel eingesteckt',
       notCabled:
-        'An diesem Port war kein Kabel, als der Server ausgelesen wurde. Steck es dort ein, oder wähl den Port, der eines hat: Sonst ist der Server nach der Installation nicht erreichbar.',
+        'An diesem Port war kein Kabel, als der Server gelesen wurde. Steck es dort ein, oder wähl den Port, der eines hat: Sonst ist der Server nach der Installation nicht erreichbar.',
       disks: 'Boot-Disks',
       disksHint: {
         list: 'Die Namen, die das Installationsprogramm den Disks gibt, mit Leerzeichen getrennt: sda, sdb … für SATA und SAS, nvme0n1 … für NVMe. Am einfachsten bei einer Maschine mit nur einer Art Disks; bei mehreren Arten kann die Reihenfolge wechseln, wähl dort nach Modell.',
@@ -1222,7 +1224,7 @@ export const service: Translation<typeof en> = {
         'Der erste Server erstellt den Cluster.',
         'Die anderen Server treten nacheinander bei.',
         'Der erste Server richtet Speicher und Dienste ein: Speicher, Backup und Sicherheit.',
-        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
+        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
       ],
       witnessStep:
         'Der QDevice-Host, vor dem Speicher: ihn bestätigen und den Schlüssel des ersten Servers annehmen lassen. Der Speicher-Schritt richtet das QDevice dann ohne Passwort ein.',
@@ -1282,7 +1284,7 @@ export const service: Translation<typeof en> = {
       single: [
         'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
         'Probelauf des Speicher-Skripts, dann ausführen.',
-        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
+        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
       ],
       backupVm:
         'Der Backup-Server ist eine VM des Clusters; sein Skript läuft also von Hand, sobald der Cluster steht.',
@@ -1306,7 +1308,7 @@ export const service: Translation<typeof en> = {
       restore: 'Probelauf: Gäste zurückholen',
       join: 'Dem Cluster beitreten',
       joined: 'Im Cluster',
-      read: 'Server auslesen',
+      read: 'Server lesen',
       confirm: (script, host) =>
         `${script} auf ${host}? Das ändert den Server. Bevor das Skript das Netzwerk neu lädt, Disks löscht oder neu startet, fragt es hier.`,
       confirmJoin: (host, cluster) => `${host} dem Cluster ${cluster} beitreten lassen?`,
@@ -1434,7 +1436,7 @@ export const service: Translation<typeof en> = {
     },
     steps: {
       join: 'Beitritt zum Cluster',
-      read: 'Auslesen',
+      read: 'Lesen',
       check: 'Prüfung',
       setup: 'Probelauf des Setup-Skripts',
       cluster: 'Probelauf des Cluster-Skripts',
@@ -1463,7 +1465,7 @@ export const service: Translation<typeof en> = {
     },
     noOutput: 'Noch keine Ausgabe',
     results: {
-      restarting: 'Der Server startet neu. Er wird ausgelesen, sobald er antwortet',
+      restarting: 'Der Server startet neu. Er wird gelesen, sobald er antwortet',
       waiting:
         'Zurzeit keine Verbindung, StrataProx versucht es weiter. Das Skript braucht sie nicht und läuft weiter, ausser der Server ist aus: Dann steht das hier, sobald er zurück ist',
       reboot: 'Fertig. Der Server startet jetzt neu',
@@ -1496,7 +1498,7 @@ export const service: Translation<typeof en> = {
       text: 'Entfernt den Schlüssel von allen verbundenen Servern und löscht ihn danach hier, samt der Ausgabe aller Läufe.',
       keepReading: 'Die Server für den Betrieb verbunden lassen',
       keepReadingText: (host) =>
-        `StrataProx liest die Server dann jede Nacht und zeigt, wie es ihnen geht, und du musst sie nicht nochmals verbinden. Dafür bleibt ein Schlüssel, der nur den Collector auf ${host} starten kann, und der liest nur. In einem Cluster teilen sich die Server die Schlüssel von root, darum steht er auf allen. Unter Verbindungen kannst du ihn jederzeit entfernen.`,
+        `StrataProx liest die Server dann jede Nacht und zeigt, wie es ihnen geht, und du musst sie nicht nochmals verbinden. Dafür bleibt ein Schlüssel, der nur das Sammelskript auf ${host} starten kann, und der liest nur. In einem Cluster teilen sich die Server die Schlüssel von root, darum steht er auf allen. Unter Verbindungen kannst du ihn jederzeit entfernen.`,
       notRead: 'Die Verbindung für den Betrieb liess sich nicht einrichten',
       notReadText:
         'Die Bereitstellung ist nicht beendet. Beende sie ohne die Verbindung und verbinde die Server später unter Verbindungen, mit dem Root-Passwort.',
@@ -1748,7 +1750,7 @@ export const service: Translation<typeof en> = {
       askInviteFirst: (name) =>
         `${name} ist das Konto vom Anfang. Bis der neue Code verwendet wird, kann es sich nicht anmelden.`,
       onlyLook:
-        'Die Server neu auslesen können nur Personen, die bearbeiten oder administrieren dürfen.',
+        'Die Server neu lesen können nur Personen, die bearbeiten oder administrieren dürfen.',
     },
     records: {
       title: 'Anmeldungen und Änderungen',

@@ -5,12 +5,12 @@ import type { Translation } from '../types.ts';
 export const ceph: Translation<typeof en> = {
   title: 'Ceph',
   intro:
-    'Jede Disk und jeder Pool von Ceph in Zahlen, Stand letztes Auslesen, und wie sie sich ändern.',
+    'Jede Disk und jeder Pool von Ceph in Zahlen, Stand letztes Lesen, und wie sie sich ändern.',
   none: 'Dieser Cluster hat kein Ceph',
   noneText: 'Seine Speicher stehen unter „Planung → Storage“, mit ihrer Belegung.',
-  noNumbers: 'Beim letzten Auslesen fehlen die Zahlen der Disks',
+  noNumbers: 'Beim letzten Lesen fehlen die Zahlen der Disks',
   noNumbersText:
-    'Lies die Server neu ein. Sagt StrataProx, dass sein Skript auf dem Server zu alt ist, richte die Verbindung einmal neu ein.',
+    'Lies die Server neu. Sagt StrataProx, dass sein Skript auf dem Server zu alt ist, richte die Verbindung einmal neu ein.',
   at: 'Wie es Ceph geht',
   asOf: (time) => `Stand ${time}`,
   health: 'Gesundheit',

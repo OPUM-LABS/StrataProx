@@ -130,7 +130,7 @@ export function DocsView() {
 
       {change && (
         <Banner tone="info" title={d.changeOpen(change.name)}>
-          {d.changeOpenText}
+          {change.paused ? d.changeWaitsText(change.paused.change.name) : d.changeOpenText}
         </Banner>
       )}
 

@@ -3,6 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import { jumpTo, useJumps } from '../../lib/pageJumps.ts';
 import { goToSection, useSections } from '../../lib/sections.ts';
 import { FindingDot } from '../ui/FindingDot.tsx';
+import { useScrollingDown } from '../../lib/useScrollingDown.ts';
 import { useMenu } from '../ui/useMenu.ts';
 
 /** So few are seen without a list. */
@@ -22,6 +23,7 @@ export function OnThisPage() {
   const t = useT().common.sections;
   const { sections, marks } = useSections();
   const { open, close, panel, panelId, toggle } = useMenu();
+  const away = useScrollingDown() && !open;
   const own = new Set(sections.map((s) => s.id));
   // A column that names the same sections in its own words says nothing new.
   const groups = [...useJumps().values()]
@@ -33,7 +35,9 @@ export function OnThisPage() {
     jump();
   };
   return (
-    <div className="fixed right-4 bottom-4 z-20 flex flex-col items-end gap-2 lg:hidden print:hidden [body:has([data-bottom-bar])_&]:bottom-20">
+    <div
+      className={`fixed right-4 bottom-4 z-20 flex flex-col items-end gap-2 transition-transform focus-within:translate-y-0 motion-reduce:transition-none lg:hidden print:hidden [body:has([data-bottom-bar])_&]:bottom-20 ${away ? 'translate-y-40' : ''}`}
+    >
       {open && (
         <div
           ref={panel}

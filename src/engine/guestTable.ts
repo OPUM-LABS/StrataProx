@@ -4,7 +4,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { newestBackup, storedBackups } from './storedBackups.ts';
-import { isUseless, worthOf } from './guestCover.ts';
+import { guestCover, isUseless, worthOf } from './guestCover.ts';
 import { realDevices } from './deviceChoice.ts';
 import { sameKind } from './guestCompare.ts';
 import { guestNetworks, networkCalled } from './guestGuide.ts';
@@ -126,6 +126,8 @@ export function guestTable(
   const readAt = reads.map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
   const day = (seconds: number) =>
     new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale], { dateStyle: 'medium' });
+  /** Those the last run left out, though it was their turn. */
+  const missed = new Set((guestCover(config, servers, Date.parse(readAt) || 0) ?? []).flatMap((c) => (c.missed ? [c.guest.id] : []))); // prettier-ignore
   const { ownJobs } = derive(config);
 
   const words = (list: readonly string[]): TableCell =>
@@ -238,7 +240,7 @@ export function guestTable(
             text: day(backup.newest),
             sort: backup.newest,
             title: backup.verified === false ? t.damaged(backup.storage) : t.inStorage(backup.storage), // prettier-ignore
-            ...(isUseless(worthOf(stored, live!.id, Date.parse(readAt) || 0))
+            ...(missed.has(live!.id) || isUseless(worthOf(stored, live!.id, Date.parse(readAt) || 0)) // prettier-ignore
               ? { tone: 'warn' }
               : {}),
           }

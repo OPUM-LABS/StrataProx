@@ -22,7 +22,8 @@ import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
 import { goToGuide } from '../../lib/scroll.ts';
 import type { RestoreTest } from '../../model/schema.ts';
-import { useProject } from '../../store/projectStore.ts';
+import type { RoundJob } from '../../lib/serviceTypes.ts';
+import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -43,6 +44,12 @@ type Step = (typeof STEPS)[number];
 /** So many guests are shown at first. */
 const SHOWN = 5;
 
+/** How long it took; of one that was there already nobody knows. */
+const minutesOf = (job: RoundJob): number | null =>
+  job.endedAt && Date.parse(job.endedAt) - Date.parse(job.startedAt) > 15_000
+    ? Math.max(1, Math.round((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 60_000))
+    : null;
+
 /** The number of a server by its name; the first one when it is not known. */
 function useNodeOf(host: string): number {
   const config = useProject((s) => s.config);
@@ -59,7 +66,15 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
   const setTests = useProject((s) => s.setRestoreTests);
   const open = tests?.open;
   const at: Step = open?.part ?? 'choose';
-  const jobs = useRoundJob(() => undefined);
+  const node = useNodeOf(open?.on ?? '');
+  // Kept in the project: another step on the way, such as a backup, takes the place of this one.
+  const jobs = useRoundJob(
+    (job) => {
+      const { open: now, done = [] } = projectStore.getState().restoreTests ?? {};
+      if (now && job.server === node) setTests({ done, open: { ...now, there: true, minutes: now.minutes ?? minutesOf(job) } }); // prettier-ignore
+    },
+    (job) => job.kind === 'restore' && job.step === 'restore',
+  );
   /** The guest somebody had chosen, for the way back. */
   const [chosen, setChosen] = useState<number | null>(null);
   const stateOf = (id: Step): StepState => {
@@ -349,10 +364,10 @@ function Restore({ test, onNext, back }: PartProps) {
   const node = useNodeOf(test.on);
   const jobs = useRunning();
   const [typed, setMinutes] = useState<string | null>(null);
-  const done = wentThrough(jobs, 'restore', node) ? jobs!.job! : null;
+  const done = test.there === true;
   const failed = jobs?.job?.step === 'restore' && jobs.job.result !== null && !done;
   // StrataProx has looked at the clock.
-  const measured = done?.endedAt ? String(Math.max(1, Math.round((Date.parse(done.endedAt) - Date.parse(done.startedAt)) / 60_000))) : ''; // prettier-ignore
+  const measured = test.minutes === null ? '' : String(test.minutes);
   const minutes = typed ?? measured;
   const c = restoreCommands(test);
   const took = /^\d{1,5}$/.test(minutes.trim()) ? Number(minutes) : null;
@@ -360,7 +375,13 @@ function Restore({ test, onNext, back }: PartProps) {
     <>
       <p className="text-sm">{t.text(test.id)}</p>
       {jobs && <p className="text-sm">{t.app}</p>}
-      <RunStep kind="restore" step="restore" node={node} host={test.on} primary>
+      {done && (
+        <p role="status" className="flex items-center gap-2 text-sm font-medium">
+          <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          {t.there}
+        </p>
+      )}
+      <RunStep kind="restore" step="restore" node={node} host={test.on} primary={!done}>
         <Blocks blocks={[{ on: test.on, commands: c.restore }]} />
         <div className="flex flex-col gap-1">
           <h4 className="text-sm font-semibold">{t.isolateTitle}</h4>
@@ -475,6 +496,7 @@ function Remove({
   const record = useProject((s) => s.recordRoutine);
   const [who, setWho] = useState(recordedBy);
   const finish = () => {
+    if (jobs && !wentThrough(jobs, 'remove', node) && !window.confirm(t.sure(test.id, test.on))) return; // prettier-ignore
     const day = localDay();
     const { guest, name, result, minutes, note } = test;
     rememberRecordedBy(who.trim());

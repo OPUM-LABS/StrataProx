@@ -5,6 +5,7 @@ import { parseHash, toHash, type Route } from '../../lib/hashNav.ts';
 import { pageName } from '../../lib/pageName.ts';
 import { forgetWay, goBackAgain, useWayBack } from '../../lib/wayBack.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useScrollingDown } from '../../lib/useScrollingDown.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 
@@ -17,6 +18,7 @@ export function WayBack({ route }: { route: Route }) {
   const from = useWayBack();
   const guests = useProject((s) => s.guests);
   const { activeId } = useLibraryIndex();
+  const away = useScrollingDown();
   const trip = from?.trip === true;
   const inDesign = route.view === 'wizard';
   const there = from !== null && from.hash === toHash(route);
@@ -39,7 +41,7 @@ export function WayBack({ route }: { route: Route }) {
   return (
     <div
       data-bottom-bar
-      className="fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-slate-800 print:hidden"
+      className={`fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 transition-transform focus-within:translate-y-0 motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-800 print:hidden ${away ? 'max-lg:translate-y-40' : ''}`}
     >
       <Button
         variant="ghost"

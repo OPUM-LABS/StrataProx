@@ -1,6 +1,8 @@
 /** English texts — namespace "guests" (src/engine/guestGuide.ts and the page "VMs & containers"). */
 export const guests = {
   title: 'VMs & containers',
+  duringChange: (name: string) =>
+    `“${name}” is open: RAM, cores, disks and networks are those it wants. What runs where, how full it is and the backups are as last read.`,
   intro:
     'The VMs and containers of this project: choose one, or plan a new one. The guide beside it helps with the settings.',
   /** What planning a guest leads to, as this StrataProx can or cannot create it. */
@@ -780,7 +782,8 @@ export const guests = {
     unchecked: 'not checked yet',
     damaged: 'damaged',
     none: 'There is no backup',
-    toBackup: 'To the backups',
+    toBackup: 'Backups, and make one now',
+    tested: 'Restore tested',
     inJob: 'in a job; its backups were not read',
     onboot: 'Starts with its server',
     ha: 'Restarts elsewhere (HA)',
@@ -879,7 +882,7 @@ export const guests = {
       cores: 'Cores',
       memory: 'RAM (GB)',
       disk: 'Disk (GB)',
-      next: 'Next step',
+      next: 'Next step, copy, delete',
     },
     search: 'Search name, ID, system, address, purpose …',
     filterStatus: 'State',

@@ -271,6 +271,7 @@ export function evaluate(
       step: stepOfField(rule.step, hit.field ?? rule.field),
       field: hit.field ?? rule.field,
       docs: rule.docs,
+      ...(hit.also?.length ? { also: hit.also } : {}),
       ...(hit.guide ? { guide: hit.guide } : {}),
       ...(rule.live && live ? { live: rule.live, readAt: live.readAt } : {}),
       overridable,

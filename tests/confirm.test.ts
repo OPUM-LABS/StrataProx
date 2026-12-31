@@ -155,7 +155,8 @@ describe('documents of a running cluster', () => {
     const good = text(answered(true), 'design');
     expect(good).toContain('Administrators sign in with a second factor.');
     expect(good).toContain('A firewall limits who reaches the administration.');
-    expect(good).toContain('The second switch takes over.');
+    // Its management is on a bridge of its own, with one cable: the second switch cannot take over.
+    expect(row(good, '**One network switch**')).toContain('the only cable of vmbr1');
     expect(row(good, 'Second copy')).toContain('In another building');
     const bad = text(answered(false), 'design');
     expect(bad).toContain('Not every administrator signs in with a second factor.');

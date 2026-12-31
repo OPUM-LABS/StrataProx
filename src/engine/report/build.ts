@@ -99,6 +99,7 @@ import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
+import { brokenNow, nobodyHears, notOnServers, state } from './state.ts';
 import { planOfBuilt } from '../asBuilt.ts';
 import { answerOf, openQuestions, withSeenAnswers, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
@@ -217,7 +218,7 @@ export function buildReport(
     brand = null,
   }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ReportResult {
-  const config = withSeenAnswers(project.config, project.servers ?? {});
+  const config = withSeenAnswers(project.config, project.servers ?? {}, project.restoreTests);
   const { level, customer, company, intro } = config.report;
   const M = MESSAGES[locale];
   const t = M.engine.report;
@@ -249,7 +250,8 @@ export function buildReport(
       (steps ??= buildDeploymentPlan(planOfBuilt(config), plan, locale, project.servers)),
   };
   const available: ReportChapter[] = [];
-  const chapters: Chapter[] = [];
+  const real = state(ctx, now.getTime());
+  const chapters: Chapter[] = real.length > 0 ? [{ id: 'state', title: t.state.title, blocks: real }] : []; // prettier-ignore
   for (const id of chaptersOf(level)) {
     // Not a chapter of its own: it puts the files' contents into the steps.
     if (id === 'files') {
@@ -282,7 +284,7 @@ export function buildReport(
           // Whoever files it has to see that nobody has checked it.
           [t.approved.label, approved ? approved.join(', ') : level === 'emergency' || config.meta.running ? '' : t.approved.not], // prettier-ignore
           // Whoever takes it down from the wall must not look for a cluster.
-          [t.approved.unbuilt, level === 'emergency' && !config.meta.running ? t.approved.unbuiltText : ''], // prettier-ignore
+          [t.approved.unbuilt, !config.meta.running ? t.approved.unbuiltText : ''], // prettier-ignore
           // As old as its oldest part.
           [t.running.readAt, serversRun(config, reads) ? readOn(config, reads, locale) : ''],
         ] as [string, string][]
@@ -299,6 +301,7 @@ export function buildReport(
           ? overviewSvg(config, plan, locale, {
               reach: reachOf(ctx),
               switchCovered: switchVerdict(config, plan) !== 'outage',
+              onOne: guestsOnOne(config, (project.guests ?? []).filter((g) => !g.draft)).length, // prettier-ignore
             })
           : exportTopologySvg(config, plan, locale, project.servers),
       diagramFile: level === 'overview' || level === 'page' ? 'overview.svg' : 'topology.svg',
@@ -472,7 +475,7 @@ function withoutBackups({ config, project, running }: Context): string[] {
   const cover = running ? guestCover(config, servers, Date.now()) : null;
   if (!cover?.some((x) => x.worth !== 'unknown')) return [];
   return cover
-    .filter((x) => x.job === false || isUseless(x.worth))
+    .filter((x) => isUseless(x.worth) || (x.job === false && x.worth === 'unknown'))
     .map((x) => x.guest.name || String(x.guest.id));
 }
 
@@ -555,7 +558,9 @@ const serverVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
 const serverReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
   simulateFailure(config, plan, { kind: 'server', node: worstServer(config) }, locale)
     .effects.flatMap((e) => (e.severity === 'critical' ? [e.text] : []))
-    .join(' ');
+    .join(' ')
+    // It holds for whichever fails; a name would be read as the one that has.
+    .replaceAll(new RegExp(`(?<![\\w-])${allNodes(config)[worstServer(config) - 1]!.hostname}(?![\\w-])`, 'g'), MESSAGES[locale].engine.report.failures.failedOne); // prettier-ignore
 
 /** What the worst failure of a switch does. */
 const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
@@ -692,7 +697,7 @@ const aloneItems = ({ config, locale }: Context): string[] => [
 
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
-  const { config, plan, locale, running, imported, open } = c;
+  const { config, plan, locale, imported, open } = c;
   const t = MESSAGES[locale].engine.report.failures;
   const r = MESSAGES[locale].engine.report.running;
   const lost = withoutBackups(c);
@@ -799,7 +804,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
     const kept = new Set(upsForServers(config).flatMap((r) => r.servers));
     const hard = allNodes(config).filter((n) => !kept.has(n.index));
     add(t.power, 'stop', t.powerText, hard.length > 0 && t.powerHard(hard.map((n) => n.hostname).join(', '))); // prettier-ignore
-  } else if (running) add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
+  } else add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
 
   if (!d.hasBackup) add(t.data, 'stop', imported ? r.dataLost : t.dataLost);
   else
@@ -896,6 +901,7 @@ function backup({
   const M = MESSAGES[locale];
   const t = M.engine.report.backup;
   const { hasBackup, usesPbs } = plan.derived;
+  const tested = project.restoreTests?.done.findLast((x) => x.result === 'ok');
   const b = config.backup;
   const names = M.common.labels.backupSolution;
   const software =
@@ -968,7 +974,9 @@ function backup({
     t.test,
     running && answerOf(config, 'restoreTest') === 'no'
       ? M.engine.report.no
-      : known('restoreTest', t.every[config.operations.restoreTestEvery]),
+      : tested
+        ? t.testedOn(new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${tested.day}T00:00:00Z`)), tested.name) // prettier-ignore
+        : known('restoreTest', t.every[config.operations.restoreTestEvery]),
   ]);
   const out: Block[] = [table(undefined, rows)];
   // The jobs of an imported cluster, each with its guests.
@@ -1325,6 +1333,10 @@ function handover(c: Context): Block[] {
   const points = evaluation.findings.filter(
     (f) => f.status === 'accepted' || f.severity !== 'info',
   );
+  /** What is wrong with the servers today weighs more than what the design could do better. */
+  const real = [...brokenNow(c, Date.now()), ...notOnServers(c)];
+  const { state: s } = MESSAGES[locale].engine.report;
+  const known = new Set(points.map((f) => f.title));
   // Signed with them open, the new team has to know.
   const undone = c.imported
     ? []
@@ -1365,8 +1377,10 @@ function handover(c: Context): Block[] {
       }),
     ),
     heading(2, t.openTitle),
-    points.length + undone.length
+    points.length + undone.length + real.length + Number(nobodyHears(c)) > 0
       ? list([
+          ...real.filter((x) => !known.has(x)).map((x) => `${x} (${t.openPoint})`),
+          ...(nobodyHears(c) ? [`${s.nobodyHears} (${t.openPoint})`] : []),
           ...points.map(
             (f) => `${f.title} (${f.status === 'accepted' ? t.accepted : t.openPoint})`,
           ),

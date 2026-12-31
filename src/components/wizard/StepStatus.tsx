@@ -5,7 +5,8 @@ import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { openItemText } from '../../engine/openItems.ts';
+import { openItemText, type OpenItem } from '../../engine/openItems.ts';
+import { isAbout } from '../../lib/fieldMarks.ts';
 import { goToOpenItem } from './goToOpenItem.ts';
 import { STEP_META } from './steps.ts';
 import { useOpenItems } from './useOpenItems.ts';
@@ -25,11 +26,17 @@ export function StepStatus({
   const confirm = useProject((x) => x.confirmDesign);
   const steps = STEP_META;
   const all = useOpenItems();
-  const here = all.filter((i) => i.step === step);
+  const in_ = (i: OpenItem, id: WizardStep) =>
+    i.step === id || (i.kind === 'finding' && isAbout(i.finding, id));
+  const here = all.filter((i) => in_(i, step));
   const first = here[0];
   const name = (id: WizardStep) => t.common.steps[id].title;
   // What the servers themselves report is nothing to enter, and still not in order.
-  const troubles = useEvaluation().findings.filter((f) => f.step === step && f.live && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
+  const reported = useEvaluation().findings.filter((f) => f.live && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
+  const troubles = reported.filter((f) => f.step === step);
+  /** The same number as beside the step on the left. */
+  const openIn = (id: WizardStep) =>
+    all.filter((i) => in_(i, id)).length + reported.filter((f) => f.step === id).length;
 
   // One of them can be an open item of its own already.
   const others = troubles.filter((f) => !here.some((i) => i.kind === 'finding' && i.finding.ruleId === f.ruleId)); // prettier-ignore
@@ -112,7 +119,7 @@ export function StepStatus({
   // The next step in order that still needs something, from here on and then from the start.
   const at = steps.findIndex((x) => x.id === step);
   const order = [...steps.slice(at + 1), ...steps.slice(0, at)];
-  const next = order.find((x) => all.some((i) => i.step === x.id));
+  const next = order.find((x) => openIn(x.id) > 0);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 dark:border-emerald-500 print:hidden">
       <p className="flex min-w-0 flex-1 basis-72 items-center gap-2 text-sm" role="status">
@@ -123,9 +130,7 @@ export function StepStatus({
         icon={<ArrowRight className="h-4 w-4" aria-hidden />}
         onClick={() => (next ? onNavigate(next.id) : onFinish())}
       >
-        {next
-          ? s.goOn(name(next.id), all.filter((i) => i.step === next.id).length)
-          : t.common.viewDeploymentPlan}
+        {next ? s.goOn(name(next.id), openIn(next.id)) : t.common.viewDeploymentPlan}
       </Button>
     </div>
   );

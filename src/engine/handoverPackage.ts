@@ -38,7 +38,14 @@ export function handoverRecord(project: ProjectData, options: Options): Report {
   const only = Object.fromEntries(chaptersOf('overview').map((c) => [c, c === 'handover']));
   const report = documentOf(project, 'overview', only, options);
   const running = describedProject(project).config.meta.running === true;
-  return { ...report, subtitle: chapterTitle('handover', running, options.locale), intro: [] };
+  // What is not as it should be is in its open points.
+  const chapters = report.chapters.filter((c) => c.id !== 'state');
+  return {
+    ...report,
+    chapters,
+    subtitle: chapterTitle('handover', running, options.locale),
+    intro: [],
+  };
 }
 
 /**

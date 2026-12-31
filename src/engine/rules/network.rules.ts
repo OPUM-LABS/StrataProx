@@ -1,4 +1,4 @@
-import { freeAddressIn } from '../addressPlan.ts';
+import { enteredAt, freeAddressIn, planDevices } from '../addressPlan.ts';
 import { networkLabel, routedNetworks } from '../router.ts';
 import { mtuDiffers } from '../perServer.ts';
 import type { Locale } from '../../i18n/types.ts';
@@ -27,6 +27,7 @@ import {
 import {
   routerSwitches,
   managementOnOne,
+  bridgesOnOne,
   singleSwitchLinks,
   storageNetwork,
   switchCount,
@@ -186,22 +187,27 @@ export const networkRules: Rule[] = [
               .map((l) => ({ ...l, host: n.hostname }))
           : [],
       );
-      if (!single.length && !apart.length) return null;
+      const bridges = bridgesOnOne(config, plan);
+      if (!single.length && !apart.length && !bridges.length) return null;
       const x = t.network['spof.single-uplink'];
       const links = [
         ...single.map((l) => `${l.link} (${x.what(l.traffic)})`),
         ...apart.map((l) => `${l.host} ${l.link} (${x.what(l.traffic)})`),
+        ...bridges.map((l) => `${l.link} (${x.onBridge(l.bridge)})`),
       ].join(', ');
       return {
         severity: 'warning',
         title: x.title(links),
-        detail: single.length
-          ? x.detail(config.cluster.haRequired && single.some((l) => l.traffic.includes('corosync'))) // prettier-ignore
-          : x.detailApart,
+        detail:
+          single.length || bridges.length
+            ? x.detail(config.cluster.haRequired && single.some((l) => l.traffic.includes('corosync'))) // prettier-ignore
+            : x.detailApart,
         inputs: {
-          links: [...single.map((l) => l.link), ...apart.map((l) => `${l.host} ${l.link}`)].join(
-            ', ',
-          ),
+          links: [
+            ...single.map((l) => l.link),
+            ...apart.map((l) => `${l.host} ${l.link}`),
+            ...bridges.map((l) => l.link),
+          ].join(', '),
           redundantSwitches: true,
         },
       };
@@ -719,6 +725,7 @@ export const networkRules: Rule[] = [
         detail: r.detail(conflicts.map((c) => r.conflict(c.address, c.device, c.other)).join('; ')),
         inputs: { addresses: conflicts.map((c) => c.address).join('|') },
         field: deviceField(conflicts[0]!.key),
+        also: enteredAt(planDevices(config, planNetwork(config), locale).filter((d) => conflicts.some((c) => c.address === d.address))), // prettier-ignore
       };
     },
   },
@@ -769,6 +776,7 @@ export const networkRules: Rule[] = [
           detail: r.detailFar(far.map((x) => `${x.label} (${x.address})`).join(', ')),
           inputs: { far: far.map((x) => `${x.key}=${x.address}`).join('|') },
           field: deviceField(far[0]!.key),
+          also: enteredAt(far),
         };
       }
       const r = t.network['network.address-outside'];
@@ -782,6 +790,7 @@ export const networkRules: Rule[] = [
         ),
         inputs: { addresses: devices.map((d) => `${d.key}=${d.address}`).join('|') },
         field: deviceField(devices[0]!.key),
+        also: enteredAt(devices),
       };
     },
   },

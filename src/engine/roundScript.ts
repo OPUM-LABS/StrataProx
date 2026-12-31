@@ -1,5 +1,6 @@
 import { jobCommand } from './backupJobs.ts';
 import { backupNowCommand, backupNowWay, type NowWay } from './backupNow.ts';
+import { testCopyName } from './testCopy.ts';
 import { coverWay, idsOfJob, uncoveredGuests, type CoverWay } from './coverGuests.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -420,7 +421,9 @@ function cover(way: CoverWay, ids: readonly number[], { m, say }: Say): string {
 fi
 `;
   return `ids() { ${idsOfJob(way.job)} 2>/dev/null; }
-${way.way === 'new' ? made : ''}old=$(ids) || { ${say(m.coverNoJob, sq(way.job.id!))}; exit ${ROUND_BLOCKED}; }
+${way.way === 'new' ? made : ''}pvesh get ${path} --output-format json > /dev/null || { ${say(m.coverGone, sq(way.job.id!))}; exit ${ROUND_BLOCKED}; }
+perl -MJSON::PP -e 1 || { ${say(m.coverNoPerl)}; exit ${ROUND_BLOCKED}; }
+old=$(ids) || { ${say(m.coverNoJob, sq(way.job.id!))}; exit ${ROUND_BLOCKED}; }
 all=$(printf '%s,%s\n' "$old" ${ids.join(',')} | tr ', ' '\n\n' | grep -E '^[0-9]+$' | sort -nu | paste -sd, -)
 if [ "$(tr ', ' '\n\n' <<< "$old" | grep -cE '^[0-9]+$')" != "$(tr ',' '\n' <<< "$all" | grep -c .)" ]; then
   pvesh set ${path} --vmid "$all" > /dev/null || { ${say(m.coverFailed)}; exit 1; }
@@ -597,7 +600,7 @@ done`;
   const test: RestoreTest | undefined = project.restoreTests?.open;
   if (!test || test.on !== host) return null;
   const c = test.type === 'vm' ? 'qm' : 'pct';
-  const name = `restore-test-${test.guest}`;
+  const name = testCopyName(test.guest);
   const cut = `cut_off() {
   local nets open
   nets=$(${c} config ${test.id} | grep -E '^net[0-9]+:')

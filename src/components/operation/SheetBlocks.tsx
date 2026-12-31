@@ -5,6 +5,7 @@ import { useExpert } from '../../lib/expert.ts';
 import { commandsOf } from '../../lib/stepCommands.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { CommandStep } from './CommandStep.tsx';
 
 /** A part of a document as a part of the app: the same words, in the app's own look. */
@@ -57,7 +58,7 @@ function one(b: Block, expert: boolean): ReactNode {
       if (lines)
         return <Commands text={lines.map((l) => l.code).join('\n')} lines={lines} className="" />;
       return (
-        <div className="relative overflow-x-auto">
+        <PhoneTable>
           <table className="w-full text-left text-sm">
             {b.head && (
               <thead>
@@ -89,7 +90,7 @@ function one(b: Block, expert: boolean): ReactNode {
               ))}
             </tbody>
           </table>
-        </div>
+        </PhoneTable>
       );
     }
     default:

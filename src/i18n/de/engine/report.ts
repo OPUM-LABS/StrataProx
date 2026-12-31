@@ -68,6 +68,21 @@ export const report: Translation<typeof en> = {
   yes: 'Ja',
   no: 'Nein',
 
+  state: {
+    title: 'Wie es heute steht',
+    broken: 'Defekt, oder bald anzuschauen',
+    missing: 'In diesem Dokument, aber nicht auf den Servern',
+    missingText:
+      'Das Dokument beschreibt die Installation, wie sie geplant wurde. Das letzte Lesen der Server fand diese Unterschiede:',
+    more: (n) => `… und ${n} weitere`,
+    open: (change, day) =>
+      `Seit ${day} läuft eine Änderung: **${change}**. Dieses Dokument zeigt die Installation, wie sie davor war; Teile davon können inzwischen anders sein.`,
+    waits: (change, day) =>
+      `Eine weitere Änderung, begonnen am ${day}, wartet so lange: **${change}**. Einiges davon kann schon auf den Servern sein.`,
+    readBefore: (change, day) =>
+      `Die Server wurden am ${day} gelesen, bevor die Änderung **${change}** abgeschlossen wurde. Was dieses Dokument vom Gelesenen sagt, ist von davor.`,
+    nobodyHears: 'Es ist niemand eingetragen, der die Meldungen über Ausfälle bekommt.',
+  },
   taskLog: {
     intro: 'Was zur Pflege des Clusters getan wurde, wie in StrataProx festgehalten.',
     head: ['Tag', 'Aufgabe', 'Erledigt von', 'Ergebnis'],
@@ -161,10 +176,10 @@ export const report: Translation<typeof en> = {
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
       poolBeside: (pools) =>
-        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie und kopier die Daten hinüber: \`zpool replace <POOL> <ALT> <NEU>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
+        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie und kopier die Daten hinüber: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
       zfsFind: 'Die Disk finden: `zpool status` nennt sie, ihre Seriennummer steht im Inventar.',
       zfsReplace:
-        'Sie tauschen und die Daten kopieren lassen: `zpool replace <POOL> <ALT> <NEU>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
+        'Sie tauschen und die Daten kopieren lassen: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
       bootFind:
         'Die Disk finden: `zpool status rpool` nennt sie, ihre Seriennummer steht im Inventar.',
       bootReplace:
@@ -276,7 +291,7 @@ export const report: Translation<typeof en> = {
   inventory: {
     intro:
       'Was auf den Servern gelesen wurde: um ein Teil zu finden, zu bestellen oder für den Support des Herstellers.',
-    missing: (hosts) => `Nicht eingelesen: ${hosts}.`,
+    missing: (hosts) => `Nicht gelesen: ${hosts}.`,
     servers: 'Server',
     serversHead: [
       'Server',
@@ -314,6 +329,10 @@ export const report: Translation<typeof en> = {
       n === 1 ? 'Betreibt die virtuellen Maschinen' : 'Betreiben die virtuellen Maschinen',
     cephTitle: 'Gemeinsamer Speicher über alle Server',
     ceph: (copies) => `Alles wird ${copies}-mal gespeichert, auf verschiedenen Servern`,
+    exceptOnOne: (n) =>
+      n === 1
+        ? 'Ausser 1, die nur auf einem Server liegt'
+        : `Ausser ${n}, die nur auf einem Server liegen`,
     ownTitle: 'Speicher in jedem Server',
     replication: 'Jeder Server kopiert seine Daten regelmässig auf einen anderen',
     own: 'Jeder Server hält die Daten seiner eigenen virtuellen Maschinen',
@@ -350,8 +369,8 @@ export const report: Translation<typeof en> = {
     },
     levels: { design: 'Technische Dokumentation', full: 'Vollständige Dokumentation' },
     disclaimer: 'Dieses Dokument ist ohne Gewähr.',
-    readAt: 'Server eingelesen am',
-    notRead: (date, hosts) => `${date} (nicht eingelesen: ${hosts})`,
+    readAt: 'Server gelesen am',
+    notRead: (date, hosts) => `${date} (nicht gelesen: ${hosts})`,
     noBackup: 'Auf den Servern wurden keine Backups gefunden.',
     noBackupText:
       'Auf den Servern wurden keine Backups gefunden. Gelöschte oder beschädigte Daten lassen sich nicht wiederherstellen.',
@@ -359,7 +378,7 @@ export const report: Translation<typeof en> = {
     haSome: (on, all) =>
       `Fällt ein Server aus, starten seine virtuellen Maschinen und Container mit Hochverfügbarkeit (${on} von ${all}) von selbst auf den anderen Servern neu. Die übrigen werden von Hand gestartet.`,
     failures:
-      'Was bei den häufigsten Ausfällen passiert, berechnet aus der Installation, wie sie eingelesen wurde:',
+      'Was bei den häufigsten Ausfällen passiert, berechnet aus der Installation, wie sie gelesen wurde:',
     switchUnknown: 'Es ist nicht bestätigt, dass ein zweiter Switch übernimmt.',
     bootDiskUnknown: 'Es ist nicht bestätigt, ob eine zweite, gespiegelte Disk übernimmt.',
     upsUnknown: 'Es ist nicht bestätigt, dass die Server dank einer USV sauber herunterfahren.',
@@ -417,7 +436,7 @@ export const report: Translation<typeof en> = {
     backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
     backups: {
       planned: 'Backups sind geplant und laufen dann regelmässig.',
-      unknown: 'Es gibt Backup-Jobs. Wie es den Backups geht, sagt kein Auslesen.',
+      unknown: 'Es gibt Backup-Jobs. Wie es den Backups geht, sagt kein Lesen.',
       read: (well, all) =>
         well === all
           ? `Jede VM und jeder Container hat ein aktuelles Backup (${all}).`
@@ -491,7 +510,7 @@ export const report: Translation<typeof en> = {
     head: ['Was ausfällt', 'Auswirkung', 'Was passiert'],
     effect: {
       none: 'Läuft weiter',
-      short: 'Kurze Unterbrechung',
+      short: 'Kurzer Unterbruch',
       stop: 'Ausfall',
       unknown: 'Nicht bestätigt',
       restore: 'Aus dem Backup',
@@ -510,6 +529,7 @@ export const report: Translation<typeof en> = {
     replicaLoss: 'Änderungen seit der letzten Kopie, meist wenige Minuten, gehen verloren.',
     localDisks: (names) =>
       `Virtuelle Maschinen auf dem eigenen Zusatzspeicher des Servers (${names}) bleiben aus, bis er zurück ist.`,
+    failedOne: 'dem ausgefallenen Server',
     dataDisk: 'Eine Daten-Disk',
     dataDiskLocal:
       'Die virtuellen Maschinen auf dieser Disk stehen still. Die Disk wird ersetzt und sie werden aus dem Backup wiederhergestellt; Änderungen seither gehen verloren. Ein Hardware-RAID vermeidet das.',
@@ -617,6 +637,7 @@ export const report: Translation<typeof en> = {
     inUse: (used, all, at) => `${used} von ${all} belegt am ${at}`,
     dedup: (factor) => `Deduplizierung ${factor} ×`,
     test: 'Wiederherstellung wird getestet',
+    testedOn: (day, guest) => `Zuletzt am ${day}, mit ${guest}; es hat funktioniert`,
     every: { month: 'Jeden Monat', quarter: 'Jedes Quartal', year: 'Jedes Jahr' },
   },
 
@@ -916,7 +937,8 @@ export const report: Translation<typeof en> = {
       backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',
       licences: 'Subscription-Schlüssel und ihre Ablaufdaten',
       windows: 'Nachweis der Windows-Server-Lizenzen und CALs, mit ihren Schlüsseln',
-      routines: 'Routinen für den Betrieb (Updates, Kontrollen, Restore-Tests) erklärt',
+      routines:
+        'Routinen für den Betrieb (Updates, Kontrollen, Tests der Wiederherstellung) erklärt',
       routinesOnly: 'Routinen für den Betrieb (Updates, Kontrollen) erklärt',
       contacts: 'Ansprechpersonen für Support und Notfälle',
     },

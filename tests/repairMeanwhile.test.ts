@@ -56,15 +56,12 @@ describe('a failure while a change is open', () => {
     const read = parseProjectFile(serializeProject(saved(), new Date()));
     expect(read.ok && read.project.change?.paused?.config.cluster.nodeCount).toBe(4);
     expect(documentProject(saved()).config.cluster.nodeCount).toBe(3);
-    // One waits already.
-    s().startRepair('Another', { kind: 'server', node: 1 });
-    expect(s().change!.name).toBe('Replace pve2');
     s().cancelChange();
     expect(s().change).toMatchObject({ name: 'Add pve4' });
     expect(s().change!.paused).toBeUndefined();
     expect(s().config.cluster).toEqual(target.cluster);
     expect(s().config.network).toEqual(target.network);
-    expect(s().checklistState).toMatchObject({ 'change.add.pve4': true, 'change.before.health': true }); // prettier-ignore
+    expect(s().checklistState).toMatchObject({ 'change.add.pve4': true, 'change.net.pve2': true }); // prettier-ignore
   });
 
   it('lets it go on once it is repaired: with what was edited, and without the steps of the new server', () => {

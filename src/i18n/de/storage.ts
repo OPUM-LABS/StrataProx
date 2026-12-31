@@ -155,9 +155,9 @@ export const storage: Translation<typeof en> = {
       count: (n) => (n === 1 ? '1 Disk' : `${n} Disks`),
       title: 'Gesundheit der Disks',
       description:
-        'Was die Disks über sich selbst melden (S.M.A.R.T.), Stand beim letzten Einlesen deiner Server.',
+        'Was die Disks über sich selbst melden (S.M.A.R.T.), Stand beim letzten Lesen deiner Server.',
       notRead:
-        'Deine Server wurden eingelesen, bevor StrataProx die Gesundheit der Disks lesen konnte. Lade das Skript neu herunter, führe es aus und lade die neue Datei.',
+        'Deine Server wurden gelesen, bevor StrataProx die Gesundheit der Disks lesen konnte. Lade das Skript neu herunter, führe es aus und lade die neue Datei.',
       disk: 'Disk',
       used: 'Was sie meldet',
       life: (percent) => `${percent} % der Lebensdauer verbraucht`,
@@ -165,7 +165,7 @@ export const storage: Translation<typeof en> = {
       pending: (n) => (n === '1' ? '1 Sektor nicht lesbar' : `${n} Sektoren nicht lesbar`),
       moved: (n) => (n === '1' ? '1 defekter Sektor ersetzt' : `${n} defekte Sektoren ersetzt`),
       unasked:
-        'Die Festplatten wurden noch nicht gefragt: Ihre Server wurden mit einem älteren Sammelskript ausgelesen. Richte sie einmal neu ein und lies dann nochmals aus.',
+        'Die Festplatten wurden noch nicht gefragt: Ihre Server wurden mit einem älteren Sammelskript gelesen. Richte sie einmal neu ein und lies dann nochmals.',
       written: (tb) => `${tb} TB geschrieben`,
       errors: (n) => `${n} Lesefehler`,
       now: (gb) => `zurzeit ${gb} GB pro Tag`,
@@ -337,7 +337,7 @@ export const storage: Translation<typeof en> = {
     one: 'Im Server',
     everyHint:
       'Gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server, unten bei „Wo die Speicher sind“.',
-    other: 'Weicht von den anderen ab',
+    other: 'Ein Server ist anders …',
     edit: 'Seine Disks ändern',
     otherOn: (host) => `Die Disks von ${host} weichen von den anderen ab`,
     close: 'Schliessen',
@@ -380,7 +380,7 @@ export const storage: Translation<typeof en> = {
       other: 'verschiedene Layouts',
     },
     usb: '(USB)',
-    disksOpen: 'Disks nicht bekannt: Lies die Server neu aus',
+    disksOpen: 'Disks nicht bekannt: Lies die Server neu',
     spaceOpen: 'Platz nicht bekannt',
     used: (used, all, percent) => `${used} von ${all} · ${percent} %`,
     usedBy: (names) => `Gebraucht von ${names}.`,
@@ -388,14 +388,14 @@ export const storage: Translation<typeof en> = {
       'Die Backup-Jobs von Proxmox VE lassen diese Ordner aus: Sichere sie auf einem anderen Weg.',
     unclearTitle: (n) =>
       n === 1
-        ? 'Was auf 1 Disk liegt, sagt das Auslesen nicht'
-        : `Was auf ${n} Disks liegt, sagt das Auslesen nicht`,
+        ? 'Was auf 1 Disk liegt, sagt das Lesen nicht'
+        : `Was auf ${n} Disks liegt, sagt das Lesen nicht`,
     unclear: 'Schau nach, bevor du sie brauchst oder ausbaust: `lsblk -f` auf dem Server.',
     unclearDisk: (host, name, model, serial) =>
       `${host} ${[name, model, serial].filter(Boolean).join(', ')}`,
     unused: (disks) => `Nicht gebraucht, soweit man es sieht: ${disks}`,
     readAgain:
-      'Lies die Server neu aus: Dann erscheint jeder mit seinen echten Disks und seinen ZFS-Pools.',
+      'Lies die Server neu: Dann erscheint jeder mit seinen echten Disks und seinen ZFS-Pools.',
     proxmox: 'Proxmox VE selbst',
     shared: 'für alle Server',
     short: {
@@ -412,7 +412,7 @@ export const storage: Translation<typeof en> = {
     poolBad: 'der Pool meldet Fehler, oder ihm fehlt eine Disk',
     look: 'ansehen',
     notHere: 'nicht auf diesem Server',
-    unread: 'nicht ausgelesen',
+    unread: 'nicht gelesen',
     fullest: (host) => `Am vollsten, ${host}:`,
     settings: 'Einstellungen',
     settingsOf: (name) => `Einstellungen von ${name}`,
@@ -452,7 +452,9 @@ export const storage: Translation<typeof en> = {
     rawSub: (servers, pool) =>
       servers === 1 ? `${pool} im Pool` : `${servers} Server, je Pool ${pool}`,
     rawMixed: (servers) => `${servers} Server mit verschiedenen Pools`,
-    asRead: 'Wie beim letzten Auslesen: seine Grösse und was darauf ist.',
+    asRead: 'Wie beim letzten Lesen: seine Grösse und was darauf ist.',
+    asReadOther:
+      'Seine Grösse ist die vom letzten Lesen, vergrössert oder verkleinert im Mass der anderen Disks, die du planst; was darauf ist, wie gelesen.',
     usableReplicated: 'mit einem Replikat pro VM',
     usableTwoRooms: 'jeder Raum fasst alle VMs',
     usableAlone: 'für VMs',

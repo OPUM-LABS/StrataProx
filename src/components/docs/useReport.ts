@@ -26,6 +26,8 @@ function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): Re
     project.taskLog,
     project.approval,
     project.deployed,
+    project.restoreTests,
+    project.backupServer,
     locale,
     brand,
   ];

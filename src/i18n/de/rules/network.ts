@@ -184,7 +184,7 @@ export const network: Translation<typeof en> = {
     detail:
       'Niemand fasst diese VMs an, aber die Bridge oder das VLAN, in dem sie sind, ändert sich. Gib ihm wieder einen eigenen Port mit seinem VLAN, oder zieh zuerst die VMs um.',
     none: (network) => `${network} erreicht dann nichts mehr`,
-    away: (n) => (n === 1 ? 'Eine VM lässt sich nicht mehr auf jeden Server umziehen' : `${n} VMs lassen sich nicht mehr auf jeden Server umziehen`), // prettier-ignore
+    away: (n) => (n === 1 ? 'Eine VM lässt sich nicht mehr auf jeden Server verschieben' : `${n} VMs lassen sich nicht mehr auf jeden Server umziehen`), // prettier-ignore
     into: (network, where) => `${network} ist dann ${where}`,
     notOn: (network, hosts) => `${network} ist auf ${hosts} nicht mehr wie bisher`,
   },
@@ -367,6 +367,7 @@ export const network: Translation<typeof en> = {
   'spof.single-uplink': {
     label: 'VMs, Speicher und Corosync überstehen den Ausfall eines Switches',
     title: (links) => `Nur an einem Switch: ${links}`,
+    onBridge: (bridge) => `VMs an ${bridge}`,
     what: (traffic) =>
       traffic
         .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'Speicher', corosync: 'Corosync' })[x])

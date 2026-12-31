@@ -52,6 +52,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { CableField } from '../wizard/CableField.tsx';
 import { ORDER_PLACE } from '../../lib/filePlace.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
+import { waitingChanges } from '../../lib/pausedChange.ts';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { OrderDownloads } from './OrderDownloads.tsx';
 import { OrderDocumentSection } from './OrderDocumentSection.tsx';
@@ -194,7 +195,9 @@ export function OrderView() {
       {groups(rest)}
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
-      {(wanted.length > 0 || change) && <OrderDocumentSection lines={lines} />}
+      {(wanted.length > 0 || change) && (
+        <OrderDocumentSection lines={lines} above={change !== undefined} />
+      )}
       <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
@@ -244,6 +247,11 @@ function OrderOfChange({ change }: { change: Change }) {
       {change.repair ? (
         <>
           <p className="text-sm">{o.repair[change.repair.kind === 'server' ? 'server' : 'disk']}</p>
+          {waitingChanges(change).map((w) => (
+            <p key={w.change.name} className="text-sm">
+              {t.projects.change.paused.order(w.change.name)}
+            </p>
+          ))}
           {failed.length > 0 && (
             <ul className="list-disc pl-5 text-sm">
               {failed.map((d) => (

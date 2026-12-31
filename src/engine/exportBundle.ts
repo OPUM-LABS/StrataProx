@@ -9,6 +9,7 @@ import { exportTopologySvg } from './topologySvg.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
 import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
+import { changePicture } from './changePicture.ts';
 import { blockerText, buildChangePlan, changeOrder } from './changePlan.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
@@ -166,6 +167,14 @@ function changeFiles(
       `## ${c.unplanned}`,
       '',
       ...plan.unplanned.map((a) => `- ${M.engine.change.unplanned[a]}`),
+      '',
+    );
+  const { facts } = changePicture(change.before, config, plan.items, change, locale, plan.change, servers, change.guests && { before: change.guests, after: guests }); // prettier-ignore
+  if (facts.length > 0)
+    out.push(
+      `## ${c.differs}`,
+      '',
+      ...facts.map((f) => `- ${f.group}, ${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`),
       '',
     );
   const target = buildDeploymentPlan(

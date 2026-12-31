@@ -8,6 +8,10 @@ import { toHash } from '../../lib/hashNav.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { PhoneTable } from '../ui/PhoneTable.tsx';
+import { Banner } from '../ui/Banner.tsx';
+import { lastFinished } from '../../model/schema.ts';
+import { currentReads } from '../../model/serverFacts.ts';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -23,12 +27,22 @@ const row = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
 const FIRST = 8;
 
 /** Every VM and container with its backup in one table, whoever would be lost first. */
-export function GuestBackups() {
+export function GuestBackups({
+  guest,
+}: {
+  /** The one somebody came for. */ guest?: number | undefined;
+}) {
   const t = useT();
   const s = t.wizard.backup.stored;
   const { config, servers } = useShown(true);
   const guests = useProject((x) => x.guests);
   const cover = useGuestCover();
+  const stale = useProject((x) => {
+    // A disk or a server that was replaced has changed no job.
+    const last = lastFinished((x.history ?? []).filter((h) => !h.replaced));
+    const at = Math.max(0, ...Object.values(currentReads(x.servers)).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
+    return last && at > 0 && Date.parse(last.finishedAt) > at ? last.name : null;
+  });
   const [all, setAll] = useState(false);
   const gone = useMemo(
     () => (guestBackups(config, guests, servers) ?? []).filter((r) => r.gone),
@@ -89,8 +103,17 @@ export function GuestBackups() {
         </Button>
       )}
       {sized && pbs && <p className={muted}>{s.dedupNote}</p>}
-      {uncovered.length > 0 && <CoverGuests guests={uncovered} />}
-      <BackupNow cover={list} />
+      {uncovered.length > 0 &&
+        (stale ? (
+          // The job may have them since: what the servers told is from before the change.
+          <Banner tone="warning" title={t.output.operation.readBefore(stale)}>
+            <p>{s.cover.readFirst}</p>
+            <ReadLine primary />
+          </Banner>
+        ) : (
+          <CoverGuests guests={uncovered} />
+        ))}
+      <BackupNow cover={list} guest={guest} />
       {gone.length > 0 && (
         <Fold id="gone-backups" title={s.goneTitle(gone.length)} text={s.goneText}>
           <Gone rows={gone} />

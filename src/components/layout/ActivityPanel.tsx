@@ -350,6 +350,8 @@ function Item({
   const undecided = useLoadedReads(useLibraryIndex().activeId).some((l) => !l.applied);
   const runs = built && !undecided;
   const place = foreign ? null : placeOf(i, runs);
+  /** The guest it is about, and its server. */
+  const who = i.guest ? `${i.about ? `${i.about} (${i.guest})` : i.guest}, ${i.name}` : i.name;
   const title =
     i.question?.kind === 'password'
       ? t.connect(i.name)
@@ -361,10 +363,12 @@ function Item({
             ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
             : i.kind === 'round' && i.does
               ? i.state === 'failed'
-                ? run.notDone(i.name, run.do[i.does](i.name))
+                ? run.notDone(who, run.do[i.does](i.name))
                 : i.state === 'done' || i.state === 'stopped'
-                  ? `${i.name}: ${run.ok[i.does]}`
-                  : run.doing[i.does](i.name)
+                  ? `${who}: ${run.ok[i.does]}`
+                  : i.guest
+                    ? `${who}: ${run.doing[i.does](i.name)}`
+                    : run.doing[i.does](i.name)
               : i.kind === 'guest' && i.phase === 'preview'
                 ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
                 : i.state === 'stopped'

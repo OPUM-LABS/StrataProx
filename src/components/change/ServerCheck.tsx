@@ -47,6 +47,9 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
   const [opened] = useState(() => Date.now());
   const now = Math.max(opened, outcome?.at ?? 0);
   const { before, repair } = change;
+  const replaced = useProject((s) =>
+    Object.entries(s.checklistState).some(([k, v]) => v && /^change\.repair\..+\.leave$/.test(k)),
+  );
   const guests = useProject((s) => s.guests);
   const fresh = useMemo(() => readsSince(servers, now - FRESH_MS), [servers, now]);
   const newest = Object.values(fresh)
@@ -61,7 +64,12 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
         { title: c.health, lines: healthLines(before, fresh, locale, { failed: repair }) },
       ];
     if (at === 'change')
-      return [{ title: c.health, lines: healthLines(config, fresh, locale, { during: change }) }];
+      return [
+        {
+          title: c.health,
+          lines: healthLines(config, fresh, locale, { during: change, replaced }),
+        },
+      ];
     const health = { title: c.health, lines: healthLines(config, fresh, locale) };
     const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale);
     return [
@@ -72,7 +80,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
       },
       ...(earlier.length > 0 ? [{ title: c.earlier, lines: earlier }] : []),
     ];
-  }, [at, before, c, change, config, fresh, guests, locale, newest, now, repair]);
+  }, [at, before, c, change, config, fresh, guests, locale, newest, now, repair, replaced]);
 
   return (
     <FormSection

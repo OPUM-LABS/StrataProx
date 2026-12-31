@@ -453,7 +453,8 @@ function Offsite() {
         field="backup.offsiteCopy"
         name={b.offsite}
         what={b.offsiteKinds[kind]}
-        onRemove={() => update({ offsiteCopy: false })}
+        // Its address goes with it: nobody would see it any more, and it would still count.
+        onRemove={() => update({ offsiteCopy: false, offsiteAddress: '' })}
         top={
           pbs && (
             <BackupSpace

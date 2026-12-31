@@ -114,7 +114,11 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     }
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
-    const { label, field } = pathLabel(path, t);
+    const { label: plain, field } = pathLabel(path, t);
+    // Which of the further storages, and in what a disk is counted.
+    const of = path.slice(0, 3).join('.') === 'config.storage.extra' && typeof path[3] !== 'undefined' ? [after, before].map((p) => p.config.storage.extra[Number(path[3])]?.id).find(Boolean) : undefined; // prettier-ignore
+    const label = of ? `${plain}: ${of}` : plain;
+    const unit = path.at(-1) === 'sizeTb' ? ' TB' : '';
     // One side that cannot be said makes the other look like all of it.
     const say = [a, b].every(
       (v) => v === undefined || v === '' || (valueText(v, t) !== '' && !isCode(v)),
@@ -124,7 +128,7 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     const [from, to] = count
       ? [count(a), count(b)]
       : say
-        ? [valueText(a, t), valueText(b, t)]
+        ? ([a, b].map((v) => (typeof v === 'number' ? `${valueText(v, t)}${unit}` : valueText(v, t))) as [string, string]) // prettier-ignore
         : ['', ''];
     const known = out.get(label);
     // Several values of one setting: that it changed is enough.

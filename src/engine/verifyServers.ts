@@ -4,7 +4,7 @@ import { timeServers } from './timeServers.ts';
 import { hasBackup, usesPbs } from '../model/backupTargets.ts';
 import type { HelpId } from './lineHelp.ts';
 import type { WizardStep } from '../lib/routes.ts';
-import { nodeCompute } from '../model/derive.ts';
+import { NIC_SPEED_GBPS, nodeCompute } from '../model/derive.ts';
 import {
   hasCeph,
   mainStorageId,
@@ -16,9 +16,11 @@ import {
 import { isWithoutCable } from '../model/noCable.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type { DiskSet, ProjectConfig, TrafficRole } from '../model/schema.ts';
+import { configForNode } from '../model/nicNames.ts';
+import { diskDifferences } from './realStorage.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
-import { osdLayout } from './cephCapacity.ts';
+import { formatTb, osdLayout } from './cephCapacity.ts';
 import { installedRamGb } from './collector.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 import { checkCabling } from './cabling.ts';
@@ -148,6 +150,7 @@ export function verifyServers(
     if (key && state !== 'pass') reasons[key] = [...(reasons[key] ?? []), text];
   };
 
+  const differ = diskDifferences(config, servers);
   const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
   const cabling = checkCabling(config, base, servers);
   const serverChecks = nodes.map((node): ServerCheck => {
@@ -249,6 +252,26 @@ export function verifyServers(
         { step: 'storage', field: 'storage.bootDisk' },
         read.every((r) => r.bootDisk === f.bootDisk) ? 'bootDisk' : undefined,
       );
+    }
+
+    // How many ports of each speed there are, and the disks of the pools: both can be counted
+    // without a name.
+    const wanted = configForNode(config, node.index).network.nicGroups;
+    const speeds = f.nics.map((n) => n.maxMbps ?? n.speedMbps);
+    if (config.meta.running && speeds.length > 0 && speeds.every((s) => s !== null && s > 0)) {
+      const gbps = [...new Set([...wanted.map((g) => NIC_SPEED_GBPS[g.speed]), ...speeds.map((s) => s! / 1000)])].sort((a, b) => a - b); // prettier-ignore
+      const say = (count: (g: number) => number) =>
+        gbps.flatMap((g) => (count(g) > 0 ? [`${count(g)} × ${g} GbE`] : [])).join(' + ');
+      const has = say((g) => speeds.filter((s) => s === g * 1000).length);
+      const should = say((g) => wanted.filter((x) => NIC_SPEED_GBPS[x.speed] === g).reduce((n, x) => n + x.count, 0)); // prettier-ignore
+      const at = { step: 'network', field: 'network.nicGroups' } as const;
+      if (has === should) add(lines, null, 'pass', t.portCount(has));
+      else add(lines, null, 'fail', t.portCountOther(has, should), at);
+    }
+    for (const d of config.meta.running ? differ.filter((x) => x.node === node.index) : []) {
+      const { media, group } = MESSAGES[locale].storage.disks;
+      const say = (s: DiskSet) => group(s.disks, MESSAGES[locale].common.num(formatTb(s.sizeTb)), media[s.media]); // prettier-ignore
+      add(lines, null, 'fail', t.disksOther(d.id, say(d.real), d.design ? say(d.design) : t.none), { step: 'storage' }); // prettier-ignore
     }
 
     // Addresses on the planned interfaces.

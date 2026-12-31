@@ -15,7 +15,8 @@ export const guided = {
     address: 'Its address',
     signIn: 'Sign in and begin',
     forget: 'Forget the password',
-    busy: (host: string) => `StrataProx is still at work on ${host}. One step at a time.`,
+    busy: (host: string, what: string, since: string) =>
+      `StrataProx is still at work on ${host}, since ${since}: “${what}”. One step at a time; the command below works meanwhile.`,
     output: 'What the server says',
     goOn: 'You can leave this page: it goes on.',
     again: 'Try again',
@@ -131,7 +132,11 @@ export const guided = {
     script: {
       covered: '%s is in the job.',
       notCovered: '%s is not in the job.',
-      coverNoJob: 'The backup job %s is gone or names no guests. Read the servers again.',
+      coverGone:
+        'The backup job %s does not answer. If it was deleted, read the servers again. Nothing was changed.',
+      coverNoPerl:
+        'This server lacks the Perl module JSON::PP, which reads the job. Nothing was changed. Run the command by hand on another server.',
+      coverNoJob: 'The backup job %s names no guests any more. Read the servers again.',
       coverFailed: 'Proxmox VE did not take the change to the backup job.',
       orderSet: '%s: starts as number %s.',
       orderSame: '%s: starts as number %s already.',
@@ -234,6 +239,7 @@ export const guided = {
       text: 'Put the last things back.',
     },
     finish: 'Finish the maintenance',
+    finishSeen: 'If a step above did not go through, do it by hand before you finish.',
     finishText:
       'Look in the web interface whether the guests are where they were. If a step above did not go through, do it by hand before you finish.',
   },
@@ -298,6 +304,9 @@ export const guided = {
       short: (host: string, gb: number) =>
         `Without ${host} there is too little RAM: about ${gb} GB are missing for its guests. Switch some off for the time.`,
       room: 'The guests of each server find room on the others.',
+      roomOthers: 'All other guests find room on the servers that stay.',
+      off: (names: string) =>
+        `These cannot move and are off while their server is away: ${names}. Tell whoever works with them.`,
       twoServers:
         'With two servers and no third vote, the one left cannot start or change anything while the other restarts. The guests that run go on.',
       broken: (host: string) =>
@@ -427,6 +436,9 @@ export const guided = {
     finish: {
       noout: 'Ceph may move data again. It should soon be HEALTH_OK:',
       read: 'Read the servers once more: the guests moved since the last read.',
+      home: (n: number) =>
+        `As read just now: ${n === 1 ? 'the guest is' : `all ${n} guests are`} back and running.`,
+      notHome: (names: string) => `As read just now, not back or not running: ${names}`,
       others:
         'The backup server and the third vote get updates too: run apt update and apt full-upgrade there as well.',
       skipped: (hosts: string) => `Left out, so their updates still wait: ${hosts}`,
@@ -684,6 +696,7 @@ export const guided = {
       minutesHint: 'Optional. Good to know for the day it counts.',
       doneByHand: 'I restored it by hand, and it is cut off',
       done: 'Restored and cut off',
+      there: 'The copy is there already and cut off from the network. Go on with the next step.',
     },
     look: {
       text: 'Start it, open its console in Proxmox VE and sign in.',
@@ -702,6 +715,8 @@ export const guided = {
         `The commands only delete the guest ${id} when it bears the name of the test, so a slip of the hand hits nothing else.`,
       who: 'Done by',
       done: 'Deleted: record the test',
+      sure: (id: number, host: string) =>
+        `StrataProx has not deleted the copy ${id} on ${host}. Is it really gone? If not, it takes room, and the next backup includes it.`,
       log: (guest: string, minutes: string) =>
         minutes ? `${guest}, restored in ${minutes} minutes` : guest,
     },

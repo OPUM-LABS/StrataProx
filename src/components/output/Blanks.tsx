@@ -7,6 +7,8 @@ import { inputClass } from '../ui/Field.tsx';
 /** The names only the servers know, entered once: every command of the repair then has them. */
 export function Blanks({ of, scope }: { of: readonly Blank[]; scope: string }) {
   const t = useT().output.view.blanks;
+  const given = useBlanks((s) => s.given);
+  const [old, neu] = [given[`${scope} OLD-DISK`]?.trim(), given[`${scope} NEW-DISK`]?.trim()];
   return (
     <fieldset className="rounded-md border border-slate-300 px-3 py-2.5 dark:border-slate-700 print:hidden">
       <legend className="px-1 text-sm font-medium">{t.title}</legend>
@@ -15,6 +17,11 @@ export function Blanks({ of, scope }: { of: readonly Blank[]; scope: string }) {
           <OneBlank key={b} blank={b} at={`${scope} ${b}`} />
         ))}
       </div>
+      {old && old === neu && (
+        <p role="alert" className="mt-2 text-[13px] text-red-700 dark:text-red-400">
+          {t.sameDisk}
+        </p>
+      )}
     </fieldset>
   );
 }

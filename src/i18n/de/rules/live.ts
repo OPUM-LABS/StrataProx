@@ -9,7 +9,7 @@ export const live: Translation<typeof en> = {
     label: 'Jeder Gast ist in einem Backup-Job',
     title: (n) => `${guests(n)} ohne Backup-Job`,
     detail:
-      'Kein aktiver Backup-Job von Proxmox VE schliesst sie ein. Wird einer gelöscht, verschlüsselt oder beschädigt, ist er weg. In einen Job aufnehmen oder akzeptieren, falls sie entbehrlich sind.',
+      'Kein aktiver Backup-Job von Proxmox VE schliesst sie ein. Wird einer gelöscht, verschlüsselt oder beschädigt, holt ihn nur ein von Hand gemachtes Backup zurück, falls es eines gibt. In einen Job aufnehmen oder akzeptieren, falls sie entbehrlich sind.',
   },
   'live.guest-disks': {
     label: 'Backups enthalten alle Disks',
@@ -121,7 +121,7 @@ export const live: Translation<typeof en> = {
     wasTitle: (n) => `Swap war fast voll auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
     mixedTitle: (n) => `Swap ist oder war fast voll auf ${n} Servern`,
     was: (percent, time) => `${percent} % voll am ${time}`,
-    now: (used, total) => `${used} von ${total} GB beim Einlesen`,
+    now: (used, total) => `${used} von ${total} GB beim Lesen`,
     used: (used, total) => `${used} von ${total} GB`,
     by: (name, used) => `${name} ${used} GB`,
     detail:
@@ -160,7 +160,7 @@ export const live: Translation<typeof en> = {
     pending: (n) => (n === 1 ? '1 Sektor nicht lesbar' : `${n} Sektoren nicht lesbar`),
     moved: (n) => (n === 1 ? '1 defekter Sektor ersetzt' : `${n} defekte Sektoren ersetzt`),
     spinsDetail:
-      'Eine Festplatte mit immer mehr defekten Sektoren fällt oft bald aus. Halt eine gleich grosse bereit.',
+      'Eine Festplatte mit immer mehr defekten Sektoren fällt oft bald aus. Halte eine gleich grosse bereit.',
     errorsDetail:
       'Eine SSD mit Lesefehlern konnte gespeicherte Daten nicht zurückgeben. Prüf die Backups, aktualisier ihre Firmware und ersetz sie, wenn die Zahl steigt.',
     writers: (list) => `am meisten schreibt: ${list}`,
@@ -177,7 +177,7 @@ export const live: Translation<typeof en> = {
     driver: (ups) => `Treiber der USV „${ups}“`,
     restarts: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} neu gestartet`,
     detail:
-      'Was ein solcher Dienst tun soll, geschieht nicht, oft ohne dass es jemand merkt. Startet einer immer wieder neu, füllt er auch das Log und nutzt die SSD ab. `systemctl status <Name>` und `journalctl -u <Name> -n 30` auf dem Server nennen den Grund. Was nicht gebraucht wird, mit `systemctl disable --now <Name>` abschalten; `systemctl reset-failed` löscht alte Fehler. Danach die Server neu einlesen.',
+      'Was ein solcher Dienst tun soll, geschieht nicht, oft ohne dass es jemand merkt. Startet einer immer wieder neu, füllt er auch das Log und nutzt die SSD ab. `systemctl status <Name>` und `journalctl -u <Name> -n 30` auf dem Server nennen den Grund. Was nicht gebraucht wird, mit `systemctl disable --now <Name>` abschalten; `systemctl reset-failed` löscht alte Fehler. Danach die Server neu lesen.',
   },
   'live.ups': {
     label: 'Die Server hören auf ihre USV',
@@ -244,7 +244,7 @@ export const live: Translation<typeof en> = {
     label: 'Ceph ist gesund',
     title: (status) => `Ceph meldet ${status}`,
     detail:
-      'Ceph war beim Einlesen der Server nicht gesund. `ceph health detail` auf einem Server nennt den Grund.',
+      'Ceph war beim Lesen der Server nicht gesund. `ceph health detail` auf einem Server nennt den Grund.',
   },
   'live.agent': {
     label: 'VMs nutzen den Guest Agent',
@@ -262,7 +262,7 @@ export const live: Translation<typeof en> = {
     label: 'Die Systeme in den Gästen bekommen Sicherheitsupdates',
     title: (n) => `Keine kostenlosen Sicherheitsupdates mehr: ${guests(n)}`,
     detail:
-      'Die Hersteller dieser Systeme liefern keine kostenlosen Sicherheitsupdates mehr, neue Lücken bleiben also offen. Bring sie auf eine aktuelle Version, am besten als neuen Gast neben dem alten, und probiere es zuerst an einer Kopie. Akzeptiere das, wenn du für längere Unterstützung bezahlst, etwa mit Ubuntu Pro. Geprüft werden nur Gäste, die beim letzten Einlesen liefen, und VMs nur mit Guest Agent.',
+      'Die Hersteller dieser Systeme liefern keine kostenlosen Sicherheitsupdates mehr, neue Lücken bleiben also offen. Bring sie auf eine aktuelle Version, am besten als neuen Gast neben dem alten, und probiere es zuerst an einer Kopie. Akzeptiere das, wenn du für längere Unterstützung bezahlst, etwa mit Ubuntu Pro. Geprüft werden nur Gäste, die beim letzten Lesen liefen, und VMs nur mit Guest Agent.',
   },
   'live.firewall-together': {
     label: 'Die beiden Firewalls laufen auf verschiedenen Servern',

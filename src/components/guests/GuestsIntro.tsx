@@ -13,6 +13,7 @@ export function GuestsIntro() {
   const canEdit = useMayEdit();
   const { guests: t, moves } = useT();
   const name = useProject((s) => s.config.meta.name);
+  const change = useProject((s) => (s.change?.repair ? undefined : s.change?.name));
   const way = useGuestWay();
   const { create } = useGuestActions();
   return (
@@ -21,6 +22,7 @@ export function GuestsIntro() {
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
+        {change && <p className="mt-1 text-sm font-medium">{t.duringChange(change)}</p>}
       </div>
       {canEdit && (
         <div className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">

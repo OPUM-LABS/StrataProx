@@ -69,6 +69,8 @@ export interface RuleHit {
   inputs: Record<string, string | number | boolean>;
   /** Optional override of the rule's default field to jump to. */
   field?: string;
+  /** The same value in another step, where somebody may just have entered it. */
+  also?: readonly { step: WizardStep; field: string }[];
   /** A page of the app that helps to repair it. */
   guide?: Guide;
 }
@@ -115,6 +117,8 @@ export interface UnknownCheck {
 }
 
 export interface Finding {
+  /** Where else its setting stands. */
+  also?: readonly { step: WizardStep; field: string }[];
   ruleId: string;
   category: RuleCategory;
   severity: Severity;

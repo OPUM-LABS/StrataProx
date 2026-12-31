@@ -27,6 +27,10 @@ export const common = {
    */
   /** Localises the decimal point of an already formatted number such as `1.92 TB`. */
   num: (formatted: string): string => formatted,
+  outOfRange: (text: string, min: number, max: number) =>
+    `${text} is not possible: from ${min} to ${max}.`,
+  notTaken: (text: string, is: string) =>
+    `“${text}” is not possible and was not taken over: it is still ${is || 'empty'}.`,
   validationError: plainValidation,
   /** The search over everything (components/search). */
   search: {
@@ -152,6 +156,7 @@ export const common = {
     expandAll: 'Expand all',
     critical: 'Critical finding in this section',
     warning: 'Warning in this section',
+    question: 'An open question in this section',
   },
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   viewDeploymentPlan: 'View deployment plan',

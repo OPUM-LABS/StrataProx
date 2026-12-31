@@ -78,7 +78,7 @@ function stepOf(was: ProjectData, is: ProjectData): Pick<Deed, 'event' | 'detail
   // One that waited for a repair goes on: nobody has begun it now.
   if (after && before?.paused?.change.startedAt !== after.startedAt)
     return { event: 'changeBegun', detail: after.name, keys };
-  const done = (is.history?.length ?? 0) > (was.history?.length ?? 0);
+  const done = (is.history?.length ?? 0) > (was.history?.length ?? 0) && is.history?.at(-1)?.left === undefined; // prettier-ignore
   return { event: done ? 'changeDone' : 'changeDropped', detail: before!.name, keys };
 }
 

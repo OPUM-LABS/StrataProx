@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   deviceField,
   networkName,
@@ -25,7 +25,12 @@ export function DeviceAddresses() {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const devices = useMemo(() => planDevices(config, plan, locale), [config, plan, locale]);
+  const planned = useMemo(() => planDevices(config, plan, locale), [config, plan, locale]);
+  /** The copy elsewhere is listed for its address; emptied to enter another one, it has to stay. */
+  const [away, setAway] = useState<PlanDevice | null>(null);
+  const offsite = planned.find((d) => d.ref.kind === 'offsite');
+  if (offsite && offsite !== away) setAway(offsite);
+  const devices = !offsite && away && config.backup.offsiteCopy ? [...planned, { ...away, address: '' }] : planned; // prettier-ignore
   const p = t.wizard.ipPlan;
   const setAddresses = useProject((s) => s.setDeviceAddresses);
   const open = devices.flatMap((d) =>

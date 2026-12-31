@@ -34,6 +34,11 @@ export function PoolRepairCard({
   const named = allNodes(nodes).find((n) => n.index === node)?.hostname;
   const pool = pools.find((p) => p.key === chosen) ?? pools.find((p) => p.host === named) ?? pools[0]; // prettier-ignore
   const guests = useProject((s) => s.guests);
+  /** What the read says is from before the repair. */
+  const done = useProject((s) => {
+    const at = pool && Object.values(currentReads(s.servers)).find((f) => f.host === pool.host)?.collectedAt; // prettier-ignore
+    return at !== undefined && (s.history ?? []).some((h) => h.left === undefined && h.replaced?.kind === 'pool-disk' && h.replaced.host === pool!.host && Date.parse(h.finishedAt) > Date.parse(at)); // prettier-ignore
+  });
   const cover = useGuestCover();
   const on = guests.filter(
     (g) => pool && guestStorageIds(g).some((id) => pool.storages.includes(id)),
@@ -86,6 +91,7 @@ export function PoolRepairCard({
           {repairName('pool-disk', pool.host, pool.name)}
         </Button>
       </div>
+      {done && <p className="text-sm font-medium">{t.doneSince(pool.host)}</p>}
       {pool.well === false && (
         <p className="flex items-start gap-1.5 text-sm font-medium text-red-700 dark:text-red-400">
           <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />

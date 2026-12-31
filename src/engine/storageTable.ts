@@ -138,6 +138,9 @@ export function storageTable(config: ProjectConfig, servers: Servers): StorageTa
     const row = rows.get(key)!;
     row.storages = [...new Set([...row.storages, ...u.storages])];
   }
+  // Which disks it has no read tells; it is the storage of most VMs all the same.
+  if (!rows.has('ceph') && plan.some((p) => p.kind === 'ceph'))
+    rows.set('ceph', { key: 'ceph', kind: 'ceph', name: 'Ceph', storages: [], main: false, all: null, cells: columns.map(() => []) }); // prettier-ignore
   const ceph = rows.get('ceph');
   if (ceph) {
     ceph.storages = plan.filter((p) => p.kind === 'ceph').map((p) => p.id);

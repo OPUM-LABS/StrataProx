@@ -77,25 +77,26 @@ export const lineHelp: Translation<typeof en> = {
     },
     zfs: {
       means:
-        'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Die nächste könnte den Pool mitnehmen.',
+        'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Wie viele er noch verlieren darf, steht auf der Karte unter Änderung: bei einem Mirror oder RAIDZ1 keine.',
       todo: 'Die Karte für eine Disk in einem ZFS-Pool, unter Änderung, sagt, welche Disk es ist, soweit das Lesen es verrät, und hat die Schritte. Bestell dieselbe Grösse und ersetz sie. Prüf vorher, ob die Backups frisch sind.',
     },
     firewallOff: {
       means: 'Die Regeln sind da, filtern aber nichts.',
-      todo: 'Halt eine Konsole auf einem Server offen und schalte sie in Rechenzentrum → Firewall → Options ein.',
+      todo: 'Halte eine Konsole auf einem Server offen und schalte sie in Rechenzentrum → Firewall → Options ein.',
     },
     firewallStopped: {
       means: 'Die Firewall ist eingeschaltet, aber ihr Dienst läuft nicht: Nichts wird gefiltert.',
       todo: '`pve-firewall status` sagt warum; `pve-firewall compile` findet eine fehlerhafte Regel. Danach `systemctl restart pve-firewall`.',
     },
     uncovered: {
-      means: 'Wird einer davon gelöscht, verschlüsselt oder beschädigt, ist er weg.',
+      means:
+        'Wird einer davon gelöscht, verschlüsselt oder beschädigt, holt ihn nur ein von Hand gemachtes Backup zurück, falls es eines gibt.',
       todo: '„Dorthin“ führt zum Knopf und zum Befehl, die ihn in einen Job aufnehmen. Er kann auch mit Absicht fehlen; dann akzeptier das Risiko in der Prüfung der Planung.',
     },
     backupFailed: {
       means:
         'Der letzte Lauf hat von mindestens einem Gast kein Backup gemacht. Die Backups davor sind da.',
-      todo: 'Das Protokoll der Aufgabe in Proxmox VE (Rechenzentrum → Aufgaben, vzdump) sagt warum. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Starte den Job danach mit „Run now“ noch einmal.',
+      todo: 'Das Protokoll der Aufgabe in Proxmox VE (Rechenzentrum → Aufgaben, vzdump) sagt warum. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Mach danach ein Backup von den hier genannten: „Dorthin“ führt zu „Jetzt ein Backup machen“.',
     },
     storedNone: {
       means: 'Ein Job nennt diese Gäste, aber kein Speicher hat ein Backup von ihnen.',
@@ -118,6 +119,10 @@ export const lineHelp: Translation<typeof en> = {
       means:
         'Diese Lücken werden bereits ausgenutzt. Wer die Maschine erreicht, könnte hineinkommen.',
       todo: 'Die Seite Sicherheit nennt jede Maschine und was zu aktualisieren ist. Beginne mit denen, die aus dem Internet erreichbar sind.',
+    },
+    testCopy: {
+      means: 'Sie braucht Platz, und das nächste Backup nimmt sie mit. Es ist keine deiner VMs.',
+      todo: 'Falls gerade kein Test einer Wiederherstellung läuft, lösch sie auf ihrem Server mit dem Befehl in der Zeile.',
     },
     storedDamaged: {
       means: 'Dem neusten Backup ist nicht zu trauen. Ein älteres kann noch in Ordnung sein.',

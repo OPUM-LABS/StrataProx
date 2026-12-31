@@ -3,6 +3,8 @@ import type { Translation } from '../types.ts';
 
 export const guests: Translation<typeof en> = {
   title: 'VMs & Container',
+  duringChange: (name) =>
+    `„${name}“ ist offen: RAM, Kerne, Disks und Netze sind die, die sie will. Was wo läuft, wie voll es ist und die Backups sind wie zuletzt gelesen.`,
   intro:
     'Die VMs und Container dieses Projekts: Wähle einen Gast oder plane einen neuen. Die Anleitung dazu hilft bei den Einstellungen.',
   way: {
@@ -48,7 +50,7 @@ export const guests: Translation<typeof en> = {
         why: 'Proxmox empfiehlt dafür eine VM: bessere Trennung und keine Überraschungen bei Updates des Hosts.',
       },
       liveMigration: {
-        label: 'Wechselt ohne Unterbrechung auf einen anderen Server',
+        label: 'Wechselt ohne Unterbruch auf einen anderen Server',
         why: 'Ein laufender Container lässt sich nicht live verschieben; er startet auf dem anderen Server neu.',
       },
       untrusted: {
@@ -292,11 +294,10 @@ export const guests: Translation<typeof en> = {
         `Die Vorlage gibt es schon: ${id} auf ${node}. Die VM ist eine vollständige Kopie davon.`,
       first: (id) =>
         `Die Befehle erstellen zuerst Vorlage ${id} aus dem Cloud-Image des Herstellers und prüfen dessen Prüfsumme. Weitere VMs verwenden sie wieder.`,
-      unknown:
-        'Lies die Server ein, dann lassen die Befehle die Vorlage weg, wenn es sie schon gibt.',
+      unknown: 'Lies die Server, dann lassen die Befehle die Vorlage weg, wenn es sie schon gibt.',
       noCloudInit:
         'Diese Vorlage hat kein Cloud-Init-Laufwerk: Setze Benutzer, Schlüssel und Adresse in der VM.',
-      gone: 'Beim letzten Einlesen hatte kein Server diese Vorlage mehr.',
+      gone: 'Beim letzten Lesen hatte kein Server diese Vorlage mehr.',
     },
     system: {
       title: 'Betriebssystem',
@@ -306,7 +307,7 @@ export const guests: Translation<typeof en> = {
       file: (name, storage) => `${name} (${storage})`,
       download: 'Die neuste Vorlage wird beim Anlegen des Containers von Proxmox heruntergeladen.',
       there: (nodes) => `Seine Vorlage liegt auf ${nodes}.`,
-      gone: 'Beim letzten Einlesen hatte kein Server diese Vorlage mehr.',
+      gone: 'Beim letzten Lesen hatte kein Server diese Vorlage mehr.',
       until: (month) => `Kostenlose Sicherheitsupdates bis ${month}.`,
     },
     which: {
@@ -316,9 +317,9 @@ export const guests: Translation<typeof en> = {
       nodes: (nodes) => `auf ${nodes}`,
       hint: 'Ein Mapping wird verwendet, wie es ist. Für ein anderes Gerät legen die Befehle eines an, damit die VM es auf jedem Server findet, der es hat.',
       hintContainer: 'Ein Container bekommt die Gerätedatei direkt.',
-      none: 'Beim letzten Einlesen hatte kein Server so ein Gerät.',
+      none: 'Beim letzten Lesen hatte kein Server so ein Gerät.',
       unread:
-        'Lies die Server mit dem aktuellen Collector neu ein, dann kannst du hier aus ihren Geräten wählen.',
+        'Lies die Server mit dem aktuellen Sammelskript neu, dann kannst du hier aus ihren Geräten wählen.',
     },
     share: {
       card: 'Auch die card-Datei durchreichen',
@@ -342,7 +343,7 @@ export const guests: Translation<typeof en> = {
       user: (uid) => `nur Benutzer ${uid} im Container`,
       root: 'nur root im Container',
       readOnly: 'nur lesen',
-      again: 'Lies die Server neu ein, dann siehst du auch die Berechtigungen.',
+      again: 'Lies die Server neu, dann siehst du auch die Berechtigungen.',
     },
     graphicsDriver: {
       intel:
@@ -354,7 +355,7 @@ export const guests: Translation<typeof en> = {
     extras: 'Geräte und geteilte Ordner',
     kind: 'Art des Gasts',
     intro:
-      'Führe die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server ein, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
+      'Führe die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
     notYet:
       'Die Server sind noch nicht eingerichtet. Plane den Gast jetzt und lege ihn an, sobald sie laufen.',
     toPlan: 'Zum Bereitstellungsplan',
@@ -493,7 +494,7 @@ export const guests: Translation<typeof en> = {
     warnings: {
       iommuOff: (nodes) =>
         `Auf ${nodes} ist die IOMMU aus, darum lässt sich dort keine Karte durchreichen. Schalte sie im BIOS ein (VT-d oder AMD-Vi) und starte den Server neu.`,
-      deviceGone: 'Beim letzten Einlesen hatte kein Server dieses Gerät mehr. Wähle ein anderes.',
+      deviceGone: 'Beim letzten Lesen hatte kein Server dieses Gerät mehr. Wähle ein anderes.',
       deviceFew: (nodes) =>
         `Dieses Gerät gibt es nur in: ${nodes}. Lege den Gast dort an; auf den anderen Servern kann er nicht starten.`,
       deviceHa: (nodes) =>
@@ -542,7 +543,7 @@ export const guests: Translation<typeof en> = {
     passwordHint:
       'Dient jetzt zum Anmelden und wird nirgends gespeichert: weder hier noch auf dem Server.',
     keysOnly:
-      'Beim letzten Einlesen nahm dieser Server über SSH keine Passwörter an. Führe stattdessen die Befehle weiter unten darauf aus.',
+      'Beim letzten Lesen nahm dieser Server über SSH keine Passwörter an. Führe stattdessen die Befehle weiter unten darauf aus.',
     check: 'Prüfen und anzeigen',
     changedKey: 'Der Server zeigt einen anderen Fingerabdruck als bisher',
     changedText:
@@ -555,7 +556,7 @@ export const guests: Translation<typeof en> = {
       preview: (host) => `${host} wird geprüft …`,
       create: (name, host) =>
         `${name} wird auf ${host} angelegt. Du kannst die Seite verlassen: Es läuft weiter.`,
-      read: 'Angelegt. Jetzt werden die Server eingelesen, damit das Projekt ihn kennt …',
+      read: 'Angelegt. Jetzt werden die Server gelesen, damit das Projekt ihn kennt …',
     },
     ready: 'Alles ist bereit. Bisher wurde nichts geändert.',
     now: (host) => `Jetzt auf ${host} anlegen`,
@@ -565,24 +566,24 @@ export const guests: Translation<typeof en> = {
       blocked: 'So lässt er sich nicht anlegen. Behebe, was markiert ist, und prüfe dann nochmals.',
       failed:
         'Es hat bei einem Fehler angehalten. Hier steht, was erledigt und was noch offen ist.',
-      lost: 'Die Verbindung ist abgebrochen, aber der Server macht selbst weiter. Lies die Server in ein paar Minuten ein, um den Gast zu sehen.',
+      lost: 'Die Verbindung ist abgebrochen, aber der Server macht selbst weiter. Lies die Server in ein paar Minuten, um den Gast zu sehen.',
       password:
         'Der Server liess root mit diesem Passwort nicht hinein. Vielleicht ist es falsch, oder er nimmt nur Schlüssel an; dann verwende die Befehle weiter unten.',
       noAnswer: 'Der Server antwortet nicht, oder er zeigt jetzt einen anderen Host-Schlüssel.',
     },
     output: 'Ganze Ausgabe',
     done: (name, host) => `${name} wurde auf ${host} angelegt`,
-    unread: 'Danach liessen sich die Server nicht einlesen. Hol es unter „Alle Gäste“ nach.',
+    unread: 'Danach liessen sich die Server nicht lesen. Hol es unter „Alle Gäste“ nach.',
     iso: {
       title: 'Installations-ISO',
       drivers: 'CD mit den VirtIO-Treibern',
       none: 'Noch nicht gewählt',
       on: (nodes) => `auf ${nodes}`,
-      hint: 'Fehlt es? In Proxmox VE: Speicher → ISO-Images → Von URL herunterladen, dann die Server neu einlesen.',
-      noServers: 'Das ISO wählst du, sobald die Server laufen und eingelesen sind.',
+      hint: 'Fehlt es? In Proxmox VE: Speicher → ISO-Images → Von URL herunterladen, dann die Server neu lesen.',
+      noServers: 'Das ISO wählst du, sobald die Server laufen und gelesen sind.',
       driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt.',
       unread:
-        'Lies die Server mit dem aktuellen Collector neu ein, dann kannst du das ISO hier wählen.',
+        'Lies die Server mit dem aktuellen Sammelskript neu, dann kannst du das ISO hier wählen.',
     },
     key: {
       title: 'Dein öffentlicher SSH-Schlüssel',
@@ -594,7 +595,7 @@ export const guests: Translation<typeof en> = {
       gone: 'Dort gelöscht?',
       different: 'Weicht ab',
       incomplete: 'Angaben fehlen',
-      unread: 'Nicht eingelesen',
+      unread: 'Nicht gelesen',
       planned: 'Geplant',
       draft: 'Entwurf',
       matches: 'Stimmt überein',
@@ -603,7 +604,7 @@ export const guests: Translation<typeof en> = {
       gone: 'Entscheiden',
       different: 'Vergleichen',
       incomplete: 'Ergänzen',
-      unread: 'Server einlesen',
+      unread: 'Server lesen',
       planned: 'Anlegen',
       draft: 'Einplanen',
     },
@@ -611,7 +612,7 @@ export const guests: Translation<typeof en> = {
       different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
       unread: 'Er sollte auf den Servern sein, aber seither wurden nicht alle gelesen.',
       draft: 'Nur eine Idee: Er zählt erst, wenn du ihn einplanst.',
-      matches: 'Beim letzten Einlesen entsprach der Server dem Projekt.',
+      matches: 'Beim letzten Lesen entsprach der Server dem Projekt.',
     },
     planned: {
       later:
@@ -631,7 +632,7 @@ export const guests: Translation<typeof en> = {
         ? 'Dieser Gast ist nicht mehr auf den Servern'
         : `${n} Gäste sind nicht mehr auf den Servern`,
     goneText:
-      'Bei einem früheren Einlesen gefunden, beim letzten nicht mehr. Dort gelöscht, oder neu anzulegen? Zählt erst wieder, wenn du entscheidest.',
+      'Bei einem früheren Lesen gefunden, beim letzten nicht mehr. Dort gelöscht, oder neu anzulegen? Zählt erst wieder, wenn du entscheidest.',
     removeGone: 'Aus dem Projekt entfernen',
     planAgain: 'Wieder einplanen',
     removeAll: 'Alle aus dem Projekt entfernen',
@@ -648,7 +649,7 @@ export const guests: Translation<typeof en> = {
   hardware: {
     title: 'Geräte der Server',
     intro:
-      'Karten, USB-Geräte und geteilte Ordner, die Gäste nutzen können, Stand letztes Einlesen. Ein Mapping gibt einem Gerät im ganzen Cluster einen Namen.',
+      'Karten, USB-Geräte und geteilte Ordner, die Gäste nutzen können, Stand letztes Lesen. Ein Mapping gibt einem Gerät im ganzen Cluster einen Namen.',
     name: 'Gerät',
     nodes: 'Server',
     mapping: 'Mapping',
@@ -688,10 +689,10 @@ export const guests: Translation<typeof en> = {
     running: (date) =>
       `Gäste, die auf den Servern laufen, Stand ${date}, und solche, die du noch planst.`,
     unread:
-      'Die Gäste auf den Servern sind noch nicht eingelesen, darum zählt hier jeder Gast der Liste.',
+      'Die Gäste auf den Servern sind noch nicht gelesen, darum zählt hier jeder Gast der Liste.',
     ram: 'RAM',
     cpu: 'CPU',
-    disk: 'Hauptspeicher der VMs',
+    disk: 'Speicher der VMs',
     of: (used, total) => `${used} von ${total}`,
     oneDown: 'mit einem ausgefallenen Server',
     diskFree: (tb) => `${tb} frei`,
@@ -699,7 +700,7 @@ export const guests: Translation<typeof en> = {
     realComes: (tb) => `${tb} mehr geplant`,
     noRoom: (names) =>
       `Haben so, wie es jetzt ist, nirgends Platz: ${names}. Die Seite jeder VM sagt, was fehlt.`,
-    realFull: (id, percent) => `${id} ist laut letztem Auslesen zu ${percent} % voll`,
+    realFull: (id, percent) => `${id} ist laut letztem Lesen zu ${percent} % voll`,
     realLimit: (percent) =>
       `bis ${percent} % passt eine ausgefallene Disk oder ein Server noch hinein`,
     vcpus: (n) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
@@ -722,16 +723,16 @@ export const guests: Translation<typeof en> = {
     title: 'Betriebssystem',
     unknown: 'Nicht bekannt',
     from: {
-      guest: 'Wie es der Gast beim letzten Einlesen selbst angab.',
+      guest: 'Wie es der Gast beim letzten Lesen selbst angab.',
       project:
-        'Wie in diesem Projekt gewählt. Beim letzten Einlesen war der Gast aus oder gab keine Antwort.',
+        'Wie in diesem Projekt gewählt. Beim letzten Lesen war der Gast aus oder gab keine Antwort.',
       type: 'Bekannt ist nur die Art, die in Proxmox VE eingestellt ist.',
     },
     howContainer:
-      'Das genaue System sieht StrataProx, wenn der Container beim nächsten Einlesen läuft.',
+      'Das genaue System sieht StrataProx, wenn der Container beim nächsten Lesen läuft.',
     howVm:
-      'Das genaue System sieht StrataProx, wenn die VM beim nächsten Einlesen läuft und der Guest Agent darin installiert ist.',
-    old: 'Lies die Server mit dem aktuellen Collector neu ein, um das genaue System zu sehen.',
+      'Das genaue System sieht StrataProx, wenn die VM beim nächsten Lesen läuft und der Guest Agent darin installiert ist.',
+    old: 'Lies die Server mit dem aktuellen Sammelskript neu, um das genaue System zu sehen.',
     until: (month) => `Kostenlose Sicherheitsupdates bis ${month}.`,
     linked: (id, name) =>
       `Verknüpfter Klon der Vorlage ${id}${name ? ` (${name})` : ''}: Er braucht diese Vorlage, lösche sie also nicht.`,
@@ -787,7 +788,8 @@ export const guests: Translation<typeof en> = {
     unchecked: 'noch nicht geprüft',
     damaged: 'beschädigt',
     none: 'Es gibt kein Backup',
-    toBackup: 'Zu den Backups',
+    toBackup: 'Backups, und jetzt eines machen',
+    tested: 'Wiederherstellung getestet',
     inJob: 'in einem Job; seine Backups wurden nicht gelesen',
     onboot: 'Startet mit seinem Server',
     ha: 'Startet anderswo neu (HA)',
@@ -891,7 +893,7 @@ export const guests: Translation<typeof en> = {
       cores: 'Kerne',
       memory: 'RAM (GB)',
       disk: 'Disk (GB)',
-      next: 'Nächster Schritt',
+      next: 'Nächster Schritt, Kopieren, Löschen',
     },
     search: 'Name, ID, System, Adresse, Zweck suchen …',
     filterStatus: 'Stand',
@@ -976,7 +978,7 @@ export const guests: Translation<typeof en> = {
     },
   },
   check: {
-    title: 'Server einlesen',
+    title: 'Server lesen',
     intro:
       'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk, Pool und der Swap von Containern.',
     readAt: (date) => `Stand: ${date}`,
@@ -1015,8 +1017,8 @@ export const guests: Translation<typeof en> = {
   change: {
     title: 'Auf den Servern ändern',
     intro:
-      'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Einlesen; ausführen tust du sie selbst.',
-    nothing: 'Nichts auszuführen: Beim letzten Einlesen entsprach der Gast dem Projekt.',
+      'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Lesen; ausführen tust du sie selbst.',
+    nothing: 'Nichts auszuführen: Beim letzten Lesen entsprach der Gast dem Projekt.',
     notCompared:
       'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
     all: 'Alle Befehle, wie für einen neuen Gast',

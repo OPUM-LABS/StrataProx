@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { creditOf, inkOf, type Logo } from '../../engine/report/brand.ts';
 import type { Block, Report, Rich } from '../../engine/report/model.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 
 interface ReportDocumentProps {
   report: Report;
@@ -93,7 +94,7 @@ function renderBlock(b: Block, report: Report, H: Heading): React.ReactNode {
     }
     case 'table':
       return (
-        <div className="report-table" tabIndex={0}>
+        <PhoneTable className="report-table" tabIndex={0}>
           <table data-small={b.small || undefined} data-even={b.even}>
             {b.head && (
               <thead>
@@ -122,7 +123,7 @@ function renderBlock(b: Block, report: Report, H: Heading): React.ReactNode {
               ))}
             </tbody>
           </table>
-        </div>
+        </PhoneTable>
       );
     case 'code':
       return <pre>{b.text}</pre>;

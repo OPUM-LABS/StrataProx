@@ -14,7 +14,7 @@ export const clusterScript: Translation<typeof en> = {
     'Ohne Optionen zeigt es nur, was es tun würde; mit --apply tut es es.',
     'Es lässt die anderen Server beitreten, richtet Speicher, Backup und Sicherheit ein und fragt, was',
     'der Plan nicht weiss; leere Antworten lassen den Teil für später. Es darf beliebig oft laufen.',
-    'OSDs kommen nur auf Disks, die beim Einlesen mit dem Collector leer waren und es noch sind;',
+    'OSDs kommen nur auf Disks, die beim Lesen mit dem Sammelskript leer waren und es noch sind;',
     'es fragt vor jeder und löscht nie eine Disk mit Daten.',
     'Es schreibt auch die Firewall-Datei, die Admin-Benutzer und, bei Mail, das Benachrichtigungsziel.',
     'Am Ende fragt es, ob es die Firewall einschalten soll; das kommt mit einem Weg zurück.',
@@ -122,9 +122,9 @@ export const clusterScript: Translation<typeof en> = {
     zpoolExists: '= %s: Pool %s besteht',
     askZpool: 'Den ZFS-Pool auf %s aus %s anlegen? Alles auf diesen Disks geht verloren.',
     zfsFewDisks:
-      '! %s: weniger freie Disks des geplanten Typs als geplant. Den Server neu einlesen oder den Pool von Hand anlegen.',
+      '! %s: weniger freie Disks des geplanten Typs als geplant. Den Server neu lesen oder den Pool von Hand anlegen.',
     zfsNoRead:
-      '! %s wurde nicht mit dem Collector gelesen, seine Disks sind unbekannt. In der App einlesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen.',
+      '! %s wurde nicht mit dem Sammelskript gelesen, seine Disks sind unbekannt. In der App lesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen.',
     zfsStorageLater:
       'Speicher %s folgt, wenn jeder Server den Pool hat: dieses Skript erneut ausführen.',
     storageExists: '= Speicher %s ist eingerichtet',
@@ -188,7 +188,7 @@ export const clusterScript: Translation<typeof en> = {
       '! Ceph antwortet nicht innerhalb von 30 Sekunden: Die Monitore haben kein Quorum. ceph -s und die Logs der Monitore prüfen (journalctl -u ceph-mon@NAME), dann dieses Skript erneut ausführen.',
     mgrExists: '= %s hat schon einen Manager',
     diskGone:
-      '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu einlesen und dieses Skript neu herunterladen.',
+      '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu lesen und dieses Skript neu herunterladen.',
     osdsEnough: '= %s: alle %s geplanten OSDs sind da, darum bleibt jede andere Disk unberührt',
     osdExists: '= %s: /dev/%s ist ein OSD',
     osdNotPicked: '  %s: /dev/%s wurde nicht gewählt',
@@ -215,7 +215,7 @@ export const clusterScript: Translation<typeof en> = {
     osdsOtherKind:
       '  Frei, aber von einer anderen Art als geplant: %s. Um sie zu verwenden, ändere die Disk-Art in der Planung (Schritt Speicher) und führe dieses Skript erneut aus.',
     osdsNoDisk:
-      '  Beim Auslesen des Servers war keine andere freie Disk dieser Art da. Baue die Disks ein, lies den Server neu aus und führe dieses Skript erneut aus, oder plane weniger.',
+      '  Beim Lesen des Servers war keine andere freie Disk dieser Art da. Baue die Disks ein, lies den Server neu und führe dieses Skript erneut aus, oder plane weniger.',
     firewallOn: '= Die Firewall ist eingeschaltet, und ihre Regeln sind wie geplant.',
     diskHasData:
       '! %s: /dev/%s ist nicht leer (Partitionen oder Dateisystem). Übersprungen: Dieses Skript löscht nie eine Disk.',
@@ -226,7 +226,7 @@ export const clusterScript: Translation<typeof en> = {
     poolLater:
       'i Pool %s folgt, sobald mindestens 2 Server ein OSD haben: Vorher könnte er nichts speichern. Dann dieses Skript erneut ausführen.',
     noRead:
-      '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt. In der App einlesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen, oder von Hand anlegen (pveceph osd create /dev/<disk>).',
+      '! %s wurde nicht mit dem Sammelskript gelesen, seine OSD-Disks sind unbekannt. In der App lesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen, oder von Hand anlegen (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s besteht',
     fileSame: '= %s ist wie geplant',
     fileDiffers:

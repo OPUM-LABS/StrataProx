@@ -1,6 +1,6 @@
 /** English texts — namespace "engine.backupState" (src/engine/backupState.ts). */
 export const backupState = {
-  withDays: (guest: string, days: number) => `${guest}: ${days} days`,
+  withDay: (guest: string, day: string) => `${guest}: ${day}`,
   none: (guests: string) => `In a backup job, but no backup is there: ${guests}`,
   old: (guests: string) => `The newest backup is too old: ${guests}`,
   many: {
@@ -17,6 +17,8 @@ export const backupState = {
       ? `The newest backup of ${n === 1 ? 'the guest' : `all ${n} guests`} is younger than ${days} days.`
       : `The newest backup of the ${n === 1 ? 'guest' : `${n} guests`} known to be in a job is younger than ${days} days. Of ${others} more, no job is known.`,
   nowhere: (names: string) => `No backup of ${names} was found, and no job for them is known.`,
+  testCopy: (name: string, host: string, command: string) =>
+    `${host}: the copy of a restore test is still there: ${name}. \`${command}\``,
   damaged: (guests: string) =>
     `The backup server found damage in the newest backup of: ${guests}. Make a new one now.`,
   checked: (n: number) =>

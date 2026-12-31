@@ -66,7 +66,7 @@ describe('the commands of the emergency steps', () => {
     expect(copyBlocks(commandsIn(t.cases.zfsReplace))).toEqual({
       // First the swap, then the look whether it is through.
       looks: [],
-      acts: ['zpool replace <POOL> <OLD> <NEW>', 'zpool status'],
+      acts: ['zpool replace <POOL> <OLD-DISK> <NEW-DISK>', 'zpool status'],
     });
   });
 
