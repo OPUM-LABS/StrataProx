@@ -174,6 +174,13 @@ export function localizedPhases(locale: Locale = 'en'): { id: PhaseId; title: st
   return PHASES.map((p) => ({ id: p.id, title: t[p.id] }));
 }
 
+/** A disk as last read, with its line in the lists (`sdb, 3.84 TB, model, serial`). */
+export interface KeptDisk {
+  name: string;
+  serial: string;
+  label: string;
+}
+
 export interface ChecklistStep {
   id: string;
   phase: PhaseId;
@@ -182,6 +189,8 @@ export interface ChecklistStep {
   commands?: string;
   /** Erases a disk: shown apart from the others and in red, never in one copy with them. */
   erase?: string;
+  /** Disks with data to keep: a command that erases takes none of them. */
+  keep?: KeptDisk[];
   /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */
   listing?: { title: string; download: string };
   /** A routine of the Operation page: how often it comes round. */

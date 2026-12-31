@@ -885,6 +885,7 @@ export const wizard: Translation<typeof en> = {
       multimode: 'Glasfaser Multimode',
       singlemode: 'Glasfaser Singlemode',
     },
+    withModule: 'RJ45-Kabel mit Modul (10GBASE-T)',
     row: {
       copper: 'Kupferkabel',
       dac: 'DAC',
@@ -914,12 +915,12 @@ export const wizard: Translation<typeof en> = {
     modules: 'Management-Ports brauchen hier Module',
     portsOf: (name) => `${name}: Anzahl Ports`,
     countAria: (name, row) => `${name}: Anzahl Ports, Block ${row}`,
-    speeds: 'Ports nach Tempo',
+    speeds: 'Ports nach Geschwindigkeit',
     selectSpeed: 'Diese Ports auswählen',
     speedHow:
-      'Das Tempo stellst du im Bild ein: Zieh einen Rahmen um mehrere Ports, oder klick einen einzelnen an.',
+      'Die Geschwindigkeit stellst du im Bild ein: Zieh einen Rahmen um mehrere Ports, oder klick einen einzelnen an.',
     speedTouch: (button) =>
-      `Das Tempo stellst du im Bild ein: Klick auf einen Port, oder unten auf „${button}“ für mehrere.`,
+      `Die Geschwindigkeit stellst du im Bild ein: Klick auf einen Port, oder unten auf „${button}“ für mehrere.`,
     asOne: 'Arbeitet als ein Switch mit',
     asOneNone: 'keinem',
     asOneMore: (names) => `Auch mit ${names}.`,
@@ -960,7 +961,7 @@ export const wizard: Translation<typeof en> = {
     several: 'Mehrere auswählen',
     severalHint: 'Jeder Klick wählt dann einen Port mehr aus, und Ziehen zeichnet einen Rahmen.',
     portsTitle: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
-    portsSpeed: 'Tempo dieser Ports',
+    portsSpeed: 'Geschwindigkeit dieser Ports',
     different: 'verschieden',
     dragTogether: 'Zieh eines der Kabel, und die anderen gehen mit.',
     slowSome: (n) =>
@@ -1031,7 +1032,7 @@ export const wizard: Translation<typeof en> = {
         `${cable}-Kabel in einem ${port}-Schacht: Es braucht dort ein Kupfermodul (RJ45).`,
       no: (cable, port) => `Ein ${cable}-Stecker passt nicht in einen ${port}-Port.`,
       optics: (cable, port) =>
-        `Ein Glasfasermodul für ${cable} bekommt in einem ${port}-Port keine Verbindung: Beide Enden brauchen dasselbe Tempo.`,
+        `Ein Glasfasermodul für ${cable} bekommt in einem ${port}-Port keine Verbindung: Beide Enden brauchen dieselbe Geschwindigkeit.`,
     },
     noFit: (cable, port) => `Passt nicht: ${cable} in ${port}`,
     needsModuleHere: 'mit einem Kupfermodul',
@@ -1086,7 +1087,7 @@ export const wizard: Translation<typeof en> = {
     linkIt: 'Ein Kabel zu ihnen einstecken',
     takeRead: 'Übernehmen, was der Switch sagt',
     moved: (cable, port) => `${cable} ist jetzt in Port ${port}`,
-    portSpeed: 'Tempo dieses Ports',
+    portSpeed: 'Geschwindigkeit dieses Ports',
     rows: 'Die Ports stehen in',
     fromTop: 'Zwei Reihen, 1 oben',
     fromBelow: 'Zwei Reihen, 1 unten',

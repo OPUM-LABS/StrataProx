@@ -34,13 +34,13 @@ projectLibrary().subscribe(() => {
   const { activeId } = projectLibrary().getIndex();
   if (activeId === open) return;
   open = activeId;
-  designHistory.clear();
+  designHistory.opened();
 });
 // Not on every edit: a phone hides the page before it throws it away, too.
 window.addEventListener('pagehide', designHistory.keep);
 
 // Whoever signs in next in this tab must not find it.
-window.addEventListener(SIGNED_OUT, designHistory.clear);
+window.addEventListener(SIGNED_OUT, designHistory.forget);
 
 export const useDesignHistory = () =>
   useSyncExternalStore(designHistory.subscribe, designHistory.view);

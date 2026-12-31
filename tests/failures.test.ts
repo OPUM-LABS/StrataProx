@@ -56,7 +56,7 @@ describe('failure simulations', () => {
       expect(r.effects[0]!.text).toMatch(/do not fit on the others/);
       c.cluster.haRequired = false;
       expect(texts(c, { kind: 'server', node: 1 })).toContain(
-        "HA is off: pve1's guests stay down until it is back.",
+        "HA is off: pve1's guests stay down until somebody starts them on another server, or it is back.",
       );
     });
 

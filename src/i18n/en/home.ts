@@ -94,7 +94,9 @@ export const home = {
     changeDone: (name: string) => `Change finished: ${name}`,
     changeWaits: (name: string) => `Change begun, waits for a repair: ${name}`,
     changeLeft: (name: string, steps: number) =>
-      `Change cancelled after ${steps === 1 ? '1 step' : `${steps} steps`}: ${name}`,
+      steps === 0
+        ? `Change cancelled before anything was changed: ${name}`
+        : `Change cancelled after ${steps === 1 ? '1 step' : `${steps} steps`}: ${name}`,
     task: (title: string, ok: boolean) => (ok ? `Done: ${title}` : `Went wrong: ${title}`),
     restore: (name: string, ok: boolean) =>
       ok ? `Restore of ${name} tested: it works` : `Restore of ${name} tested: it failed`,

@@ -152,12 +152,12 @@ const roomFrame = (r: TopoRoom): string =>
 
 /** The room's name in its top left corner, on a tag over the cables that cross it. */
 function roomLabel(r: TopoRoom): string {
-  const label = fit(r.label, r.w - 20, 5.4);
+  const label = fit(r.label, r.w - 20, 5.6);
   return (
     el('rect', {
       x: r.x + 5,
       y: r.y + 3,
-      width: label.length * 5.4 + 10,
+      width: label.length * 5.7 + 10,
       height: 14,
       rx: 3,
       fill: roomFill(r),
@@ -166,7 +166,7 @@ function roomLabel(r: TopoRoom): string {
       {
         x: r.x + 10,
         y: r.y + 13,
-        'font-size': 10,
+        'font-size': 10.5,
         'font-weight': 600,
         fill: r.failed ? RED_TEXT : SUBTEXT,
       },
@@ -197,7 +197,7 @@ function box(b: TopoBox): string {
         x: b.x + b.w / 2,
         y: b.y + 10,
         'text-anchor': 'middle',
-        'font-size': 10,
+        'font-size': 11,
         'font-weight': 500,
         fill: b.tone === 'muted' ? SUBTEXT : COLOR[b.tone],
       },
@@ -241,11 +241,11 @@ function box(b: TopoBox): string {
             y: b.y + 21.5,
             'text-anchor': 'middle',
             'font-family': MONO,
-            'font-size': 9.5,
+            'font-size': 11,
             'font-weight': c.failed ? 600 : undefined,
             fill: c.failed ? RED_TEXT : TEXT,
           },
-          fit(c.text, c.w - 8, 5.6),
+          fit(c.text, c.w - 8, 6.4),
         ),
     );
     const f = b.fill;
@@ -254,15 +254,15 @@ function box(b: TopoBox): string {
       frame,
       ...cells,
       f ? bar(b, b.x + 12, b.y + 68, barW, 5) : '',
-      f ? text({ x: b.x + 20 + barW, y: b.y + 74, 'font-size': 9.5, fill: TEXT }, f.text) : '',
+      f ? text({ x: b.x + 20 + barW, y: b.y + 74, 'font-size': 11, fill: TEXT }, f.text) : '',
       text(
-        { x: b.x + 12, y: b.y + 46, 'font-size': 11, 'font-weight': 600, fill: TEXT },
-        fit(b.title, b.w - 24, 6),
+        { x: b.x + 12, y: b.y + 46, 'font-size': 12, 'font-weight': 600, fill: TEXT },
+        fit(b.title, b.w - 24, 6.6),
       ),
       b.sub
         ? text(
-            { x: b.x + 12, y: b.y + 60, 'font-size': 9.5, fill: SUBTEXT },
-            fit(b.sub, b.w - 24, 5),
+            { x: b.x + 12, y: b.y + 60, 'font-size': 11, fill: SUBTEXT },
+            fit(b.sub, b.w - 24, 5.7),
           )
         : '',
     ].join('');
@@ -289,11 +289,11 @@ function box(b: TopoBox): string {
         x: b.x + b.w / 2,
         y: b.y + line.title,
         'text-anchor': 'middle',
-        'font-size': small ? 10 : 11,
+        'font-size': small ? 11 : 12,
         'font-weight': 600,
         fill: TEXT,
       },
-      fit(b.title, b.w - 12, small ? 5.3 : 5.8),
+      fit(b.title, b.w - 12, small ? 5.8 : 6.4),
     ),
     b.sub
       ? text(
@@ -301,10 +301,10 @@ function box(b: TopoBox): string {
             x: b.x + b.w / 2,
             y: b.y + line.sub,
             'text-anchor': 'middle',
-            'font-size': 9,
+            'font-size': 10.5,
             fill: SUBTEXT,
           },
-          fit(b.sub, b.w - 12, 4.8),
+          fit(b.sub, b.w - 12, 5.6),
         )
       : '',
   ].join('');
@@ -330,28 +330,28 @@ function lane(l: TopoLane): string {
         x: 28,
         y: l.y - (l.detail ? 1 : -3),
         'font-family': MONO,
-        'font-size': 10,
+        'font-size': 11,
         'font-weight': 600,
         fill: TEXT,
       },
-      fit(l.label, l.x1 - 34, 6),
+      fit(l.label, l.x1 - 34, 6.6),
     ),
     l.detail
       ? text(
           {
             x: 28,
             y: l.y + 11,
-            'font-size': 9,
+            'font-size': 10.5,
             'font-weight': l.failed ? 600 : undefined,
             fill: l.failed ? RED_TEXT : SUBTEXT,
           },
-          fit(l.detail, l.x1 - 34, 4.7),
+          fit(l.detail, l.x1 - 34, 5.4),
         )
       : '',
     l.detail2
       ? text(
-          { x: 28, y: l.y + 21, 'font-size': 9, fill: l.failed ? RED_TEXT : SUBTEXT },
-          fit(l.detail2, l.x1 - 34, 4.7),
+          { x: 28, y: l.y + 21, 'font-size': 10.5, fill: l.failed ? RED_TEXT : SUBTEXT },
+          fit(l.detail2, l.x1 - 34, 5.4),
         )
       : '',
   ].join('');
@@ -396,7 +396,7 @@ function node(n: TopoNode): string {
               y: n.y + 3,
               'text-anchor': 'middle',
               'font-family': MONO,
-              'font-size': 8.5,
+              'font-size': 10,
               'font-weight': 600,
               fill: TEXT,
             },
@@ -406,14 +406,14 @@ function node(n: TopoNode): string {
     );
   }
   parts.push(
-    text({ x: n.x + 10, y: n.y + 24, 'font-size': 12, 'font-weight': 600, fill: TEXT }, n.title),
+    text({ x: n.x + 10, y: n.y + 24, 'font-size': 13, 'font-weight': 600, fill: TEXT }, n.title),
     text(
       {
         x: n.stacked ? n.x + 10 : n.x + n.w - 10,
         y: n.y + (n.stacked ? 37 : 24),
         'text-anchor': n.stacked ? 'start' : 'end',
         'font-family': MONO,
-        'font-size': 9,
+        'font-size': 10.5,
         'font-weight': n.failed ? 600 : undefined,
         fill: n.failed ? RED_TEXT : SUBTEXT,
       },
@@ -434,7 +434,7 @@ function node(n: TopoNode): string {
         'stroke-dasharray': dash(tile),
       }),
       text(
-        { x: tile.x + 7, y: tile.y + 13, 'font-size': 10, 'font-weight': 600, fill: TEXT },
+        { x: tile.x + 7, y: tile.y + 13, 'font-size': 11, 'font-weight': 600, fill: TEXT },
         tile.title,
       ),
       text(
@@ -442,34 +442,34 @@ function node(n: TopoNode): string {
           x: tile.x + 7,
           y: tile.y + 24,
           'font-family': MONO,
-          'font-size': 8.5,
+          'font-size': 10,
           fill: tile.failed ? RED_TEXT : SUBTEXT,
         },
-        fit(tile.sub, tile.w - 12, 5.2),
+        fit(tile.sub, tile.w - 12, 6.1),
       ),
       ...tile.disks.map((p) => part(p, true)),
     );
   n.facts.forEach((f, i) =>
     parts.push(
       text(
-        { x: n.x + 10, y: cardLineY(n, i), 'font-size': 9.5, fill: SUBTEXT },
-        fit(f, n.w - 18, 4.9),
+        { x: n.x + 10, y: cardLineY(n, i), 'font-size': 11, fill: SUBTEXT },
+        fit(f, n.w - 18, 5.6),
       ),
     ),
   );
   n.rows.forEach((r, i) => {
     const y = cardLineY(n, n.facts.length + i);
-    const labelW = r.label.length * 5.6 + 8;
+    const labelW = r.label.length * 6.6 + 8;
     parts.push(
       mark(r, n.x + 13, y - 3, 3.5),
       text(
-        { x: n.x + 22, y, 'font-family': MONO, 'font-size': 9.5, fill: r.failed ? RED_TEXT : TEXT },
-        fit(r.label, n.w - 28, 5.7),
+        { x: n.x + 22, y, 'font-family': MONO, 'font-size': 11, fill: r.failed ? RED_TEXT : TEXT },
+        fit(r.label, n.w - 28, 6.6),
       ),
       n.w - 30 - labelW >= 28
         ? text(
-            { x: n.x + 22 + labelW, y, 'font-size': 9, fill: SUBTEXT },
-            fit(r.detail, n.w - 30 - labelW, 4.6),
+            { x: n.x + 22 + labelW, y, 'font-size': 10.5, fill: SUBTEXT },
+            fit(r.detail, n.w - 30 - labelW, 5.3),
           )
         : '',
     );
@@ -532,7 +532,7 @@ export function topologySvg(
               x: e.label.at.x,
               y: e.label.at.y,
               'text-anchor': 'middle',
-              'font-size': 9,
+              'font-size': 10.5,
               fill: SUBTEXT,
               stroke: 'none',
             },

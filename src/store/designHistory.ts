@@ -67,6 +67,7 @@ type KeptEdit = Omit<Edit, 'parts'> & { parts: [string, Part][] };
 
 const EMPTY: HistoryView = { count: 0, undo: null, redo: null };
 const MAX_EDITS = 200;
+const KEPT_PROJECTS = 10;
 /** One click can change the project in several goes. */
 const AT_ONCE_MS = 50;
 const TYPING_MS = 1500;
@@ -142,8 +143,8 @@ export function createDesignHistory(
   let undone: Edit[] = [];
   let view = EMPTY;
   /** Which project it is about, and in which state: another one has another way back. */
-  const print = () => {
-    const { createdAt, updatedAt } = store.getState().config.meta;
+  const print = (of = store.getState()) => {
+    const { createdAt, updatedAt } = of.config.meta;
     return `${which()} ${createdAt} ${updatedAt}`;
   };
   /** It is this history that changes the project. */
@@ -167,29 +168,50 @@ export function createDesignHistory(
     undone = [];
     tell();
   };
+  /** Of projects that were left, as they were then; the oldest goes first. */
+  const aside = new Map<string, { done: Edit[]; undone: Edit[] }>();
+  const putAside = (as: string) => {
+    if (done.length + undone.length > 0) {
+      aside.delete(as);
+      aside.set(as, { done, undone });
+      if (aside.size > KEPT_PROJECTS) aside.delete(aside.keys().next().value!);
+    }
+    clear();
+  };
+  /** Another project is open: its own way back, if it is as it was when somebody left it. */
+  const opened = () => {
+    const kept = aside.get(print());
+    if (!kept) return;
+    aside.delete(print());
+    ({ done, undone } = kept);
+    tell();
+  };
 
   /** The page goes: the next one takes it up again. */
   const keep = () => {
-    if (done.length + undone.length === 0) return shelf.write(null);
     const flat = (list: Edit[]) =>
       list.slice(-KEPT_EDITS).map((e): KeptEdit => ({ ...e, at: 0, parts: [...e.parts] }));
-    const text = JSON.stringify({ print: print(), done: flat(done), undone: flat(undone) });
-    shelf.write(text.length <= KEPT_CHARS ? text : null);
+    // The open one first, then the others from the one left last on, as long as there is room.
+    const all = [[print(), { done, undone }] as const, ...[...aside].reverse()].filter(([, e]) => e.done.length + e.undone.length > 0); // prettier-ignore
+    let room = KEPT_CHARS;
+    const texts = all
+      .map(([as, e]) => JSON.stringify({ print: as, done: flat(e.done), undone: flat(e.undone) }))
+      .filter((text) => text.length <= room && (room -= text.length) >= 0);
+    shelf.write(texts.length > 0 ? `[${texts.join(',')}]` : null);
   };
   const takeUp = () => {
     try {
-      const kept = JSON.parse(shelf.read() ?? 'null') as {
+      const kept = JSON.parse(shelf.read() ?? '[]') as {
         print: string;
         done: KeptEdit[];
         undone: KeptEdit[];
-      } | null;
+      }[];
       // It is taken once: the state it is about is gone with the next edit.
       shelf.write(null);
-      if (!kept || kept.print !== print()) return;
       const full = (list: KeptEdit[]) => list.map((e): Edit => ({ ...e, parts: new Map(e.parts) }));
-      done = full(kept.done);
-      undone = full(kept.undone);
-      tell();
+      for (const k of kept.reverse())
+        aside.set(k.print, { done: full(k.done), undone: full(k.undone) });
+      opened();
     } catch {
       // Damaged, or no storage: then there is no way back, as on the first visit.
     }
@@ -198,13 +220,14 @@ export function createDesignHistory(
 
   const stop = store.subscribe((to, from) => {
     if (busy || to === from) return;
-    // Another project, a change of the cluster that begins or ends, or the end of its deployment.
+    // Another project: the library still names the one that is left.
+    if (to.config.meta.createdAt !== from.config.meta.createdAt) return putAside(print(from));
+    // A change of the cluster that begins or ends, or the end of its deployment.
     if (
       to.history !== from.history ||
       to.deployed !== from.deployed ||
       !to.change !== !from.change ||
       (to as Shown).preparing?.id !== (from as Shown).preparing?.id ||
-      to.config.meta.createdAt !== from.config.meta.createdAt ||
       (from.asRuns && !to.asRuns)
     )
       return clear();
@@ -315,6 +338,12 @@ export function createDesignHistory(
       return config as unknown as ProjectConfig;
     },
     keep,
+    opened,
+    /** Nobody who signs in next may find anything of it. */
+    forget: () => {
+      aside.clear();
+      clear();
+    },
     clear,
     view: () => view,
     subscribe: (l: () => void) => {

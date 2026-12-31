@@ -984,7 +984,12 @@ export function buildTopology(
     0,
     ...details.flatMap((x) => [x?.detail, x?.detail2]).map((x) => x?.length ?? 0),
   );
-  const labelW = Math.min(200, Math.max(150, Math.ceil(labelChars * 4.7) + 26));
+  /** Networks as names are longer than ports; the names of ports always fit. */
+  const nameChars = mixed ? Math.max(0, ...uplinks.map((l, li) => `${networkOf(l)}${speedOf(li)}`.length)) : 0; // prettier-ignore
+  const labelW = Math.min(
+    224,
+    Math.max(160, Math.ceil(Math.max(labelChars * 5.4, nameChars * 6.6)) + 26),
+  );
   const networkChars = mixed ? Math.max(...uplinks.map((l) => networkOf(l).length)) : 0;
   const gutter = (wide ? labelW : Math.min(84, Math.max(54, networkChars * 6 + 24))) + channel;
   const areaL = PAD + gutter;
@@ -2673,7 +2678,7 @@ export function buildTopology(
     edges,
     lanes,
     junctions,
-    failureOptions: failureOptions(config, plan, locale),
+    failureOptions: failureOptions(config, plan, locale, true),
     failure,
     caption,
     legend: TRAFFIC.filter((tone) => used.has(tone)).map((tone) => ({

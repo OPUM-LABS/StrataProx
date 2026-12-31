@@ -317,6 +317,8 @@ export const output = {
         POOL: 'The pool',
       },
       wrong: 'Only a name: letters, digits and . : - _ /',
+      keep: (disk: string) =>
+        `Not this one, it is not erased: ${disk}. As last read, it holds the system or data to keep. If the disks have other names since the installation, give its name from /dev/disk/by-id.`,
     },
     nothingToDo: 'Nothing to do in this stage for your design.',
     lines: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
@@ -812,6 +814,8 @@ export const output = {
         moves: (n: string) => `${n.replace('/', ' of ')} VMs have moved and are confirmed.`,
       },
       go: 'Go on',
+      after: (name: string) => `Its turn comes after “${name}”.`,
+      toOpen: 'Show the order',
     },
     undated: (n: number) =>
       n === 1
@@ -821,6 +825,8 @@ export const output = {
     oldRead: 'The last read is more than two days old. How the cluster is now may differ.',
     toRead: 'Read the servers',
     wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+    wrongOf: (servers: number, backups: number) =>
+      `${servers} on the servers, ${backups} with the backups`,
     memory: {
       title: 'Swap and RAM at their worst',
       unread:

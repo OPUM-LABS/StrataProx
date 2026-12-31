@@ -189,7 +189,7 @@ export const guests: Translation<typeof en> = {
       },
       nested: {
         title: 'Datasets der Freigabe sind im Container leer',
-        text: 'Ein Mountpoint reicht nur ein Dateisystem weiter. Enthält die Freigabe weitere, etwa die untergeordneten Datasets einer TrueNAS-Freigabe, gibt es zwei Wege. Wenige feste Datasets: je ein Mountpoint (`mp0`, `mp1`, …), dann zeigt und prüft Proxmox VE sie weiterhin. Viele oder wechselnde: ein einziger `lxc.mount.entry` mit `rbind` in der Konfiguration des Containers. Die Befehle jedes Gasts nehmen den passenden.',
+        text: 'Ein Mountpoint reicht nur ein Dateisystem weiter. Enthält die Freigabe weitere, etwa die untergeordneten Datasets einer TrueNAS-Freigabe, gibt es zwei Wege. Wenige feste Datasets: je ein Mountpoint (`mp0`, `mp1`, …), dann zeigt und prüft Proxmox VE sie weiterhin. Viele oder wechselnde: ein einziger `lxc.mount.entry` mit `rbind` in der Konfiguration des Containers. Die Befehle jedes Gastes nehmen den passenden.',
       },
       migration: {
         title: 'Verschieben heisst neu starten',
@@ -282,7 +282,7 @@ export const guests: Translation<typeof en> = {
         'Sind unter dem Ordner weitere Dateisysteme eingehängt, etwa die Datasets einer TrueNAS-Freigabe, bleiben sie mit einem Mountpoint leer. Dieser Eintrag in der Konfiguration des Containers nimmt sie mit. Proxmox VE zeigt und prüft ihn nicht:',
     },
     examples:
-      'Die Befehle nehmen VM 100 und Container 200 als Beispiel. Die Seite jedes Gasts hat ihre eigenen Befehle.',
+      'Die Befehle nehmen VM 100 und Container 200 als Beispiel. Die Seite jedes Gastes hat ihre eigenen Befehle.',
   },
   builder: {
     ownTemplate:
@@ -353,7 +353,7 @@ export const guests: Translation<typeof en> = {
     },
     settings: 'Einstellungen',
     extras: 'Geräte und geteilte Ordner',
-    kind: 'Art des Gasts',
+    kind: 'Art des Gastes',
     intro:
       'Führ die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
     notYet:
@@ -372,7 +372,7 @@ export const guests: Translation<typeof en> = {
     draftLive:
       'Auf den Servern gibt es einen Gast mit der ID dieses Entwurfs. Ist es dieser, ist er kein Entwurf mehr.',
     draftDone: 'Kein Entwurf mehr',
-    idFixed: 'Proxmox VE kann die ID eines bestehenden Gasts nicht ändern.',
+    idFixed: 'Proxmox VE kann die ID eines bestehenden Gastes nicht ändern.',
     idInvalid: 'Eine Zahl von 100 bis 999999999 eingeben',
     idTaken: (id, name) => `${name} hat schon die ID ${id}`,
     kinds: {
@@ -791,7 +791,7 @@ export const guests: Translation<typeof en> = {
     toBackup: 'Backups, und jetzt eines machen',
     tested: 'Wiederherstellung getestet',
     inJob: 'in einem Job; seine Backups wurden nicht gelesen',
-    onboot: 'Startet mit seinem Server',
+    onboot: 'Startet beim Booten',
     ha: 'Startet anderswo neu (HA)',
     yes: 'ja',
     no: 'nein',
@@ -1008,7 +1008,7 @@ export const guests: Translation<typeof en> = {
       disk: (plan, real) => `Disk: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
       swap: (plan, real) => `Swap: ${plan} MB im Projekt, ${real} MB auf dem Server.`,
       onboot: (plan) =>
-        `Start beim Booten: im Projekt ${plan ? 'eingeschaltet' : 'ausgeschaltet'}, auf dem Server ${plan ? 'ausgeschaltet' : 'eingeschaltet'}.`,
+        `„Beim Booten starten“: im Projekt ${plan ? 'eingeschaltet' : 'ausgeschaltet'}, auf dem Server ${plan ? 'ausgeschaltet' : 'eingeschaltet'}.`,
       ha: (plan) =>
         `Hochverfügbarkeit: ${plan ? 'ein' : 'aus'} im Projekt, ${plan ? 'aus' : 'ein'} auf dem Server.`,
       pool: (plan, real) =>

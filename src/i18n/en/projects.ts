@@ -987,6 +987,7 @@ export const projects = {
     page: 'Change the cluster',
     onPage: 'On this page',
     banner: (name: string) => `Change “${name}” is open`,
+    repairGoing: (name: string) => `That is under way already: “${name}”.`,
     bannerRepairEdited:
       'Something is being replaced, and the design has an edit that belongs to it.',
     bannerRepair: 'Something is being replaced. The design stays as it is.',

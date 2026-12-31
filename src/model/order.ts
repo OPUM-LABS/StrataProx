@@ -1,3 +1,4 @@
+import { omit } from '../lib/omit.ts';
 import { withPortSettings } from './nicNames.ts';
 import type { CableChoice, OrderConfig, OrderDelivery, OwnPart, ProjectConfig } from './schema.ts';
 
@@ -103,6 +104,12 @@ type DeviceCable = NonNullable<OrderConfig['cables']>[string];
 export const withDeviceCable = (c: ProjectConfig, key: string, patch: DeviceCable): ProjectConfig =>
   withOrder(c, { cables: { ...c.order?.cables, [key]: { ...c.order?.cables?.[key], ...patch } } });
 
+/** What was chosen before, with this; the module belongs to the kind it was chosen with. */
+export const withCable = (was: CableChoice | undefined, patch: CableChoice): CableChoice => ({
+  ...(patch.kind && was ? omit(was, 'module') : was),
+  ...patch,
+});
+
 /** The same cable for these ports of every server. */
 export function withPortCables(
   c: ProjectConfig,
@@ -113,7 +120,7 @@ export function withPortCables(
 ): ProjectConfig {
   const own = node === undefined ? undefined : c.network.nodePorts?.[String(node)];
   const cables = { ...(own ?? c.network).cables };
-  for (const ref of refs) cables[ref] = { ...cables[ref], ...patch };
+  for (const ref of refs) cables[ref] = withCable(cables[ref], patch);
   return withPortSettings(c, { cables }, node);
 }
 

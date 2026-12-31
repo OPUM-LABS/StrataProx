@@ -9,7 +9,14 @@ import type { CableKind, ProjectConfig, SwitchId, SwitchPlug } from './schema.ts
  * the others, and until then it is planned with slots. Pure.
  */
 
-const plugOfKind = (kind: CableKind): SwitchPlug => (kind === 'copper' ? 'rj45' : 'sfp');
+/** With a module for the RJ45 cable, the port is a slot all the same. */
+const plugOfChoice = ({
+  kind,
+  module,
+}: {
+  kind?: CableKind | undefined;
+  module?: true | undefined;
+}): SwitchPlug => (kind === 'copper' && !module ? 'rj45' : 'sfp');
 
 /** Where the servers have ports with 10 GbE: `group.position`, by server with ports of its own. */
 const tenRefs = (groups: ProjectConfig['network']['nicGroups']): string[] =>
@@ -27,8 +34,8 @@ export function serversJack(c: ProjectConfig): SwitchPlug | null {
   const said = c.network.jacks?.servers;
   if (said) return said;
   const refs = tenRefs(c.network.nicGroups);
-  const kinds = refs.map((r) => c.network.cables?.[r]?.kind);
-  const plugs = new Set(kinds.map((k) => k && plugOfKind(k)));
+  const choices = refs.map((r) => c.network.cables?.[r]);
+  const plugs = new Set(choices.map((x) => x?.kind && plugOfChoice(x)));
   const [one] = plugs;
   return refs.length > 0 && plugs.size === 1 && one ? one : null;
 }
@@ -57,8 +64,8 @@ export function withServersJack(c: ProjectConfig, plug: SwitchPlug | null): Proj
     const refs = new Set(tenRefs(part.nicGroups));
     const cables = Object.fromEntries(
       Object.entries(part.cables ?? {}).flatMap(([ref, x]) => {
-        if (!refs.has(ref) || !x.kind || plugOfKind(x.kind) === plug) return [[ref, x]];
-        const rest = omit(x, 'kind');
+        if (!refs.has(ref) || !x.kind || plugOfChoice(x) === plug) return [[ref, x]];
+        const rest = omit(x, 'kind', 'module');
         return Object.keys(rest).length > 0 ? [[ref, rest]] : [];
       }),
     );

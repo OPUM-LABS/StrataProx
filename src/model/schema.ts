@@ -545,6 +545,8 @@ export const CableSchema = z.object({
   kind: z.enum(CABLE_KINDS).optional(),
   /** Metres; 0 = not decided. Missing = as suggested (engine/cables.ts). */
   lengthM: z.number().min(0).max(40_000).optional(),
+  /** An RJ45 cable at a slot (SFP+) of a server: a module there turns the one into the other. */
+  module: z.literal(true).optional(),
 });
 export type CableChoice = z.infer<typeof CableSchema>;
 
@@ -2420,7 +2422,7 @@ export const ChangeLogSchema = z.object({
   /** Steps that were not ticked when it was finished. */
   open: z.int().min(0),
   /** It was cancelled after so many steps: the servers are not as before it. */
-  left: z.int().min(1).optional(),
+  left: z.int().min(0).optional(),
   /** The documents were filed before it, and nobody has filed new ones since. */
   unfiled: z.literal(true).optional(),
   /** What the user writes about it. */

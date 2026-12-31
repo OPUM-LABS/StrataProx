@@ -80,7 +80,7 @@ export const confirm: Translation<typeof en> = {
     yes: 'Ja',
     no: 'Nein',
     asSet: 'Ja, wie in der Planung',
-    own: 'Eigene Hardware',
+    own: 'Eigener Server',
     vm: 'VM in diesem Cluster',
     remote: 'Anderer Standort',
     separate: 'Eigenes Netz',

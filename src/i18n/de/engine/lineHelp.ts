@@ -23,6 +23,11 @@ export const lineHelp: Translation<typeof en> = {
         'Die anderen sehen diesen Server nicht. Seine Gäste stehen still, ausser HA hat sie anderswo gestartet.',
       todo: 'Schau auf seinen Bildschirm oder in seine Fernwartung, dann nach Strom und Netzwerkkabeln. Falls er hängt, schalte ihn einmal aus und wieder ein.',
     },
+    offlineOut: {
+      means:
+        'Dieser Server wird gerade ersetzt, das macht eine offene Änderung. Mit seiner alten Konfiguration kann er dem Cluster schaden.',
+      todo: 'Lass ihn aus, und mach im Änderungsplan weiter.',
+    },
     linksDown: {
       means:
         'Die Server sprechen über weniger Wege miteinander als geplant. Der Cluster läuft, aber der nächste Fehler im Netzwerk kann ihn teilen.',
@@ -101,7 +106,7 @@ export const lineHelp: Translation<typeof en> = {
     backupFailed: {
       means:
         'Der letzte Lauf hat von mindestens einem Gast kein Backup gemacht. Die Backups davor sind da.',
-      todo: 'Das Protokoll der Aufgabe in Proxmox VE (Rechenzentrum → Aufgaben, vzdump) sagt warum. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Mach danach ein Backup von den hier genannten: „Dorthin“ führt zu „Jetzt ein Backup machen“.',
+      todo: 'Dieser Befehl zeigt den Grund aus dem Protokoll der Aufgabe; in Proxmox VE steht es unter Rechenzentrum → Aufgaben, vzdump. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Mach danach ein Backup von den hier genannten: „Dorthin“ führt zu „Jetzt ein Backup machen“.',
     },
     storedNone: {
       means: 'Ein Job nennt diese Gäste, aber kein Speicher hat ein Backup von ihnen.',

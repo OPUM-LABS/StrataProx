@@ -118,6 +118,40 @@ export function RoomsSection() {
           </Button>
         </div>
       )}
+      {(shown.length === 1 || (plan && byHand) || bands) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {shown.length === 1 && (
+            <Button
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+              onClick={() => change(withSecondRoom, true)}
+            >
+              {r.addRoom}
+            </Button>
+          )}
+          {plan && byHand && (
+            <Button
+              icon={<WandSparkles className="h-4 w-4" aria-hidden />}
+              onClick={() => updateRacks({ place: undefined, kept: undefined })}
+            >
+              {t.wizard.racks.giveBack}
+            </Button>
+          )}
+          {bands && (
+            <Button
+              icon={
+                every ? (
+                  <FoldVertical className="h-4 w-4" aria-hidden />
+                ) : (
+                  <UnfoldVertical className="h-4 w-4" aria-hidden />
+                )
+              }
+              onClick={() => setEvery(!every)}
+            >
+              {every ? t.wizard.racks.bandsOn(MIN_BAND) : t.wizard.racks.bandsOff}
+            </Button>
+          )}
+        </div>
+      )}
       <div ref={root} data-field="rooms.servers" className="relative">
         <div className="@container">
           <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
@@ -194,38 +228,6 @@ export function RoomsSection() {
         <p aria-live="polite" className="sr-only">
           {moved}
         </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {shown.length === 1 && (
-          <Button
-            icon={<Plus className="h-4 w-4" aria-hidden />}
-            onClick={() => change(withSecondRoom, true)}
-          >
-            {r.addRoom}
-          </Button>
-        )}
-        {plan && byHand && (
-          <Button
-            icon={<WandSparkles className="h-4 w-4" aria-hidden />}
-            onClick={() => updateRacks({ place: undefined, kept: undefined })}
-          >
-            {t.wizard.racks.giveBack}
-          </Button>
-        )}
-        {bands && (
-          <Button
-            icon={
-              every ? (
-                <FoldVertical className="h-4 w-4" aria-hidden />
-              ) : (
-                <UnfoldVertical className="h-4 w-4" aria-hidden />
-              )
-            }
-            onClick={() => setEvery(!every)}
-          >
-            {every ? t.wizard.racks.bandsOn(MIN_BAND) : t.wizard.racks.bandsOff}
-          </Button>
-        )}
       </div>
       <UpsList rooms={shown} />
       <RoomsBetween />

@@ -7,7 +7,7 @@ export const output: Translation<typeof en> = {
     intro:
       'Wenn der Aufbau fertig ist, lies die Server erneut. Sie pingen dabei jede geplante Adresse mit ihrer MTU an, und nichts wird geändert. Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
     introApp:
-      'StrataProx liest jeden Server erneut, pingt jede geplante Adresse mit ihrer MTU an und vergleicht mit dem Plan. Es ändert nichts und hakt die Schritte ab, die das belegt.',
+      'StrataProx liest jeden Server neu, pingt jede geplante Adresse mit ihrer MTU an und vergleicht mit der Planung. Es ändert nichts und hakt die Schritte ab, die das belegt.',
     fits: 'Alles, was StrataProx vergleichen kann, entspricht der Planung',
     fitsSoFar: (n): string =>
       n === 0
@@ -19,7 +19,7 @@ export const output: Translation<typeof en> = {
       n === 1 ? '1 Punkt weicht von der Planung ab' : `${n} Punkte weichen von der Planung ab`,
     unread: (hosts) => `Noch nicht gelesen: ${hosts}`,
     asOf: (when) => `Stand ${when}.`,
-    old: 'Das ist mehr als einen Tag her: Lies die Server erneut.',
+    old: 'Das ist mehr als einen Tag her: Lies die Server neu.',
     groups: {
       differs: (n) => `Weicht ab (${n})`,
       unknown: (n) => `Nicht bekannt (${n})`,
@@ -42,7 +42,7 @@ export const output: Translation<typeof en> = {
       backupJob: 'die Backup-Jobs',
       guests: 'die VMs und Container, deren Seiten selbst sagen, wo sie abweichen',
     },
-    readAgain: 'Server erneut lesen',
+    readAgain: 'Server neu lesen',
     reading: 'Server werden gelesen …',
     locked:
       'Der Schlüssel der Bereitstellung ist gesperrt, StrataProx kann die Server so nicht lesen.',
@@ -97,7 +97,7 @@ export const output: Translation<typeof en> = {
         'Was StrataProx erledigt hat, ist unten abgehakt. Nur die Schritte von Hand sind noch übrig.',
       byHand: 'Checkliste pro Server',
       byHandText:
-        'Nicht Teil der Schritte oben: was StrataProx dir nicht abnehmen kann, zum Abhaken von Hand, und was der Vergleich mit dem Plan abhakt.',
+        'Nicht Teil der Schritte oben: was StrataProx dir nicht abnehmen kann, zum Abhaken von Hand, und was der Vergleich mit der Planung abhakt.',
       toServers: 'Zu den Servern',
       stage: {
         title: 'Server einrichten',
@@ -302,7 +302,7 @@ export const output: Translation<typeof en> = {
         `Das Skript verwendet nur Disks, von denen es weiss, dass sie leer sind. Noch nicht gelesen: ${hosts}. Das Sammelskript auf einem Server ausführen und seine Datei hier laden.`,
       known: 'Die Disks aller Server sind bekannt',
       again:
-        'Die Server erneut lesen, wenn sich ihre Disks ändern, und das Skript dann neu herunterladen.',
+        'Die Server neu lesen, wenn sich ihre Disks ändern, und das Skript dann neu herunterladen.',
     },
     server: 'Server',
     next: (stage) => `Weiter: ${stage}`,
@@ -326,6 +326,8 @@ export const output: Translation<typeof en> = {
         POOL: 'Der Pool',
       },
       wrong: 'Nur ein Name: Buchstaben, Ziffern und . : - _ /',
+      keep: (disk) =>
+        `Nicht diese, sie wird nicht gelöscht: ${disk}. Beim letzten Lesen trug sie das System oder Daten, die bleiben. Heissen die Disks seit der Installation anders, gib den Namen aus /dev/disk/by-id an.`,
     },
     nothingToDo: 'In dieser Etappe ist für dein Design nichts zu tun.',
     lines: (n) => `${n} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
@@ -832,6 +834,8 @@ export const output: Translation<typeof en> = {
         moves: (n) => `${n.replace('/', ' von ')} VMs sind umgezogen und bestätigt.`,
       },
       go: 'Weitermachen',
+      after: (name) => `Kommt nach „${name}“ an die Reihe.`,
+      toOpen: 'Reihenfolge zeigen',
     },
     undated: (n) =>
       n === 1
@@ -843,6 +847,7 @@ export const output: Translation<typeof en> = {
       'Die Server wurden vor mehr als zwei Tagen zuletzt gelesen. Inzwischen kann es dem Cluster anders gehen.',
     toRead: 'Die Server lesen',
     wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
+    wrongOf: (servers, backups) => `${servers} auf den Servern, ${backups} bei den Backups`,
     memory: {
       title: 'Swap und RAM im schlimmsten Moment',
       unread:

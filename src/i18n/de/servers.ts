@@ -65,7 +65,7 @@ export const servers: Translation<typeof en> = {
   free: 'frei',
   ports: (n) => `Netzwerkports (${n})`,
   port: 'Port',
-  speed: 'Tempo',
+  speed: 'Geschwindigkeit',
   speedText: (now, max) =>
     now ? `${now} Gbit/s` : max ? `kein Kabel (bis ${max} Gbit/s)` : 'kein Kabel',
   goesTo: 'Führt zu',

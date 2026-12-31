@@ -112,6 +112,8 @@ export const bom: Translation<typeof en> = {
   },
   transceiver: (name) => `Transceiver ${name}`,
   asItsPort: ', passend zum Port, in dem es steckt',
+  serverModuleReason:
+    'für ein RJ45-Kabel an einem SFP+-Schacht eines Servers; frag nach, ob die Netzwerkkarte es nimmt',
   copperModuleReason:
     'für ein RJ45-Kabel in einem SFP-Schacht eines Switches; freigegeben für diesen Switch',
   transceiverReason:
@@ -184,7 +186,7 @@ export const bom: Translation<typeof en> = {
   firewallPair:
     'zwei vom selben Modell, weil eine die andere ablöst; beide brauchen einen Port zum Internetanschluss, über einen kleinen Switch oder ein VLAN',
   pbs: 'Proxmox Backup Server',
-  pbsDedicated: 'eigener Host mit eigenen Disks',
+  pbsDedicated: 'eigener Server mit eigenen Disks',
   pbsRemote: 'am entfernten Standort',
   pbsNeeds: (ram) =>
     `mindestens 4 Kerne und ${ram} GB RAM; SSDs, oder Festplatten mit zwei SSDs daneben für das Verzeichnis; kein RAID-Controller`,

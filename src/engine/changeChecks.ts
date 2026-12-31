@@ -47,6 +47,10 @@ const shortDate = (at: number, locale: Locale) =>
 const newestFirst = (reads: Reads) =>
   Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
 
+/** The lines of the last failed backup task that say what went wrong. */
+const WHY_FAILED =
+  "pvenode task log \"$(pvenode task list --typefilter vzdump --errors 1 --limit 1 --output-format json | grep -oE 'UPID:[^\"]+' | head -n 1)\" --limit 5000 | grep -iE 'error|fail|no space'";
+
 /** Is every guest covered by a job, and did the last backups end well? */
 export function backupLines(
   config: ProjectConfig,
@@ -107,6 +111,8 @@ export function backupLines(
         key: `backup:${f.host}`,
         host: f.host,
         text: t.backupFailed(f.host, age, missed.join(', ')),
+        // The reason is in the log only, and nothing of a log is read.
+        command: `${MESSAGES[locale].engine.change.shared.onHost(f.host)}\n${WHY_FAILED}`,
       });
     else if (last.result === 'warnings')
       lines.push({ state: 'unknown', text: t.backupWarnings(f.host, age) });
@@ -142,6 +148,7 @@ export function healthLines(
     daily = false,
     round = false,
     replaced = false,
+    replacing = 0,
   }: {
     failed?: Repair | undefined;
     during?: Change;
@@ -151,6 +158,8 @@ export function healthLines(
     round?: boolean;
     /** The dead server was taken out: the one that answers is the new one. */
     replaced?: boolean;
+    /** The server an open change replaces: nobody may switch it on again. */
+    replacing?: number;
   } = {},
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
@@ -192,9 +201,12 @@ export function healthLines(
         state: 'unknown',
         text: t.notJoined(outside.map((n) => n.hostname).join(', ')),
       });
-    const off = online
+    const away = online
       ? expected.filter((n) => !online.includes(n.hostname) && !outside.includes(n))
       : [];
+    const off = away.filter((n) => n.index !== replacing);
+    for (const { hostname: host } of away.filter((n) => n.index === replacing))
+      lines.push({ state: 'fail', help: 'offlineOut', host, text: t.offline(host) });
     if (off.length > 0)
       lines.push({
         state: 'fail',
@@ -202,7 +214,7 @@ export function healthLines(
         ...(off.length === 1 && { host: off[0]!.hostname }),
         text: t.offline(off.map((n) => n.hostname).join(', ')),
       });
-    else if (online && outside.length < expected.length)
+    else if (online && away.length === 0 && outside.length < expected.length)
       lines.push({
         state: 'pass',
         text:

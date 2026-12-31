@@ -38,7 +38,7 @@ export const inventory: Translation<typeof en> = {
   computeDiffers:
     'Die Server unterscheiden sich bei CPU oder RAM; die Dimensionierung nimmt den kleinsten, damit die Last auch dort passt.',
   bootDisk: (plan, server) => `Boot-Disks: ${plan} im Plan → ${server} am Server`,
-  bootDisks: { single: 'einzelne Disk', 'zfs-mirror': 'ZFS-Mirror', 'hw-raid': 'Hardware-RAID' },
+  bootDisks: { single: 'einzelne Disk', 'zfs-mirror': 'ZFS-Spiegel', 'hw-raid': 'Hardware-RAID' },
   ports: (plan, server) => `Ports: ${plan} im Plan → ${server} am Server`,
   portsSame: (ports) => `Ports wie geplant: ${ports}`,
   portLayoutReset:

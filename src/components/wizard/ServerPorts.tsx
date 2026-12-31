@@ -2,7 +2,7 @@ import { usePortToOpen } from '../../store/portToOpen.ts';
 import { Link2, Plus, SquareMousePointer, Trash2, Undo2, Unlink2, Unplug, WandSparkles } from 'lucide-react'; // prettier-ignore
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react'; // prettier-ignore
 import { withBridgeOn } from '../../engine/bridgePorts.ts';
-import { cableKinds } from '../../engine/cables.ts';
+import { takesModule, cableKinds } from '../../engine/cables.ts';
 import { openQuestions } from '../../engine/confirm.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
 import { wayNow } from '../../engine/networkWays.ts';
@@ -43,7 +43,7 @@ import { holdsDisks, onEthernet, planStorages } from '../../model/extraStorage.t
 import { APPLE } from '../../lib/platform.ts';
 import { scrollToElement } from '../../lib/scroll.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { NIC_SPEEDS, type CableKind, type NicSpeed, type PortLink, type ProjectConfig } from '../../model/schema.ts'; // prettier-ignore
+import { NIC_SPEEDS, type CableChoice, type CableKind, type NicSpeed, type PortLink, type ProjectConfig } from '../../model/schema.ts'; // prettier-ignore
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -223,7 +223,9 @@ function Kinds({ view }: { view: PortView }) {
   const t = useT();
   const kinds = new Map<string, { nic: PlanNic; kind: CableKind; n: number }>();
   for (const nic of view.plan.nics) {
-    const { kind } = portCable(view.config, nic.ref, nic.speed);
+    const cable = portCable(view.config, nic.ref, nic.speed);
+    // With a module in it, the port is a slot as before.
+    const kind = cable.module ? 'dac' : cable.kind;
     const key = `${nic.speed} ${plugOf(kind)}`;
     kinds.set(key, { nic, kind, n: (kinds.get(key)?.n ?? 0) + 1 });
   }
@@ -272,6 +274,9 @@ function useRuns(view: PortView, drawn: PortLanes): (card: PortCard) => Runs[] {
       });
   };
 }
+
+/** An RJ45 cable at a slot, beside the kinds of cables. */
+const MODULE_CHOICE = 'module';
 
 type Chosen = { places: number[]; many: boolean };
 const NONE: Chosen = { places: [], many: false };
@@ -579,7 +584,7 @@ function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: rea
   const setCables = useProject((x) => x.changeSwitches);
   const refs = ports.map((p) => p.ref);
   const same = ports.every((p) => p.speed === ports[0]!.speed);
-  const kinds = [...new Set(ports.map((p) => portCable(view.config, p.ref, p.speed).kind))];
+  const kinds = [...new Set(ports.map((p) => { const c = portCable(view.config, p.ref, p.speed); return c.module ? MODULE_CHOICE : c.kind; }))]; // prettier-ignore
   const speed = ports[0]!.speed;
   const canRdma = ports.every((p) => NIC_SPEED_GBPS[p.speed] >= RDMA_GBPS || p.rdma);
   return (
@@ -624,8 +629,9 @@ function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: rea
               disabled={!same}
               className={inputClass}
               onChange={(e) => {
-                const kind = e.target.value as CableKind;
-                setCables((c) => withServerCables(c, at, refs, { kind }), true);
+                const to = e.target.value;
+                const patch: CableChoice = to === MODULE_CHOICE ? { kind: 'copper', module: true } : { kind: to as CableKind }; // prettier-ignore
+                setCables((c) => withServerCables(c, at, refs, patch), true);
               }}
             >
               {(!same || kinds.length > 1) && (
@@ -639,6 +645,11 @@ function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: rea
                     {plugName(plugOf(k), speed)}, {T.wizard.cable.row[k]}
                   </option>
                 ))}
+              {same && takesModule(speed) && (
+                <option value={MODULE_CHOICE}>
+                  {plugName('sfp', speed)}, {T.wizard.cable.withModule}
+                </option>
+              )}
             </select>
           )}
         </Field>

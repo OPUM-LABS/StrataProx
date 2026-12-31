@@ -1,3 +1,4 @@
+import { withCable } from '../model/order.ts';
 import {
   configForNode,
   namedNics,
@@ -239,7 +240,7 @@ export const withServerCables = (
   each(c, at, (x, node) => {
     const { cables: all } = viewOf(x, node).network;
     const cables = { ...all };
-    for (const r of refs) cables[r] = { ...cables[r], ...patch };
+    for (const r of refs) cables[r] = withCable(cables[r], patch);
     return withPortSettings(x, { cables }, node);
   });
 

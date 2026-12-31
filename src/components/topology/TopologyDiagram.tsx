@@ -3,6 +3,7 @@ import { SideScroll } from '../ui/SideScroll.tsx';
 import { useShown } from '../../store/asItRuns.ts';
 import { deviceLabel } from '../../engine/deviceList.ts';
 import { deviceName } from '../../model/naming.ts';
+import { ServerLoss } from '../operation/ServerLoss.tsx';
 import { PartCard, type ChosenPart } from './PartCard.tsx';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, Wrench } from 'lucide-react';
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -873,7 +874,7 @@ function RoomFrame({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
 
 /** The room's name in its top left corner, on a tag over the cables that cross it. */
 function RoomLabel({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
-  const label = fit(r.label, r.w - 20, 5.4);
+  const label = fit(r.label, r.w - 20, 5.6);
   return (
     <g
       data-part={`room:${r.id}`}
@@ -882,7 +883,7 @@ function RoomLabel({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
       <rect
         x={r.x + 5}
         y={r.y + 3}
-        width={label.length * 5.4 + 10}
+        width={label.length * 5.7 + 10}
         height={14}
         rx={3}
         className={r.failed ? ROOM_FILL.failed : ROOM_FILL.normal}
@@ -890,7 +891,7 @@ function RoomLabel({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
       <text
         x={r.x + 10}
         y={r.y + 13}
-        className={`text-[10px] font-semibold ${
+        className={`text-[10.5px] font-semibold ${
           r.failed ? 'fill-red-700 dark:fill-red-300' : SUBTEXT
         }`}
       >
@@ -937,7 +938,7 @@ function Box({
           x={b.x + b.w / 2}
           y={b.y + 10}
           textAnchor="middle"
-          className={`text-[10px] font-medium ${b.tone === 'muted' ? SUBTEXT : FILL[b.tone]}`}
+          className={`text-[11px] font-medium ${b.tone === 'muted' ? SUBTEXT : FILL[b.tone]}`}
         >
           {b.title}
         </text>
@@ -991,18 +992,18 @@ function Box({
           x={b.x + b.w / 2}
           y={b.y + line.title}
           textAnchor="middle"
-          className={`${TEXT} ${small ? 'text-[10px]' : 'text-[11px]'} font-semibold`}
+          className={`${TEXT} ${small ? 'text-[11px]' : 'text-[12px]'} font-semibold`}
         >
-          {fit(b.title, b.w - 12, small ? 5.3 : 5.8)}
+          {fit(b.title, b.w - 12, small ? 5.8 : 6.4)}
         </text>
         {b.sub && (
           <text
             x={b.x + b.w / 2}
             y={b.y + line.sub}
             textAnchor="middle"
-            className={`${SUBTEXT} text-[9px]`}
+            className={`${SUBTEXT} text-[10.5px]`}
           >
-            {fit(b.sub, b.w - 12, 4.8)}
+            {fit(b.sub, b.w - 12, 5.6)}
           </text>
         )}
       </g>
@@ -1091,24 +1092,24 @@ function CellBox({
             x={c.x + c.w / 2}
             y={b.y + 21.5}
             textAnchor="middle"
-            className={`${c.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : TEXT} font-mono text-[9.5px]`}
+            className={`${c.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : TEXT} font-mono text-[11px]`}
           >
-            {fit(c.text, c.w - 8, 5.6)}
+            {fit(c.text, c.w - 8, 6.4)}
           </text>
         </g>
       ))}
-      <text x={b.x + 12} y={b.y + 46} className={`${TEXT} text-[11px] font-semibold`}>
-        {fit(b.title, b.w - 24, 6)}
+      <text x={b.x + 12} y={b.y + 46} className={`${TEXT} text-[12px] font-semibold`}>
+        {fit(b.title, b.w - 24, 6.6)}
       </text>
       {b.sub && (
-        <text x={b.x + 12} y={b.y + 60} className={`${SUBTEXT} text-[9.5px]`}>
-          {fit(b.sub, b.w - 24, 5)}
+        <text x={b.x + 12} y={b.y + 60} className={`${SUBTEXT} text-[11px]`}>
+          {fit(b.sub, b.w - 24, 5.7)}
         </text>
       )}
       {b.fill && (
         <>
           <Bar box={b} grow={pointed} x={b.x + 12} y={b.y + 68} w={barW} h={5} />
-          <text x={b.x + 20 + barW} y={b.y + 74} className={`${TEXT} text-[9.5px]`}>
+          <text x={b.x + 20 + barW} y={b.y + 74} className={`${TEXT} text-[11px]`}>
             {b.fill.text}
           </text>
         </>
@@ -1151,26 +1152,26 @@ function Lane({
       <text
         x={16 + 12}
         y={l.y - (l.detail ? 1 : -3)}
-        className={`${TEXT} font-mono text-[10px] font-semibold group-hover:underline group-focus-visible:underline`}
+        className={`${TEXT} font-mono text-[11px] font-semibold group-hover:underline group-focus-visible:underline`}
       >
-        {fit(l.label, (l.labelEnd ?? l.x1) - 34, 6)}
+        {fit(l.label, (l.labelEnd ?? l.x1) - 34, 6.6)}
       </text>
       {l.detail && (
         <text
           x={16 + 12}
           y={l.y + 11}
-          className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[9px]`}
+          className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[10.5px]`}
         >
-          {fit(l.detail, (l.labelEnd ?? l.x1) - 34, 4.7)}
+          {fit(l.detail, (l.labelEnd ?? l.x1) - 34, 5.4)}
         </text>
       )}
       {l.detail2 && (
         <text
           x={16 + 12}
           y={l.y + 21}
-          className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[9px]`}
+          className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[10.5px]`}
         >
-          {fit(l.detail2, (l.labelEnd ?? l.x1) - 34, 4.7)}
+          {fit(l.detail2, (l.labelEnd ?? l.x1) - 34, 5.4)}
         </text>
       )}
     </g>
@@ -1256,7 +1257,7 @@ function Node({
                   x={p.x + 3}
                   y={n.y + 3}
                   textAnchor="middle"
-                  className={`${TEXT} font-mono text-[8.5px] font-semibold`}
+                  className={`${TEXT} font-mono text-[10px] font-semibold`}
                 >
                   {p.label}
                 </text>
@@ -1264,14 +1265,14 @@ function Node({
             </g>
           );
         })}
-        <text x={n.x + 10} y={n.y + 24} className={`${TEXT} text-[12px] font-semibold`}>
+        <text x={n.x + 10} y={n.y + 24} className={`${TEXT} text-[13px] font-semibold`}>
           {n.title}
         </text>
         <text
           x={n.stacked ? n.x + 10 : n.x + n.w - 10}
           y={n.y + (n.stacked ? 37 : 24)}
           textAnchor={n.stacked ? 'start' : 'end'}
-          className={`${n.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} font-mono text-[9px]`}
+          className={`${n.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} font-mono text-[10.5px]`}
         >
           {n.sub}
         </text>
@@ -1295,15 +1296,15 @@ function Node({
               strokeWidth={tile.failed ? 1.5 : 1}
               strokeDasharray={dash(tile)}
             />
-            <text x={tile.x + 7} y={tile.y + 13} className={`${TEXT} text-[10px] font-semibold`}>
+            <text x={tile.x + 7} y={tile.y + 13} className={`${TEXT} text-[11px] font-semibold`}>
               {tile.title}
             </text>
             <text
               x={tile.x + 7}
               y={tile.y + 24}
-              className={`${tile.failed ? 'fill-red-600 dark:fill-red-400' : SUBTEXT} font-mono text-[8.5px]`}
+              className={`${tile.failed ? 'fill-red-600 dark:fill-red-400' : SUBTEXT} font-mono text-[10px]`}
             >
-              {fit(tile.sub, tile.w - 12, 5.2)}
+              {fit(tile.sub, tile.w - 12, 6.1)}
             </text>
             {tile.disks.map((p, i) => (
               <Slot key={i} part={p} className={diskShade(p)} disk works={works(p) ? i : null} />
@@ -1312,13 +1313,13 @@ function Node({
           </g>
         ))}
         {n.facts.map((f, i) => (
-          <text key={f} x={n.x + 10} y={cardLineY(n, i)} className={`${SUBTEXT} text-[9.5px]`}>
-            {fit(f, n.w - 18, 4.9)}
+          <text key={f} x={n.x + 10} y={cardLineY(n, i)} className={`${SUBTEXT} text-[11px]`}>
+            {fit(f, n.w - 18, 5.6)}
           </text>
         ))}
         {n.rows.map((r, i) => {
           const y = cardLineY(n, n.facts.length + i);
-          const labelW = r.label.length * 5.6 + 8;
+          const labelW = r.label.length * 6.6 + 8;
           return (
             <g
               key={i}
@@ -1330,13 +1331,13 @@ function Node({
               <text
                 x={n.x + 22}
                 y={y}
-                className={`${r.failed ? 'fill-red-600 dark:fill-red-400' : TEXT} font-mono text-[9.5px]`}
+                className={`${r.failed ? 'fill-red-600 dark:fill-red-400' : TEXT} font-mono text-[11px]`}
               >
-                {fit(r.label, n.w - 28, 5.7)}
+                {fit(r.label, n.w - 28, 6.6)}
               </text>
               {n.w - 30 - labelW >= 28 && (
-                <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[9px]`}>
-                  {fit(r.detail, n.w - 30 - labelW, 4.6)}
+                <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[10.5px]`}>
+                  {fit(r.detail, n.w - 30 - labelW, 5.3)}
                 </text>
               )}
             </g>
@@ -1404,6 +1405,12 @@ function FailureReport({ failure }: { failure: FailureSim }) {
             );
           })}
         </ul>
+      )}
+      {/* The design knows no guests; the last read does. */}
+      {failure.scenario.kind === 'server' && config.meta.running && (
+        <div className="mt-2 border-t border-slate-300 pt-2 dark:border-slate-700">
+          <ServerLoss node={failure.scenario.node} />
+        </div>
       )}
       {repair && (
         <a

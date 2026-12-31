@@ -92,7 +92,7 @@ export function stateNotes(c: Context): Block[] {
     ...(history ?? [])
       .filter(
         (h) =>
-          h.open > 0 && !('left' in h && h.left) && (h === last || Date.parse(h.finishedAt) > read),
+          h.open > 0 && h.left === undefined && (h === last || Date.parse(h.finishedAt) > read),
       ) // prettier-ignore
       .map((h) => note(t.leftOpen(h.name, h.open))),
   ];

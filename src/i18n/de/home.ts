@@ -4,7 +4,7 @@ import type { Translation } from '../types.ts';
 /** German texts — namespace "home". */
 export const home: Translation<typeof en> = {
   title: 'Home',
-  purpose: { production: 'Produktiv', homelab: 'Homelab' },
+  purpose: { production: 'Produktion', homelab: 'Homelab' },
   next: {
     title: 'Nächster Schritt',
     begin: {
@@ -96,7 +96,9 @@ export const home: Translation<typeof en> = {
     changeDone: (name) => `Änderung abgeschlossen: ${name}`,
     changeWaits: (name) => `Änderung begonnen, wartet auf eine Reparatur: ${name}`,
     changeLeft: (name, steps) =>
-      `Änderung abgebrochen nach ${steps === 1 ? '1 Schritt' : `${steps} Schritten`}: ${name}`,
+      steps === 0
+        ? `Änderung abgebrochen, bevor etwas geändert war: ${name}`
+        : `Änderung abgebrochen nach ${steps === 1 ? '1 Schritt' : `${steps} Schritten`}: ${name}`,
     task: (title, ok) => (ok ? `Erledigt: ${title}` : `Ging schief: ${title}`),
     restore: (name, ok) =>
       ok

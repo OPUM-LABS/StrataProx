@@ -93,7 +93,7 @@ import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { lastFinished } from '../model/schema.ts';
 import { knownDead } from '../engine/deadServer.ts';
-import { canWait, doneSteps, pausedOf, resumed } from '../lib/pausedChange.ts';
+import { canWait, doneSteps, pausedOf, resumed, tickedSteps } from '../lib/pausedChange.ts';
 import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepKnown } from '../engine/measuredPower.ts';
@@ -1764,7 +1764,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const done = doneSteps(s.checklistState);
               // What was done on the servers is not undone with it: that must not get lost.
               const history =
-                done.length > 0
+                tickedSteps(s.checklistState) > 0
                   ? {
                       history: [
                         ...(s.history ?? []),

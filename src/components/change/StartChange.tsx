@@ -39,7 +39,7 @@ import { canDeploy } from '../../lib/service.ts';
 import { sayInUse } from '../../store/endSetup.ts';
 import { useDeployment } from '../service/useDeployment.ts';
 import { isInUse } from '../../lib/inUse.ts';
-import { canWait } from '../../lib/pausedChange.ts';
+import { waitingChanges, canWait } from '../../lib/pausedChange.ts';
 import { goToElement, goToField } from '../../lib/focusField.ts';
 import { isLocal, planStorages, storageNodes } from '../../model/extraStorage.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
@@ -392,6 +392,7 @@ function Repairs({
 function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number | undefined }) {
   // While a change is open, what failed is part of the cluster as it runs, not of the target.
   const config = useProject((s) => s.change?.before ?? s.config);
+  const change = useProject((s) => s.change);
   const start = useProject((s) => s.startRepair);
   const c = useT().projects.change;
   const nodes = allNodes(config);
@@ -399,6 +400,8 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
   const [chosen, setNode] = useState<number | null>(initial ?? (nodes.length > 1 ? null : 1));
   const node = chosen === null ? null : Math.min(chosen, nodes.length);
   const host = node === null ? '' : nodes[node - 1]!.hostname;
+  /** The very same part is being replaced already, now or once the open repair is done. */
+  const going = (change ? [change, ...waitingChanges(change).map((w) => w.change)] : []).find((x) => x.repair?.kind === kind && x.repair.node === node); // prettier-ignore
   return (
     <Card
       id={kind}
@@ -406,7 +409,7 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
       title={c.kinds[kind]}
       text={c.repairText[kind]}
       action={c.repairName(kind, host)}
-      ready={node !== null}
+      ready={node !== null && !going}
       blocker={changeBlockers(config, config, { kind, node: node ?? 1 })[0] ?? null}
       before={
         kind === 'server' &&
@@ -425,6 +428,7 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
       onStart={() => node !== null && begin(() => start(c.repairName(kind, host), { kind, node }))}
     >
       {nodes.length > 1 && <ServerSelect value={node} onChange={setNode} />}
+      {going && <p className="text-sm font-medium">{c.repairGoing(going.name)}</p>}
     </Card>
   );
 }

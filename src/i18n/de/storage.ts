@@ -102,7 +102,7 @@ export const storage: Translation<typeof en> = {
       'Braucht RDMA-fähige NICs (RoCE v2) im Speichernetz und verlustfreie Switches (PFC und ECN im Speicher-VLAN).',
     sanSpeed: 'Geschwindigkeit je HBA-Port',
     sanSpeedHint: {
-      fc: 'Fibre-Channel-Generation der HBAs und der Fabric; die langsamere Seite bestimmt das Tempo.',
+      fc: 'Fibre-Channel-Generation der HBAs und der Fabric; die langsamere Seite bestimmt die Geschwindigkeit.',
       sas: 'SAS-3 (12G) oder SAS-4 (24G); jeder Pfad ist ein HBA-Port, verkabelt mit einem Controller des Arrays.',
       'nvme-fc':
         'Fibre-Channel-Generation der HBAs und der Fabric; NVMe/FC braucht HBAs und ein Array mit FC-NVMe.',

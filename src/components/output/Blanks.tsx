@@ -1,11 +1,21 @@
 import { useId } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { blankValue, type Blank } from '../../lib/blanks.ts';
+import type { KeptDisk } from '../../engine/checklistGenerator.ts';
+import { blankValue, keptDisk, type Blank } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
 import { inputClass } from '../ui/Field.tsx';
 
 /** The names only the servers know, entered once: every command of the repair then has them. */
-export function Blanks({ of, scope }: { of: readonly Blank[]; scope: string }) {
+export function Blanks({
+  of,
+  scope,
+  keep,
+}: {
+  of: readonly Blank[];
+  scope: string;
+  /** Disks with data on them: none of them may be erased. */
+  keep: readonly KeptDisk[];
+}) {
   const t = useT().output.view.blanks;
   const given = useBlanks((s) => s.given);
   const [old, neu] = [given[`${scope} OLD-DISK`]?.trim(), given[`${scope} NEW-DISK`]?.trim()];
@@ -14,7 +24,7 @@ export function Blanks({ of, scope }: { of: readonly Blank[]; scope: string }) {
       <legend className="px-1 text-sm font-medium">{t.title}</legend>
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         {of.map((b) => (
-          <OneBlank key={b} blank={b} at={`${scope} ${b}`} />
+          <OneBlank key={b} blank={b} at={`${scope} ${b}`} keep={keep} />
         ))}
       </div>
       {old && old === neu && (
@@ -26,12 +36,13 @@ export function Blanks({ of, scope }: { of: readonly Blank[]; scope: string }) {
   );
 }
 
-function OneBlank({ blank, at }: { blank: Blank; at: string }) {
+function OneBlank({ blank, at, keep }: { blank: Blank; at: string; keep: readonly KeptDisk[] }) {
   const t = useT().output.view.blanks;
   const id = useId();
   const value = useBlanks((s) => s.given[at] ?? '');
   const set = useBlanks((s) => s.set);
-  const wrong = value.trim() !== '' && blankValue(value) === null;
+  const kept = blank === 'CEPH-DISK' ? keptDisk(value, keep) : undefined;
+  const wrong = kept !== undefined || (value.trim() !== '' && blankValue(value) === null);
   return (
     <div className="min-w-0 text-sm">
       <label htmlFor={id}>{t.names[blank]}</label>
@@ -47,8 +58,12 @@ function OneBlank({ blank, at }: { blank: Blank; at: string }) {
         className={`${inputClass} mt-1 font-mono text-[13px]`}
       />
       {wrong && (
-        <p id={`${id}-wrong`} className="mt-1 text-[13px] text-red-700 dark:text-red-400">
-          {t.wrong}
+        <p
+          id={`${id}-wrong`}
+          role={kept && 'alert'}
+          className="mt-1 text-[13px] text-red-700 dark:text-red-400"
+        >
+          {kept ? t.keep(kept.label) : t.wrong}
         </p>
       )}
     </div>

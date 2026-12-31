@@ -109,6 +109,7 @@ export const health = {
         'Leave out the second cable of the servers that find no port for it: they then hang on one switch',
       maintenanceHere: 'Use this switch for remote maintenance alone',
       countGuests: 'Count with the VMs in the list',
+      serverModules: 'RJ45 modules (10GBASE-T) into the SFP+ slots',
       cablesBack: 'Plug the cables in again that were left out',
       shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,

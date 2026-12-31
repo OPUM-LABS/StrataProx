@@ -441,9 +441,11 @@ export const change = {
       settings: 'settings',
     },
     left: (n: number) =>
-      n === 1
-        ? 'Cancelled after 1 step, which is still done on the servers'
-        : `Cancelled after ${n} steps, which are still done on the servers`,
+      n === 0
+        ? 'Cancelled before anything was changed on the servers'
+        : n === 1
+          ? 'Cancelled after 1 step, which is still done on the servers'
+          : `Cancelled after ${n} steps, which are still done on the servers`,
     open: (n: number) => (n === 1 ? '1 step was not ticked' : `${n} steps were not ticked`),
   },
   firewall: {

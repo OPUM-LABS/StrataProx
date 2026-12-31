@@ -13,7 +13,7 @@ export const switchFaces: Translation<typeof en> = {
     'Port',
     'Verbunden',
     'Port dort',
-    'Tempo des Ports',
+    'Geschwindigkeit des Ports',
     'LAG',
     'Ungetaggt',
     'Getaggt',

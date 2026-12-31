@@ -910,6 +910,7 @@ export const wizard = {
       singlemode: 'Fibre single-mode',
     },
     /** After the connector: `SFP+, DAC`. */
+    withModule: 'RJ45 cable with a module (10GBASE-T)',
     row: {
       copper: 'copper cable',
       dac: 'DAC',

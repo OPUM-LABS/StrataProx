@@ -153,6 +153,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
       ? [
           ...healthLines(state.config, reads, locale, {
             daily: true,
+            replacing: project.change?.repair?.kind === 'server' ? project.change.repair.node : 0,
             round: !!(project.updateRound ?? project.nicRound),
           }),
           // Taken down with a dead server and not back yet: no read names them any more.

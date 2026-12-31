@@ -166,7 +166,7 @@ export const storage: Translation<typeof en> = {
     label: 'NVMe über Ethernet hat die Bandbreite',
     title: (protocol, gbps) => `${protocol} auf ${gbps} GbE`,
     detail:
-      'NVMe-Namespaces liefern weit mehr, als ein langsamer Link trägt: Der Link, nicht das Array, bestimmt das Tempo, und VMs warten auf den Speicher. 25 GbE oder schneller für den Speicher-Link einplanen, oder iSCSI, wenn er langsamer bleiben muss.',
+      'NVMe-Namespaces liefern weit mehr, als ein langsamer Link trägt: Der Link, nicht das Array, bestimmt die Geschwindigkeit, und VMs warten auf den Speicher. 25 GbE oder schneller für den Speicher-Link einplanen, oder iSCSI, wenn er langsamer bleiben muss.',
   },
   'storage.roce-shared-link': {
     label: 'RoCE hat einen eigenen Link',
@@ -238,15 +238,15 @@ export const storage: Translation<typeof en> = {
   },
   'storage.local-single': {
     label: 'Gäste hängen nicht an den Disks eines Servers',
-    title: 'Die Disks jedes Gasts liegen nur auf einem Server',
+    title: 'Die Disks jedes Gastes liegen nur auf einem Server',
     detail:
-      'Fällt ein Server aus, stehen seine Gäste, bis er zurück ist oder sie aus einem Backup kommen. Beim Verschieben eines Gasts werden seine Disks kopiert, das dauert länger. Für eine kleine Umgebung mit guten Backups reicht das; für mehr eignen sich ZFS mit Replikation oder ein gemeinsamer Speicher.',
+      'Fällt ein Server aus, stehen seine Gäste, bis er zurück ist oder sie aus einem Backup kommen. Beim Verschieben eines Gastes werden seine Disks kopiert, das dauert länger. Für eine kleine Umgebung mit guten Backups reicht das; für mehr eignen sich ZFS mit Replikation oder ein gemeinsamer Speicher.',
   },
   'storage.local-zfs-boot': {
     label: 'Die Boot-Disks haben den geplanten Speicher',
     title: 'Kein LVM-thin auf ZFS-Boot-Disks',
     detail:
-      'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähl stattdessen ZFS, oder gib LVM-thin eigene Disks.',
+      'Mit einem ZFS-Spiegel auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähl stattdessen ZFS, oder gib LVM-thin eigene Disks.',
   },
   'storage.guest-data': {
     label: 'Die geplante Datenmenge folgt den VMs',

@@ -29,7 +29,15 @@ export const weakPoints = ({ findings }: Pick<Evaluation, 'findings'>): Finding[
 /** Lines of the last read that explain slowness. */
 export const SLOW_LINES: ReadonlySet<HelpId> = new Set<HelpId>([
   ...(['ceph', 'osdSlow', 'osdsDown', 'cephFullNow', 'cephFull', 'cephTight'] as const),
-  ...(['storageFullNow', 'storageFull', 'poolFull', 'zfs', 'offline', 'linksDown'] as const),
+  ...([
+    'storageFullNow',
+    'storageFull',
+    'poolFull',
+    'zfs',
+    'offline',
+    'offlineOut',
+    'linksDown',
+  ] as const),
 ]);
 
 /** When the backups of Proxmox VE begin; empty = there are none, or another program makes them. */

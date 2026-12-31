@@ -581,7 +581,7 @@ export const service: Translation<typeof en> = {
     short: 'Die Passphrase braucht mindestens 12 Zeichen.',
     passphrase: 'Die Passphrase ist falsch.',
     dryFirst:
-      'Zuerst den Probelauf machen. Er muss der letzte Lauf dieses Skripts sein, mit dem Plan, wie er jetzt ist.',
+      'Zuerst den Probelauf machen. Er muss der letzte Lauf dieses Skripts sein, mit der Planung, wie sie jetzt ist.',
     answered: 'Diese Frage ist schon beantwortet, oder das Skript stellt sie nicht mehr.',
     closed: 'Der Schlüssel ist gesperrt. Zuerst die Passphrase eingeben.',
     differs:
@@ -887,7 +887,7 @@ export const service: Translation<typeof en> = {
         },
         finish: {
           title: () => 'das Ergebnis ansehen und die Bereitstellung beenden',
-          text: 'Jeder Server ist fertig, und der Vergleich mit dem Plan liegt vor. Das Beenden entfernt den Schlüssel von den Servern; danach geht der Plan weiter.',
+          text: 'Jeder Server ist fertig, und der Vergleich mit der Planung liegt vor. Das Beenden entfernt den Schlüssel von den Servern; danach geht der Plan weiter.',
         },
       },
       path: {
@@ -1121,7 +1121,7 @@ export const service: Translation<typeof en> = {
       hasIt: 'hat schon Proxmox VE',
       asRead: (host) =>
         `Er wurde für die Planung gelesen, also ist das ${host}. Port und Boot-Disks sind ausgefüllt: Schau sie an, bevor du zuweist.`,
-      disksTwo: 'Genau zwei davon, für den ZFS-Mirror der Planung.',
+      disksTwo: 'Genau zwei davon, für den ZFS-Spiegel der Planung.',
       disksOne: 'Genau eine davon.',
       disksBundled: 'RAID-Verbund, keine einzelne Disk',
       disksGone:
@@ -1236,7 +1236,7 @@ export const service: Translation<typeof en> = {
         'Der erste Server erstellt den Cluster.',
         'Die anderen Server treten nacheinander bei.',
         'Der erste Server richtet Speicher und Dienste ein: Speicher, Backup und Sicherheit.',
-        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
+        'Das Ergebnis mit der Planung vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
       ],
       witnessStep:
         'Der QDevice-Host, vor dem Speicher: ihn bestätigen und den Schlüssel des ersten Servers annehmen lassen. Der Speicher-Schritt richtet das QDevice dann ohne Passwort ein.',
@@ -1246,7 +1246,7 @@ export const service: Translation<typeof en> = {
       allRan:
         'Jedes Skript ist gelaufen, aber es ist nicht alles da, was im Plan steht: Bei den Servern mit einer Warnung steht, was fehlt.',
       allDone:
-        'Jeder Server ist fertig. StrataProx hat sie nach dem letzten Skript gelesen und mit dem Plan verglichen. Passt es, beende die Bereitstellung.',
+        'Jeder Server ist fertig. StrataProx hat sie nach dem letzten Skript gelesen und mit der Planung verglichen. Passt es, beende die Bereitstellung.',
       next: {
         connect: 'Als Nächstes: verbinden',
         setup: 'Als Nächstes: das Einrichtungsskript, bis nichts mehr zu ändern ist',
@@ -1296,7 +1296,7 @@ export const service: Translation<typeof en> = {
       single: [
         'Probelauf des Einrichtungsskripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
         'Probelauf des Speicher-Skripts, dann ausführen.',
-        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
+        'Das Ergebnis mit der Planung vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
       ],
       backupVm:
         'Der Backup-Server ist eine VM des Clusters; sein Skript läuft also von Hand, sobald der Cluster steht.',

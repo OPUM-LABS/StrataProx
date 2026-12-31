@@ -35,6 +35,7 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
                 </span>
               )}
               {r.name && <span className="block">{t.at[r.kind](r.name, r.begun)}</span>}
+              {r.after && <span className="block">{t.after(r.after)}</span>}
               {r.waits && (
                 <span className="block">
                   {wait.until(
@@ -47,7 +48,7 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
               )}
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-700 dark:text-accent-400">
-              {t.go}
+              {r.after ? t.toOpen : t.go}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </span>
           </a>

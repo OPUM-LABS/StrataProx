@@ -216,6 +216,8 @@ function Today({ day }: { day: Day }) {
   const { card, dialog } = useRisks();
   const unread = state.readAt === '';
   const wrong = problems.length + warnings.length;
+  /** Each tile above counts its own; this number is all of them. */
+  const ofBackups = problemsOf({ ...state, health: [] }).length;
   const loss = countReady(ready);
   const { counts } = evaluation;
   /** Nothing of it is urgent, but it is not finished either. */
@@ -250,7 +252,10 @@ function Today({ day }: { day: Day }) {
       {failedAt && !unread && <ReadLine primary />}
       {wrong > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold">{o.wrong(wrong)}</h3>
+          <h3 className="text-sm font-semibold">
+            {o.wrong(wrong)}
+            {ofBackups > 0 && ofBackups < wrong && ` (${o.wrongOf(wrong - ofBackups, ofBackups)})`}
+          </h3>
           <LineBox>
             {problems.length > 0 && (
               <LineGroup title={o.brokenNow}>

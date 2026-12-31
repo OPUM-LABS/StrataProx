@@ -171,12 +171,13 @@ export function StepBody({ step: given }: { step: PlanStep }) {
           commands: fillBlanks(
             given.commands!,
             Object.fromEntries(blanks.map((b) => [b, values[`${scope} ${b}`] ?? ''])),
+            given.keep,
           ),
         };
   const commandLines = step.commands?.split('\n').length ?? 0;
   return (
     <>
-      {blanks.length > 0 && <Blanks of={blanks} scope={scope} />}
+      {blanks.length > 0 && <Blanks of={blanks} scope={scope} keep={given.keep ?? []} />}
       {step.commands &&
         (step.listing || commandLines > MAX_INLINE_LINES ? (
           <CodeBlock

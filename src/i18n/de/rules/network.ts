@@ -312,7 +312,7 @@ export const network: Translation<typeof en> = {
         no &&
           'Der Stecker eines DAC oder eines Transceivers passt nicht in eine RJ45-Buchse, und RJ45 nicht in einen QSFP-Schacht. SFP, SFP+ und SFP28 sind klein, QSFP+ und QSFP28 doppelt so breit: Keines passt in das andere.',
         optics &&
-          'Ein Modul für Glasfaser hat ein festes Tempo: In einem langsameren Port gibt es keine Verbindung. Nimm Module mit dem Tempo des Ports, oder schnellere Ports.',
+          'Ein Modul für Glasfaser hat eine feste Geschwindigkeit: In einem langsameren Port gibt es keine Verbindung. Nimm Module mit der Geschwindigkeit des Ports, oder schnellere Ports.',
         module &&
           'Ein RJ45-Kabel passt nur mit einem Kupfermodul (RJ45) in einen SFP-Schacht, eines pro Kabel. Bei 10 GbE wird es warm und reicht etwa 30 m, und nicht jeder Switch nimmt eines: Frag den Hersteller.',
         'Steck das Kabel in einen anderen Port, wähl bei den Server-Ports oder auf der Karte des Switch-Ports ein anderes Kabel, oder korrigiere den Anschluss des Switch-Ports in seinem Bild.',
@@ -535,7 +535,7 @@ export const network: Translation<typeof en> = {
         slow && 'Die Verbindung wird nur so schnell wie der Port.',
         links &&
           'Was von einem Switch zum anderen geht, muss durch die Kabel zwischen ihnen passen, und beide Switches haben schnellere Ports frei.',
-        'Steck sie im Bild der Switches um, oder ändere dort das Tempo der Ports.',
+        'Steck sie im Bild der Switches um, oder ändere dort die Geschwindigkeit der Ports.',
       ]
         .filter(Boolean)
         .join(' '),
@@ -556,7 +556,7 @@ export const network: Translation<typeof en> = {
     socketTitle: (n) =>
       `${n === 1 ? '1 Kabel passt' : `${n} Kabel passen`} nicht in die Anschlüsse des Switches`,
     socket: (where, slots) =>
-      `Ports sind frei, aber mit dem anderen Anschluss: ${where}. Hat der Switch andere Anschlüsse als gezeichnet, sag es unter Netzwerk, „Was hast du?“. Sonst nimm einen anderen Switch${slots ? ' oder Module für die Schächte der Server, die aus SFP+ RJ45 machen (10GBASE-T; frag nach, ob die Netzwerkkarte sie nimmt), und wähl bei den Servern RJ45' : ''}.`,
+      `Ports sind frei, aber mit dem anderen Anschluss: ${where}. Hat der Switch andere Anschlüsse als gezeichnet, sag es unter Netzwerk, „Was hast du?“. Sonst nimm einen anderen Switch${slots ? ' oder Module für die Schächte der Server, die aus SFP+ RJ45 machen (10GBASE-T; frag nach, ob die Netzwerkkarte sie nimmt)' : ''}.`,
     socketAt: (title, has, cables) => `${title} hat noch ${has} für ${cables}`,
     noPort: (what) =>
       `Kein freier Port am Switch ist schnell genug und hat den richtigen Anschluss für: ${what}. Trag unter Switches & Kabel mehr oder andere Ports ein, oder lass das zweite Kabel eines Servers weg.`,

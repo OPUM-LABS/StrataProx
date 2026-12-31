@@ -635,11 +635,15 @@ export interface FailureOption {
   label: string;
 }
 
+const MAX_EACH = 8;
+
 /** The failures to offer for this plan, in the order of the buttons. */
 export function failureOptions(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  /** In the drawing each server has a button, as long as they are few; papers take the worst one. */
+  each = false,
 ): FailureOption[] {
   const t = MESSAGES[locale].engine.topology.failure;
   const nodes = allNodes(config);
@@ -659,7 +663,8 @@ export function failureOptions(
       out.push({ scenario: { kind: 'site', site }, label: t.site.label(siteName(config, site)) });
   const worst = worstServer(config);
   const host = nodes[worst - 1]?.hostname ?? '';
-  out.push({ scenario: { kind: 'server', node: worst }, label: t.server.label(host) });
+  for (const n of each && nodes.length <= MAX_EACH ? nodes : [nodes[worst - 1]!])
+    out.push({ scenario: { kind: 'server', node: n.index }, label: t.server.label(n.hostname) });
   out.push({
     scenario: { kind: 'disk', node: worst },
     label: hasCeph(config) ? t.disk.labelOsd(host) : t.disk.labelBoot(host),

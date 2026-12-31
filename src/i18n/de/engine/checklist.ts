@@ -732,7 +732,7 @@ export const checklist: Translation<typeof en> = {
   'monitoring.metrics': {
     title: 'Messwerte an den Monitoring-Server senden',
     detail: (influx, pbs) =>
-      `Proxmox VE meldet dann CPU, RAM, Speicher und Netzwerk jedes Servers und Gasts von selbst; ein Werkzeug wie Grafana zeichnet den Verlauf. ${influx ? 'Zuerst in InfluxDB die Organisation, den Bucket und ein Token anlegen, das nur dort schreiben darf. Ohne vertrauenswürdiges Zertifikat auf jenem Server sendet Proxmox VE nichts: `--influxdbproto http` nur in einem Netz verwenden, dem man vertraut.' : 'Graphite kennt keine Anmeldung: Nur die Proxmox-Server sollen seinen Port erreichen.'}${pbs ? ' Der Proxmox Backup Server hat dieselbe Einstellung nochmals für sich (Configuration → Metric Server).' : ''}`,
+      `Proxmox VE meldet dann CPU, RAM, Speicher und Netzwerk jedes Servers und Gastes von selbst; ein Werkzeug wie Grafana zeichnet den Verlauf. ${influx ? 'Zuerst in InfluxDB die Organisation, den Bucket und ein Token anlegen, das nur dort schreiben darf. Ohne vertrauenswürdiges Zertifikat auf jenem Server sendet Proxmox VE nichts: `--influxdbproto http` nur in einem Netz verwenden, dem man vertraut.' : 'Graphite kennt keine Anmeldung: Nur die Proxmox-Server sollen seinen Port erreichen.'}${pbs ? ' Der Proxmox Backup Server hat dieselbe Einstellung nochmals für sich (Configuration → Metric Server).' : ''}`,
     checkComment: '# zeigt den Eintrag; die ersten Werte kommen innert einer Minute',
   },
   'monitoring.agent': {
@@ -772,7 +772,7 @@ export const checklist: Translation<typeof en> = {
           : 'RAM eines Servers über 90 %',
       disks: 'SMART-Fehler oder SSD-Abnutzung über 80 %',
       ceph: 'Ceph länger als 15 Minuten nicht HEALTH_OK',
-      backup: 'letztes gutes Backup eines Gasts älter als 2 Tage',
+      backup: 'letztes gutes Backup eines Gastes älter als 2 Tage',
       ups: 'USV läuft auf Batterie, oder ihre Batterie muss ersetzt werden',
       certificate: 'Zertifikat läuft in weniger als 14 Tagen ab',
     },

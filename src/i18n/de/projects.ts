@@ -985,6 +985,7 @@ export const projects: Translation<typeof en> = {
     page: 'Den Cluster ändern',
     onPage: 'Auf dieser Seite',
     banner: (name) => `Änderung „${name}“ ist offen`,
+    repairGoing: (name) => `Das ist schon im Gang: „${name}“.`,
     bannerRepairEdited: 'Etwas wird ersetzt, und die Planung hat eine Bearbeitung, die dazugehört.',
     bannerRepair: 'Etwas wird ersetzt. Die Planung bleibt, wie sie ist.',
     bannerText:
@@ -1276,7 +1277,7 @@ export const projects: Translation<typeof en> = {
         before:
           'Liest die Server und sieht sich die Backups und die Gesundheit des Clusters an. Es ändert nichts.',
         change:
-          'Lies die Server nach einem Schritt erneut: Was sie als erledigt zeigen, wird abgehakt. Es ändert nichts.',
+          'Lies die Server nach einem Schritt neu: Was sie als erledigt zeigen, wird abgehakt. Es ändert nichts.',
         after: 'Liest die Server und vergleicht sie mit dem Ziel. Es ändert nichts.',
       },
       backups: 'Backups',

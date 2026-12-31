@@ -44,7 +44,7 @@ export const backup: Translation<typeof en> = {
   },
   'backup.no-offsite': {
     label: 'Externe Kopie (3-2-1)',
-    title: 'Keine externe Backup-Kopie',
+    title: 'Keine Backup-Kopie an einem anderen Ort',
     detail:
       'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Halt eine zweite Kopie an einem anderen Ort: mit einem Sync-Job zu einem zweiten Backup-Server, oder mit einem Copy-Job von Veeam (3-2-1-Regel).',
     detailOther:
@@ -161,9 +161,9 @@ export const backup: Translation<typeof en> = {
     label: 'Backups sind verschlüsselt',
     title: 'Die Backups sind nicht verschlüsselt',
     detail:
-      'Wer an den Backup-Server oder seine Disks kommt, kann die Daten jedes Gasts lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
+      'Wer an den Backup-Server oder seine Disks kommt, kann die Daten jedes Gastes lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
     detailOffsite:
-      'Die Backups verlassen auch das Gebäude unverschlüsselt. Wer an eine der Kopien kommt, kann die Daten jedes Gasts lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
+      'Die Backups verlassen auch das Gebäude unverschlüsselt. Wer an eine der Kopien kommt, kann die Daten jedes Gastes lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
   },
   'security.wide-sources': {
     label: 'Wenige Netze erreichen Weboberfläche und SSH',

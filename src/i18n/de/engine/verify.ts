@@ -45,7 +45,7 @@ export const verify: Translation<typeof en> = {
   onlineUnknown: 'Welche Server online sind, wurde nicht gelesen',
   offline: (hosts) => `Nicht online: ${hosts}`,
   address: (roles, ip, iface) => `${roles}: ${ip} auf ${iface}`,
-  addressMissing: (roles, ip) => `${roles}: kein Anschluss hat ${ip}`,
+  addressMissing: (roles, ip) => `${roles}: kein Port hat ${ip}`,
   addressWrong: (roles, iface, planned, found) =>
     `${roles}: ${iface} hat ${found}, geplant ${planned}`,
   none: 'keine',
@@ -54,7 +54,7 @@ export const verify: Translation<typeof en> = {
   portCountOther: (has, wants) => `Netzwerkports: ${has}, die Planung hat ${wants}`,
   disksOther: (storage, has, wants) => `Disks von ${storage}: ${has}, die Planung hat ${wants}`,
   portsUnnamed:
-    'Die Planung hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Namen kommen mit dem nächsten Lesen der Server: Lies sie erneut und übernimm sie, wo danach gefragt wird.',
+    'Die Planung hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Namen kommen mit dem nächsten Lesen der Server: Lies sie neu und übernimm sie, wo danach gefragt wird.',
   bondMissing: (bond) => `${bond} gibt es nicht oder ist kein Bond`,
   portMissing: (port) => `${port} gibt es nicht`,
   notInBond: (port, bond) => `${port} ist nicht in ${bond}`,
@@ -68,7 +68,7 @@ export const verify: Translation<typeof en> = {
   mtu: (iface, mtu) => `${iface}: MTU ${mtu}`,
   mtuWrong: (iface, mtu, planned) => `${iface}: MTU ${mtu}, geplant ${planned}`,
   noPings:
-    'Kein Ping-Test in dieser Lesung. Lies die Server von dieser Seite aus erneut, dann pingen sie sich gegenseitig an.',
+    'Kein Ping-Test in dieser Lesung. Lies die Server von dieser Seite aus neu, dann pingen sie sich gegenseitig an.',
   pingFailed: (target, mtu) =>
     mtu > 1500
       ? `Keine Antwort von ${target} mit ${mtu}-Byte-Paketen (MTU am Switch und auf ${target} prüfen)`
@@ -102,7 +102,7 @@ export const verify: Translation<typeof en> = {
   clusterWrong: (name, n, hosts) => `Nicht im Cluster ${name} mit ${n} Servern: ${hosts}`,
   clusterOk: (name, n) => `Cluster ${name} mit ${n} Servern`,
   quorumUnknown: 'Quorum nicht gelesen',
-  quorate: 'Der Cluster hat Quorum',
+  quorate: 'Der Cluster hat eine Mehrheit (quorat)',
   notQuorate: 'Der Cluster hat kein Quorum',
   allOnline: (n) => `Alle ${n} Server online`,
   corosyncUnknown: 'Corosync-Links nicht gelesen',

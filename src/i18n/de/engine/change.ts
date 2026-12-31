@@ -52,9 +52,9 @@ export const change: Translation<typeof en> = {
       nodes: '# alle geplanten Server und keine anderen',
     },
     verify: {
-      title: 'Den Cluster gegen den Plan prüfen',
+      title: 'Den Cluster mit der Planung vergleichen',
       detail:
-        'Die Server oben mit „StrataProx prüfen lassen“ erneut lesen: Das vergleicht sie Verbindung für Verbindung mit dem Ziel.',
+        'Die Server oben mit „StrataProx prüfen lassen“ neu lesen: Das vergleicht sie Verbindung für Verbindung mit dem Ziel.',
     },
     finish: {
       title: 'Die Änderung in StrataProx abschliessen',
@@ -389,9 +389,9 @@ export const change: Translation<typeof en> = {
         ? `Der Server, der bleibt, ist online; ${dead} fehlt.`
         : `Die ${n} Server, die bleiben, sind online; ${dead} fehlt.`,
     online: (n) => (n === 1 ? 'Der Server ist online.' : `Alle ${n} Server sind online.`),
-    linksUnknown: 'Die Corosync-Verbindungen liessen sich nicht lesen.',
-    linksDown: 'Mindestens eine Corosync-Verbindung ist unterbrochen.',
-    linksOk: 'Jede Corosync-Verbindung steht.',
+    linksUnknown: 'Die Corosync-Links liessen sich nicht lesen.',
+    linksDown: 'Mindestens ein Corosync-Link ist unterbrochen.',
+    linksOk: 'Jeder Corosync-Link steht.',
     cephUnknown: 'Der Zustand von Ceph liess sich nicht lesen.',
     cephOk: 'Ceph ist gesund (HEALTH_OK).',
     cephNoout:
@@ -436,9 +436,11 @@ export const change: Translation<typeof en> = {
       settings: 'Einstellungen',
     },
     left: (n) =>
-      n === 1
-        ? 'Abgebrochen nach 1 Schritt, der auf den Servern gemacht ist'
-        : `Abgebrochen nach ${n} Schritten, die auf den Servern gemacht sind`,
+      n === 0
+        ? 'Abgebrochen, bevor auf den Servern etwas geändert war'
+        : n === 1
+          ? 'Abgebrochen nach 1 Schritt, der auf den Servern gemacht ist'
+          : `Abgebrochen nach ${n} Schritten, die auf den Servern gemacht sind`,
     open: (n) => (n === 1 ? '1 Schritt war nicht abgehakt' : `${n} Schritte waren nicht abgehakt`),
   },
   firewall: {
@@ -565,7 +567,7 @@ export const change: Translation<typeof en> = {
     stillWarn: (host) => `# HEALTH_WARN ist zu erwarten, bis die Disks des neuen ${host} drin sind`,
     guestsTitle: (host) => `Die Gäste von ${host} anderswo starten`,
     guestsDetail: (host, disks, ha) =>
-      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'}${ha ? ' Keinen Gast verschieben, den HA schon gestartet hat.' : ''}`,
+      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gastes auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'}${ha ? ' Keinen Gast verschieben, den HA schon gestartet hat.' : ''}`,
     someLost: (host) =>
       `Nicht für alle: Was auf den Disks von ${host} selbst liegt, ist mit ihm nicht erreichbar. Die unten genannten kommen jetzt aus einem Backup, oder mit ihren Disks, sobald ${host} neu installiert ist: Ein späterer Schritt holt sie zurück.`,
     restoreEach:
@@ -645,7 +647,7 @@ export const change: Translation<typeof en> = {
     cephNoout: '# nur die Warnung zu noout bleibt, bis nach dem letzten Server',
     readyTitle: 'Jeden Server für Proxmox VE 9 vorbereiten',
     readyDetail:
-      'Jeder Server braucht Proxmox VE 8.4.1 oder neuer, Platz auf seiner Root-Disk und einen sauberen Bericht des Prüfprogramms; mit Ceph Ceph 19 Squid. In tmux über SSH oder an der Konsole (IPMI) arbeiten, nie in der Shell der Weboberfläche. Ein getestetes Backup jedes Gasts haben. Beheben, was das Prüfprogramm meldet, und es erneut ausführen, bis es keine Fehler mehr meldet.',
+      'Jeder Server braucht Proxmox VE 8.4.1 oder neuer, Platz auf seiner Root-Disk und einen sauberen Bericht des Prüfprogramms; mit Ceph Ceph 19 Squid. In tmux über SSH oder an der Konsole (IPMI) arbeiten, nie in der Shell der Weboberfläche. Ein getestetes Backup jedes Gastes haben. Beheben, was das Prüfprogramm meldet, und es erneut ausführen, bis es keine Fehler mehr meldet.',
     everyServer: '# auf jedem Server:',
     minVersion: '# mindestens 8.4.1',
     cephVersion: '# 19.x (squid); 18 (reef): zuerst der nächste Schritt',
@@ -1149,7 +1151,7 @@ export const change: Translation<typeof en> = {
       'Zuletzt: sobald kein Server und kein Gast diese VLANs mehr nutzt, sie von den Trunks zu den Servern nehmen.',
     sdnTitle: 'Die SDN-Zone und ihre VNets anlegen',
     sdnDetail:
-      'Einmal für den ganzen Cluster: die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gasts von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
+      'Einmal für den ganzen Cluster: die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gastes von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
     moveGuests:
       '# dann pro Gast sein Netzwerkgerät auf das VNet (oder in der Weboberfläche: Hardware → Netzwerkgerät):',
     moveGuest:

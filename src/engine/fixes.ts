@@ -16,7 +16,7 @@ import { withFreeServers } from '../model/serverOrder.ts';
 import { withQdeviceRoom } from '../model/rooms.ts';
 import { withAbility, withMaintenance, withOneMore } from '../model/switchEdit.ts';
 import { withGuestLoad } from './guestLoad.ts';
-import { ownsSwitch, withSwitchOwned } from '../model/order.ts';
+import { ownsSwitch, withDeviceCable, withPortCables, withSwitchOwned } from '../model/order.ts';
 import { allSwitches, canVlan, networkSwitches, switchIndex } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
@@ -88,6 +88,7 @@ export const FIX_IDS = [
     'cablesBack',
     'maintenanceHere',
     'countGuests',
+    'serverModules',
   ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
@@ -392,6 +393,19 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     );
     return alone.length === 1 ? withMaintenance(c, switchIndex(alone[0]!.id)) : null;
   },
+  /** SFP+ at the servers, RJ45 at a switch: a module at the server's end of each such cable. */
+  serverModules: (c) => {
+    const unfit = switchFaces(c, planNetwork(c)).flatMap((f) => f.unfit);
+    if (unfit.length === 0 || unfit.some((k) => !(k.of === 'server' || k.key.startsWith('peer/')) || k.plug !== 'sfp' || k.speed !== '10G')) return null; // prettier-ignore
+    return unfit.reduce((x, k) => {
+      // Between the switches the module goes into the one with the slot.
+      if (k.of !== 'server') return withDeviceCable(x, 'peer', { kind: 'copper' });
+      const ref = k.key.split('/')[1]!;
+      const node = k.row!.node;
+      const own = x.network.nodePorts?.[String(node)] !== undefined;
+      return withPortCables(x, [ref], { kind: 'copper', module: true }, own ? node : undefined);
+    }, c);
+  },
   /** The cables that were left out, where the switches have a port for them by now. */
   cablesBack: (c) => {
     const { noCable } = c.network;
@@ -446,7 +460,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'corosync.busy-link': ['autoPorts'],
   'network.collision': ['freeVlans', 'shareNetworks'],
   'network.dedicated-storage-ports': ['storagePorts', 'directStorage'],
-  'network.switch-ports': ['directStorage', 'oneCable'],
+  'network.switch-ports': ['serverModules', 'directStorage', 'oneCable'],
   'network.slow-links': ['fasterPorts', 'storagePorts'],
   'network.lacp-unsupported': ['lacp'],
   'network.mlag-without-lacp': ['lacp'],

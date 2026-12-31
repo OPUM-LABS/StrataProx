@@ -500,7 +500,8 @@ describe('every finding with a solution', () => {
       'oneCable',
       'cablesBack',
       'countGuests',
-    ]); // tests/networkHave.test.ts, tests/roundNineteen.test.ts
+      'serverModules',
+    ]); // tests/networkHave.test.ts, tests/roundNineteen.test.ts, tests/smallerPoints.test.ts
   });
 
   it.each(Object.entries(CASES))('%s is solved', (ruleId, [change, ids]) => {

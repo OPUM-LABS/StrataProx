@@ -96,7 +96,7 @@ export const markdown: Translation<typeof en> = {
     `Cluster- und Speicher-Skript \`${file}\`, auf ${host} ausführen: führt die mit (Skript) markierten Schritte aus und fragt, was der Plan nicht weiss. Es darf beliebig oft laufen: Es macht mit dem Rest weiter.`,
   check: 'Mit der Planung vergleichen',
   checkIntro:
-    'Wenn der Aufbau fertig ist, dies auf einem Server ausführen und die geschriebene Datei in StrataProx laden (Prüfen): Es vergleicht jeden Server mit dem Plan.',
+    'Wenn der Aufbau fertig ist, dies auf einem Server ausführen und die geschriebene Datei in StrataProx laden (Prüfen): Es vergleicht jeden Server mit der Planung.',
   kind: { script: '(Skript)', check: '(Prüfung)' },
   pbsScript: (file) =>
     `Skript für den Backup-Server \`${file}\`, auf dem installierten Proxmox Backup Server ausführen: legt den Datastore, den Zugriff für den Cluster und die Pruning- und Prüf-Jobs an. Das Token-Secret und den Fingerprint aufbewahren, die es zeigt: Das Cluster-Skript fragt danach.`,

@@ -73,7 +73,7 @@ import { changedNotifications, changedRules, deletedTargets } from './notificati
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials, type BomLine } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
-import { generateChecklist } from './checklistGenerator.ts';
+import { type KeptDisk, generateChecklist } from './checklistGenerator.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
@@ -2678,6 +2678,7 @@ export function buildChangePlan(
       ...(cephBefore
         ? [cephStep([n], n.index <= 3 ? 0 : 3)].map((s) => ({
             ...s,
+            keep: others.keep,
             // Only what was in Ceph: the disks with the pools of this server are kept, and one of them
             // erased is the only copy of its guests gone.
             commands: s
@@ -3604,9 +3605,14 @@ export function buildChangePlan(
    * The disks of the dead server that no storage and no pool explains: those of Ceph, as read or else
    * as many of their size as it had OSDs, and those nobody knows the purpose of.
    */
-  function otherDisksOf(n: NodeInfo): { ceph: string[]; guessed: boolean; unknown: string[] } {
+  function otherDisksOf(n: NodeInfo): {
+    ceph: string[];
+    guessed: boolean;
+    unknown: string[];
+    keep: KeptDisk[];
+  } {
     const f = dead?.own ?? Object.values(currentReads(reads)).find((x) => x.host === n.hostname);
-    if (!f?.diskUse) return { ceph: [], guessed: false, unknown: [] };
+    if (!f?.diskUse) return { ceph: [], guessed: false, unknown: [], keep: [] };
     const told = new Set(f.diskUse.flatMap((u) => u.disks));
     const read = new Set(f.diskUse.filter((u) => u.kind === 'ceph').flatMap((u) => u.disks));
     const rest = f.disks.filter((d) => d.used && !told.has(d.name));
@@ -3614,10 +3620,14 @@ export function buildChangePlan(
     const fits = rest.filter((d) => Math.abs(d.sizeBytes / 1e12 / osdSizeTb - 1) < 0.08);
     const guessed = hasCeph(before) && read.size === 0 && fits.length > 0 && fits.length === dead?.osds?.length; // prettier-ignore
     const ceph = guessed ? fits : f.disks.filter((d) => read.has(d.name));
+    const unknown = rest.filter((d) => !ceph.includes(d));
+    // With pools or the system on them; those nobody knows only once the others are named.
+    const keep = f.disks.filter((d) => (told.has(d.name) && !read.has(d.name)) || (ceph.length > 0 && unknown.includes(d))); // prettier-ignore
     return {
       ceph: ceph.map(diskLabel),
       guessed,
-      unknown: rest.filter((d) => !ceph.includes(d)).map(diskLabel),
+      unknown: unknown.map(diskLabel),
+      keep: keep.map((d) => ({ name: d.name, serial: d.serial ?? '', label: diskLabel(d) })),
     };
   }
   /** The storages on disks of a dead server that hold guests; all of them where nothing was read. */

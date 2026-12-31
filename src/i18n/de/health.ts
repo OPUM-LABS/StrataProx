@@ -107,6 +107,7 @@ export const health: Translation<typeof en> = {
         'Das zweite Kabel der Server weglassen, die dafür keinen Port finden: Sie hängen dann an einem Switch',
       maintenanceHere: 'Diesen Switch nur für die Fernwartung nehmen',
       countGuests: 'Mit den VMs der Liste rechnen',
+      serverModules: 'RJ45-Module (10GBASE-T) in die SFP+-Schächte',
       cablesBack: 'Die weggelassenen Kabel wieder einstecken',
       shareNetworks: 'Ein Netz für beide nutzen',
     },

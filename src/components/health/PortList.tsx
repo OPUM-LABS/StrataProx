@@ -37,7 +37,7 @@ export function PortList() {
   const scenario = useFailure((s) => s.scenario);
   const failure = useMemo(() => {
     if (!scenario || !scenarioFits(config, plan, scenario)) return null;
-    const label = failureOptions(config, plan, locale).find((o) => sameScenario(scenario, o.scenario))?.label; // prettier-ignore
+    const label = failureOptions(config, plan, locale, true).find((o) => sameScenario(scenario, o.scenario))?.label; // prettier-ignore
     return { lost: simulateFailure(config, plan, scenario, locale).lost, label };
   }, [scenario, config, plan, locale]);
   const groups = useMemo(

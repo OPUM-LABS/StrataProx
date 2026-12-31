@@ -580,7 +580,7 @@ export const network = {
     socketTitle: (n: number) =>
       `${n === 1 ? '1 cable does' : `${n} cables do`} not go into the sockets of the switch`,
     socket: (where: string, slots: boolean) =>
-      `Ports are free, but they have the other socket: ${where}. If the switch has other sockets than drawn, say so under Networking, “What do you have?”. If not, take another switch${slots ? ', or modules for the slots of the servers that turn SFP+ into RJ45 (10GBASE-T; ask whether the network card takes them), and choose RJ45 for the servers' : ''}.`,
+      `Ports are free, but they have the other socket: ${where}. If the switch has other sockets than drawn, say so under Networking, “What do you have?”. If not, take another switch${slots ? ', or modules for the slots of the servers that turn SFP+ into RJ45 (10GBASE-T; ask whether the network card takes them)' : ''}.`,
     socketAt: (title: string, has: string, cables: string) =>
       `${title} has ${has} left for ${cables}`,
     noPort: (what: string) =>

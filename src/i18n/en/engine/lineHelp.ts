@@ -26,6 +26,11 @@ export const lineHelp = {
         'The others do not see this server. Its guests stand still, unless HA has started them elsewhere.',
       todo: 'Look at its screen or its remote maintenance, then at power and network cables. If it hangs, switch it off and on again once.',
     },
+    offlineOut: {
+      means:
+        'This server is being replaced: an open change does it. With its old configuration it can damage the cluster.',
+      todo: 'Leave it off, and go on in the change plan.',
+    },
     linksDown: {
       means:
         'The servers talk to each other over fewer links than planned. The cluster runs, but the next fault in the network can split it.',
@@ -103,7 +108,7 @@ export const lineHelp = {
     backupFailed: {
       means:
         'The last run made no backup of at least one guest. The backups from before are there.',
-      todo: 'The log of the task in Proxmox VE (Datacenter → Tasks, vzdump) says why. Often the backup storage is full or was not reachable. Then make a backup of those named here: “Go there” leads to “Make a backup now”.',
+      todo: 'This command prints the reason from the log of the task; in Proxmox VE it is under Datacenter → Tasks, vzdump. Often the backup storage is full or was not reachable. Then make a backup of those named here: “Go there” leads to “Make a backup now”.',
     },
     storedNone: {
       means: 'A job names these guests, but no storage has a backup of them.',

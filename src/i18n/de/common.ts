@@ -183,7 +183,7 @@ export const common: Translation<typeof en> = {
       storage: 'Backups von Proxmox VE',
     },
     pbsPlacement: {
-      dedicated: 'Eigener physischer Server',
+      dedicated: 'Eigener Server',
       vm: 'VM in diesem Cluster',
       remote: 'Entfernt / extern',
     },

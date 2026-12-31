@@ -9,6 +9,7 @@ import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import {
+  copperModule,
   MODULE,
   cableRuns,
   connector,
@@ -515,7 +516,10 @@ export function billOfMaterials(
     cables.set(id, known);
   };
   const optics = (name: string, count: number, reason: string) =>
-    modules.set(name, { count: (modules.get(name)?.count ?? 0) + count, reason });
+    modules.set(name, {
+      count: (modules.get(name)?.count ?? 0) + count,
+      reason: [...new Set([modules.get(name)?.reason, reason].filter(Boolean))].join('; '),
+    });
   for (const run of runs) {
     const { kind } = run.cable;
     const plug = fibrePlug(kind, run.speed);
@@ -540,14 +544,20 @@ export function billOfMaterials(
     cable(run.count, run.cable, name!, key!, use);
     const module = transceiver(kind, run.speed);
     if (module) optics(module, 2 * run.count, t.transceiverReason);
+    // An RJ45 cable at a slot of a server: that one needs a module, too; between two servers, both.
+    if (run.cable.module)
+      optics(
+        copperModule(run.speed),
+        run.count * (run.use === 'mesh' ? 2 : 1),
+        t.serverModuleReason,
+      );
   }
   // An RJ45 cable in a slot of a switch: the module goes there.
   for (const f of drawn)
     for (const p of f.ports)
       if (p.misfit === 'module') {
         const at = p.cable?.speed === '10G' ? '10G' : '1G';
-        const name = `${MODULE[at]} RJ45 (${at === '10G' ? '10GBASE-T' : '1000BASE-T'})`;
-        optics(name, 1, t.copperModuleReason);
+        optics(copperModule(at), 1, t.copperModuleReason);
       }
   const fabrics = fibreChannel(config);
   // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.

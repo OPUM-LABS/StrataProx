@@ -109,6 +109,8 @@ export const bom = {
   },
   transceiver: (name: string) => `Transceiver ${name}`,
   asItsPort: ', for the port it is in',
+  serverModuleReason:
+    'for an RJ45 cable at an SFP+ slot of a server; ask whether the network card takes it',
   copperModuleReason: 'for an RJ45 cable in an SFP slot of a switch; approved for that switch',
   transceiverReason: 'one at each end of a fibre cable; approved for the device it goes into',
   fcSwitch: (speed: string) => `Fibre Channel switch, ${speed}`,

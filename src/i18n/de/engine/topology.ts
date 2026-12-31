@@ -50,7 +50,7 @@ export const topology: Translation<typeof en> = {
     title: 'Backup-Server',
     vmSub: 'läuft auf diesem Cluster',
     remoteSub: 'PBS · externer Standort',
-    dedicatedSub: 'PBS · eigener Host',
+    dedicatedSub: 'PBS · eigener Server',
   },
   veeam: { title: 'Veeam B&R', sub: 'Proxmox-VE-Plug-in' },
   otherBackup: { title: 'Backup-Lösung', sub: 'nicht Teil dieses Plans' },
@@ -270,7 +270,8 @@ export const topology: Translation<typeof en> = {
       haUnknown: (host) =>
         `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: RAM und geplante Last unter „Hardware & Lizenzen“ angeben.`,
       vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
-      noHa: (host) => `HA ist aus: Die Gäste von ${host} stehen, bis er zurück ist.`,
+      noHa: (host) =>
+        `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet oder ${host} zurück ist.`,
       cephRecovers: (host) =>
         `Ceph erstellt die Kopien von ${host} auf den anderen neu. Geplante Datenmenge unter Speicher angeben, um den Füllstand zu sehen.`,
       cephFill: (host, fill) =>

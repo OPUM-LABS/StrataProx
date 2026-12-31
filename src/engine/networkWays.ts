@@ -224,7 +224,9 @@ export function networkWays(
                 f.unfit.some((k) => k.of === 'server') ||
                 (f.ten === 'rj45' &&
                   (f.guessed || f.ports.every((p) => p.speed !== '10G' || p.plug === 'rj45')) &&
-                  f.cables.some((k) => k.of === 'server' && k.speed === '10G')),
+                  f.cables.some(
+                    (k) => k.of === 'server' && k.speed === '10G' && k.plug !== 'rj45',
+                  )),
             ) // prettier-ignore
             .map((f) => f.title);
     const modules = faces.flatMap((f) => f.ports.filter((p) => p.misfit === 'module')).length;

@@ -56,6 +56,8 @@ export interface Cable {
   kind: CableKind;
   /** 0 = not decided. */
   lengthM: number;
+  /** The port of the server is a slot, with a module for this RJ45 cable. */
+  module?: true;
 }
 
 /** 1 GbE is copper (RJ45) or an SFP port, which takes a module or a DAC; 2.5 GbE is copper. */
@@ -66,6 +68,12 @@ export function cableKinds(speed: NicSpeed): readonly CableKind[] {
     ? ['copper', 'dac', 'aoc', 'multimode', 'singlemode']
     : ['dac', 'aoc', 'multimode', 'singlemode'];
 }
+
+/** At this speed there are slots, and modules that make an RJ45 jack of one. */
+export const takesModule = (speed: NicSpeed): boolean => speed === '10G';
+/** What it is called on a list: `SFP+ RJ45 (10GBASE-T)`. */
+export const copperModule = (speed: NicSpeed): string =>
+  speed === '10G' ? `${MODULE['10G']} RJ45 (10GBASE-T)` : `${MODULE['1G']} RJ45 (1000BASE-T)`;
 
 const LENGTH_M = 3;
 
@@ -127,7 +135,12 @@ export function cableOf(
 ): Cable {
   const base = suggestedCable(config, speed, rooms, ten);
   const kind = choice?.kind && cableKinds(speed).includes(choice.kind) ? choice.kind : base.kind;
-  return { kind, lengthM: choice?.lengthM ?? base.lengthM };
+  const module = choice?.module === true && choice.kind === 'copper' && takesModule(speed);
+  return {
+    kind,
+    lengthM: choice?.lengthM ?? base.lengthM,
+    ...(module && { module: true as const }),
+  };
 }
 
 /** The cable of a server's port; a server with ports of its own has cables of its own. */
@@ -183,6 +196,12 @@ export const MODULE: Record<NicSpeed, string> = {
 /** What the port of a server or a switch looks like for this cable. */
 export const connector = (kind: CableKind, speed: NicSpeed): string =>
   kind === 'copper' ? 'RJ45' : MODULE[speed];
+
+/** What the port of a server itself looks like: with a module in it, still a slot. */
+export const socketOf = (
+  { kind, module }: Pick<Cable, 'kind' | 'module'>,
+  speed: NicSpeed,
+): string => (module ? MODULE[speed] : connector(kind, speed));
 
 const OPTICS: Partial<Record<NicSpeed, readonly [string, string]>> = {
   ...{ '1G': ['1000BASE-SX', '1000BASE-LX'], '10G': ['10GBASE-SR', '10GBASE-LR'] },
@@ -636,7 +655,7 @@ export const cableToRouter = (config: ProjectConfig, { ref, speed }: { ref: stri
 export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
   const out = new Map<string, CableRun>();
   const add = (run: CableRun) => {
-    const id = [run.use, run.key, run.speed, run.cable.kind, run.cable.lengthM].join('|');
+    const id = [run.use, run.key, run.speed, run.cable.kind, run.cable.lengthM, run.cable.module].join('|'); // prettier-ignore
     const known = out.get(id);
     if (known) known.count += run.count;
     else out.set(id, { ...run });
@@ -732,8 +751,8 @@ export function fibreChannel(config: ProjectConfig): {
 export const serverPorts = (config: ProjectConfig, node: number) =>
   configForNode(config, node).network.nicGroups.flatMap((g, group) =>
     Array.from({ length: g.count }, (_, position) => {
-      const { kind } = portCable(config, `${group}.${position}`, g.speed, node);
-      return { speed: g.speed, rdma: !!g.rdma, plug: connector(kind, g.speed) };
+      const cable = portCable(config, `${group}.${position}`, g.speed, node);
+      return { speed: g.speed, rdma: !!g.rdma, plug: socketOf(cable, g.speed) };
     }),
   );
 

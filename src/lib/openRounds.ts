@@ -14,6 +14,8 @@ export interface OpenRound {
   repair?: true;
   /** Nothing of it is on a server yet. */
   begun?: false;
+  /** Of a change that waits: the one that comes before it. */
+  after?: string;
   /** The day it waits for, and what for. */
   waits?: { until: string; what: string };
   route: Route;
@@ -61,7 +63,10 @@ export function openRounds(p: Rounds): OpenRound[] {
       ...(change.waitUntil && { waits: { until: change.waitUntil, what: change.waitFor ?? '' } }),
       route: { view: 'change' },
     });
-  for (const { change: c } of waitingChanges(change))
-    out.push({ ...{ kind: 'waits', since: c.startedAt, name: c.name }, route: { view: 'change' } });
+  let before = change?.name ?? '';
+  for (const { change: c } of waitingChanges(change)) {
+    out.push({ ...{ kind: 'waits', since: c.startedAt, name: c.name, after: before }, route: { view: 'change' } }); // prettier-ignore
+    before = c.name;
+  }
   return out;
 }

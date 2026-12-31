@@ -1126,6 +1126,23 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **First fixes of the twentieth round of testers** (six invented people, 2026-12-31; the rest is in the review).
+  - Dead server: the field for the disk to erase refuses those with data to keep, by name, partition or serial number
+    (`ChecklistStep.keep`, `keptDisk`). Nobody is told to switch on a server that is being replaced (`offlineOut`).
+  - The simulation has a button for each server (up to eight); papers keep to the worst one.
+  - A change cancelled after a check only is nowhere said to be done; a disk of a pool is not replaced twice at once.
+  - Undo of all projects of the tab outlives loading the page again. No red cross on a way whose sockets have modules.
+- ✅ **The smaller points of the nineteenth round** (asked 2026-12-31).
+  - An RJ45 cable in an SFP+ slot of a server (`CableChoice.module`): chosen at the port, or for all with one click where
+    cables do not go into the sockets of the switch (`serverModules`). The order list has the modules and the cables.
+  - Undo per project: the way back of the last ten projects is kept in the page (`aside` in `designHistory.ts`), as long
+    as the project is as it was left; signing out forgets all of them.
+  - The simulation names the guests a dead server takes down (`ServerLoss`). A failed backup shows the command that prints
+    the reason on the server: the collector script reads no lines of logs, so StrataProx cannot say it itself.
+  - A part that is being replaced already is not offered again; a waiting change names the one before it; a change that was
+    cancelled after a check only is in the history (`left: 0`); Today says what its number is made of.
+  - Larger text in the live topology and its picture; one German name for one thing.
+  - Rooms & power: “Add a room”, “Show every unit” and “Let StrataProx arrange it” stand above the rooms (asked 2026-12-31).
 - ✅ **What the nineteenth round of testers found, and the ports of each server as a list** (nine invented people).
   - Dead server: only disks that were in Ceph are asked for where one is erased (`CEPH-DISK`), named with size and serial
     number beside those never to touch; its guests stay on the emergency page after a read (`livedOn`); what only it had
