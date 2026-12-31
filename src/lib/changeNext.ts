@@ -25,6 +25,8 @@ export interface ChangeNext {
 export function changeNext(
   plan: Pick<ChangePlan, 'before' | 'change' | 'after' | 'unplanned'>,
   ticks: Record<string, boolean>,
+  /** Something else is different, such as a VM: there is something to finish without any step. */
+  other = false,
 ): ChangeNext {
   const of: Record<ChangeStage, PlanStep[]> = {
     target: [],
@@ -36,7 +38,9 @@ export function changeNext(
   const isOpen = (s: PlanStep) => !isDone(ticks, s.key);
   const nothing = plan.change.length === 0 && plan.unplanned.length === 0;
   const at: ChangeStage = nothing
-    ? 'target'
+    ? other
+      ? 'finish'
+      : 'target'
     : ((['before', 'change', 'after'] as const).find((id) => of[id].some(isOpen)) ?? 'finish');
   const now = CHANGE_STAGES.indexOf(at);
   return {
@@ -48,6 +52,6 @@ export function changeNext(
     })),
     at,
     step: of[at].find(isOpen) ?? null,
-    open: Object.values(of).flat().filter(isOpen).length,
+    open: nothing ? 0 : Object.values(of).flat().filter(isOpen).length,
   };
 }

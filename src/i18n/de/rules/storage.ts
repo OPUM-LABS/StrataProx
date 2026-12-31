@@ -246,7 +246,7 @@ export const storage: Translation<typeof en> = {
     label: 'Die Boot-Disks haben den geplanten Speicher',
     title: 'Kein LVM-thin auf ZFS-Boot-Disks',
     detail:
-      'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähle stattdessen ZFS, oder gib LVM-thin eigene Disks.',
+      'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähl stattdessen ZFS, oder gib LVM-thin eigene Disks.',
   },
   'storage.guest-data': {
     label: 'Die geplante Datenmenge folgt den VMs',

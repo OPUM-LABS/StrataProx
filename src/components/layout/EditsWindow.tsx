@@ -32,6 +32,7 @@ export function EditsWindow({
   const s = useT().app.undo;
   const locale = useLocale();
   const config = useProject((x) => x.config);
+  const servers = useProject((x) => x.servers);
   const t = useT();
   const settings = useMemo(
     () => whatChanged({ config: before } as ProjectData, { config } as ProjectData, t),
@@ -40,8 +41,17 @@ export function EditsWindow({
   /** Side by side only what looks different on the servers. */
   const works = useMemo(() => diffProjects(before, config).items.length > 0, [before, config]);
   const picture = useMemo(
-    () => changePicture(before, config, diffProjects(before, config).items, {}, locale),
-    [before, config, locale],
+    () =>
+      changePicture(
+        before,
+        config,
+        diffProjects(before, config).items,
+        {},
+        locale,
+        undefined,
+        servers,
+      ),
+    [before, config, locale, servers],
   );
   const order = useMemo(() => {
     const of = (c: ProjectConfig) =>

@@ -157,7 +157,7 @@ export const storage: Translation<typeof en> = {
       description:
         'Was die Disks über sich selbst melden (S.M.A.R.T.), Stand beim letzten Lesen deiner Server.',
       notRead:
-        'Deine Server wurden gelesen, bevor StrataProx die Gesundheit der Disks lesen konnte. Lade das Skript neu herunter, führe es aus und lade die neue Datei.',
+        'Deine Server wurden gelesen, bevor StrataProx die Gesundheit der Disks lesen konnte. Lade das Skript neu herunter, führ es aus und lade die neue Datei.',
       disk: 'Disk',
       used: 'Was sie meldet',
       life: (percent) => `${percent} % der Lebensdauer verbraucht`,
@@ -219,7 +219,7 @@ export const storage: Translation<typeof en> = {
         unknown: 'Nicht bekannt',
       },
       consumerHint:
-        'Der Plan prüft dann jeden Monat die Abnutzung und hat bei ZFS einen Schritt für TRIM. Eine gebrauchte Enterprise-SSD kostet oft nicht mehr als eine neue Consumer-SSD; prüfe vor dem Kauf ihre Abnutzung.',
+        'Der Plan prüft dann jeden Monat die Abnutzung und hat bei ZFS einen Schritt für TRIM. Eine gebrauchte Enterprise-SSD kostet oft nicht mehr als eine neue Consumer-SSD; prüf vor dem Kauf ihre Abnutzung.',
     },
     bootSize: 'Grösse einer Boot-Disk (GB)',
     bootSizeHint: 'Proxmox VE selbst braucht wenig; 480 GB lassen Platz für Logs und ISO-Dateien.',
@@ -266,7 +266,7 @@ export const storage: Translation<typeof en> = {
     pve9Before: 'Proxmox VE 9 kann OpenFabric-/OSPF-Meshes nativ als',
     pve9Fabric: 'SDN-Fabric',
     pve9After:
-      'verwalten (Rechenzentrum → SDN → Fabrics); der Plan enthält sowohl die GUI-Schritte als auch die entsprechende FRR-Konfiguration.',
+      'verwalten (Rechenzentrum → SDN → Fabrics); der Plan enthält sowohl die Schritte in der Weboberfläche als auch die entsprechende FRR-Konfiguration.',
     pve8Install: 'Unter Proxmox VE 8 wird das Mesh manuell eingerichtet:',
     pve8Enable: ' installieren, den Daemon in',
     pve8Deploy: 'aktivieren und je Server eine',

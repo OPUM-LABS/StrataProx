@@ -147,7 +147,7 @@ export const security: Translation<typeof en> = {
       'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter Betrieb → Verbindungen.',
     ],
     which: 'Welche VMs?',
-    run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
+    run: (node) => `Führ das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
     after: 'Lass danach die Server neu lesen, oder warte auf die nächste Nacht.',
   },
   devices: {
@@ -214,8 +214,8 @@ export const security: Translation<typeof en> = {
       save: 'Speichern',
       saved: 'Schau jetzt nach, ob es eine neuere Version gibt, dann zählt es ab heute.',
       betterUniFi:
-        'Für ein Gateway, einen Cloud Key oder eine Anwendung von UniFi wähle oben „UniFi“: Dort vergleicht StrataProx die Version. Das hier ist für Switches und Access Points.',
-      better: 'Diese Firewall kann StrataProx selbst prüfen: Wähle sie oben.',
+        'Für ein Gateway, einen Cloud Key oder eine Anwendung von UniFi wähl oben „UniFi“: Dort vergleicht StrataProx die Version. Das hier ist für Switches und Access Points.',
+      better: 'Diese Firewall kann StrataProx selbst prüfen: Wähl sie oben.',
       sameName: 'So heisst schon ein anderes Gerät.',
       page: (maker) => `Sicherheitsseite von ${maker}`,
       looked: (day, next) => `gezählt ab ${day}, schau wieder am ${next}`,
@@ -237,7 +237,7 @@ export const security: Translation<typeof en> = {
         'Der Management-Controller, etwa iDRAC, iLO oder IPMI, hat eine eigene Version. Schau nach beiden.',
       take: 'Darum kümmern',
       planned: (device) =>
-        `${device}: in deiner Planung. Nimm das Gerät auf, wenn StrataProx dich an neue Firmware erinnern soll`,
+        `${device}: in deiner Planung. Nimm das Gerät auf, wenn StrataProx dich an neue Firmware erinnern soll.`,
     },
     firewall: {
       leavesIpFire:
@@ -248,9 +248,9 @@ export const security: Translation<typeof en> = {
         'Lass nur die Adresse von StrataProx an das SSH der Firewall, und nie aus dem Internet.',
       ],
       byHandText:
-        'Für eine Firewall, an der sich niemand mit Passwort anmeldet: Führe den Block dort als root aus. Er fügt nur den Schlüssel hinzu.',
+        'Für eine Firewall, an der sich niemand mit Passwort anmeldet: Führ den Block dort als root aus. Er fügt nur den Schlüssel hinzu.',
       unifi:
-        'Wähle, was es ist, und trag die Version ein, wie UniFi sie unter Einstellungen → Control Plane → Updates zeigt. StrataProx vergleicht sie jede Nacht mit dem, was Ubiquiti meldet, und sagt dir, wenn eine neuere da ist. Ein Update kann es nicht bemerken: Trag deshalb nach jedem die neue Version ein. Einen dauerhaften Zugang gibt es für StrataProx nicht: UniFi kann einen Schlüssel bei einem Update verwerfen.',
+        'Wähl, was es ist, und trag die Version ein, wie UniFi sie unter Einstellungen → Control Plane → Updates zeigt. StrataProx vergleicht sie jede Nacht mit dem, was Ubiquiti meldet, und sagt dir, wenn eine neuere da ist. Ein Update kann es nicht bemerken: Trag deshalb nach jedem die neue Version ein. Einen dauerhaften Zugang gibt es für StrataProx nicht: UniFi kann einen Schlüssel bei einem Update verwerfen.',
       apps: 'Nur UniFi OS wurde verglichen. Anwendungen wie Network und Protect haben eigene Versionen: Trag sie auch ein.',
       noList:
         'IPFire veröffentlicht keine Liste seiner Lücken, und anderswo sind nur wenige bekannt. Wichtig ist hier, dass das neuste Core Update läuft.',
@@ -263,12 +263,12 @@ export const security: Translation<typeof en> = {
         'Ein Schlüssel in einem Konto der Firewall zeigt StrataProx ihre Version, die des FreeBSD darunter und die Liste ihrer Pakete, sonst nichts. Es wird dort kein Programm installiert, und deine Regeln und Passwörter bleiben unerreichbar.',
       opnsense: [
         'Schalte SSH ein: System → Einstellungen → Verwaltung, unter Secure Shell. Lass die Anmeldung von root und die mit Passwort aus.',
-        'Erstelle ein Konto nur dafür: System → Zugang → Benutzer. Wähle ein unbrauchbares Passwort („Scrambled Password“), damit sich niemand damit anmelden kann, dazu die Gruppe `admins` und eine Login-Shell, denn andere lässt OPNsense nicht an SSH.',
+        'Erstelle ein Konto nur dafür: System → Zugang → Benutzer. Wähl ein unbrauchbares Passwort („Scrambled Password“), damit sich niemand damit anmelden kann, dazu die Gruppe `admins` und eine Login-Shell, denn andere lässt OPNsense nicht an SSH.',
         'Füge die Zeile unten in das Feld für die autorisierten Schlüssel („Authorized Keys“) ein und speichere.',
         'Lass mit einer Regel nur die Adresse von StrataProx an das SSH der Firewall, und nie aus dem Internet.',
       ],
       pfsense: [
-        'Schalte SSH ein: System → Advanced → Admin Access, unter Secure Shell. Wähle „Public Key Only“.',
+        'Schalte SSH ein: System → Advanced → Admin Access, unter Secure Shell. Wähl „Public Key Only“.',
         'Erstelle ein Konto nur dafür: System → User Manager. Gib ihm ein langes, zufälliges Passwort und keine Gruppe, füge die Zeile unten bei „Authorized SSH Keys“ ein und speichere.',
         'Öffne das Konto noch einmal und gib ihm das Recht „User - System: Shell account access“. Mehr braucht es nicht.',
         'Lass mit einer Regel nur die Adresse von StrataProx an das SSH der Firewall, und nie aus dem Internet.',
@@ -423,7 +423,7 @@ export const security: Translation<typeof en> = {
   mailMore: (n) => `Und ${n} weitere, auf der Seite „Sicherheit“.`,
   accept: {
     button: 'Akzeptieren',
-    label: (hole) => `${hole} akzeptieren`,
+    label: (hol) => `${hol} akzeptieren`,
     reason: 'Warum ist das vorerst in Ordnung?',
     reasonHint: 'Zum Beispiel: Der Dienst ist nur von diesem Server aus erreichbar.',
     days: 'Wieder fragen in',

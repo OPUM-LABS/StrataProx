@@ -1,6 +1,11 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { LiveGuest } from '../model/serverFacts.ts';
+import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
+import type { KnownDead, ProjectConfig } from '../model/schema.ts';
+import type { ChangeNames } from './changeNames.ts';
+import { diskLabel } from './changeNames.ts';
+import { coverOf } from './guestCover.ts';
+import { allNodes } from './networkRenderer.ts';
 
 /**
  * What only a dead server has: storages on disks of its own, with guests on them. The installation
@@ -8,8 +13,74 @@ import type { LiveGuest } from '../model/serverFacts.ts';
  * guests, so both are kept first and brought back at the end. Pure.
  */
 
+/**
+ * What the reads know of a server that is dead, for the whole repair. `until` = when it began: a later
+ * read may be of the new server. Whether a guest ran is told by a read that saw the server alive.
+ */
+export function knownDead(
+  before: ProjectConfig,
+  reads: Record<string, ServerFacts>,
+  node: number,
+  until = Infinity,
+): KnownDead | null {
+  const host = allNodes(before).find((n) => n.index === node)?.hostname;
+  if (!host) return null;
+  const at = (f: ServerFacts) => Date.parse(f.collectedAt) || 0;
+  const every = Object.values(currentReads(reads)).sort((a, b) => at(b) - at(a));
+  const early = every.filter((f) => at(f) <= until);
+  const all = early.length > 0 ? early : every;
+  if (all.length === 0) return null;
+  const sawIt = (f: ServerFacts) => f.host === host || f.live.online?.includes(host) === true;
+  const newest = all.find((f) => f.guests.list !== null);
+  const lived = all.find((f) => f.guests.list !== null && sawIt(f));
+  const mine = (f: ServerFacts | undefined) => (f?.guests.list ?? []).filter((g) => g.node === host); // prettier-ignore
+  const was = mine(lived);
+  const now = mine(newest);
+  // Its folder is gone already: then who was in it is known from before, but for those moved away.
+  const inside = newest?.cluster?.nodes.includes(host) ?? true;
+  const there = new Set(newest?.guests.list?.map((g) => g.id));
+  const list = inside ? now : [...now, ...was.filter((g) => !there.has(g.id))];
+  const guests = list.map((g) => ({
+    ...g,
+    running: (was.find((w) => w.id === g.id) ?? g).running,
+  }));
+  const own = all.find((f) => f.host === host);
+  const templates = all.map((f) => (f.templates ?? []).filter((x) => x.node === host)).find((x) => x.length > 0); // prettier-ignore
+  const osds = all.flatMap((f) => (f.cephCluster ? [f.cephCluster.osds.filter((o) => o.host === host).map((o) => o.id)] : [])); // prettier-ignore
+  // Only monitors that take part are told: of a dead one a read from then knows nothing.
+  const mons = all.find((f) => sawIt(f) && f.cephCluster?.mons)?.cephCluster?.mons;
+  return {
+    readAt: (lived ?? newest ?? all[0]!).collectedAt,
+    ...(own && { own }),
+    guests: newest ? guests.sort((a, b) => a.id - b.id) : null,
+    ...(!lived && guests.some((g) => !g.running) && { unsure: true as const }),
+    templates: templates ?? [],
+    osds: osds.find((x) => x.length > 0) ?? osds[0] ?? null,
+    mon: mons ? mons.includes(host) : null,
+    unsaved: coverOf(guests, all, at(all[0]!)).flatMap((c) => (c.worth === 'none' ? [c.guest.id] : [])), // prettier-ignore
+  };
+}
+
+/** The names for the steps, with those of the dead server as they were when it died. */
+export function namesWithDead(real: ChangeNames, host: string, dead: KnownDead): ChangeNames {
+  const rest = real.mons?.filter((m) => m !== host);
+  return {
+    ...real,
+    readAt: dead.readAt,
+    guestsOf: (h) => (h === host ? dead.guests : real.guestsOf(h)),
+    templatesOf: (h) => (h === host ? dead.templates : real.templatesOf(h)),
+    osdsOf: (h) => (h === host ? (dead.osds?.map((id) => ({ id, up: false })) ?? null) : real.osdsOf(h)), // prettier-ignore
+    disksOf: (h) => (h === host ? (dead.own?.disks.map(diskLabel) ?? []) : real.disksOf(h)),
+    mons: dead.mon === null ? null : rest ? [...rest, ...(dead.mon ? [host] : [])] : null,
+  };
+}
+
 export interface OwnStorage {
   id: string;
+  /** Only a pool: Proxmox VE has no storage on it. */
+  bare?: true;
+  /** Its disks as they were read: name, size, model, serial number. */
+  disks: readonly string[];
   /** Its ZFS pool; null = LVM or a directory. */
   pool: string | null;
   /** On the boot disks, which the installation erases. */
@@ -61,12 +132,22 @@ export function keepDisks(host: string, own: readonly OwnStorage[], locale: Loca
     ]
       .filter(Boolean)
       .join(' '),
-    commands: own.map((s) => `# ${s.id}: ${names(s) || x.disksGuests(host)}`),
+    commands: own.flatMap((s) => [
+      `# ${s.id}: ${names(s) || (s.guests ? x.disksNoGuests : x.disksGuests(host))}`,
+      ...s.disks.map((d) => `#   ${d}`),
+    ]),
   };
 }
 
 /** The pools again, and with them the guests that were nowhere else. */
-export function bringBack(host: string, stays: string, own: readonly OwnStorage[], locale: Locale) {
+export function bringBack(
+  host: string,
+  stays: string,
+  own: readonly OwnStorage[],
+  /** Nobody read whether they ran before the failure. */
+  unsure: boolean,
+  locale: Locale,
+) {
   const x = MESSAGES[locale].engine.change.repair;
   const kept = keptConfig(host);
   const guests = guestsOf(own);
@@ -97,7 +178,9 @@ export function bringBack(host: string, stays: string, own: readonly OwnStorage[
             `zpool export ${OLD_SYSTEM}   ${x.exportSystem}`,
           ]
         : []),
-      ...own.map((s) => `pvesm status --storage ${s.id}   ${x.storageActive}`),
+      ...own
+        .filter((s) => !s.bare)
+        .map((s) => `pvesm status --storage ${s.id}   ${x.storageActive}`),
       MESSAGES[locale].engine.change.shared.onHost(stays),
       ...(read
         ? guests.map(
@@ -111,7 +194,11 @@ export function bringBack(host: string, stays: string, own: readonly OwnStorage[
       MESSAGES[locale].engine.change.shared.onHost(host),
       ...(read
         ? guests.map((g) =>
-            g.running ? `${toolOf(g)} start ${g.id}` : `# ${x.wasOff(calledOf(g))}`,
+            g.running
+              ? `${toolOf(g)} start ${g.id}`
+              : unsure
+                ? `${toolOf(g)} start ${g.id}   # ${x.ranUnknown}`
+                : `# ${x.wasOff(calledOf(g))}`,
           )
         : [`qm start <VMID>; pct start <CTID>`]),
     ],

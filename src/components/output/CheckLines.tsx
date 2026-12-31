@@ -7,6 +7,7 @@ import { goToElement } from '../../lib/focusField.ts';
 import { goToPart } from '../../lib/places.ts';
 import { toHash } from '../../lib/routes.ts';
 import { FreshTag } from '../ui/FreshTag.tsx';
+import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
 const ICON = {
@@ -100,6 +101,7 @@ function Explained({ line, help, wide }: { line: CheckLine; help: HelpId; wide: 
           <dt className="text-xs font-medium text-slate-600 dark:text-slate-400">{t.todo}</dt>
           <dd>
             <InlineCode text={todo} />
+            {line.command && <Commands text={line.command} className="mt-1.5" />}
           </dd>
         </div>
         {go && (

@@ -1,11 +1,13 @@
 import { BatteryCharging, Plus, Trash2 } from 'lucide-react';
 import { deviceLabel } from '../../engine/deviceList.ts';
+import { rackPlan } from '../../engine/rackPlan.ts';
 import { withUpsMoved, withUpsRemoved } from '../../model/upsKept.ts';
 import {
   outletsDo,
   plugsOn,
   powerPlan,
   roomWatts,
+  stripsOf,
   vaFor,
   wattsOfVa,
   wellFilled,
@@ -121,6 +123,11 @@ function OneUps({
   const FILL = { ok: 'bg-emerald-600', tight: 'bg-amber-500', full: 'bg-red-600' };
   const plugs = plugsOn(config, room, at);
   const enough = outletsDo(ups, plugs);
+  /** One UPS only: the strip on the order list is for the side beside it. */
+  const racks = rackPlan(config, locale);
+  const otherStrip =
+    upsRooms(config).find((r) => r.room === room)?.units.length === 1 &&
+    Boolean(racks?.racks.some((r) => r.room === room && stripsOf(config, racks, r).count > 0));
   const set = (patch: { [K in keyof UpsUnit]?: UpsUnit[K] | undefined }, quiet = false) =>
     change((c) => withUps(c, room, at, patch), quiet);
   const other: ServerRoom = room === 'a' ? 'b' : 'a';
@@ -251,6 +258,7 @@ function OneUps({
                 ? u.plugsFit(plugs, ups.outlets!)
                 : u.plugsShort(plugs, ups.outlets!)}
           </p>
+          {enough && otherStrip && <p>{u.plugsOther}</p>}
         </div>
       )}
     </section>

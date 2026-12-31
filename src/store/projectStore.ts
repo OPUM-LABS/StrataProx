@@ -26,7 +26,7 @@ import { stable } from '../lib/mergeProjects.ts';
 import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { guestHomes, guestReach, type GuestReach } from '../engine/guestReach.ts';
-import { isInUse, isSettled, isWork, linksSwitches } from '../lib/inUse.ts';
+import { isInUse, isRepairing, isSettled, isWork, linksSwitches } from '../lib/inUse.ts';
 import { withPortSettings, withNodeNicName, withPortNamed } from '../model/nicNames.ts';
 import { chosenPath, installChoice } from '../lib/deployGuide.ts';
 import { withCovered, type CoverWay } from '../engine/coverGuests.ts';
@@ -92,6 +92,7 @@ import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { lastFinished } from '../model/schema.ts';
+import { knownDead } from '../engine/deadServer.ts';
 import { canWait, doneSteps, pausedOf, resumed } from '../lib/pausedChange.ts';
 import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
@@ -415,8 +416,11 @@ export interface ProjectState extends ProjectData {
   /** `fromEdits`: the change is what was edited in the design without one. */
   /** An edit of a cluster that is set up, until somebody has said what it is. */
   held?: { edit: (config: Config) => Config; guests?: GuestEdit } | undefined;
-  /** `change`: it starts one of this name. `runs`: the cluster is like that already. */
-  answerHeld: (what: 'change' | 'runs' | 'leave', name?: string) => void;
+  /**
+   * `change`: it starts one of this name. `runs`: the cluster is like that already. `join`: it goes
+   * into the open repair.
+   */
+  answerHeld: (what: 'change' | 'runs' | 'leave' | 'join', name?: string) => void;
   startChange: (
     name: string,
     options?: { repair?: Repair | undefined; fromEdits?: boolean; then?: Change['then'] },
@@ -445,6 +449,8 @@ export interface ProjectState extends ProjectData {
   leavePrepared: () => void;
   /** The answers where both it and the project changed the same: its design from now on. */
   settlePrepared: (id: string, config: Config) => void;
+  /** Another name for the open change. */
+  nameChange: (name: string) => void;
   namePrepared: (id: string, name: string) => void;
   removePrepared: (id: string) => void;
   /** Makes it the open change; false = another one runs, or it needs an answer. */
@@ -551,6 +557,12 @@ export function pickProjectData(
 }
 
 /** Ticks without the change plan's (`change.` keys). */
+/** What is known of a server that died: from now on every read knows less of it. */
+function knownOf(s: Pick<ProjectState, 'servers'>, repair: Repair, before: Config) {
+  const known = repair.kind === 'server' ? knownDead(before, s.servers, repair.node) : null;
+  return known ? { known: structuredClone(known) } : {};
+}
+
 function withoutChangeTicks(state: Record<string, boolean>): Record<string, boolean> {
   return Object.fromEntries(Object.entries(state).filter(([k]) => !k.startsWith('change.')));
 }
@@ -639,7 +651,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           answered = false,
         ) => {
           const s = get();
-          const next = edited(s, fn, known, guests);
+          const next = edited(s, fn, known, guests, answered);
           const then = guests && next.config ? guests(s.guests, s.config, next.config) : s.guests;
           // What the servers have already is no question; what is held is asked about there.
           if (known !== true && !answered && next.config && !guard.blocked() && !maySet(s, next.config, then)) return; // prettier-ignore
@@ -659,6 +671,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           fn: (c: Config) => Config,
           known: boolean | 'drawn',
           guests?: GuestEdit,
+          answered = false,
         ): Partial<ProjectState> => {
           // Cables on a switch somebody arranged keep their ports, also those that came later.
           const base = withPlacesKept(s.config, s.servers);
@@ -688,6 +701,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           if (isSettled({ ...s, asRuns: undefined }))
             if (known === 'drawn' ? linksSwitches(s.config, own) : !known && isWork(s.config, own))
               return { held: { edit: fn, ...(guests && { guests }) } };
+          if (isRepairing(s) && !answered && !known && isWork(s.config, own))
+            return { held: { edit: fn, ...(guests && { guests }) } };
           const next = withGuestLoad(own, s.guests, s.servers, s.moves);
           // What is written on the documents is no part of the design: nothing gets out of date by it.
           if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
@@ -1542,7 +1557,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                       ...(signedInAs() && { by: signedInAs().slice(0, 80) }),
                       before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
                       guests: structuredClone(s.guests),
-                      ...(repair ? { repair } : {}),
+                      ...(repair ? { repair, ...knownOf(s, repair, s.config) } : {}),
                       ...(then ? { then } : {}),
                     },
                     config: sameCeph(s.config, cephStays((fromEdits && s.asRuns) || s.config)),
@@ -1572,6 +1587,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   before: structuredClone(config),
                   guests: structuredClone(guests),
                   repair,
+                  ...knownOf(s, repair, config),
                   ...(then ? { then } : {}),
                   paused: structuredClone(pausedOf(s, waits)),
                 },
@@ -1682,6 +1698,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                       meta: { ...s.config.meta, updatedAt: now().toISOString() },
                     },
                   },
+            ),
+          nameChange: (name) =>
+            set((s) =>
+              s.change && !s.preparing && name.trim()
+                ? { change: { ...s.change, name: name.trim().slice(0, 80) } }
+                : {},
             ),
           namePrepared: (id, name) =>
             set((s) => ({

@@ -1,4 +1,5 @@
 import { toHash } from '../../lib/hashNav.ts';
+import { waitingChanges } from '../../lib/pausedChange.ts';
 import { ClipboardCopy, FileText } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { chapterOn, chapterTitle, levelTitle } from '../../engine/report/build.ts';
@@ -130,7 +131,13 @@ export function DocsView() {
 
       {change && (
         <Banner tone="info" title={d.changeOpen(change.name)}>
-          {change.paused ? d.changeWaitsText(change.paused.change.name) : d.changeOpenText}
+          {change.paused
+            ? d.changeWaitsText(
+                waitingChanges(change)
+                  .map((w) => w.change.name)
+                  .join(', '),
+              )
+            : d.changeOpenText}
         </Banner>
       )}
 

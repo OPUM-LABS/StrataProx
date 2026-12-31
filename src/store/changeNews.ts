@@ -4,7 +4,8 @@ import type { ProjectData } from '../model/schema.ts';
 /** The change that goes on after another one, and the steps of it that are open again. */
 export interface GoesOn {
   name: string;
-  again: string[];
+  /** By their keys: once ticked again there is nothing to say of them. */
+  again: { key: string; title: string }[];
 }
 interface ChangeNews {
   /** The change that was just finished; `of`: the project it belongs to. */

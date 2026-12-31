@@ -406,8 +406,12 @@ function Item({
           <p className="text-sm break-words">{T.service.deploy.results[i.result]}</p>
         )}
         {i.detail && i.state === 'failed' && (
-          <p className="line-clamp-3 font-mono text-xs break-words text-slate-600 dark:text-slate-400">
-            {i.detail}
+          <p
+            className={`line-clamp-3 ${i.kind === 'round' ? '' : 'font-mono'} text-xs break-words text-slate-600 dark:text-slate-400`}
+          >
+            {i.kind === 'round' && Object.hasOwn(run.short, i.detail)
+              ? run.short[i.detail as keyof typeof run.short]
+              : i.detail}
           </p>
         )}
         <p className="text-xs text-slate-600 dark:text-slate-400">

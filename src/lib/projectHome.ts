@@ -10,6 +10,7 @@ import type { Urgency } from '../engine/lineHelp.ts';
 import { serviceViews } from '../engine/services.ts';
 import { liveGuests } from '../engine/guestCompare.ts';
 import { guestTotals } from '../engine/guestList.ts';
+import { isTestCopy } from '../engine/testCopy.ts';
 import { currentReads } from '../model/serverFacts.ts';
 import { runningState } from './operation.ts';
 import type { ProjectState } from './projectCard.ts';
@@ -116,9 +117,14 @@ function homeItems(p: HomeInput): HomeItem[] {
   const waits = p.rounds.filter((r) => r.waits);
   const changes = p.rounds.filter((r) => r.kind === 'change' && !r.waits);
   const { critical, warning: warnings } = p.counts;
-  const begun = p.rounds.filter((r) => r.kind !== 'change' && !r.waits);
+  // Something failed: its repair comes before what waits for it.
+  const repairs = changes.filter((r) => r.repair);
+  const begun = p.rounds.filter((r) => r.kind !== 'change' && r.kind !== 'waits' && !r.waits);
+  /** Those behind the open change: they go on by themselves after it. */
+  const behind = p.rounds.filter((r) => r.kind === 'waits');
   return [
     ...(p.doubt ? [] : lines('now')),
+    ...repairs.map(round),
     ...begun.map(round),
     ...(p.doubt || p.before
       ? [
@@ -133,7 +139,8 @@ function homeItems(p: HomeInput): HomeItem[] {
     ...(p.doubt ? lines('now') : []),
     ...lines('today'),
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
-    ...changes.map(round),
+    ...changes.filter((r) => !r.repair).map(round),
+    ...behind.map(round),
     ...plan,
     ...(p.refile === undefined ? [] : [{ kind: 'refile', change: p.refile } as const]),
     ...lines('week'),
@@ -279,7 +286,8 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const reads = currentReads(servers);
   const newest = Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
   const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
-  const live = liveGuests(reads, count)?.guests ?? null;
+  // The copy of a restore test is none of the guests.
+  const live = liveGuests(reads, count)?.guests.filter((g) => !isTestCopy(g)) ?? null;
   const totals = guestTotals(project.guests);
   // Those on the list to move here are planned too, though none has its own page yet.
   const coming = stillToCome(project.moves ?? [], new Set(project.guests.map((g) => g.id)));

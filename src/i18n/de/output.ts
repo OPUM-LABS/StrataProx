@@ -84,7 +84,7 @@ export const output: Translation<typeof en> = {
       clusterHand: 'Nur die Schritte unten bleiben von Hand.',
       leftOut: 'Der Cluster steht, etwas wurde ausgelassen',
       leftOutText:
-        'StrataProx konnte nicht jeden Schritt erledigen, etwa ohne ein Passwort. Die offenen stehen unten: Erledige sie von Hand, oder führe das Skript unter „Server einrichten“ nochmals aus.',
+        'StrataProx konnte nicht jeden Schritt erledigen, etwa ohne ein Passwort. Die offenen stehen unten: Erledige sie von Hand, oder führ das Skript unter „Server einrichten“ nochmals aus.',
       waitingTitle: (hosts) => `Zuerst die Server: ${hosts}`,
       waitingText:
         'Das Cluster-Skript braucht jeden Server mit angewendetem Einrichtungsskript. Dann öffnet es sich unten.',
@@ -115,7 +115,7 @@ export const output: Translation<typeof en> = {
       testText: 'Ein Test nach dem anderen; halte dort fest, was herauskam.',
       testAgain: 'Er wurde letztes Mal nicht bestanden. Behebe die Ursache und teste nochmals.',
       leftOut:
-        'Das Skript hat das ausgelassen. Erledige es von Hand und hake es ab, oder führe das Skript unter „Server einrichten“ nochmals aus.',
+        'Das Skript hat das ausgelassen. Erledige es von Hand und hake es ab, oder führ das Skript unter „Server einrichten“ nochmals aus.',
       deployStart:
         'StrataProx installiert Proxmox VE, richtet die Server ein und bildet den Cluster. Es beginnt mit einer Passphrase.',
       deployGoesOn: 'Sie läuft. Auf der Seite steht, was als Nächstes kommt.',
@@ -173,7 +173,7 @@ export const output: Translation<typeof en> = {
       title: 'Aufgaben',
       text: 'Was immer wiederkehrt, und was du hinzufügst. StrataProx erinnert dich nur hier, nimm die Termine darum auch in deinen Kalender.',
       textService:
-        'Was immer wiederkehrt, und was du hinzufügst. Das Lesen der Server erledigt, was es beweist. StrataProx erinnert dich hier und, wenn du es in den Einstellungen einrichtest, per E-Mail; die Termine passen auch in deinen Kalender.',
+        'Was immer wiederkehrt, und was du hinzufügst. Zeigen die Server beim Lesen, dass etwas erledigt ist, wird es abgehakt. StrataProx erinnert dich hier und, wenn du es in den Einstellungen einrichtest, per E-Mail; die Termine passen auch in deinen Kalender.',
       last: (day) => `zuletzt am ${day}`,
       never: 'noch kein Datum',
       due: (day) => `wieder fällig am ${day}`,
@@ -194,7 +194,7 @@ export const output: Translation<typeof en> = {
           n === 1
             ? '1 Schritt haben die Skripte ausgelassen'
             : `${n} Schritte haben die Skripte ausgelassen`,
-        text: 'Zum Beispiel, weil eine Frage leer blieb. Führe das Skript nochmals aus und beantworte sie, oder erledige den Schritt von Hand und hake ihn ab.',
+        text: 'Zum Beispiel, weil eine Frage leer blieb. Führ das Skript nochmals aus und beantworte sie, oder erledige den Schritt von Hand und hake ihn ab.',
         again: 'Skript unter „Server einrichten“ nochmals ausführen',
       },
       todo: {
@@ -240,7 +240,7 @@ export const output: Translation<typeof en> = {
         n === 1 ? '1 Punkt in der Planung ist offen' : `${n} Punkte in der Planung sind offen`,
       lateText:
         'Teile des Plans sind schon eingerichtet. Was du jetzt in der Planung änderst, muss vielleicht auch auf den Servern geändert werden.',
-      more: (n) => `und ${n} weitere`,
+      more: (n) => (n === 1 ? 'und 1 weiterer' : `und ${n} weitere`),
       go: 'Weiter mit der Planung',
     },
     lookAhead: {
@@ -341,7 +341,7 @@ export const output: Translation<typeof en> = {
     },
     script: {
       title: (host) => `Einrichtungsskript auf ${host} ausführen`,
-      text: 'Ein Skript erledigt alles, was hier steht. Ohne Optionen zeigt es nur, was sich ändern würde. Mit `--apply` sichert es jede ersetzte Datei und fragt, bevor es Updates installiert, das Netzwerk neu lädt oder neu startet. Führe es nach einem Neustart erneut aus: Es macht mit dem Rest weiter.',
+      text: 'Ein Skript erledigt alles, was hier steht. Ohne Optionen zeigt es nur, was sich ändern würde. Mit `--apply` sichert es jede ersetzte Datei und fragt, bevor es Updates installiert, das Netzwerk neu lädt oder neu startet. Führ es nach einem Neustart erneut aus: Es macht mit dem Rest weiter.',
       copy: '# auf den Server kopieren',
       dryRun: '# auf dem Server: anzeigen, was sich ändern würde',
       apply: '# Änderungen vornehmen',
@@ -413,7 +413,7 @@ export const output: Translation<typeof en> = {
     timezoneHint: 'Die Zeitzonen des Landes stehen zuoberst.',
     otherZones: 'Andere Länder',
     regionUnknown:
-      'Der Installer von Proxmox VE kennt diesen Wert nicht und würde anhalten. Bitte wähle einen aus der Liste.',
+      'Der Installer von Proxmox VE kennt diesen Wert nicht und würde anhalten. Bitte wähl einen aus der Liste.',
     mailto: 'Mail für root',
     mailtoHint: (fallback) => `Leer = ${fallback}.`,
     toolDocs: 'Automatische Installation',
@@ -603,13 +603,13 @@ export const output: Translation<typeof en> = {
     zfsBad: (host, pools) => `${host}: ZFS-Pool mit fehlender Disk oder Fehlern: ${pools}`,
     proof: {
       'operate.updates':
-        'kein Update wartet, kein Neustart aussteht und jeder Server hat in den letzten Tagen nach Updates gesucht',
+        'kein Update wartet, kein Neustart steht aus, und jeder Server hat in den letzten Tagen nach Updates gesucht',
       'operate.backup-check':
         'Jeder Gast ist in einem Backup-Job, sein letztes Backup ist keine zwei Tage alt, und jeder Job der letzten sieben Tage endete gut',
       'operate.pbs-check':
         'seine Datastores haben Platz, ein Job prüft die Backups, und alle seine Jobs endeten gut',
       'operate.ceph-health':
-        'Ceph ist HEALTH_OK, jede OSD macht mit, und es hat noch den Platz, sich von einem Ausfall zu erholen',
+        'Ceph ist HEALTH_OK, jedes OSD macht mit, und es hat noch den Platz, sich von einem Ausfall zu erholen',
       'operate.disk-health':
         'Jede SSD meldet sich gesund, ohne Fehler und nicht abgenutzt, und jeder ZFS-Pool ist online ohne Fehler. Festplatten und Disks hinter einem RAID-Controller sagen es nicht, mit einer davon bleibt die Aufgabe bei dir',
       'operate.capacity': 'Der RAM der laufenden Gäste passt auf die Server ohne den grössten',
@@ -625,7 +625,7 @@ export const output: Translation<typeof en> = {
       undo: 'Rückgängig',
       recorded: (day) => `Eingetragen für ${day}.`,
       undoRead:
-        'Ein Lesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähle „Aufgabe ändern“.',
+        'Ein Lesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähl „Aufgabe ändern“.',
       byHand: 'Nur ich erledige sie, nicht das Lesen der Server',
       own: 'eigene Aufgabe',
       once: 'einmal',
@@ -780,8 +780,7 @@ export const output: Translation<typeof en> = {
     brokenNow: 'Jetzt gestört',
     open: {
       title: 'Noch offen',
-      unknown: (n) =>
-        n === 1 ? '1 Sache konnte nicht gelesen werden' : `${n} Dinge konnten nicht gelesen werden`,
+      unknown: (n) => (n === 1 ? '1 Sache ist nicht bekannt' : `${n} Dinge sind nicht bekannt`),
       design: (critical, warnings) =>
         `Die Prüfung der Planung meldet ${[
           critical > 0
@@ -840,7 +839,8 @@ export const output: Translation<typeof en> = {
     wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
     memory: {
       title: 'Swap und RAM im schlimmsten Moment',
-      unread: 'Das letzte Lesen sagt es nicht. Eines mit dem aktuellen Sammelskript schon.',
+      unread:
+        'Beim letzten Lesen wurde das nicht erfasst. Mit dem aktuellen Sammelskript kommt es mit.',
       text: 'Was Proxmox VE vor dem letzten Lesen aufgezeichnet hat. Der Cache von ZFS zählt als frei, weil er Platz macht.',
       server: 'Server',
       what: 'Was',
@@ -854,12 +854,12 @@ export const output: Translation<typeof en> = {
   docs: {
     eyebrow: 'Dokumentation',
     title: 'Dokumentation',
-    intro: 'Der Plan als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es.',
+    intro: 'Der Plan als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es.',
     running: {
       introBuilt:
-        'Dein Cluster als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es. Es beschreibt die Installation, wie sie eingerichtet wurde.',
+        'Dein Cluster als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es. Es beschreibt die Installation, wie sie eingerichtet wurde.',
       intro:
-        'Dein Cluster als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
+        'Dein Cluster als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
       levels: {
         page: 'Für alle, die entscheiden: was es ist, wovor es schützt und was es kostet, auf einer Seite.',
         overview: 'Für Kunden oder die Geschäftsleitung: die Installation in einfachen Worten.',
@@ -958,7 +958,7 @@ export const output: Translation<typeof en> = {
     word: 'Word',
     wordText:
       'Eine .docx mit den Überschriften-Formatvorlagen von Word, damit sich deine Vorlage anwenden lässt.',
-    pdfText: 'Öffnet den Druckdialog. Wähle dort „Als PDF speichern“.',
+    pdfText: 'Öffnet den Druckdialog. Wähl dort „Als PDF speichern“.',
     changeOpen: (name) => `Das Dokument zeigt den Cluster vor der Änderung „${name}“`,
     changeOpenText: 'Sobald du die Änderung abschliesst, zeigt es das Ziel.',
     changeWaitsText: (name) =>
@@ -1011,7 +1011,7 @@ export const output: Translation<typeof en> = {
       recordFile: 'uebergabeprotokoll',
       package: 'Paket für das neue Team',
       packageText:
-        'Ein ZIP mit allen Dokumenten als Word, dem Notfallblatt zum Ausdrucken, dem Protokoll, der Projektdatei sowie Adressen und Switch-Ports als Tabellen. Ohne Setup-Skripte und ohne Passwörter.',
+        'Ein ZIP mit allen Dokumenten als Word, dem Notfallblatt zum Ausdrucken, dem Protokoll, der Projektdatei sowie Adressen und Switch-Ports als Tabellen. Ohne Einrichtungsskripte und ohne Passwörter.',
       packageConfiguration: 'Auch die Konfigurationsdateien der Server sind darin, wie geplant.',
       packageEarly:
         'Es enthält, was jetzt bekannt ist. Lade es nochmals herunter, sobald das Protokoll unterschrieben ist.',
@@ -1044,6 +1044,14 @@ export const output: Translation<typeof en> = {
           title: 'Tests',
           done: 'Alle bestanden.',
           open: (done, total) => `${done} von ${total} bestanden.`,
+        },
+        broken: {
+          title: 'Gerade defekt',
+          done: 'Nichts.',
+          open: (n) =>
+            n === 1
+              ? 'Beim letzten Lesen stimmte 1 Ding nicht: repariere es, oder halte es im Protokoll fest.'
+              : `Beim letzten Lesen stimmten ${n} Dinge nicht: repariere sie, oder halte sie im Protokoll fest.`,
         },
         findings: {
           title: 'Offene Warnungen',
@@ -1137,7 +1145,7 @@ export const output: Translation<typeof en> = {
       zipInUse:
         'Die vollständige Dokumentation, das Notfallblatt, Adressen und Switch-Ports, das Sammelskript und die Projektdatei. Die Skripte für neue Server fehlen: Hier würden sie das Netzwerk überschreiben.',
       zipChange: (name) =>
-        `Die Dokumentation des Clusters, wie er läuft, das Notfallblatt und die Projektdatei, und in einem eigenen Ordner der Plan der Änderung „${name}“. Setup-Skripte nur für Server, die diese Änderung hinzufügt oder neu installiert.`,
+        `Die Dokumentation des Clusters, wie er läuft, das Notfallblatt und die Projektdatei, und in einem eigenen Ordner der Plan der Änderung „${name}“. Einrichtungsskripte nur für Server, die diese Änderung hinzufügt oder neu installiert.`,
       zipCount: (n) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,
       zip: 'Alle Dateien herunterladen (ZIP)',
       language: 'Sprache der Dateien',

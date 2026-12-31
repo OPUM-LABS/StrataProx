@@ -25,6 +25,8 @@ export const bom: Translation<typeof en> = {
   upgrades: (n, hosts) => `davon ${n} für ${hosts}, schon da, aber mit weniger`,
   serversCluster: (n) => `Cluster mit ${n} Servern`,
   serversSingle: 'einzelner Server',
+  serverNeeds:
+    'zwei Netzteile; Fernwartung (iDRAC, iLO oder IPMI) mit Bildschirm und virtueller CD',
   serverHeight: (units) => `${units} ${units === 1 ? 'Höheneinheit' : 'Höheneinheiten'} hoch`,
   rails: 'Schienen-Set',
   railsReason: 'passend zum Modell des Servers',
@@ -62,7 +64,7 @@ export const bom: Translation<typeof en> = {
   notEntered: 'in der Planung nicht eingetragen',
   sizeOpen: 'Grösse offen',
   sizeReckoned: (usual, most) =>
-    `Grösse offen: gewöhnlich etwa ${usual} TB nutzbar, höchstens ${most} TB`,
+    `Grösse offen: ${most} TB nutzbar, um sicher zu sein, mindestens ${usual} TB`,
   roomLink: (fibres, copper) =>
     `Leitung zwischen den beiden Räumen: ${[fibres ? `${fibres} einzelne Fasern` : '', copper ? `${copper} Kupferkabel` : ''].filter(Boolean).join(', ') || 'offen'}`,
   roomLinkReason:
@@ -134,15 +136,16 @@ export const bom: Translation<typeof en> = {
   osd: (media, sizeTb) => `${media}, ${sizeTb} TB (Ceph-OSD)`,
   zfsDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (ZFS-Pool)`,
   localDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (lokaler Speicher)`,
+  hba: 'direkt angeschlossen (HBA), nicht über einen RAID-Controller',
   osdEven: (perNode) => `${perNode} pro Server`,
   osdServers: (servers) => `auf ${servers} Server${servers === 1 ? '' : 'n'}`,
   switch: 'Switch',
   switchRoutes: 'muss zwischen den VLANs routen: nimm einen Layer-3-Switch',
   switchesRedundant: 'Switch mit MLAG/MC-LAG oder Stacking',
-  oobPorts: (n) => `dazu ${n} Out-of-Band-Port${n === 1 ? '' : 's'} (BMCs, Controller)`,
+  oobPorts: (n) => `dazu ${n} Port${n === 1 ? '' : 's'} für die Fernwartung (BMCs, Controller)`,
   oobSwitch: 'Switch für die Fernwartung, 1 GbE',
   oobSwitchReason: (ports) =>
-    `Out-of-Band-Management: ${ports} Port${ports === 1 ? '' : 's'} (BMCs, Speicher-Controller, Switch-Management), dazu ein Uplink`,
+    `Fernwartung: ${ports} Port${ports === 1 ? '' : 's'} (BMCs, Speicher-Controller, Switch-Management), dazu ein Uplink`,
   meshReason: (servers) => `Full Mesh: ein Kabel zwischen je zwei der ${servers} Server`,
   fcPorts: (speed) => `Fibre-Channel-HBA-Port, ${speed}`,
   nvmeFcPorts: (speed) => `Fibre-Channel-HBA-Port mit FC-NVMe, ${speed}`,
@@ -180,6 +183,8 @@ export const bom: Translation<typeof en> = {
   pbs: 'Proxmox Backup Server',
   pbsDedicated: 'eigener Host mit eigenen Disks',
   pbsRemote: 'am entfernten Standort',
+  pbsNeeds: (ram) =>
+    `mindestens 4 Kerne und ${ram} GB RAM; SSDs, oder Festplatten mit zwei SSDs daneben für das Verzeichnis; kein RAID-Controller`,
   veeam: 'Veeam-Backup-&-Replication-Server',
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
   dualNics: 'zwei NICs, eine pro Switch',

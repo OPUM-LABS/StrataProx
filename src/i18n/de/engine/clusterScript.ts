@@ -10,7 +10,7 @@ export const clusterScript: Translation<typeof en> = {
     'Es fragt, bevor es eine Disk verwendet, und löscht nie eine mit Daten.',
   ],
   intro: [
-    'Als root auf dem ersten Server ausführen, wenn jeder Server sein Setup-Skript angewendet hat.',
+    'Als root auf dem ersten Server ausführen, wenn jeder Server sein Einrichtungsskript angewendet hat.',
     'Ohne Optionen zeigt es nur, was es tun würde; mit --apply tut es es.',
     'Es lässt die anderen Server beitreten, richtet Speicher, Backup und Sicherheit ein und fragt, was',
     'der Plan nicht weiss; leere Antworten lassen den Teil für später. Es darf beliebig oft laufen.',
@@ -60,7 +60,7 @@ export const clusterScript: Translation<typeof en> = {
     storage: (id) =>
       `Speicher ${id}: dieses Skript erneut ausführen, sobald die Angaben vorliegen.`,
     job: (when, storage) =>
-      `Der Backup-Job ${when} auf ${storage}: Sein Pool oder Server fehlt; führe dieses Skript nochmals aus, sobald es ihn gibt.`,
+      `Der Backup-Job ${when} auf ${storage}: Sein Pool oder Server fehlt; führ dieses Skript nochmals aus, sobald es ihn gibt.`,
     oldKey:
       'Die verschlüsselten Backups brauchen ihren alten Schlüssel: Such den Ausdruck oder die Datei, dann dieses Skript erneut ausführen. Bis dahin gibt es keinen Backup-Job, und von den alten Backups geht nichts verloren.',
     paperKey:
@@ -202,20 +202,20 @@ export const clusterScript: Translation<typeof en> = {
     firewallNotOurs:
       'i Die Firewall ist aus, und ihre Regeln sind nicht die des Plans: Lies sie, bevor du sie einschaltest.',
     firewallStaysOff:
-      'i Die Firewall ist aus. Um sie einzuschalten, führe dieses Skript erneut aus, oder tu es später unter „Betrieb“.',
+      'i Die Firewall ist aus. Um sie einzuschalten, führ dieses Skript erneut aus, oder tu es später unter „Betrieb“.',
     firewallNoTimer:
-      '! Der Weg zurück liess sich nicht vorbereiten (systemd-run), darum bleibt die Firewall aus. Führe dieses Skript erneut aus.',
+      '! Der Weg zurück liess sich nicht vorbereiten (systemd-run), darum bleibt die Firewall aus. Führ dieses Skript erneut aus.',
     firewallWayBack: 'i Ohne Antwort geht die Firewall nach %s Minuten wieder aus.',
     firewallCameBack:
-      '! Niemand hat die Firewall innert %s Minuten bestätigt, darum ging sie wieder aus. Prüfe, aus welchen Netzen du und StrataProx kommen, und führe dieses Skript erneut aus.',
+      '! Niemand hat die Firewall innert %s Minuten bestätigt, darum ging sie wieder aus. Prüf, aus welchen Netzen du und StrataProx kommen, und führ dieses Skript erneut aus.',
     firewallKept: '= Die Firewall ist eingeschaltet und bleibt an.',
     osdsFew: '! %s: %s von %s geplanten OSDs (%s).',
     osdsNotEmpty:
-      '  Nicht leer, darum nicht angerührt: %s. Um sie zu verwenden, lösche sie zuerst: in der Weboberfläche unter Server → Disks, mit dem Knopf „Wipe Disk“ (so heisst er auf Englisch). Alles darauf geht verloren. Danach dieses Skript erneut ausführen.',
+      '  Nicht leer, darum nicht angerührt: %s. Um sie zu verwenden, lösch sie zuerst: in der Weboberfläche unter Server → Disks, mit dem Knopf „Wipe Disk“ (so heisst er auf Englisch). Alles darauf geht verloren. Danach dieses Skript erneut ausführen.',
     osdsOtherKind:
-      '  Frei, aber von einer anderen Art als geplant: %s. Um sie zu verwenden, ändere die Disk-Art in der Planung (Schritt Speicher) und führe dieses Skript erneut aus.',
+      '  Frei, aber von einer anderen Art als geplant: %s. Um sie zu verwenden, ändere die Disk-Art in der Planung (Schritt Speicher) und führ dieses Skript erneut aus.',
     osdsNoDisk:
-      '  Beim Lesen des Servers war keine andere freie Disk dieser Art da. Baue die Disks ein, lies den Server neu und führe dieses Skript erneut aus, oder plane weniger.',
+      '  Beim Lesen des Servers war keine andere freie Disk dieser Art da. Baue die Disks ein, lies den Server neu und führ dieses Skript erneut aus, oder plane weniger.',
     firewallOn: '= Die Firewall ist eingeschaltet, und ihre Regeln sind wie geplant.',
     diskHasData:
       '! %s: /dev/%s ist nicht leer (Partitionen oder Dateisystem). Übersprungen: Dieses Skript löscht nie eine Disk.',

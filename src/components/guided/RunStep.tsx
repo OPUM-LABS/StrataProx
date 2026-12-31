@@ -5,7 +5,12 @@ import { useExpert } from '../../lib/expert.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
-import { runRoundStep, scanGuestServer, ServiceFailure } from '../../lib/serviceApi.ts';
+import {
+  runRoundStep,
+  scanGuestServer,
+  ServiceFailure,
+  stopRoundWaiting,
+} from '../../lib/serviceApi.ts';
 import type { GuestScan, RoundJob, RoundKind, RoundStep } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
@@ -145,10 +150,11 @@ export function RunStep({
   const saying = (j: RoundJob): string => {
     const at = j.at ?? step;
     if (j.phase === 'wait') return t.waits(host);
-    if (j.phase === 'settle') return t.settles(host);
+    if (j.phase === 'settle') return t.settles(j.restart === false ? '' : host);
     if (j.phase === 'read') {
       if (step === 'lists') return t.readsLists;
       if (at === 'back' || at === 'noout-off') return t.readsEnd;
+      if (['save', 'cover', 'empty'].includes(at)) return t.readsDone;
       return j.restart === false ? t.readsNow : t.reads;
     }
     return at === 'check' ? t.checks(host) : t.doing[at](host);
@@ -312,7 +318,11 @@ export function RunStep({
                 </span>
               </span>
             ) : failed ? (
-              <span className="text-red-700 dark:text-red-400">{t.result[failed]}</span>
+              <span className="text-red-700 dark:text-red-400">
+                {failed === 'unwell' && (mine.waits?.length ?? 0) > 0
+                  ? t.stillWrong
+                  : t.result[failed]}
+              </span>
             ) : (
               <span className="flex items-center gap-2">
                 <CircleCheck
@@ -323,6 +333,22 @@ export function RunStep({
               </span>
             )}
           </div>
+          {/* What it waits for, and at the end what was in its way. */}
+          {(mine.waits?.length ?? 0) > 0 && (mine.phase === 'settle' || failed === 'unwell') && (
+            <ul className="list-disc pl-11 text-sm">
+              {mine.waits!.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
+          {running && mine.phase === 'settle' && (
+            <Button
+              className="ml-6 w-fit"
+              onClick={() => void stopRoundWaiting().then(refresh, () => undefined)}
+            >
+              {t.stopWaiting}
+            </Button>
+          )}
           {mine.output && (
             <details open={(failed !== null && !denied) || step === 'ask' || undefined}>
               <summary className="cursor-pointer text-xs text-slate-600 dark:text-slate-400">

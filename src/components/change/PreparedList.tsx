@@ -47,6 +47,7 @@ function Row({ prepared: p, running }: { prepared: Prepared; running: string | n
   const locale = useLocale();
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   const start = useProject((s) => s.startPrepared);
   const open = useProject((s) => s.openPrepared);
   const remove = useProject((s) => s.removePrepared);
@@ -55,12 +56,12 @@ function Row({ prepared: p, running }: { prepared: Prepared; running: string | n
   const target = fit.config;
   const facts = useMemo(() => {
     if (!target) return [];
-    const { facts: seen } = changePicture(config, target, diffProjects(config, target).items, {}, locale); // prettier-ignore
+    const { facts: seen } = changePicture(config, target, diffProjects(config, target).items, {}, locale, undefined, servers); // prettier-ignore
     if (seen.length > 0) return seen;
     // Nothing of what the picture shows: then the settings themselves.
     const as = (c: typeof config) => ({ config: c }) as ProjectData;
     return whatChanged(as(config), as(target), T).map((x) => ({ label: x.label, from: x.from || null, to: x.to || null })); // prettier-ignore
-  }, [config, target, locale, T]);
+  }, [config, target, locale, servers, T]);
   /** By clash: the value that was prepared counts. */
   const [mine, setMine] = useState<Record<number, boolean>>({});
   const asks = fit.clashes.length > 0;

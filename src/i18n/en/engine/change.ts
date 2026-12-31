@@ -26,6 +26,8 @@ export const change = {
       ha: '# no service in “error”',
       pool: '# on every server: all pools are healthy',
       poolIll: '# on every server: only the pool with the failed disk may show up',
+      poolKnown: (pools: string, ill: boolean) =>
+        `# on every server: ${ill ? 'besides the one with the failed disk ' : ''}only what is known already may show up: ${pools}`,
     },
     /** Something is broken already, so the cluster cannot be healthy. */
     failed: {
@@ -131,6 +133,9 @@ export const change = {
     growDetail: (disks: number) =>
       `The pool goes on running. All ${disks} disks are swapped, one at a time, and the next one only when the pool is healthy again; copying takes hours, often a day, per disk. The room grows with the last one. Have a fresh backup of everything on it before you begin.`,
     growLook: '# “ONLINE” everywhere, else first what is wrong',
+    growLookSick: '# “ONLINE” everywhere but for the disk that is known to be broken',
+    growAlready: 'larger already',
+    growUnsaved: (guests: string) => `Without a usable backup on it: ${guests}.`,
     growExpand: '# it takes the new room by itself after the last disk',
     growNames: '# the names of the disks, with their serial numbers',
     growEach: (disks: number) =>
@@ -361,6 +366,8 @@ export const change = {
     /** `guests`: those without a backup of that run, '' = nobody tells. */
     backupFailed: (host: string, age: string, guests: string) =>
       `${host}: the last backup failed (${age})${guests && `, without a new one: ${guests}`}.`,
+    backupCaughtUp: (host: string, age: string) =>
+      `${host}: the last run of the backup job failed (${age}), but every guest has a newer backup since.`,
     backupWarnings: (host: string, age: string) =>
       `${host}: the last backup ended with warnings (${age}).`,
     backupOk: (host: string, age: string) => `${host}: the last backup ended well (${age}).`,
@@ -373,6 +380,9 @@ export const change = {
     quorate: 'The cluster has a majority (quorate).',
     notJoined: (hosts: string) => `Not in the cluster yet: ${hosts}`,
     offline: (hosts: string) => `Offline: ${hosts}`,
+    guestGone: (guest: string) =>
+      `${guest} is on no server any more, though it was there before the change.`,
+    guestOff: (guest: string) => `${guest} is off. It ran before the failure.`,
     online: (n: number) => (n === 1 ? 'The server is online.' : `All ${n} servers are online.`),
     linksUnknown: 'The Corosync links could not be read.',
     linksDown: 'At least one Corosync link is down.',
@@ -548,7 +558,7 @@ export const change = {
       `Only ${stays} servers with Ceph disks are left for ${copies} copies: Ceph cannot make the missing ones until ${host} is back, so do not wait for HEALTH_OK here. The guests keep running on the other copies. Restart no other server until Ceph is healthy again: the next failure would stop the storage.`,
     stillWarn: (host: string) =>
       `# HEALTH_WARN is expected until the disks of the new ${host} are in`,
-    guestsTitle: (host: string) => `Start the other guests of ${host} elsewhere`,
+    guestsTitle: (host: string) => `Start the guests of ${host} elsewhere`,
     guestsDetail: (host: string, disks: 'shared' | 'replica' | 'local', ha: boolean) =>
       `${ha ? `HA guests are back already. ` : ''}${disks === 'shared' ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : disks === 'local' ? `The disks of ${host}'s guests were only on ${host}: restore the guests from backups on a server that stays, instead of moving their configuration.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`}${ha ? ' Do not move a guest that HA already started.' : ''}`,
     /** Some of its guests were on its own disks. */
@@ -561,6 +571,7 @@ export const change = {
     noBackup: (guest: string, storage: string) =>
       `${guest} was on ${storage}, on its own disks, and no backup of it is known: its disks are all there is. Keep them, a later step brings it back`,
     wasOff: (guest: string) => `${guest} was off: leave it off`,
+    ranUnknown: 'nobody read whether it ran before the failure: leave it out if it was off',
     guestsList: '# its guests',
     guestsMove: '# one per guest',
     guestsStart: (host: string) => `# on ${host}`,
@@ -582,7 +593,7 @@ export const change = {
       `“${change}” has already changed ${host}: ${steps}. Look there first, it may be the reason.`,
     asBefore: (change: string, host: string, steps: string) =>
       `“${change}” had already done this on ${host}: ${steps}. Here ${host} is set up as it was before that, so its cables and switch ports have to be as below again; once this repair is finished, those steps are open again.`,
-    disksTitle: (host: string) => `Keep the disks of ${host} that hold guests`,
+    disksTitle: (host: string) => `Keep the data disks of ${host}`,
     disksDetail:
       'The installation erases the disks it is given, so take these out before it starts and label them.',
     disksData: (storages: string) =>
@@ -590,6 +601,8 @@ export const change = {
     disksSystem: (storages: string) =>
       `The boot disks hold guests too (${storages}): install on new ones, and put the old ones into free slots afterwards. Only if every guest on them is restored from a backup, and looked at, may they be erased.`,
     disksGuests: (host: string) => `guests of ${host} may be on it`,
+    disksNoGuests: 'no guest on it, as read',
+    zap: '# only disks that were in Ceph before: wipes them, the copies are on the other servers',
     backTitle: (host: string) => `Bring back what was only on ${host}`,
     backDetail:
       'With the old disks in again: the pools first, then the configuration of the guests that was kept, then the guests. Leave out whoever was restored from a backup meanwhile. If a pool cannot be imported, only the backup is left.',
@@ -837,6 +850,12 @@ export const change = {
     servers:
       'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move. What only one server can run stands still meanwhile.',
     repair: 'what failed is away already. The steps below bring it back and touch nothing else.',
+    repairMore:
+      'what failed is away already. This plan holds more than the repair: the design was edited meanwhile, and those steps touch other servers, too.',
+    slower:
+      'none, but no reason to be careless: guests run on more slowly while disks are swapped, and until the last copy is made one more failure can cost data.',
+    guestEdits:
+      'VMs were edited, too. Many a setting, such as cores, RAM or the kind of a disk, counts only once the VM was shut down and started again.',
     vms: (names: string) => `VMs it concerns: ${names}.`,
   },
   prune: {

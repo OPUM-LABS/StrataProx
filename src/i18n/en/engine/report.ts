@@ -86,6 +86,10 @@ export const report = {
       `Another change, begun on ${day}, waits meanwhile: **${change}**. Some of it may be on the servers already.`,
     readBefore: (change: string, day: string) =>
       `The servers were read on ${day}, before the change **${change}** was finished. What this document says of what was read is from before it.`,
+    kept: (day: string) =>
+      `This is an older state, kept from ${day}, before a change. It does not show the cluster as it is today: do not sign it, and do not work by it.`,
+    leftOpen: (change: string, n: number) =>
+      `The change **${change}** was finished with ${n === 1 ? '1 step' : `${n} steps`} not ticked.`,
     nobodyHears: 'Nobody is entered who gets the messages about failures.',
   },
   taskLog: {
@@ -172,10 +176,10 @@ export const report = {
       osdWait: 'Wait until `ceph -s` says HEALTH_OK: the copies are then complete again.',
       oneDisk: 'Replace one disk at a time, with the steps in StrataProx under “Change”.',
       poolBeside: (pools: string) =>
-        `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it and copy the data over: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. The steps with all names are in StrataProx under “Change”.`,
+        `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it, and ZFS copies the data over by itself: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. The steps with all names are in StrataProx under “Change”.`,
       zfsFind: 'Find the disk: `zpool status` names it, the inventory has its serial number.',
       zfsReplace:
-        'Swap it and copy the data over: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Wait until `zpool status` shows no “resilver” any more.',
+        'Swap it, and ZFS copies the data over by itself: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Wait until `zpool status` shows no “resilver” any more.',
       bootFind:
         'Find the disk: `zpool status rpool` names it, the inventory has its serial number.',
       bootReplace:
@@ -207,6 +211,12 @@ export const report = {
         'Did a disk or a network card report errors? `journalctl -k -p warning --since "2 hours ago"`. Good is: nothing about disks, and no “Link is Down”.',
       slowGuest:
         'Does one guest take everything? `pvesh get /cluster/resources --type vm` shows the CPU of each. Ask whoever looks after it before you stop it.',
+      stuckWith: (host: string, guests: string) =>
+        `Without ${host}, these do not come back, as their disks or devices are in it: ${guests}. Restore them from a backup on another server, or bring ${host} back.`,
+      stuckBare: (host: string, guests: string) =>
+        `Without ${host}, these do not come back, and there is no backup of them: ${guests}. The disks in ${host} are all there is: keep them.`,
+      startWithout: (host: string, guests: string) =>
+        `Without ${host}, somebody has to start these on another server: ${guests}.`,
       slowNot: (ceph: boolean) =>
         `Do not restart servers in the hope that it helps${ceph ? ': Ceph would then have to repair, and all gets slower still' : ': first find out what it is'}.`,
       slowWeak: (names: string) => `Known weak points of this cluster: ${names}.`,
@@ -510,11 +520,17 @@ export const report = {
     localDisks: (names: string) =>
       `Virtual machines on the server’s own extra storage (${names}) stay off until it is back.`,
     failedOne: 'the failed server',
+    /** Once the name of the server is replaced by the words above. */
+    inWords: (text: string) => text,
     dataDisk: 'One data disk',
     dataDiskLocal:
       'The virtual machines on this disk stop. The disk is replaced and they are restored from the backup; changes since then are lost. A hardware RAID avoids this.',
     dataDiskPool:
       'No data is lost, because the other disks of the server hold it as well. The disk is replaced while everything keeps running.',
+    dataDiskCeph: (pools: string) =>
+      `A disk of Ceph: no data is lost, because more copies exist, and it is replaced while everything keeps running. The pools beside it (${pools}) have only what is on their own server.`,
+    dataDiskSick: (pools: string) =>
+      `At the last read a disk was missing already in ${pools}: one more there can cost everything on it.`,
     dataDiskText:
       'No data is lost, because more copies exist. The disk is replaced while everything keeps running.',
     systemDisk: 'One boot disk',
@@ -790,6 +806,7 @@ export const report = {
 
   guests: {
     coresOf: (n: number) => (n === 1 ? '1 core' : `${n} cores`),
+    diskOf: (size: string): string => `disk ${size}`,
     otherSize: (list: string) =>
       `The table shows what runs today. Another size is planned: ${list}.`,
     plannedName: (name: string) => `${name} (planned)`,
@@ -887,6 +904,7 @@ export const report = {
     noOpen: 'The plan has no open warnings and no accepted risks.',
     openPoint: 'open',
     toDo: 'still to do',
+    unchecked: 'not checked yet',
     accepted: 'accepted risk',
     ownPoints: 'Further open points, with who settles them and by when:',
     ownHead: ['Point', 'Who', 'By when'],

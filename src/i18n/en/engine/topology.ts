@@ -203,23 +203,23 @@ export const topology = {
       `Corosync: ${hosts} no longer reaches the other servers, as no cable is left between their switches${ha ? '. HA restarts it' : ''}.`,
     netApart: (hosts: string, net: string) =>
       `${net}: ${hosts} no longer reaches the others, as no cable is left between their switches.`,
-    vmDown: (link: string) => `${link} is down: the VMs lose their network.`,
+    vmDown: (link: string) => `Without ${link}, the VMs lose their network.`,
     bridgeDown: (bridge: string, link: string) =>
-      `${link} is down, the only cable of ${bridge}: the VMs on ${bridge} lose their network.`,
+      `Without ${link}, the only cable of ${bridge}, the VMs on ${bridge} lose their network.`,
     cephPublicDown: (link: string) =>
-      `${link} is down: Ceph's public network is gone, VM disks stall.`,
+      `Without ${link}, Ceph's public network is gone and VM disks stall.`,
     cephClusterDown: (link: string) =>
-      `${link} is down: Ceph's cluster network is gone, OSDs cannot replicate and I/O stops.`,
+      `Without ${link}, Ceph's cluster network is gone: OSDs cannot replicate and I/O stops.`,
     storageDown: (link: string, ids: string) =>
-      `${link} is down: the storage network to ${ids} is gone, VM disks there stall.`,
+      `Without ${link}, the storage network to ${ids} is gone and VM disks there stall.`,
     storageNetFiles: (link: string, ids: string) =>
-      `${link} is down: the storage network to ${ids} is gone, and the backups and files there are away until it is back. The guests go on running.`,
+      `Without ${link}, the storage network to ${ids} is gone, and the backups and files there are away until it is back. The guests go on running.`,
     corosyncDown: (ha: boolean) =>
       `All Corosync links are down: the servers lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
     corosyncOneLeft: (links: string) => `Corosync keeps quorum over ${links}.`,
-    managementDown: (link: string) => `${link} is down: web UI, SSH and API are unreachable.`,
-    migrationDown: (link: string) => `${link} is down: live migration stops.`,
-    backupNetworkDown: (link: string) => `${link} is down: backups stop.`,
+    managementDown: (link: string) => `Without ${link}, web UI, SSH and API are unreachable.`,
+    migrationDown: (link: string) => `Without ${link}, live migration stops.`,
+    backupNetworkDown: (link: string) => `Without ${link}, backups stop.`,
     qdeviceNoWay:
       'No server reaches the QDevice any more: its vote is missing until the switch is back.',
     upsUnheard: (names: string) =>

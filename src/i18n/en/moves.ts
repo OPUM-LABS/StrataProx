@@ -136,9 +136,11 @@ export const moves = {
     drop: 'Drop vms.csv here, or choose it',
     again: 'Load a newer list',
     againText: 'What you decided for a VM stays, by its name.',
-    empty: 'Fill it in by hand',
-    emptyText: 'An empty table for Excel; load it here afterwards.',
+    empty: 'Download an empty table',
+    emptyText: 'To fill in with Excel; load it here afterwards.',
     add: 'Add one VM',
+    both: (names: string) =>
+      `Also planned under the guests of this project, so counted twice: ${names}. Take each out of one of the two lists.`,
     startOver: 'Start over',
     startOverConfirm: (n: number) =>
       `Empty the list? ${n === 1 ? '1 VM goes' : `${n} VMs go`}, with evenings, notes and ticks. Nothing happens to the VMs themselves.`,
@@ -219,6 +221,10 @@ export const moves = {
   confirmText: 'Who uses it and says that it works?',
   fields: {
     name: 'Name',
+    cores: 'vCPUs',
+    memory: 'RAM (GB)',
+    /** Below either of them while it is 0. */
+    unknown: 'Not known, so not counted.',
     evening: 'Evening',
     network: 'Network here',
     os: 'System',

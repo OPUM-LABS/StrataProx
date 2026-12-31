@@ -25,6 +25,8 @@ export const change: Translation<typeof en> = {
       ha: '# kein Dienst im Zustand „error“',
       pool: '# auf jedem Server: all pools are healthy',
       poolIll: '# auf jedem Server: nur der Pool mit der ausgefallenen Disk darf erscheinen',
+      poolKnown: (pools, ill) =>
+        `# auf jedem Server: ${ill ? 'neben dem mit der ausgefallenen Disk ' : ''}darf nur erscheinen, was schon bekannt ist: ${pools}`,
     },
     failed: {
       backup: (server) =>
@@ -44,8 +46,8 @@ export const change: Translation<typeof en> = {
     health: {
       title: 'Nach der Änderung prüfen, dass der Cluster gesund ist',
       detail: (servers) =>
-        `Dieselben Prüfungen wie vor der Änderung, jetzt mit ${servers === 1 ? 'einem Server' : `${servers} Servern`}. Nach geänderten Disks oder Servern braucht Ceph eine Weile zum Umverteilen: auf HEALTH_OK warten.`,
-      nodes: '# jeder geplante Server, und nur diese',
+        `Dieselben Prüfungen wie vor der Änderung, für ${servers === 1 ? 'den einen Server' : `alle ${servers} Server`}. Nach geänderten Disks oder Servern braucht Ceph eine Weile zum Umverteilen: auf HEALTH_OK warten.`,
+      nodes: '# alle geplanten Server und keine anderen',
     },
     verify: {
       title: 'Den Cluster gegen den Plan prüfen',
@@ -69,15 +71,15 @@ export const change: Translation<typeof en> = {
       'Die Sicherheitseinstellungen, die der Cluster schon hat, für den neuen Server. Jede Zeile auf ihm ausführen; die SSH-Schlüssel der Admins kamen mit dem Cluster.',
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
-      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Setup-Skript anwenden: Es steht unten, zusammen mit den Antworten für eine automatische Installation. Kopier es auf den Server und führ es einmal ohne und einmal mit \`--apply\` aus. Er tritt dem Cluster leer bei: keine Gäste darauf.`,
+      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Einrichtungsskript anwenden: Es steht unten, zusammen mit den Antworten für eine automatische Installation. Kopier es auf den Server und führ es einmal ohne und einmal mit \`--apply\` aus. Er tritt dem Cluster leer bei: keine Gäste darauf.`,
     portsTitle: (host) => `Switch-Ports für ${host}`,
     title: (host) => `${host} dem Cluster hinzufügen`,
     detail: (host, first) =>
-      `Den Beitritt auf ${host} ausführen. Er fragt nach dem root-Passwort von ${first} und übernimmt die Cluster-Konfiguration; danach erscheint ${host} in der GUI jedes Servers.`,
+      `Den Beitritt auf ${host} ausführen. Er fragt nach dem root-Passwort von ${first} und übernimmt die Cluster-Konfiguration; danach erscheint ${host} in der Weboberfläche jedes Servers.`,
     join: (first) => `# auf dem neuen Server; fragt nach dem root-Passwort von ${first}`,
   },
   cephAdd: {
-    mgr: '# auch ein Manager, damit ein anderer übernehmen kann',
+    mgr: '# auch einen Manager, damit ein anderer übernehmen kann',
     title: (hosts) => `${hosts} behutsam zu Ceph hinzufügen`,
     detail:
       'Zuerst jedes neue OSD anlegen, mit angehaltenem Umverteilen, dann Ceph die Daten einmal verschieben lassen. Während es verschiebt, geht der Disk-Verkehr der Gäste vor (mClock-Profil high_client_ops); danach gilt wieder die Vorgabe. Das Verschieben kann Stunden dauern; der Cluster bleibt die ganze Zeit nutzbar.',
@@ -129,6 +131,9 @@ export const change: Translation<typeof en> = {
     growDetail: (disks) =>
       `Der Pool läuft weiter. Alle ${disks} Disks werden getauscht, eine nach der anderen, und die nächste erst, wenn der Pool wieder gesund ist; das Kopieren dauert pro Disk Stunden, oft einen Tag. Der Platz wächst mit der letzten. Hab vorher ein frisches Backup von allem darauf.`,
     growLook: '# überall „ONLINE“, sonst zuerst, was nicht stimmt',
+    growLookSick: '# überall „ONLINE“, ausser bei der Disk, die schon als defekt bekannt ist',
+    growAlready: 'schon grösser',
+    growUnsaved: (guests) => `Darauf ohne brauchbares Backup: ${guests}.`,
     growExpand: '# nach der letzten Disk nimmt er sich den neuen Platz selbst',
     growNames: '# die Namen der Disks, mit ihren Seriennummern',
     growEach: (disks) => `die Zeilen von hier bis „status“ einmal für jede der ${disks} Disks:`,
@@ -285,7 +290,7 @@ export const change: Translation<typeof en> = {
     guestsDetail: (host, ha, replication) =>
       `${ha ? `Der Wartungsmodus zieht die HA-Gäste von ${host} weg und hält neue fern; jeden anderen Gast von Hand migrieren.` : `Jeden Gast von ${host} migrieren.`}${replication ? ` Replikationsjobs von oder zu ${host} müssen auch weg: löschen und neue zu einem Server anlegen, der bleibt.` : ''} Erst weitermachen, wenn auf ${host} nichts mehr läuft.`,
     maintenance: '# HA-Gäste ziehen auf die anderen Server',
-    migrate: '# andere Gäste: Massenmigration in der GUI, oder qm migrate <VMID> <Ziel>',
+    migrate: '# andere Gäste: Massenmigration in der Weboberfläche, oder qm migrate <VMID> <Ziel>',
     replication: (host) => `# Jobs von oder zu ${host}: löschen`,
     onHost: (host) => `# auf ${host}:`,
     empty: '# beide leer',
@@ -348,8 +353,8 @@ export const change: Translation<typeof en> = {
       `${host} antwortet wieder. Geht es ihm gut, und ist noch nichts von ihm entfernt? Dann brich diese Änderung ab: Es gibt nichts zu ersetzen.`,
     guestsUnknown: 'Die Gäste liessen sich nicht lesen.',
     noGuests: 'Es gibt keine Gäste zu sichern.',
-    uncovered: (guests) => `Kein Backup-Job umfasst: ${guests}`,
-    uncoveredCount: (n) => `Kein Backup-Job umfasst ${n} Gäste`,
+    uncovered: (guests) => `In keinem Backup-Job: ${guests}`,
+    uncoveredCount: (n) => `${n} Gäste sind in keinem Backup-Job`,
     coverageUnknown: 'Die Backup-Jobs sagen nicht klar, ob sie jeden Gast umfassen.',
     covered: (n) => `Ein Backup-Job umfasst jeden Gast (${n}).`,
     hours: (n) => (n <= 1 ? 'in der letzten Stunde' : `vor ${n} Stunden`),
@@ -360,6 +365,8 @@ export const change: Translation<typeof en> = {
     noBackupYet: (host) => `${host}: Kein beendetes Backup gefunden.`,
     backupFailed: (host, age, guests) =>
       `${host}: Das letzte Backup ist fehlgeschlagen (${age})${guests && `, ohne neues: ${guests}`}.`,
+    backupCaughtUp: (host, age) =>
+      `${host}: Der letzte Lauf des Backup-Jobs schlug fehl (${age}), aber jeder Gast hat seither ein neueres Backup.`,
     backupWarnings: (host, age) => `${host}: Das letzte Backup endete mit Warnungen (${age}).`,
     backupOk: (host, age) => `${host}: Das letzte Backup endete gut (${age}).`,
     backupOld: (host, age) => `${host}: Das letzte Backup endete gut, ist aber älter (${age}).`,
@@ -370,6 +377,8 @@ export const change: Translation<typeof en> = {
     quorate: 'Der Cluster hat eine Mehrheit (quorat).',
     notJoined: (hosts) => `Noch nicht im Cluster: ${hosts}`,
     offline: (hosts) => `Offline: ${hosts}`,
+    guestGone: (guest) => `${guest} ist auf keinem Server mehr, war aber vor der Änderung da.`,
+    guestOff: (guest) => `${guest} ist aus. Vor dem Ausfall lief er.`,
     online: (n) => (n === 1 ? 'Der Server ist online.' : `Alle ${n} Server sind online.`),
     linksUnknown: 'Die Corosync-Verbindungen liessen sich nicht lesen.',
     linksDown: 'Mindestens eine Corosync-Verbindung ist unterbrochen.',
@@ -439,7 +448,7 @@ export const change: Translation<typeof en> = {
       `${parts}. ${host} wird dafür ausgeschaltet${cluster ? ', deshalb ziehen seine Gäste zuerst um. Ein Server nach dem anderen: erst beginnen, wenn der vorherige zurück und gesund ist.' : ', und seine Gäste sind so lange aus.'}`,
     ram: (from, to) => `RAM: ${from} → ${to} GB`,
     cores: (from, to) => `CPU-Kerne: ${from} → ${to}`,
-    ports: (count, speed) => `Neue Netzwerk-Ports: ${count}× ${speed}`,
+    ports: (count, speed) => `Neue Netzwerkports: ${count}× ${speed}`,
     cardsDetail: (host) =>
       `Ist ein Steckplatz frei, die alte Netzwerkkarte drin lassen, bis das neue Netzwerk läuft (nächster Schritt). Sonst startet ${host} ohne sein Netzwerk: seine Konsole offen haben (IPMI) und die Datei des nächsten Schritts von dort aus schreiben.`,
     stopGuests: '# zuerst jeden Gast herunterfahren',
@@ -520,13 +529,13 @@ export const change: Translation<typeof en> = {
     bootClean: '# die Boot-Partition der alten Disk vergessen',
     aloneTitle: (host) => `${host} neu installieren und seine Gäste wiederherstellen`,
     aloneDetail: (host) =>
-      `${host} ist der einzige Server: seine Gäste kommen aus den Backups zurück. Proxmox VE mit seinem Namen und seiner Adresse aus dem Plan installieren und sein Setup-Skript ausführen (Etappen Vorbereiten und Proxmox VE des Plans), den Backup-Speicher wieder hinzufügen, dann jeden Gast wiederherstellen.`,
-    aloneInstall: '# Proxmox VE installieren, sein Setup-Skript ausführen',
+      `${host} ist der einzige Server: seine Gäste kommen aus den Backups zurück. Proxmox VE mit seinem Namen und seiner Adresse aus dem Plan installieren und sein Einrichtungsskript ausführen (Etappen Vorbereiten und Proxmox VE des Plans), den Backup-Speicher wieder hinzufügen, dann jeden Gast wiederherstellen.`,
+    aloneInstall: '# Proxmox VE installieren, sein Einrichtungsskript ausführen',
     aloneStorage: '# der Backup-Speicher ist da und aktiv',
     aloneRestore: '# jeden Gast wiederherstellen: Backup-Speicher → Backups → Wiederherstellen',
     deadTitle: (host) => `Prüfen, ob ${host} wirklich tot ist`,
     deadDetail: (host) =>
-      `Die nächsten Schritte nehmen ${host} endgültig aus dem Cluster. Schau zuerst nach: 1. sein Bildschirm oder seine Fernwartung, 2. Netzteile und Stromkabel, 3. Netzwerkkabel und Switch, 4. falls er hängt, einmal aus- und wieder einschalten und zehn Minuten warten. Er ist wieder da: Hör hier auf und brich diese Änderung ab; seine Gäste starten von selbst oder lassen sich wie gewohnt starten.`,
+      `Die nächsten Schritte nehmen ${host} endgültig aus dem Cluster. Prüf zuerst: 1. seinen Bildschirm oder seine Fernwartung, 2. Netzteile und Stromkabel, 3. Netzwerkkabel und Switch, 4. falls er hängt, einmal aus- und wieder einschalten und zehn Minuten warten. Ist er wieder da, hör hier auf und brich diese Änderung ab; seine Gäste starten von selbst oder lassen sich wie gewohnt starten.`,
     deadPing: (host) => `# antwortet ${host}?`,
     deadNodes: (host) =>
       `# auf einem anderen Server: Solange ${host} aus ist, fehlt er in der Liste`,
@@ -545,7 +554,7 @@ export const change: Translation<typeof en> = {
     cephDetailStuck: (host, stays, copies) =>
       `Für ${copies} Kopien sind nur noch ${stays} Server mit Ceph-Disks da: Ceph kann die fehlenden erst erstellen, wenn ${host} zurück ist, also hier nicht auf HEALTH_OK warten. Die Gäste laufen mit den anderen Kopien weiter. Keinen anderen Server neu starten, bis Ceph wieder gesund ist: Der nächste Ausfall würde den Speicher anhalten.`,
     stillWarn: (host) => `# HEALTH_WARN ist zu erwarten, bis die Disks des neuen ${host} drin sind`,
-    guestsTitle: (host) => `Die anderen Gäste von ${host} anderswo starten`,
+    guestsTitle: (host) => `Die Gäste von ${host} anderswo starten`,
     guestsDetail: (host, disks, ha) =>
       `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'}${ha ? ' Keinen Gast verschieben, den HA schon gestartet hat.' : ''}`,
     someLost: (host) =>
@@ -555,8 +564,9 @@ export const change: Translation<typeof en> = {
     fromBackup: (guest, storage) =>
       `${guest} lag auf ${storage}, auf den eigenen Disks: aus einem Backup wiederherstellen, falls du nicht warten kannst, und die Konfiguration nicht verschieben`,
     noBackup: (guest, storage) =>
-      `${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: es gibt nur diese Disks. Behalte sie, ein späterer Schritt holt ihn zurück`,
+      `${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: es gibt nur diese Disks. Behalt sie: Ein späterer Schritt holt ihn zurück.`,
     wasOff: (guest) => `${guest} war aus: aus lassen`,
+    ranUnknown: 'ob er vor dem Ausfall lief, hat niemand gelesen: weglassen, wenn er aus war',
     guestsList: '# seine Gäste',
     guestsMove: '# einer pro Gast',
     guestsStart: (host) => `# auf ${host}`,
@@ -578,7 +588,7 @@ export const change: Translation<typeof en> = {
       `„${change}“ hat ${host} schon verändert: ${steps}. Schau zuerst dort nach, es kann der Grund sein.`,
     asBefore: (change, host, steps) =>
       `„${change}“ hatte auf ${host} schon das gemacht: ${steps}. Hier wird ${host} so eingerichtet, wie er davor war, also müssen auch seine Kabel und Switch-Ports wieder sein wie unten; sobald diese Reparatur abgeschlossen ist, sind jene Schritte wieder offen.`,
-    disksTitle: (host) => `Die Disks von ${host} behalten, auf denen Gäste liegen`,
+    disksTitle: (host) => `Die Datendisks von ${host} behalten`,
     disksDetail:
       'Die Installation löscht die Disks, die sie bekommt: Nimm diese hier heraus, bevor sie beginnt, und beschrifte sie.',
     disksData: (storages) =>
@@ -586,6 +596,8 @@ export const change: Translation<typeof en> = {
     disksSystem: (storages) =>
       `Auch auf den Boot-Disks liegen Gäste (${storages}): Installiere auf neue und steck die alten danach in freie Schächte. Nur wenn jeder Gast darauf aus einem Backup wiederhergestellt und angeschaut ist, dürfen sie gelöscht werden.`,
     disksGuests: (host) => `darauf können Gäste von ${host} liegen`,
+    disksNoGuests: 'kein Gast darauf, wie gelesen',
+    zap: '# nur Disks, die schon in Ceph waren: löscht sie, die Kopien liegen auf den anderen Servern',
     backTitle: (host) => `Zurückholen, was es nur auf ${host} gab`,
     backDetail:
       'Die alten Disks stecken wieder: zuerst die Pools, dann die aufbewahrte Konfiguration der Gäste, dann die Gäste. Lass aus, wer inzwischen aus einem Backup wiederhergestellt ist. Lässt sich ein Pool nicht importieren, bleibt nur das Backup.',
@@ -598,7 +610,7 @@ export const change: Translation<typeof en> = {
     storageActive: '# muss active sagen',
     homeTitle: (host) => `Die Gäste zurück auf ${host} verschieben`,
     homeDetail: (host) =>
-      `Jene, die woanders gestartet wurden, sobald ${host} wieder gesund ist. HA verschiebt seine eigenen Gäste selbst, wo eine Regel es sagt. Eine VM zieht um, während sie läuft, ein Container startet neu.`,
+      `Verschieb die Gäste, die woanders gestartet wurden, zurück, sobald ${host} wieder gesund ist. HA verschiebt seine eigenen Gäste selbst, wo eine Regel es sagt. Eine VM zieht um, während sie läuft, ein Container startet neu.`,
     delnode: '# er ist aus',
     leftovers: '# sein Ordner; nur mit der Kopie von oben',
     updatecerts: '# der neue Host-Schlüssel des neu installierten Servers, für jeden Server',
@@ -639,7 +651,7 @@ export const change: Translation<typeof en> = {
       `${cluster ? `Ein Server nach dem anderen: mit ${host} erst beginnen, wenn der Server davor wieder da ist, im Cluster und gesund. Seine Gäste ziehen zuerst auf die anderen; von 8 nach 9 klappt das immer, zurück von 9 nach 8 wird nicht unterstützt. ` : ''}Die Paketquellen mit den Dateien unten auf Debian 13 (trixie) umstellen, aktualisieren und neu starten. Antworten auf die Fragen von apt: /etc/issue und /etc/default/grub im Zweifel behalten; die neue lvm.conf, sshd_config und chrony.conf nehmen, wenn du sie nie geändert hast.`,
     maintenance: '# seine HA-Gäste ziehen weg',
     migrate:
-      '# seine anderen Gäste migrieren: Massenmigration in der GUI, oder qm migrate <VMID> <Ziel>',
+      '# seine anderen Gäste migrieren: Massenmigration in der Weboberfläche, oder qm migrate <VMID> <Ziel>',
     noout: '# einmal, vor dem ersten Server: kein Umverteilen, während Server neu starten',
     writeFiles: '# die Paketquellen-Dateien unten schreiben, dann:',
     oldLists: '# die Paketquellen-Dateien von Proxmox VE 8',
@@ -674,9 +686,9 @@ export const change: Translation<typeof en> = {
       detail: (detail) => `Auf jedem Server, einer nach dem anderen. ${detail}`,
     },
     toEnterprise:
-      'In der GUI unter Server → Updates → Repositories die Enterprise-Repositories aktivieren und die No-Subscription-Repositories deaktivieren, auch für Ceph, falls im Einsatz.',
+      'In der Weboberfläche unter Server → Updates → Repositories die Enterprise-Repositories aktivieren und die No-Subscription-Repositories deaktivieren, auch für Ceph, falls im Einsatz.',
     toNoSubscription:
-      'In der GUI unter Server → Updates → Repositories prüfen, dass nur die No-Subscription-Repositories aktiv sind.',
+      'In der Weboberfläche unter Server → Updates → Repositories prüfen, dass nur die No-Subscription-Repositories aktiv sind.',
     onEvery: '# auf jedem Server',
     sshOff: {
       title: 'SSH mit Passwort wieder erlauben',
@@ -699,7 +711,7 @@ export const change: Translation<typeof en> = {
     haOff: {
       title: 'Hochverfügbarkeit ausschalten',
       detail:
-        'Die Gäste verlassen die HA-Verwaltung und laufen weiter; nach einem Serverausfall startet sie niemand anderswo neu. Übrige HA-Regeln oder -Gruppen lassen sich in der GUI löschen (Rechenzentrum → HA).',
+        'Die Gäste verlassen die HA-Verwaltung und laufen weiter; nach einem Serverausfall startet sie niemand anderswo neu. Übrige HA-Regeln oder -Gruppen lassen sich in der Weboberfläche löschen (Rechenzentrum → HA).',
       list: '# zeigt die Gäste unter HA',
       remove: '# einmal pro Gast; er läuft weiter',
       policy: '# /etc/pve/datacenter.cfg: die Zeile "ha: shutdown_policy=migrate" entfernen',
@@ -826,7 +838,7 @@ export const change: Translation<typeof en> = {
     job: 'Den Backup-Job ändern',
     title: (title) => `Anpassen: ${title}`,
     detail: (detail) =>
-      `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
+      `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der Weboberfläche), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
   interruption: {
@@ -842,6 +854,12 @@ export const change: Translation<typeof en> = {
       'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu. Was nur ein Server ausführen kann, steht solange still.',
     repair:
       'Was ausgefallen ist, fehlt schon. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
+    repairMore:
+      'Was ausgefallen ist, fehlt schon. In diesem Plan steht mehr als die Reparatur: Die Planung wurde inzwischen bearbeitet, und diese Schritte betreffen auch andere Server.',
+    slower:
+      'Keiner, aber kein Grund zur Sorglosigkeit: Während Disks getauscht werden, laufen die Gäste langsamer, und bis die letzte Kopie gemacht ist, kann ein weiterer Ausfall Daten kosten.',
+    guestEdits:
+      'Auch VMs wurden bearbeitet. Manche Einstellung, etwa Kerne, RAM oder die Art einer Disk, gilt erst, wenn die VM heruntergefahren und neu gestartet wurde.',
     vms: (names) => `Betroffene VMs: ${names}.`,
   },
   prune: {
@@ -961,7 +979,7 @@ export const change: Translation<typeof en> = {
     maintenance: '# seine Gäste ziehen zu den anderen',
     empty: (host) => `# ${host} im Wartungsmodus, keine Gäste mehr`,
     latencyFirst:
-      'Corosync braucht LAN-Latenz auf jedem Link zwischen den Räumen: Hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verlust. Prüfe es auf jedem Corosync-Link, bevor der erste Server umzieht.',
+      'Corosync braucht LAN-Latenz auf jedem Link zwischen den Räumen: Hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verlust. Prüf es auf jedem Corosync-Link, bevor der erste Server umzieht.',
     latencyMoved: (host, more) =>
       `Corosync braucht LAN-Latenz auf jedem Link zwischen den Räumen: Hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verlust. ${host} steht als Erster dort, jetzt lässt es sich messen. Ist es langsamer, bring ${host} zurück${more ? ', bevor der nächste Server umzieht' : ''}.`,
     migrate: (host) =>
@@ -1022,7 +1040,7 @@ export const change: Translation<typeof en> = {
     together:
       '# die Switch-Seite, im selben Fenster (Konsole offen: der Server ist abgeschnitten, bis beide passen):',
     line: (sw, port, lag, untagged, tagged, mtu) =>
-      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein ungetaggtes VLAN' : untagged === 'native' ? 'ungetaggt, VLAN ohne Nummer' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
+      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein ungetaggtes VLAN' : untagged === 'native' ? 'ungetaggt, VLAN ohne Nummer' : `ungetaggt VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
     unused: (sw, port) => `#   Switch ${sw}, ${port}: nicht mehr genutzt`,
     bondCheck: (mode, members) =>
       `# Bonding Mode: ${mode}; ${members} Mitglieder, jedes MII Status: up`,
@@ -1117,7 +1135,7 @@ export const change: Translation<typeof en> = {
     sdnDetail:
       'Einmal für den ganzen Cluster: die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gasts von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
     moveGuests:
-      '# dann pro Gast sein Netzwerkgerät auf das VNet (oder in der GUI: Hardware → Netzwerkgerät):',
+      '# dann pro Gast sein Netzwerkgerät auf das VNet (oder in der Weboberfläche: Hardware → Netzwerkgerät):',
     moveGuest:
       '# alle übrigen Optionen dazu, die er hat (MAC, firewall=1, rate): siehe qm config <VMID>',
     vnetsTitle: 'Die VNets anlegen, ändern oder entfernen',
@@ -1163,7 +1181,7 @@ export const change: Translation<typeof en> = {
     plannedCluster:
       'Unten geplant: HA pausiert, jeder Server mit Sicherheitsnetz, Corosync auf dem dokumentierten Weg geändert.',
     zonePending:
-      'Eine Änderung der SDN-Zone selbst ist noch nicht geplant: in der GUI erledigen (Rechenzentrum → SDN → Zonen).',
+      'Eine Änderung der SDN-Zone selbst ist noch nicht geplant: in der Weboberfläche erledigen (Rechenzentrum → SDN → Zonen).',
     stepTitle: (host) => `Neues Netzwerk auf ${host}`,
     stepDetail: (host, minutes) =>
       `Erst, wenn der Server davor wieder da und gesund ist. Bevor ${host} sein Netzwerk neu lädt, wird eine Kopie der Datei behalten und ein Timer gestartet: verliert ${host} sein Netzwerk, legt der Timer nach ${minutes} Minuten die alte Datei zurück und ${host} kommt von selbst wieder. Sind alle Prüfungen bestanden, den Timer stoppen, um das neue Netzwerk zu behalten. Scheitert eine Prüfung, nichts tun und warten, oder das alte Netzwerk sofort zurückholen mit systemctl start strataprox-netback.service.`,
@@ -1232,12 +1250,12 @@ export const change: Translation<typeof en> = {
   },
   unplanned: {
     osdEncryption:
-      'Die Verschlüsselung der Ceph-Disks: Eine OSD wird beim Anlegen verschlüsselt. Neue OSDs folgen dem Ziel; bestehende einzeln ersetzen, mit „Eine ausgefallene Disk ersetzen“, und dazwischen auf HEALTH_OK warten.',
+      'Die Verschlüsselung der Ceph-Disks: Ein OSD wird beim Anlegen verschlüsselt. Neue OSDs folgen dem Ziel; bestehende einzeln ersetzen, mit „Eine ausgefallene Disk ersetzen“, und dazwischen auf HEALTH_OK warten.',
     ssdClass:
       'Die Art der SSDs: Die Disks einzeln ersetzen, mit „Eine ausgefallene Disk ersetzen“, und jedes Mal warten, bis die Daten wieder vollständig sind.',
     bootDisk:
       'Die Boot-Disks der Server: Ein anderer Aufbau bedeutet, den Server neu zu installieren. Einen Server nach dem anderen, mit „Einen ausgefallenen Server ersetzen“.',
-    oob: 'Das Out-of-Band-Management (wie die BMCs angeschlossen sind): Das sind Verkabelung und Einstellungen an den BMCs. Einen Server nach dem anderen ändern und seine Fernkonsole testen, bevor der nächste folgt.',
+    oob: 'Die Fernwartung (wie die BMCs angeschlossen sind): Das sind Verkabelung und Einstellungen an den BMCs. Einen Server nach dem anderen ändern und seine Fernkonsole testen, bevor der nächste folgt.',
     pbsPlacement:
       'Der Ort des Proxmox Backup Servers: Den neuen neben dem alten aufsetzen, die Backups mit einem Sync-Job übernehmen lassen, dann den Speichereintrag auf ihn richten.',
     hostUplinks:

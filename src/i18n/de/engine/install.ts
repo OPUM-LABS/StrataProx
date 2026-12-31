@@ -56,7 +56,7 @@ export const install: Translation<typeof en> = {
     hostname: 'Hostname (FQDN)',
     address: 'IP Address (CIDR)',
     gateway: 'Gateway',
-    dns: 'DNS Server',
+    dns: 'DNS-Server',
     end: 'Fertig, wenn',
     endText: (ip) =>
       `er ohne Stick neu gestartet ist und sich https://${ip}:8006 öffnet (mit einer Warnung zum Zertifikat, die ist jetzt normal).`,

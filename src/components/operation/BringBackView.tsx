@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { newestBackup, storedBackups } from '../../engine/storedBackups.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { cameFrom, toHash, type Route } from '../../lib/hashNav.ts';
 import { commandsIn } from '../../lib/stepCommands.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -29,6 +29,10 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
   const guests = useLiveGuests();
   const [chosen, setChosen] = useState<number | null>(guest ?? null);
   const [kind, setKind] = useState<Kind>('files');
+  const [back] = useState<Route>(() => {
+    const from = cameFrom();
+    return from.view === 'loss' || from.view === 'guests' ? from : { view: 'trouble' };
+  });
   const stored = useMemo(() => storedBackups(Object.values(currentReads(servers))), [servers]);
   const live = guests.find((g) => g.id === chosen);
   /** In a backup, but on no server any more. */
@@ -46,7 +50,7 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
   const storage = newest?.storage ?? stored?.[0]?.storage ?? '<STORAGE>';
   // Only a backup server opens single files in the browser.
   const pbs = (newest?.type ?? stored?.[0]?.type ?? 'pbs') === 'pbs';
-  const called = live ? `${live.name || live.id} (${live.id})` : `<${T.trouble.guest.which}>`;
+  const called = live ? `${live.name || live.id} (${live.id})` : st.theGuest;
   const host = live?.node ?? '';
   const snapshots = live?.check?.snapshots?.count ?? 0;
   const list = [st.open(called, host), st.storage(storage), st.pick];
@@ -54,19 +58,29 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
     files: pbs
       ? [...list, st.fileRestore, st.download, st.cli]
       : [st.noFiles(storage), live?.type === 'container' ? st.tar(live.id) : st.vmFiles],
-    copy: [st.newId(storage), st.pick, st.free, st.network, st.after],
+    copy: [st.newId(storage), st.pick, st.open2, st.free, st.network, st.after],
     whole: [st.saveFirst, st.stop, ...list, st.restore],
     gone: [
-      ...[st.reallyGone, st.newId(storage), st.pick, st.oldId(String(chosen ?? '<VMID>'))],
+      ...[
+        st.reallyGone,
+        st.newId(storage),
+        st.pick,
+        st.open2,
+        st.oldId(String(chosen ?? '<VMID>')),
+      ],
       ...[st.startGone, st.jobsGone],
     ],
   };
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <a href={toHash({ view: 'trouble' })} className={link}>
+        <a href={toHash(back)} className={link}>
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          {T.trouble.title}
+          {back.view === 'loss'
+            ? T.output.operation.loss
+            : back.view === 'guests'
+              ? T.guests.title
+              : T.trouble.title}
         </a>
         <p className="mt-2 font-mono text-xs text-accent-700 dark:text-accent-400">{name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>

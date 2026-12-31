@@ -77,10 +77,10 @@ export const verify: Translation<typeof en> = {
   dnsUnknown: 'DNS-Server nicht gelesen',
   dns: (ip) => `DNS-Server ${ip}`,
   dnsWrong: (planned, found) =>
-    `DNS-Server: geplant ${planned}, der Server verwendet ${found}. Das Setup-Skript ändert es`,
+    `DNS-Server: geplant ${planned}, der Server verwendet ${found}. Das Einrichtungsskript ändert es`,
   timeServers: (list) => `Zeitserver ${list}`,
   timeServersWrong: (list) =>
-    `Der Server fragt diese Zeitserver nicht: ${list}. Das Setup-Skript trägt sie ein`,
+    `Der Server fragt diese Zeitserver nicht: ${list}. Das Einrichtungsskript trägt sie ein`,
   timeUnknown: 'Zeitsynchronisation nicht gelesen (chrony fehlt?)',
   timeOk: 'Die Zeit ist synchron (chrony)',
   timeOff: 'Die Zeit ist nicht synchron (chronyc tracking)',

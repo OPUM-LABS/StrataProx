@@ -13,9 +13,9 @@ export const rooms: Translation<typeof en> = {
   roomHint:
     'Ein Raum hat eigene Stromversorgung und eigenen Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was darin steht, fällt mit ihm aus. Stehen Server in zwei Räumen, übersteht der Cluster den Verlust eines davon; das QDevice gehört dann in einen dritten.',
   empty:
-    'Hier steht noch nichts. Zieh ein Gerät hierher, klick eines an und wähle diesen Raum, oder füge ein Rack hinzu.',
+    'Hier steht noch nichts. Zieh ein Gerät hierher, klick eines an und wähl diesen Raum, oder füge ein Rack hinzu.',
   emptyPlain:
-    'Hier steht noch nichts. Zieh ein Gerät hierher, oder klick eines an und wähle diesen Raum.',
+    'Hier steht noch nichts. Zieh ein Gerät hierher, oder klick eines an und wähl diesen Raum.',
   letter: (letter) => `Raum ${letter}`,
   rename: (room) => `${room} umbenennen`,
   done: 'Fertig',
@@ -63,7 +63,9 @@ export const rooms: Translation<typeof en> = {
     plugsOpen: (plugs) =>
       `${plugs === 1 ? '1 Stecker kommt' : `${plugs} Stecker kommen`} hinein. Mit der Zahl ihrer Steckdosen sagt StrataProx, ob es eine Steckdosenleiste (PDU) braucht.`,
     plugsFit: (plugs, outlets) =>
-      `${plugs} von ${outlets} Steckdosen belegt: keine Steckdosenleiste (PDU) nötig.`,
+      `${plugs} von ${outlets} Steckdosen belegt: Hier ist keine Steckdosenleiste (PDU) nötig.`,
+    plugsOther:
+      'Das andere Netzteil jedes Geräts hängt am Stromnetz, über eine eigene Steckdosenleiste.',
     plugsShort: (plugs, outlets) =>
       `${plugs} Stecker, aber nur ${outlets} ${outlets === 1 ? 'Steckdose' : 'Steckdosen'}: Es braucht eine Steckdosenleiste (PDU) mit mindestens ${plugs}.`,
     address: 'Adresse',

@@ -102,7 +102,7 @@ export const script: Translation<typeof en> = {
       '! Der Rückweg liess sich nicht vorbereiten (systemd-run), darum blieb das Netzwerk, wie es war. Führ dieses Skript noch einmal aus.',
     wayBack:
       'i Kommt der Server nicht zurück, kehrt das alte Netzwerk nach %s Minuten von selbst zurück.',
-    reloadErrors: '! ifreload hat Probleme gemeldet (siehe oben). Prüfe, ob das Netzwerk geht.',
+    reloadErrors: '! ifreload hat Probleme gemeldet (siehe oben). Prüf, ob das Netzwerk geht.',
     networkWorks: '= Das Netzwerk geht: Der Gateway %s antwortet.',
     noGateway: '! Der Gateway %s antwortet nicht.',
     askKeep: 'Das neue Netzwerk trotzdem behalten? Ohne Antwort kommt das alte zurück.',

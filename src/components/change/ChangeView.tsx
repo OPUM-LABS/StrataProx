@@ -1,15 +1,20 @@
 import { nodeInfo } from '../../engine/networkRenderer.ts';
 import { Redo2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { lastFinished, type Repair } from '../../model/schema.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { ChangeSchema, lastFinished, type Repair } from '../../model/schema.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useChangeNews, type GoesOn } from '../../store/changeNews.ts';
 import type { LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+import { EditableName } from '../wizard/EditableName.tsx';
 import { OpenChange } from './OpenChange.tsx';
 import { PreparedView } from './PreparedView.tsx';
 import { FailedMeanwhile, MeanwhileChanges, StartChange } from './StartChange.tsx';
+
+const parseChangeName = zodParser(ChangeSchema.shape.name);
 
 interface ChangeViewProps {
   onEditTarget: () => void;
@@ -26,6 +31,8 @@ interface ChangeViewProps {
  */
 export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeViewProps) {
   const change = useProject((s) => s.change);
+  const rename = useProject((s) => s.nameChange);
+  const canEdit = useMayEdit();
   const t = useT();
   const c = t.projects.change;
   const of = useProject((s) => s.config.meta.createdAt);
@@ -48,9 +55,23 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
           {change ? c.title : t.app.topBar.change}
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          {change ? change.name : c.title}
-        </h1>
+        {change && canEdit ? (
+          <h1 className="mt-1">
+            <EditableName
+              name={change.name}
+              value={change.name}
+              parse={parseChangeName}
+              onCommit={rename}
+              label={c.changeName}
+              plain
+              className="text-2xl font-semibold tracking-tight"
+            />
+          </h1>
+        ) : (
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            {change ? change.name : c.title}
+          </h1>
+        )}
         {!change && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>}
       </header>
       {finished && (
@@ -62,26 +83,31 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
           <NowOn next={finished.next} />
         </Banner>
       )}
-      {/* Only while nothing else was changed: it would be lost. */}
+      {/* Not over a new one of the same name: that one is meant. */}
       {cancelled &&
-        cancelled.at === at &&
-        change?.startedAt !== cancelled.project.change!.startedAt && (
+        change?.startedAt !== cancelled.project.change!.startedAt &&
+        change?.name !== cancelled.project.change!.name && (
           <Banner
             tone="info"
             title={c.cancelled(cancelled.project.change!.name)}
             onDismiss={() => news.set({ cancelled: null })}
           >
             <NowOn next={cancelled.next} />
-            <Button
-              className="mt-1"
-              icon={<Redo2 className="h-4 w-4" aria-hidden />}
-              onClick={() => {
-                load(cancelled.project);
-                news.set({ cancelled: null });
-              }}
-            >
-              {c.bringBack}
-            </Button>
+            {/* Only while nothing else was changed: it would be lost. */}
+            {cancelled.at === at ? (
+              <Button
+                className="mt-1"
+                icon={<Redo2 className="h-4 w-4" aria-hidden />}
+                onClick={() => {
+                  load(cancelled.project);
+                  news.set({ cancelled: null });
+                }}
+              >
+                {c.bringBack}
+              </Button>
+            ) : (
+              <p>{c.tooLate}</p>
+            )}
           </Banner>
         )}
       {!change && next && <SwapNext node={next.remove} />}
@@ -112,14 +138,16 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
 /** The change that waited goes on, and what of it has to be looked at again. */
 function NowOn({ next }: { next: GoesOn | null }) {
   const c = useT().projects.change.paused;
+  const ticks = useProject((s) => s.checklistState);
   if (!next) return null;
+  const again = next.again.filter((s) => ticks[s.key] !== true);
   return (
     <>
-      <p>{next.again.length > 0 ? c.backAgain(next.name) : c.back(next.name)}</p>
-      {next.again.length > 0 && (
+      <p>{again.length > 0 ? c.backAgain(next.name) : c.back(next.name)}</p>
+      {again.length > 0 && (
         <ul className="mt-1 list-disc pl-5">
-          {next.again.map((s) => (
-            <li key={s}>{s}</li>
+          {again.map((s) => (
+            <li key={s.key}>{s.title}</li>
           ))}
         </ul>
       )}

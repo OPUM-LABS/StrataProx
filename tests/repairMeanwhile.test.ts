@@ -69,6 +69,9 @@ describe('a failure while a change is open', () => {
     s().startRepair('Replace pve2', DEAD);
     s().updateReport({ customer: 'Somebody' });
     s().changeHardware((c) => ({ ...c, cluster: { ...c.cluster, compute: { ...c.cluster.compute, ramPerNodeGb: 777 } } })); // prettier-ignore
+    // Nobody edits the design by accident while a server is being replaced.
+    expect(s().config.cluster.compute.ramPerNodeGb).not.toBe(777);
+    s().answerHeld('join');
     const before = s().finishChange('Before the repair', 0)!;
     expect(before.change).toBeUndefined();
     expect(s().history!.at(-1)).toMatchObject({

@@ -69,6 +69,7 @@ export const markdown = {
   critical: 'Critical',
   warnings: 'Warnings',
   recommendations: 'Recommendations',
+  unchecked: 'Not checked yet, because something is not known',
   unknown: 'Not known: the servers do not tell',
   homelab:
     'Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.',

@@ -212,6 +212,8 @@ export const service: Translation<typeof en> = {
     away: (host) =>
       `${host} antwortet noch nicht: Er ist für die Arbeit an ihm aus, und StrataProx liest über ihn. Es fragt von selbst weiter, bis ${host} zurück ist.`,
     toConnection: 'Zur Verbindung',
+    mayBeDown:
+      'Vielleicht ist genau dieser Server ausgefallen: Dann weiss StrataProx auch von den anderen nichts. Schau auf seinen Bildschirm, und lass StrataProx einen anderen fragen:',
     undecided: (n) =>
       `${n === 1 ? '1 Server wurde' : `${n} Server wurden`} für die Planung gelesen. Sieh dir an, was abweicht, und entscheide, was du übernimmst.`,
     decide: 'In der Planung zeigen',
@@ -375,7 +377,7 @@ export const service: Translation<typeof en> = {
       refused: 'Die Nachricht wurde nicht angenommen.',
     },
     needsToken: 'Es braucht ein Token. Nach einer anderen Adresse musst du es neu eingeben.',
-    invalid: 'Bitte prüfe die Adresse, den Namen und das Topic.',
+    invalid: 'Bitte prüf die Adresse, den Namen und das Topic.',
     text: {
       testTitle: 'StrataProx: Testnachricht',
       test: 'Das ist die Testnachricht von StrataProx. Sie kommt an, also stimmen die Einstellungen.',
@@ -760,7 +762,7 @@ export const service: Translation<typeof en> = {
       actions: {
         start: {
           title: () => 'die Bereitstellung starten',
-          text: 'Wähle unten eine Passphrase. Sie schützt den Schlüssel, den StrataProx auf deinen Servern nutzt.',
+          text: 'Wähl unten eine Passphrase. Sie schützt den Schlüssel, den StrataProx auf deinen Servern nutzt.',
         },
         unlock: {
           title: () => 'den Schlüssel entsperren',
@@ -776,7 +778,7 @@ export const service: Translation<typeof en> = {
         },
         network: {
           title: () => 'dem Installationsprogramm eine Adresse geben',
-          text: 'Eine Maschine, die vom ISO startet, braucht einen DHCP-Server. Wähle, wer ihr die Adresse gibt: StrataProx, oder ein DHCP-Server, der schon da ist.',
+          text: 'Eine Maschine, die vom ISO startet, braucht einen DHCP-Server. Wähl, wer ihr die Adresse gibt: StrataProx, oder ein DHCP-Server, der schon da ist.',
         },
         iso: {
           title: () => 'das Installations-ISO erstellen',
@@ -791,7 +793,7 @@ export const service: Translation<typeof en> = {
         },
         assign: {
           title: () => 'die Maschine zuweisen, die gefragt hat',
-          text: 'Wähle, welcher geplante Server sie wird, ihren Verwaltungsport und ihre Boot-Disks. Dann installiert sie sich selbst; niemand muss nochmals zu ihr.',
+          text: 'Wähl, welcher geplante Server sie wird, ihren Verwaltungsport und ihre Boot-Disks. Dann installiert sie sich selbst; niemand muss nochmals zu ihr.',
         },
         expired: {
           title: (host) => `${host} neu zuweisen`,
@@ -868,11 +870,11 @@ export const service: Translation<typeof en> = {
         },
         left: {
           title: (host) => `lösen, was auf ${host} noch offen ist`,
-          text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Der Kasten dieses Servers nennt sie. Löse sie und führe das Skript noch einmal aus, zuerst als Probelauf.',
+          text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Der Kasten dieses Servers nennt sie. Löse sie und führ das Skript noch einmal aus, zuerst als Probelauf.',
         },
         leftOut: {
           title: (host) => `über das Ausgelassene auf ${host} entscheiden`,
-          text: 'Du hast Nein gesagt, als das Skript fragte, oder eine Frage leer gelassen; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führe das Skript erneut aus, zuerst als Probelauf: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
+          text: 'Du hast Nein gesagt, als das Skript fragte, oder eine Frage leer gelassen; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führ das Skript erneut aus, zuerst als Probelauf: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
         },
         finish: {
           title: () => 'das Ergebnis ansehen und die Bereitstellung beenden',
@@ -1009,7 +1011,7 @@ export const service: Translation<typeof en> = {
         choose: 'Karte wählen …',
         defaultRoute: 'Standardroute',
         lanWarning:
-          'Diese Karte führt die Standardroute: Das ist wohl dein LAN. Ein zweiter DHCP-Server dort gibt anderen Maschinen falsche Adressen. Wähle die Karte im Installationsnetz.',
+          'Diese Karte führt die Standardroute: Das ist wohl dein LAN. Ein zweiter DHCP-Server dort gibt anderen Maschinen falsche Adressen. Wähl die Karte im Installationsnetz.',
         from: 'Erste Adresse',
         to: 'Letzte Adresse',
         rangeHint: (n) =>
@@ -1020,7 +1022,7 @@ export const service: Translation<typeof en> = {
         dns: 'DNS-Server (optional)',
         none: 'keiner',
         bad: {
-          card: 'Wähle eine Karte.',
+          card: 'Wähl eine Karte.',
           range:
             'Beide Adressen im Netz der Karte, die erste nicht nach der letzten, und nicht die der Karte selbst.',
           gateway: 'Eine Adresse im Netz der Karte, oder leer.',
@@ -1049,7 +1051,7 @@ export const service: Translation<typeof en> = {
         'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder häng es über die Fernwartung der Server ein. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Wurden die Server für die Planung gelesen, ist dieses ISO schon hier. Nach dem Ende einer Bereitstellung braucht die nächste ein neues ISO.',
       stored: 'ISOs von Proxmox VE in StrataProx',
       storedHint:
-        'Für alle Projekte behalten, auch wenn eine Bereitstellung endet. Wähle das, aus dem gebaut wird.',
+        'Für alle Projekte behalten, auch wenn eine Bereitstellung endet. Wähl das, aus dem gebaut wird.',
       storedOnce: 'Für alle Projekte behalten: Jede Version wird nur einmal heruntergeladen.',
       storedReady: 'Bereit, nichts herunterzuladen',
       noneStored: 'Noch keines: Lade eines von Proxmox oder lade eines hoch.',
@@ -1080,11 +1082,11 @@ export const service: Translation<typeof en> = {
         'Nur wenn der Port, von dem die Maschinen starten, das Installationsnetz mit Tag führt. Leer: ohne Tag. Braucht ein Proxmox-VE-ISO 9.3 oder neuer.',
       vlanBad: 'Eine Zahl von 1 bis 4094, oder leer.',
       vlanOld:
-        'Dieses ISO ist älter als 9.3: Sein Installationsprogramm kennt kein VLAN. Wähle 9.3 oder neuer.',
+        'Dieses ISO ist älter als 9.3: Sein Installationsprogramm kennt kein VLAN. Wähl 9.3 oder neuer.',
       builtVlan: (vlan) => `fragt im VLAN ${vlan}`,
       build: 'ISO erstellen',
       buildAgain: 'Nochmals erstellen',
-      chooseFirst: 'Wähle zuerst oben ein ISO von Proxmox VE.',
+      chooseFirst: 'Wähl zuerst oben ein ISO von Proxmox VE.',
       cancel: 'Abbrechen',
       downloading: (name, done, total) => `Lädt ${name} herunter: ${done} von ${total} …`,
       uploading: (done, total) => `Lädt hoch: ${done} von ${total} …`,
@@ -1156,7 +1158,7 @@ export const service: Translation<typeof en> = {
       },
       disksMirror: 'Der Plan hat einen ZFS-Spiegel: Gib zwei Disks an.',
       region:
-        'Der Installer von Proxmox VE kennt das Land oder die Zeitzone dieses Projekts nicht und würde anhalten. Wähle sie zuerst unter „Proxmox VE installieren“.',
+        'Der Installer von Proxmox VE kennt das Land oder die Zeitzone dieses Projekts nicht und würde anhalten. Wähl sie zuerst unter „Proxmox VE installieren“.',
       disksErased:
         'Alles darauf wird gelöscht; das Installationsprogramm meldet, welche es genommen hat und wie gross sie sind.',
       byName: 'Gerätenamen',
@@ -1169,7 +1171,7 @@ export const service: Translation<typeof en> = {
         title: 'Wie finde ich heraus, welche Disks das sind?',
         text: `Das Installationsprogramm sagt StrataProx nicht, welche Disks eine Maschine hat. Schau darum einmal nach, am besten vor der Installation:
 - **In der Fernwartung** (iDRAC, iLO, XClarity): Speicher → Physische Disks zeigt Grösse, Modell und Seriennummer von jeder.
-- **An ihrem Bildschirm:** Wähle im Installationsprogramm „Advanced Options → Install Proxmox VE (Debug Mode)“ und tippe \`lsblk -o NAME,SIZE,MODEL,SERIAL\`. Die zwei kleinen mit derselben Grösse sind meistens die fürs System.
+- **An ihrem Bildschirm:** Wähl im Installationsprogramm „Advanced Options → Install Proxmox VE (Debug Mode)“ und tippe \`lsblk -o NAME,SIZE,MODEL,SERIAL\`. Die zwei kleinen mit derselben Grösse sind meistens die fürs System.
 - **Am sichersten ist die Auswahl „Modell“:** Dann spielen die Namen \`sda\` oder \`nvme0n1\` keine Rolle, die mit jedem Start wechseln können.
 - Drei Server derselben Bauart? Dann gilt die Antwort des ersten auch für die anderen.`,
       },
@@ -1220,7 +1222,7 @@ export const service: Translation<typeof en> = {
     order: {
       title: 'Die Reihenfolge',
       cluster: [
-        'Jeder Server: das Setup-Skript, zuerst als Probelauf. Nach einem Neustart erneut, bis nichts mehr zu ändern ist.',
+        'Jeder Server: das Einrichtungsskript, zuerst als Probelauf. Nach einem Neustart erneut, bis nichts mehr zu ändern ist.',
         'Der erste Server erstellt den Cluster.',
         'Die anderen Server treten nacheinander bei.',
         'Der erste Server richtet Speicher und Dienste ein: Speicher, Backup und Sicherheit.',
@@ -1237,7 +1239,7 @@ export const service: Translation<typeof en> = {
         'Jeder Server ist fertig. StrataProx hat sie nach dem letzten Skript gelesen und mit dem Plan verglichen. Passt es, beende die Bereitstellung.',
       next: {
         connect: 'Als Nächstes: verbinden',
-        setup: 'Als Nächstes: das Setup-Skript, bis nichts mehr zu ändern ist',
+        setup: 'Als Nächstes: das Einrichtungsskript, bis nichts mehr zu ändern ist',
         create: 'Als Nächstes: den Cluster erstellen',
         join: 'Als Nächstes: dem Cluster beitreten',
         services: 'Als Nächstes: Speicher und Dienste',
@@ -1264,7 +1266,7 @@ export const service: Translation<typeof en> = {
         `Auf später verschoben: ${steps}. Fang hier mit dem Probelauf an: Das Skript fragt dann noch einmal`,
       laterTitle: (n) => (n === 1 ? '1 Schritt ist noch offen' : `${n} Schritte sind noch offen`),
       laterText:
-        'Eine Frage blieb leer, also machte das Skript ohne sie weiter. Solange die Bereitstellung offen ist, kann das Skript es nachholen: Führe es auf dem ersten Server noch einmal aus und antworte. Nach dem Beenden erledigst du diese Schritte von Hand.',
+        'Eine Frage blieb leer, also machte das Skript ohne sie weiter. Solange die Bereitstellung offen ist, kann das Skript es nachholen: Führ es auf dem ersten Server noch einmal aus und antworte. Nach dem Beenden erledigst du diese Schritte von Hand.',
       toFirst: (host) => `Zum Skript, auf ${host}`,
       firewallOff:
         'Die Firewall ist aus. Um sie einzuschalten, beginne hier mit dem Probelauf: Das Skript fragt danach noch einmal',
@@ -1282,7 +1284,7 @@ export const service: Translation<typeof en> = {
         qdevice: (host) => `Wartet, bis der QDevice-Host ${host} vorbereitet ist`,
       },
       single: [
-        'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
+        'Probelauf des Einrichtungsskripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
         'Probelauf des Speicher-Skripts, dann ausführen.',
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst.',
       ],
@@ -1296,7 +1298,7 @@ export const service: Translation<typeof en> = {
     },
     servers: {
       apply: {
-        setup: 'Setup-Skript ausführen',
+        setup: 'Einrichtungsskript ausführen',
         create: 'Cluster erstellen',
         services: 'Speicher und Dienste einrichten',
         storage: 'Speicher-Skript ausführen',
@@ -1313,7 +1315,7 @@ export const service: Translation<typeof en> = {
         `${script} auf ${host}? Das ändert den Server. Bevor das Skript das Netzwerk neu lädt, Disks löscht oder neu startet, fragt es hier.`,
       confirmJoin: (host, cluster) => `${host} dem Cluster ${cluster} beitreten lassen?`,
       confirmOldDisks: (host, disks) =>
-        `${host} hat noch Disks mit alten Daten: ${disks}. Das Cluster-Skript lässt sie aus, und sobald der Server im Cluster ist, löscht StrataProx sie nicht mehr. Um sie zu verwenden, brich ab und lösche sie zuerst.`,
+        `${host} hat noch Disks mit alten Daten: ${disks}. Das Cluster-Skript lässt sie aus, und sobald der Server im Cluster ist, löscht StrataProx sie nicht mehr. Um sie zu verwenden, brich ab und lösch sie zuerst.`,
       confirmStop: (host) =>
         `Skript auf ${host} stoppen? Was es gerade tat, bleibt halb fertig. Später erneut ausführen, um weiterzumachen.`,
       title: 'Verbinden und einrichten',
@@ -1328,7 +1330,7 @@ export const service: Translation<typeof en> = {
       connect: 'Verbinden',
       again: 'Neu verbinden',
       check: 'Server prüfen',
-      setup: 'Probelauf: Setup-Skript',
+      setup: 'Probelauf: Einrichtungsskript',
       create: 'Probelauf: Cluster erstellen',
       services: 'Probelauf: Speicher und Dienste',
       storage: 'Probelauf: Speicher-Skript',
@@ -1388,7 +1390,7 @@ export const service: Translation<typeof en> = {
       over: 'Die Zeit zum Antworten ist um: Die Firewall ging von selbst wieder aus. Mit jeder Antwort geht das Skript weiter; danach kannst du sie in einem neuen Lauf einschalten.',
       goOn: 'Weiter',
       pbsSecret:
-        'StrataProx hat das Secret des Backup-Tokens nicht mehr: Er behält es nur, bis es gebraucht ist, und nicht über einen Neustart. Wähle „Für später lassen“, lösche den Token pve@pbs!cluster in der Weboberfläche des Backup-Servers, führe sein Skript erneut aus, dann diesen Schritt.',
+        'StrataProx hat das Secret des Backup-Tokens nicht mehr: Er behält es nur, bis es gebraucht ist, und nicht über einen Neustart. Wähl „Für später lassen“, lösch den Token pve@pbs!cluster in der Weboberfläche des Backup-Servers, führ sein Skript erneut aus, dann diesen Schritt.',
     },
     disks: {
       found: (n) =>
@@ -1402,7 +1404,7 @@ export const service: Translation<typeof en> = {
       choose: 'Disks zum Leeren wählen …',
       title: (host) => `Welche Disks von ${host} sollen geleert werden?`,
       intro:
-        'Alles auf den gewählten Disks geht verloren und lässt sich nicht zurückholen. Die Disks des laufenden Systems stehen nicht in dieser Liste. Es wird nicht jeder Sektor überschrieben: Um eine Disk wegzugeben, lösche sie sicher.',
+        'Alles auf den gewählten Disks geht verloren und lässt sich nicht zurückholen. Die Disks des laufenden Systems stehen nicht in dieser Liste. Es wird nicht jeder Sektor überschrieben: Um eine Disk wegzugeben, lösch sie sicher.',
       serial: (serial) => `Seriennummer ${serial}`,
       noSerial: 'keine Seriennummer',
       holds: {
@@ -1430,7 +1432,7 @@ export const service: Translation<typeof en> = {
       },
     },
     applied: {
-      setup: 'Setup-Skript',
+      setup: 'Einrichtungsskript',
       cluster: 'Cluster-Skript',
       backup: 'Skript des Backup-Servers',
     },
@@ -1438,7 +1440,7 @@ export const service: Translation<typeof en> = {
       join: 'Beitritt zum Cluster',
       read: 'Lesen',
       check: 'Prüfung',
-      setup: 'Probelauf des Setup-Skripts',
+      setup: 'Probelauf des Einrichtungsskripts',
       cluster: 'Probelauf des Cluster-Skripts',
       backup: 'Probelauf des Skripts des Backup-Servers',
       disks: 'Daten-Disks leeren',
@@ -1564,7 +1566,7 @@ export const service: Translation<typeof en> = {
       title: 'Zertifikat',
       selfMade:
         'StrataProx hat es selbst erstellt, deshalb warnt jeder Browser einmal. Vergleiche den Fingerabdruck dort mit diesem. Mit einem eigenen Zertifikat warnt kein Browser.',
-      own: 'Dein eigenes. Wird es erneuert, setze hier das neue ein.',
+      own: 'Dein eigenes. Wird es erneuert, setz hier das neue ein.',
       unusable:
         'Dein eigenes Zertifikat im Datenordner lässt sich nicht verwenden: Es ist beschädigt, oder sein Schlüssel fehlt. Setz es nochmals ein, oder geh zurück zum eigenen von StrataProx.',
       madeBy: 'Erstellt von',
@@ -1574,8 +1576,8 @@ export const service: Translation<typeof en> = {
       fingerprint: 'Fingerabdruck (SHA-256)',
       ends: (days) =>
         days === 0
-          ? 'Es läuft heute ab. Setze ein neues ein.'
-          : `Es läuft in ${days === 1 ? '1 Tag' : `${days} Tagen`} ab. Setze ein neues ein.`,
+          ? 'Es läuft heute ab. Setz ein neues ein.'
+          : `Es läuft in ${days === 1 ? '1 Tag' : `${days} Tagen`} ab. Setz ein neues ein.`,
       notCovered: (host) =>
         `Es enthält „${host}“ nicht, womit du diese Seite geöffnet hast, deshalb warnt der Browser hier.`,
       use: 'Eigenes Zertifikat verwenden',
@@ -1596,7 +1598,7 @@ export const service: Translation<typeof en> = {
       problems: {
         certificate: 'Das ist kein Zertifikat als PEM-Text, oder es ist zu schwach.',
         key: 'Das ist kein privater Schlüssel als PEM-Text.',
-        encrypted: 'Der Schlüssel hat eine Passphrase. Setze ihn ohne ein.',
+        encrypted: 'Der Schlüssel hat eine Passphrase. Setz ihn ohne ein.',
         mismatch: 'Der Schlüssel gehört nicht zu diesem Zertifikat.',
         ended: 'Dieses Zertifikat ist heute nicht gültig.',
       },
@@ -1712,7 +1714,7 @@ export const service: Translation<typeof en> = {
         copy: 'Gleiche Rechte wie …',
         copyHint: 'Übernimmt die Rechte einer anderen Person; du kannst sie hier noch ändern.',
         copied: (name) => `Das sind die Rechte von ${name}. Ändere sie, wenn du willst.`,
-        needed: 'Wähle mindestens einen Kunden oder ein Projekt.',
+        needed: 'Wähl mindestens einen Kunden oder ein Projekt.',
       },
       states: {
         invited: 'eingeladen, noch nicht angemeldet',
@@ -1785,7 +1787,7 @@ export const service: Translation<typeof en> = {
     join: 'Einladung annehmen',
     joinSteps: ['Einladung', 'Passwort', 'Authenticator'],
     joinIntro: 'Gib den Namen und den Code ein, die du bekommen hast.',
-    joinPassword: 'Wähle jetzt das Passwort, mit dem du dich anmeldest. Niemand sonst erfährt es.',
+    joinPassword: 'Wähl jetzt das Passwort, mit dem du dich anmeldest. Niemand sonst erfährt es.',
     joinExpired:
       'Das dauerte länger als 15 Minuten, oder die Einladung wurde zurückgezogen. Bitte beginne von vorn.',
     invitation: 'Code der Einladung',
@@ -1801,7 +1803,7 @@ export const service: Translation<typeof en> = {
     withDocker: 'Mit Docker, im Ordner von compose.yaml',
     setupCode: 'Einrichtungscode',
     passwordIntro:
-      'Der Einrichtungscode stimmt. Wähle jetzt das Passwort, mit dem du dich anmelden wirst.',
+      'Der Einrichtungscode stimmt. Wähl jetzt das Passwort, mit dem du dich anmelden wirst.',
     newPassword: (min) => `Neues Passwort (mindestens ${min} Zeichen)`,
     repeat: 'Passwort wiederholen',
     next: 'Weiter',
@@ -1818,7 +1820,7 @@ export const service: Translation<typeof en> = {
     invited: 'Ich wurde eingeladen und melde mich zum ersten Mal an',
     lost: 'Passwort oder Authenticator verloren?',
     lostText:
-      'Führe das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',
+      'Führ das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',
   },
   errors: {
     unlock: 'Es ist wieder gesperrt. Gib Passwort und Code noch einmal ein.',
@@ -1838,7 +1840,7 @@ export const service: Translation<typeof en> = {
     short: (min) => `Das Passwort braucht mindestens ${min} Zeichen.`,
     long: 'Das Passwort ist zu lang.',
     different: 'Die beiden Passwörter sind verschieden.',
-    code: 'Der Code ist falsch. Nimm den neuesten, und prüfe, ob die Uhren von Telefon und Container stimmen.',
+    code: 'Der Code ist falsch. Nimm den neuesten, und prüf, ob die Uhren von Telefon und Container stimmen.',
     expired:
       'Das hat länger als 15 Minuten gedauert. Bitte beginne nochmals mit dem Einrichtungscode.',
   },

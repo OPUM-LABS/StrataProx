@@ -1,3 +1,4 @@
+import { changedSince } from '../../engine/changeGuests.ts';
 import { goesOn } from '../../lib/useScrollCurrentIntoView.ts';
 import { GitCompareArrows, Network, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
@@ -97,9 +98,12 @@ function Stages({ change }: { change: Change }) {
   const locale = useLocale();
   const c = useT().projects.change;
   const guests = useProject((s) => s.guests);
+  // As on the page: with what was read some steps come and go, and the count has to be the same.
+  const servers = useProject((s) => s.servers);
+  const backupServer = useProject((s) => s.backupServer);
   const plan = useMemo(
-    () => buildChangePlan(config, change, locale, {}, undefined, guests),
-    [config, change, locale, guests],
+    () => buildChangePlan(config, change, locale, servers, backupServer, guests),
+    [config, change, locale, servers, backupServer, guests],
   );
   if (plan.blockers.length > 0) return null;
   const go = (id: ChangeStage) => {
@@ -110,8 +114,14 @@ function Stages({ change }: { change: Change }) {
   };
   return (
     <nav aria-label={c.stagesLabel} className="print:hidden">
-      <ol className={`flex gap-1 overflow-x-auto lg:flex-col ${goesOn}`}>
-        {changeNext(plan, ticks).stages.map((s, i) => (
+      <ol
+        className={`flex gap-1 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible lg:flex-col ${goesOn}`}
+      >
+        {changeNext(
+          plan,
+          ticks,
+          plan.onlyDesign || changedSince(guests, change.guests).size > 0,
+        ).stages.map((s, i) => (
           <li key={s.id} className="shrink-0" aria-current={s.state === 'now' ? 'step' : undefined}>
             <button
               type="button"

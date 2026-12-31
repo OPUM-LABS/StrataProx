@@ -28,6 +28,19 @@ export interface ChangeNames {
   freeDisks: (node: number, count: number, layout: OsdLayout) => { path: string; what: string }[];
 }
 
+/** `sdb, 3.84 TB, model, serial`, to be compared with the label. */
+export const diskLabel = (d: ServerFacts['disks'][number]): string =>
+  [
+    d.name,
+    d.sizeBytes >= 1e12
+      ? `${Math.round(d.sizeBytes / 1e10) / 100} TB`
+      : `${Math.round(d.sizeBytes / 1e9)} GB`,
+    d.model,
+    d.serial,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
 export function changeNames(reads: Record<string, ServerFacts>): ChangeNames {
   const current = currentReads(reads);
   // Each server tells of the whole cluster: the newest one counts.
@@ -42,20 +55,7 @@ export function changeNames(reads: Record<string, ServerFacts>): ChangeNames {
     osdsOf: (host) => ceph && ceph.osds.filter((o) => o.host === host),
     mons: ceph?.mons ?? null,
     disksOf: (host) =>
-      (newest.find((f) => f.host === host)?.disks ?? [])
-        .slice(0, MAX_DISKS)
-        .map((d) =>
-          [
-            d.name,
-            d.sizeBytes >= 1e12
-              ? `${Math.round(d.sizeBytes / 1e10) / 100} TB`
-              : `${Math.round(d.sizeBytes / 1e9)} GB`,
-            d.model,
-            d.serial,
-          ]
-            .filter(Boolean)
-            .join(', '),
-        ),
+      (newest.find((f) => f.host === host)?.disks ?? []).slice(0, MAX_DISKS).map(diskLabel),
     freeDisks: (node, count, layout) => {
       const disks = (current[String(node)]?.disks ?? []).filter(
         (d) =>

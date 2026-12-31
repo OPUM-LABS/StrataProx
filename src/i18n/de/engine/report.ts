@@ -81,6 +81,10 @@ export const report: Translation<typeof en> = {
       `Eine weitere Änderung, begonnen am ${day}, wartet so lange: **${change}**. Einiges davon kann schon auf den Servern sein.`,
     readBefore: (change, day) =>
       `Die Server wurden am ${day} gelesen, bevor die Änderung **${change}** abgeschlossen wurde. Was dieses Dokument vom Gelesenen sagt, ist von davor.`,
+    kept: (day) =>
+      `Das ist ein älterer Stand, aufbewahrt am ${day} vor einer Änderung. Er zeigt den Cluster nicht, wie er heute ist: nicht unterschreiben und nicht danach arbeiten.`,
+    leftOpen: (change, n) =>
+      `Die Änderung **${change}** wurde abgeschlossen, obwohl ${n === 1 ? '1 Schritt' : `${n} Schritte`} nicht abgehakt ${n === 1 ? 'war' : 'waren'}.`,
     nobodyHears: 'Es ist niemand eingetragen, der die Meldungen über Ausfälle bekommt.',
   },
   taskLog: {
@@ -171,15 +175,15 @@ export const report: Translation<typeof en> = {
       reinstall: 'Ist er endgültig defekt: reparieren oder Proxmox VE neu installieren.',
       restoreAll: 'Den Backup-Speicher wieder hinzufügen und die Gäste daraus wiederherstellen.',
       osdFind:
-        'Die Disk finden: `ceph osd tree down` zeigt die Nummer ihrer OSD und den Server, `ceph osd metadata <ID>` ihre Seriennummer (device_ids). Kommt keine Antwort, mit dem Inventar vergleichen.',
+        'Die Disk finden: `ceph osd tree down` zeigt die Nummer ihres OSD und den Server, `ceph osd metadata <ID>` ihre Seriennummer (device_ids). Kommt keine Antwort, mit dem Inventar vergleichen.',
       osdWait: 'Warten, bis `ceph -s` HEALTH_OK meldet: Dann sind alle Kopien wieder vollständig.',
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
       poolBeside: (pools) =>
-        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie und kopier die Daten hinüber: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
+        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie, dann kopiert ZFS die Daten von selbst darauf: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
       zfsFind: 'Die Disk finden: `zpool status` nennt sie, ihre Seriennummer steht im Inventar.',
       zfsReplace:
-        'Sie tauschen und die Daten kopieren lassen: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
+        'Sie tauschen, dann kopiert ZFS die Daten von selbst darauf: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
       bootFind:
         'Die Disk finden: `zpool status rpool` nennt sie, ihre Seriennummer steht im Inventar.',
       bootReplace:
@@ -188,7 +192,7 @@ export const report: Translation<typeof en> = {
       switchCables: 'Die Kabel zwischen den Switches und zu den Servern prüfen.',
       switchSwap: 'Ist er defekt, ersetzen und seine gesicherte Konfiguration laden.',
       storageLook:
-        'Stromversorgung, Netzwerkanschlüsse und die eigene Weboberfläche des Speichers prüfen.',
+        'Stromversorgung, Netzwerkports und die eigene Weboberfläche des Speichers prüfen.',
       storageGuests:
         'Ist er zurück, jeden Gast ansehen: Manche brauchen einen Neustart, weil ihre Disk weg war.',
       slow: 'Alles ist langsam',
@@ -196,11 +200,11 @@ export const report: Translation<typeof en> = {
         'Ist es nur ein Gast? Dann diesen ansehen. Sind es alle auf einem Server oder auf jedem? Das sagt, wo man sucht.',
       slowTasks: (cluster) =>
         `Läuft gerade etwas Grosses: ein Backup, eine Wiederherstellung, ein Umzug? \`pvenode task list --source active\`${cluster ? ' auf jedem Server' : ''} zeigt es. Es hört von selbst auf.`,
-      slowBackups: (times) => `Die Backups beginnen um: ${times}.`,
+      slowBackups: (times) => `Die Backups beginnen um ${times}.`,
       slowServer: (cluster) =>
         `Fehlt ${cluster ? 'einem' : 'dem'} Server CPU oder RAM? \`vmstat 2 5\`; die erste Zeile zählt nicht. Gut ist: \`id\` (untätig) über 20, \`si\` und \`so\` (Swap) bei 0. \`wa\` nicht beachten: Proxmox VE kann es viel zu hoch anzeigen, während die Disks nichts tun.`,
       slowCeph:
-        'Ceph ansehen: `ceph -s` meldet HEALTH_OK, ohne „recovery“ oder „slow ops“. Solange es repariert, ist alles langsamer. In `ceph osd perf` sind alle etwa gleich: Eine OSD mit einem Vielfachen der Millisekunden der anderen ist oft eine sterbende Disk.',
+        'Ceph ansehen: `ceph -s` meldet HEALTH_OK, ohne „recovery“ oder „slow ops“. Solange es repariert, ist alles langsamer. In `ceph osd perf` sind alle etwa gleich: Ein OSD mit einem Vielfachen der Millisekunden der anderen ist oft eine sterbende Disk.',
       slowZfs:
         'ZFS ansehen: `zpool status` zeigt keine Fehler und weder „scrub“ noch „resilver“ in Arbeit.',
       slowCentral:
@@ -212,6 +216,12 @@ export const report: Translation<typeof en> = {
         'Hat eine Disk oder eine Netzwerkkarte Fehler gemeldet? `journalctl -k -p warning --since "2 hours ago"`. Gut ist: nichts über Disks und kein „Link is Down“.',
       slowGuest:
         'Nimmt ein Gast alles für sich? `pvesh get /cluster/resources --type vm` zeigt die CPU von jedem. Vor dem Stoppen fragen, wer für ihn zuständig ist.',
+      stuckWith: (host, guests) =>
+        `Ohne ${host} kommen diese nicht zurück, weil ihre Disks oder Geräte darin sind: ${guests}. Stell sie auf einem anderen Server aus einem Backup wieder her, oder bring ${host} zurück.`,
+      stuckBare: (host, guests) =>
+        `Ohne ${host} kommen diese nicht zurück, und es gibt kein Backup von ihnen: ${guests}. Die Disks in ${host} sind alles, was es gibt: behalte sie.`,
+      startWithout: (host, guests) =>
+        `Ohne ${host} muss jemand diese auf einem anderen Server starten: ${guests}.`,
       slowNot: (ceph) =>
         `Keine Server neu starten in der Hoffnung, dass es hilft${ceph ? ': Ceph müsste danach reparieren, und alles wird noch langsamer' : ': Zuerst herausfinden, was es ist'}.`,
       slowWeak: (names) => `Bekannte Schwachstellen dieses Clusters: ${names}.`,
@@ -227,7 +237,7 @@ export const report: Translation<typeof en> = {
         'Ohne USV gehen alle Server sofort aus. Sie aus lassen, bis der Strom stabil ist, notfalls an der Steckdosenleiste ausschalten.',
       powerBack: (title) => `Danach weiter mit „${title}“.`,
       isolate:
-        'Betroffene Gäste vom Netzwerk trennen: Hardware → Netzwerkkarte → „Trennen“ (Disconnect) ankreuzen.',
+        'Betroffene Gäste vom Netzwerk trennen: Hardware → Netzwerkkarte (Network Device) → Bearbeiten (Edit) → „Trennen“ (Disconnect) ankreuzen.',
       keepBackups:
         'Die Backups behalten: die Backup-Jobs ausschalten (Rechenzentrum → Backup), damit kein gutes Backup einem schlechten Platz macht.',
       restoreNew:
@@ -241,7 +251,7 @@ export const report: Translation<typeof en> = {
       intro:
         'Für Arbeiten an der Stromversorgung oder einen Umzug. Genug Zeit nehmen: 20 bis 30 Minuten.',
       guests: (ha, backup) =>
-        `Alle Gäste herunterfahren: bei jedem Server im Menü „Bulk Actions“ alle herunterfahren.${backup ? ' Den Backup-Server zuletzt, denn er ist einer davon.' : ''}${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
+        `Alle Gäste herunterfahren: bei jedem Server im Menü „Bulk Actions“ → „Bulk Shutdown“.${backup ? ' Den Backup-Server zuletzt, denn er ist einer davon.' : ''}${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
       check: 'Warten, bis kein Gast mehr läuft: `qm list` und `pct list` auf jedem Server.',
       cephFlag:
         'Ceph sagen, dass die Server absichtlich ausgehen: `ceph osd set noout`. Es beginnt dann nicht zu reparieren.',
@@ -310,7 +320,7 @@ export const report: Translation<typeof en> = {
     hdd: 'Festplatte',
     inUse: 'in Gebrauch',
     free: 'frei',
-    ports: 'Netzwerkanschlüsse',
+    ports: 'Netzwerkports',
     portsHead: ['Server', 'Port', 'MAC-Adresse', 'Geschwindigkeit', 'Treiber, Firmware'],
     cards: 'Karten',
     cardsHead: ['Server', 'Karte', 'Steckplatz'],
@@ -502,7 +512,7 @@ export const report: Translation<typeof en> = {
   },
 
   failures: {
-    power: 'Der Strom, für längere Zeit',
+    power: 'Der Strom fällt länger aus',
     powerHard: (hosts) => `Diese hängen an keiner Batterie und gehen sofort hart aus: ${hosts}.`,
     powerText:
       'Dank der Batterie (USV) fahren die Server sauber herunter, und es werden keine Daten beschädigt. Alle Systeme stehen still, bis der Strom zurück ist.',
@@ -530,11 +540,16 @@ export const report: Translation<typeof en> = {
     localDisks: (names) =>
       `Virtuelle Maschinen auf dem eigenen Zusatzspeicher des Servers (${names}) bleiben aus, bis er zurück ist.`,
     failedOne: 'dem ausgefallenen Server',
+    inWords: (text) => text.replaceAll('von dem ausgefallenen Server', 'des ausgefallenen Servers'),
     dataDisk: 'Eine Daten-Disk',
     dataDiskLocal:
       'Die virtuellen Maschinen auf dieser Disk stehen still. Die Disk wird ersetzt und sie werden aus dem Backup wiederhergestellt; Änderungen seither gehen verloren. Ein Hardware-RAID vermeidet das.',
     dataDiskPool:
       'Es gehen keine Daten verloren, weil die anderen Disks des Servers sie ebenfalls enthalten. Die Disk wird im laufenden Betrieb ersetzt.',
+    dataDiskCeph: (pools) =>
+      `Eine Disk von Ceph: Es gehen keine Daten verloren, weil es weitere Kopien gibt, und sie wird im laufenden Betrieb ersetzt. Die Pools daneben (${pools}) haben nur, was auf ihrem eigenen Server liegt.`,
+    dataDiskSick: (pools) =>
+      `Beim letzten Lesen fehlte schon eine Disk in ${pools}: Eine weitere kann dort alles kosten, was darauf liegt.`,
     dataDiskText:
       'Es gehen keine Daten verloren, weil es weitere Kopien gibt. Die Disk wird im laufenden Betrieb ersetzt.',
     systemDisk: 'Eine Boot-Disk',
@@ -585,7 +600,7 @@ export const report: Translation<typeof en> = {
       ]
         .filter(Boolean)
         .join(', '),
-    network: 'Netzwerkanschlüsse pro Server',
+    network: 'Netzwerkports pro Server',
     room: 'Platz für virtuelle Maschinen',
     roomText: (ram, vcpus) =>
       [
@@ -685,7 +700,7 @@ export const report: Translation<typeof en> = {
       certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
       backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
       backupSome: (without) =>
-        `Backups sind so eingerichtet, dass sie regelmässig laufen, aber nicht für alle: Keines, das sie zurückbringt, haben ${without}.`,
+        `Backups sind so eingerichtet, dass sie regelmässig laufen, aber nicht für alle. Ohne Backup, das sie zurückbringt: ${without}.`,
       offsite: 'Eine zweite Kopie liegt in einem anderen Gebäude.',
       remote: 'Die Backups liegen an einem anderen Ort.',
       backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
@@ -826,6 +841,7 @@ export const report: Translation<typeof en> = {
 
   guests: {
     coresOf: (n) => (n === 1 ? '1 Kern' : `${n} Kerne`),
+    diskOf: (size) => `Disk ${size}`,
     otherSize: (list) =>
       `Die Tabelle zeigt, was heute läuft. Eine andere Grösse ist geplant: ${list}.`,
     plannedName: (name) => `${name} (geplant)`,
@@ -923,6 +939,7 @@ export const report: Translation<typeof en> = {
     noOpen: 'Der Plan hat keine offenen Warnungen und keine akzeptierten Risiken.',
     openPoint: 'offen',
     toDo: 'noch zu tun',
+    unchecked: 'noch nicht geprüft',
     accepted: 'akzeptiertes Risiko',
     ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',
     ownHead: ['Punkt', 'Wer', 'Bis wann'],

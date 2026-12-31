@@ -1126,6 +1126,21 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What round 17 of testers found** (36 points). The worst first:
+  - A dead server: what was known when the repair began is kept with the change (`KnownDeadSchema`, `knownDead`), so
+    the plan stays the same whatever is read while it is worked through: which VMs ran, the pools and serial numbers of
+    its disks, its Ceph monitor, which is removed now. The check at the end names every VM that is missing or off.
+  - A night that missed VMs stays red when somebody makes a backup by hand (`nightRun`), until each has a newer one. A VM
+    just put into a job is no alarm before the next run (`backup.joined`).
+  - The service keeps the last step of each kind of round, so no page takes the one of another; it says what an update
+    waits for, and the wait can be ended. After a backup, a move or a job it reads the servers by itself.
+  - “Take over the real disks” is not offered from a read older than the last change. An edit during a repair asks first.
+  - Emergency sheet, handover and papers: which VMs do not come back and which of those have no backup, accepted risks with
+    reason and name, checks nobody could make, an old state marked as such.
+  - The order list names what a supplier must know: no RAID controller, two power supplies, remote maintenance, CPU and RAM
+    of the backup server. A design without a single VM asks for them; one in both lists is named.
+  - Home, waiting changes, bell, restore steps in the right order, a new name for an open change, and the German texts the testers named.
+  `tests/roundSeventeen.test.ts`. Left out: how much work a design is (no numbers to go by).
 - ✅ **Networking starts with what is there.** A plan begins with two questions: _What do you have?_ (ports of the
   servers, switches and their ports, what leads to the internet, networks for VMs; “I do not know yet” is an answer) and
   _Which way do you want it?_ (`engine/networkWays.ts`: storage directly by cable, everything over the switches, as few

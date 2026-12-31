@@ -26,6 +26,7 @@ import {
   type ServerUpdates,
   type RoundGuest,
 } from '../../engine/updateRound.ts';
+import { serverAddress } from '../../engine/roundScript.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { openPage } from '../../lib/hashNav.ts';
@@ -41,6 +42,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { useReading } from '../service/useReading.ts';
 import { ServiceHits } from '../services/ServiceHits.tsx';
 import { affected } from '../../engine/services.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -122,6 +124,7 @@ export function UpdatesView({ only }: { only?: number }) {
   const isPart = (job: RoundJob) =>
     job.kind === 'updates' && job.server === now && round?.part === PART_OF[job.step];
   const jobs = useRoundJob(
+    ['updates'],
     (job) => {
       if (job.kind === 'updates' && job.step === 'server') {
         if (!round || job.server !== now) return;
@@ -377,6 +380,13 @@ function Before({
   const hosts = new Map(serverUpdates(config, servers).map((s) => [s.node, s.host]));
   const bad = lines.some((l) => l.state === 'fail');
   const first = planned.order[0];
+  /** StrataProx reads through a server of this round: while that is away it knows nothing. */
+  const { cluster } = useReading('state');
+  const at = cluster?.address.replace(/:\d+$/, '');
+  const node = planned.order.find(
+    (n) => at !== undefined && serverAddress(config, servers, n) === at,
+  );
+  const through = node === undefined ? '' : (hosts.get(node) ?? '');
   const begin = () => {
     const round = start();
     setRound(round);
@@ -386,6 +396,7 @@ function Before({
     <>
       <p className={muted}>{only === undefined ? t.beforeText : m.beforeText}</p>
       <CheckLines lines={lines} />
+      {through !== '' && <p className="text-sm">{m.through(through)}</p>}
       <ReadLine primary={bad && !started} />
       {!started && (
         <RoundServices
@@ -721,7 +732,9 @@ function After({
   const setRound = useProject((s) => s.setUpdateRound);
   const say = useNotice((s) => s.say);
   const [who, setWho] = useState(recordedBy);
-  const others = config.backup.solution.includes('pbs') || config.cluster.qdevice === 'available';
+  const pbs = config.backup.solution.includes('pbs');
+  const third = config.cluster.qdevice === 'available';
+  const others = pbs || third;
   const count = Object.keys(round.done).length;
   const servers = useProject((s) => s.servers);
   const home = useMemo(() => guestsBackHome(round, config, servers), [round, config, servers]);
@@ -773,7 +786,7 @@ function After({
       )}
       <Texts
         lines={[
-          ...(others && !out ? [t.finish.others] : []),
+          ...(others && !out ? [t.finish.others(pbs, third)] : []),
           ...(round.skipped.length > 0
             ? [t.finish.skipped(round.skipped.map(hostOf).join(', '))]
             : []),

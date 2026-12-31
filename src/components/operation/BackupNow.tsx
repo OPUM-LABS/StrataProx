@@ -45,6 +45,7 @@ export function BackupNow({
     [config, servers, change, asRuns],
   );
   const jobs = useRoundJob(
+    ['backups'],
     (job) => setDone(job.guest ?? null),
     (job) => job.kind === 'backups' && job.step === 'save',
   );

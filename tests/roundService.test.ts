@@ -133,6 +133,17 @@ exit $r`,
     expect([...kept, ...logs, JSON.stringify(rounds.state(PROJECT))].join()).not.toContain('right one'); // prettier-ignore
   });
 
+  it('keeps the last step of each kind, so that no page takes that of another', async () => {
+    await rounds.run(PROJECT, given);
+    expect(rounds.state(PROJECT, ['updates'])).toMatchObject({ kind: 'updates' });
+    expect(rounds.state(PROJECT, ['restore'])).toBeNull();
+    // Seen by the one page, it is still there for the other.
+    rounds.forget(PROJECT, ['restore']);
+    expect(rounds.state(PROJECT, ['updates'])).toMatchObject({ kind: 'updates', result: 'ok' });
+    rounds.forget(PROJECT, ['updates']);
+    expect(rounds.state(PROJECT)).toBeNull();
+  });
+
   it('finds the step again when the connection breaks', async () => {
     writeFileSync(file('drops'), '2');
     await rounds.run(PROJECT, given);

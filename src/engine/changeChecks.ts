@@ -1,9 +1,9 @@
 import type { Guest } from '../model/guests.ts';
-import { netName, netsApart, sameKind } from './guestCompare.ts';
+import { liveGuests, netName, netsApart, sameKind, wasThere } from './guestCompare.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { deleteCopy, testCopies } from './testCopy.ts';
-import { asOf, coverOf, guestsRead } from './guestCover.ts';
+import { asOf, coverOf, guestsRead, nightRun } from './guestCover.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, nodeCompute } from '../model/derive.ts';
@@ -81,13 +81,15 @@ export function backupLines(
   else lines.push({ state: 'pass', text: t.covered(list.length) });
 
   // A job runs on the server where the guest is.
+  const cover = coverOf(list, all, now);
   for (const f of [...all].sort((a, b) => a.host.localeCompare(b.host))) {
     if (!list.some((g) => g.node === f.host && g.check?.backup)) continue;
     if (!f.backups) {
       lines.push({ state: 'unknown', help: 'oldKey', text: t.backupsUnread(f.host) });
       continue;
     }
-    const last = f.backups[0];
+    const night = nightRun(f, cover);
+    const last = night?.run;
     if (!last) {
       lines.push({ state: 'unknown', text: t.noBackupYet(f.host) });
       continue;
@@ -96,8 +98,9 @@ export function backupLines(
     const recent = now - last.end * 1000 <= RECENT_BACKUP_MS;
     // Of an old read, the hours would be those of that day: a date stays true.
     const age = now !== clock ? t.on(shortDate(last.end * 1000, locale)) : hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24)); // prettier-ignore
-    const missed = coverOf(list, all, now).filter((c) => c.missed && c.guest.node === f.host).map((c) => name(c.guest)); // prettier-ignore
-    if (last.result === 'failed')
+    const missed = night.missed.map((c) => name(c.guest));
+    if (night.caughtUp) lines.push({ state: 'pass', text: t.backupCaughtUp(f.host, age) });
+    else if (last.result === 'failed')
       lines.push({
         state: 'fail',
         help: 'backupFailed',
@@ -115,8 +118,11 @@ export function backupLines(
   }
   const { testCopy } = MESSAGES[locale].engine.backupState;
   for (const g of testCopies(reads))
-    lines.push({ ...{ state: 'fail', help: 'testCopy', key: `copy:${g.id}`, host: g.node }, text: testCopy(`${g.name} (${g.id})`, g.node, deleteCopy(g)) }); // prettier-ignore
-  return [...lines, ...storedLines(list, all, now, locale, config.backup.schedule)];
+    lines.push({ ...{ state: 'fail', help: 'testCopy', key: `copy:${g.id}`, host: g.node }, text: testCopy(`${g.name} (${g.id})`, g.node), command: deleteCopy(g) }); // prettier-ignore
+  return [
+    ...lines,
+    ...storedLines(list, all, now, locale, config.backup.schedule, config.backup.joined),
+  ];
 }
 
 /** What Ceph reports while it is told to leave its data where it is. */
@@ -354,7 +360,8 @@ export function provenSteps(
       const hosts = plan.items.flatMap((i) => (i.kind === 'add-server' ? [i.host] : []));
       const own = hosts.length > 0 ? hosts : [m.slice('ceph.'.length)];
       return (
-        own.every((h) => anew(h) && osdsUp(h) === planned(h)) &&
+        // One that is offline has no disk in Ceph, whatever an old list says.
+        own.every((h) => anew(h) && joined(h) && osdsUp(h) === planned(h)) &&
         newest.live.cephHealth === 'HEALTH_OK'
       );
     }
@@ -390,6 +397,7 @@ export function provenSteps(
       if (
         s.id === 'change.after.verify' &&
         nodes.every((n) => fresh[String(n.index)]) &&
+        guestsLost(change, reads, vms, nodes.length, locale).length === 0 &&
         [...verify.cluster, ...verify.servers.flatMap((x) => x.lines)].every(
           (l) => l.state !== 'fail',
         )
@@ -397,6 +405,35 @@ export function provenSteps(
         out.push(s.key);
     }
   return out;
+}
+
+/**
+ * VMs that were there when the change began and are on no server now, and those a dead server took
+ * down that nobody has started since: nothing of the target says so, and it is the worst of all.
+ */
+export function guestsLost(
+  change: Change,
+  reads: Reads,
+  planned: readonly Guest[],
+  nodeCount: number,
+  locale: Locale,
+): CheckLine[] {
+  const live = liveGuests(reads, nodeCount);
+  if (!live) return [];
+  const t = MESSAGES[locale].engine.change.checks;
+  const known = new Map((change.known?.guests ?? []).map((g) => [g.id, g]));
+  const say = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
+  // One that somebody took out of the project meanwhile is not missed.
+  const kept = new Set(planned.map((g) => g.id));
+  const was = new Map((change.guests ?? []).filter(wasThere).map((g) => [g.id, g]));
+  const there = new Map(live.guests.map((g) => [g.id, g]));
+  const gone = [...was.values(), ...[...known.values()].filter((g) => !was.has(g.id))].filter((g) => kept.has(g.id) && !there.has(g.id)); // prettier-ignore
+  const off = [...known.values()].filter((g) => g.running && there.get(g.id)?.running === false);
+  return [
+    // In a cluster every read names the guests of all servers, also while one of them is away.
+    ...(live.complete || Object.values(reads).some((f) => f.cluster && f.guests.list) ? gone.map((g): CheckLine => ({ state: 'fail', text: t.guestGone(say(g)) })) : []), // prettier-ignore
+    ...off.map((g): CheckLine => ({ state: 'fail', text: t.guestOff(say(g)) })),
+  ];
 }
 
 /**
@@ -427,7 +464,11 @@ export function notAsPlanned(
     return netsApart(g, there, networks).map(({ wanted, real }) => ({ state: 'fail', text: `${g.name || g.id}: ${t.network(netName(wanted), netName(real))}` })); // prettier-ignore
   });
   return {
-    mine: [...vms, ...now.filter((l) => !was.has(l.text))],
+    mine: [
+      ...guestsLost(change, reads, planned, allNodes(target).length, locale),
+      ...vms,
+      ...now.filter((l) => !was.has(l.text)),
+    ],
     earlier: now.filter((l) => was.has(l.text)),
   };
 }

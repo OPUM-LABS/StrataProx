@@ -41,6 +41,10 @@ const MARK = new RegExp(`^${RESTART_MARK} (yes|no)\n?`, 'm');
 const MARKS = new RegExp(`^(${RESTART_MARK} (yes|no)|${NOTHING_MARK})\n?`, 'gm');
 /** So long everything may need to be well again after a restart. */
 const SETTLE_MS = 15 * 60_000;
+/** After these the pages would say of the servers what was so before. */
+const TOLD_BY_READ: readonly RoundStep[] = ['lists', 'save', 'cover', 'empty', 'back'];
+/** It answers, but its read says nothing of it: that does not get better by waiting. */
+const UNREAD_MS = 60_000;
 
 export interface RoundRun extends RoundTask {
   project: string;
@@ -57,14 +61,19 @@ interface Options {
   pause?: number;
 }
 
+type Kept = RoundJob & { readText: string };
+
 export class RoundRunner {
   activity: Activity | null = null;
   private readonly dir: string;
   private readonly log: (line: string) => void;
   private readonly hosts: Pick<KnownHosts, 'confirm'>;
   private readonly options: Options;
-  /** By project: the last step, until the service restarts. */
-  private readonly jobs = new Map<string, RoundJob & { readText: string }>();
+  /**
+   * By project: the last step of each kind, until the service restarts. A backup on the way does not
+   * wipe out what a restore test or a round of updates is waiting for. The newest one is the last.
+   */
+  private readonly jobs = new Map<string, Kept[]>();
   private readonly running = new Map<string, AbortController>();
 
   constructor(
@@ -80,8 +89,15 @@ export class RoundRunner {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
   }
 
-  state(project: string): RoundJob | null {
-    const job = this.jobs.get(project);
+  /** What runs, whatever it is, as nothing else can begin meanwhile; else the last one of these kinds. */
+  private jobOf(project: string, kinds?: readonly string[]): Kept | undefined {
+    const all = this.jobs.get(project) ?? [];
+    const last = all.at(-1);
+    return last?.result === null ? last : all.findLast((j) => !kinds || kinds.includes(j.kind));
+  }
+
+  state(project: string, kinds?: readonly string[]): RoundJob | null {
+    const job = this.jobOf(project, kinds);
     if (!job) return null;
     const told: Partial<typeof job> = { ...job };
     delete told.readText;
@@ -89,15 +105,22 @@ export class RoundRunner {
   }
 
   /** The servers after a restart, as the collector printed them. */
-  read(project: string): string {
-    const job = this.jobs.get(project);
+  read(project: string, kinds?: readonly string[]): string {
+    const job = this.jobOf(project, kinds);
     if (!job?.read) throw new ServiceError('notFound');
     return job.readText;
   }
 
   /** Forgets a finished one. */
-  forget(project: string) {
-    if (!this.running.has(project)) this.jobs.delete(project);
+  forget(project: string, kinds?: readonly string[]) {
+    const job = this.jobOf(project, kinds);
+    if (job && job.result !== null)
+      this.jobs.set(project, this.jobs.get(project)!.filter((j) => j !== job)); // prettier-ignore
+  }
+
+  /** Waits no longer until a server is well: what is done stays done. */
+  stopWaiting(project: string) {
+    if (this.jobOf(project)?.phase === 'settle') this.running.get(project)?.abort();
   }
 
   /** Runs a step; `state()` follows it. */
@@ -123,10 +146,14 @@ export class RoundRunner {
       ...(guest === undefined ? {} : { guest }),
       ...{ read: false, readText: '', startedAt: time() },
     };
-    this.jobs.set(id, job);
+    this.jobs.set(id, [...(this.jobs.get(id) ?? []).filter((j) => j.kind !== kind), job]);
     const stop = new AbortController();
     this.running.set(id, stop);
-    const ended = this.activity?.begin({ kind: 'round', project: id, name: host, round: kind, does: step, ...(guest === undefined ? {} : { guest, about: project.guests.find((g) => g.id === guest)?.name ?? '' }) }); // prettier-ignore
+    // Whom it is about, for the list of what was done: the server alone says little there.
+    const test = kind === 'restore' ? project.restoreTests?.open : undefined;
+    const who = guests?.map((g) => project.guests.find((x) => x.id === g)?.name || String(g)).slice(0, 5).join(', '); // prettier-ignore
+    const about = test ? { guest: test.guest, about: test.name } : {};
+    const ended = this.activity?.begin({ kind: 'round', project: id, name: step === 'cover' && who ? who : host, ...about, round: kind, does: step, ...(guest === undefined ? {} : { guest, about: project.guests.find((g) => g.id === guest)?.name ?? '' }) }); // prettier-ignore
     const target = {
       id: host,
       ...{ host: at.host, port: at.port, hostKey: given.hostKey },
@@ -220,12 +247,14 @@ export class RoundRunner {
     const check = async (fresh: boolean): Promise<Result> => {
       const from = clock();
       for (let read = fresh; ; read = false) {
-        if (!read && !(await readAgain(NO_BOOT))) return 'notBack';
+        if (!read && !(await readAgain(NO_BOOT))) return stop.signal.aborted ? 'unwell' : 'notBack';
         const now = applyRead(project, job.readText) ?? project;
         const state = runningState(now);
-        const { well, settles } = judgeUpdated(state, project, server, project.updateRound!, given.locale); // prettier-ignore
+        const { well, settles, unread, waits } = judgeUpdated(state, project, server, project.updateRound!, given.locale); // prettier-ignore
+        job.waits = waits;
         if (well) return 'ok';
-        if (!settles || stop.signal.aborted || clock() - from > SETTLE_MS) return 'unwell';
+        const long = clock() - from > (unread ? UNREAD_MS : SETTLE_MS);
+        if (!settles || stop.signal.aborted || long) return 'unwell';
         job.phase = 'settle';
         await pause();
       }
@@ -251,8 +280,8 @@ export class RoundRunner {
       const result = await runOne(step);
       // Nothing is left to do on it: whether it is well, the servers can tell at once. When they
       // do not, it went through all the same, and the page offers to read.
-      if (result === 'ok' && (step === 'lists' || (step === 'update' && job.restart === false)))
-        await readAgain(NO_BOOT);
+      const tells = TOLD_BY_READ.includes(step) || (step === 'update' && job.restart === false);
+      if (result === 'ok' && tells) await readAgain(NO_BOOT);
       return result;
     };
     return work()

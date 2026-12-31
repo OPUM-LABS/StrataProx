@@ -76,6 +76,7 @@ export const guided: Translation<typeof en> = {
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
     reads: 'Er ist wieder da. Jetzt werden die Server gelesen …',
     readsEnd: 'Alles ist erledigt. Noch einmal lesen, damit die Seiten es zeigen …',
+    readsDone: 'Es ist erledigt. Die Server werden gelesen, damit es jede Seite weiss …',
     readsLists: 'Sie haben nachgesehen. Jetzt werden die Server gelesen …',
     readsNow: 'Installiert, ein Neustart ist nicht nötig. Jetzt werden die Server gelesen …',
     ok: {
@@ -111,15 +112,27 @@ export const guided: Translation<typeof en> = {
       failed: 'Es hat bei einem Fehler angehalten. Wo, steht in dem, was der Server sagt.',
       lost: 'Die Verbindung ist abgebrochen, aber der Server macht vielleicht selbst weiter. Versuch es gleich nochmals: StrataProx findet den laufenden Schritt dann wieder.',
       password:
-        'Der Server liess root mit diesem Passwort nicht hinein. Vielleicht ist es falsch, oder er nimmt nur Schlüssel an; dann führe die Befehle selbst aus.',
+        'Der Server liess root mit diesem Passwort nicht hinein. Vielleicht ist es falsch, oder er nimmt nur Schlüssel an; dann führ die Befehle selbst aus.',
       noAnswer: 'Der Server antwortet nicht, oder er zeigt jetzt einen anderen Host-Schlüssel.',
       notBack:
         'Er kam innert 20 Minuten nicht zurück. Schau auf seine Konsole. Läuft er wieder, mach weiter und lies ihn im nächsten Schritt ein.',
     },
+    short: {
+      unwell: 'Er läuft, aber etwas an ihm war nicht in Ordnung oder nicht bekannt.',
+      blocked: 'Es wurde nichts getan, oder etwas ist noch anzusehen.',
+      failed: 'Es hat bei einem Fehler angehalten.',
+      lost: 'Die Verbindung brach ab. Der Server hat vielleicht weitergemacht.',
+      password: 'Das Passwort wurde nicht angenommen.',
+      noAnswer: 'Der Server hat nicht geantwortet.',
+      notBack: 'Er kam innert 20 Minuten nicht zurück.',
+    },
     notDone: (host, step) => `${host}: „${step}“ ging nicht durch`,
     nothingNew: 'Es wartete nichts: Es gab nichts zu installieren.',
     settles: (host) =>
-      `${host} ist zurück. StrataProx wartet, bis alles auf ihm wieder gesund ist, höchstens 15 Minuten.`,
+      `${host ? `${host} ist zurück. ` : ''}StrataProx wartet, höchstens 15 Minuten, bis das in Ordnung ist:`,
+    stopWaiting: 'Nicht länger warten',
+    stillWrong:
+      'Er ist aktualisiert und läuft, aber das ist nicht in Ordnung. Seine Gäste bleiben weg, bis du weitermachst.',
     checks: (host) => `StrataProx prüft, ob ${host} gesund ist …`,
     stepwise: 'Oder Schritt für Schritt',
     goOnWith: (host) => `Weiter mit ${host}`,
@@ -241,6 +254,8 @@ export const guided: Translation<typeof en> = {
       title: 'Der Server ist zurück',
       text: 'Bring die letzten Dinge in Ordnung.',
     },
+    through: (host) =>
+      `StrataProx liest den Cluster über ${host}. Solange ${host} aus ist oder neu startet, sieht es nichts, und macht danach von selbst weiter.`,
     finish: 'Die Wartung abschliessen',
     finishSeen: 'Ging oben ein Schritt nicht durch, mach ihn von Hand, bevor du abschliesst.',
     finishText:
@@ -251,7 +266,7 @@ export const guided: Translation<typeof en> = {
     intro:
       'Ein Server nach dem anderen, während die Gäste auf den anderen weiterlaufen. StrataProx prüft das Ergebnis jedes Schritts, bevor der nächste beginnt.',
     introAlone:
-      'Mit einem einzigen Server stehen die Gäste, während er neu startet. Wähle also eine Zeit, in der sie niemand braucht. StrataProx prüft das Ergebnis.',
+      'Mit einem einzigen Server stehen die Gäste, während er neu startet. Wähl also eine Zeit, in der sie niemand braucht. StrataProx prüft das Ergebnis.',
     section: 'Updates',
     sectionText: 'Was auf jedem Server wartet, Stand des letzten Lesens.',
     server: 'Server',
@@ -275,7 +290,7 @@ export const guided: Translation<typeof en> = {
     },
     now: {
       before: {
-        title: 'Prüfe, ob ein Server fehlen darf',
+        title: 'Prüf, ob ein Server fehlen darf',
         text: 'Während einer neu startet, tragen die anderen alles.',
       },
       after: {
@@ -317,7 +332,7 @@ export const guided: Translation<typeof en> = {
       removesPve: (host) =>
         `${host}: Das Update würde Proxmox VE selbst entfernen. Die Paketquellen sind falsch; berichtige sie vor allem anderen.`,
       looked: (host) =>
-        `${host} hat seit Tagen nicht nach Updates gesucht, es können also mehr warten. Prüfe seine Paketquellen und sein Abonnement.`,
+        `${host} hat seit Tagen nicht nach Updates gesucht, es können also mehr warten. Prüf seine Paketquellen und sein Abonnement.`,
       silent: (hosts) =>
         `Was wartet, ist nicht bekannt: ${hosts}. Die Runde funktioniert trotzdem.`,
     },
@@ -413,6 +428,8 @@ export const guided: Translation<typeof en> = {
     },
     after: {
       notRead: 'Der Server wurde seit seinem Update nicht gelesen.',
+      unread: (host) =>
+        `${host} antwortet, aber was er über sich sagt, ist nicht brauchbar. StrataProx weiss darum nicht, ob er gesund ist.`,
       notReadWork: 'Der Server wurde seit deiner Arbeit nicht gelesen.',
       updated: 'Kein Update wartet mehr.',
       left: (n) => (n === 1 ? '1 Update wartet noch.' : `${n} Updates warten noch.`),
@@ -444,8 +461,8 @@ export const guided: Translation<typeof en> = {
         `Eben gelesen: ${n === 1 ? 'Der Gast ist wieder da und läuft' : `Alle ${n} Gäste sind wieder da und laufen`}.`,
       notHome: (names) => `Eben gelesen: nicht zurück, oder sie laufen nicht: ${names}`,
       read: 'Lies die Server noch einmal: Die Gäste sind seit dem letzten Lesen umgezogen.',
-      others:
-        'Auch der Backup-Server und die dritte Stimme bekommen Updates: Führe apt update und apt full-upgrade auch dort aus.',
+      others: (pbs, third) =>
+        `Auch ${pbs && third ? 'der Backup-Server und die dritte Stimme bekommen' : pbs ? 'der Backup-Server bekommt' : 'die dritte Stimme bekommt'} Updates: Führ apt update und apt full-upgrade auch dort aus.`,
       skipped: (hosts) => `Ausgelassen, ihre Updates warten also noch: ${hosts}`,
       text: 'Die Updates werden im Protokoll unter Betrieb → Aufgaben festgehalten.',
       who: 'Erledigt von',
@@ -654,7 +671,7 @@ export const guided: Translation<typeof en> = {
     },
     now: {
       choose: {
-        title: 'Wähle den Gast zum Wiederherstellen',
+        title: 'Wähl den Gast zum Wiederherstellen',
         text: 'Der, der am längsten wartet, ist schon gewählt.',
       },
       restore: {
@@ -689,7 +706,7 @@ export const guided: Translation<typeof en> = {
       volumeKnown: 'Das neuste. Ein anderes geht auch.',
       volumeBad: 'Er sieht so aus: pbs1:backup/vm/100/2026-12-20T01:00:05Z',
       noRoom: (gb, host) =>
-        `Kein Server hat ${gb} GB RAM frei, auch ${host} nicht. Wähle einen kleineren Gast, oder gib der Kopie weniger Speicher, bevor sie startet.`,
+        `Kein Server hat ${gb} GB RAM frei, auch ${host} nicht. Wähl einen kleineren Gast, oder gib der Kopie weniger Speicher, bevor sie startet.`,
       go: 'Test beginnen',
     },
     restore: {
@@ -741,7 +758,7 @@ export const guided: Translation<typeof en> = {
     oldScript:
       'Das letzte Lesen sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
     accounts: (n, admins) =>
-      `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, ${admins === 1 ? 'eines davon darf' : `${admins} davon dürfen`} alles`,
+      `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, ${n === 1 && admins === 1 ? 'es darf' : admins === 1 ? 'eines davon darf' : `${admins} davon dürfen`} alles`,
     who: 'Konto',
     may: 'Darf',
     token: 'API-Token',

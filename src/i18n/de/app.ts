@@ -51,7 +51,7 @@ export const app: Translation<typeof en> = {
     madeBy: 'Gemacht von',
     coffee: 'Spendier mir einen Kaffee',
     disclaimer:
-      'StrataProx kommt ohne Gewährleistung. Prüfe jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',
+      'StrataProx kommt ohne Gewährleistung. Prüf jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',
   },
   disclaimer: {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
@@ -69,9 +69,9 @@ export const app: Translation<typeof en> = {
     `Das geöffnete Projekt liess sich nicht lesen, darum ist jetzt eine ältere Kopie davon offen, zuletzt geändert am ${at}. Der unlesbare Text liegt unter "${backupKey}" im localStorage. Grund: ${reason}`,
   saveFailedTitle: 'Deine Änderungen werden nicht gespeichert',
   saveFailedBody:
-    'Dieser Browser hat keinen Platz mehr für StrataProx. Exportiere das offene Projekt jetzt als Datei; lösche dann Projekte, die du nicht mehr brauchst. Was du bis dahin änderst, ist weg, sobald du die Seite schliesst.',
+    'Dieser Browser hat keinen Platz mehr für StrataProx. Exportiere das offene Projekt jetzt als Datei; lösch dann Projekte, die du nicht mehr brauchst. Was du bis dahin änderst, ist weg, sobald du die Seite schliesst.',
   saveFailedService:
-    'Dieser Browser hat keinen Platz mehr für StrataProx. Solange diese Seite offen ist, werden deine Änderungen weiterhin an StrataProx gesendet. Lösche Projekte, die du nicht mehr brauchst.',
+    'Dieser Browser hat keinen Platz mehr für StrataProx. Solange diese Seite offen ist, werden deine Änderungen weiterhin an StrataProx gesendet. Lösch Projekte, die du nicht mehr brauchst.',
   importFailed: 'Import fehlgeschlagen – das aktuelle Projekt wurde nicht geändert',
   topBar: {
     projectName: 'Projektname',

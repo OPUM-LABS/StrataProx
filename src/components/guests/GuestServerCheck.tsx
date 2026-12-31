@@ -29,11 +29,13 @@ export function GuestServerCheck() {
           {!live.complete && (
             <p className="text-xs text-slate-600 dark:text-slate-400">{c.partial}</p>
           )}
-          {unknown.length === 0 ? (
+          {templates.length > 0 && (
             <p className="text-sm">
-              {c.none}
-              {templates.length > 0 && ` ${c.templates(templates.map((x) => x.name).join(', '))}`}
+              {c.templates(templates.map((x) => `${x.name} (${x.id}, ${x.node})`).join(', '))}
             </p>
+          )}
+          {unknown.length === 0 ? (
+            <p className="text-sm">{c.none}</p>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">

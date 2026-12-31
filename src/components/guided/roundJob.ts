@@ -2,7 +2,7 @@ import { stillRunning } from '../../engine/updateRound.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { canDeploy } from '../../lib/service.ts';
 import { forgetRoundJob, roundJob, roundRead } from '../../lib/serviceApi.ts';
-import type { RoundJob } from '../../lib/serviceTypes.ts';
+import type { RoundJob, RoundKind } from '../../lib/serviceTypes.ts';
 import { useServerReads } from '../output/useServerReads.ts';
 
 export interface RoundJobs {
@@ -21,11 +21,13 @@ const isBack = (job: RoundJob) =>
   (job.step === 'update' && job.restart === false);
 
 /**
- * The step StrataProx runs for this project. After a restart the servers were read: that goes into
+ * The step StrataProx runs for this project. `kinds`: those this page is about. What runs is shown on
+ * every page, but only its own page takes a finished one: it would be lost for that otherwise. After a restart the servers were read: that goes into
  * the project, and `onBack` is told since when the server is a new one. `goesOn` names other steps
  * that need nobody once they went through: `onBack` is told of them as well.
  */
 export function useRoundJob(
+  kinds: readonly RoundKind[],
   onBack: (job: RoundJob) => void,
   goesOn: (job: RoundJob) => boolean = () => false,
   /** A whole server stopped on the way: told once, and the step stays to be looked at. */
@@ -37,6 +39,7 @@ export function useRoundJob(
   const told = useRef(onBack);
   const passes = useRef(goesOn);
   const stops = useRef(onStop);
+  const mine = kinds.join(',');
   useEffect(() => {
     told.current = onBack;
     passes.current = goesOn;
@@ -45,11 +48,11 @@ export function useRoundJob(
   const refresh = useCallback(async () => {
     if (!canDeploy) return;
     try {
-      setJob(await roundJob());
+      setJob(await roundJob(mine.split(',') as RoundKind[]));
     } catch {
       // Not reachable for a moment: what is known stays.
     }
-  }, []);
+  }, [mine]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- set once the service answers
     void refresh();
@@ -62,13 +65,16 @@ export function useRoundJob(
   }, [running, refresh]);
   useEffect(() => {
     if (!job || job.result === null || taken.current === job.startedAt) return;
+    // It ran while this page was open, and is of another one.
+    if (!mine.split(',').includes(job.kind)) return;
+    const its = [job.kind];
     if (job.result !== 'ok') {
       if (job.step !== 'server') return;
       taken.current = job.startedAt;
       stops.current(job);
       // What it found belongs into the project all the same.
       if (job.read)
-        void roundRead().then(
+        void roundRead(its).then(
           (text) => load([{ source: job.host, text }]),
           () => undefined,
         );
@@ -78,9 +84,9 @@ export function useRoundJob(
     taken.current = job.startedAt;
     void (async () => {
       try {
-        const text = job.read ? await roundRead() : null;
+        const text = job.read ? await roundRead(its) : null;
         // Taken once: a later visit must not put this read over a newer one.
-        await forgetRoundJob();
+        await forgetRoundJob(its);
         setJob(null);
         told.current(job);
         if (text) load([{ source: job.host, text }]);
@@ -89,11 +95,11 @@ export function useRoundJob(
         taken.current = '';
       }
     })();
-  }, [job, load]);
+  }, [job, load, mine]);
   const clear = useCallback(() => {
     setJob(null);
-    void forgetRoundJob().catch(() => undefined);
-  }, []);
+    void forgetRoundJob(mine.split(',') as RoundKind[]).catch(() => undefined);
+  }, [mine]);
   return { job, refresh, clear };
 }
 

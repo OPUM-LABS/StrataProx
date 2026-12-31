@@ -38,6 +38,8 @@ export function liveGuests(
   let readAt = '';
   for (const f of reads) {
     if (covered.has(f.host)) continue;
+    // A former member of a cluster that is read already: its old list names the same guests again.
+    if (f.cluster?.nodes.some((n) => covered.has(n))) continue;
     covered.add(f.host);
     f.cluster?.nodes.forEach((n) => covered.add(n));
     guests.push(...f.guests.list!);

@@ -1,3 +1,4 @@
+import { useAwayHost } from './useAway.ts';
 import { usesPbs } from '../../model/backupTargets.ts';
 import { ScriptLine } from './ScriptLine.tsx';
 import { Download, Plug, RefreshCw } from 'lucide-react';
@@ -250,7 +251,9 @@ function ServerRow({
 }) {
   const canEdit = useMayEdit();
   const t = useT().service.reading;
-  const { stoppedAt } = useT().service.reads;
+  const reads = useT().service.reads;
+  const { stoppedAt } = reads;
+  const away = useAwayHost(s, s.error ? s : undefined);
   const [removing, setRemoving] = useState(false);
   const others = otherUsers(s);
   // What the block puts right: the key, or the collector it starts.
@@ -328,7 +331,8 @@ function ServerRow({
         </p>
       )}
       {s.stopped && !s.reading && <p className={muted}>{stoppedAt(time(s.stopped))}</p>}
-      {s.error && !s.reading && (
+      {away !== '' && <p className={muted}>{reads.away(away)}</p>}
+      {s.error && !s.reading && away === '' && (
         <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">
           {t.failedAt(time(s.error.at))} {t.kinds[s.error.kind]}
           {s.error.detail && <span className="block font-mono text-xs">{s.error.detail}</span>}

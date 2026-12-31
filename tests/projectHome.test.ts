@@ -78,6 +78,13 @@ describe('the next step of a project', () => {
     expect(names.at(-1)).toBe('loss');
   });
 
+  it('names the open change, not the one that waits behind it, and a repair before all', () => {
+    const waiting = { ...running, rounds: [round('waits'), round('change')] };
+    expect(all(waiting)).toEqual(['change', 'waits']);
+    const p = { ...waiting, rounds: [round('waits'), round('updates'), { ...round('change'), repair: true as const }] }; // prettier-ignore
+    expect(all(p)).toEqual(['change', 'updates', 'waits']);
+  });
+
   it('asks for a new read first, and keeps what the old one found, with its date', () => {
     const p: HomeInput = { ...running, doubt: true, problems: [line('offline')], warnings: [worn] };
     expect(all({ ...p, due: 1 })).toEqual(['read', 'offline', 'due']);

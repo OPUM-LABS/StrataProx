@@ -292,6 +292,30 @@ function How({
               />
             )}
           </Field>
+          <Field label={m.fields.cores} hint={v.cores === 0 ? m.fields.unknown : undefined}>
+            {(id, hint) => (
+              <NumberStepper
+                id={id}
+                describedBy={hint}
+                value={v.cores}
+                min={0}
+                max={512}
+                onChange={(cores) => onChange({ cores })}
+              />
+            )}
+          </Field>
+          <Field label={m.fields.memory} hint={v.memoryGb === 0 ? m.fields.unknown : undefined}>
+            {(id, hint) => (
+              <NumberStepper
+                id={id}
+                describedBy={hint}
+                value={v.memoryGb}
+                min={0}
+                max={4096}
+                onChange={(memoryGb) => onChange({ memoryGb })}
+              />
+            )}
+          </Field>
           <Field label={m.fields.disks} hint={m.fields.disksHint} className="w-56">
             {(id, hint) => (
               <ValidatedInput

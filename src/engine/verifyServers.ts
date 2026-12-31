@@ -45,6 +45,8 @@ export interface CheckLine {
   text: string;
   /** For a list on a page: the text without its many names, which open with a click. */
   brief?: { text: string; names: string[] };
+  /** What to run on its server. */
+  command?: string;
   /** The one server it is about. */
   host?: string;
   /** Names the matter when the text also counts, e.g. hours. */

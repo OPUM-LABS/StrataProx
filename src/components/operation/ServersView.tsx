@@ -392,7 +392,7 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
       {f && f.disks.length > 0 && (
         <FormSection id="server-disks" title={t.disks(f.disks.length)}>
           <Table
-            head={[t.disk, t.size, t.wear, '', t.model, t.serial]}
+            head={[t.disk, t.size, t.wear, t.usedFor, t.model, t.serial]}
             rows={f.disks.map((d) => [
               <span className="font-mono">{d.name}</span>,
               bytes(d.sizeBytes),

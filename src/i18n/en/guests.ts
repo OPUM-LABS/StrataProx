@@ -973,6 +973,7 @@ export const guests = {
     readAt: (date: string) => `As of ${date}`,
     none: 'Every guest on the servers is in the project.',
     templates: (names: string) => `Templates are no guests and not counted: ${names}.`,
+    template: (host: string) => `Template on ${host}`,
     partial: 'Not every planned server has been read yet.',
     unknownTitle: 'On the servers, but not in the project',
     adopt: 'Take over',

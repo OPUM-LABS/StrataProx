@@ -10,6 +10,7 @@ import {
   moveStages,
   movesCsv,
   parseMoves,
+  plannedTwice,
   suggestEvenings,
   withVmids,
   type Stage,
@@ -123,6 +124,7 @@ export function MovesView() {
     updateMigration({ days: undefined });
   };
   const p = moveProgress(moves);
+  const twice = plannedTwice(moves, guests);
   /** Evenings as they were before they were suggested anew. */
   const [before, setBefore] = useState<ReadonlyMap<string, number> | null>(null);
   /** There are servers to move to. */
@@ -232,6 +234,7 @@ export function MovesView() {
             told &&
             <Banner tone={told.ok ? 'success' : 'error'} title={told.text} onDismiss={() => setTold(null)} /> // prettier-ignore
           }
+          {twice.length > 0 && <Banner tone="warning" title={m.list.both(twice.join(', '))} />}
           {emptied && moves.length === 0 && (
             <Banner tone="info" title={m.list.emptied} onDismiss={() => setEmptied(null)}>
               <Button

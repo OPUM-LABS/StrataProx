@@ -63,7 +63,8 @@ export function ReadyPanel() {
   const { open, total } = countReady(items);
   const bare = withoutBackups(items);
   const todo = items.filter((i) => i.state !== 'ok');
-  const done = items.filter((i) => i.state === 'ok');
+  const taken = items.filter((i) => i.state === 'ok' && i.why === 'accepted');
+  const done = items.filter((i) => i.state === 'ok' && i.why !== 'accepted');
   return (
     <div className="flex flex-col gap-3">
       <div role="status">
@@ -75,6 +76,12 @@ export function ReadyPanel() {
         </Banner>
       </div>
       {todo.length > 0 && <ReadyRows items={todo} />}
+      {/* Decided is not the same as in order. */}
+      {taken.length > 0 && (
+        <Fold id="ready-accepted" title={t.acceptedRisks(taken.length)}>
+          <ReadyRows items={taken} />
+        </Fold>
+      )}
       {done.length > 0 && (
         <Fold id="ready-done" title={t.inOrder(done.length)}>
           <ReadyRows items={done} />

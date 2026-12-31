@@ -98,7 +98,7 @@ export const backup: Translation<typeof en> = {
     label: 'Persönliche Admin-Konten',
     title: 'Nur root ist geplant',
     detail:
-      'Wer sich als root@pam anmeldet, teilt ein Passwort, und das Task-Log kann nicht sagen, wer was geändert hat. Ein Admin-Konto pro Person planen, jedes mit zweitem Faktor, und root für die Konsole behalten.',
+      'Wer sich als root@pam anmeldet, teilt ein Passwort, und das Protokoll der Aufgaben kann nicht sagen, wer was geändert hat. Ein Admin-Konto pro Person planen, jedes mit zweitem Faktor, und root für die Konsole behalten.',
   },
   'backup.short-retention': {
     label: 'Aufbewahrung reicht weit genug zurück',
@@ -115,7 +115,7 @@ export const backup: Translation<typeof en> = {
     fullTitle: 'Die Backups passen nicht auf den Datastore',
     maybeTitle: 'Der Datastore könnte knapp werden',
     detail: (disk, usual, most) =>
-      `Der Datastore hat ${disk} TB. Die aufbewahrten Backups brauchen gewöhnlich etwa ${usual} TB und höchstens etwa ${most} TB, wobei 20 % für die Garbage Collection frei bleiben. Platz ergänzen, die Aufbewahrung kürzen oder die Änderungsrate prüfen.`,
+      `Der Datastore hat ${disk} TB. Die aufbewahrten Backups brauchen gewöhnlich etwa ${usual} TB; mit ${most} TB bist du auf der sicheren Seite. Beides lässt 20 % für die Garbage Collection frei. Platz ergänzen, die Aufbewahrung kürzen oder die Änderungsrate prüfen.`,
   },
   'backup.storage-size': {
     label: 'Backups passen auf den Speicher und in die Kopie',
@@ -166,10 +166,10 @@ export const backup: Translation<typeof en> = {
       'Die Backups verlassen auch das Gebäude unverschlüsselt. Wer an eine der Kopien kommt, kann die Daten jedes Gasts lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
   },
   'security.wide-sources': {
-    label: 'Wenige Netze erreichen GUI und SSH',
+    label: 'Wenige Netze erreichen Weboberfläche und SSH',
     title: (nets) => `Sehr weite Admin-Quellen: ${nets}`,
     detail:
-      'Die Firewall lässt über 65 000 Adressen an GUI und SSH, sie schützt sie also kaum. Das Management-Netz, ein VPN oder einzelne Admin-Computer angeben.',
+      'Die Firewall lässt über 65 000 Adressen an Weboberfläche und SSH, sie schützt sie also kaum. Das Management-Netz, ein VPN oder einzelne Admin-Computer angeben.',
   },
   'security.acme-domain': {
     label: 'Let’s Encrypt kann die Domain prüfen',
@@ -187,7 +187,7 @@ export const backup: Translation<typeof en> = {
     label: 'Jedes Gerät hat einen Platz in einem Rack',
     title: 'Nicht alles passt in die Racks',
     detail:
-      'Für diese Geräte ist in den Racks ihres Raums kein Platz frei, der hoch genug ist. Füge ein Rack hinzu, wähle ein höheres, oder rücke die anderen zusammen.',
+      'Für diese Geräte ist in den Racks ihres Raums kein Platz frei, der hoch genug ist. Füge ein Rack hinzu, wähl ein höheres, oder rücke die anderen zusammen.',
     units: (n) => `${n} ${n === 1 ? 'Höheneinheit' : 'Höheneinheiten'}`,
   },
   'power.no-ups': {

@@ -16,6 +16,8 @@ export function GuestTips({ guest }: { guest: Guest }) {
   const [, navigate] = useRoute();
   const guide = useMemo(() => guestGuide(config, servers, locale), [config, servers, locale]);
   const { device } = guest;
+  const mistakes = guide.find((s) => s.id === 'mistakes');
+  const wrong = new Set(mistakes?.items.map((i) => i.id));
   const items = [
     ...(device === 'none'
       ? []
@@ -48,7 +50,14 @@ export function GuestTips({ guest }: { guest: Guest }) {
         </a>
       }
     >
-      <GuideItems items={items} />
+      <GuideItems items={items.filter((i) => !wrong.has(i.id))} />
+      {items.some((i) => wrong.has(i.id)) && (
+        <section className="flex flex-col gap-2">
+          {/* Without the heading their titles would read as advice. */}
+          <h3 className="text-base font-semibold">{mistakes!.title}</h3>
+          <GuideItems items={items.filter((i) => wrong.has(i.id))} />
+        </section>
+      )}
     </FormSection>
   );
 }

@@ -70,11 +70,16 @@ export function withCovered(
   config: ProjectConfig,
   way: CoverWay,
   ids: readonly number[],
+  /** When, so that nobody is alarmed about them before the job has run. */
+  now: Date = new Date(),
 ): ProjectConfig {
   const jobs = config.backup.jobs ?? [];
   const guests = [...new Set([...way.job.guests, ...ids])].sort((a, b) => a - b);
   const job = { ...way.job, guests };
   const all = jobs.length === 0 && way.beside ? [way.beside] : jobs;
   const next = way.way === 'add' ? jobs.map((j) => (j.id === job.id ? job : j)) : [...all, job];
-  return { ...config, backup: { ...config.backup, jobs: next } };
+  const at = now.toISOString();
+  const recent = Object.entries(config.backup.joined ?? {}).filter(([, d]) => now.getTime() - Date.parse(d) < 14 * 86_400_000); // prettier-ignore
+  const joined = Object.fromEntries([...recent, ...ids.map((id) => [String(id), at] as const)]);
+  return { ...config, backup: { ...config.backup, jobs: next, joined } };
 }

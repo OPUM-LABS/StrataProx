@@ -34,6 +34,8 @@ export function storedLines(
   locale: Locale,
   /** When the backup job runs, as a calendar event of systemd. */
   schedule = '',
+  /** When a guest got into its job, by its ID. */
+  joined: Readonly<Record<string, string>> = {},
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.backupState;
   const all = coverOf(guests, reads, now, schedule);
@@ -66,7 +68,15 @@ export function storedLines(
     });
   const covered = all.filter((c) => c.job);
   if (covered.length === 0) return lines;
-  const none = named(covered.filter((c) => c.worth === 'none'));
+  /** In the job since, and it has not run on their server after that. */
+  const early = (c: GuestCover) => {
+    const at = Date.parse(joined[String(c.guest.id)] ?? '') / 1000;
+    const run = reads.find((f) => f.host === c.guest.node)?.backups?.find((b) => b.guest === null);
+    return c.worth === 'none' && at > 0 && !(run && run.end > at) && now / 1000 - at < OLD_DAYS * DAY; // prettier-ignore
+  };
+  const soon = named(covered.filter(early));
+  if (soon.length > 0) lines.push({ state: 'pass', text: t.soon(list(soon)), ...brief(soon, t.many.soon) }); // prettier-ignore
+  const none = named(covered.filter((c) => c.worth === 'none' && !early(c)));
   // A damaged one can be old as well.
   const old = aged(covered.filter((c) => c.days !== null && now / 1000 - c.newest!.newest > OLD_DAYS * DAY)); // prettier-ignore
   // One missed night is seen the day after, not a week later.
@@ -95,7 +105,7 @@ export function storedLines(
       text: t.late(list(late)),
       ...brief(late, t.many.late),
     });
-  if (none.length + old.length + late.length === 0)
+  if (none.length + old.length + late.length + soon.length === 0)
     lines.push({
       state: 'pass',
       text: t.fresh(
@@ -107,14 +117,18 @@ export function storedLines(
   // Only a Proxmox Backup Server checks what it holds.
   const checkable = covered.filter((c) => c.newest?.type === 'pbs');
   if (checkable.length > 0 && damaged.length === 0) {
+    /** The job that checks them runs once a day: the very first one of today is still to come. */
+    const firstOne = ({ newest: b }: GuestCover) =>
+      b!.count === 1 && !b!.lastGood && now / 1000 - b!.newest < 1.5 * DAY;
+    const checked = checkable.filter((c) => !firstOne(c)).length;
     const unchecked = checkable
+      .filter((c) => !firstOne(c))
       .filter(({ newest: b }) => !b!.lastGood || now / 1000 - b!.lastGood > CHECKED_DAYS * DAY)
       .map((c) => nameOf(c.guest));
-    lines.push(
-      unchecked.length > 0
-        ? { state: 'unknown', text: t.unchecked(list(unchecked)) }
-        : { state: 'pass', text: t.checked(checkable.length) },
-    );
+    if (unchecked.length > 0) lines.push({ state: 'unknown', text: t.unchecked(list(unchecked)) });
+    else if (checked > 0) lines.push({ state: 'pass', text: t.checked(checked, checkable.length) });
+    const first = named(checkable.filter(firstOne));
+    if (first.length > 0) lines.push({ state: 'pass', text: t.checkComes(list(first)) });
   }
   return lines;
 }

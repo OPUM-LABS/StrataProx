@@ -1,7 +1,7 @@
 import { KeptAccessSchema } from './accessFacts.ts';
 import { BackupServerFactsSchema } from './backupFacts.ts';
 import { GuestKeySchema, GuestsSchema } from './guests.ts';
-import { ServerFactsSchema } from './serverFacts.ts';
+import { LiveGuestSchema, ServerFactsSchema, TemplateSchema } from './serverFacts.ts';
 import { z } from 'zod';
 
 /**
@@ -1409,6 +1409,8 @@ export const BackupTimesSchema = z.object({
 export type BackupTimes = z.infer<typeof BackupTimesSchema>;
 
 export const BackupSchema = z.object({
+  /** When StrataProx put a guest into a job, by its ID: its first backup comes with the next run. */
+  joined: z.record(z.string().regex(/^\d{1,9}$/), isoDate).optional(),
   solution: BackupSolutionSchema,
   /** What the `other` solution is called, such as Bacula; StrataProx does not set it up. */
   product: z.string().trim().max(60, { error: 'At most 60 characters' }).optional(),
@@ -2276,6 +2278,29 @@ export const RepairSchema = z.object({
 });
 export type Repair = z.infer<typeof RepairSchema>;
 
+/**
+ * What was known of a server when it died (engine/deadServer.ts). Later reads know less and less of
+ * it: its guests count as off, then its folder is gone, then a new server has its name.
+ */
+export const KnownDeadSchema = z.object({
+  /** When that was read; '' = never. */
+  readAt: z.string().max(40),
+  /** Its last read by itself: its disks and pools. */
+  own: ServerFactsSchema.optional(),
+  /** Its guests, running or not as long as it lived; null = no read lists them. */
+  guests: z.array(LiveGuestSchema).max(10_000).nullable(),
+  /** No read is from before the failure: whether one that is off now ran, nobody knows. */
+  unsure: z.literal(true).optional(),
+  templates: z.array(TemplateSchema).max(1000),
+  /** Its Ceph disks by ID; null = not read. */
+  osds: z.array(z.int().min(0)).max(4096).nullable(),
+  /** Whether a monitor of Ceph ran on it; null = not known. */
+  mon: z.boolean().nullable(),
+  /** Those of them without any backup, by ID. */
+  unsaved: z.array(z.int().min(0)).max(10_000),
+});
+export type KnownDead = z.infer<typeof KnownDeadSchema>;
+
 const PlainChangeSchema = z.object({
   name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
   startedAt: isoDate,
@@ -2287,6 +2312,7 @@ const PlainChangeSchema = z.object({
   /** The server that leaves next: this change brings the one that takes its place. */
   then: z.object({ remove: z.int().min(1).max(MAX_NODES) }).optional(),
   repair: RepairSchema.optional(),
+  known: KnownDeadSchema.optional(),
   /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the
    * target. Cancelling puts it back in its place.

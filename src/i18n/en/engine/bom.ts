@@ -22,6 +22,8 @@ export const bom = {
   upgrades: (n: number, hosts: string) => `${n} of them for ${hosts}, already there with less`,
   serversCluster: (n: number) => `${n}-server cluster`,
   serversSingle: 'standalone server',
+  serverNeeds:
+    'two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD',
   serverHeight: (units: number) => `${units} rack unit${units === 1 ? '' : 's'} high`,
   rails: 'Rail kit',
   railsReason: 'made for the model of the server',
@@ -59,7 +61,7 @@ export const bom = {
   notEntered: 'not entered in the design',
   sizeOpen: 'size open',
   sizeReckoned: (usual: string, most: string) =>
-    `size open: usually about ${usual} TB usable, at most ${most} TB`,
+    `size open: ${most} TB usable to be on the safe side, at least ${usual} TB`,
   roomLink: (fibres: number, copper: number) =>
     `Line between the two rooms: ${[fibres ? `${fibres} single fibres` : '', copper ? `${copper} copper cables` : ''].filter(Boolean).join(', ') || 'open'}`,
   roomLinkReason:
@@ -131,6 +133,7 @@ export const bom = {
   osd: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (Ceph OSD)`,
   zfsDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (ZFS pool)`,
   localDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (local storage)`,
+  hba: 'connected directly (HBA), not through a RAID controller',
   osdEven: (perNode: number) => `${perNode} per server`,
   osdServers: (servers: number) => `on ${servers} server${servers === 1 ? '' : 's'}`,
   switch: 'Switch',
@@ -177,6 +180,9 @@ export const bom = {
   pbs: 'Proxmox Backup Server',
   pbsDedicated: 'dedicated host with its own disks',
   pbsRemote: 'at the remote site',
+  /** As Proxmox recommends it. */
+  pbsNeeds: (ram: string) =>
+    `at least 4 cores and ${ram} GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller`,
   veeam: 'Veeam Backup & Replication server',
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
   dualNics: 'two NICs, one per switch',

@@ -59,7 +59,10 @@ export const rooms = {
     plugsOpen: (plugs: number) =>
       `${plugs === 1 ? '1 plug goes' : `${plugs} plugs go`} into it. With the number of its outlets, StrataProx tells whether a power strip (PDU) is needed.`,
     plugsFit: (plugs: number, outlets: number) =>
-      `${plugs} of ${outlets} outlets in use: no power strip (PDU) needed.`,
+      `${plugs} of ${outlets} outlets in use: no power strip (PDU) needed here.`,
+    /** One UPS only, and a strip on the order list. */
+    plugsOther:
+      'The other power supply of each device hangs on the mains, over a power strip of its own.',
     plugsShort: (plugs: number, outlets: number) =>
       `${plugs} plugs, but only ${outlets} ${outlets === 1 ? 'outlet' : 'outlets'}: it needs a power strip (PDU) with at least ${plugs}.`,
     address: 'Address',

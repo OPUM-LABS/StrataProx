@@ -51,6 +51,25 @@ describe('the backups of the guests', () => {
     expect(damaged.join()).toContain('fail: The backup server found damage in the newest backup of: g200'); // prettier-ignore
     expect(damaged.join()).not.toContain('found it sound');
     expect(lines([guest(100), guest(200, { verified: null, lastGood: null })]).join()).toContain('unknown: The backup server has not checked a backup lately of: g200'); // prettier-ignore
+    // Only the very first one of today is still to be checked, and nobody says that it is sound.
+    const first = lines([guest(100), guest(200, { count: 1, verified: null, lastGood: null })]);
+    expect(first.join()).toContain('pass: The first backup is new, the backup server checks it with its next run: g200'); // prettier-ignore
+    expect(first.join()).toContain('a backup of 1 of 2 guests and found it sound');
+  });
+
+  it('raise no alarm about a guest that got into its job after the last run', () => {
+    const at = (joined: Record<string, string>, end: number) =>
+      storedLines(
+        [live(100), live(200)],
+        read([guest(100)]).map((f) => ({ ...f, backups: [{ guest: null, ok: true, start: end - 60, end }] })) as unknown as ServerFacts[], // prettier-ignore
+        ...([NOW, 'en', '02:00', joined] as const),
+      ).map((l) => `${l.state}: ${l.text}`);
+    const joined = { '200': new Date(NOW - 3_600_000).toISOString() };
+    expect(at(joined, S - 0.3 * DAY).join()).toContain('pass: In a backup job since a short while, the first backup comes with its next run: g200'); // prettier-ignore
+    expect(at(joined, S - 0.3 * DAY).join()).not.toContain('fail');
+    // The job ran since, and there is still none.
+    expect(at(joined, S - 60).join()).toContain('fail: In a backup job, but no backup is there: g200'); // prettier-ignore
+    expect(at({}, S - 0.3 * DAY).join()).toContain('fail: In a backup job, but no backup is there: g200'); // prettier-ignore
   });
 
   it('are named when there is none and nobody told of a job either', () => {

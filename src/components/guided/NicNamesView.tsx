@@ -92,6 +92,7 @@ export function NicNamesView({ onBack }: { onBack: () => void }) {
   const isPart = (job: RoundJob, part = job.step === 'restart' ? 'update' : job.step) =>
     job.kind === 'nics' && job.server === now && round?.part === part;
   const jobs = useRoundJob(
+    ['nics'],
     (job) => {
       // Its restart is part of this one: what is read from here on is about the new names.
       if (isPart(job)) next(job.step === 'restart' ? new Date(job.startedAt) : new Date());

@@ -2,14 +2,13 @@ import { GuestsInChange } from './GuestsInChange.tsx';
 import { useGuestWork } from './useGuestWork.ts';
 import { ArrowUp, CircleCheck, ListPlus, Pencil, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { guestsBack } from '../../engine/changeGuests.ts';
+import { changedSince, guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
-import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
-import { canWait, waitingChanges } from '../../lib/pausedChange.ts';
+import { canWait, doneSteps, waitingChanges } from '../../lib/pausedChange.ts';
 import { goesOnAfter, waitingSteps } from '../../lib/goesOn.ts';
 import { useChangeNews } from '../../store/changeNews.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -88,9 +87,10 @@ export function OpenChange({
       })),
     [change, servers, locale],
   );
-  const next = changeNext(plan, ticks);
+  const next = changeNext(plan, ticks, plan.onlyDesign || changedSince(guests, change.guests).size > 0); // prettier-ignore
   const blocked = plan.blockers.length > 0;
-  const begun = plan.change.filter((s) => isDone(ticks, s.key)).length;
+  /** As the history counts them. */
+  const begun = doneSteps(ticks).length;
   /** New critical findings and warnings: the target is less safe than the cluster today. */
   const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
   const intro = {
@@ -132,7 +132,16 @@ export function OpenChange({
       text: plan.onlyDesign ? (guestWork ? c.onlyGuests : c.onlyDesign) : c.nothing,
       go: onEditTarget,
     },
-    finish: { title: g.finish, text: g.finishText, go: () => goToSection('change-finish') },
+    finish: {
+      title: g.finish,
+      text:
+        plan.change.length + plan.unplanned.length > 0
+          ? g.finishText
+          : guestWork
+            ? c.onlyGuests
+            : g.finishPlain,
+      go: () => goToSection('change-finish'),
+    },
     ...(Object.fromEntries(
       next.stages
         .filter((s) => s.id === 'before' || s.id === 'change' || s.id === 'after')
@@ -161,9 +170,9 @@ export function OpenChange({
   return (
     <>
       {replaced && <DeploymentReplaces host={replaced.hostname} />}
-      {waits.map(({ name, steps }) => (
+      {waits.map(({ name, steps }, i) => (
         <Banner key={name} tone="info" title={c.paused.waits(name)}>
-          <p>{c.paused.goesOn}</p>
+          <p>{i === 0 ? c.paused.goesOn : c.paused.goesOnThen(waits[i - 1]!.name)}</p>
           {steps.length > 0 && (
             <>
               <p>{c.paused.begun(steps.length)}</p>
@@ -202,6 +211,7 @@ export function OpenChange({
               begun > 0 ? (replaced ? c.cancelDead(begun, replaced.hostname) : c.cancelStarted(begun)) : c.cancelConfirm, // prettier-ignore
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),
+              change.repair && picture.facts.length > 0 && c.cancelEdits(picture.facts.slice(0, NAMED).map((f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`).join('; ')), // prettier-ignore
               change.prepared && prepared < MAX_PREPARED && c.cancelPrepared,
               change.paused && c.paused.backSoon(change.paused.change.name),
             ];

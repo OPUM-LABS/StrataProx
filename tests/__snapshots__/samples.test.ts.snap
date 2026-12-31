@@ -73,25 +73,25 @@ Everything this design needs, with the reason. Prices are up to you.
 | 4× | 1 GbE network port, RJ45 | 2 per server |
 | 4× | 2.5 GbE network port, RJ45 | 2 per server |
 | 4× | Boot SSD, 480 GB, consumer class | 2 per server, ZFS mirror |
-| 4× | NVMe SSD, 1.92 TB (ZFS pool), consumer class | 2 per server |
+| 4× | NVMe SSD, 1.92 TB (ZFS pool), consumer class | 2 per server; connected directly (HBA), not through a RAID controller |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 2 × 2.5 GbE RJ45, 2 × 1 GbE RJ45 for the servers (see the port plan); 4 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 5 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 17× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 5 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
 | 2× | Patch cable RJ45 Cat 6, length open | QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
-| 1× | Proxmox Backup Server, datastore 4 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 4 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 8 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Offsite backup target, datastore 4 TB usable | second PBS or storage for the offsite copy |
 
 ### Design check
 
-64 of 72 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+63 of 71 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
 #### Recommendations
 
 - **HA with ZFS replication may lose recent writes** — Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another server it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#pvesr_schedule_time_format))
-- **The datastore could become tight** — The datastore has 4 TB. The kept backups usually need about 2.8 TB and at most about 6.9 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 4 TB. The kept backups usually need about 2.8 TB; with 6.9 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
@@ -3118,7 +3118,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond0
   \`\`\`
 
-- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. nic1 is down: backups stop. No server reaches the QDevice any more: its vote is missing until the switch is back. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: Without nic1, web UI, SSH and API are unreachable. Without nic1, backups stop. No server reaches the QDevice any more: its vote is missing until the switch is back. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1, from its BMC console (management is down)
@@ -3324,31 +3324,31 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 3× | Proxmox VE server | 3-server cluster |
+| 3× | Proxmox VE server | 3-server cluster; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 3× | CPU with 32 cores | 1 per server |
 | 3× | 384 GB RAM | 1 per server |
 | 6× | 1 GbE network port, RJ45 | 2 per server |
 | 12× | 25 GbE network port, SFP28 | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server |
+| 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server; connected directly (HBA), not through a RAID controller |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 25 GbE SFP28, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or plan them on another switch that has them; 2 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 14× | DAC cable SFP28, 25 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
 | 2× | DAC cable SFP+, 10 GbE, 3 m | backup server to switch |
-| 1× | Proxmox Backup Server, datastore 30 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 30 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Offsite backup target, datastore 30 TB usable | second PBS or storage for the offsite copy |
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
 ### Design check
 
-67 of 75 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+66 of 74 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **3-server Ceph cannot self-heal** — Three servers run size=3/min_size=2 pools fine, but after a server failure Ceph has nowhere to re-create the third copy and stays degraded until the server returns. A 4th server allows automatic recovery. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
-- **The datastore could become tight** — The datastore has 30 TB. The kept backups usually need about 23 TB and at most about 55 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 30 TB. The kept backups usually need about 23 TB; with 55 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
@@ -7271,7 +7271,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. nic1 is down: backups stop. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: Without nic1, web UI, SSH and API are unreachable. Without nic1, backups stop. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1, from its BMC console (management is down)
@@ -7494,28 +7494,28 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 3× | Proxmox VE server | 3-server cluster |
+| 3× | Proxmox VE server | 3-server cluster; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 3× | CPU with 16 cores | 1 per server |
 | 3× | 256 GB RAM | 1 per server |
 | 12× | 1 GbE network port, RJ45 | 4 per server |
 | 6× | 25 GbE network port, SFP28 | 2 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 12× | SATA/SAS SSD, 1.92 TB (Ceph OSD) | 4 per server |
+| 12× | SATA/SAS SSD, 1.92 TB (Ceph OSD) | 4 per server; connected directly (HBA), not through a RAID controller |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 1 GbE RJ45 for the servers (see the port plan); 2 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 22× | Patch cable RJ45 Cat 6, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 6 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
 | 3× | DAC cable SFP28, 25 GbE, 3 m | full mesh: one cable between each pair of the 3 servers |
-| 1× | Proxmox Backup Server, datastore 16 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 16 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 32 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Offsite backup target, datastore 16 TB usable | second PBS or storage for the offsite copy |
 
 ### Design check
 
-70 of 78 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+69 of 77 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **3-server Ceph cannot self-heal** — Three servers run size=3/min_size=2 pools fine, but after a server failure Ceph has nowhere to re-create the third copy and stays degraded until the server returns. A 4th server allows automatic recovery. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
-- **The datastore could become tight** — The datastore has 16 TB. The kept backups usually need about 11 TB and at most about 28 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 16 TB. The kept backups usually need about 11 TB; with 28 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag VM traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
@@ -11788,7 +11788,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 3× | Proxmox VE server | 3-server cluster |
+| 3× | Proxmox VE server | 3-server cluster; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 3× | CPU with 16 cores | 1 per server |
 | 3× | 256 GB RAM | 1 per server |
 | 6× | 1 GbE network port, RJ45 | 2 per server |
@@ -11798,7 +11798,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 7 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 18× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × NAS nas-vm to switch |
 | 13× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 7 × remote maintenance (BMCs and management ports) |
-| 1× | Proxmox Backup Server, datastore 36 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 36 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Offsite backup target, datastore 36 TB usable | second PBS or storage for the offsite copy |
 | 1× | NAS, 20 TB usable | shared storage for the VM disks; ports on both switches |
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
@@ -11806,11 +11806,11 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-63 of 70 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
+62 of 69 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
 
 #### Recommendations
 
-- **The datastore could become tight** — The datastore has 36 TB. The kept backups usually need about 28 TB and at most about 69 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 36 TB. The kept backups usually need about 28 TB; with 69 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
@@ -15468,7 +15468,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. nic1 is down: backups stop. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. nas-vm keeps serving over its ports on Switch A. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: Without nic1, web UI, SSH and API are unreachable. Without nic1, backups stop. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. nas-vm keeps serving over its ports on Switch A. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1, from its BMC console (management is down)
@@ -15673,30 +15673,30 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 3× | Proxmox VE server | 3-server cluster |
+| 3× | Proxmox VE server | 3-server cluster; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 3× | CPU with 16 cores | 1 per server |
 | 3× | 256 GB RAM | 1 per server |
 | 6× | 1 GbE network port, RJ45 | 2 per server |
 | 12× | 10 GbE network port, SFP+ | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 18× | SATA/SAS SSD, 3.84 TB (ZFS pool) | 6 per server |
+| 18× | SATA/SAS SSD, 3.84 TB (ZFS pool) | 6 per server; connected directly (HBA), not through a RAID controller |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or plan them on another switch that has them; 2 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 16× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
-| 1× | Proxmox Backup Server, datastore 24 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 24 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 32 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Offsite backup target, datastore 24 TB usable | second PBS or storage for the offsite copy |
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
 ### Design check
 
-61 of 68 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+60 of 67 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **HA with ZFS replication may lose recent writes** — Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another server it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#pvesr_schedule_time_format))
-- **The datastore could become tight** — The datastore has 24 TB. The kept backups usually need about 17 TB and at most about 41 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 24 TB. The kept backups usually need about 17 TB; with 41 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
@@ -19312,7 +19312,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. nic1 is down: backups stop. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: Without nic1, web UI, SSH and API are unreachable. Without nic1, backups stop. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1, from its BMC console (management is down)
@@ -19526,7 +19526,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 4× | Proxmox VE server | 4-server cluster |
+| 4× | Proxmox VE server | 4-server cluster; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 4× | CPU with 24 cores | 1 per server |
 | 4× | 512 GB RAM | 1 per server |
 | 8× | 1 GbE network port, RJ45 | 2 per server |
@@ -19543,7 +19543,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 20× | Transceiver SFP28 25GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
 | 2× | Transceiver SFP+ 10GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
-| 1× | Proxmox Backup Server, datastore 50 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 50 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Offsite backup target, datastore 50 TB usable | second PBS or storage for the offsite copy |
 | 2× | SAN with 2 controllers, 30 TB usable | two arrays mirrored with metro mirroring, one per room |
 | 1× | Witness for the mirrored arrays | in a third room: decides which array carries on when the mirror link fails |
@@ -19552,11 +19552,11 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-78 of 85 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+77 of 84 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
-- **The datastore could become tight** — The datastore has 50 TB. The kept backups usually need about 43 TB and at most about 103 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 50 TB. The kept backups usually need about 43 TB; with 103 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. With one address on each side, iSCSI has only one path, whatever stands under “Paths”. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
@@ -24416,7 +24416,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 4× | Proxmox VE server | 4-server cluster |
+| 4× | Proxmox VE server | 4-server cluster; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 4× | CPU with 24 cores | 1 per server |
 | 4× | 512 GB RAM | 1 per server |
 | 8× | 1 GbE network port, RJ45 | 2 per server |
@@ -24428,7 +24428,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 18× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 10 × remote maintenance (BMCs and management ports) |
 | 2× | Patch cable RJ45 Cat 6, length open | QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
-| 1× | Proxmox Backup Server, datastore 40 TB usable | dedicated host with its own disks; two NICs, one per switch |
+| 1× | Proxmox Backup Server, datastore 40 TB usable | dedicated host with its own disks; two NICs, one per switch; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 | 1× | Veeam Backup & Replication server | runs Veeam and its Proxmox VE worker VMs; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 40 TB usable | second PBS or storage for the offsite copy |
 | 1× | SAN with 2 controllers, 20 TB usable | shared storage for the VM disks; ports on both switches |
@@ -24437,11 +24437,11 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-67 of 78 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
+66 of 77 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
 
 #### Recommendations
 
-- **The datastore could become tight** — The datastore has 40 TB. The kept backups usually need about 34 TB and at most about 83 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 40 TB. The kept backups usually need about 34 TB; with 83 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **Management only on one switch: nic1** — If that switch fails, the VMs go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
@@ -29053,7 +29053,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. nic1 is down: backups stop. No server reaches the QDevice any more: its vote is missing until the switch is back. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. san-lvm keeps serving over its ports on Switch A. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: Without nic1, web UI, SSH and API are unreachable. Without nic1, backups stop. No server reaches the QDevice any more: its vote is missing until the switch is back. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. san-lvm keeps serving over its ports on Switch A. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1, from its BMC console (management is down)
@@ -29257,7 +29257,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 | Count | Item | Why |
 | --- | --- | --- |
-| 1× | Proxmox VE server | standalone server |
+| 1× | Proxmox VE server | standalone server; two power supplies; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | CPU with 8 cores | 1 per server |
 | 1× | 64 GB RAM | 1 per server |
 | 2× | 1 GbE network port, RJ45 | 2 per server |
@@ -29265,7 +29265,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 2× | Switch with MLAG/MC-LAG or stacking | each 1 × 1 GbE RJ45 for the servers (see the port plan); plus uplinks |
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 3 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 7× | Patch cable RJ45 Cat 6, 3 m | 2 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 3 × remote maintenance (BMCs and management ports) |
-| 1× | Proxmox Backup Server, datastore 4 TB usable | at the remote site |
+| 1× | Proxmox Backup Server, datastore 4 TB usable | at the remote site; at least 4 cores and 8 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
 
 ### Design check
 
@@ -29274,7 +29274,7 @@ Everything this design needs, with the reason. Prices are up to you.
 #### Recommendations
 
 - **Replication needs a second server** — Storage replication (pvesr) copies ZFS volumes between servers of the cluster. On a standalone host this is plain local ZFS — backups are the only copy. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#_managing_jobs))
-- **The datastore could become tight** — The datastore has 4 TB. The kept backups usually need about 2.8 TB and at most about 6.9 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
+- **The datastore could become tight** — The datastore has 4 TB. The kept backups usually need about 2.8 TB; with 6.9 TB you are on the safe side. Both leave 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network

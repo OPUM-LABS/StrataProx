@@ -137,7 +137,10 @@ export const trouble = {
       vmFiles:
         'For a VM, bring the guest back beside the present one (the second choice above), start it without network, and copy the files out of it.',
       newId: (storage: string) =>
-        `In the list on the left, click the storage ${storage}, then Backups. Click the backup and choose Restore.`,
+        `In the list on the left, click the storage ${storage}, then Backups.`,
+      /** Only once the right one is chosen. */
+      open2: 'With that backup selected, click Restore.',
+      theGuest: 'the guest',
       free: 'Give it a VM ID that is free, tick “Unique”, and leave “Start after restore” off.',
       network:
         'Before the first start: Hardware → Network Device → Edit → tick “Disconnect” (for a container: Network → Edit → tick “Disconnect”). Two machines with the same name and address would disturb each other.',
@@ -172,6 +175,8 @@ export const trouble = {
     },
     startThem: (host: string, to: string) =>
       `Only when ${host} is off and unplugged, or a guest runs twice and destroys its disk. In the shell of ${to}:`,
+    stuckBare: (guests: string) =>
+      `There is no backup of ${guests}: the disks in this server are all there is. Keep them, whatever happens to it.`,
     stuckText:
       'Those that do not come back: repair the server, or restore them from a backup on another one.',
     page: (host: string) => `To the page of ${host}`,

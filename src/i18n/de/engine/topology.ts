@@ -47,7 +47,7 @@ export const topology: Translation<typeof en> = {
   },
   pbs: {
     vmTitle: 'PBS als VM',
-    title: 'Backup Server',
+    title: 'Backup-Server',
     vmSub: 'läuft auf diesem Cluster',
     remoteSub: 'PBS · externer Standort',
     dedicatedSub: 'PBS · eigener Host',
@@ -202,24 +202,22 @@ export const topology: Translation<typeof en> = {
       `Corosync: ${hosts} erreicht die anderen Server nicht mehr, weil zwischen ihren Switches kein Kabel bleibt${ha ? '. HA startet neu' : ''}.`,
     netApart: (hosts, net) =>
       `${net}: ${hosts} erreicht die anderen nicht mehr, weil zwischen ihren Switches kein Kabel bleibt.`,
-    vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,
+    vmDown: (link) => `Ohne ${link} verlieren die VMs ihr Netzwerk.`,
     bridgeDown: (bridge, link) =>
-      `${link} ist ausgefallen, das einzige Kabel von ${bridge}: Die VMs auf ${bridge} verlieren ihr Netzwerk.`,
-    cephPublicDown: (link) =>
-      `${link} ist ausgefallen: Das Public-Netz von Ceph fehlt, VM-Disks hängen.`,
+      `Ohne ${link}, das einzige Kabel von ${bridge}, verlieren die VMs auf ${bridge} ihr Netzwerk.`,
+    cephPublicDown: (link) => `Ohne ${link} fehlt das Public-Netz von Ceph, und VM-Disks hängen.`,
     cephClusterDown: (link) =>
-      `${link} ist ausgefallen: Das Cluster-Netz von Ceph fehlt, OSDs können nicht replizieren und I/O steht.`,
+      `Ohne ${link} fehlt das Cluster-Netz von Ceph: OSDs können nicht replizieren, und I/O steht.`,
     storageDown: (link, ids) =>
-      `${link} ist ausgefallen: Das Speichernetz zu ${ids} fehlt, VM-Disks dort hängen.`,
+      `Ohne ${link} fehlt das Speichernetz zu ${ids}, und VM-Disks dort hängen.`,
     storageNetFiles: (link, ids) =>
-      `${link} ist ausgefallen: Das Speichernetz zu ${ids} fehlt, Backups und Dateien dort sind weg, bis es wieder da ist. Die Gäste laufen weiter.`,
+      `Ohne ${link} fehlt das Speichernetz zu ${ids}, und Backups und Dateien dort sind weg, bis es wieder da ist. Die Gäste laufen weiter.`,
     corosyncDown: (ha) =>
-      `Alle Corosync-Links sind ausgefallen: Die Server verlieren das Quorum${ha ? ' und HA fenct (rebootet) sie' : ''}.`,
+      `Alle Corosync-Links sind ausgefallen: Die Server verlieren das Quorum${ha ? ' und HA startet sie neu' : ''}.`,
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,
-    managementDown: (link) =>
-      `${link} ist ausgefallen: Weboberfläche, SSH und API sind nicht erreichbar.`,
-    migrationDown: (link) => `${link} ist ausgefallen: Live-Migration steht.`,
-    backupNetworkDown: (link) => `${link} ist ausgefallen: Backups stehen.`,
+    managementDown: (link) => `Ohne ${link} sind Weboberfläche, SSH und API nicht erreichbar.`,
+    migrationDown: (link) => `Ohne ${link} steht die Live-Migration.`,
+    backupNetworkDown: (link) => `Ohne ${link} stehen die Backups.`,
     qdeviceNoWay:
       'Kein Server erreicht das QDevice mehr: Seine Stimme fehlt, bis der Switch zurück ist.',
     upsUnheard: (names) =>
@@ -233,7 +231,7 @@ export const topology: Translation<typeof en> = {
     storageFilesDown: (ids, letter) =>
       `${ids} (an Switch ${letter}) ist nicht erreichbar: Backups und Dateien dort fehlen, bis er wieder da ist. Die Gäste laufen weiter.`,
     storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,
-    oobLost: (ports) => `Kein Out-of-Band-Zugang mehr zu: ${ports}.`,
+    oobLost: (ports) => `Keine Fernwartung mehr für: ${ports}.`,
     qdeviceOtherSwitch: (letter) =>
       `Das QDevice behält seine Stimme über seine NIC an Switch ${letter}.`,
     ownDown: (names, sw) => `Ohne Verbindung, weil nur an Switch ${sw}: ${names}.`,

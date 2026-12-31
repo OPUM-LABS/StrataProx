@@ -46,7 +46,7 @@ describe('out-of-band management', () => {
     const c = sample('ceph-3-node');
     const ids = (cfg: ProjectConfig) => billOfMaterials(cfg, planNetwork(cfg)).map((l) => l.id);
     const remote = (cfg: ProjectConfig) =>
-      billOfMaterials(cfg, planNetwork(cfg)).some((l) => l.reason.includes('remote maintenance'));
+      billOfMaterials(cfg, planNetwork(cfg)).some((l) => l.group !== 'servers' && l.reason.includes('remote maintenance')); // prettier-ignore
     expect(ids(c)).toContain('oob-switch');
     expect(remote(c)).toBe(true);
     c.network.oob.placement = 'shared';

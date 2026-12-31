@@ -149,9 +149,9 @@ export const wizard: Translation<typeof en> = {
       cluster: '# Ein Server eines Clusters liest alle:',
       hosts: '# Solange es keinen Cluster gibt, die anderen Server nennen:',
       scriptHint:
-        'Kopiere es auf den Server oder lade es herunter. Ist deines älter als diese Version, nimm dieses: Es liest mehr.',
+        'Kopier es auf den Server oder lade es herunter. Ist deines älter als diese Version, nimm dieses: Es liest mehr.',
       privacy:
-        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Konten und was sie dürfen, die Firewall-Regeln und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Auf der Website liest sie dein Browser und schickt sie nirgendwohin; ein eigenes StrataProx behält das Gelesene auf seiner Maschine.',
+        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopier diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Konten und was sie dürfen, die Firewall-Regeln und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Auf der Website liest sie dein Browser und schickt sie nirgendwohin; ein eigenes StrataProx behält das Gelesene auf seiner Maschine.',
       load: '2. Seine Datei laden',
     },
     drop: 'Dateien des Sammelskripts hier ablegen (mehrere auf einmal)',
@@ -175,7 +175,7 @@ export const wizard: Translation<typeof en> = {
         'Diese Datei stammt von einer anderen Version des Sammelskripts. Das Skript oben erneut herunterladen und ausführen.',
       backupServer: 'Das ist ein Backup-Server, kein Server des Clusters.',
       noNics:
-        'Die Datei enthält keine Netzwerk-Ports. Lief das Sammelskript auf dem Proxmox-Server?',
+        'Die Datei enthält keine Netzwerkports. Lief das Sammelskript auf dem Proxmox-Server?',
       unreachable: (detail) =>
         `Das Sammelskript konnte diesen Server nicht lesen${detail ? `: ${detail}` : ''}. Prüfen, ob er läuft und per SSH als root erreichbar ist, dann erneut ausführen oder das Sammelskript direkt auf diesem Server laufen lassen.`,
     },
@@ -203,7 +203,7 @@ export const wizard: Translation<typeof en> = {
     guestSum: (count, cores, ram) =>
       `${count} ${count === 1 ? 'Gast' : 'Gäste'}: ${cores} vCPUs, ${ram} RAM`,
     guestSumNote:
-      'Folgt den VMs und Containern dieses Projekts: laufende und geplante, ohne Entwürfe und ohne ausgeschaltete. Für eine Reserve wähle „Eigene Zahl“.',
+      'Folgt den VMs und Containern dieses Projekts: laufende und geplante, ohne Entwürfe und ohne ausgeschaltete. Für eine Reserve wähl „Eigene Zahl“.',
     cores: 'Kerne pro CPU',
     coresHint: 'Physische Kerne laut Datenblatt, keine Threads (Hyper-Threading/SMT).',
     sockets: 'CPUs pro Server',
@@ -269,7 +269,7 @@ export const wizard: Translation<typeof en> = {
     none: 'Keine',
     noneDetail: 'No-Subscription-Repository, kein Support. Gut für Labore und Homelabs.',
     noTickets: 'Enterprise-Repository, kein Support',
-    tickets: (n) => (n === null ? 'Unbegrenzt Tickets' : `${n} Tickets pro Jahr`),
+    tickets: (n) => (n === null ? 'Unbegrenzt viele Tickets' : `${n} Tickets pro Jahr`),
     response: {
       '1d': 'Antwort in 1 Arbeitstag',
       '4h': 'bei kritischen Fällen Antwort in 4 Std.',
@@ -277,7 +277,7 @@ export const wizard: Translation<typeof en> = {
     },
     perYear: (price) => `${price} / Jahr`,
     free: 'Kostenlos',
-    ask: 'Wähle eine für die Server. „Keine“ ist auch eine Antwort: Dann nutzen sie das freie Repository.',
+    ask: 'Wähl eine für die Server. „Keine“ ist auch eine Antwort: Dann nutzen sie das freie Repository.',
     pveLine: (servers, cpus, sockets, price) =>
       cpus === null
         ? `${sockets} CPUs in ${servers} Servern × ${price}`
@@ -700,19 +700,24 @@ export const wizard: Translation<typeof en> = {
       },
       confirm: {
         addresses: {
-          title: 'Prüfe die Adressen',
-          text: 'Es sind noch die Beispiele. Sie müssen zu deinem Netzwerk passen, bevor etwas installiert wird.',
+          title: 'Prüf die Adressen',
+          text: 'Das Netz der Server ist noch das Beispiel. Es muss zu deinem eigenen passen, bevor etwas installiert wird.',
           right: 'Sie stimmen',
         },
         dns: {
-          title: 'Prüfe den DNS-Server',
+          title: 'Prüf den DNS-Server',
           text: 'Es ist noch das Beispiel 10.10.10.1, obwohl deine Netze andere Adressen haben. Ohne DNS-Server, der antwortet, bekommen die Server keine Updates.',
           right: 'Er stimmt',
         },
         disks: {
-          title: 'Prüfe die Disks für die VMs',
+          title: 'Prüf die Disks für die VMs',
           text: 'Es sind noch die Beispiele einer neuen Planung. Der Platz, die Bestellung und der Preis kommen von ihnen.',
           right: 'Sie stimmen',
+        },
+        vms: {
+          title: 'Welche VMs sollen laufen?',
+          text: 'Das hat noch niemand gesagt, also weiss niemand, ob die Server gross genug sind. Trag die VMs ein, oder was sie zusammen brauchen.',
+          right: 'Weiss ich noch nicht',
         },
         rack: {
           title: 'Gibt es ein Rack?',
@@ -720,7 +725,7 @@ export const wizard: Translation<typeof en> = {
           right: 'Es gibt keines',
         },
         ports: {
-          title: 'Prüfe die Netzwerk-Ports der Server',
+          title: 'Prüf die Netzwerkports der Server',
           text: 'Es sind noch die Beispiele einer neuen Planung. Kabel, Switches und die Nutzung jedes Ports kommen von ihnen.',
           right: 'Sie stimmen',
         },
@@ -742,7 +747,7 @@ export const wizard: Translation<typeof en> = {
       againText:
         'Die Planung wurde geändert, oder StrataProx wurde aktualisiert. Ein Probelauf zeigt, ob auf dem Server etwas anders ist; er ändert nichts.',
       script: {
-        setup: (host) => `das Setup-Skript von ${host}`,
+        setup: (host) => `das Einrichtungsskript von ${host}`,
         cluster: () => 'das Cluster-Skript',
         backup: () => 'das Skript des Backup-Servers',
       },
@@ -936,7 +941,7 @@ export const wizard: Translation<typeof en> = {
     },
     how: 'Zieh ein Kabel an einen anderen Port, auch an einem anderen Switch, oder klick einen Port an. Auf einem belegten Port tauschen die beiden den Platz; an einem anderen Switch bekommt, was dort war, einen freien Port. Mit der Tastatur gehen die Pfeile von Port zu Port, und mit Umschalt kommt das Kabel mit.',
     howSeveral: (key) =>
-      `Um mehrere auf einmal zu ändern, halte ${key} und klick sie an, halte Shift für einen Bereich, oder zieh einen Rahmen um sie.`,
+      `Um mehrere auf einmal zu ändern, halte ${key} und klick sie an, halte Umschalt für einen Bereich, oder zieh einen Rahmen um sie.`,
     several: 'Mehrere auswählen',
     severalHint: 'Jeder Klick wählt dann einen Port mehr aus, und Ziehen zeichnet einen Rahmen.',
     portsTitle: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
@@ -1024,7 +1029,7 @@ export const wizard: Translation<typeof en> = {
     movedTo: (what, sw) => `Umgesteckt an ${sw}: ${what}.`,
     toPort: (what, sw, port) => `${what} → ${sw}, Port ${port}`,
     stays: {
-      maintenance: 'Die Fernwartung geht an einen Switch: Wähle ihn oben',
+      maintenance: 'Die Fernwartung geht an einen Switch: Wähl ihn oben',
       switches: 'Es verbindet zwei Switches',
       both: 'Es hat ein Kabel zu jedem Switch, damit einer ausfallen darf',
       room: 'Es geht an den Switch in seinem Raum: Ändere das unter „Räume & Strom“',
@@ -1038,7 +1043,7 @@ export const wizard: Translation<typeof en> = {
       how: 'Klick auf eines oder mehrere, um nur ihre Ports zu sehen. Die Farben stellst du in der Tabelle der Netze ein. Ein Kabel zwischen zwei Switches zeigt die VLANs, die auf beiden Seiten gebraucht werden. Ein Gerät, dessen Adresse StrataProx nicht kennt, zeigt keine.',
       alsoAlike: (n) => `Gilt für beide Enden des Kabels, bei allen ${n} gleichen Servern.`,
       oneByOne:
-        'Was auf den Servern läuft, stellst du an einem Port nach dem anderen ein: Wähle nur einen.',
+        'Was auf den Servern läuft, stellst du an einem Port nach dem anderen ein: Wähl nur einen.',
       differ: 'Die Ports unterscheiden sich: Angehakt ist, was alle haben.',
       change: (vlan) => `Farbe von ${vlan}`,
       usual: (vlan) => `Übliche Farbe für ${vlan}`,
@@ -1125,7 +1130,7 @@ export const wizard: Translation<typeof en> = {
     up: 'Nach oben',
     down: 'Nach unten',
     moved: (name, rack, at) => `${name} ist jetzt in ${rack}, ab Einheit ${at}`,
-    noRoom: 'Kein Platz für diese: Füge ein Rack hinzu oder wähle ein höheres.',
+    noRoom: 'Kein Platz für diese: Füge ein Rack hinzu oder wähl ein höheres.',
     own: 'Weiteres im Rack',
     ownText:
       'Was die Planung nicht kennt, etwa Patchpanels oder Geräte, die schon da sind. Es wird nicht bestellt. Ein Platzhalter steht für etwas, das nicht zu diesem Projekt gehört: Er nimmt nur Platz weg, damit du siehst, wie viel übrig ist.',
@@ -1179,7 +1184,7 @@ export const wizard: Translation<typeof en> = {
       unknown: (text, on) =>
         `${text} wäre ein Linux VLAN, aber ${on} gibt es nicht auf jedem Server.`,
       noPort: (text, on) =>
-        `${text} wäre ein Linux VLAN, aber ${on} hat nicht auf jedem Server einen Port. Wähle zuerst ihren Port.`,
+        `${text} wäre ein Linux VLAN, aber ${on} hat nicht auf jedem Server einen Port. Wähl zuerst ihren Port.`,
       router: (text, on) =>
         `${text} wäre ein Linux VLAN, aber das Kabel von ${on} geht zum Internet-Router: Dort würden sich die Server nicht erreichen.`,
       taken: (text, _on, vlan) =>
@@ -1334,9 +1339,9 @@ export const wizard: Translation<typeof en> = {
     countAria: (hosts) => `Anzahl Ports von ${hosts}`,
     alike: (n) => (n === 1 ? '' : `${n} Server mit gleichen Ports`),
     pick: 'Namen und Kabel von:',
-    how: 'Klick auf einen Port für VLANs, Bridge, Geschwindigkeit und Kabel. Wähle mehrere, um sie zu einem Bond zu machen.',
+    how: 'Klick auf einen Port für VLANs, Bridge, Geschwindigkeit und Kabel. Wähl mehrere, um sie zu einem Bond zu machen.',
     howInfo: (key) =>
-      `Um mehrere auszuwählen, halte ${key} und klicke sie an, oder zieh einen Rahmen darum. Zeig auf einen Port, und das andere Ende seines Kabels leuchtet am Switch auf.`,
+      `Um mehrere auszuwählen, halte ${key} und klick sie an, oder zieh einen Rahmen darum. Zeig auf einen Port, und das andere Ende seines Kabels leuchtet am Switch auf.`,
     several: 'Mehrere auswählen',
     portAria: (name, what) => `${name}: ${what}`,
     nothing: 'hier läuft nichts',
@@ -1356,7 +1361,7 @@ export const wizard: Translation<typeof en> = {
         'Sie arbeiten dann als ein Port. Weil die Switches zusammen kein LACP können, arbeitet einer, und die anderen sind Reserve (active-backup).',
     },
     noBond: {
-      one: 'Wähle noch einen Port für einen Bond.',
+      one: 'Wähl noch einen Port für einen Bond.',
       already: 'Diese sind schon ein Bond.',
       mesh: 'Ports mit einem Kabel direkt zu einem anderen Server können nicht in einen Bond.',
       bridges:
@@ -1377,7 +1382,7 @@ export const wizard: Translation<typeof en> = {
     newBridge: 'Neue Bridge',
     bridgeHint: 'VMs hängen an einer Bridge und erreichen das Netz über deren Port.',
     mainStays: (name) =>
-      `${name} trägt die Netze der VMs. Um sie zu verschieben, wähle sie an einem anderen Port.`,
+      `${name} trägt die Netze der VMs. Um sie zu verschieben, wähl sie an einem anderen Port.`,
     giveBack: 'StrataProx anordnen lassen',
     byApp: 'Von StrataProx angeordnet',
     byYou: 'Von dir angeordnet',
@@ -1440,6 +1445,8 @@ export const wizard: Translation<typeof en> = {
         noManagement: 'Weboberfläche und SSH dieses Servers sind nicht erreichbar.',
         oneHeartbeat: 'Der Cluster läuft über den anderen Corosync-Link weiter.',
         noBackup: 'Backups dieses Servers schlagen fehl.',
+        noFiles:
+          'Der Server erreicht den Speicher für Backups und Dateien nicht mehr; die VMs laufen weiter.',
         noMoving: 'VMs lassen sich nicht auf diesen Server oder von ihm weg verschieben.',
         oneNeighbour:
           'Der Verkehr zu einem Nachbarn nimmt einen anderen Weg oder keinen, je nach Art des Full Mesh.',
@@ -1563,7 +1570,7 @@ export const wizard: Translation<typeof en> = {
       why: 'Ist der Backup-Server verbunden, sagt er, wie lange der Platz reicht, wie seine Jobs endeten und was er aufbewahrt. StrataProx übernimmt dann seine Einstellungen in die Planung, statt dich zu fragen. Es liest nur.',
       connect: 'Backup-Server verbinden',
       byHand:
-        'Diese Version im Browser hat keine Verbindung zu deinen Servern. Führe das Sammelskript auch auf dem Backup-Server aus und lade seine Datei, wie bei den Servern.',
+        'Diese Version im Browser hat keine Verbindung zu deinen Servern. Führ das Sammelskript auch auf dem Backup-Server aus und lade seine Datei, wie bei den Servern.',
       readAt: (at) => `Gelesen am ${at}`,
       store: (name) => `Datastore ${name}`,
       which: 'In welchem Datastore liegen die Backups dieses Clusters?',
@@ -1626,12 +1633,12 @@ export const wizard: Translation<typeof en> = {
         which: 'Von welcher?',
         choose: 'Wählen …',
         steps: (guest, host, storage, pbs) =>
-          `1. Öffne die Weboberfläche von ${host} und klicke links ${guest} an.
-2. Klicke in der Liste daneben auf „Backup“, dann oben auf „Backup jetzt erstellen“.
-3. Speicher: \`${storage}\`, Modus: „Snapshot“. Klicke auf „Backup“ und warte auf „TASK OK“.
+          `1. Öffne die Weboberfläche von ${host} und klick links ${guest} an.
+2. Klick in der Liste daneben auf „Backup“, dann oben auf „Backup jetzt erstellen“.
+3. Speicher: \`${storage}\`, Modus: „Snapshot“. Klick auf „Backup“ und warte auf „TASK OK“.
 ${
   pbs
-    ? '4. Lass es prüfen: Wähle in derselben Liste oben rechts den Speicher, klicke das neue Backup an, dann „Verifizieren“, falls deine Version das zeigt. Sonst auf dem Backup-Server: Datastore → Inhalt → der Gast → das Häkchen „Verifizieren“.'
+    ? '4. Lass es prüfen: Wähl in derselben Liste oben rechts den Speicher, klick das neue Backup an, dann „Verifizieren“, falls deine Version das zeigt. Sonst auf dem Backup-Server: Datastore → Inhalt → der Gast → das Häkchen „Verifizieren“.'
     : '4. Schau, ob das neue Backup in der Liste steht, mit einer Grösse wie die anderen.'
 }
 5. Lies hier die Server noch einmal: Die rote Zeile ist weg, wenn alles gut ist.`,
@@ -1665,7 +1672,7 @@ ${
       size: 'Grösse',
       count: 'Backups',
       newest: 'Neustes',
-      checked: 'Dessen Prüfung',
+      checked: 'Geprüft',
       unknown: 'Unbekannter Gast',
       sound: 'in Ordnung',
       damaged: 'beschädigt',
@@ -1683,7 +1690,7 @@ ${
         room: (tb, storage) =>
           `Ihre Disks sind zusammen ${tb} gross. Das erste Backup braucht bis zu so viel auf ${storage}: Schau nach, ob das dort frei ist.`,
         none: 'StrataProx kennt hier keinen Speicher für Backups. Richte in Proxmox VE einen ein und lies die Server nochmals.',
-        byHand: 'Oder führe den Befehl selbst aus, auf einem beliebigen Server',
+        byHand: 'Oder führ den Befehl selbst aus, auf einem beliebigen Server',
         done: 'Sie sind im Job. Das erste Backup entsteht beim nächsten Lauf. Lies die Server nochmals, damit jede Seite es weiss.',
       },
       showAll: (n) => `Alle ${n} zeigen`,

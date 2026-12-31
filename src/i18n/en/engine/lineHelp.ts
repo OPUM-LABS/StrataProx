@@ -123,8 +123,9 @@ export const lineHelp = {
       todo: 'The page Security names each machine, with what to update. Begin with those that can be reached from the internet.',
     },
     testCopy: {
-      means: 'It takes room, and the next backup includes it. It is no VM of yours.',
-      todo: 'If no restore test is under way right now, delete it with the command in the line, on its server.',
+      means:
+        'It takes room, and a backup job for all guests would include it. It is no VM of yours.',
+      todo: 'If no restore test is under way right now, delete it with this command, on its server.',
     },
     storedDamaged: {
       means: 'The newest backup cannot be trusted. An older one may still be sound.',

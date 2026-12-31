@@ -216,6 +216,8 @@ export const service = {
     away: (host: string) =>
       `${host} does not answer yet: it is out for the work on it, and StrataProx reads through it. It keeps asking by itself until ${host} is back.`,
     toConnection: 'To the connection',
+    mayBeDown:
+      'Perhaps this very server is down: then StrataProx knows nothing of the others either. Look at its screen, and let StrataProx ask another one:',
     undecided: (n: number) =>
       `${n === 1 ? '1 server was' : `${n} servers were`} read for the design. Look at what differs, and decide what to take over.`,
     decide: 'Show in the design',

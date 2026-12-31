@@ -21,6 +21,7 @@ import {
 } from './cables.ts';
 import { boughtCables } from './orderCables.ts';
 import { csvFile } from '../lib/csv.ts';
+import { isHomelab } from '../model/derive.ts';
 import {
   NIC_SPEED_GBPS,
   NIC_SPEED_LABEL,
@@ -85,6 +86,8 @@ export interface BomLine {
   count: number;
   item: string;
   reason: string;
+  /** What a supplier has to know about it, also where the page only says how many are in each server. */
+  needs?: string;
   /** In each server, when all of them have the same. */
   each?: number;
   /** A part of the servers: how many are in each, in the order of the servers. */
@@ -161,7 +164,7 @@ export function billOfMaterials(
     count: number,
     item: string,
     reason: string,
-    more: Pick<BomLine, 'perServer' | 'open' | 'is'> = {},
+    more: Pick<BomLine, 'perServer' | 'open' | 'is' | 'needs'> = {},
   ) => {
     if (count <= 0) return;
     const model = models?.[id];
@@ -198,6 +201,8 @@ export function billOfMaterials(
   });
   const speed = (s: NicSpeed) => NIC_SPEED_LABEL[s];
   const num = (x: number) => MESSAGES[locale].common.num(String(x));
+  /** Ceph and ZFS need the disks themselves: without a word a supplier puts a RAID controller in. */
+  const raw = (reason: string) => (forSales ? reason : `${reason}; ${t.hba}`);
 
   // ---- Servers: the hosts, their network ports and boot devices
   const racks = rackPlan(config, locale);
@@ -210,6 +215,8 @@ export function billOfMaterials(
   );
   const about = [
     n > 1 ? t.serversCluster(n) : t.serversSingle,
+    // A mini PC of a homelab has neither.
+    ...(isHomelab(config) ? [] : [t.serverNeeds]),
     ...(heights.size === 1 && !heights.has(0) ? [t.serverHeight([...heights][0]!)] : []),
   ].join('; ');
   // Servers of another model are a line of their own.
@@ -337,8 +344,8 @@ export function billOfMaterials(
           t.osd(t.media[g.media], MESSAGES[locale].common.num(String(g.sizeTb))),
           g.media === 'hdd' ? undefined : storageDetails(config, cephStorage(config)!).ssd,
         ),
-        even ? t.osdEven(g.perNode[0]!) : t.osdServers(g.perNode.length),
-        { perServer: g.perServer },
+        raw(even ? t.osdEven(g.perNode[0]!) : t.osdServers(g.perNode.length)),
+        { perServer: g.perServer, needs: t.hba },
       );
     }
   }
@@ -367,6 +374,7 @@ export function billOfMaterials(
         // “8 per server” is not on all of them.
         ...(even && (some.length === n || forSales) ? [] : [t.osdServers(some.length)]),
       ].join(', ');
+      const why = p.kind.startsWith('zfs') ? raw(reason) : reason;
       const size = num(set.sizeTb);
       add(
         key === usual ? base : `${base}-${key}`,
@@ -378,8 +386,8 @@ export function billOfMaterials(
             : t.zfsDisk(t.media[set.media], size),
           set.media === 'hdd' ? undefined : grade,
         ),
-        p.main ? reason : t.forStorage(p.id, reason),
-        { perServer, is: key },
+        p.main ? why : t.forStorage(p.id, why),
+        { perServer, is: key, ...(p.kind.startsWith('zfs') && { needs: t.hba }) },
       );
     }
   }
@@ -671,7 +679,7 @@ export function billOfMaterials(
       'other',
       1,
       `${t.pbs}, ${datastore}`,
-      pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated),
+      `${pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated)}; ${t.pbsNeeds(num(pbsRamGb(pbsDiskTb || size?.diskTb || 0)))}`,
       datastoreOpen,
     );
   }
@@ -818,6 +826,10 @@ export function ownPartText(
   }
   return { item, reason };
 }
+
+/** What Proxmox asks of its backup server: 4 GB, and 1 GB more for each TB of the datastore. */
+const pbsRamGb = (tb: number): number =>
+  [8, 16, 32, 64, 128, 256].find((gb) => gb >= 4 + tb) ?? Math.ceil(4 + tb);
 
 /** What is to be ordered as CSV: group, count, count per server, item, model, reason. */
 export function bomCsv(lines: readonly BomLine[], locale: Locale = 'en'): string {

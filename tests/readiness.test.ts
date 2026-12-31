@@ -43,6 +43,16 @@ function running(): ProjectData {
 }
 const check = (p: ProjectData, id: ReadyId, service = true, now = NOW) =>
   readiness(p, { now, service }).find((i) => i.id === id);
+/** Somebody accepts what a rule says now, or once said. */
+function accept(p: ProjectData, id: string, was?: string) {
+  // There is no job on the servers either: else it would be a recommendation only.
+  for (const f of Object.values(p.servers)) if (f.setup) f.setup.backupJobs = 0;
+  const { findings } = evaluate(p.config, {}, undefined, 'en', p.servers, p.guests, p.moves);
+  p.riskAcceptances[id] = {
+    ...{ reason: 'A lab', acceptedAt: '2026-12-20T10:00:00.000Z' },
+    fingerprint: was ?? findings.find((f) => f.ruleId === id)!.fingerprint,
+  };
+}
 
 describe('ready for a loss', () => {
   it('says that nothing is there for a project without reads and dates', () => {
@@ -134,9 +144,10 @@ describe('ready for a loss', () => {
     const p = running();
     p.config.backup.solution = 'none';
     expect(check(p, 'guests')).toMatchObject({ state: 'missing', why: 'none' });
-    p.riskAcceptances['backup.none'] = {
-      ...{ reason: 'A lab', acceptedAt: '2026-12-20T10:00:00.000Z', fingerprint: 'x' },
-    };
+    // An acceptance of something else than what is there now does not count.
+    accept(p, 'backup.none', 'x');
+    expect(check(p, 'guests')).toMatchObject({ state: 'missing', why: 'none' });
+    accept(p, 'backup.none');
     for (const id of ['guests', 'offsite'] as const)
       expect(check(p, id)).toMatchObject({ state: 'ok', why: 'accepted' });
   });
@@ -154,9 +165,7 @@ describe('ready for a loss', () => {
     );
     // Without backups, on purpose, there is nothing to rehearse at all.
     p.config.backup.solution = 'none';
-    p.riskAcceptances['backup.none'] = {
-      ...{ reason: 'A lab', acceptedAt: '2026-12-20T10:00:00.000Z', fingerprint: 'x' },
-    };
+    accept(p, 'backup.none');
     expect(check(p, 'rehearsal')).toBeUndefined();
     expect(withoutBackups(readiness(p, { now: NOW, service: true }))).toBe(true);
   });

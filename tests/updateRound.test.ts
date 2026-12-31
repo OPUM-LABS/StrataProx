@@ -270,7 +270,7 @@ describe('a server StrataProx has just updated', () => {
     return judgeUpdated(p, before, 1, startRound(p.config, p.servers, NOW), 'en');
   };
   it('is well when it and the cluster are', () => {
-    expect(judge()).toEqual({ well: true, settles: false });
+    expect(judge()).toEqual({ well: true, settles: false, unread: false, waits: [] });
   });
   it('gets time for what comes back by itself, and none for what stays', () => {
     const down = (p: ProjectData) => {
@@ -279,7 +279,11 @@ describe('a server StrataProx has just updated', () => {
         f.cephCluster = { ...f.cephCluster!, problems: ['Degraded data redundancy'] };
       }
     };
-    expect(judge(down)).toEqual({ well: false, settles: true });
+    // It says what it waits for.
+    expect(judge(down)).toEqual({
+      ...{ well: false, settles: true, unread: false },
+      waits: ['Ceph is not healthy: HEALTH_WARN: Degraded data redundancy'],
+    });
     // It was so before the round: no reason to stop now.
     const before = project();
     down(before);
@@ -287,11 +291,11 @@ describe('a server StrataProx has just updated', () => {
     const left = judge(
       (p) => (p.servers['1']!.updates = { ...p.servers['1']!.updates!, total: 2 }),
     );
-    expect(left).toEqual({ well: false, settles: false });
+    expect(left).toMatchObject({ well: false, settles: false });
     // Not known is not well, and waiting does not help.
-    expect(judge((p) => delete p.servers['1']!.services)).toEqual({ well: false, settles: false });
+    expect(judge((p) => delete p.servers['1']!.services)).toMatchObject({ well: false, settles: false }); // prettier-ignore
     // The cluster answered, this server did not yet.
-    expect(judge((p) => (p.servers['1']!.collectedAt = project().servers['1']!.collectedAt))).toEqual({ well: false, settles: true }); // prettier-ignore
+    expect(judge((p) => (p.servers['1']!.collectedAt = project().servers['1']!.collectedAt))).toMatchObject({ well: false, settles: true }); // prettier-ignore
   });
 });
 

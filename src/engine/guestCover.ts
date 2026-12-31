@@ -75,6 +75,53 @@ export interface GuestCover {
   without: readonly string[];
 }
 
+type Run = NonNullable<ServerFacts['backups']>[number];
+
+/**
+ * The last run of the backup jobs on a server. A backup somebody made of one guest says nothing about
+ * the night: it counts only for its guest, and only when it failed. A server whose jobs have a
+ * single guest each names it in every run, so then the newest of those counts.
+ */
+export function lastRun(
+  read: Pick<ServerFacts, 'backups'> | undefined,
+  /** The guests on it that are in a job. */
+  covered: readonly number[],
+): Run | undefined {
+  const all = read?.backups ?? [];
+  const night = all.find((b) => b.guest === null);
+  if (night?.result === 'failed') return night;
+  const since = all.filter((b) => b.guest !== null && (!night || b.end > night.end));
+  const ofEach = since.filter((b, i) => since.findIndex((x) => x.guest === b.guest) === i);
+  const bad = ofEach.find((b) => b.result === 'failed' && covered.includes(b.guest!));
+  return bad ?? night ?? ofEach.find((b) => covered.includes(b.guest!)) ?? all[0];
+}
+
+/** The guests of a server that a job has. */
+const inJobs = (guests: readonly LiveGuest[], host: string): number[] =>
+  guests.flatMap((g) => (g.node === host && g.check?.backup ? [g.id] : []));
+
+/** What the last run of the jobs left on a server, for everybody who says something about it. */
+export interface NightRun {
+  run: Run;
+  /** Guests whose newest backup is from before the run that failed. */
+  missed: GuestCover[];
+  /** It failed, but each guest it should have saved has a newer backup by now. */
+  caughtUp: boolean;
+}
+export function nightRun(read: ServerFacts, cover: readonly GuestCover[]): NightRun | null {
+  const here = cover.filter((c) => c.guest.node === read.host);
+  const run = lastRun(
+    read,
+    here.flatMap((c) => (c.job ? [c.guest.id] : [])),
+  );
+  if (!run) return null;
+  const missed = here.filter((c) => c.missed);
+  const mine = here.filter((c) => c.job);
+  const later = (read.backups ?? []).some((b) => b.guest !== null && b.result !== 'failed' && b.end > run.end); // prettier-ignore
+  const caughtUp = run.result === 'failed' && missed.length === 0 && later && mine.length > 0 && mine.every((c) => c.newest !== null); // prettier-ignore
+  return { run, missed, caughtUp };
+}
+
 /** Each of these guests, by what the reads say. */
 export function coverOf(
   guests: readonly LiveGuest[],
@@ -96,10 +143,11 @@ export function coverOf(
     const run = gap < 0 ? sorted : sorted.slice(0, gap);
     return run.length > 1 || gap > 0 ? run.at(-1)! : null;
   };
-  const begins = new Map(reads.map((f) => [f.host, f.backups?.[0]?.result === 'failed' ? beganAt(f.host, f.backups[0].end) : null])); // prettier-ignore
+  const runs = new Map(reads.map((f) => [f.host, lastRun(f, inJobs(guests, f.host))]));
+  const begins = new Map([...runs].map(([host, r]) => [host, r?.result === 'failed' ? beganAt(host, r.end) : null])); // prettier-ignore
   return guests.map((guest) => {
     const newest = stored && newestBackup(stored, guest.id);
-    const last = reads.find((f) => f.host === guest.node)?.backups?.[0];
+    const last = runs.get(guest.node);
     const failed = last?.result === 'failed' && (last.guest === null || last.guest === guest.id);
     return {
       ...{ guest, job: guest.check?.backup ?? null, newest },

@@ -4,9 +4,13 @@ import type { Translation } from '../../types.ts';
 export const backupState: Translation<typeof en> = {
   withDay: (guest, day) => `${guest}: ${day}`,
   none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
+  soon: (guests) =>
+    `Seit Kurzem in einem Backup-Job, das erste Backup kommt mit dem nächsten Lauf: ${guests}`,
   old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,
   many: {
     none: (n) => `In einem Backup-Job, aber kein Backup ist da: ${n} Gäste`,
+    soon: (n) =>
+      `Seit Kurzem in einem Backup-Job, das erste Backup kommt mit dem nächsten Lauf: ${n} Gäste`,
     old: (n) => `Das neuste Backup ist zu alt: ${n} Gäste`,
     late: (n) => `Der Backup-Job läuft jeden Tag, aber das neuste Backup ist älter: ${n} Gäste`,
   },
@@ -17,12 +21,14 @@ export const backupState: Translation<typeof en> = {
       ? `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`
       : `Das neuste Backup ${n === 1 ? 'des Gastes' : `der ${n} Gäste`}, von denen ein Job bekannt ist, ist jünger als ${days} Tage. Von ${others} weiteren ist kein Job bekannt.`,
   nowhere: (names) => `Von ${names} wurde kein Backup gefunden, und es ist kein Job dafür bekannt.`,
-  testCopy: (name, host, command) =>
-    `${host}: Die Kopie eines Tests der Wiederherstellung ist noch da: ${name}. \`${command}\``,
+  testCopy: (name, host) =>
+    `${host}: Die Kopie eines Tests der Wiederherstellung ist noch da: ${name}`,
   damaged: (guests) =>
     `Der Backup-Server fand Schäden im neusten Backup von: ${guests}. Mach jetzt ein neues.`,
-  checked: (n) =>
-    `Der Backup-Server hat ein Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} geprüft und für gut befunden.`,
+  checkComes: (guests) =>
+    `Das erste Backup ist neu, der Backup-Server prüft es beim nächsten Lauf: ${guests}`,
+  checked: (n, of) =>
+    `Der Backup-Server hat ein Backup ${n < of ? `von ${n} der ${of} Gäste` : n === 1 ? 'des Gastes' : `aller ${n} Gäste`} geprüft und für gut befunden.`,
   unchecked: (guests) =>
     `Der Backup-Server hat in letzter Zeit kein Backup geprüft von: ${guests}. Gibt es einen Verify-Job?`,
   storeGone: (host, store) => `${host}: Der Datastore ${store} antwortet nicht.`,

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { coverCommand, coverWay, type Uncovered } from '../../engine/coverGuests.ts';
 import { guestDiskGb } from '../../engine/guestList.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import { serverUpdates } from '../../engine/updateRound.ts';
+import { anyServer } from '../../engine/updateRound.ts';
 import { useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -26,19 +26,21 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
     [config, servers, change, asRuns],
   );
   const way = useMemo(() => coverWay({ config: runs, servers }), [runs, servers]);
+  // Kept while the page is open, also when something did not go through.
   const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
   /** Those the step was begun with. */
   const [sent, setSent] = useState<number[]>([]);
   const [done, setDone] = useState(false);
   const jobs = useRoundJob(
+    ['backups'],
     () => {
       if (way && sent.length > 0) covered(way, sent);
       setDone(true);
     },
-    (job) => job.kind === 'backups',
+    (job) => job.step === 'cover',
   );
   const chosen = guests.filter((g) => !left.has(g.id)).map((g) => g.id);
-  const host = serverUpdates(runs, servers)[0];
+  const host = anyServer(runs, servers);
   /** Of the disks of those chosen; Proxmox VE counts a GB as 2^30 bytes, a storage as 10^9. */
   const project = useProject((s) => s.guests);
   const gb = project

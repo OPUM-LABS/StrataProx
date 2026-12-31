@@ -4,6 +4,7 @@ import { serverAddress } from '../../engine/roundScript.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { runningState } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
+import type { ServiceServer } from '../../lib/serviceTypes.ts';
 import type { Reading } from './useReading.ts';
 
 /** So often StrataProx asks again by itself, for half an hour. */
@@ -15,12 +16,29 @@ const TIMES = 60;
  * updates: that it does not answer is no fault. It is asked again until it does. '' = it is not so.
  */
 export function useAway({ cluster, failed, busy, read }: Reading): string {
+  const host = useAwayHost(cluster, failed);
+  const round = useProject((s) => s.updateRound ?? s.nicRound);
+  const since = round?.since ?? '';
+  const attempt = failed?.error?.at ?? '';
+  useEffect(() => {
+    if (host === '' || busy || Date.now() - Date.parse(since) > AGAIN_MS * TIMES) return;
+    const timer = window.setTimeout(read, AGAIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [host, busy, since, attempt, read]);
+  return host;
+}
+
+/** The same, only to be said: nothing is asked again. */
+export function useAwayHost(
+  cluster: ServiceServer | undefined,
+  failed: ServiceServer | undefined,
+): string {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   const round = useProject((s) => s.updateRound ?? s.nicRound);
-  const host = useMemo(() => {
+  return useMemo(() => {
     const node = round && round.part !== 'empty' ? currentServer(round) : null;
     if (node === null || !cluster || failed?.id !== cluster.id) return '';
     if (failed.error?.kind !== 'unreachable') return '';
@@ -32,12 +50,4 @@ export function useAway({ cluster, failed, busy, read }: Reading): string {
       ? (allNodes(runs).find((n) => n.index === node)?.hostname ?? '')
       : '';
   }, [round, cluster, failed, config, servers, change, asRuns]);
-  const since = round?.since ?? '';
-  const attempt = failed?.error?.at ?? '';
-  useEffect(() => {
-    if (host === '' || busy || Date.now() - Date.parse(since) > AGAIN_MS * TIMES) return;
-    const timer = window.setTimeout(read, AGAIN_MS);
-    return () => window.clearTimeout(timer);
-  }, [host, busy, since, attempt, read]);
-  return host;
 }

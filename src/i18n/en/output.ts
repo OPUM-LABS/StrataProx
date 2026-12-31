@@ -759,8 +759,7 @@ export const output = {
     brokenNow: 'Broken now',
     open: {
       title: 'Still open',
-      unknown: (n: number) =>
-        n === 1 ? '1 thing could not be read' : `${n} things could not be read`,
+      unknown: (n: number) => (n === 1 ? '1 thing is not known' : `${n} things are not known`),
       design: (critical: number, warnings: number) =>
         `The design check has ${[
           critical > 0 ? `${critical} critical ${critical === 1 ? 'finding' : 'findings'}` : '',
@@ -1016,6 +1015,14 @@ export const output = {
           title: 'Tests',
           done: 'All passed.',
           open: (done: number, total: number) => `${done} of ${total} passed.`,
+        },
+        broken: {
+          title: 'Broken now',
+          done: 'Nothing.',
+          open: (n: number) =>
+            n === 1
+              ? 'At the last read, 1 thing was not right: repair it, or say so in the record.'
+              : `At the last read, ${n} things were not right: repair them, or say so in the record.`,
         },
         findings: {
           title: 'Open warnings',

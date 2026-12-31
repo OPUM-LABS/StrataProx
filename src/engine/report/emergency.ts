@@ -1,3 +1,7 @@
+import { currentReads } from '../../model/serverFacts.ts';
+import { liveGuests } from '../guestCompare.ts';
+import { guestCover } from '../guestCover.ts';
+import { serverLoss } from '../serverLoss.ts';
 import { dataPools } from '../poolRepair.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
@@ -97,8 +101,7 @@ export function contacts(c: Context): Block[] {
         place('passwords'),
         ...(plan.derived.usesPbs && config.backup.encrypt ? [place('backupKey')] : []),
         place('spare'),
-        // Only whoever has a StrataProx of their own can lose it.
-        ...(places.strataprox?.trim() ? [place('strataprox')] : []),
+        place('strataprox'),
       ]),
     ),
     ...(places.strataprox?.trim() ? [text(t.strataproxLost)] : []),
@@ -147,6 +150,28 @@ export function addresses(c: Context): Block[] {
   ];
 }
 
+/** Of each server, by name: who does not come back without it, and who of them has no backup. */
+function lostWith(c: Context): string[] {
+  const t = texts(c).cases;
+  const { config, project } = c;
+  const servers = project.servers ?? {};
+  const live = liveGuests(currentReads(servers), allNodes(config).length);
+  if (!live) return [];
+  const cover = guestCover(config, servers, Date.now());
+  const name = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
+  return allNodes(config).flatMap((n) => {
+    const host = servers[String(n.index)]?.host || n.hostname;
+    const { stuck, byHand } = serverLoss(config, project.guests ?? [], live.guests.filter((g) => g.node === host)); // prettier-ignore
+    const bare = stuck.filter((g) => cover?.find((x) => x.guest.id === g.id)?.worth === 'none');
+    const saved = stuck.filter((g) => !bare.includes(g));
+    return [
+      ...(saved.length > 0 ? [t.stuckWith(host, saved.map(name).join(', '))] : []),
+      ...(bare.length > 0 ? [t.stuckBare(host, bare.map(name).join(', '))] : []),
+      ...(byHand.length > 0 ? [t.startWithout(host, byHand.map(name).join(', '))] : []),
+    ];
+  });
+}
+
 /** `happens`: what the chapter “When something fails” says, by the name of the failure. */
 export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[] {
   const e = texts(c);
@@ -179,6 +204,7 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
       t.smoke,
       t.look,
       ha && t.haMoves,
+      ...lostWith(c),
       // Guests outside of HA stay off until someone acts.
       (!ha || someHa(c) !== null) && t.byHand[place],
       ceph && t.cephBack,

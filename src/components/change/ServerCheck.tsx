@@ -51,7 +51,12 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     Object.entries(s.checklistState).some(([k, v]) => v && /^change\.repair\..+\.leave$/.test(k)),
   );
   const guests = useProject((s) => s.guests);
-  const fresh = useMemo(() => readsSince(servers, now - FRESH_MS), [servers, now]);
+  // A read from before the repair may be from before the failure: it would say that all is well.
+  const since = repair?.kind === 'server' ? Date.parse(change.startedAt) || 0 : 0;
+  const fresh = useMemo(
+    () => readsSince(servers, Math.max(now - FRESH_MS, since)),
+    [servers, now, since],
+  );
   const newest = Object.values(fresh)
     .map((f) => f.collectedAt)
     .sort()

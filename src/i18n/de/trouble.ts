@@ -54,21 +54,21 @@ export const trouble: Translation<typeof en> = {
     none: 'eine beliebige VM',
     steps: {
       look: (guest, host) =>
-        `Öffne die Weboberfläche${host && ` von ${host}`} und klick auf ${guest}. Läuft der Gast? Wenn nicht: Start. Startet er nicht, sagt die Zeile „Tasks“ unten warum.`,
+        `Öffne die Weboberfläche${host && ` von ${host}`} und klick auf ${guest}. Läuft der Gast? Wenn nicht: Start. Startet er nicht, sagt die Liste der Aufgaben (Tasks) unten warum.`,
       console:
-        'Er läuft, aber niemand erreicht ihn: Öffne dort seine Console. Zeigt sie sein Login, lebt der Gast, und das Netzwerk ist das Problem. Schau dann, ob auch andere weg sind.',
+        'Er läuft, aber niemand erreicht ihn: Öffne dort seine Konsole (Console). Zeigt sie sein Login, lebt der Gast, und das Netzwerk ist das Problem. Schau dann, ob auch andere weg sind.',
       others: (host) =>
         `Sind auch andere Gäste${host && ` auf ${host}`} weg? Dann ist es der Server. Fehlen Gäste auf allen Servern, aber nur die eines Netzes? Dann ist es das Netzwerk oder sein Switch.`,
       hangs:
-        'Die Console zeigt einen Fehler oder reagiert nicht: Reboot. Hilft das nicht: Stop, dann Start. Was darin nicht gespeichert war, ist weg.',
+        'Die Konsole zeigt einen Fehler oder reagiert nicht: Reboot. Hilft das nicht: Stop, dann Start. Was darin nicht gespeichert war, ist weg.',
       again:
-        'Er stoppt immer wieder: Oft ist sein Speicher zu klein. Seine Seite hier zeigt, wie viel er braucht und was Linux beendet hat.',
+        'Er stoppt immer wieder: Oft ist sein RAM zu knapp. Seine Seite hier zeigt, wie viel er braucht und was Linux beendet hat.',
       data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück.',
     },
     commandsOn: (host) =>
       `Die Befehle gelten für die Shell von ${host}, wo er beim letzten Lesen war.`,
     commandsAnywhere: 'Die Befehle gelten für die Shell des Servers, auf dem er ist.',
-    chooseForCommands: 'Wähle den Gast, dann stehen hier die Befehle für ihn.',
+    chooseForCommands: 'Wähl den Gast, dann stehen hier die Befehle für ihn.',
     justNow: (running, node, percent) =>
       running
         ? `Gerade läuft der Gast auf ${node} und braucht ${percent} % seiner CPU.`
@@ -141,11 +141,12 @@ export const trouble: Translation<typeof en> = {
         `Das Backup eines Containers ist ein Archiv. Auf einem Server findest du es mit \`pvesm list <STORAGE> --vmid ${id}\` und seinen Pfad mit \`pvesm path <VOLUME>\`. Dann \`mkdir /tmp/back\` und \`tar --zstd -xf <PATH> -C /tmp/back ./etc/hosts\`, am Ende mit dem Pfad, den du brauchst.`,
       vmFiles:
         'Hol eine VM neben die heutige zurück (die zweite Wahl oben), starte sie ohne Netzwerk und kopier die Dateien heraus.',
-      newId: (storage) =>
-        `Klick in der Liste links auf den Speicher ${storage}, dann auf Backups. Klick auf das Backup und wähl Restore.`,
+      newId: (storage) => `Klick in der Liste links auf den Speicher ${storage}, dann auf Backups.`,
+      open2: 'Ist dieses Backup ausgewählt, klick auf Wiederherstellen (Restore).',
+      theGuest: 'den Gast',
       free: 'Gib ihm eine freie VM ID, setz das Häkchen bei „Unique“ und lass „Start after restore“ aus.',
       network:
-        'Vor dem ersten Start: Hardware → Network Device → Edit → Häkchen bei „Disconnect“ (bei einem Container: Network → Edit → „Disconnect“). Zwei Maschinen mit demselben Namen und derselben Adresse würden sich stören.',
+        'Vor dem ersten Start: Hardware → Netzwerkkarte (Network Device) → Bearbeiten (Edit) → „Trennen“ (Disconnect) ankreuzen (bei einem Container: Netzwerk → Bearbeiten → „Trennen“). Zwei Maschinen mit demselben Namen und derselben Adresse würden sich stören.',
       after: 'Hast du, was du brauchst, stopp die Kopie und entfern sie: More → Remove.',
       saveFirst:
         'Mach zuerst ein Backup vom jetzigen Stand (Backup → Backup now): Was jetzt darin ist, ist danach weg.',
@@ -176,6 +177,8 @@ export const trouble: Translation<typeof en> = {
     },
     startThem: (host, to) =>
       `Nur wenn ${host} aus und ausgesteckt ist, sonst läuft ein Gast doppelt und zerstört seine Disk. In der Shell von ${to}:`,
+    stuckBare: (guests) =>
+      `Von ${guests} gibt es kein Backup: Die Disks in diesem Server sind alles, was es gibt. Behalte sie, was auch mit ihm geschieht.`,
     stuckText:
       'Die, die nicht zurückkommen: Reparier den Server, oder stell sie aus einem Backup auf einem anderen wieder her.',
     page: (host) => `Zur Seite von ${host}`,

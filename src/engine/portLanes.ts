@@ -97,10 +97,17 @@ export type PullEffect =
   | 'noManagement'
   | 'oneHeartbeat'
   | 'noBackup'
+  /** Only backups and files are on the storage behind it: the VMs run on. */
+  | 'noFiles'
   | 'noMoving'
   | 'oneNeighbour';
 
-export function pullEffects({ lanes, cards }: PortLanes, out: ReadonlySet<string>): PullEffect[] {
+export function pullEffects(
+  { lanes, cards }: PortLanes,
+  out: ReadonlySet<string>,
+  /** VMs have disks on the storage the network leads to. */
+  disksThere = true,
+): PullEffect[] {
   const state = new Map<TrafficRole, LaneState>();
   for (const l of lanes)
     for (const role of [l.role, ...l.also.map((a) => a.role)])
@@ -112,18 +119,17 @@ export function pullEffects({ lanes, cards }: PortLanes, out: ReadonlySet<string
   const all = lost.length > 0 && lost.length === rings.length;
   // Between the servers each cable goes to one neighbour.
   const mesh = cards.some((c) => c.link === null && c.ports.some((p) => out.has(p.ref)) && c.ports.some((p) => !out.has(p.ref))); // prettier-ignore
+  const noWay = down('storage') && (!state.has('storage2') || down('storage2'));
   const found: Record<PullEffect, boolean> = {
     outOfCluster: all,
-    noStorage:
-      (down('storage') && (!state.has('storage2') || down('storage2'))) ||
-      down('cephPublic') ||
-      down('cephCluster'),
+    noStorage: (disksThere && noWay) || down('cephPublic') || down('cephCluster'),
     vmsOffline: down('vm'),
     // A further bridge has a port of its own, straight to the router or on a switch.
     noInternet: gone.some((l) => l.card.link?.to === 'router'),
     bridgeOffline: gone.some((l) => l.card.link?.to !== 'router'),
     noManagement: down('management'),
     oneHeartbeat: lost.length > 0 && !all,
+    noFiles: noWay && !disksThere,
     noBackup: down('backup') && !down('management'),
     // Of a server without its cluster nobody asks that.
     noMoving: down('migration') && !all,

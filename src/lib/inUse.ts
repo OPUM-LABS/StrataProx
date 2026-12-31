@@ -39,6 +39,14 @@ export const isSettled = (
   !p.asRuns &&
   !(p.config.meta.running && (p.config.meta.unread?.length ?? 0) > 0);
 
+/**
+ * While something is being replaced, the design is that of the cluster as it runs: an edit would get
+ * into the plan of the repair without a word.
+ */
+export const isRepairing = (
+  p: Partial<Pick<ProjectData, 'change'>> & { preparing?: unknown },
+): boolean => p.change?.repair !== undefined && !p.preparing;
+
 /** Whether it means work on the servers; a label or a price does not. */
 export function isWork(before: ProjectConfig, after: ProjectConfig): boolean {
   const { items, unplanned } = diffProjects(before, after);

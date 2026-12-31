@@ -143,7 +143,7 @@ export const live: Translation<typeof en> = {
     limits: (limits, total) => `Grenzen von ${limits} GB, Swap von ${total} GB`,
     noLimit: (total) => `einer hat keine Grenze, Swap von ${total} GB`,
     detail:
-      'Der Swap eines Containers ist kein eigener Speicher, sondern ein Anteil am Swap des Servers. Zusammen sind die Grenzen der laufenden Container grösser als dieser, und auch VMs und der Server brauchen etwas. Senke den Swap der Container, die am meisten nutzen, oder setze ihn bei denen mit genug RAM auf 0.',
+      'Der Swap eines Containers ist kein eigener Speicher, sondern ein Anteil am Swap des Servers. Zusammen sind die Grenzen der laufenden Container grösser als dieser, und auch VMs und der Server brauchen etwas. Senke den Swap der Container, die am meisten nutzen, oder setz ihn bei denen mit genug RAM auf 0.',
   },
   'live.swap-zfs': {
     label: 'Der Swap liegt nicht auf ZFS',

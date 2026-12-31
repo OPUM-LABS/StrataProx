@@ -17,7 +17,7 @@ export const projects: Translation<typeof en> = {
       'Hier im Browser plant es und macht die Dokumente und Befehle. Um Server zu lesen, zu installieren und zu überwachen, braucht es das selbst betriebene StrataProx, das auch kostenlos ist.',
     webGet: 'So bekommst du es',
     welcomeText:
-      'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
+      'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähl, wie dein erstes beginnt.',
     newName: 'Neues Proxmox-VE-Projekt',
     question: 'Wie möchtest du beginnen?',
     back: 'Alle Projekte',
@@ -51,7 +51,7 @@ export const projects: Translation<typeof en> = {
       },
       sample: {
         title: 'Beispiel wählen',
-        text: 'Es öffnet sich als eigenes Projekt. Ändere oder lösche es, wie du willst.',
+        text: 'Es öffnet sich als eigenes Projekt. Ändere oder lösch es, wie du willst.',
       },
       file: { title: 'Datei laden', text: 'StrataProx erkennt selbst, um welche Art es geht.' },
     },
@@ -62,8 +62,8 @@ export const projects: Translation<typeof en> = {
   page: {
     title: 'Projekte',
     compare: 'Vergleichen',
-    choose: 'Wähle zwei Projekte zum Vergleichen.',
-    chooseOther: 'Wähle jetzt das andere.',
+    choose: 'Wähl zwei Projekte zum Vergleichen.',
+    chooseOther: 'Wähl jetzt das andere.',
     pick: 'Wählen',
     chosen: 'Gewählt',
     find: 'Nach Name oder Nummer suchen',
@@ -377,7 +377,7 @@ export const projects: Translation<typeof en> = {
     localTitle: (n) =>
       n === 1 ? 'Ein Projekt nur in diesem Browser' : `${n} Projekte nur in diesem Browser`,
     localText:
-      'Andere Browser sehen sie nicht. Übernimm sie in StrataProx, oder lösche, was du nicht mehr brauchst.',
+      'Andere Browser sehen sie nicht. Übernimm sie in StrataProx, oder lösch, was du nicht mehr brauchst.',
     localStays:
       'Andere Browser sehen sie nicht. Du darfst für diesen Kunden keine Projekte anlegen, darum lassen sie sich nicht übernehmen.',
     onlyHere: 'nur in diesem Browser',
@@ -434,14 +434,14 @@ export const projects: Translation<typeof en> = {
     name: (lost) => `${lost} neu`,
     guide: 'In drei Schritten',
     steps: {
-      night: 'Den Stand wählen, zu dem es zurückgeht',
+      night: 'Den Stand wählen, der zurückgeholt wird',
       look: 'Ansehen, was zurückkommt',
       create: 'Das neue Projekt erstellen',
     },
     now: {
       night: {
         title: 'Jetzt: die letzte gute Nacht wählen',
-        text: 'Nimm nach einem Angriff eine von vor seinem Beginn. Weisst du nicht, wann das war, nimm lieber eine frühere.',
+        text: 'Nimm nach einem Angriff eine Nacht vor seinem Beginn. Weisst du nicht, wann das war, nimm lieber eine frühere.',
       },
       look: {
         title: 'Jetzt: ansehen, was zurückkommt',
@@ -552,6 +552,10 @@ export const projects: Translation<typeof en> = {
     open: (n, all) => `${n} von ${all} Punkten ${n === 1 ? 'ist' : 'sind'} offen`,
     openText: 'Am besten von oben nach unten: Die ersten wiegen am schwersten.',
     inOrder: (n) => (n === 1 ? '1 Punkt ist in Ordnung' : `${n} Punkte sind in Ordnung`),
+    acceptedRisks: (n) =>
+      n === 1
+        ? '1 Punkt fehlt, als akzeptiertes Risiko'
+        : `${n} Punkte fehlen, als akzeptierte Risiken`,
     states: {
       ok: 'in Ordnung',
       missing: 'fehlt',
@@ -579,7 +583,7 @@ export const projects: Translation<typeof en> = {
     },
     items: {
       reads: {
-        title: 'Ein Stand, zu dem es zurückgeht',
+        title: 'Ein Stand zum Zurückholen',
         ok: (at) => `Zuletzt gelesen am ${at}.`,
         missing:
           'Dieses Projekt folgt keinem Server, darum behält StrataProx keine Nächte. Wähl einen, dann liest es den Cluster jede Nacht.',
@@ -690,7 +694,7 @@ export const projects: Translation<typeof en> = {
       now: {
         read: {
           title: 'Jetzt: den Cluster lesen',
-          text: 'Wähle unten einen der Wege. Ein Server genügt, er kennt die anderen.',
+          text: 'Wähl unten einen der Wege. Ein Server genügt, er kennt die anderen.',
         },
         check: {
           title: 'Jetzt: prüfen, was erkannt wurde',
@@ -924,7 +928,7 @@ export const projects: Translation<typeof en> = {
       after: (running) => `Nach „${running}“`,
       title: 'Die nächste Änderung vorbereiten',
       titleCount: (n) => (n === 1 ? 'Vorbereitet: 1 Änderung' : `Vorbereitet: ${n} Änderungen`),
-      text: 'Denk eine Änderung vor ihrer Zeit durch. Am Cluster passiert nichts, bis du sie startest.',
+      text: 'Denk eine Änderung im Voraus durch. Am Cluster passiert nichts, bis du sie startest.',
       textWhile: (running) =>
         `Auf den Servern läuft immer nur eine Änderung, jetzt „${running}“. Die nächsten lassen sich unterdessen durchdenken, auch von jemand anderem. Jede baut auf dem Cluster auf, wie er danach sein wird.`,
       made: (day, by) => (by ? `Vorbereitet am ${day} von ${by}` : `Vorbereitet am ${day}`),
@@ -943,8 +947,8 @@ export const projects: Translation<typeof en> = {
       asNow: (value) => `Wie es jetzt ist: ${value}`,
       settle: 'Diese Werte nehmen',
       broken:
-        'Sie passt nicht mehr zum Cluster, wie er jetzt ist. Lösche sie und bereite sie noch einmal vor.',
-      fewer: 'Seither ist ein Server weggegangen. Prüfe, welche Server darin gemeint sind.',
+        'Sie passt nicht mehr zum Cluster, wie er jetzt ist. Lösch sie und bereite sie noch einmal vor.',
+      fewer: 'Seither ist ein Server weggegangen. Prüf, welche Server darin gemeint sind.',
       name: 'Was hast du vor?',
       add: 'Änderung vorbereiten',
       back: 'Zurück zum Cluster',
@@ -1020,7 +1024,7 @@ export const projects: Translation<typeof en> = {
       'ceph-disks': 'Die Ceph-Disks ändern',
       storage: 'Einen Speicher hinzufügen',
       hardware: 'Mehr RAM oder CPU',
-      ports: 'Mehr oder schnellere Netzwerk-Ports',
+      ports: 'Mehr oder schnellere Netzwerkports',
     },
     quickText: {
       'guest-network':
@@ -1052,7 +1056,7 @@ export const projects: Translation<typeof en> = {
       'ceph-disks': () => 'Ceph-Disks ändern',
       storage: () => 'Speicher hinzufügen',
       hardware: () => 'Neue Hardware',
-      ports: () => 'Neue Netzwerk-Ports',
+      ports: () => 'Neue Netzwerkports',
     },
     ownTitle: 'Eine andere Änderung',
     ownText:
@@ -1063,7 +1067,11 @@ export const projects: Translation<typeof en> = {
       text: 'Noch ist nichts geändert. Bei einer Änderung plant StrataProx die Schritte von heute bis dorthin, und die Planung lässt sich bearbeiten, bis sie abgeschlossen ist.',
       change: 'Als Änderung planen',
       leave: 'Lassen, wie es ist',
-      runs: '„Er läuft schon so“ korrigiert nur die Planung, etwa wenn etwas falsch eingetragen war. Es folgen keine Schritte daraus.',
+      repairTitle: 'Gerade wird etwas ersetzt',
+      repairText: (repair) =>
+        `„${repair}“ ist offen. Noch ist nichts geändert. Die Bearbeitung würde ein Teil davon, mit ihren Schritten zwischen denen der Reparatur; wird die Reparatur abgebrochen, fällt sie weg. Mach sie besser, wenn die Reparatur abgeschlossen ist.`,
+      join: 'In die Reparatur aufnehmen',
+      runs: '„Der Cluster läuft schon so“ korrigiert nur die Planung, etwa wenn etwas falsch eingetragen war. Es folgen keine Schritte daraus.',
     },
     inUse: {
       title: 'Der Cluster ist eingerichtet: Die Planung zeigt, wie er läuft',
@@ -1074,7 +1082,7 @@ export const projects: Translation<typeof en> = {
     editsText:
       'Läuft der Cluster schon so, oder ist es eine Änderung, die noch zu machen ist? Für eine Änderung plant StrataProx die Schritte von heute dorthin.',
     editsPlan: 'Die Änderung planen',
-    editsAccept: 'Er läuft schon so',
+    editsAccept: 'Der Cluster läuft schon so',
     editsUndo: 'Bearbeitungen rückgängig machen',
     editsName: 'Bearbeitete Planung',
     firstEdits: 'Sag zuerst, was die Bearbeitungen in der Planung sind.',
@@ -1117,7 +1125,8 @@ export const projects: Translation<typeof en> = {
         find: 'Der Pool sagt, welche Disk es ist. Vergleich ihre Seriennummer mit dem Etikett, bevor du etwas herausziehst.',
         findStatus:
           '# FAULTED, UNAVAIL oder DEGRADED, oder andere Zahlen als 0: der Name in dieser Zeile ist <OLD-DISK>',
-        findSerial: (disk) => `# ${disk} meldete selbst Probleme: ihre Namen`,
+        findSerial: (disk) =>
+          `# ${disk} hat selbst Probleme gemeldet: So findest du ihren festen Namen`,
         swapTitle: 'Die alte Disk herausnehmen und die neue einsetzen',
         swap: 'Die neue ist mindestens so gross wie die alte. Bei den meisten Servern geht das im Betrieb; wenn nicht, verschieb zuerst die Gäste und schalte den Server aus.',
         offline: '# falls sie noch steckt',
@@ -1147,6 +1156,8 @@ export const projects: Translation<typeof en> = {
         `${steps === 1 ? 'Einer ihrer Schritte ist' : `${steps} ihrer Schritte sind`} schon erledigt, die Server können also von den Namen und Adressen hier abweichen: Dieser Plan richtet sich nach dem Cluster, wie er vor jener Änderung war.`,
       one: (name) =>
         `„${name}“ wartet schon, und dahinter eine weitere Änderung. Schliess zuerst diese Reparatur ab oder brich sie ab, dann kommt die nächste.`,
+      goesOnThen: (name) =>
+        `Sie geht von selbst dort weiter, wo sie steht, sobald „${name}“ abgeschlossen oder abgebrochen ist.`,
       back: (name) => `„${name}“ geht dort weiter, wo sie stand.`,
       backSoon: (name) =>
         `„${name}“ geht danach weiter; Schritte davon, die die Reparatur rückgängig gemacht haben kann, sind wieder offen.`,
@@ -1154,7 +1165,7 @@ export const projects: Translation<typeof en> = {
         `„${name}“ geht weiter. Diese Schritte davon sind wieder offen, weil die Reparatur sie rückgängig gemacht haben kann:`,
       open: 'Ist etwas ausgefallen?',
       bar: (names) =>
-        `„${names.replaceAll('“, “', '“, „')}“ wartet, bis sie erledigt ist. Die Planung zeigt den Cluster, wie er davor war.`,
+        `${names.map((n) => `„${n}“`).join(', ')} ${names.length === 1 ? 'wartet' : 'warten'}, bis sie erledigt ist. Die Planung zeigt den Cluster, wie er davor war.`,
       order: (name) =>
         `Die Teile für „${name}“, die wartet, stehen nicht in dieser Liste. Sie kommen mit ihr zurück.`,
     },
@@ -1205,6 +1216,8 @@ export const projects: Translation<typeof en> = {
       `${done === 1 ? 'Ein Schritt der Änderung ist' : `${done} Schritte der Änderung sind`} abgehakt, die Server sind also wohl nicht mehr wie vorher. Abbrechen setzt nur das Projekt zurück, nicht die Server. Die Schritte zuerst auf den Servern rückgängig machen, oder die Änderung stattdessen abschliessen. Trotzdem abbrechen?`,
     notPossible: 'Jetzt nicht möglich: warum, und was du tun kannst',
     cancel: 'Änderung abbrechen',
+    changeName: 'Name der Änderung',
+    cancelEdits: (edits) => `Seither bearbeitet, und fällt weg: ${edits}`,
     cancelConfirm:
       'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
     cancelPrepared:
@@ -1213,11 +1226,13 @@ export const projects: Translation<typeof en> = {
     cancelRestored: (guests) => `Seither geändert, das geht zurück: ${guests}`,
     cancelled: (name) => `Die Änderung „${name}“ ist abgebrochen`,
     bringBack: 'Zurückholen',
+    tooLate:
+      'Das Projekt wurde seither bearbeitet. Die Änderung zurückzuholen würde das rückgängig machen, darum geht es nicht mehr. Der Stand mit ihr ist unter den Versionen des Projekts.',
     beforeName: (project, change) => `${project} (vor ${change})`,
     finished: (name) =>
       `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,
     finishAll: 'Das alles gilt dann als erledigt:',
-    finishEarly: 'Er läuft schon so',
+    finishEarly: 'Der Cluster läuft schon so',
     differs: 'Vorher und nachher',
     nothing:
       'Die Planung ist noch gleich wie der Cluster. Ändere sie so, wie der Cluster danach aussehen soll; die Schritte erscheinen dann hier.',
@@ -1244,6 +1259,7 @@ export const projects: Translation<typeof en> = {
       target: 'Jetzt: die Planung bearbeiten',
       finish: 'Jetzt: die Änderung abschliessen',
       finishText: 'Alle Schritte sind erledigt.',
+      finishPlain: 'Nichts darin ist Arbeit an den Servern.',
       finishAfter: (open) =>
         open === 1 ? 'Nach dem letzten offenen Schritt.' : `Nach den ${open} offenen Schritten.`,
       finishAfterEdit: 'Zuerst die Planung bearbeiten.',

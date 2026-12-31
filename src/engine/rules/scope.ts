@@ -116,7 +116,8 @@ const APPLIES: Record<string, Applies> = {
   'storage.zfs-replication-scale': replicated,
   'storage.zfs-hw-raid': zfs,
   'storage.local-ha': ha,
-  'storage.local-single': cluster,
+  // With HA, storage.local-ha says it.
+  'storage.local-single': (c, d) => d.isCluster && !c.cluster.haRequired,
   'storage.local-zfs-boot': zfs,
   'storage.guest-data': (c) => c.meta.running !== true,
   'storage.capacity': (c) =>
@@ -143,7 +144,9 @@ const APPLIES: Record<string, Applies> = {
   'storage.extra-id': extras,
   'storage.extra-ceph': extras,
   'storage.extra-local-ha': both(ha, extras),
-  'storage.shared-storage-link': shared,
+  'storage.shared-storage-link': both(shared, (c) => !c.network.storageApart),
+  // Without any there is no switch for it to have.
+  'network.oob-shared': (c) => c.network.oob.placement !== 'none',
   'storage.shared-single-uplink': both(shared, twoSwitches),
   'storage.metro-witness': metro,
   'storage.metro-paths': metro,

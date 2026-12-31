@@ -160,7 +160,7 @@ export const clusterImport: Translation<typeof en> = {
     `Der Akku der USV hält ${minutes} Minuten${load === null ? ' bei der jetzigen Last' : ` bei ${load} % Last`}. Mit allen Servern unter Volllast ist es weniger.`,
   switchesUnknown:
     'Wie viele Switches es gibt, und ob Bonds über beide gehen. Server mit installiertem lldpd können es sagen.',
-  oob: 'Out-of-Band-Management (iDRAC, iLO, IPMI), falls vorhanden.',
+  oob: 'Fernwartung (iDRAC, iLO, IPMI), falls vorhanden.',
   hostIds: (list) => `Adressen, die nicht von Server zu Server hochzählen: ${list}`,
 
   main: (kind, id) => `Haupt-Storage: ${kind}, Name „${id}“`,

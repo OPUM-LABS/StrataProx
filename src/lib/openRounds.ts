@@ -10,6 +10,8 @@ export interface OpenRound {
   since?: string;
   /** Whose turn it is, or what it is called. */
   name: string;
+  /** Something has failed and is replaced. */
+  repair?: true;
   /** Nothing of it is on a server yet. */
   begun?: false;
   /** The day it waits for, and what for. */
@@ -55,6 +57,7 @@ export function openRounds(p: Rounds): OpenRound[] {
   if (change)
     out.push({
       ...{ kind: 'change', since: change.startedAt, name: change.name },
+      ...(change.repair && { repair: true as const }),
       ...(change.waitUntil && { waits: { until: change.waitUntil, what: change.waitFor ?? '' } }),
       route: { view: 'change' },
     });

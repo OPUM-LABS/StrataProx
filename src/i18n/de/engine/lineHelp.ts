@@ -121,8 +121,9 @@ export const lineHelp: Translation<typeof en> = {
       todo: 'Die Seite Sicherheit nennt jede Maschine und was zu aktualisieren ist. Beginne mit denen, die aus dem Internet erreichbar sind.',
     },
     testCopy: {
-      means: 'Sie braucht Platz, und das nächste Backup nimmt sie mit. Es ist keine deiner VMs.',
-      todo: 'Falls gerade kein Test einer Wiederherstellung läuft, lösch sie auf ihrem Server mit dem Befehl in der Zeile.',
+      means:
+        'Sie braucht Platz, und ein Backup-Job für alle Gäste nähme sie mit. Es ist keine deiner VMs.',
+      todo: 'Falls gerade kein Test einer Wiederherstellung läuft, lösch sie auf ihrem Server mit diesem Befehl.',
     },
     storedDamaged: {
       means: 'Dem neusten Backup ist nicht zu trauen. Ein älteres kann noch in Ordnung sein.',
@@ -171,7 +172,7 @@ export const lineHelp: Translation<typeof en> = {
     oldKey: {
       means:
         'StrataProx liest mit einem kleinen Skript auf dem Server. Entweder ist kein Server verbunden, wie nach einem Import aus einer Datei, oder das Skript dort ist älter als dieses StrataProx.',
-      todo: 'Unter Verbindungen: Steht der Server nicht in der Liste, verbinde ihn. Steht er dort, wähle bei ihm „Neu einrichten“. Beides dauert eine Minute.',
+      todo: 'Unter Verbindungen: Steht der Server nicht in der Liste, verbinde ihn. Steht er dort, wähl bei ihm „Neu einrichten“. Beides dauert eine Minute.',
     },
     osdsDown: {
       means:

@@ -9,7 +9,7 @@ export const services: Translation<typeof en> = {
     'Was im Betrieb einen Namen hat, zum Beispiel das ERP, sind oft mehrere VMs. Fasse sie hier zusammen. StrataProx sagt dann, welcher Dienst stillsteht, wenn ein Server aus ist, in welcher Reihenfolge alles startet und wen man anruft.',
   begin: {
     title: 'Fang mit dem wichtigsten an',
-    text: 'Welchen Namen sagen die Leute, wenn sie dich anrufen? „Das ERP geht nicht“, „die Mails kommen nicht an“. Füge diesen hinzu, wähle seine VMs und schreib auf, wer es wissen muss.',
+    text: 'Welchen Namen sagen die Leute, wenn sie dich anrufen? „Das ERP geht nicht“, „die Mails kommen nicht an“. Füge diesen hinzu, wähl seine VMs und schreib auf, wer es wissen muss.',
   },
   add: 'Dienst hinzufügen',
   addName: 'Name des neuen Dienstes',

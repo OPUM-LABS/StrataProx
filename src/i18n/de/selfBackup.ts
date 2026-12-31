@@ -77,7 +77,7 @@ export const selfBackup: Translation<typeof en> = {
     folderHint:
       'Auf dem Computer oder im Container, in dem StrataProx läuft. Leer: neben seinen Daten.',
     sameDisk:
-      'Die Backups liegen auf derselben Disk wie die Daten und gehen mit ihnen verloren. Wähle einen Ordner auf einer anderen Disk oder unten eine Kopie auf einem anderen Computer.',
+      'Die Backups liegen auf derselben Disk wie die Daten und gehen mit ihnen verloren. Wähl einen Ordner auf einer anderen Disk oder unten eine Kopie auf einem anderen Computer.',
     free: (size) => `${size} frei.`,
     beside: (n, all, size) =>
       n === all
@@ -270,7 +270,7 @@ export const selfBackup: Translation<typeof en> = {
     nothing: 'Es ist nichts darin, was hier fehlt oder anders ist.',
     before: 'Zuerst erstellt StrataProx ein Backup vom jetzigen Stand, damit du zurück kannst.',
     button: 'Zurückspielen',
-    buttonNone: 'Wähle zuerst etwas',
+    buttonNone: 'Wähl zuerst etwas',
     confirm: (what) => `Das jetzt zurückspielen?\n\n${what}`,
     counts: {
       projects: (n) => (n === 1 ? '1 Projekt' : `${n} Projekte`),
@@ -291,7 +291,7 @@ export const selfBackup: Translation<typeof en> = {
     invitedUntil: (at) => `Sie gelten bis ${at}, auf der Seite /join dieses StrataProx.`,
     failed: 'Das liess sich nicht zurückspielen:',
     failedPeople:
-      'Personen: Die Änderung war inzwischen wieder gesperrt. Öffne das Backup noch einmal und wähle nur sie.',
+      'Personen: Die Änderung war inzwischen wieder gesperrt. Öffne das Backup noch einmal und wähl nur sie.',
     toProjects: 'Zu den Projekten',
     finish: 'Fertig',
   },

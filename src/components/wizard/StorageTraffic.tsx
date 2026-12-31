@@ -48,10 +48,10 @@ export function StorageTraffic() {
       <Toggle
         field="storage.dedicatedStorageNetwork"
         label={s.dedicatedLabel}
-        description={same ? `${s.dedicatedDesc} ${s.dedicatedSame}` : s.dedicatedDesc}
+        description={s.dedicatedDesc}
         checked={storage.dedicatedStorageNetwork}
         onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
-        inactive={off('storage.dedicatedStorageNetwork')}
+        inactive={off('storage.dedicatedStorageNetwork') ?? (same ? s.dedicatedSame : undefined)}
       />
       {pathedSans(config).length > 0 && (
         <Toggle

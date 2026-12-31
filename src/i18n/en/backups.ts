@@ -72,8 +72,8 @@ export const backups = {
   external: 'In another building',
   building: 'In the same building',
   need: {
-    ofSize: (need: string, size: string) => `needs about ${need} of ${size} TB`,
-    noSize: (need: string) => `needs about ${need} TB; its size is not given`,
+    ofSize: (need: string, size: string) => `usually needs about ${need} of ${size} TB`,
+    noSize: (need: string) => `usually needs about ${need} TB; its size is not given`,
     onlySize: (size: string) => `${size} TB`,
     unknown: 'How much it needs shows once the data to back up is known.',
     endless: 'Nothing is deleted there: it grows until it is full.',

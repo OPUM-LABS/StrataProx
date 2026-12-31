@@ -103,7 +103,7 @@ describe('the Networking page', () => {
       const said = texts(`src/i18n/${locale}`).flatMap((x) => [...x.matchAll(page)].map((m) => m[1]!)); // prettier-ignore
       expect(said.length).toBeGreaterThan(4);
       // “Edit” is a button of Proxmox VE, in the hardware of a VM.
-      expect(said.filter((x) => !/^Edit\b/.test(x) && !there.some((name) => x.startsWith(name)))).toEqual([]); // prettier-ignore
+      expect(said.filter((x) => !/^(Edit|Bearbeiten)\b/.test(x) && !there.some((name) => x.startsWith(name)))).toEqual([]); // prettier-ignore
     }
   });
 

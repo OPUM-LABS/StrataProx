@@ -143,8 +143,10 @@ describe('the order document', () => {
     expect(doc.blocks[0]!.title).toBe('Parts for servers that are there already');
     expect(doc.blocks[0]!.rows.map((r) => r.item)).not.toContain('Server');
     expect(doc.open).toEqual([
-      expect.stringContaining('(Proxmox Backup Server), size open: usually about'),
-      expect.stringContaining('Offsite backup target, size open: usually about'),
+      expect.stringContaining(
+        '(Proxmox Backup Server), size open: 42 TB usable to be on the safe side, at least 18 TB',
+      ),
+      expect.stringContaining('Offsite backup target, size open: 42 TB usable'),
     ]);
   });
 

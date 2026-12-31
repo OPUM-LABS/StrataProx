@@ -568,6 +568,18 @@ export function moveCommands(
 export const stillToCome = (moves: readonly Move[], taken: ReadonlySet<number>): Move[] =>
   moves.filter((m) => !m.vmid || !taken.has(m.vmid));
 
+/** Names of VMs that are to come from the old platform and are planned as guests as well. */
+export function plannedTwice(
+  moves: readonly Move[],
+  guests: readonly { id: number; name: string }[],
+): string[] {
+  const names = new Set(guests.map((g) => g.name.trim().toLowerCase()).filter(Boolean));
+  return stillToCome(moves, new Set(guests.map((g) => g.id)))
+    .filter((m) => m.state !== 'moved' && m.state !== 'confirmed')
+    .map((m) => m.name)
+    .filter((n) => names.has(n.trim().toLowerCase()));
+}
+
 /**
  * How many VMs and how much data the design counts with. A list that was read is all of them;
  * one that is filled in by hand is not, as long as the design knows of more.

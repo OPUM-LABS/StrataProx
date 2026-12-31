@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
-import { isInUse, isSettled } from '../../lib/inUse.ts';
+import { isInUse, isRepairing, isSettled } from '../../lib/inUse.ts';
 import { LateEdits } from '../../lib/lateEdits.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -56,7 +56,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const inUse = useProject(isInUse);
   const settled = useProject((s) => s.deployed?.complete === true && !s.change);
   /** Every edit is asked about. */
-  const asks = useProject(isSettled);
+  const asks = useProject((s) => isSettled(s) || isRepairing(s));
   return (
     <LateEdits value={asks}>
       <div ref={root} className="relative flex flex-col gap-5">

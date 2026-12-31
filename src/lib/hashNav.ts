@@ -36,6 +36,14 @@ export function openPage(route: Route): void {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
+/** The page before this one, so that a way back leads where one was. */
+let before = '';
+if (typeof window !== 'undefined')
+  window.addEventListener('hashchange', (e) => {
+    before = e.oldURL.includes('#') ? e.oldURL.slice(e.oldURL.indexOf('#')) : '';
+  });
+export const cameFrom = (): Route => parseHash(before);
+
 const getHash = () => window.location.hash;
 
 export function useRoute(): [Route, (route: Route) => void] {

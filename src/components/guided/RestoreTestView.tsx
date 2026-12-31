@@ -16,7 +16,7 @@ import {
   type Candidate,
 } from '../../engine/restoreTest.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { serverUpdates } from '../../engine/updateRound.ts';
+import { anyServer, serverUpdates } from '../../engine/updateRound.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
@@ -69,6 +69,7 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
   const node = useNodeOf(open?.on ?? '');
   // Kept in the project: another step on the way, such as a backup, takes the place of this one.
   const jobs = useRoundJob(
+    ['restore'],
     (job) => {
       const { open: now, done = [] } = projectStore.getState().restoreTests ?? {};
       if (now && job.server === node) setTests({ done, open: { ...now, there: true, minutes: now.minutes ?? minutesOf(job) } }); // prettier-ignore
@@ -173,7 +174,7 @@ function Choose({
   const list = useMemo(() => candidates(config, servers, tests), [config, servers, tests]);
   const [more, setMore] = useState(false);
   const jobs = useRunning();
-  const lister = serverUpdates(config, servers)[0];
+  const lister = anyServer(config, servers);
   /** Typed for this guest only. */
   const [typed, setTyped] = useState<{ guest: number; volume: string } | null>(null);
   const [target, setTarget] = useState<string | null>(null);

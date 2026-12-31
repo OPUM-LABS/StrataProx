@@ -2,7 +2,7 @@ import { guestsToBridge } from './guestBridge.ts';
 import { upsForServers } from '../model/ups.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { cableChange, type CableAt } from './cableChange.ts';
-import { bringBack, goHome, keepConfigCommands, keepDisks, type OwnStorage } from './deadServer.ts'; // prettier-ignore
+import { bringBack, goHome, keepConfigCommands, keepDisks, knownDead, namesWithDead, type OwnStorage } from './deadServer.ts'; // prettier-ignore
 import { cablesOfHost, cableTables, cableTablesText } from './cableTable.ts';
 import { pbsStorageId, plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { hostName } from '../model/naming.ts';
@@ -78,7 +78,7 @@ import type { FailureScenario } from './failures.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { networkCidr } from '../lib/ipv4.ts';
-import { changeNames, guestMoves, guestNames, usesHardware } from './changeNames.ts';
+import { changeNames, diskLabel, guestMoves, guestNames, usesHardware } from './changeNames.ts';
 import { guestNetworkIds, guestStorageIds } from './guestList.ts';
 import { letterOf } from '../model/switches.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
@@ -641,19 +641,40 @@ export function blockerText(
 }
 
 /** What of the running cluster stands still during the change: each thing it can be. */
-export type Interruption = 'none' | 'byHand' | 'guestNetwork' | 'servers' | 'reload' | 'repair';
+export type Interruption =
+  | 'none'
+  | 'byHand'
+  | 'guestNetwork'
+  | 'servers'
+  | 'reload'
+  | 'repair'
+  /** Something was edited while the repair was open. */
+  | 'repairMore'
+  /** Disks are swapped below running guests. */
+  | 'slower'
+  | 'guestEdits';
 
 /** From the steps that are really there, so that nothing is announced that does not come. Pure. */
 export function interruptionOf({
   change,
   unplanned = [],
-}: Pick<ChangePlan, 'change'> & Partial<Pick<ChangePlan, 'unplanned'>>): Interruption {
+  guestEdits = false,
+}: Pick<ChangePlan, 'change'> &
+  Partial<Pick<ChangePlan, 'unplanned'>> & {
+    /** VMs were edited too: many a setting counts only after a restart. */
+    guestEdits?: boolean;
+  }): Interruption {
   const has = (re: RegExp) => change.some((s) => re.test(s.id));
-  if (has(/^change\.repair\./)) return 'repair';
+  const servers = /^change\.((upgrade|hardware|remove|sites\.move)\.|prep\.power$)/;
+  const swaps = /^change\.(osd\.|extra\..+\.grow\.)/;
+  if (has(/^change\.repair\./))
+    return has(servers) || has(swaps) || has(/^change\.net(-last)?\./) ? 'repairMore' : 'repair';
   if (has(/^change\.((upgrade|hardware|remove|sites\.move)\.|prep\.power$)/)) return 'servers';
   if (has(/^change\.net(-last)?\./)) return 'reload';
   if (has(/^change\.(vnets|vlans\.(taken|switched|guests))$/)) return 'guestNetwork';
-  return unplanned.length > 0 ? 'byHand' : 'none';
+  if (has(swaps)) return 'slower';
+  if (unplanned.length > 0) return 'byHand';
+  return guestEdits ? 'guestEdits' : 'none';
 }
 
 /**
@@ -751,7 +772,13 @@ export function buildChangePlan(
   /** The guests as the design has them now, to name those the change is about. */
   guests: readonly Guest[] = [],
 ): ChangePlan {
-  const real = changeNames(reads);
+  /** Of a dead server: what was known when the repair began, whatever a later read says. */
+  const dead =
+    change.repair?.kind === 'server'
+      ? (change.known ?? knownDead(change.before, reads, change.repair.node, Date.parse(change.startedAt) || Infinity)) // prettier-ignore
+      : null;
+  const deadHost = dead && allNodes(change.before).find((n) => n.index === change.repair!.node)?.hostname; // prettier-ignore
+  const real = dead && deadHost ? namesWithDead(changeNames(reads), deadHost, dead) : changeNames(reads); // prettier-ignore
   /** VMs the change takes the network from, or puts into another one, though nobody moved them. */
   const { moved: taken } = guestReach(change.before, design, guests, { homes: guestHomes(reads) });
   const t = MESSAGES[locale].engine.change;
@@ -821,7 +848,17 @@ export function buildChangePlan(
     return `${x.atRisk(name, list.join('; '))} `;
   }
   /** Ceph and the cluster say nothing about a ZFS pool; `ill`: one of them has lost a disk. */
+  /** Pools that have lost a disk already, as read, and not the one this repair is about. */
+  function sickPools(): string[] {
+    const mine = failed?.kind === 'pool-disk' ? failedPool().key : '';
+    return dataPools(Object.values(currentReads(reads)))
+      .filter((p) => p.well === false && p.key !== mine)
+      .map((p) => `${p.name} (${p.host})`);
+  }
   function poolCheck(ill = false): string[] {
+    const sick = sickPools();
+    if (sick.length > 0)
+      return [`zpool status -x   ${t.before.health.poolKnown(sick.join(', '), ill)}`];
     const any = Object.values(currentReads(reads)).some((f) => (f.zfs?.length ?? 0) > 0);
     const planned = planStorages(before).some((p) => p.kind === 'local-zfs' || p.kind === 'zfs-replication'); // prettier-ignore
     return any || planned || ill
@@ -1067,7 +1104,7 @@ export function buildChangePlan(
     'rm -rf /etc/corosync/qdevice',
     `corosync-cfgtool -s   ${q.byHandStatus}`,
   ];
-  const deadServer = change.repair?.kind === 'server';
+  const isDeadServer = change.repair?.kind === 'server';
   const qdeviceOff =
     hadQdevice && (membership || qdevice !== null)
       ? [
@@ -1075,8 +1112,8 @@ export function buildChangePlan(
             'change.qdevice.remove',
             'cluster',
             wantsQdevice ? q.removeForNowTitle : q.removeTitle,
-            `${wantsQdevice ? q.removeForNowDetail : q.removeDetail(nodes.length % 2 === 1)}${deadServer ? ` ${q.byHand}` : ''}`,
-            deadServer
+            `${wantsQdevice ? q.removeForNowDetail : q.removeDetail(nodes.length % 2 === 1)}${isDeadServer ? ` ${q.byHand}` : ''}`,
+            isDeadServer
               ? qdeviceByHand
               : ['pvecm qdevice remove', `pvecm status   ${q.statusComment}`],
           ),
@@ -1127,7 +1164,7 @@ export function buildChangePlan(
     ...mtu.check,
     ...vlanSteps(),
     // Setting it up again elsewhere follows right away when no server joins or leaves.
-    ...(deadServer ? [] : qdeviceOff),
+    ...(isDeadServer ? [] : qdeviceOff),
     ...(membership || qdeviceEarly ? [] : qdeviceOn),
     ...create,
     ...joins,
@@ -2532,9 +2569,9 @@ export function buildChangePlan(
     const touched = doneOn(h);
     const of = (id: string, s: { title: string; detail: string; commands: string[] }) =>
       step(`change.repair.${h}.${id}`, 'storage', s.title, s.detail, s.commands);
-    const dead = `${touched && `${x.touched(waits, h, touched)} `}${x.deadDetail(h)}`;
+    const look = `${touched && `${x.touched(waits, h, touched)} `}${x.deadDetail(h)}`;
     const out: PlanStep[] = [
-      step(`change.repair.${h}.dead`, 'cluster', x.deadTitle(h), dead, [
+      step(`change.repair.${h}.dead`, 'cluster', x.deadTitle(h), look, [
         `ping -c 3 ${roleIp(planNetwork(before), 'management', n) ?? h}   ${x.deadPing(h)}`,
         `pvecm nodes   ${x.deadNodes(h)}`,
       ]),
@@ -2614,8 +2651,15 @@ export function buildChangePlan(
             : s,
       ),
       ...(two && hadHa ? [resume('repair')] : []),
-      ...(cephBefore ? [cephStep([n], n.index <= 3 ? 0 : 3)] : []),
-      ...(own.length > 0 ? [of('back', bringBack(h, stays.hostname, own, locale))] : []),
+      ...(cephBefore
+        ? [cephStep([n], n.index <= 3 ? 0 : 3)].map((s) => ({
+            ...s,
+            commands: s.commands!.replace(/^pveceph install .*$/m, (l) => `${l}\nceph-volume lvm zap /dev/<OLD-DISK> --destroy   ${x.zap}`), // prettier-ignore
+          }))
+        : []),
+      ...(own.length > 0
+        ? [of('back', bringBack(h, stays.hostname, own, dead?.unsure === true, locale))]
+        : []),
       ...(where !== 'local' && (moved?.length !== 0 || real.templatesOf(h).length > 0)
         ? [
             of(
@@ -3280,17 +3324,29 @@ export function buildChangePlan(
           const h = n.hostname;
           const pool = pools.find((p) => p.host === h && p.storages.includes(c.id));
           const name = pool?.name ?? c.id;
+          const f = currentReads(reads)[String(n.index)];
+          const inIt = f?.diskUse?.find((u) => u.kind === 'zfs' && u.name === name)?.disks ?? [];
+          const sizes = (f?.disks ?? []).filter((d) => inIt.includes(d.name));
+          const least = Math.min(...sizes.map((d) => d.sizeBytes));
+          const mixed = sizes.some((d) => d.sizeBytes > least * 1.05);
+          /** Which ones are still to be swapped: whoever goes on tomorrow has to know it. */
+          const labels = sizes.map((d) => `${diskLabel(d)}${mixed && d.sizeBytes > least * 1.05 ? `   (${x.growAlready})` : ''}`); // prettier-ignore
+          const cover = guestCover(before, reads, Date.now());
+          const unsaved = (change.guests ?? [])
+            .filter((g) => guestStorageIds(g).includes(c.id))
+            .filter((g) => isUseless(cover?.find((k) => k.guest.id === g.id)?.worth ?? 'unknown'));
           settings.push(
             step(
               `change.extra.${c.id}.grow.${h}`,
               'storage',
               x.growTitle(name, h),
-              `${pool?.well === false ? `${x.growBroken} ` : ''}${x.growDetail(c.disks)}`,
+              `${pool?.well === false ? `${x.growBroken} ` : ''}${x.growDetail(c.disks)}${unsaved.length > 0 ? ` ${x.growUnsaved(unsaved.map(named).join(', '))}` : ''}`,
               [
                 t.shared.onHost(h),
-                `zpool status -v ${name}   ${x.growLook}`,
+                `zpool status -v ${name}   ${pool?.well === false ? x.growLookSick : x.growLook}`,
                 `zpool set autoexpand=on ${name}   ${x.growExpand}`,
                 `ls -l /dev/disk/by-id/ | grep -v part   ${x.growNames}`,
+                ...labels.map((l) => `#   ${l}`),
                 `# ${x.growEach(c.disks)}`,
                 `zpool offline ${name} <OLD-DISK>`,
                 `# ${x.growSwap}`,
@@ -3498,23 +3554,36 @@ export function buildChangePlan(
   /** The storages on disks of a dead server that hold guests; all of them where nothing was read. */
   function ownStorages(n: NodeInfo): OwnStorage[] {
     const guests = real.guestsOf(n.hostname) ?? null;
-    const pools = dataPools(Object.values(currentReads(reads))).filter(
-      (p) => p.host === n.hostname,
-    );
-    return planStorages(before)
+    const own = dead?.own ? [dead.own] : Object.values(currentReads(reads));
+    const pools = dataPools(own).filter((p) => p.host === n.hostname);
+    /** With their serial numbers: a wrong grip here costs all of it. */
+    const disksOf = (pool: string | undefined) => {
+      const f = own.find((x) => x.host === n.hostname);
+      const use = f?.diskUse?.find((u) => u.kind === 'zfs' && u.name === pool);
+      return f && use ? f.disks.filter((d) => use.disks.includes(d.name)).map(diskLabel) : [];
+    };
+    const known = planStorages(before)
       .filter((p) => isLocal(p) && (p.nodes ?? [n.index]).includes(n.index))
       .map((p) => {
         const place = p.main ? before.storage.local.place : before.storage.extra[p.index!]?.place;
         const system = place === 'system';
         const zfs = p.kind === 'local-zfs';
+        const pool = pools.find((x) => x.storages.includes(p.id))?.name;
         return {
           id: p.id,
-          pool: !zfs ? null : system ? 'rpool' : pools.find((x) => x.storages.includes(p.id))?.name ?? p.id, // prettier-ignore
+          pool: !zfs ? null : system ? 'rpool' : (pool ?? p.id),
+          disks: system ? [] : disksOf(pool),
           system,
           guests: guests && guests.filter((g) => onItsDisks(g).includes(p.id)),
         };
       })
-      .filter((s) => s.guests === null || s.guests.length > 0);
+      // Of the boot disks only what guests have on them is worth keeping.
+      .filter((s) => !s.system || s.guests === null || s.guests.length > 0);
+    /** Pools nobody planned, or without a storage on them: they are there, and would be missed. */
+    const bare = pools
+      .filter((p) => !known.some((s) => s.pool === p.name))
+      .map((p) => ({ id: p.name, bare: true as const, pool: p.name, disks: disksOf(p.name), system: false, guests: [] })); // prettier-ignore
+    return [...known, ...bare];
   }
   function someLost(host: string): boolean {
     return (real.guestsOf(host) ?? []).some((g) => onItsDisks(g).length > 0);
@@ -3542,7 +3611,7 @@ export function buildChangePlan(
     const named = (g: LiveGuest) => `${g.name} (${g.id})`.trim();
     const cover = guestCover(before, reads, Date.now());
     const onlyBackup = lost.map((g) => {
-      const none = cover?.find((c) => c.guest.id === g.id)?.worth === 'none';
+      const none = dead ? dead.unsaved.includes(g.id) : cover?.find((c) => c.guest.id === g.id)?.worth === 'none'; // prettier-ignore
       return `# ${(none ? x.noBackup : x.fromBackup)(named(g), onItsDisks(g).join(', '))}`;
     });
     if (reach.length === 0) return [...onlyBackup, ...templates];
@@ -3557,7 +3626,9 @@ export function buildChangePlan(
         usesHardware(g)
           ? `# ${t.names.lostHardware(named(g))}`
           : !g.running
-            ? `# ${x.wasOff(named(g))}`
+            ? dead?.unsure
+              ? `${g.type === 'vm' ? 'qm' : 'pct'} start ${g.id}   # ${x.ranUnknown}`
+              : `# ${x.wasOff(named(g))}`
             : `${g.type === 'vm' ? 'qm' : 'pct'} start ${g.id}`,
       ),
     ];

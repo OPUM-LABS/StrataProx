@@ -6,7 +6,7 @@ export const guests: Translation<typeof en> = {
   duringChange: (name) =>
     `„${name}“ ist offen: RAM, Kerne, Disks und Netze sind die, die sie will. Was wo läuft, wie voll es ist und die Backups sind wie zuletzt gelesen.`,
   intro:
-    'Die VMs und Container dieses Projekts: Wähle einen Gast oder plane einen neuen. Die Anleitung dazu hilft bei den Einstellungen.',
+    'Die VMs und Container dieses Projekts: Wähl einen Gast oder plane einen neuen. Die Anleitung dazu hilft bei den Einstellungen.',
   way: {
     title: 'Hier zuerst planen, dann auf die Server bringen',
     later:
@@ -104,7 +104,7 @@ export const guests: Translation<typeof en> = {
       },
       memory: {
         title: 'RAM: den Ausfall eines Servers einplanen',
-        text: 'Gib einer VM, was sie braucht, nicht was sie irgendwann brauchen könnte. Lass Ballooning an: Es zeigt auch, wie viel die VM wirklich nutzt. Setze bei Datenbanken Minimum und Maximum auf denselben Wert.',
+        text: 'Gib einer VM, was sie braucht, nicht was sie irgendwann brauchen könnte. Lass Ballooning an: Es zeigt auch, wie viel die VM wirklich nutzt. Setz bei Datenbanken Minimum und Maximum auf denselben Wert.',
       },
       discard: {
         title: 'Gelöschten Platz zurückgeben (Discard)',
@@ -133,7 +133,7 @@ export const guests: Translation<typeof en> = {
       intro: 'Windows bringt keine VirtIO-Treiber mit und stellt eigene Anforderungen.',
       firmware: {
         title: 'UEFI und Maschinentyp q35',
-        text: 'Wähle `OVMF (UEFI)` und eine EFI-Disk mit vorinstallierten Schlüsseln. Windows 11 verlangt das, und für Windows Server ist es ebenso richtig.',
+        text: 'Wähl `OVMF (UEFI)` und eine EFI-Disk mit vorinstallierten Schlüsseln. Windows 11 verlangt das, und für Windows Server ist es ebenso richtig.',
       },
       tpm: {
         title: 'TPM 2.0',
@@ -141,15 +141,15 @@ export const guests: Translation<typeof en> = {
       },
       drivers: {
         title: 'Treiber bei der Installation',
-        text: 'Binde das ISO `virtio-win` als zweites CD-Laufwerk ein. Der Installer zeigt zuerst keine Disk: Wähle „Treiber laden“ und den Ordner `vioscsi`, dann `NetKVM` für die Netzwerkkarte.',
+        text: 'Binde das ISO `virtio-win` als zweites CD-Laufwerk ein. Der Installer zeigt zuerst keine Disk: Wähl „Treiber laden“ und den Ordner `vioscsi`, dann `NetKVM` für die Netzwerkkarte.',
       },
       tools: {
         title: 'Danach die Gast-Werkzeuge',
-        text: 'Führe `virtio-win-guest-tools.exe` von derselben CD aus. Es installiert die übrigen Treiber und den QEMU Guest Agent.',
+        text: 'Führ `virtio-win-guest-tools.exe` von derselben CD aus. Es installiert die übrigen Treiber und den QEMU Guest Agent.',
       },
       secureBoot: {
         title: 'Zertifikate für Secure Boot',
-        text: 'Die Microsoft-Zertifikate von 2011 sind im Juni 2026 abgelaufen. Neue EFI-Disks auf einem aktuellen Proxmox VE enthalten die neuen. Wähle bei älteren VMs Hardware → EFI-Disk → Disk Action → Enroll Updated Certificates. Halte bei BitLocker vorher den Schutz an.',
+        text: 'Die Microsoft-Zertifikate von 2011 sind im Juni 2026 abgelaufen. Neue EFI-Disks auf einem aktuellen Proxmox VE enthalten die neuen. Bei älteren VMs: Hardware → EFI-Disk → Disk Action → Enroll Updated Certificates. Halte bei BitLocker vorher den Schutz an.',
       },
     },
     container: {
@@ -205,7 +205,7 @@ export const guests: Translation<typeof en> = {
       intro: 'Was am häufigsten Ärger macht.',
       snapshot: {
         title: 'Snapshots als Backup behalten',
-        text: 'Ein Snapshot liegt auf demselben Speicher wie die Disk. Ist der Speicher weg, ist beides weg. Lösche Snapshots ein paar Tage nach einem Update; alte bremsen manche Speicher.',
+        text: 'Ein Snapshot liegt auf demselben Speicher wie die Disk. Ist der Speicher weg, ist beides weg. Lösch Snapshots ein paar Tage nach einem Update; alte bremsen manche Speicher.',
       },
       privileged: {
         title: 'Privilegierte Container, „weil es dann geht“',
@@ -225,7 +225,7 @@ export const guests: Translation<typeof en> = {
       },
       bindBackup: {
         title: 'Die Daten neben dem Container vergessen',
-        text: 'Bind-Mounts und Mountpoints ohne „Backup“ fehlen im Backup. Prüfe jeden Mountpoint und sichere geteilte Ordner separat.',
+        text: 'Bind-Mounts und Mountpoints ohne „Backup“ fehlen im Backup. Prüf jeden Mountpoint und sichere geteilte Ordner separat.',
       },
     },
   },
@@ -239,7 +239,7 @@ export const guests: Translation<typeof en> = {
     kinds: {
       igpu: {
         title: 'Intel- oder AMD-Grafik, mit Containern geteilt',
-        text: 'Für die Umwandlung von Videos (Jellyfin, Plex, Frigate). Der Treiber bleibt auf dem Host, und beliebig viele Container können die Karte gleichzeitig nutzen. Installiere im Container nur den VA-API-Treiber und prüfe mit `vainfo`: Unter Debian und Ubuntu ist das `intel-media-va-driver` für Intel und `mesa-va-drivers` für AMD. Die Datei `renderD128` ist zum Rechnen und für Videos da und reicht den meisten Programmen. `card1` ist dieselbe Karte für die Bildausgabe; nur manche Programme verlangen sie.',
+        text: 'Für die Umwandlung von Videos (Jellyfin, Plex, Frigate). Der Treiber bleibt auf dem Host, und beliebig viele Container können die Karte gleichzeitig nutzen. Installiere im Container nur den VA-API-Treiber und prüf mit `vainfo`: Unter Debian und Ubuntu ist das `intel-media-va-driver` für Intel und `mesa-va-drivers` für AMD. Die Datei `renderD128` ist zum Rechnen und für Videos da und reicht den meisten Programmen. `card1` ist dieselbe Karte für die Bildausgabe; nur manche Programme verlangen sie.',
         effect:
           'Der Container läuft auf jedem Server, der so eine Karte unter demselben Namen hat. Verschoben wird er wie immer mit einem Neustart.',
       },
@@ -286,7 +286,7 @@ export const guests: Translation<typeof en> = {
   },
   builder: {
     ownTemplate:
-      'Melde dich so an, wie es deine Vorlage vorsieht, und setze Name und Adresse in der VM.',
+      'Melde dich so an, wie es deine Vorlage vorsieht, und setz Name und Adresse in der VM.',
     image: {
       title: 'Grundlage',
       template: (id, name, node) => `Vorlage ${id} · ${name} (${node})`,
@@ -296,7 +296,7 @@ export const guests: Translation<typeof en> = {
         `Die Befehle erstellen zuerst Vorlage ${id} aus dem Cloud-Image des Herstellers und prüfen dessen Prüfsumme. Weitere VMs verwenden sie wieder.`,
       unknown: 'Lies die Server, dann lassen die Befehle die Vorlage weg, wenn es sie schon gibt.',
       noCloudInit:
-        'Diese Vorlage hat kein Cloud-Init-Laufwerk: Setze Benutzer, Schlüssel und Adresse in der VM.',
+        'Diese Vorlage hat kein Cloud-Init-Laufwerk: Setz Benutzer, Schlüssel und Adresse in der VM.',
       gone: 'Beim letzten Lesen hatte kein Server diese Vorlage mehr.',
     },
     system: {
@@ -355,7 +355,7 @@ export const guests: Translation<typeof en> = {
     extras: 'Geräte und geteilte Ordner',
     kind: 'Art des Gasts',
     intro:
-      'Führe die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
+      'Führ die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
     notYet:
       'Die Server sind noch nicht eingerichtet. Plane den Gast jetzt und lege ihn an, sobald sie laufen.',
     toPlan: 'Zum Bereitstellungsplan',
@@ -367,7 +367,7 @@ export const guests: Translation<typeof en> = {
     remove: 'Entfernen',
     notKnown: 'Nicht bekannt',
     adoptedText:
-      'Wähle Art, Speicher und Netzwerk und ergänze den Rest. Bis dahin stehen diese Angaben in der Dokumentation als nicht bekannt.',
+      'Wähl Art, Speicher und Netzwerk und ergänze den Rest. Bis dahin stehen diese Angaben in der Dokumentation als nicht bekannt.',
     adoptedDone: 'Angaben sind vollständig',
     draftLive:
       'Auf den Servern gibt es einen Gast mit der ID dieses Entwurfs. Ist es dieser, ist er kein Entwurf mehr.',
@@ -494,7 +494,7 @@ export const guests: Translation<typeof en> = {
     warnings: {
       iommuOff: (nodes) =>
         `Auf ${nodes} ist die IOMMU aus, darum lässt sich dort keine Karte durchreichen. Schalte sie im BIOS ein (VT-d oder AMD-Vi) und starte den Server neu.`,
-      deviceGone: 'Beim letzten Lesen hatte kein Server dieses Gerät mehr. Wähle ein anderes.',
+      deviceGone: 'Beim letzten Lesen hatte kein Server dieses Gerät mehr. Wähl ein anderes.',
       deviceFew: (nodes) =>
         `Dieses Gerät gibt es nur in: ${nodes}. Lege den Gast dort an; auf den anderen Servern kann er nicht starten.`,
       deviceHa: (nodes) =>
@@ -543,7 +543,7 @@ export const guests: Translation<typeof en> = {
     passwordHint:
       'Dient jetzt zum Anmelden und wird nirgends gespeichert: weder hier noch auf dem Server.',
     keysOnly:
-      'Beim letzten Lesen nahm dieser Server über SSH keine Passwörter an. Führe stattdessen die Befehle weiter unten darauf aus.',
+      'Beim letzten Lesen nahm dieser Server über SSH keine Passwörter an. Führ stattdessen die Befehle weiter unten darauf aus.',
     check: 'Prüfen und anzeigen',
     changedKey: 'Der Server zeigt einen anderen Fingerabdruck als bisher',
     changedText:
@@ -561,9 +561,9 @@ export const guests: Translation<typeof en> = {
     ready: 'Alles ist bereit. Bisher wurde nichts geändert.',
     now: (host) => `Jetzt auf ${host} anlegen`,
     again: 'Nochmals prüfen',
-    changed: 'Der Gast oder der Server wurde nach der Vorschau geändert. Prüfe nochmals.',
+    changed: 'Der Gast oder der Server wurde nach der Vorschau geändert. Prüf nochmals.',
     result: {
-      blocked: 'So lässt er sich nicht anlegen. Behebe, was markiert ist, und prüfe dann nochmals.',
+      blocked: 'So lässt er sich nicht anlegen. Behebe, was markiert ist, und prüf dann nochmals.',
       failed:
         'Es hat bei einem Fehler angehalten. Hier steht, was erledigt und was noch offen ist.',
       lost: 'Die Verbindung ist abgebrochen, aber der Server macht selbst weiter. Lies die Server in ein paar Minuten, um den Gast zu sehen.',
@@ -735,7 +735,7 @@ export const guests: Translation<typeof en> = {
     old: 'Lies die Server mit dem aktuellen Sammelskript neu, um das genaue System zu sehen.',
     until: (month) => `Kostenlose Sicherheitsupdates bis ${month}.`,
     linked: (id, name) =>
-      `Verknüpfter Klon der Vorlage ${id}${name ? ` (${name})` : ''}: Er braucht diese Vorlage, lösche sie also nicht.`,
+      `Verknüpfter Klon der Vorlage ${id}${name ? ` (${name})` : ''}: Er braucht diese Vorlage, lösch sie also nicht.`,
   },
   memory: {
     title: 'Warum sein Speicher ausging',
@@ -983,7 +983,8 @@ export const guests: Translation<typeof en> = {
       'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk, Pool und der Swap von Containern.',
     readAt: (date) => `Stand: ${date}`,
     none: 'Alle Gäste auf den Servern sind im Projekt.',
-    templates: (names) => `Templates sind keine Gäste und nicht mitgezählt: ${names}.`,
+    template: (host) => `Vorlage auf ${host}`,
+    templates: (names) => `Vorlagen sind keine Gäste und nicht mitgezählt: ${names}.`,
     partial: 'Noch nicht alle geplanten Server wurden gelesen.',
     unknownTitle: 'Auf den Servern, aber nicht im Projekt',
     adopt: 'Übernehmen',
@@ -1005,7 +1006,7 @@ export const guests: Translation<typeof en> = {
       disk: (plan, real) => `Disk: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
       swap: (plan, real) => `Swap: ${plan} MB im Projekt, ${real} MB auf dem Server.`,
       onboot: (plan) =>
-        `Start beim Booten: ${plan ? 'ein' : 'aus'} im Projekt, ${plan ? 'aus' : 'ein'} auf dem Server.`,
+        `Start beim Booten: im Projekt ${plan ? 'eingeschaltet' : 'ausgeschaltet'}, auf dem Server ${plan ? 'ausgeschaltet' : 'eingeschaltet'}.`,
       ha: (plan) =>
         `Hochverfügbarkeit: ${plan ? 'ein' : 'aus'} im Projekt, ${plan ? 'aus' : 'ein'} auf dem Server.`,
       pool: (plan, real) =>
@@ -1017,7 +1018,7 @@ export const guests: Translation<typeof en> = {
   change: {
     title: 'Auf den Servern ändern',
     intro:
-      'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Lesen; ausführen tust du sie selbst.',
+      'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Lesen. Du führst sie selbst aus.',
     nothing: 'Nichts auszuführen: Beim letzten Lesen entsprach der Gast dem Projekt.',
     notCompared:
       'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
@@ -1027,9 +1028,9 @@ export const guests: Translation<typeof en> = {
     partition:
       'Ist die Disk grösser, vergrössere auch Partition und Dateisystem in der VM. Cloud-Images machen das beim nächsten Start selbst.',
     noShrink:
-      'Die Disk auf dem Server ist grösser als im Projekt. Verkleinern würde Daten zerstören, deshalb gibt es dafür keinen Befehl. Trage hier die echte Grösse ein.',
+      'Die Disk auf dem Server ist grösser als im Projekt. Verkleinern würde Daten zerstören, deshalb gibt es dafür keinen Befehl. Trag hier die echte Grösse ein.',
     otherGuest: (name) =>
-      `Auf den Servern gehört diese ID zu „${name}“. Die Befehle benennen diesen Gast um. Ist es ein anderer, wähle hier stattdessen eine andere ID.`,
+      `Auf den Servern gehört diese ID zu „${name}“. Die Befehle benennen diesen Gast um. Ist es ein anderer, wähl hier stattdessen eine andere ID.`,
   },
   comments: {
     newMapping: 'einmal: das Mapping, mit dem Gerät jedes Servers',

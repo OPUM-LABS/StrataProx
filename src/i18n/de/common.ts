@@ -286,7 +286,7 @@ const WHAT: Record<string, string> = {
 function translateValidation(message: string): string {
   if (message.startsWith('Not valid JSON')) return 'Die Datei ist abgeschnitten oder beschädigt.';
   if (/quota/i.test(message))
-    return 'Dieser Browser hat keinen Platz mehr. Lösche Projekte, die du nicht mehr brauchst, und versuch es noch einmal.';
+    return 'Dieser Browser hat keinen Platz mehr. Lösch Projekte, die du nicht mehr brauchst, und versuch es noch einmal.';
   const limit = /^(\S+): Too (small|big): expected \S+ to be [<>]=?(\S+)$/.exec(message);
   if (limit)
     return `${limit[1]}: muss ${limit[2] === 'small' ? 'mindestens' : 'höchstens'} ${limit[3]} sein`;

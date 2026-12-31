@@ -10,12 +10,12 @@ export const ups: Translation<typeof en> = {
   byPlan: {
     text: 'Dieser Cluster nutzt HA oder Ceph und muss deshalb vor dem Stoppen der Server Bescheid bekommen. Diese Dateien sind für ihn gemacht und tun das.',
     choose:
-      'Wähle zuerst die USV in der Planung. Dann stehen hier die Dateien und das Skript für diesen Cluster.',
+      'Wähl zuerst die USV in der Planung. Dann stehen hier die Dateien und das Skript für diesen Cluster.',
     go: 'Die USV wählen',
   },
   choose: {
     title: 'Deine USV',
-    read: 'Ausgefüllt nach den gelesenen Servern. Prüfe, ob es stimmt.',
+    read: 'Ausgefüllt nach den gelesenen Servern. Prüf, ob es stimmt.',
     planned:
       'Ausgefüllt nach deinem Plan. Die Hostnamen und Adressen müssen zu den echten Servern passen.',
     connection: 'Wie hören die Server von der USV?',
@@ -105,7 +105,7 @@ export const ups: Translation<typeof en> = {
       denied: {
         title: 'Die Anmeldung wird abgelehnt',
         sign: 'Im Log steht `ERR ACCESS-DENIED`.',
-        text: 'Das Passwort in `upsmon.conf` passt nicht zu dem in `upsd.users`. Das setzt in beiden ein neues. Was sonst noch dasselbe Login nutzt, braucht auch das neue. Wird ein anderer Server abgelehnt, führe stattdessen „Die anderen Server verbinden“ nochmals aus.',
+        text: 'Das Passwort in `upsmon.conf` passt nicht zu dem in `upsd.users`. Das setzt in beiden ein neues. Was sonst noch dasselbe Login nutzt, braucht auch das neue. Wird ein anderer Server abgelehnt, führ stattdessen „Die anderen Server verbinden“ nochmals aus.',
       },
       rights: {
         title: 'Der Treiber findet die USV nicht',
@@ -115,17 +115,17 @@ export const ups: Translation<typeof en> = {
       empty: {
         title: 'Die Liste der Server ist leer oder unvollständig',
         sign: '`upsc -c` zeigt weniger Server als erwartet, obwohl der Zustand `OL` ist.',
-        text: 'Ein Server braucht einige Sekunden für die Anmeldung. Die Zeile „Init SSL without certificate database“ ist harmlos. Das startet die Dienste neu; bleibt die Liste leer, such im Log nach `ACCESS-DENIED`. Fehlt nur ein anderer Server, prüfe die Firewall (TCP-Port 3493).',
+        text: 'Ein Server braucht einige Sekunden für die Anmeldung. Die Zeile „Init SSL without certificate database“ ist harmlos. Das startet die Dienste neu; bleibt die Liste leer, such im Log nach `ACCESS-DENIED`. Fehlt nur ein anderer Server, prüf die Firewall (TCP-Port 3493).',
       },
       silent: {
         title: 'Das Gerät antwortet nicht',
         sign: '`upsc` sagt `Connection failure` oder gar nichts.',
-        text: 'Das prüft, ob der Server den NUT-Server des Geräts erreicht. Wenn nicht, schalte dort den Netzwerk-USV-Server ein und prüfe seine Firewall (TCP-Port 3493) und die Adresse.',
+        text: 'Das prüft, ob der Server den NUT-Server des Geräts erreicht. Wenn nicht, schalte dort den Netzwerk-USV-Server ein und prüf seine Firewall (TCP-Port 3493) und die Adresse.',
       },
       refused: {
         title: 'Das Gerät lehnt den Server ab',
         sign: '`ERR ACCESS-DENIED` oder `Access denied`.',
-        text: 'Die Adresse dieses Servers fehlt in der Liste der zugelassenen Geräte, oder das Login ist falsch. Korrigiere die Liste auf dem Gerät, oder führe den Block oben nochmals aus und gib das richtige Login ein.',
+        text: 'Die Adresse dieses Servers fehlt in der Liste der zugelassenen Geräte, oder das Login ist falsch. Korrigiere die Liste auf dem Gerät, oder führ den Block oben nochmals aus und gib das richtige Login ein.',
       },
       apcupsd: {
         title: 'apcupsd wartet auf eine alte USV',
@@ -143,7 +143,7 @@ export const ups: Translation<typeof en> = {
     title: 'Testen',
     steps: [
       'Sorge dafür, dass die Batterie gut geladen ist.',
-      'Führe den Befehl unten aus. Er zeigt alle 5 Sekunden den Zustand, bis du Ctrl+C drückst.',
+      'Führ den Befehl unten aus. Er zeigt alle 5 Sekunden den Zustand, bis du Ctrl+C drückst.',
       'Zieh den Stecker der USV aus der Steckdose, nicht die der Server. `ups.status` wechselt von `OL` (am Netz) zu `OB` (auf Batterie).',
       'Steck ihn nach etwa einer Minute wieder ein. Es sollte wieder `OL` stehen, und kein Server sollte heruntergefahren sein.',
     ],

@@ -19,14 +19,14 @@ export const running: typeof en = {
       'Prüfen, dass corosync-qnetd auf einem Host läuft, der nicht vom Cluster abhängt (keine VM darin), am besten mit eigenem Strom und eigenen Netzwerkwegen.',
   },
   'network.oob-none': {
-    title: 'Keine Out-of-Band-Verwaltung',
+    title: 'Keine Fernwartung',
     detail:
       'Ohne BMC-Zugang (iDRAC, iLO, IPMI) lässt sich ein Server, der sein Netzwerk verliert, nur vor Ort reparieren. Die meisten Server haben so einen Port schon: mit einem kleinen Management-Netz verbinden und das Werkspasswort ändern.',
   },
   'operations.only-root': {
     title: 'Alle melden sich als root an',
     detail:
-      'Alle, die sich als root@pam anmelden, teilen sich ein Passwort, und das Task-Log kann nicht sagen, wer was geändert hat. Jeder Person ein Admin-Konto mit zweitem Faktor geben (Rechenzentrum → Berechtigungen) und root für die Konsole behalten.',
+      'Alle, die sich als root@pam anmelden, teilen sich ein Passwort, und das Protokoll der Aufgaben kann nicht sagen, wer was geändert hat. Jeder Person ein Admin-Konto mit zweitem Faktor geben (Rechenzentrum → Berechtigungen) und root für die Konsole behalten.',
   },
   'power.no-ups': {
     title: 'Keine USV',

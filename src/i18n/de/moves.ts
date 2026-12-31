@@ -123,10 +123,10 @@ export const moves: Translation<typeof en> = {
     steps: {
       vmware: `1. Öffne auf deinem Computer die PowerShell. Fehlt PowerCLI: \`Install-Module VMware.PowerCLI -Scope CurrentUser\`
 2. Verbinde dich mit deinem vCenter: \`Connect-VIServer vcenter.example.lan\`
-3. Kopiere den Befehl unten, füge ihn ein und drücke Enter. Er liest nur.
+3. Kopier den Befehl unten, füge ihn ein und drücke Enter. Er liest nur.
 4. Lade hier die Datei \`vms.csv\`. Sie liegt im Ordner, in dem die PowerShell steht; \`explorer .\` öffnet ihn.`,
-      hyperv: `1. Klicke auf einem Hyper-V-Host mit rechts auf Start und öffne „Terminal (Administrator)“ oder „PowerShell (Administrator)“.
-2. Kopiere den Befehl unten, füge ihn ein und drücke Enter. Er liest nur; bei einem Failover-Cluster fragt er alle Hosts.
+      hyperv: `1. Klick auf einem Hyper-V-Host mit rechts auf Start und öffne „Terminal (Administrator)“ oder „PowerShell (Administrator)“.
+2. Kopier den Befehl unten, füge ihn ein und drücke Enter. Er liest nur; bei einem Failover-Cluster fragt er alle Hosts.
 3. Lade hier die Datei \`vms.csv\`. Sie liegt im Ordner, in dem die PowerShell steht; \`explorer .\` öffnet ihn.`,
     },
     rvtools: 'Hast du RVTools? Die Tabelle „vInfo“, als CSV gespeichert, geht auch.',
@@ -134,9 +134,11 @@ export const moves: Translation<typeof en> = {
     drop: 'vms.csv hierher ziehen oder auswählen',
     again: 'Neuere Liste laden',
     againText: 'Was du für eine VM festgelegt hast, bleibt, nach ihrem Namen.',
-    empty: 'Von Hand ausfüllen',
-    emptyText: 'Eine leere Tabelle für Excel; lade sie danach hier.',
+    empty: 'Leere Tabelle herunterladen',
+    emptyText: 'Zum Ausfüllen mit Excel; lade sie danach hier.',
     add: 'Eine VM hinzufügen',
+    both: (names) =>
+      `Auch bei den Gästen dieses Projekts geplant, also doppelt gezählt: ${names}. Nimm jede aus einer der beiden Listen.`,
     startOver: 'Neu beginnen',
     startOverConfirm: (n) =>
       `Die Liste leeren? ${n === 1 ? '1 VM verschwindet' : `${n} VMs verschwinden`}, mit Abenden, Notizen und Häkchen. Mit den VMs selbst passiert nichts.`,
@@ -217,6 +219,9 @@ export const moves: Translation<typeof en> = {
   confirmText: 'Wer arbeitet damit und sagt, dass es geht?',
   fields: {
     name: 'Name',
+    cores: 'vCPUs',
+    memory: 'RAM (GB)',
+    unknown: 'Nicht bekannt, also nicht mitgezählt.',
     evening: 'Abend',
     network: 'Netz hier',
     os: 'System',
@@ -240,7 +245,7 @@ export const moves: Translation<typeof en> = {
       short: 'Domänencontroller: neu bauen',
       text: `**Zieh ihn nicht um.** Microsoft rät davon ab, einen Domänencontroller zu kopieren, und zwei Kopien beschädigen das Verzeichnis. Bau stattdessen einen neuen:
 1. Erstelle hier eine neue VM mit Windows Server und nimm sie als Domänencontroller in die Domäne auf.
-2. Prüfe, ob beide sich einig sind: \`dcdiag\` und \`repadmin /replsummary\` zeigen keine Fehler.
+2. Prüf, ob beide sich einig sind: \`dcdiag\` und \`repadmin /replsummary\` zeigen keine Fehler.
 3. Übertrag dem neuen die Rollen (FSMO), dann stuf den alten herunter.
 4. Behalte einen Domänencontroller, der nicht auf diesem Cluster läuft, und trag ihn als DNS-Server der Proxmox-VE-Server ein.`,
     },
@@ -263,15 +268,15 @@ export const moves: Translation<typeof en> = {
     mac: { short: 'feste MAC-Adresse', text: 'Sie bleibt: Der Befehl unten enthält sie.' },
     snapshots: {
       short: 'Snapshots (Prüfpunkte)',
-      text: 'Lösche sie zuerst auf der alten Plattform und warte, bis sie zusammengeführt sind. Sonst ist der Import sehr langsam, oder der Disk fehlen die neuesten Daten.',
+      text: 'Lösch sie zuerst auf der alten Plattform und warte, bis sie zusammengeführt sind. Sonst ist der Import sehr langsam, oder der Disk fehlen die neuesten Daten.',
     },
     large: {
       short: 'gross',
-      text: 'Sie steht lange still. Nimm ein Wochenende, oder kopiere die Daten vorher: hier eine neue VM, die Dateien mit `robocopy /MIR` oder `rsync`, während die alte läuft, und am Abend nur noch, was sich geändert hat.',
+      text: 'Sie steht lange still. Nimm ein Wochenende, oder kopier die Daten vorher: hier eine neue VM, die Dateien mit `robocopy /MIR` oder `rsync`, während die alte läuft, und am Abend nur noch, was sich geändert hat.',
     },
     largeDb: {
       short: 'gross',
-      text: 'Sie steht lange still: Nimm ein Wochenende. Kopiere die Dateien einer Datenbank nicht, während sie läuft, sie wären beschädigt. Reicht die Zeit nicht: Bau hier eine neue VM, spiel vorher ein Backup der Datenbank ein und am Abend nur noch das letzte Log-Backup.',
+      text: 'Sie steht lange still: Nimm ein Wochenende. Kopier die Dateien einer Datenbank nicht, während sie läuft, sie wären beschädigt. Reicht die Zeit nicht: Bau hier eine neue VM, spiel vorher ein Backup der Datenbank ein und am Abend nur noch das letzte Log-Backup.',
     },
     exchange: {
       short: 'Exchange',
@@ -283,7 +288,7 @@ export const moves: Translation<typeof en> = {
     },
     network: {
       short: 'Netz noch nicht gewählt',
-      text: 'Wähle oben unter „Welches Netz ist welches?“ oder oben in den Angaben nur für diese VM.',
+      text: 'Wähl oben unter „Welches Netz ist welches?“ oder oben in den Angaben nur für diese VM.',
     },
     system: {
       short: 'System nicht bekannt',
@@ -296,7 +301,7 @@ export const moves: Translation<typeof en> = {
     whereText: (host) =>
       `1. Öffne die Weboberfläche eines Proxmox-VE-Servers${host ? `: https://${host}:8006` : ''}
 2. Melde dich als \`root\` an.
-3. Klicke links einen Server an, dann „Shell“ (oder nimm SSH).
+3. Klick links einen Server an, dann „Shell“ (oder nimm SSH).
 4. Füge den Befehl ein, drücke Enter und warte, bis die Zeile mit \`root@…\` wieder da ist.
 Es geht auf jedem Server des Clusters. Mach alles für eine VM auf demselben Server.`,
     places: {
@@ -323,12 +328,12 @@ Es geht auf jedem Server des Clusters. Mach alles für eine VM auf demselben Ser
     prepare: {
       vmware: (o) => `Am besten am Tag davor. Die VM läuft weiter.
 - **Backup:** Mach ein letztes. Zusammen mit der alten VM ist es dein Weg zurück.
-- **Snapshots:** Lösche sie in VMware und warte, bis das vorbei ist.
+- **Snapshots:** Lösch sie in VMware und warte, bis das vorbei ist.
 - **Adressen:** Schreib IP-Adresse, Maske, Gateway und DNS auf. Lass sie in der VM, wie sie sind.
 ${driversDe(o)}${bitlockerDe(o)}${o.appliance ? '' : '- **VMware Tools:** Entferne sie ganz am Schluss, direkt bevor du die VM herunterfährst. Später ist es schwierig, und ohne sie kann sie ihr Netz verlieren.'}`,
       hyperv: (o) => `Am besten am Tag davor. Die VM läuft weiter.
 - **Backup:** Mach ein letztes. Zusammen mit der alten VM ist es dein Weg zurück.
-- **Prüfpunkte:** Lösche sie in Hyper-V und warte, bis sie zusammengeführt sind.
+- **Prüfpunkte:** Lösch sie in Hyper-V und warte, bis sie zusammengeführt sind.
 - **Adressen:** Schreib IP-Adresse, Maske, Gateway und DNS auf. Lass sie in der VM, wie sie sind.
 - **Replikat:** Kopiert Hyper-V diese VM auf einen anderen Host, beende das zuerst.
 ${driversDe(o)}${bitlockerDe(o)}`,
@@ -340,7 +345,7 @@ ${driversDe(o)}${bitlockerDe(o)}`,
 - **In VMware:** Lade sie auf einen Datastore hoch. Bei der VM: Einstellungen bearbeiten → CD/DVD-Laufwerk → ISO-Datei aus dem Datenspeicher, und „Verbunden“ anhaken.
 - **In Proxmox VE:** ein Speicher für ISO-Dateien → „ISO-Images“ → „Von URL herunterladen“. Bei der VM: Hardware → Hinzufügen → CD/DVD-Laufwerk.`,
         hyperv: `Es ist eine einzige Datei, \`virtio-win.iso\`, vom Fedora-Projekt, und kostenlos. Die neueste: \`https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso\`
-- **In Hyper-V:** Kopiere sie auf den Host. Bei der VM: Einstellungen → DVD-Laufwerk → Abbilddatei. Generation 2 ohne DVD-Laufwerk: Füge unter „SCSI-Controller“ eines hinzu.
+- **In Hyper-V:** Kopier sie auf den Host. Bei der VM: Einstellungen → DVD-Laufwerk → Abbilddatei. Generation 2 ohne DVD-Laufwerk: Füge unter „SCSI-Controller“ eines hinzu.
 - **In Proxmox VE:** ein Speicher für ISO-Dateien → „ISO-Images“ → „Von URL herunterladen“. Bei der VM: Hardware → Hinzufügen → CD/DVD-Laufwerk.`,
       },
     },
@@ -352,7 +357,7 @@ ${driversDe(o)}${bitlockerDe(o)}`,
       hyperv: `Ab jetzt steht die VM still.
 1. Sorge dafür, dass niemand mehr daran arbeitet.
 2. Bei einem Failover-Cluster: Entferne zuerst ihre Rolle im Failovercluster-Manager, damit kein anderer Host sie startet. Die VM selbst bleibt.
-3. Führe diese drei Befehle aus, einen nach dem anderen.`,
+3. Führ diese drei Befehle aus, einen nach dem anderen.`,
     },
     ways: {
       label: 'Wie möchtest du es machen?',
@@ -362,19 +367,19 @@ ${driversDe(o)}${bitlockerDe(o)}`,
         'Nimm mit Windows „Mit Klicken“: Dort kannst du anhaken, was dafür sorgt, dass es sicher startet. Mit den Befehlen kann es mit einem blauen Bildschirm stehen bleiben.',
     },
     clicks: (o) =>
-      `1. Klicke links unter einem Server den Speicher \`esxi1\` an. Seine VMs erscheinen.
-2. Klicke \`${o.name}\` an, dann oben „Import“.
-3. Trage im Reiter „Allgemein“ (General) ein: VM \`${o.id}\`, Standard-Speicher (Default Storage) \`${o.storage}\`, Standard-Bridge (Default Bridge) \`${o.bridge}\`. Lass „Live Import“ aus.
-${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten \`${o.vlan}\` als „VLAN Tag“ ein.\n` : ''}${o.windows ? '5. Hake im Reiter „Erweitert“ (Advanced) „Prepare for VirtIO-SCSI“ an. Dann startet Windows sicher.\n' : ''}${o.old ? '- Wähle im selben Reiter bei den Netzwerkkarten das Modell „E1000“: Dafür hat dieses alte Windows einen Treiber.\n' : ''}${o.mac ? '6. Im Reiter „Erweitert“ (Advanced) darf „Unique MAC addresses“ nicht angehakt sein: Diese VM behält ihre eigene.\n' : ''}7. Warnt das Fenster, dass die VM läuft? Dann brich ab und fahr sie zuerst herunter.
-8. Klicke auf „Import“ und warte im Fenster, das aufgeht, auf „TASK OK“.
-9. Klicke links die neue VM \`${o.id}\` an, dann „Start“.`,
+      `1. Klick links unter einem Server den Speicher \`esxi1\` an. Seine VMs erscheinen.
+2. Klick \`${o.name}\` an, dann oben „Import“.
+3. Trag im Reiter „Allgemein“ (General) ein: VM \`${o.id}\`, Standard-Speicher (Default Storage) \`${o.storage}\`, Standard-Bridge (Default Bridge) \`${o.bridge}\`. Lass „Live Import“ aus.
+${o.vlan ? `4. Trag im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten \`${o.vlan}\` als „VLAN Tag“ ein.\n` : ''}${o.windows ? '5. Hake im Reiter „Erweitert“ (Advanced) „Prepare for VirtIO-SCSI“ an. Dann startet Windows sicher.\n' : ''}${o.old ? '- Wähl im selben Reiter bei den Netzwerkkarten das Modell „E1000“: Dafür hat dieses alte Windows einen Treiber.\n' : ''}${o.mac ? '6. Im Reiter „Erweitert“ (Advanced) darf „Unique MAC addresses“ nicht angehakt sein: Diese VM behält ihre eigene.\n' : ''}7. Warnt das Fenster, dass die VM läuft? Dann brich ab und fahr sie zuerst herunter.
+8. Klick auf „Import“ und warte im Fenster, das aufgeht, auf „TASK OK“.
+9. Klick links die neue VM \`${o.id}\` an, dann „Start“.`,
     paste: {
       vmware: 'Füge hier die Zeile ein, die du bekommen hast',
       vmwareHint: 'Dann ist der nächste Befehl vollständig.',
       vmwareBad: 'In dieser Zeile steht kein Pfad, der mit .vmx endet.',
       hyperv: (n, all) =>
         all === 1 ? 'Name der Disk' : n === 1 ? 'Disk 1, die mit dem System' : `Disk ${n}`,
-      hypervHint: 'Kopiere ihn aus der Zeile oben. Dann sind die Befehle unten vollständig.',
+      hypervHint: 'Kopier ihn aus der Zeile oben. Dann sind die Befehle unten vollständig.',
       hypervBad: 'Der Name muss mit .vhdx oder .vhd enden.',
       open: 'Fülle zuerst das Feld oben aus: Dieser Befehl hat noch eine Lücke (<…>).',
     },
@@ -389,7 +394,7 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
       ],
       files: [
         'Zeigt ihre Disks in der Kopie.',
-        'Eine Datei `.vhdx` für jede Disk. Steht dort eine `.avhdx`? Dann ist ein Prüfpunkt übrig: Lösche ihn in Hyper-V, warte, lösche die Kopie und exportiere noch einmal.',
+        'Eine Datei `.vhdx` für jede Disk. Steht dort eine `.avhdx`? Dann ist ein Prüfpunkt übrig: Lösch ihn in Hyper-V, warte, lösch die Kopie und exportiere noch einmal.',
       ],
       find: [
         'Findet die VM auf der alten Plattform.',
@@ -413,7 +418,7 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     look: (
       address,
       windows,
-    ) => `1. Klicke links die VM an, dann „Konsole“. Nach einer Weile zeigt sie die Anmeldung.
+    ) => `1. Klick links die VM an, dann „Konsole“. Nach einer Weile zeigt sie die Anmeldung.
 2. Melde dich an und gib ihr die Netzwerkeinstellungen wieder${address ? `: \`${address}\`` : ''}, mit Maske, Gateway und DNS. ${windows ? 'Die Netzwerkkarte ist eine neue, darum sind sie leer. Sagt Windows, ein fehlender Adapter habe diese Adresse noch, antworte mit „Ja“.' : 'Die Adresse steht noch in ihrer Datei, aber die Netzwerkkarte heisst jetzt anders. `ip a` zeigt den neuen Namen. Setz ihn anstelle des alten ein: in `/etc/network/interfaces` (Debian) oder in der Datei unter `/etc/netplan/` (Ubuntu); bei Red Hat, Rocky oder Alma nimm `nmtui`. Starte die VM dann neu.'}
 3. Lass jemanden, der sie braucht, einen Moment damit arbeiten.
 4. Schau, ob sie in einem Backup-Job ist: Rechenzentrum → Backup.`,
@@ -421,7 +426,7 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     finishText:
       'Sie startet ab jetzt nach einem Neustart des Servers von selbst und meldet Proxmox VE ihren Zustand. Mit Hochverfügbarkeit wechselt sie den Server, wenn einer ausfällt.',
     finishCopy:
-      '**Hier hat jeder Server seine eigenen Disks.** Darum richten die Befehle auch eine Kopie auf einem anderen Server ein, alle 15 Minuten neu, und die Hochverfügbarkeit startet die VM von dort. Was seit der letzten Kopie geschrieben wurde, geht dann verloren. Führe die Befehle auf dem Server aus, auf dem die VM ist. Am Schluss muss `pvesr status` für sie „OK“ zeigen; die erste Kopie dauert eine Weile.',
+      '**Hier hat jeder Server seine eigenen Disks.** Darum richten die Befehle auch eine Kopie auf einem anderen Server ein, alle 15 Minuten neu, und die Hochverfügbarkeit startet die VM von dort. Was seit der letzten Kopie geschrieben wurde, geht dann verloren. Führ die Befehle auf dem Server aus, auf dem die VM ist. Am Schluss muss `pvesr status` für sie „OK“ zeigen; die erste Kopie dauert eine Weile.',
     finishAgent: (windows) =>
       windows
         ? 'Der Guest Agent, den es dafür braucht, kam mit den Treibern.'
@@ -440,11 +445,11 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     goBackAlong: (names) =>
       `Diese gehören dazu und sind auch umgezogen: ${names}. Schau, ob sie mit zurück müssen.`,
     goBackData:
-      'Neue Daten: Kopiere bei Dateien die Ordner, in denen sich etwas geändert hat. Mach bei einer Datenbank hier ein Backup und spiel es in der alten ein, bevor jemand damit arbeitet.',
+      'Neue Daten: Kopier bei Dateien die Ordner, in denen sich etwas geändert hat. Mach bei einer Datenbank hier ein Backup und spiel es in der alten ein, bevor jemand damit arbeitet.',
     goBackAgain:
-      'Sie läuft wieder auf der alten Plattform. Die Kopie hier bleibt, ausgeschaltet; lösche sie, wenn du sie nicht mehr brauchst. Für einen neuen Versuch hat sie eine neue Nummer bekommen, damit nichts im Weg ist.',
+      'Sie läuft wieder auf der alten Plattform. Die Kopie hier bleibt, ausgeschaltet; lösch sie, wenn du sie nicht mehr brauchst. Für einen neuen Versuch hat sie eine neue Nummer bekommen, damit nichts im Weg ist.',
     goBackIntro:
-      'Du kannst immer zurück. Was hier seit dem Umzug geändert wurde, geht nicht mit: Kopiere es vorher hinüber.',
+      'Du kannst immer zurück. Was hier seit dem Umzug geändert wurde, geht nicht mit: Kopier es vorher hinüber.',
     goBackText: {
       vmware: `1. Schalte die VM hier aus, mit den Befehlen unten.
 2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist.
@@ -467,10 +472,10 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
         title: 'Bluescreen INACCESSIBLE_BOOT_DEVICE, oder sie findet ihre Disk nicht',
         steps: [
           'Windows fehlt der Treiber für die neue Art von Disk. Fahr die VM herunter.',
-          'Hardware: Klicke die Systemdisk an, Trennen. Doppelklicke dann „Unbenutzte Disk“ und füge sie als SATA hinzu; geht auch das nicht, als IDE.',
+          'Hardware: Klick die Systemdisk an, Trennen. Doppelklicke dann „Unbenutzte Disk“ und füge sie als SATA hinzu; geht auch das nicht, als IDE.',
           'Optionen → Boot-Reihenfolge: diese Disk zuerst. Starte sie: Jetzt läuft sie.',
           'Für den schnellen Weg: Füge eine zweite Disk mit 1 GB als SCSI hinzu, mit dem Controller „VirtIO SCSI single“. Windows findet sie; installiere den Treiber von der CD „virtio-win“ (vioscsi).',
-          'Herunterfahren, die kleine Disk entfernen, die Systemdisk trennen und als SCSI hinzufügen. Prüfe die Boot-Reihenfolge noch einmal.',
+          'Herunterfahren, die kleine Disk entfernen, die Systemdisk trennen und als SCSI hinzufügen. Prüf die Boot-Reihenfolge noch einmal.',
         ],
       },
       network: {

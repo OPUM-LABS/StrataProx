@@ -16,7 +16,7 @@ export type OpenItem =
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
   | { kind: 'confirm'; step: WizardStep; id: ConfirmId; field: string };
-export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports' | 'rack';
+export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports' | 'rack' | 'vms';
 export type MissingId =
   | 'inventory'
   | 'hardware'
@@ -153,6 +153,15 @@ export function openItems(
     )
       out.push({ kind: 'confirm', step: 'network', id: 'ports', field: 'network.nicGroups' });
   }
+  // Without them nobody knows whether the servers are large enough.
+  if (
+    !meta.running &&
+    read === 0 &&
+    !cluster.compute.plannedRamGb &&
+    !meta.confirmed?.includes('vms')
+  )
+    // prettier-ignore
+    out.push({ kind: 'confirm', step: 'cluster', id: 'vms', field: 'cluster.compute.loadFrom' });
   // Last: it only decides what is ordered.
   if (rackOpen(config))
     out.push({ kind: 'confirm', step: 'rooms', id: 'rack', field: 'racks.use' });

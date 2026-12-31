@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { guestCover } from '../../engine/guestCover.ts';
 import { serverLoss, takeOverCommands, type LostGuest } from '../../engine/serverLoss.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { inputClass } from '../ui/Field.tsx';
 import { Commands } from '../ui/Commands.tsx';
+import { useNow } from './useOperation.ts';
 import { useServerViews } from './useServerViews.ts';
 
 const link =
@@ -21,6 +23,9 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
     () => (s?.guests ? serverLoss(config, guests, s.guests) : null),
     [config, guests, s],
   );
+  const servers = useProject((x) => x.servers);
+  const now = useNow();
+  const cover = useMemo(() => guestCover(config, servers, now), [config, servers, now]);
   const to = views.find((v) => v.node !== node)?.host;
   if (!s) return null;
   if (!loss) return <p className="text-sm">{t.unread}</p>;
@@ -28,6 +33,8 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
   if (all.length === 0) return <p className="text-sm">{t.nothing(s.host)}</p>;
   const names = (list: readonly LostGuest[]) =>
     list.map((g) => (g.on.length > 0 ? `${g.name} (${g.on.join(', ')})` : g.name)).join(', ');
+  /** Nothing brings them back but their disks. */
+  const bare = loss.stuck.filter((g) => cover?.find((c) => c.guest.id === g.id)?.worth === 'none');
   const rows = [
     ['stuck', loss.stuck],
     ['byHand', loss.byHand],
@@ -58,7 +65,8 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
           <Commands text={takeOverCommands(s.host, to, loss.byHand)} />
         </div>
       )}
-      {commands && loss.stuck.length > 0 && <p>{t.stuckText}</p>}
+      {commands && loss.stuck.length > bare.length && <p>{t.stuckText}</p>}
+      {commands && bare.length > 0 && <p className="font-medium">{t.stuckBare(names(bare))}</p>}
     </div>
   );
 }

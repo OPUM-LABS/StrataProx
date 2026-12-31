@@ -231,8 +231,13 @@ function OrderOfChange({ change }: { change: Change }) {
   /** Of the pool with the failed disk: those that report trouble, to order the same. */
   const failed = useMemo(() => {
     const { repair } = change;
+    const facts = repair && currentReads(servers)[String(repair.node)];
+    // Both of the mirror, as nobody read which one failed: the new one has to be as large.
+    if (repair?.kind === 'boot-disk') {
+      const system = facts?.diskUse?.find((u) => u.kind === 'system')?.disks ?? [];
+      return facts?.disks.filter((d) => system.includes(d.name)) ?? [];
+    }
     if (repair?.kind !== 'pool-disk') return [];
-    const facts = currentReads(servers)[String(repair.node)];
     const pool = facts && dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
     return facts?.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name)) ?? [];
   }, [change, servers]);
@@ -256,6 +261,16 @@ function OrderOfChange({ change }: { change: Change }) {
             <ul className="list-disc pl-5 text-sm">
               {failed.map((d) => (
                 <li key={d.name}>{o.like(d.model, formatTb(d.sizeBytes / 1e12), d.name)}</li>
+              ))}
+            </ul>
+          )}
+          {/* What was edited meanwhile needs its parts, too. */}
+          {lines.length > 0 && (
+            <ul className="list-disc pl-5 text-sm">
+              {lines.map((l) => (
+                <li key={l.id}>
+                  {l.count} × {t.common.num(l.item)}
+                </li>
               ))}
             </ul>
           )}
@@ -423,7 +438,11 @@ function Line({
         </span>
         <div className="min-w-0 pt-1">
           <p className={`text-sm ${part ? '' : 'font-medium'}`}>{item}</p>
-          <p className={muted}>{part ? o.inEach(l.count) : t.common.num(l.reason)}</p>
+          <p className={muted}>
+            {part
+              ? [o.inEach(l.count), l.needs].filter(Boolean).join('; ')
+              : t.common.num(l.reason)}
+          </p>
         </div>
         <div className="col-start-2 @lg:col-start-auto">
           {l.group !== 'own' && (

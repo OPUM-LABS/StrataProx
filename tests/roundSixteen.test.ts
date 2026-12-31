@@ -301,7 +301,7 @@ describe('guests in no backup job', () => {
     expect(guestCover(p.config, p.servers, NOW)!.some((c) => c.guest.id === 9000)).toBe(false);
     expect(testCopies(p.servers).map((g) => g.id)).toEqual([9000]);
     const lines = backupLines(p.config, p.servers, NOW, 'en');
-    expect(lines.find((l) => l.help === 'testCopy')?.text).toMatch(/(qm|pct) destroy 9000/);
+    expect(lines.find((l) => l.help === 'testCopy')?.command).toMatch(/(qm|pct) destroy 9000/);
   });
 });
 const list0 = () => imported().servers['1']!.guests.list!;

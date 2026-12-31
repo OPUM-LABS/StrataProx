@@ -127,7 +127,7 @@ function PlanStepItem({
                 onToggle(checked);
               });
             }}
-            className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500 disabled:cursor-not-allowed disabled:opacity-70"
           />
         }
         aside={
@@ -227,7 +227,7 @@ function CompactSteps({
               title={past && done && step.kind !== 'check' ? t.output.view.ended.record : undefined}
               aria-label={t.output.view.doneLabel(step.title)}
               onChange={(e) => setStep(step.key, e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-accent-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-accent-500 disabled:cursor-not-allowed disabled:opacity-70"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-sm font-medium">{step.title}</p>

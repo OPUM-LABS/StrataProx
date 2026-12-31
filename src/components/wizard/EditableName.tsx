@@ -18,6 +18,8 @@ interface EditableNameProps {
   /** What to know before one changes it, below the field. */
   note?: string;
   className?: string;
+  /** In words, not the name of a machine. */
+  plain?: boolean;
 }
 
 /** A name that can be changed right where it stands. */
@@ -30,6 +32,7 @@ export function EditableName({
   label,
   note,
   className = 'text-sm font-semibold',
+  plain = false,
 }: EditableNameProps) {
   const [open, setOpen] = useState(false);
   const t = useT();
@@ -63,7 +66,7 @@ export function EditableName({
     );
   return (
     <span className={`inline-flex min-w-0 items-center gap-1 ${className}`}>
-      <span translate="no" className="font-mono wrap-anywhere">
+      <span translate="no" className={plain ? 'wrap-anywhere' : 'font-mono wrap-anywhere'}>
         {name}
       </span>
       <button

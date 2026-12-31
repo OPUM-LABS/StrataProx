@@ -28,6 +28,8 @@ export function noticesOf(
   unsent: readonly Unsent[] = [],
   backup: BackupResult | null = null,
   newer: PublishedVersion | null = null,
+  /** The connection that goes through the server that is out for maintenance: it cannot answer. */
+  away = '',
 ): Notice[] {
   return [
     ...(backup?.problem
@@ -40,7 +42,7 @@ export function noticesOf(
       };
       // An old collector is why a read fails as well: one thing to do, said once.
       if (s.outdated) return [{ id: `n:outdated:${s.id}`, kind: 'outdated', ...of }];
-      if (s.error)
+      if (s.error && s.id !== away)
         return [{ id: `n:unread:${s.id}:${s.error.kind}`, kind: 'unread', ...of, error: s.error.kind, at: s.error.at }]; // prettier-ignore
       return s.script === 'update' ? [{ id: `n:update:${s.id}`, kind: 'update', ...of }] : [];
     }),
@@ -75,8 +77,12 @@ export function newsOf(
 ): News {
   const told = new Set(notices.map((n) => n.server));
   // The same went well since: nobody has to do anything about it any more.
-  const solved = (i: ActivityItem) =>
-    i.state === 'failed' &&
+  const solved = (i: ActivityItem) => i.state === 'failed' && (readSince(i) || stepSince(i));
+  /** The round went on with another step that went through, so somebody has seen to it. */
+  const stepSince = (i: ActivityItem) =>
+    i.kind === 'round' &&
+    finished.some((x) => x.kind === 'round' && x.state === 'done' && x.project === i.project && x.round === i.round && (x.end ?? '') > (i.end ?? '')); // prettier-ignore
+  const readSince = (i: ActivityItem) =>
     (i.kind === 'read' || i.kind === 'readOnce') &&
     finished.some((x) => x.state === 'done' && x.kind === i.kind && (x.end ?? '') > (i.end ?? '') && (i.server ? x.server === i.server : x.project === i.project)); // prettier-ignore
   const news = finished.filter((i) => isNew(i, marks) && !solved(i));

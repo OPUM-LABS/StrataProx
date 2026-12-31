@@ -98,7 +98,7 @@ export function TroubleView({
   };
   const canEdit = useMayEdit();
   const looks = useLookWay().service && canEdit;
-  const jobs = useRoundJob(nothing);
+  const jobs = useRoundJob(['guest'], nothing);
   const open = (
     <span className="mt-2 flex flex-wrap gap-2">
       {servers.map((x) => (

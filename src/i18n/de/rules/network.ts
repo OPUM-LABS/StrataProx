@@ -67,7 +67,7 @@ export const network: Translation<typeof en> = {
       case 'noGateway':
         return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Servern – ohne Subnetz und Gateway können ihre VMs das VNet nicht verlassen`;
       case 'noCoreRoute':
-        return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz ausserhalb des Clusters ${p.subnets} nicht – trage die Core-Router ein, setze auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
+        return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz ausserhalb des Clusters ${p.subnets} nicht – trag die Core-Router ein, setz auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
     }
   },
   subnetProblem,
@@ -117,7 +117,7 @@ export const network: Translation<typeof en> = {
       lacp: 'Einer der Switches ist ohne LACP. Damit arbeiten die Kabel als eines; sonst nimm das zweite heraus.',
       speed:
         'Eine LAG nimmt nur Kabel gleicher Geschwindigkeit. Gib beiden die gleiche, oder nimm eines heraus.',
-      ring: 'Lass zwei der Switches als einen arbeiten, nimm ein Kabel heraus, oder prüfe, dass Spanning Tree auf jedem davon eingeschaltet ist.',
+      ring: 'Lass zwei der Switches als einen arbeiten, nimm ein Kabel heraus, oder prüf, dass Spanning Tree auf jedem davon eingeschaltet ist.',
     },
   },
   'network.time-server-here': {
@@ -135,7 +135,7 @@ export const network: Translation<typeof en> = {
       `${devices}: Das Gerät steht an einem anderen Standort, seine Adresse gehört aber zu einem Netz dieses Clusters. Die Server suchen es hier und finden es nicht. Trag die Adresse ein, die es dort hat.`,
     device: (device, address, subnet) => `${device} (${address}) liegt nicht in ${subnet}`,
     detail: (devices, free) =>
-      `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.${free && ` Frei in seinem Netz: ${free}. Trag sie hier ein, und gib dem Gerät dieselbe Adresse.`}`,
+      `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.${free && ` In seinem Netz ist ${free} frei: Trag diese Adresse in der Planung ein, und gib sie auch dem Gerät.`}`,
   },
   'network.storage-beside': {
     label: 'Speicher liegen im Speichernetz',
@@ -175,7 +175,7 @@ export const network: Translation<typeof en> = {
     detail:
       'Sie gehen ungetaggt zu denselben Switches, und keines hat eine Nummer: Der Switch legt sie alle ins selbe VLAN, und VMs auf einer weiteren Bridge sind dann im Netz der Server. Gib jedem seine Nummer unter Netzwerk → Netze, damit sie getrennt bleiben, wenn jemand den Switch einrichtet.',
     unsaid:
-      'Sie gehen ungetaggt zu denselben Switches, und niemand hat ihre Nummern aufgeschrieben. Legt der Switch sie in verschiedene VLANs, trag diese unter Netzwerk → Netze ein: An den Servern ändert sich dadurch nichts. Wenn nicht, sind sie ein einziges Netz.',
+      'Sie gehen ungetaggt zu denselben Switches, und niemand hat ihre Nummern aufgeschrieben. Legt der Switch sie in verschiedene VLANs, trag diese unter Netzwerk → Netze ein; an den Servern ändert sich dadurch nichts. Liegen sie im selben VLAN, sind sie ein einziges Netz.',
   },
   'network.vms-moved': {
     label: 'Mit der Änderung behält jede VM ihr Netz',
@@ -208,7 +208,7 @@ export const network: Translation<typeof en> = {
     label: 'Der Weg zwischen den Netzen hängt nicht vom Cluster ab',
     title: 'Die Firewall läuft auf dem Cluster, dem sie dient',
     detail: (cluster, pair) =>
-      `Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis ${cluster ? 'der Cluster seine Mehrheit hat' : 'der Server läuft'} und ${pair ? 'eine der VMs' : 'die VM der Firewall'} gestartet ist. Lass sie vor allen anderen VMsn starten, und halte einen Computer oder einen Port im Netz der Server bereit, damit du ohne sie zu ihnen kommst.`,
+      `Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis ${cluster ? 'der Cluster seine Mehrheit hat' : 'der Server läuft'} und ${pair ? 'eine der VMs' : 'die VM der Firewall'} gestartet ist. Lass sie vor allen anderen VMs starten, und halte einen Computer oder einen Port im Netz der Server bereit, damit du ohne sie zu ihnen kommst.`,
   },
   'spof.router-one-switch': {
     label: 'Der Weg ins Internet erreicht beide Switches',
@@ -235,7 +235,7 @@ export const network: Translation<typeof en> = {
     fewFibres: (need, have) =>
       `Der Plan braucht ${need} einzelne Fasern, und ${have} sind frei. Stelle beide Switches dorthin, wo die meisten Server stehen, nimm die schnelleren Ports, oder lass mehr Fasern verlegen.`,
     copper: (n, bothRooms) =>
-      `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} nicht über die Fasern des Gebäudes: RJ45, DAC und AOC. Zwischen Gebäuden bringt Kupfer ausserdem Blitze und unterschiedliche Erdungen in die Server. ${bothRooms ? 'In jedem Raum steht schon ein Switch, und jeder Server hat ein Kabel zu beiden: Wähle Glasfaser für die, die hinübergehen. Mit zwei Switches in jedem Raum bräuchte es sie nicht, aber StrataProx plant insgesamt zwei, frag dafür deinen Netzwerklieferanten' : 'Wähle für diese Kabel Glasfaser, oder stelle in jeden Raum einen Switch'}.`,
+      `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} nicht über die Fasern des Gebäudes: RJ45, DAC und AOC. Zwischen Gebäuden bringt Kupfer ausserdem Blitze und unterschiedliche Erdungen in die Server. ${bothRooms ? 'In jedem Raum steht schon ein Switch, und jeder Server hat ein Kabel zu beiden: Wähl Glasfaser für die, die hinübergehen. Mit zwei Switches in jedem Raum bräuchte es sie nicht, aber StrataProx plant insgesamt zwei, frag dafür deinen Netzwerklieferanten' : 'Wähl für diese Kabel Glasfaser, oder stelle in jeden Raum einen Switch'}.`,
   },
   'network.switches-apart': {
     label: 'Alle Switches erreichen einander',
@@ -315,7 +315,7 @@ export const network: Translation<typeof en> = {
           'Ein Modul für Glasfaser hat ein festes Tempo: In einem langsameren Port gibt es keine Verbindung. Nimm Module mit dem Tempo des Ports, oder schnellere Ports.',
         module &&
           'Ein RJ45-Kabel passt nur mit einem Kupfermodul (RJ45) in einen SFP-Schacht, eines pro Kabel. Bei 10 GbE wird es warm und reicht etwa 30 m, und nicht jeder Switch nimmt eines: Frag den Hersteller.',
-        'Steck das Kabel in einen anderen Port, wähle bei den Server-Ports oder auf der Karte des Switch-Ports ein anderes Kabel, oder korrigiere den Anschluss des Switch-Ports in seinem Bild.',
+        'Steck das Kabel in einen anderen Port, wähl bei den Server-Ports oder auf der Karte des Switch-Ports ein anderes Kabel, oder korrigiere den Anschluss des Switch-Ports in seinem Bild.',
       ]
         .filter(Boolean)
         .join(' '),
@@ -384,16 +384,16 @@ export const network: Translation<typeof en> = {
       'Fällt dieser Switch aus, laufen die VMs weiter, aber Weboberfläche und SSH jedes Servers sind nicht erreichbar, bis er zurück ist. Ein zweiter Port gleicher Geschwindigkeit am anderen Switch hält den Zugang offen.',
   },
   'network.oob-none': {
-    label: 'Out-of-Band-Management ist geplant',
-    title: 'Kein Out-of-Band-Management geplant',
+    label: 'Fernwartung ist geplant',
+    title: 'Keine Fernwartung geplant',
     detail:
       'Ohne BMC-Zugang (iDRAC, iLO, IPMI) lässt sich ein Server, der sein Netzwerk verliert, nur vor Ort reparieren, und ein Speicher-Controller nur aus seinem eigenen Netz. Plane ein kleines Management-Netz für die BMCs und Management-Ports (Netzwerk → Switches & Kabel, Fernwartung).',
   },
   'network.oob-shared': {
-    label: 'Out-of-Band-Management hat einen eigenen Switch',
-    title: 'Out-of-Band-Management teilt sich die Cluster-Switches',
+    label: 'Die Fernwartung hat einen eigenen Switch',
+    title: 'Die Fernwartung hängt an den Switches des Clusters',
     detail:
-      'Ein ausgefallener Cluster-Switch nimmt dann auch die Remote-Konsole der Server daran mit, genau dann, wenn du sie brauchst. Ein kleiner 1-GbE-Switch nur dafür hält diesen Zugang offen.',
+      'Ein ausgefallener Cluster-Switch nimmt dann auch die Fernwartung der Server daran mit, genau dann, wenn du sie brauchst. Ein kleiner 1-GbE-Switch nur dafür hält diesen Zugang offen.',
   },
   'network.switch-vlan': {
     label: 'Jeder Switch kann seine Netze trennen',

@@ -1,6 +1,6 @@
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
-import { operationOf, problemsOf } from '../../lib/operation.ts';
+import { liveWarnings, operationOf, problemsOf } from '../../lib/operation.ts';
 import { waitingChanges } from '../../lib/pausedChange.ts';
 import { lastFinished } from '../../model/schema.ts';
 import { currentReads } from '../../model/serverFacts.ts';
@@ -28,9 +28,23 @@ export function brokenNow(c: Context, now: number): string[] {
   if (!c.running || newest(c) === 0) return [];
   const { project, config, locale } = c;
   // The text of a line can hold a command; a paper has no button for it.
-  return problemsOf(operationOf({ ...project, config, change: undefined }, now, locale)).map((l) =>
-    l.text.replace(/ `[^`]+`$/, ''),
-  );
+  return [
+    ...problemsOf(operationOf({ ...project, config, change: undefined }, now, locale)).map((l) =>
+      l.text.replace(/ `[^`]+`$/, ''),
+    ),
+    // Worn disks and the like: the page shows them in the same place.
+    ...liveWarnings(c.evaluation.findings).map(
+      (f) =>
+        `${f.title}${
+          f.items.length > 0
+            ? `: ${f.items
+                .slice(0, 6)
+                .map((i) => i.name)
+                .join(', ')}`
+            : ''
+        }`,
+    ),
+  ];
 }
 
 /** Messages about failures are sent, and nobody is entered who gets them. */
@@ -59,26 +73,35 @@ export function notOnServers(c: Context): string[] {
   });
 }
 
-export function state(c: Context, now: number): Block[] {
-  if (!c.running) return [];
+/** Why this paper is not how the cluster is: an open change, an older state, a read from before. */
+export function stateNotes(c: Context): Block[] {
   const t = MESSAGES[c.locale].engine.report.state;
   const { change, history } = c.project;
-  const max = NAMED[c.level];
   const day = (at: number | string) =>
     new Intl.DateTimeFormat(TEXT_DATES[c.locale], { dateStyle: 'medium' }).format(new Date(at));
-  const some = (lines: string[]) =>
-    lines.length > max ? [...lines.slice(0, max), t.more(lines.length - max)] : lines;
   const last = lastFinished(history);
   const read = newest(c);
-  const broken = brokenNow(c, now);
-  const missing = c.level === 'emergency' ? [] : notOnServers(c);
-  const waits = waitingChanges(change);
-  const out: Block[] = [
+  return [
+    ...(c.config.meta.kept ? [note(t.kept(day(c.config.meta.updatedAt)))] : []),
     ...(change ? [note(t.open(change.name, day(change.startedAt)))] : []),
-    ...waits.map((w) => note(t.waits(w.change.name, day(w.change.startedAt)))),
+    ...waitingChanges(change).map((w) => note(t.waits(w.change.name, day(w.change.startedAt)))),
     ...(last && read > 0 && Date.parse(last.finishedAt) > read
       ? [note(t.readBefore(last.name, day(read)))]
       : []),
+    ...(last && last.open > 0 ? [note(t.leftOpen(last.name, last.open))] : []),
+  ];
+}
+
+export function state(c: Context, now: number): Block[] {
+  if (!c.running) return [];
+  const t = MESSAGES[c.locale].engine.report.state;
+  const max = NAMED[c.level];
+  const some = (lines: string[]) =>
+    lines.length > max ? [...lines.slice(0, max), t.more(lines.length - max)] : lines;
+  const broken = brokenNow(c, now);
+  const missing = c.level === 'emergency' ? [] : notOnServers(c);
+  const out: Block[] = [
+    ...stateNotes(c),
     ...(broken.length > 0 ? [heading(2, t.broken), list(some(broken))] : []),
     ...(missing.length > 0
       ? [heading(2, t.missing), text(t.missingText), list(some(missing))]

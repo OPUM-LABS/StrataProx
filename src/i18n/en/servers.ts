@@ -61,6 +61,7 @@ export const servers = {
   disk: 'Disk',
   size: 'Size',
   wear: 'Health',
+  usedFor: 'Used for',
   used: 'in use',
   free: 'free',
   ports: (n: number) => `Network ports (${n})`,

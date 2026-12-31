@@ -81,8 +81,8 @@ export function storeReads(
 
 /** Ticks the steps of an open change that the servers show as done; their titles. */
 function tickChange(change: Change, at: number, locale: Locale): string[] {
-  const { config, servers, checklistState, tickSteps, guests } = projectStore.getState();
-  const plan = buildChangePlan(config, change, locale, {}, undefined, guests);
+  const { config, servers, backupServer, checklistState, tickSteps, guests } = projectStore.getState(); // prettier-ignore
+  const plan = buildChangePlan(config, change, locale, servers, backupServer, guests);
   const done = (key: string) => isDone(checklistState, key);
   const keys = provenSteps(
     plan,

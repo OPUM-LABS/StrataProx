@@ -1,3 +1,4 @@
+import { liveWarnings, operationOf, problemsOf } from '../../lib/operation.ts';
 import { filedBefore } from '../../lib/inUse.ts';
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -90,11 +91,17 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     const own = toHandOver(readiness(pickProjectData(project), { now, service: hasService }));
     return [own.length - openReady(own).length, own.length];
   }, [project, now]);
+  /** As on Today and in the record. */
+  const broken = useMemo(
+    () => (running ? [...problemsOf(operationOf({ ...pickProjectData(project), change: undefined }, now, locale)).map((l) => l.text.replace(/ `[^`]+`$/, '')), ...liveWarnings(findings).map((f) => f.title)] : []), // prettier-ignore
+    [running, project, now, locale, findings],
+  );
   const list = handoverList({
     ...{ plan, ticks, routinesDone, running, change, deployment, ready },
     outdated: since !== undefined,
     signed: signed !== undefined,
     findings: counts.critical + counts.warning,
+    broken: broken.length,
   });
   const left = list.filter((i) => !i.done).length;
   const next = list.find((i) => !i.done && !i.after)?.id;
@@ -144,6 +151,13 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     tests: <OpenSteps onGo={onGo} tests />,
     once: <PlanSteps steps={onceSteps(plan)} level={3} logged />,
     ready: <HandoverReady onLeave={rememberTrip} />,
+    broken: (
+      <ul className="list-disc pl-4 text-sm">
+        {broken.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+    ),
     findings: (
       <ul className="list-disc pl-4 text-sm">
         {findings
@@ -163,6 +177,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     once: () => onGo('operate', 'op-once'),
     tests: () => onGo('verify', 'plan-tests'),
     // There each has its solution.
+    broken: () => goToElement(toHash({ view: 'operation' }), []),
     findings: () => goToElement(toHash({ view: 'health' }), []),
     ready: () => goToPart('op-ready'),
     routines: () => onGo('operate', 'plan-routines'),

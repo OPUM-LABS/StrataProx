@@ -99,6 +99,7 @@ const GOES = [
   ...['network.guestVlans[].name', 'network.devices[].name'],
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
+  'backup.joined{}',
   'backup.product',
   ...['backup.pbsStorage', 'backup.pbsNamespace', 'backup.jobs[].id'],
   ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],

@@ -7,6 +7,7 @@ export type HandoverId =
   | 'steps'
   | 'once'
   | 'tests'
+  | 'broken'
   | 'findings'
   | 'ready'
   | 'routines'
@@ -84,6 +85,7 @@ export function handoverList({
   ticks,
   routinesDone,
   findings,
+  broken = 0,
   deployment,
   ready,
   signed,
@@ -96,6 +98,8 @@ export function handoverList({
   routinesDone: Record<string, string> | undefined;
   /** Open critical findings and warnings. */
   findings: number;
+  /** What is broken on the servers at the last read. */
+  broken?: number;
   /** One from the app is open and `under` way, or only still to be ended; null where there can be none. */
   deployment: 'under' | 'ends' | 'none' | null;
   /** Kept outside the cluster for the day it is lost: done, of all; none = not asked for. */
@@ -134,6 +138,9 @@ export function handoverList({
     ...(running ? [] : [all('steps', of(steps, ticked))]),
     ...(running || once.length === 0 ? [] : [all('once', of(once, ticked))]),
     ...(running || tests.length === 0 ? [] : [all('tests', of(tests, ticked))]),
+    ...(broken > 0
+      ? [{ id: 'broken' as const, done: false, count: [broken, broken] as [number, number] }]
+      : []),
     { id: 'findings', done: findings === 0, count: [findings, findings] },
     ...(ready[1] === 0 ? [] : [all('ready', ready)]),
     // Known to someone: done once, or ticked as one was before it kept a date.

@@ -7,9 +7,9 @@ export const guestCreate: Translation<typeof en> = {
   work: 'Anlegen',
   left: 'Nicht mehr ausgeführt',
   notPve: 'Das ist kein Proxmox-VE-Server, oder sein Dienst pve-cluster läuft nicht.',
-  wrongHost: 'Das ist %s, nicht %s. Prüfe die Adresse.',
+  wrongHost: 'Das ist %s, nicht %s. Prüf die Adresse.',
   quorum: 'Der Cluster hat gerade keine Mehrheit, darum lässt sich nichts anlegen.',
-  idTaken: 'Die ID %s ist vergeben: %s auf %s. Wähle eine andere ID.',
+  idTaken: 'Die ID %s ist vergeben: %s auf %s. Wähl eine andere ID.',
   idFree: 'Die ID %s ist frei.',
   sameName: 'Hinweis: Gast %s hat denselben Namen.',
   storage:
@@ -34,7 +34,7 @@ export const guestCreate: Translation<typeof en> = {
   mappingTaken: 'Ein Mapping namens %s gibt es schon. Lies die Server neu.',
   busy: 'StrataProx legt auf diesem Server gerade schon einen Gast an.',
   failed: 'Dieser Schritt ist fehlgeschlagen: %s',
-  half: 'Den Gast %s gibt es, er ist aber nicht vollständig. Führe den Rest von Hand aus, oder entferne ihn in Proxmox VE und lege ihn neu an.',
+  half: 'Den Gast %s gibt es, er ist aber nicht vollständig. Führ den Rest von Hand aus, oder entferne ihn in Proxmox VE und lege ihn neu an.',
   none: 'Der Gast %s wurde nicht angelegt.',
   done: 'Der Gast %s ist auf %s und wurde gestartet.',
   steps: {
@@ -47,10 +47,10 @@ export const guestCreate: Translation<typeof en> = {
     ha: 'HA darauf achten lassen',
   },
   missing: {
-    iso: 'Wähle das Installations-ISO.',
-    drivers: 'Wähle die CD mit den VirtIO-Treibern.',
+    iso: 'Wähl das Installations-ISO.',
+    drivers: 'Wähl die CD mit den VirtIO-Treibern.',
     key: 'Gib deinen öffentlichen SSH-Schlüssel ein: Ohne ihn kann sich niemand an der neuen VM anmelden.',
-    device: 'Wähle das Gerät aus der Liste, nicht „Von Hand nachsehen“.',
-    template: 'Wähle eine Vorlage, die es auf den Servern gibt.',
+    device: 'Wähl das Gerät aus der Liste, nicht „Von Hand nachsehen“.',
+    template: 'Wähl eine Vorlage, die es auf den Servern gibt.',
   },
 };

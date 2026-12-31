@@ -75,7 +75,8 @@ export function TopBar({
   const name = useProject((s) => s.config.meta.name);
   const changeName = useProject((s) => s.change?.name ?? null);
   const repairs = useProject((s) => s.change?.repair !== undefined);
-  const waitsToo = useProject((s) => waitingChanges(s.change).map((w) => w.change.name).join('“, “')); // prettier-ignore
+  const openChange = useProject((s) => s.change);
+  const waitsToo = waitingChanges(openChange).map((w) => w.change.name);
   const running = useProject(isHandedOver);
   const preparing = useProject((s) => s.preparing !== undefined);
   const runningChange = useProject((s) => s.preparing?.main.change?.name ?? null);
@@ -261,7 +262,7 @@ export function TopBar({
             <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden />
             <strong className="font-semibold">{t.projects.change.banner(changeName)}</strong>
             <span>
-              {waitsToo
+              {waitsToo.length > 0
                 ? t.projects.change.paused.bar(waitsToo)
                 : repairs
                   ? t.projects.change.bannerRepair

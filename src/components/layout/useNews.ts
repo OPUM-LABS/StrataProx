@@ -4,6 +4,7 @@ import { useActivity, forgetMarks } from '../../store/activity.ts';
 import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
+import { useAwayHost } from '../service/useAway.ts';
 import { useActivityGroups } from './useActivityGroups.ts';
 
 /** What the bell says: the groups of the panel, what needs somebody, and what of it is news. */
@@ -15,9 +16,11 @@ export function useNews(making: boolean) {
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
+  const through = state?.servers.find((s) => s.id === follows);
+  const away = useAwayHost(through, through) ? (follows ?? '') : '';
   const all = useMemo(
-    () => (state && known ? noticesOf(state.servers, unsent, own, newer) : null),
-    [state, known, unsent, own, newer],
+    () => (state && known ? noticesOf(state.servers, unsent, own, newer, away) : null),
+    [state, known, unsent, own, newer, away],
   );
   const notices = useMemo(() => {
     const mine = new Set([follows, backup, ...(devices ?? []).map((d) => d.connection)]);

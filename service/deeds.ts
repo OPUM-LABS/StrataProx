@@ -292,7 +292,12 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
   const [, what, id, action] = /^\/api\/(guests|rounds)\/([0-9a-f-]{36})\/(\w+)$/.exec(path) ?? [];
   if (id) {
     // Put away from the page, or only the key of a server looked at.
-    if (action === 'forget' || (what === 'guests' && action === 'scan')) return null;
+    if (
+      action === 'forget' ||
+      (what === 'rounds' && action === 'stop') ||
+      (what === 'guests' && action === 'scan')
+    )
+      return null;
     if (action !== 'run') return undefined;
     const of = { project: id, projectName: projects.nameOf(id), customer: customers.ofProject(id) };
     if (what === 'rounds')

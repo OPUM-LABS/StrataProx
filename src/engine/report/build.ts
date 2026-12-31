@@ -94,12 +94,17 @@ import {
 } from '../perServer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
-import { evaluate, type Finding } from '../rulesEngine.ts';
+import { evaluate, SAID_BY_READ, type Finding } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
-import { brokenNow, nobodyHears, notOnServers, state } from './state.ts';
+import { brokenNow, nobodyHears, notOnServers, state, stateNotes } from './state.ts';
+import { notThere } from '../notThere.ts';
+import { deviceLabel } from '../deviceList.ts';
+import { dataPools } from '../poolRepair.ts';
+import { switchKey } from '../../model/switches.ts';
+import { removeBridge } from '../moreBridges.ts';
 import { planOfBuilt } from '../asBuilt.ts';
 import { answerOf, openQuestions, withSeenAnswers, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
@@ -555,12 +560,16 @@ const serverVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
   verdictOf(config, plan, { kind: 'server', node: worstServer(config) });
 
 /** Why the others cannot take over, in the words of the failure simulation. */
-const serverReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
-  simulateFailure(config, plan, { kind: 'server', node: worstServer(config) }, locale)
+const serverReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string => {
+  const { failedOne, inWords } = MESSAGES[locale].engine.report.failures;
+  const host = allNodes(config)[worstServer(config) - 1]!.hostname;
+  const text = simulateFailure(config, plan, { kind: 'server', node: worstServer(config) }, locale)
     .effects.flatMap((e) => (e.severity === 'critical' ? [e.text] : []))
     .join(' ')
     // It holds for whichever fails; a name would be read as the one that has.
-    .replaceAll(new RegExp(`(?<![\\w-])${allNodes(config)[worstServer(config) - 1]!.hostname}(?![\\w-])`, 'g'), MESSAGES[locale].engine.report.failures.failedOne); // prettier-ignore
+    .replaceAll(new RegExp(`(?<![\\w-])${host}(?![\\w-])`, 'g'), failedOne);
+  return inWords(text);
+};
 
 /** What the worst failure of a switch does. */
 const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
@@ -568,17 +577,16 @@ const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
 
 /** Why two switches are not enough here, in the words of the failure simulation. */
 const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
-  [
-    ...new Set(
-      networkSwitches(config)
-        .map((index) =>
-          simulateFailure(config, plan, { kind: 'switch', index }, locale).effects.flatMap((e) =>
-            e.severity === 'critical' ? [e.text] : [],
-          ),
-        )
-        .flat(),
-    ),
-  ].join(' ');
+  networkSwitches(config)
+    .flatMap((index) => {
+      const s = simulateFailure(config, plan, { kind: 'switch', index }, locale);
+      const management = plan.assignments.find((a) => a.role === 'management')?.link;
+      // Also the one that stops no VM can be the one nobody administers the servers without.
+      const cut = management !== undefined && s.links[management] === 'down';
+      const texts = [...new Set(s.effects.filter((e) => e.severity === 'critical' || (cut && e.severity === 'warning')).map((e) => e.text))]; // prettier-ignore
+      return texts.length > 0 ? [`${deviceLabel(config, switchKey(index), locale)}: ${texts.join(' ')}`] : []; // prettier-ignore
+    })
+    .join(' ');
 
 /** What fails and what then happens, in two columns: the page has room for no more. */
 function pageBrings(c: Context): Block[] {
@@ -695,9 +703,22 @@ const aloneItems = ({ config, locale }: Context): string[] => [
   ...new Set(itemsAlone(config, locale).flatMap((o) => (o.name && ownAlone(config, o.item) ? o.name : []))), // prettier-ignore
 ];
 
+/** Without the bridges that are on no server: nothing can fail there. */
+function asOnServers({
+  config,
+  plan,
+  project,
+  running,
+}: Context): Pick<Context, 'config' | 'plan'> {
+  const { bridges } = running ? notThere(config, plan, project.servers ?? {}) : { bridges: [] };
+  const real = [...bridges].reduce(removeBridge, config);
+  return real === config ? { config, plan } : { config: real, plan: planNetwork(real) };
+}
+
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
-  const { config, plan, locale, imported, open } = c;
+  const { locale, imported, open } = c;
+  const { config, plan } = asOnServers(c);
   const t = MESSAGES[locale].engine.report.failures;
   const r = MESSAGES[locale].engine.report.running;
   const lost = withoutBackups(c);
@@ -719,7 +740,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
   else if (storage.primary === 'local') add(t.server, 'stop', t.serverLocal);
   else if (server === 'outage')
-    add(t.server, 'stop', t.serverStop, serverReasons(config, plan, locale));
+    add(t.server, 'stop', t.serverStop, serverReasons(config, plan, locale), local);
   else if (ha)
     // Those started by hand stay off until someone does it.
     add(
@@ -733,8 +754,13 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   else add(t.server, 'stop', t.serverManual, replica, local);
 
   const zfsDisks = storage.primary === 'zfs-replication' && storage.zfs.place === 'own';
+  /** Pools beside Ceph: what holds for its disks does not hold for them. */
+  const pools = dataPools(Object.values(currentReads(c.project.servers ?? {})));
+  const nameOf = (p: (typeof pools)[number]) => `${p.name} (${p.host})`;
+  const beside = pools.map(nameOf);
+  const sick = pools.filter((p) => p.well === false).map(nameOf);
   if (hasCeph(config) && verdictOf(config, plan, { kind: 'disk', node: 1 }) !== 'outage')
-    add(t.dataDisk, 'none', t.dataDiskText);
+    add(t.dataDisk, 'none', beside.length > 0 ? t.dataDiskCeph(beside.join(', ')) : t.dataDiskText, sick.length > 0 && t.dataDiskSick(sick.join(', '))); // prettier-ignore
   else if (zfsDisks) add(t.dataDisk, 'none', t.dataDiskPool);
   else if (storage.primary === 'local' && storage.local.place === 'own')
     add(t.dataDisk, 'stop', t.dataDiskLocal);
@@ -1100,7 +1126,7 @@ function windows({ config, locale }: Context): Block[] {
 }
 
 /** The move from VMware or Hyper-V, for the people whose systems move. */
-function migration({ config, locale }: Context): Block[] {
+function migration({ project, config, locale }: Context): Block[] {
   if (!migrates(config)) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.migration;
@@ -1109,7 +1135,7 @@ function migration({ config, locale }: Context): Block[] {
   return [
     text(t.intro(SOURCE_NAME[config.migration.source])),
     table(undefined, [
-      [t.vms, config.migration.vms || t.open],
+      [t.vms, config.migration.vms || project.moves?.length || t.open],
       [t.data, tb === null ? t.open : M.common.num(formatTb(tb))],
       ...(hours === null ? [] : [[t.time, t.timeText(...hours)]]),
     ]),
@@ -1169,7 +1195,7 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
   const saved = known.map((g) => {
     if (ahead.has(g)) return { ...g, name: plannedName(g.name) };
     const real = live?.guests.find((l) => l.id === g.id && sameKind(g, l));
-    return real ? { ...g, cores: real.cores, memoryGb: real.memoryGb } : g;
+    return real ? { ...g, cores: real.cores, memoryGb: real.memoryGb, diskGb: real.diskGb > 0 ? real.diskGb : g.diskGb } : g; // prettier-ignore
   });
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;
@@ -1187,10 +1213,12 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
     const other = [
       as.cores !== g.cores && t.coresOf(as.cores),
       as.memoryGb !== g.memoryGb && gb(as.memoryGb),
+      // A container tells a little less than its disk has.
+      Math.abs(as.diskGb - g.diskGb) > Math.max(1, as.diskGb * 0.1) && t.diskOf(gb(as.diskGb)),
     ].filter(Boolean);
     return other.length > 0 ? [`${g.name}: ${other.join(', ')}`] : [];
   });
-  const total = guestTotals(known.filter((g) => !ahead.has(g)));
+  const total = guestTotals(saved.filter((_, i) => !ahead.has(known[i]!)));
   const intro: Block[] = [
     ...(total.count > 0
       ? [text(t.intro(total.count, total.cores, gb(total.memoryGb), gb(total.diskGb)))]
@@ -1358,6 +1386,8 @@ function handover(c: Context): Block[] {
   ];
   return [
     text(running ? r.handover : t.intro),
+    // Whoever signs has to know what the papers do not show yet.
+    ...stateNotes(c),
     heading(2, t.checksTitle),
     table(
       t.checksHead,
@@ -1378,14 +1408,20 @@ function handover(c: Context): Block[] {
     ),
     heading(2, t.openTitle),
     points.length + undone.length + real.length + Number(nobodyHears(c)) > 0
-      ? list([
-          ...real.filter((x) => !known.has(x)).map((x) => `${x} (${t.openPoint})`),
-          ...(nobodyHears(c) ? [`${s.nobodyHears} (${t.openPoint})`] : []),
-          ...points.map(
-            (f) => `${f.title} (${f.status === 'accepted' ? t.accepted : t.openPoint})`,
-          ),
-          ...undone.map((s) => `${s.title} (${t.toDo})`),
-        ])
+      ? ({
+          kind: 'list',
+          items: [
+            ...real.filter((x) => ![...known].some((k) => x.startsWith(k))).map((x) => `${x} (${t.openPoint})`), // prettier-ignore
+            ...(nobodyHears(c) ? [`${s.nobodyHears} (${t.openPoint})`] : []),
+            // What the read says already stands above, with the names.
+            ...points
+              .filter((f) => f.status !== 'accepted' && !SAID_BY_READ.has(f.ruleId))
+              .map((f) => `${f.title}${itemNames(f)} (${t.openPoint})`),
+            ...points.filter((f) => f.status === 'accepted').map((f) => acceptedLine(f, locale)),
+            ...undone.map((s) => `${s.title} (${t.toDo})`),
+            ...evaluation.unchecked.map((u) => `${u.title} (${t.unchecked})`),
+          ].map((x): Rich => (typeof x === 'string' ? [{ text: x }] : x)),
+        } satisfies Block)
       : text(running ? r.noOpen : t.noOpen),
     text(t.ownPoints),
     table(
@@ -1415,6 +1451,29 @@ const detailOf = (f: Finding): string => {
   const more = f.items.length > NAMED ? ` … (${f.items.length})` : '';
   return f.detail.endsWith(':') ? `${f.detail} ${names.join(', ')}${more}.` : `${names.join('; ')}${more}. ${f.detail}`; // prettier-ignore
 };
+
+/** `: a, b, c`: what a finding is about, where its title only counts. */
+const itemNames = (f: Finding): string =>
+  f.items.length > 0 ? `: ${f.items.slice(0, 6).map((i) => i.name).join(', ')}${f.items.length > 6 ? ' …' : ''}` : ''; // prettier-ignore
+
+/** An accepted risk to be signed: what it is about, why, who accepted it and when. */
+function acceptedLine(f: Finding, locale: Locale): Rich {
+  const t = MESSAGES[locale].engine;
+  const { review } = MESSAGES[locale].health;
+  const a = f.acceptance;
+  const when = a?.acceptedAt ? new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(a.acceptedAt)) : ''; // prettier-ignore
+  return [
+    { text: `${f.title}${itemNames(f)} (${t.report.handover.accepted}) ${t.markdown.reason}: ` },
+    // The user's own text: no marks are read in it.
+    { text: a?.reason || '–', italic: true },
+    {
+      text: [a?.by ? review.by(a.by) : '', when]
+        .filter(Boolean)
+        .map((x) => ` · ${x}`)
+        .join(''),
+    },
+  ];
+}
 
 function risks({ evaluation, locale, level }: Context): Block[] {
   const t = MESSAGES[locale].engine;
@@ -1787,6 +1846,8 @@ function review({ config, evaluation, locale, open: asked, project }: Context): 
       ]),
     });
   }
+  if (evaluation.unchecked.length > 0)
+    out.push(heading(2, t.unchecked), list(evaluation.unchecked.map((u) => u.title)));
   // The same names as in the other chapters.
   const { questions } = MESSAGES[locale].engine.confirm;
   if (asked.size) out.push(heading(2, t.unknown), list([...asked].map((x) => questions[x].label)));

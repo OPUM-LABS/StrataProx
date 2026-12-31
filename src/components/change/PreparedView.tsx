@@ -30,13 +30,14 @@ export function PreparedView({ onEditTarget }: { onEditTarget: () => void }) {
   const rename = useProject((s) => s.namePrepared);
   const [name, setName] = useState(change.name);
   const guests = useProject((s) => s.guests);
+  const servers = useProject((s) => s.servers);
   const plan = useMemo(
-    () => buildChangePlan(config, change, locale, {}, undefined, guests),
-    [config, change, locale, guests],
+    () => buildChangePlan(config, change, locale, servers, undefined, guests),
+    [config, change, locale, servers, guests],
   );
   const picture = useMemo(
-    () => changePicture(change.before, config, plan.items, change, locale, plan.change),
-    [change, config, plan, locale],
+    () => changePicture(change.before, config, plan.items, change, locale, plan.change, servers),
+    [change, config, plan, locale, servers],
   );
   const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
   const nothing = plan.items.length === 0 && plan.unplanned.length === 0;

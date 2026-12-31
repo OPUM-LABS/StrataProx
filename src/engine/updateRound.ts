@@ -531,13 +531,16 @@ export function judgeUpdated(
   node: number,
   round: UpdateRound,
   locale: Locale,
-): { well: boolean; settles: boolean } {
+): { well: boolean; settles: boolean; unread: boolean; waits: string[] } {
   const { config, servers } = project;
   const key = String(node);
   const read = servers[key];
   // The cluster was read, but this one did not answer.
   if (!read || read.collectedAt === before.servers[key]?.collectedAt)
-    return { well: false, settles: true };
+    return {
+      ...{ well: false, settles: true, unread: true },
+      waits: [MESSAGES[locale].guided.updates.after.unread(allNodes(config).find((n) => n.index === node)?.hostname ?? key)], // prettier-ignore
+    };
   // Read by this very step: its clock may differ from ours.
   const since = new Date(0).toISOString();
   const lines = [
@@ -553,6 +556,8 @@ export function judgeUpdated(
     well: wrong.length === 0,
     // What nobody can tell now, nobody can tell in five minutes either.
     settles: wrong.some((l) => l.state === 'fail') && !wrong.some((l) => l.help === 'updatesLeft'),
+    unread: false,
+    waits: wrong.map((l) => l.text),
   };
 }
 /** As of the last read, Ceph is told to leave its data alone. */
@@ -577,4 +582,16 @@ export function giveUpBlocks(r: UpdateRound, config: ProjectConfig, servers: Ser
   const blocks = host && !alone(config) ? backBlocks(r, host, config) : [];
   const ceph = unsetNoout(config);
   return [...blocks, ...(ceph ? [{ on: '', commands: ceph }] : [])];
+}
+
+/**
+ * The server to ask for something any of them can do: one that was online at the last read, so that
+ * nobody is sent to the very one that is down.
+ */
+export function anyServer(config: ProjectConfig, servers: Servers) {
+  const list = serverUpdates(config, servers);
+  const online = Object.values(currentReads(servers))
+    .sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
+    .find((f) => f.live.online !== null)?.live.online;
+  return list.find((s) => online?.includes(s.host)) ?? list[0];
 }

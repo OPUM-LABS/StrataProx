@@ -12,7 +12,7 @@ export const leave: Translation<typeof en> = {
     'Es wird kopiert. Das Alte bleibt ausgeschaltet hier, bis du es selbst löschst: Zurück geht es also immer.',
   none: 'Dieser Kunde hat noch keinen anderen Cluster.',
   gone: (name) =>
-    `Das Projekt ${name} gibt es nicht mehr, oder du darfst es nicht sehen. Wähle einen anderen Cluster.`,
+    `Das Projekt ${name} gibt es nicht mehr, oder du darfst es nicht sehen. Wähl einen anderen Cluster.`,
   on: (name, step, of) => `Zieht um nach ${name}: Schritt ${step} von ${of}`,
   goOn: 'Weiter',
   cancel: 'Doch nicht verschieben',
@@ -44,14 +44,14 @@ export const leave: Translation<typeof en> = {
     tooSmall:
       'Die Disks sind grösser als der ganze Speicher dort. Wähl einen anderen Speicher oder plane in jenem Cluster mehr Platz.',
     noStorage: 'Der andere Cluster hat keinen passenden Speicher. Plane dort zuerst einen.',
-    openNet: 'Wähle für jede Netzwerkkarte ein Netz.',
-    idTaken: 'Diese ID ist dort vergeben. Wähle eine andere.',
+    openNet: 'Wähl für jede Netzwerkkarte ein Netz.',
+    idTaken: 'Diese ID ist dort vergeben. Wähl eine andere.',
     older:
       'Der andere Cluster hat ein älteres Proxmox VE. Aktualisiere ihn zuerst: Umziehen geht nur auf dieselbe oder eine neuere Version.',
     device:
       'Eine Karte oder ein USB-Gerät des Servers ist im Einsatz. Nimm sie zuerst aus den Einstellungen; dort braucht es eine eigene.',
     folders:
-      'Ordner des Servers sind im Einsatz. Sie kommen nicht mit: Kopiere den Inhalt und nimm sie zuerst aus den Einstellungen.',
+      'Ordner des Servers sind im Einsatz. Sie kommen nicht mit: Kopier den Inhalt und nimm sie zuerst aus den Einstellungen.',
     ha: 'HA wacht darüber. Nimm es zuerst heraus, sonst startet HA es hier wieder.',
     snapshots:
       'Es gibt Snapshots. Sie kommen nicht mit, und für den Weg von Server zu Server müssen sie vorher gelöscht sein.',
@@ -63,11 +63,11 @@ export const leave: Translation<typeof en> = {
     key: 'Die Backups hier sind verschlüsselt. Der andere Cluster braucht den Schlüssel einmal, um dieses zu lesen.',
     container: 'Ein Container wird dafür immer ausgeschaltet.',
     offline:
-      'Während des Kopierens ist es ausgeschaltet. Wähle eine Zeit, in der es niemand braucht.',
+      'Während des Kopierens ist es ausgeschaltet. Wähl eine Zeit, in der es niemand braucht.',
     experimental:
       'Proxmox nennt diesen Weg experimentell. Halte ein Backup von heute bereit und beginne mit einer VM, die niemand vermisst.',
     backups:
-      'Die Backups bleiben bei diesem Cluster. Dort braucht es ein neues: Prüfe, ob ein Backup-Job es einschliesst.',
+      'Die Backups bleiben bei diesem Cluster. Dort braucht es ein neues: Prüf, ob ein Backup-Job es einschliesst.',
     size: (gb, storage) =>
       `${gb} GB müssen auf ${storage} frei sein. Wie voll er ist, weiss StrataProx nicht.`,
   },
@@ -110,9 +110,9 @@ export const leave: Translation<typeof en> = {
     ha: 'Aus HA herausnehmen.',
     replication: 'Die Replikation beenden. Die erste Zeile zeigt, welche Jobs es gibt.',
     token:
-      'Ein Token nur für diesen Umzug. Er darf alles und läuft nach zwei Tagen ab. Das Secret wird einmal gezeigt: Kopiere es.',
+      'Ein Token nur für diesen Umzug. Er darf alles und läuft nach zwei Tagen ab. Das Secret wird einmal gezeigt: Kopier es.',
     print:
-      'Der Fingerprint dieses Servers, damit der alte weiss, mit wem er spricht. Kopiere, was hinter dem „=“ steht.',
+      'Der Fingerprint dieses Servers, damit der alte weiss, mit wem er spricht. Kopier, was hinter dem „=“ steht.',
     storage:
       'Die Backups des alten Clusters dort sichtbar machen. Gefragt wird nach dem Secret des Backup-Tokens des alten Clusters.',
     key: 'Den Schlüssel der alten Backups ausleihen. Ohne Verbindung trägst du die Datei von Hand hinüber.',

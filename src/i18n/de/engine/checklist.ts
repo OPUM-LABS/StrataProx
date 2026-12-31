@@ -36,15 +36,14 @@ export const checklist: Translation<typeof en> = {
     title: 'BIOS/UEFI-, BMC- und NIC/HBA-Firmware aktualisieren',
     detail: (oob) =>
       `Alle Server vor der Installation auf denselben, aktuellen Firmware-Stand bringen. ${oob}`,
-    oobNone:
-      'Das BMC/IPMI für den Out-of-Band-Zugriff in einem separaten Management-Netz einrichten.',
+    oobNone: 'Das BMC/IPMI für die Fernwartung in einem separaten Management-Netz einrichten.',
     oobSeparate: (subnet, letter, vlan) =>
       `Jeden BMC- und Management-Port unten mit Switch ${letter}${vlan === undefined ? '' : vlan === null ? ', ungetaggt,' : ` in VLAN ${vlan}`} verkabeln und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
     oobShared: (subnet, vlan) =>
       `Jeden BMC- und Management-Port unten mit den Cluster-Switches verkabeln, ${vlan === null ? 'ungetaggt' : `in VLAN ${vlan}`}, und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
     toSwitch: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
     inBand: 'In-Band, kein Kabel',
-    listingTitle: 'Out-of-Band-Adressen',
+    listingTitle: 'Adressen der Fernwartung',
     columns: ['Gerät', 'Port', 'Adresse', 'verkabelt mit'],
   },
   'prep.power': {
@@ -110,7 +109,7 @@ export const checklist: Translation<typeof en> = {
         'Link',
         'LAG',
         'Geschwindigkeit',
-        'untagged',
+        'ungetaggt',
         'tagged',
         'MTU',
         'Beschreibung',
@@ -128,7 +127,7 @@ export const checklist: Translation<typeof en> = {
       'Link',
       'LAG',
       'Geschwindigkeit',
-      'VLAN untagged',
+      'VLAN ungetaggt',
       'VLANs tagged',
       'MTU',
       'Beschreibung',
@@ -138,7 +137,7 @@ export const checklist: Translation<typeof en> = {
     assumedAll:
       'Noch niemand hat gesagt, welche Ports die Switches haben, darum nennen diese Tabellen keine: Trag sie unter Netzwerk → Switches & Kabel ein.',
     assumed:
-      'Ohne Nummer in der ersten Spalte hat noch niemand gesagt, welche Ports der Switch hat: Trag sie unter Netzwerk → Switches & Kabel ein.',
+      'Steht in der ersten Spalte keine Nummer, ist noch nicht bekannt, welche Ports der Switch hat: Trag sie unter Netzwerk → Switches & Kabel ein.',
     listingTitle: 'Port-Plan',
   },
   'prep.mesh-cabling': {
@@ -200,9 +199,9 @@ export const checklist: Translation<typeof en> = {
     titleNoSub: 'Auf das No-Subscription-Repository umstellen',
     titleSub: 'Subscription aktivieren (Enterprise-Repository)',
     detailNoSub:
-      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (GUI: Knoten → Updates → Repositories). Auf jedem Server wiederholen.',
+      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (Weboberfläche: Knoten → Updates → Repositories). Auf jedem Server wiederholen.',
     detailSub:
-      'Den Subscription-Key auf jedem Server hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmässig aktiv.',
+      'Den Subscription-Key auf jedem Server hochladen (Weboberfläche: Knoten → Subscription); das Enterprise-Repository ist standardmässig aktiv.',
     subComment: '# auf jedem Server, jeweils eigener Key',
     disableEnterprise: '# Enterprise-Repo deaktivieren: "Enabled: no" ergänzen in',
   },
@@ -325,7 +324,7 @@ export const checklist: Translation<typeof en> = {
   'storage.ceph-install': {
     title: 'Ceph auf allen Servern installieren',
     detail:
-      'Oder den GUI-Assistenten verwenden (Knoten → Ceph). Denselben Repository-Typ wie für Proxmox VE verwenden.',
+      'Oder den Assistenten der Weboberfläche verwenden (Knoten → Ceph). Denselben Repository-Typ wie für Proxmox VE verwenden.',
     onEveryNode: '# auf jedem Server',
   },
   'storage.ceph-init': {
@@ -357,8 +356,8 @@ export const checklist: Translation<typeof en> = {
     titleOwn: (id) => `${id} auf jedem Server anlegen`,
     detailOwn: {
       'lvm-thin':
-        'Die VMs liegen auf eigenen Disks. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
-      dir: 'Die VMs liegen auf eigenen Disks. Das Verzeichnis auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
+        'Die VMs liegen auf eigenen Disks. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage).',
+      dir: 'Die VMs liegen auf eigenen Disks. Das Verzeichnis auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage).',
     },
     titleSystem: (id) => `${id} auf jedem Server prüfen`,
     detailSystem: {
@@ -511,7 +510,7 @@ export const checklist: Translation<typeof en> = {
   'storage.extra': {
     nasTitle: (id, protocol) => `${id} hinzufügen, die ${protocol}-Freigabe`,
     nasDetail: (holds) =>
-      `Darauf liegen ${holds}. Einmal auf Datacenter-Ebene hinzufügen; jeder Server bindet sie automatisch ein.`,
+      `Darauf liegen ${holds}. Einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage); jeder Server bindet sie automatisch ein.`,
     sanTitle: (id, protocol) => `${id} hinzufügen, das SAN über ${protocol}`,
     sanDetail: (holds, paths) =>
       `Darauf liegen ${holds}. Seine LUN jedem Server zuweisen, mit ${paths} ${paths === 1 ? 'Pfad' : 'Pfaden'} je Server, und die WWID auf jedem Server in Multipath eintragen. Dann auf NUR einem Server die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM, nicht LVM-Thin).`,
@@ -519,20 +518,20 @@ export const checklist: Translation<typeof en> = {
       `Darauf liegen ${holds}. Die Host-NQN jedes Servers auf dem Array eintragen und auf jedem Server seine ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} verbinden; natives NVMe-Multipath fasst sie zusammen. Dann auf NUR einem Server die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM).`,
     zfsTitle: (id) => `${id} anlegen, ein ZFS-Pool auf jedem Server`,
     zfsDetail: (holds) =>
-      `Darauf liegen ${holds}. Den Pool auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → ZFS), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+      `Darauf liegen ${holds}. Den Pool auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → ZFS), dann den Speicher einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage). Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
     dirTitle: (id) => `${id} anlegen, ein Verzeichnis auf jedem Server`,
     dirDetail: (holds) =>
-      `Darauf liegen ${holds}. Das Verzeichnis auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+      `Darauf liegen ${holds}. Das Verzeichnis auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage). Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
     lvmTitle: (id) => `${id} anlegen, ein LVM-Thin-Pool auf jedem Server`,
     lvmDetail: (holds) =>
-      `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+      `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage). Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
     systemTitle: (id) => `${id} auf den Boot-Disks nutzen`,
     systemDetail: (holds) =>
       `Der Installer hat ihn auf den Boot-Disks jedes Servers angelegt. Darauf liegen ${holds}. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
     everyNode: '# auf jedem Server',
     onNodes: (hosts) => `auf ${hosts}`,
     oneNode: '# auf NUR einem Server',
-    once: '# einmal, auf Datacenter-Ebene',
+    once: '# einmal, für den ganzen Cluster',
     metaComment: '# lässt Platz für die Metadaten des Pools',
   },
 
@@ -602,7 +601,7 @@ export const checklist: Translation<typeof en> = {
     detailPbs: (encrypt) =>
       `Der Offsite-PBS holt die Backups jede Nacht mit einem Nur-Lese-Token und hält dieselbe Aufbewahrung${encrypt ? '. Die Backups bleiben dort verschlüsselt: Der Offsite-Standort sieht die Daten nie' : ''}.`,
     detailStorage:
-      'Lass das NAS seine Backups auf ein zweites Gerät am anderen Ort kopieren (Replikation oder dorthin gesendete Snapshots), und prüfe, dass sie dort ankommen.',
+      'Lass das NAS seine Backups auf ein zweites Gerät am anderen Ort kopieren (Replikation oder dorthin gesendete Snapshots), und prüf, dass sie dort ankommen.',
     detailVeeam: 'Einen Veeam-Backup-Copy-Job zum Offsite-Repository anlegen.',
     detailOther:
       'Die Backup-Lösung eine zweite Kopie am anderen Standort halten lassen und prüfen, dass sie dort ankommt.',
@@ -645,7 +644,7 @@ export const checklist: Translation<typeof en> = {
   'features.sdn': {
     title: 'SDN-Zonen und VNets anlegen',
     detail: (zone: string, zoneId: string, vnets: number) =>
-      `Die ${zone}-Zone „${zoneId}“ und ${vnets === 1 ? 'ihr VNet' : `ihre ${vnets} VNets`} anlegen (vollständige Befehle unten oder in der GUI unter Rechenzentrum → SDN), dann Anwenden. Gäste an die VNets anbinden statt an die Bridge mit VLAN-Tag.`,
+      `Die ${zone}-Zone „${zoneId}“ und ${vnets === 1 ? 'ihr VNet' : `ihre ${vnets} VNets`} anlegen (vollständige Befehle unten oder in der Weboberfläche unter Rechenzentrum → SDN), dann Anwenden. Gäste an die VNets anbinden statt an die Bridge mit VLAN-Tag.`,
   },
 
   // ---------------------------------------------------------------- validate
@@ -829,7 +828,7 @@ export const checklist: Translation<typeof en> = {
   'security.admins': {
     title: 'Admin-Benutzer anlegen',
     detail: (count, local) =>
-      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Die Planung hat keine Namen von Admins, also meldet sich nur root an. Für ein Testlabor ist das in Ordnung: hake es ab. Sonst die Namen in der Planung eintragen, Schritt Administration, und das Cluster-Skript erneut ausführen. Ein persönliches Konto pro Person'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
+      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Die Planung hat keine Namen von Admins, also meldet sich nur root an. In einem Testlabor genügt das. Sonst die Namen in der Planung eintragen, Schritt Administration, und das Cluster-Skript erneut ausführen. Ein persönliches Konto pro Person'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
     realmComment: (realm) =>
       `# den Realm ${realm} zuerst einrichten: Rechenzentrum → Berechtigungen → Realms`,
     groupComments: {
@@ -844,7 +843,7 @@ export const checklist: Translation<typeof en> = {
   'security.2fa': {
     title: 'Zweiten Faktor für jeden Admin und root einrichten',
     detail:
-      'Nach der ersten Anmeldung richtet jeder Admin TOTP (eine Authenticator-App) oder WebAuthn (einen Sicherheitsschlüssel) im Benutzermenü → TFA ein, ebenso root@pam. Die Wiederherstellungsschlüssel im Tresor ablegen. WebAuthn braucht einmal den Namen, unter dem die GUI erreicht wird.',
+      'Nach der ersten Anmeldung richtet jeder Admin TOTP (eine Authenticator-App) oder WebAuthn (einen Sicherheitsschlüssel) im Benutzermenü → TFA ein, ebenso root@pam. Die Wiederherstellungsschlüssel im Tresor ablegen. WebAuthn braucht einmal den Namen, unter dem die Weboberfläche erreicht wird.',
     webauthnComment: '# nur für WebAuthn',
     listComment: '# jeder Admin und root@pam hat einen Eintrag',
   },
@@ -852,7 +851,7 @@ export const checklist: Translation<typeof en> = {
   'security.firewall': {
     title: 'Firewall-Regeln schreiben, ausgeschaltet',
     detail: (sources, byDefault, cluster) =>
-      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen in der Planung, Schritt Administration)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; eingeschaltet wird sie später, auf der Seite „Betrieb“.`,
+      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. Weboberfläche und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen in der Planung, Schritt Administration)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; eingeschaltet wird sie später, auf der Seite „Betrieb“.`,
     statusComment: '# Status: disabled',
   },
   'security.ssh': {
@@ -931,7 +930,7 @@ export const checklist: Translation<typeof en> = {
   'operate.root-password': {
     title: 'Jedem Server ein eigenes Root-Passwort geben',
     detail:
-      'Die Installation gab allen dasselbe. Setze auf jedem Server ein neues und schreib es dort auf, wo es der Cluster nicht mitnimmt. In der Weboberfläche: der Server → Shell, dann `passwd`.',
+      'Die Installation gab allen dasselbe. Setz auf jedem Server ein neues und schreib es dort auf, wo es der Cluster nicht mitnimmt. In der Weboberfläche: der Server → Shell, dann `passwd`.',
   },
   'operate.test-message': {
     title: 'Eine Testnachricht senden und sehen, ob sie ankommt',
@@ -1136,11 +1135,11 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
   'operate.firewall-on': {
     title: 'Firewall einschalten',
     detail:
-      'Einmal, mit einem Weg zurück: eine Konsole auf dem ersten Server offen halten (IPMI/iDRAC oder Bildschirm) und eine SSH-Sitzung. Die kompilierten Regeln lesen, einschalten, dann von einem Admin-Rechner prüfen, dass GUI und SSH noch gehen, und von einem anderen Rechner, dass sie es nicht tun. Das nächste Lesen der Server hakt diesen Schritt ab.',
+      'Einmal, mit einem Weg zurück: eine Konsole auf dem ersten Server offen halten (IPMI/iDRAC oder Bildschirm) und eine SSH-Sitzung. Die kompilierten Regeln lesen, einschalten, dann von einem Admin-Rechner prüfen, dass Weboberfläche und SSH noch gehen, und von einem anderen Rechner, dass sie es nicht tun. Das nächste Lesen der Server hakt diesen Schritt ab.',
     consoleComment: '# Konsole und diese SSH-Sitzung offen halten',
     compileComment: '# die Regeln, die sie laden würde: zuerst lesen',
     statusComment: '# Status: enabled/running',
-    testComment: '# GUI und SSH vom Admin-Rechner: gehen noch; von anderswo: gesperrt',
+    testComment: '# Weboberfläche und SSH vom Admin-Rechner: gehen noch; von anderswo: gesperrt',
     lockedOutComment: '# falls ausgesperrt, auf der Konsole:',
   },
 
@@ -1161,7 +1160,7 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
   'operate.backup-check': {
     title: 'Backups prüfen',
     detail:
-      'Die Ergebnisse der Backup-Jobs ansehen (Rechenzentrum → Backup und das Task-Log): Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen.',
+      'Die Ergebnisse der Backup-Jobs ansehen (Rechenzentrum → Backup und das Protokoll der Aufgaben): Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen.',
     detailOther: (name) =>
       `Die Ergebnisse der Backup-Jobs in ${name || 'deiner Backup-Lösung'} ansehen: Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen.`,
   },
@@ -1204,9 +1203,9 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
     installDetail: (bootDisk) =>
       `Zieldisk: ${BOOT_TARGET[bootDisk]}. FQDN und Management-IP dieses Servers verwenden (unten); der Installer legt eine einfache vmbr0 an, die später durch die generierte Netzwerkkonfiguration ersetzt wird.`,
     reposNoSub:
-      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (GUI: Knoten → Updates → Repositories).',
+      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (Weboberfläche: Knoten → Updates → Repositories).',
     reposSub:
-      'Den Subscription-Key dieses Servers hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmässig aktiv.',
+      'Den Subscription-Key dieses Servers hochladen (Weboberfläche: Knoten → Subscription); das Enterprise-Repository ist standardmässig aktiv.',
     subComment: '# eigener Key dieses Servers',
     time: 'Proxmox VE verwendet chrony. Dieser Server sollte eine synchronisierte Quelle mit kleinem Offset anzeigen.',
     deployTitle: '/etc/network/interfaces einspielen',

@@ -20,7 +20,7 @@ const nothing = () => undefined;
 /** All services one after the other, and the button that tells it to Proxmox VE. */
 export function StartOrder({ views }: { views: readonly ServiceView[] }) {
   const t = useT().services.order;
-  const jobs = useRoundJob(nothing);
+  const jobs = useRoundJob(['services'], nothing);
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);

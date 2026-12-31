@@ -11,7 +11,7 @@ export const markdown: Translation<typeof en> = {
     changeText:
       'Die Dateien zeigen den Cluster, wie er heute läuft. Was sich ändern soll, steht im Ordner `change`; folge den Schritten dort der Reihe nach.',
     changePlan:
-      'Die Schritte vom Cluster, wie er läuft, zum Ziel, in ihrer Reihenfolge. Ein Setup-Skript in diesem Ordner ist nur für den Server, dessen Namen es trägt.',
+      'Die Schritte vom Cluster, wie er läuft, zum Ziel, in ihrer Reihenfolge. Ein Einrichtungsskript in diesem Ordner ist nur für den Server, dessen Namen es trägt.',
     files: {
       documentation: 'die vollständige Dokumentation',
       emergency: 'was zu tun ist, wenn etwas ausfällt; zum Ausdrucken',
@@ -62,6 +62,7 @@ export const markdown: Translation<typeof en> = {
   critical: 'Kritisch',
   warnings: 'Warnungen',
   recommendations: 'Empfehlungen',
+  unchecked: 'Noch nicht geprüft, weil etwas nicht bekannt ist',
   unknown: 'Nicht bekannt: Die Server sagen es nicht',
   homelab:
     'Als Homelab oder Testumgebung bewertet: Fehlende Redundanz steht unter den Empfehlungen. In der Produktion wäre sie eine Warnung oder kritisch.',

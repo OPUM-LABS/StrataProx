@@ -346,13 +346,25 @@ async function guestApi(
 }
 
 /** Requests under `/api/rounds/<project id>`: the steps of a round through its servers. */
-function roundApi(r: RoundRunner, id: string, path: string, given: Given | null): ApiAnswer | null {
+function roundApi(
+  r: RoundRunner,
+  id: string,
+  path: string,
+  given: Given | null,
+  query: URLSearchParams,
+): ApiAnswer | null {
+  // Which kinds of step the page is about; missing = all of them, as pages from before ask.
+  const kinds = query.get('kinds')?.split(',');
   if (!given) {
-    if (path === '') return json(200, { job: r.state(id) });
-    return path === 'read' ? { status: 200, body: r.read(id) } : null;
+    if (path === '') return json(200, { job: r.state(id, kinds) });
+    return path === 'read' ? { status: 200, body: r.read(id, kinds) } : null;
   }
   if (path === 'forget') {
-    r.forget(id);
+    r.forget(id, kinds);
+    return json(200, {});
+  }
+  if (path === 'stop') {
+    r.stopWaiting(id);
     return json(200, {});
   }
   if (path !== 'run') return null;
@@ -697,7 +709,7 @@ async function answer(
         return projectApi(asked, project[1] ?? '', null);
       }
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
-      if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', null);
+      if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', null, query);
       if (path === '/api/activity' && activity)
         return json(200, {
           items: activity
@@ -790,7 +802,7 @@ async function answer(
       return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given, asked);
     if (project) return projectApi(asked, project[1] ?? '', given);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
-    if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', given);
+    if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', given, query);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/mail' && mail) {
       mail.save(given);

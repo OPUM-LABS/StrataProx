@@ -30,6 +30,7 @@ export function LookInside() {
   const reading = useReading('state');
   // Allowed: looked into at once, if the servers are connected.
   const jobs = useRoundJob(
+    ['services'],
     () => {
       if (reading.cluster && !reading.busy && !reading.outdated) reading.read();
     },

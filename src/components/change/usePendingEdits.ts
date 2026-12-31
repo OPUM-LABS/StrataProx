@@ -26,11 +26,11 @@ export function useEditAnswers() {
   const locale = useLocale();
   return {
     plan: () => {
-      const { config, asRuns } = projectStore.getState();
+      const { config, asRuns, servers } = projectStore.getState();
       // What it changes says more than that something was edited.
-      const fact = asRuns && changePicture(asRuns, config, [], {}, locale).facts[0];
+      const fact = asRuns && changePicture(asRuns, config, [], {}, locale, undefined, servers).facts[0]; // prettier-ignore
       const name = fact ? `${fact.label}: ${fact.to ?? '–'}` : t.editsName;
-      start(name.length > 80 ? `${name.slice(0, 78)} …` : name, { fromEdits: true });
+      start(name.length > 60 ? fact!.label.slice(0, 80) : name, { fromEdits: true });
       openPage({ view: 'change' });
     },
     accept,

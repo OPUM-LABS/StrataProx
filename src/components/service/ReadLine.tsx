@@ -2,6 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import type { Into } from '../../lib/pendingReads.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { hasService } from '../../lib/service.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
@@ -46,6 +47,7 @@ export function ReadLine({
   const reading = useReading(into);
   const settingUp = useSettingUp();
   const away = useAway(reading);
+  const nodes = useProject((s) => s.config.cluster.deployment === 'cluster' ? s.config.cluster.nodeCount : 1); // prettier-ignore
   const { cluster, backup, failed, busy } = reading;
   const at = useMemo(
     () =>
@@ -114,6 +116,18 @@ export function ReadLine({
       {failed?.error && !away && !reading.outdated && !told && (
         <p role="alert" className="break-words text-red-700 dark:text-red-400">
           {r.failedAt(time(failed.error.at))} {r.kinds[failed.error.kind]} <ToConnection />
+          {/* The very server it reads through may be the one that is down. */}
+          {failed.error.kind === 'unreachable' && failed.id === cluster?.id && nodes > 1 && (
+            <span className="block">
+              {t.mayBeDown}{' '}
+              <a
+                href={toHash({ view: 'trouble' })}
+                className="font-medium underline underline-offset-2"
+              >
+                {T.trouble.title}
+              </a>
+            </span>
+          )}
         </p>
       )}
       {reading.error && (

@@ -78,8 +78,8 @@ export const backups: Translation<typeof en> = {
   external: 'In einem anderen Gebäude',
   building: 'Im selben Gebäude',
   need: {
-    ofSize: (need, size) => `braucht etwa ${need} von ${size} TB`,
-    noSize: (need) => `braucht etwa ${need} TB; die Grösse ist nicht angegeben`,
+    ofSize: (need, size) => `braucht gewöhnlich etwa ${need} von ${size} TB`,
+    noSize: (need) => `braucht gewöhnlich etwa ${need} TB; die Grösse ist nicht angegeben`,
     onlySize: (size) => `${size} TB`,
     unknown: 'Wie viel es braucht, steht hier, sobald die zu sichernden Daten bekannt sind.',
     endless: 'Hier wird nichts gelöscht: Es wächst, bis es voll ist.',

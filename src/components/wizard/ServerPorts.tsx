@@ -38,6 +38,7 @@ import {
 import { switchCabling } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { holdsDisks, onEthernet, planStorages } from '../../model/extraStorage.ts';
 import { APPLE } from '../../lib/platform.ts';
 import { scrollToElement } from '../../lib/scroll.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
@@ -322,7 +323,10 @@ function Front({
   const placesOf = (c: PortCard) => c.ports.map((p) => place(p.ref));
   const chosen = plan.nics.filter((n) => places.includes(place(n.ref)));
   const pulled = pulling ? out : NO_CABLES;
-  const effects = pullEffects(drawn, pulled);
+  /** What the network of the storages leads to holds backups and ISOs, but no disk of a VM. */
+  const onNet = planStorages(config).filter((p) => onEthernet(p));
+  const onlyFiles = onNet.length > 0 && !onNet.some(holdsDisks);
+  const effects = pullEffects(drawn, pulled, !onlyFiles);
   const choose = (c: PortCard, more: boolean) => {
     const mine = placesOf(c);
     const there = mine.every((p) => places.includes(p));

@@ -557,6 +557,10 @@ export const projects = {
     open: (n: number, all: number) => `${n} of ${all} things ${n === 1 ? 'is' : 'are'} open`,
     openText: 'Best from top to bottom: the first ones weigh the most.',
     inOrder: (n: number) => (n === 1 ? '1 thing is in order' : `${n} things are in order`),
+    acceptedRisks: (n: number) =>
+      n === 1
+        ? '1 thing is missing, as an accepted risk'
+        : `${n} things are missing, as accepted risks`,
     states: {
       ok: 'in order',
       missing: 'missing',
@@ -1063,6 +1067,10 @@ export const projects = {
       text: 'Nothing has changed yet. As a change, StrataProx plans the steps from today to there, and the design can be edited until it is finished.',
       change: 'Make it a change',
       leave: 'Leave it as it is',
+      repairTitle: 'Something is being replaced right now',
+      repairText: (repair: string) =>
+        `“${repair}” is open. Nothing has changed yet. The edit would become part of it, with its steps among those of the repair; cancelling the repair drops it. Better make it once the repair is finished.`,
+      join: 'Put it into the repair',
       runs: '“It runs like that already” only corrects the design, for example when something was entered wrong. No steps follow from it.',
     },
     inUse: {
@@ -1146,6 +1154,8 @@ export const projects = {
         `“${name}” waits meanwhile and goes on where it stands, once the repair is finished or cancelled.`,
       waits: (name: string) => `“${name}” waits`,
       goesOn: 'It goes on by itself where it stands, once this repair is finished or cancelled.',
+      goesOnThen: (name: string) =>
+        `It goes on by itself where it stands, after “${name}” is finished or cancelled.`,
       begun: (steps: number) =>
         `${steps === 1 ? 'One of its steps is' : `${steps} of its steps are`} done already, so the servers may differ from the names and addresses here: this plan goes by the cluster as it was before that change.`,
       one: (name: string) =>
@@ -1156,8 +1166,8 @@ export const projects = {
       backAgain: (name: string) =>
         `“${name}” goes on. These steps of it are open again, as the repair may have undone them:`,
       open: 'Has something failed?',
-      bar: (names: string) =>
-        `“${names}” waits until it is done. The design shows the cluster as it was before that.`,
+      bar: (names: readonly string[]) =>
+        `${names.map((n) => `“${n}”`).join(', ')} ${names.length === 1 ? 'waits' : 'wait'} until it is done. The design shows the cluster as it was before that.`,
       order: (name: string) =>
         `The parts for “${name}”, which waits, are not in this list. They come back with it.`,
     },
@@ -1212,6 +1222,9 @@ export const projects = {
       `${done === 1 ? 'One step of the change is' : `${done} steps of the change are`} ticked, so the servers are probably no longer as before. Cancelling only puts the project back, not the servers. Undo the steps on the servers first, or finish the change instead. Cancel anyway?`,
     notPossible: 'Not possible now: why, and what you can do',
     cancel: 'Cancel the change',
+    changeName: 'Name of the change',
+    /** A repair leaves the design alone: what was edited meanwhile is easily forgotten. */
+    cancelEdits: (edits: string) => `Edited since then, and dropped: ${edits}`,
     cancelConfirm:
       'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
     cancelPrepared: 'It stands under the prepared changes again, with what was edited since.',
@@ -1219,6 +1232,8 @@ export const projects = {
     cancelRestored: (guests: string) => `Changed since then, and put back: ${guests}`,
     cancelled: (name: string) => `The change “${name}” is cancelled`,
     bringBack: 'Bring it back',
+    tooLate:
+      'The project was edited since. To bring the change back would undo that, so it is offered no more. The state with it is among the versions of the project.',
     beforeName: (project: string, change: string) => `${project} (before ${change})`,
     finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
     finishAll: 'All of this then counts as done:',
@@ -1248,6 +1263,7 @@ export const projects = {
       target: 'Now: edit the design',
       finish: 'Now: finish the change',
       finishText: 'Every step is done.',
+      finishPlain: 'Nothing in it is work on the servers.',
       finishAfter: (open: number) =>
         open === 1 ? 'After the last open step.' : `After the ${open} open steps.`,
       finishAfterEdit: 'Edit the design first.',

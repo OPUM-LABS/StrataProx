@@ -236,9 +236,12 @@ export const forgetGuestJob = () => ask(guestPath('/forget'), {});
 
 /** The steps of a round through the servers of the open project; the password is kept nowhere. */
 const roundPath = (path = '') => `rounds/${projectLibrary().getIndex().activeId}${path}`;
-export const roundJob = async () =>
-  ((await (await ask(roundPath())).json()) as { job: RoundJob | null }).job;
-export const roundRead = async () => (await ask(roundPath('/read'))).text();
+const ofKinds = (kinds: readonly RoundKind[]) => `?kinds=${kinds.join(',')}`;
+/** What runs, whatever it is, else the last step of these kinds. */
+export const roundJob = async (kinds: readonly RoundKind[]) =>
+  ((await (await ask(roundPath(ofKinds(kinds)))).json()) as { job: RoundJob | null }).job;
+export const roundRead = async (kinds: readonly RoundKind[]) =>
+  (await ask(roundPath(`/read${ofKinds(kinds)}`))).text();
 export const runRoundStep = (given: {
   project: string;
   kind: RoundKind;
@@ -251,7 +254,10 @@ export const runRoundStep = (given: {
   password: string;
   locale: string;
 }) => ask(roundPath('/run'), given);
-export const forgetRoundJob = () => ask(roundPath('/forget'), {});
+export const forgetRoundJob = (kinds: readonly RoundKind[]) =>
+  ask(roundPath(`/forget${ofKinds(kinds)}`), {});
+/** Waits no longer until a server is well. */
+export const stopRoundWaiting = () => ask(roundPath('/stop'), {});
 
 /** All open deployments, of every project. */
 export const deployments = async () =>

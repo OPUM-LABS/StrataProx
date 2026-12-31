@@ -76,6 +76,7 @@ export const guided = {
       `${host} restarts. StrataProx waits until it is back, 20 minutes at most.`,
     reads: 'It is back. Now the servers are read …',
     readsEnd: 'All is done. One last read, so that the pages show it …',
+    readsDone: 'It is done. The servers are read, so that every page knows it …',
     readsLists: 'They have looked. Now the servers are read …',
     readsNow: 'Installed, and no restart is needed. Now the servers are read …',
     ok: {
@@ -116,11 +117,25 @@ export const guided = {
       notBack:
         'It did not come back within 20 minutes. Look at its console. When it runs again, go on and read it in the next step.',
     },
+    /** Why, in the list of activities: there is no check below it. */
+    short: {
+      unwell: 'It runs, but something about it was not in order, or not known.',
+      blocked: 'Nothing was done, or something is left to look at.',
+      failed: 'It stopped at an error.',
+      lost: 'The connection broke. The server may have gone on.',
+      password: 'The password was not accepted.',
+      noAnswer: 'The server did not answer.',
+      notBack: 'It did not come back within 20 minutes.',
+    },
     /** In the list of activities: the step by its button, and that it failed. */
     notDone: (host: string, step: string) => `${host}: “${step}” did not go through`,
     nothingNew: 'Nothing was waiting: there was nothing to install.',
+    /** `host`: '' = it did not have to restart. */
     settles: (host: string) =>
-      `${host} is back. StrataProx waits until everything on it is well again, 15 minutes at most.`,
+      `${host ? `${host} is back. ` : ''}StrataProx waits, 15 minutes at most, until this is in order:`,
+    stopWaiting: 'Do not wait any longer',
+    stillWrong:
+      'It is updated and runs, but this is not in order. Its guests stay away until you go on.',
     checks: (host: string) => `StrataProx checks whether ${host} is well …`,
     stepwise: 'Or go step by step',
     goOnWith: (host: string) => `Go on with ${host}`,
@@ -238,6 +253,9 @@ export const guided = {
       title: 'The server is back',
       text: 'Put the last things back.',
     },
+    /** Before it begins. */
+    through: (host: string) =>
+      `StrataProx reads the cluster through ${host}. While ${host} is off or restarts, it cannot see anything, and goes on by itself afterwards.`,
     finish: 'Finish the maintenance',
     finishSeen: 'If a step above did not go through, do it by hand before you finish.',
     finishText:
@@ -407,6 +425,8 @@ export const guided = {
     },
     after: {
       notRead: 'The server was not read since its update.',
+      unread: (host: string) =>
+        `${host} answers, but what it says about itself cannot be used, so StrataProx does not know whether it is well.`,
       notReadWork: 'The server was not read since your work.',
       updated: 'No update waits any more.',
       left: (n: number) => (n === 1 ? '1 update still waits.' : `${n} updates still wait.`),
@@ -439,8 +459,8 @@ export const guided = {
       home: (n: number) =>
         `As read just now: ${n === 1 ? 'the guest is' : `all ${n} guests are`} back and running.`,
       notHome: (names: string) => `As read just now, not back or not running: ${names}`,
-      others:
-        'The backup server and the third vote get updates too: run apt update and apt full-upgrade there as well.',
+      others: (pbs: boolean, third: boolean) =>
+        `${pbs && third ? 'The backup server and the third vote get' : pbs ? 'The backup server gets' : 'The third vote gets'} updates too: run apt update and apt full-upgrade there as well.`,
       skipped: (hosts: string) => `Left out, so their updates still wait: ${hosts}`,
       text: 'The updates are recorded in the log under Operation → Tasks.',
       who: 'Done by',

@@ -25,6 +25,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { goToElement, showField } from '../../lib/focusField.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
 import { hasCeph } from '../../model/extraStorage.ts';
+import { templatesOf } from '../../engine/deviceChoice.ts';
 import { FOR_ALL } from '../../lib/snippetTypes.ts';
 import { useAccess } from '../../store/access.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
@@ -115,6 +116,18 @@ export function SearchDialog({
       })),
     [views],
   );
+  /** They are no guests, but somebody looks for them by their name all the same. */
+  const servers = useProject((s) => s.servers);
+  const isTemplate = useT().guests.check.template;
+  const templates = useMemo(
+    () =>
+      (templatesOf(servers) ?? []).map((x): SearchEntry => ({
+        ...{ id: `template-${x.id}`, group: 'guest', title: `${x.id} (${x.name})` },
+        ...{ place: isTemplate(x.node), words: 'template vorlage' },
+        target: { kind: 'page', hash: '#/guests', selectors: ['[data-section="guests-check"]'] },
+      })),
+    [servers, isTemplate],
+  );
   const entries = useMemo(
     () => [
       ...actions.map((a): SearchEntry => ({
@@ -126,6 +139,7 @@ export function SearchDialog({
         target: { kind: 'run', run: a.run },
       })),
       ...snippets,
+      ...templates,
       ...searchEntries(
         config,
         guests,
@@ -144,7 +158,7 @@ export function SearchDialog({
         services,
       ),
     ],
-    [actions, snippets, config, guests, plan, locale, built, hosts, services],
+    [actions, snippets, templates, config, guests, plan, locale, built, hosts, services],
   );
   const groups = useMemo(() => grouped(search(entries, query)), [entries, query]);
   const shown = groups.flatMap(([, items]) => items);

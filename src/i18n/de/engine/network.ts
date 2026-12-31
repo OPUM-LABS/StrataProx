@@ -94,7 +94,7 @@ export const network: Translation<typeof en> = {
     header: (zoneType, zoneId, vnets) =>
       `# Proxmox SDN — ${zoneType}-Zone „${zoneId}“ mit ${vnets} ${plural(vnets, 'VNet', 'VNets')}`,
     clusterWide:
-      '# Clusterweit: einmal auf einem beliebigen Server ausführen (oder in der GUI unter Rechenzentrum → SDN).',
+      '# Clusterweit: einmal auf einem beliebigen Server ausführen (oder in der Weboberfläche unter Rechenzentrum → SDN).',
     evpnTools: '# EVPN braucht die Python-Tools von FRR auf jedem Server:',
     onNodes: (hosts) => `# auf ${hosts.length === 1 ? 'dem Server' : hosts.join(', ')}`,
     evpnController: '# BGP-EVPN-Controller (Peers = Management-Adressen aller Server)',

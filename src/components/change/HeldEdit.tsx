@@ -5,6 +5,7 @@ import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { networkMoves } from '../../engine/changedDevices.ts';
 import { whatChanged } from '../../engine/whatChanged.ts';
+import { isRepairing } from '../../lib/inUse.ts';
 import { tellUndone } from '../../lib/undone.ts';
 import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -27,6 +28,8 @@ export function HeldEdit() {
   const guests = useProject((s) => s.guests);
   const servers = useProject((s) => s.servers);
   const say = useProject((s) => s.answerHeld);
+  /** What is being replaced; then the edit would become a part of that. */
+  const repair = useProject((s) => (isRepairing(s) ? s.change!.name : null));
   const answer: typeof say = (what, name) => {
     say(what, name);
     // Fields with what was typed show the design again.
@@ -39,14 +42,17 @@ export function HeldEdit() {
     const moves = networkMoves(config, next, T).map((c, i) => ({
       ...{ group: `net ${i}`, label: c.label, from: c.from || null, to: c.to || null },
     }));
-    const known = [...moves, ...changePicture(config, next, [], {}, locale).facts];
+    const known = [
+      ...moves,
+      ...changePicture(config, next, [], {}, locale, undefined, servers).facts,
+    ];
     if (known.length > 0) return known;
     // What does not show in the numbers of the cluster: the settings themselves.
     const as = (c: ProjectConfig) => ({ config: c }) as ProjectData;
     return whatChanged(as(config), as(next), T).map((c, i) => ({
       ...{ group: String(i), label: c.label, from: c.from || null, to: c.to || null },
     }));
-  }, [held, config, locale, T]);
+  }, [held, config, locale, servers, T]);
   const vms = useMemo(() => {
     if (!held) return [];
     const next = held.edit(config);
@@ -59,10 +65,11 @@ export function HeldEdit() {
   if (!held) return null;
   // What it changes says more than that something was edited.
   const first = facts[0];
-  const full = !first ? t.editsName : first.to ? `${first.label}: ${first.to}` : first.label;
-  const name = full.length > 80 ? `${full.slice(0, 78)} …` : full;
+  const full = first?.to ? `${first.label}: ${first.to}` : (first?.label ?? t.editsName);
+  // Rather the setting alone than half of its value.
+  const name = full.length > 60 ? first!.label.slice(0, 80) : full;
   return (
-    <FormWindow title={t.held.title} onClose={() => answer('leave')}>
+    <FormWindow title={repair ? t.held.repairTitle : t.held.title} onClose={() => answer('leave')}>
       <div className="flex flex-col gap-4 text-sm">
         {facts.length > 0 && (
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
@@ -100,14 +107,20 @@ export function HeldEdit() {
             </div>
           </div>
         )}
-        <p>{t.held.text}</p>
+        <p>{repair ? t.held.repairText(repair) : t.held.text}</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => answer('change', name)}>
-            {t.held.change}
-          </Button>
+          {repair ? (
+            <Button variant="primary" onClick={() => answer('leave')}>
+              {t.held.leave}
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={() => answer('change', name)}>
+              {t.held.change}
+            </Button>
+          )}
           <Button onClick={() => answer('runs')}>{t.editsAccept}</Button>
-          <Button variant="ghost" onClick={() => answer('leave')}>
-            {t.held.leave}
+          <Button onClick={() => answer(repair ? 'join' : 'leave')}>
+            {repair ? t.held.join : t.held.leave}
           </Button>
         </div>
         <p className="text-slate-600 dark:text-slate-400">{t.held.runs}</p>

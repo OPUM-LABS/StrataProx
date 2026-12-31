@@ -719,7 +719,7 @@ export const wizard = {
       confirm: {
         addresses: {
           title: 'Check the addresses',
-          text: 'They are still the examples. They must fit your network before anything is installed.',
+          text: 'The network of the servers is still the example. It must fit your own before anything is installed.',
           right: 'They are right',
         },
         dns: {
@@ -731,6 +731,11 @@ export const wizard = {
           title: 'Check the disks for the VMs',
           text: 'They are still the examples of a new design. The space, the parts to order and the price come from them.',
           right: 'They are right',
+        },
+        vms: {
+          title: 'Which VMs are to run?',
+          text: 'Nobody has said it yet, so nobody knows whether the servers are large enough. Enter the VMs, or what they need in all.',
+          right: 'I do not know yet',
         },
         rack: {
           title: 'Is there a rack?',
@@ -1466,6 +1471,8 @@ export const wizard = {
         noManagement: 'The web interface and SSH of this server cannot be reached.',
         oneHeartbeat: 'The cluster goes on over the other Corosync link.',
         noBackup: 'Backups of this server fail.',
+        noFiles:
+          'The server no longer reaches the storage for backups and files; the VMs go on running.',
         noMoving: 'VMs cannot be moved to or from this server.',
         oneNeighbour:
           'Traffic to one neighbour takes another way, or none, depending on the full mesh.',

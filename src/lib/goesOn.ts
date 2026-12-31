@@ -19,6 +19,6 @@ export function goesOnAfter(ended: Change, now: ProjectData, locale: Locale): Go
     name: change.name,
     again: [...plan.before, ...plan.change]
       .filter((s) => paused.ticks[s.key] === true && now.checklistState[s.key] !== true)
-      .map((s) => s.title),
+      .map(({ key, title }) => ({ key, title })),
   };
 }

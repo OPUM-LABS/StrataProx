@@ -681,6 +681,8 @@ export interface RoundJob {
   /** Of updates: whether the server has to restart now, and whether there was anything to install. */
   restart?: boolean;
   nothing?: boolean;
+  /** Of a whole server: what is not well yet, or was not at the end, in words. */
+  waits?: string[];
   /** The read after the restart, or after updates that need none, to be fetched. */
   read: boolean;
   startedAt: string;

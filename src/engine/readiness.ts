@@ -4,8 +4,9 @@ import type { ProjectData } from '../model/schema.ts';
 import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.ts';
 import type { BackupStanding } from '../lib/backupTypes.ts';
 import { runningState } from '../lib/operation.ts';
+import { evaluate } from './rulesEngine.ts';
 import { offsiteCopy } from './backupState.ts';
-import { guestCover, hasOne, isUseless } from './guestCover.ts';
+import { guestCover, hasOne, isUseless, nightRun } from './guestCover.ts';
 
 /**
  * What would be missing if the whole cluster were lost today (PLAN.md, “Rebuild after a loss”,
@@ -99,7 +100,11 @@ function readsItem(project: ProjectData, now: number, service: boolean): ReadyIt
 /** Somebody answers for having no backup, or none elsewhere: then it is decided, and not open. */
 function accepted(project: ProjectData, id: ReadyId, rule: string): ReadyItem | null {
   const at = project.riskAcceptances[rule]?.acceptedAt;
-  return at ? { id, state: 'ok', why: 'accepted', at } : null;
+  if (!at) return null;
+  // What is behind it can have changed since: then the design check asks again, and so does this.
+  const { config } = runningState(project);
+  const f = evaluate(config, project.riskAcceptances, undefined, 'en', project.servers, project.guests, project.moves).findings.find((x) => x.ruleId === rule); // prettier-ignore
+  return f?.status === 'accepted' ? { id, state: 'ok', why: 'accepted', at } : null;
 }
 
 const nameOf = (g: LiveGuest) => (g.name ? `${g.id} ${g.name}` : String(g.id));
@@ -125,7 +130,12 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   if (without.length > 0)
     return { id, state: 'missing', names: without.map((c) => nameOf(c.guest)) };
   // On a server the last job can be of one guest only; a failed one is worth a look all the same.
-  const failed = reads.filter((f) => f.backups?.[0]?.result === 'failed').map((f) => f.host);
+  const failed = reads
+    .filter((f) => {
+      const night = nightRun(f, list);
+      return night?.run.result === 'failed' && !night.caughtUp;
+    })
+    .map((f) => f.host);
   if (failed.length > 0) return { id, state: 'missing', why: 'failed', names: failed.sort() };
   // In a job is not enough: there has to be one, not too old and not damaged.
   const useless = list.filter((c) => isUseless(c.worth));

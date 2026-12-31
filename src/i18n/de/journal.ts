@@ -47,7 +47,7 @@ export const journal: Translation<typeof en> = {
   shown: (n, all) =>
     n === all ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}` : `${n} von ${all} Einträgen`,
   tooMany: (n) =>
-    `Gezeigt werden nur die neusten ${n}. Wähle eine kürzere Zeit, um die übrigen zu sehen.`,
+    `Gezeigt werden nur die neusten ${n}. Wähl eine kürzere Zeit, um die übrigen zu sehen.`,
   next: (n) => `${n} weitere zeigen`,
   export: 'Als Tabelle speichern (CSV)',
   file: 'strataprox-protokoll',
