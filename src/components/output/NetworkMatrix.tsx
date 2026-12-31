@@ -5,13 +5,8 @@ import { addressList, networkName } from '../../engine/addressPlan.ts';
 import { addressRange } from '../../engine/networkRenderer.ts';
 import { numberOf } from '../../engine/plainVlans.ts';
 import { vlanLabel } from '../../engine/networkGenerator.ts';
-import {
-  groupTitle,
-  netPorts,
-  planNotes,
-  portGroups,
-  trafficPorts,
-} from '../../engine/perServer.ts';
+import { groupTitle, netPorts, portGroups, trafficPorts } from '../../engine/perServer.ts';
+import { notesOf } from '../../engine/planNotes.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -27,7 +22,7 @@ export function NetworkMatrix() {
   const t = useT();
   const roleLabel = (role: keyof typeof t.common.labels.trafficRole) =>
     t.common.labels.trafficRole[role];
-  const notes = planNotes(config, plan, locale);
+  const notes = notesOf(config, plan, locale);
 
   return (
     <div className="flex flex-col gap-6">

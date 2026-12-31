@@ -142,7 +142,7 @@ export const app: Translation<typeof en> = {
       standalone: {
         title: 'Einzelner Host',
         description:
-          'Ein Proxmox-VE-Host mit ZFS-Mirror und Backups auf einen entfernten Proxmox Backup Server.',
+          'Ein Proxmox-VE-Host mit ZFS-Spiegel und Backups auf einen entfernten Proxmox Backup Server.',
       },
     },
   },

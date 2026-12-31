@@ -213,7 +213,7 @@ export const topology = {
     storageDown: (link: string, ids: string) =>
       `Without ${link}, the storage network to ${ids} is gone and VM disks there stall.`,
     storageNetFiles: (link: string, ids: string) =>
-      `Without ${link}, the storage network to ${ids} is gone, and the backups and files there are away until it is back. The guests go on running.`,
+      `Without ${link}, the storage network to ${ids} is gone: what lies there, such as ISO images or backups, is out of reach until it is back. The guests go on running.`,
     corosyncDown: (ha: boolean) =>
       `All Corosync links are down: the servers lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
     corosyncOneLeft: (links: string) => `Corosync keeps quorum over ${links}.`,
@@ -231,7 +231,7 @@ export const topology = {
     storageOtherPath: (link: string, ids: string) =>
       `${link} is down: ${ids} keeps serving over its other path.`,
     storageFilesDown: (ids: string, letter: string) =>
-      `${ids} (connected to Switch ${letter}) is unreachable: the backups and files there are away until it is back. The guests go on running.`,
+      `${ids} (connected to Switch ${letter}) is unreachable, and with it what lies there, such as ISO images or backups, until it is back. The guests go on running.`,
     storageOtherSwitch: (ids: string, letter: string) =>
       `${ids} keeps serving over its ports on Switch ${letter}.`,
     oobLost: (ports: string) => `Out-of-band access is gone for: ${ports}.`,
@@ -247,8 +247,8 @@ export const topology = {
       `The backup server (connected to Switch ${letter}) is unreachable: backups pause.`,
     backupHostOtherSwitch: (letter: string) =>
       `The backup server keeps running over its NIC on Switch ${letter}.`,
-    degraded: (link: string, left: number, total: number) =>
-      `${link} runs on ${left} of ${total} ports: less bandwidth, no further redundancy.`,
+    degraded: (link: string, left: number, total: number, together = true) =>
+      `${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : 'as fast as before, but '}no further redundancy.`,
     meshUnaffected: 'The full mesh does not use the switches: Ceph keeps running.',
     failedNode: 'failed',
     redLegend: 'Red, dashed: everything this failure takes down.',
@@ -365,8 +365,8 @@ export const topology = {
     cable: {
       labelBond: (link: string, host: string) => `A ${link} cable on ${host} fails`,
       labelMesh: (a: string, b: string) => `The mesh cable ${a}–${b} fails`,
-      bondDegraded: (host: string, link: string, left: number, total: number) =>
-        `${host}'s ${link} runs on ${left} of ${total} ports: less bandwidth, no further redundancy.`,
+      bondDegraded: (host: string, link: string, left: number, total: number, together = true) =>
+        `${host}'s ${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : 'as fast as before, but '}no further redundancy.`,
       lacp: 'LACP drops the port from the bond; traffic moves to the other port within seconds.',
       activeBackup: 'active-backup switches to the other port; nothing else changes.',
       meshRerouted: (a: string, b: string) =>

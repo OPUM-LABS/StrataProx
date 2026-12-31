@@ -211,7 +211,7 @@ export const topology: Translation<typeof en> = {
     storageDown: (link, ids) =>
       `Ohne ${link} fehlt das Speichernetz zu ${ids}, und VM-Disks dort hängen.`,
     storageNetFiles: (link, ids) =>
-      `Ohne ${link} fehlt das Speichernetz zu ${ids}, und Backups und Dateien dort sind weg, bis es wieder da ist. Die Gäste laufen weiter.`,
+      `Ohne ${link} fehlt das Speichernetz zu ${ids}: Was dort liegt, zum Beispiel ISO-Images oder Backups, ist nicht erreichbar, bis es wieder da ist. Die Gäste laufen weiter.`,
     corosyncDown: (ha) =>
       `Alle Corosync-Links sind ausgefallen: Die Server verlieren das Quorum${ha ? ' und HA startet sie neu' : ''}.`,
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,
@@ -229,7 +229,7 @@ export const topology: Translation<typeof en> = {
     storageOtherPath: (link, ids) =>
       `${link} ist ausgefallen: ${ids} läuft über den anderen Pfad weiter.`,
     storageFilesDown: (ids, letter) =>
-      `${ids} (an Switch ${letter}) ist nicht erreichbar: Backups und Dateien dort fehlen, bis er wieder da ist. Die Gäste laufen weiter.`,
+      `${ids} (an Switch ${letter}) ist nicht erreichbar, und damit auch, was dort liegt, zum Beispiel ISO-Images oder Backups, bis er wieder da ist. Die Gäste laufen weiter.`,
     storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,
     oobLost: (ports) => `Keine Fernwartung mehr für: ${ports}.`,
     qdeviceOtherSwitch: (letter) =>
@@ -243,8 +243,8 @@ export const topology: Translation<typeof en> = {
       `Der Backup-Server (an Switch ${letter}) ist nicht erreichbar: Backups pausieren.`,
     backupHostOtherSwitch: (letter) =>
       `Der Backup-Server läuft über seine NIC an Switch ${letter} weiter.`,
-    degraded: (link, left, total) =>
-      `${link} läuft auf ${left} von ${total} Ports: weniger Bandbreite, keine weitere Redundanz.`,
+    degraded: (link, left, total, together = true) =>
+      `${link} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : 'so schnell wie vorher, aber '}keine weitere Redundanz.`,
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',
     failedNode: 'ausgefallen',
     redLegend: 'Rot, gestrichelt: alles, was dieser Ausfall lahmlegt.',
@@ -361,8 +361,8 @@ export const topology: Translation<typeof en> = {
     cable: {
       labelBond: (link, host) => `Ein ${link}-Kabel an ${host} fällt aus`,
       labelMesh: (a, b) => `Das Mesh-Kabel ${a}–${b} fällt aus`,
-      bondDegraded: (host, link, left, total) =>
-        `${link} von ${host} läuft auf ${left} von ${total} Ports: weniger Bandbreite, keine weitere Redundanz.`,
+      bondDegraded: (host, link, left, total, together = true) =>
+        `${link} von ${host} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : 'so schnell wie vorher, aber '}keine weitere Redundanz.`,
       lacp: 'LACP nimmt den Port aus dem Bond; der Verkehr wechselt in Sekunden auf den anderen Port.',
       activeBackup: 'active-backup wechselt auf den anderen Port; sonst ändert sich nichts.',
       meshRerouted: (a, b) =>

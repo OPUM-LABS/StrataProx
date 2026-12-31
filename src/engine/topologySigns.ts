@@ -1,14 +1,15 @@
+import { switchFaces } from './switchFaces.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import { nameableDevices } from '../model/naming.ts';
-import { switchKey } from '../model/switches.ts';
+import { switchIndex, switchKey } from '../model/switches.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { serversRun } from './guestLoad.ts';
-import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
+import { planNetwork, planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { Finding } from './rulesEngine.ts';
 import { trafficOf, type Topology, type Traffic } from './topology.ts';
@@ -146,9 +147,15 @@ function placesOf(f: Finding, config: ProjectConfig, topo: Topology): Place[] {
     return traffic && (traffic === rule || rule === 'ceph') ? [{ on: 'traffic', traffic }] : [];
   }
   const field = f.field ?? '';
+  // Cables without a port: at the switches they go to, whichever that is.
+  if (f.ruleId === 'network.switch-ports') {
+    const at = switchFaces(config, planNetwork(config)).filter((x) => x.homeless.length > 0);
+    const there = at.flatMap((x) => box(`switch${switchIndex(x.id)}`));
+    if (there.length > 0) return there;
+  }
   if (field.startsWith('network.switch.')) return box('switch0');
   if (field.startsWith('cluster.qdevice') || field === 'rooms.qdevice') return box('qdevice');
-  if (field === 'network.router') return box('router');
+  if (field === 'network.router' || field === 'network.have.router') return box('router');
   if (field === 'storage.sanMirror.witness') return box('san-witness');
   if (field === 'storage.extra')
     return topo.boxes

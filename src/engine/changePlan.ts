@@ -28,6 +28,7 @@ import {
   siteOf,
 } from '../model/derive.ts';
 import {
+  disksOn,
   hasCeph,
   holdsDisks,
   cephPoolName,
@@ -832,6 +833,15 @@ export function buildChangePlan(
     return found ?? { key: name, host: failedHost, name, well: null, alone: false, spare: null, storages: [], suspects: [] }; // prettier-ignore
   }
   /** What lies on it, and which of that has no backup: said before anything is pulled. */
+  /** Repairs behind this one: what they are about is broken as well, and known. */
+  function waitingRepairs(): string[] {
+    const out: string[] = [];
+    for (let p = change.paused; p; p = p.change.paused) if (p.change.repair) out.push(`“${p.change.name}”`); // prettier-ignore
+    return out;
+  }
+  function backupStorage(): string {
+    return (before.backup.jobs ?? []).find((j) => j.storage)?.storage || '<STORAGE>';
+  }
   function atRisk(): string {
     if (failed?.kind !== 'pool-disk') return '';
     const { name, storages } = failedPool();
@@ -866,14 +876,23 @@ export function buildChangePlan(
       : [];
   }
   function backupStep(): PlanStep {
+    // They run on another server by then: nothing keeps them from being saved.
+    const host = failed?.kind === 'server' ? allNodes(before).find((n) => n.index === failed.node)?.hostname : undefined; // prettier-ignore
+    const nameOf = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id)); // prettier-ignore
+    const unsavedMoved = host
+      ? (real.guestsOf(host) ?? []).filter((g) => dead?.unsaved.includes(g.id) && onItsDisks(g).length === 0) // prettier-ignore
+      : [];
     return step(
       'change.before.backup',
       'validate',
       t.before.backup.title,
       failed
-        ? `${atRisk()}${t.before.failed.backup(failed.kind === 'server')}`
+        ? `${atRisk()}${t.before.failed.backup(failed.kind === 'server', unsavedMoved.map(nameOf).join(', '))}`
         : t.before.backup.detail,
-      [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
+      [
+        `pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`,
+        ...unsavedMoved.map((g) => `vzdump ${g.id} --storage ${backupStorage()} --mode snapshot   # ${nameOf(g)}`), // prettier-ignore
+      ],
     );
   }
   const beforeSteps = [
@@ -883,7 +902,9 @@ export function buildChangePlan(
       'change.before.health',
       'validate',
       failed ? t.before.failed.title : t.before.health.title,
-      failed ? t.before.failed.detail : t.before.health.detail,
+      failed
+        ? [t.before.failed.detail, waitingRepairs().length > 0 && t.before.failed.waits(waitingRepairs().join(', '))].filter(Boolean).join(' ') // prettier-ignore
+        : t.before.health.detail,
       [
         ...(failed ? healthCommands(before, t, expectFailed(failed.kind)) : healthCommands(before, t)), // prettier-ignore
         ...poolCheck(failed?.kind === 'pool-disk' || failed?.kind === 'boot-disk'),
@@ -2561,6 +2582,7 @@ export function buildChangePlan(
           ? 'replica'
           : 'shared';
     const own = ownStorages(n);
+    const others = otherDisksOf(n);
     const config = keepConfigCommands(h, own, locale);
     /** The guests that are started elsewhere by hand; null = not read. */
     const moved = real.guestsOf(h)?.filter((g) => !(ha && g.check?.ha === true) && onItsDisks(g).length === 0 && !usesHardware(g)) ?? null; // prettier-ignore
@@ -2639,12 +2661,14 @@ export function buildChangePlan(
           config.remove,
         ],
       ),
-      ...(own.length > 0 ? [of('disks', keepDisks(h, own, locale))] : []),
+      ...(own.length + others.unknown.length > 0
+        ? [of('disks', keepDisks(h, own, others.unknown, locale))]
+        : []),
       ...addSteps(n, stays).map((s) =>
         s.id === `change.add.${h}`
           ? {
               ...s,
-              commands: `${s.commands}\npvecm updatecerts   ${x.updatecerts}`,
+              commands: `${s.commands}\n${x.onHost(h)}\npvecm updatecerts   ${x.updatecerts}`,
             }
           : s.id === `change.add.${h}.prepare` && touched
             ? { ...s, detail: `${x.asBefore(waits, h, touched)} ${s.detail}` }
@@ -2654,7 +2678,21 @@ export function buildChangePlan(
       ...(cephBefore
         ? [cephStep([n], n.index <= 3 ? 0 : 3)].map((s) => ({
             ...s,
-            commands: s.commands!.replace(/^pveceph install .*$/m, (l) => `${l}\nceph-volume lvm zap /dev/<OLD-DISK> --destroy   ${x.zap}`), // prettier-ignore
+            // Only what was in Ceph: the disks with the pools of this server are kept, and one of them
+            // erased is the only copy of its guests gone.
+            commands: s
+              .commands!.replace(/^pveceph install .*$/m, (l) =>
+                [
+                  l,
+                  `ceph-volume lvm list   ${x.zapList}`,
+                  ...(others.guessed ? [`# ${x.zapGuess}`] : []),
+                  ...others.ceph.map((d) => `#   ${d}`),
+                  ...(own.length > 0 ? [`# ${x.zapNever(own.map((o) => o.id).join(', '))}`] : []),
+                  ...own.flatMap((o) => o.disks.map((d) => `#   ${d}`)),
+                  `ceph-volume lvm zap /dev/<CEPH-DISK> --destroy   ${x.zap}`,
+                ].join('\n'),
+              )
+              .replaceAll('/dev/<disk>', '/dev/<CEPH-DISK>'),
           }))
         : []),
       ...(own.length > 0
@@ -3330,7 +3368,10 @@ export function buildChangePlan(
           const least = Math.min(...sizes.map((d) => d.sizeBytes));
           const mixed = sizes.some((d) => d.sizeBytes > least * 1.05);
           /** Which ones are still to be swapped: whoever goes on tomorrow has to know it. */
-          const labels = sizes.map((d) => `${diskLabel(d)}${mixed && d.sizeBytes > least * 1.05 ? `   (${x.growAlready})` : ''}`); // prettier-ignore
+          /** They are others than the design had before this change: nobody has read them since the last. */
+          const old = diskSetOf(n.index, c.id)?.sizeTb;
+          const outdated = old !== undefined && sizes.length > 0 && sizes.every((d) => Math.abs(d.sizeBytes / 1e12 / old - 1) > 0.04); // prettier-ignore
+          const labels = outdated ? [x.growOutdated(formatTb(sizes[0]!.sizeBytes / 1e12), formatTb(old))] : sizes.map((d) => `${diskLabel(d)}${mixed && d.sizeBytes > least * 1.05 ? `   (${x.growAlready})` : ''}`); // prettier-ignore
           const cover = guestCover(before, reads, Date.now());
           const unsaved = (change.guests ?? [])
             .filter((g) => guestStorageIds(g).includes(c.id))
@@ -3340,13 +3381,15 @@ export function buildChangePlan(
               `change.extra.${c.id}.grow.${h}`,
               'storage',
               x.growTitle(name, h),
-              `${pool?.well === false ? `${x.growBroken} ` : ''}${x.growDetail(c.disks)}${unsaved.length > 0 ? ` ${x.growUnsaved(unsaved.map(named).join(', '))}` : ''}`,
+              `${pool?.well === false && !outdated ? `${x.growBroken} ` : ''}${x.growDetail(c.disks)}${unsaved.length > 0 ? ` ${x.growUnsaved(unsaved.map(named).join(', '))}` : ''}`,
               [
                 t.shared.onHost(h),
                 `zpool status -v ${name}   ${pool?.well === false ? x.growLookSick : x.growLook}`,
                 `zpool set autoexpand=on ${name}   ${x.growExpand}`,
                 `ls -l /dev/disk/by-id/ | grep -v part   ${x.growNames}`,
                 ...labels.map((l) => `#   ${l}`),
+                // One tick for all of them: how far it is, a read tells.
+                ...(mixed && !outdated ? [`# ${x.growCount(sizes.filter((d) => d.sizeBytes > least * 1.05).length, sizes.length)}`] : []), // prettier-ignore
                 `# ${x.growEach(c.disks)}`,
                 `zpool offline ${name} <OLD-DISK>`,
                 `# ${x.growSwap}`,
@@ -3364,6 +3407,12 @@ export function buildChangePlan(
       }
     }
     return { add, settings, remove, leaving };
+  }
+
+  /** The disks of a storage on a server, as the design had them before the change. */
+  function diskSetOf(node: number, id: string) {
+    const p = planStorages(before).find((y) => y.id === id);
+    return p && disksOn(before, p, node);
   }
 
   /** The guests with disks on a storage, as they were when the change began, and how much it is. */
@@ -3551,6 +3600,26 @@ export function buildChangePlan(
       .map((s) => t.repair.quoted(s.title))
       .join(', ');
   }
+  /**
+   * The disks of the dead server that no storage and no pool explains: those of Ceph, as read or else
+   * as many of their size as it had OSDs, and those nobody knows the purpose of.
+   */
+  function otherDisksOf(n: NodeInfo): { ceph: string[]; guessed: boolean; unknown: string[] } {
+    const f = dead?.own ?? Object.values(currentReads(reads)).find((x) => x.host === n.hostname);
+    if (!f?.diskUse) return { ceph: [], guessed: false, unknown: [] };
+    const told = new Set(f.diskUse.flatMap((u) => u.disks));
+    const read = new Set(f.diskUse.filter((u) => u.kind === 'ceph').flatMap((u) => u.disks));
+    const rest = f.disks.filter((d) => d.used && !told.has(d.name));
+    const { osdSizeTb } = osdLayout(before, n.index);
+    const fits = rest.filter((d) => Math.abs(d.sizeBytes / 1e12 / osdSizeTb - 1) < 0.08);
+    const guessed = hasCeph(before) && read.size === 0 && fits.length > 0 && fits.length === dead?.osds?.length; // prettier-ignore
+    const ceph = guessed ? fits : f.disks.filter((d) => read.has(d.name));
+    return {
+      ceph: ceph.map(diskLabel),
+      guessed,
+      unknown: rest.filter((d) => !ceph.includes(d)).map(diskLabel),
+    };
+  }
   /** The storages on disks of a dead server that hold guests; all of them where nothing was read. */
   function ownStorages(n: NodeInfo): OwnStorage[] {
     const guests = real.guestsOf(n.hostname) ?? null;
@@ -3559,7 +3628,7 @@ export function buildChangePlan(
     /** With their serial numbers: a wrong grip here costs all of it. */
     const disksOf = (pool: string | undefined) => {
       const f = own.find((x) => x.host === n.hostname);
-      const use = f?.diskUse?.find((u) => u.kind === 'zfs' && u.name === pool);
+      const use = f?.diskUse?.find((u) => (pool === 'rpool' ? u.kind === 'system' : u.kind === 'zfs' && u.name === pool)); // prettier-ignore
       return f && use ? f.disks.filter((d) => use.disks.includes(d.name)).map(diskLabel) : [];
     };
     const known = planStorages(before)
@@ -3572,7 +3641,7 @@ export function buildChangePlan(
         return {
           id: p.id,
           pool: !zfs ? null : system ? 'rpool' : (pool ?? p.id),
-          disks: system ? [] : disksOf(pool),
+          disks: disksOf(system ? 'rpool' : pool),
           system,
           guests: guests && guests.filter((g) => onItsDisks(g).includes(p.id)),
         };

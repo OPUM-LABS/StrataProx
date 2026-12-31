@@ -1,5 +1,6 @@
+import { usePortToOpen } from '../../store/portToOpen.ts';
 import { Link2, Plus, SquareMousePointer, Trash2, Undo2, Unlink2, Unplug, WandSparkles } from 'lucide-react'; // prettier-ignore
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react'; // prettier-ignore
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react'; // prettier-ignore
 import { withBridgeOn } from '../../engine/bridgePorts.ts';
 import { cableKinds } from '../../engine/cables.ts';
 import { openQuestions } from '../../engine/confirm.ts';
@@ -321,6 +322,18 @@ function Front({
     return { is: all.state, text: all.hosts ? T.wizard.portTable.on(word, all.hosts) : word };
   };
   const placesOf = (c: PortCard) => c.ports.map((p) => place(p.ref));
+  // Chosen beside the design check: it opens here, where its server is drawn.
+  const wanted = usePortToOpen((s) => s.port);
+  const mine = wanted !== null && shown.some((n) => n.index === wanted.node);
+  const [opened, setOpened] = useState<typeof wanted>(null);
+  if (mine && opened !== wanted) {
+    setOpened(wanted);
+    setSeveral(false);
+    setChosen({ places: [place(wanted.ref)], many: false });
+  }
+  useEffect(() => {
+    if (mine) usePortToOpen.getState().ask(null);
+  }, [mine]);
   const chosen = plan.nics.filter((n) => places.includes(place(n.ref)));
   const pulled = pulling ? out : NO_CABLES;
   /** What the network of the storages leads to holds backups and ISOs, but no disk of a VM. */
@@ -530,11 +543,17 @@ function Front({
       <p aria-live="polite" className="text-sm empty:hidden">
         {pulling && pulled.size > 0
           ? [
-              ...(effects.length === 0 ? [l.lanes.fine] : effects.map((e) => l.lanes.effects[e])),
+              ...(effects.length === 0
+                ? [l.lanes.fine]
+                : effects.map((e) =>
+                    e === 'outOfCluster' && !config.cluster.haRequired
+                      ? l.lanes.outNoHa
+                      : l.lanes.effects[e],
+                  )),
               ...drawn.lanes
                 .filter((x) => laneState(x, pulled) === 'less' && x.card.link)
                 .slice(0, effects.length === 0 ? 0 : 1)
-                .map((x) => l.lanes.goesOn(linkGbps(x.card, pulled))),
+                .map((x) => l.lanes.goesOn(x.card.link!.name, linkGbps(x.card, pulled))),
             ].join(' ')
           : ''}
       </p>

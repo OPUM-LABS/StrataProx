@@ -75,14 +75,14 @@ export function PortKinds({
             </select>
           </span>
           {jack && k.speed === '10G' && (
-            <span className="w-52 min-w-0">
+            <span className="w-60 min-w-0">
               <select
                 aria-label={t.jackOf(of)}
                 className={inputClass}
                 value={jack.said ?? ''}
                 onChange={(e) => jack.onChange((e.target.value || null) as SwitchPlug | null)}
               >
-                <option value="">{t.jackOpen}</option>
+                <option value="">{t.jackOpen(jack.planned === 'sfp' ? 'SFP+' : 'RJ45')}</option>
                 <option value="rj45">{t.jacks.rj45}</option>
                 <option value="sfp">{t.jacks.sfp}</option>
               </select>
@@ -100,11 +100,6 @@ export function PortKinds({
           )}
         </div>
       ))}
-      {jack && !jack.said && kinds.some((k) => k.speed === '10G') && (
-        <p className="text-[13px] text-slate-600 dark:text-slate-400">
-          {t.jackPlanned(t.jacks[jack.planned])}
-        </p>
-      )}
       {next && kinds.length < 4 && all + 2 <= max && (
         <Button
           className="w-fit px-2! py-1! text-xs!"

@@ -2,7 +2,7 @@
  * Names in commands that only the servers tell, such as `<NEW-DISK>`. Those of the design are filled
  * in from there, and secrets are typed on the server: only these are asked for here. Pure.
  */
-export const BLANKS = ['OLD-DISK', 'NEW-DISK', 'HEALTHY-DISK', 'OLD-PARTITION', 'ID', 'POOL-ID', 'POOL'] as const; // prettier-ignore
+export const BLANKS = ['CEPH-DISK', 'OLD-DISK', 'NEW-DISK', 'HEALTHY-DISK', 'OLD-PARTITION', 'ID', 'POOL-ID', 'POOL'] as const; // prettier-ignore
 export type Blank = (typeof BLANKS)[number];
 
 const COMMENT = /(\s{2,}#.*|^\s*#.*)$/;

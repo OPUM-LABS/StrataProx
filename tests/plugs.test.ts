@@ -82,13 +82,13 @@ describe('the ports of a switch', () => {
     expect(found(c)).toBeUndefined();
   });
 
-  it('with 10 GbE RJ45 in SFP+ need a module each: a warning, and on the order list', () => {
+  it('with 10 GbE RJ45 in SFP+ need a module each: said, and on the order list', () => {
     const c = design('copper', USUAL);
     // The switch has slots, as somebody said; else it is taken to have what the servers have.
     c.network.jacks = { switches: { a: 'sfp', b: 'sfp', '0': 'sfp', '1': 'sfp' } as never };
     const odd = facesOf(c).flatMap((f) => f.ports.filter((p) => p.misfit));
     expect(odd).toHaveLength(6);
-    expect(found(c)).toMatchObject({ severity: 'warning', title: '6 cables need a module at the switch' }); // prettier-ignore
+    expect(found(c)).toMatchObject({ severity: 'info', title: '6 cables need a module at the switch' }); // prettier-ignore
     const line = billOfMaterials(c, planNetwork(c), 'en').find((l) => /10GBASE-T/.test(l.item));
     expect([line?.count, line?.item]).toEqual([6, 'Transceiver SFP+ RJ45 (10GBASE-T)']);
     expect(billOfMaterials(design('dac', USUAL), planNetwork(design('dac', USUAL)), 'en').some((l) => /BASE-T\)/.test(l.item))).toBe(false); // prettier-ignore

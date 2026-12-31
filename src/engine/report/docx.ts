@@ -280,7 +280,10 @@ export function reportDocx(
         data: styles(report.locale, report.level === 'emergency', report.color),
       },
       { path: 'word/numbering.xml', data: NUMBERING },
-      { path: 'word/footer1.xml', data: footer(report.title) },
+      {
+        path: 'word/footer1.xml',
+        data: footer([report.title, report.onPages].filter(Boolean).join(' · ')),
+      },
       ...media.map((p, i) => ({ path: `word/media/picture${i + 1}.png`, data: p.png })),
     ],
     now,

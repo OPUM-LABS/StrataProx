@@ -4,7 +4,7 @@ import type { Translation } from '../../types.ts';
 export const install: Translation<typeof en> = {
   header: (host) => `# Automatische Proxmox-VE-Installation für ${host}, erstellt von StrataProx.`,
   prepare: (file) =>
-    `# Die zwei markierten Stellen ausfüllen, dann: proxmox-auto-install-assistant validate-answer ${file}`,
+    `# Die markierten Stellen ausfüllen, dann: proxmox-auto-install-assistant validate-answer ${file}`,
   password:
     '# TODO: root-Passwort setzen. Hash erzeugen mit: mkpasswd --method=sha-512, dann das # unten entfernen.',
   portKnown: '# Der Port, der im Plan das Management-Netz trägt:',
@@ -14,9 +14,9 @@ export const install: Translation<typeof en> = {
   vlanPve8: (id) =>
     `# Das Management-Netz nutzt VLAN ${id}: Während der Installation muss der Switch-Port es ungetaggt führen.`,
   disksMirror:
-    '# TODO: die zwei Boot-Disks wählen (Namen oder Filter, nicht beides). Alles darauf wird gelöscht.',
+    '# TODO: die zwei Boot-Disks wählen (Namen oder Filter, nicht beides). Alles darauf wird gelöscht: nie alte Disks mit Gästen darauf.',
   diskSingle:
-    '# TODO: die Boot-Disk wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht.',
+    '# TODO: die Boot-Disk wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht: nie eine alte Disk mit Gästen darauf.',
   diskRaid:
     '# TODO: das RAID-Volume des Controllers wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht.',
   wsl: '# Nur unter Windows, in der PowerShell als Administrator:',

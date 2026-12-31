@@ -58,6 +58,9 @@ export function NetworkWaysSection() {
           ))}
         </ul>
         {byHand && <p className={muted}>{t.byHand}</p>}
+        {config.network.nodePorts && config.cluster.nodeCount > 1 && (
+          <p className={muted}>{t.noFew}</p>
+        )}
       </div>
     </FormSection>
   );
@@ -88,14 +91,17 @@ function Way({
         : w.apart
           ? t.apart
           : t.together;
-  const says = w.mixed
-    ? [t.mixed]
-    : w.missing.length > 0
-      ? w.missing.map((m) => t.missing(m.count, label(m.speed)))
-      : [
-          ...(w.tone === 'yes' ? [w.ports.of === null ? t.works : t.fits] : []),
-          ...w.full.map((name) => t.full(switches === 1 ? t.theSwitch : name)),
-        ];
+  const says =
+    w.mixed.length > 0
+      ? [t.mixed(w.mixed.join(', '))]
+      : w.missing.length > 0
+        ? w.missing.map((m) => t.missing(m.count, label(m.speed)))
+        : [
+            ...(w.tone === 'yes' ? [w.ports.of === null ? t.works : t.fits] : []),
+            ...(w.asOne ? [t.fitsAsOne] : []),
+            ...(w.modules > 0 ? [t.modules(w.modules)] : []),
+            ...w.full.map((name) => t.full(switches === 1 ? t.theSwitch : name)),
+          ];
   /** With its socket, as it is bought. */
   const kind = (s: NicSpeed) => (s === '10G' ? `${label(s)} ${plugName(jack, s)}` : label(s));
   const { used, of, speed } = w.ports;
@@ -105,12 +111,13 @@ function Way({
   const servers10 = used - w.others.reduce((n, o) => n + o.count, 0);
   const lines = [
     used > 0 &&
-      (of === null
+      (of === null || w.missing.length > 0
         ? t.needs(w.needs.map((n) => `${n.count} × ${kind(n.speed)}`).join(' + '), switches)
         : `${t.ports(used, of, label(speed))}${others.length > 0 ? ` (${[t.portsServers(servers10), ...others].join(', ')})` : ''}`),
     of === null && w.better && t.better(w.better.count, label(w.better.speed), w.better.names.join(', ')), // prettier-ignore
     w.vms && t.vms(`${w.vms.count} × ${label(w.vms.speed)}`),
-    w.asOne && t.asOne,
+    w.between && t.betweenSlow(`${w.between.count} × ${label(w.between.speed)}`),
+    w.slower && t.slower(label(w.slower.speed), w.slower.names.join(', ')),
   ].filter((x): x is string => typeof x === 'string');
   return (
     <button
@@ -140,7 +147,7 @@ function Way({
         </span>
         <span className={muted}>{text}</span>
         <span className={`mt-1 flex flex-col gap-0.5 text-[13px] font-medium ${className}`}>
-          {[...says, ...w.against.slice(0, 2).map((f) => f.title)].map((x) => (
+          {[...says, ...[...w.stuck, ...w.against].slice(0, 2).map((f) => f.title)].map((x) => (
             <span key={x} className="flex items-start gap-1.5">
               <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               {x}

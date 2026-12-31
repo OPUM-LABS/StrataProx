@@ -4,7 +4,7 @@ import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
-import { PortStrip } from '../layout/PortStrip.tsx';
+import { PortList } from './PortList.tsx';
 import { FindingLines } from './FindingLines.tsx';
 import { LineBox } from '../ui/Lines.tsx';
 import { useExpert } from '../../lib/expert.ts';
@@ -57,11 +57,14 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
           ) : expert ? null : (
             <ScoreRing score={score} counts={counts} />
           )}
+          {/* Without a word the numbers would be read as those of this page. */}
+          {problems > 0 && !fresh && (
+            <p className="text-[13px]">{s.whole(problems, here.length)}</p>
+          )}
           <HealthCounts evaluation={evaluation} />
           <AllFindings />
         </div>
         <FixedNote />
-        {step === 'network' && <PortStrip />}
         {problems === 0 ? (
           <Fine text={s.allClear} />
         ) : (
@@ -95,6 +98,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
             )}
           </section>
         )}
+        {step === 'network' && <PortList />}
         {advice.length > 0 && (
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">{s.advice(advice.length)}</summary>

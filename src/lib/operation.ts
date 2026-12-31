@@ -1,7 +1,7 @@
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { SAID_BY_READ } from '../engine/rulesEngine.ts';
 import { backupServerLines } from '../engine/backupState.ts';
-import { backupLines, healthLines } from '../engine/changeChecks.ts';
+import { backupLines, guestsLost, healthLines, readsSince } from '../engine/changeChecks.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
 import { serviceViews } from '../engine/services.ts';
@@ -34,6 +34,7 @@ interface Running {
   guests?: ProjectData['guests'];
   updateRound?: ProjectData['updateRound'];
   nicRound?: ProjectData['nicRound'];
+  riskAcceptances?: ProjectData['riskAcceptances'];
 }
 
 /**
@@ -115,6 +116,20 @@ function serviceLines(state: Running, now: number, locale: Locale): CheckLine[] 
   });
 }
 
+/** Left out on purpose, and somebody has said why: named once, as accepted, and not as broken. */
+const asAccepted =
+  ({ riskAcceptances }: Running, reads: Record<string, ServerFacts>, locale: Locale) =>
+  (line: CheckLine): CheckLine => {
+    const said = riskAcceptances?.['live.guest-backup']?.fingerprint;
+    if (line.help !== 'uncovered' || line.state !== 'fail' || !said) return line;
+    // The numbers of the guests are part of what was accepted; one more of them brings it back.
+    const ids = new Set((/guests=([^;]*)/.exec(said)?.[1] ?? '').split(',').map((x) => Number.parseInt(x, 10))); // prettier-ignore
+    const open = Object.values(reads).flatMap((f) => f.guests.list ?? []).filter((g) => g.check?.backup === false); // prettier-ignore
+    return open.every((g) => ids.has(g.id))
+      ? { state: 'pass', text: MESSAGES[locale].output.operation.uncoveredAccepted(new Set(open.map((g) => g.id)).size) } // prettier-ignore
+      : line;
+  };
+
 /** How the cluster is, from the last read of its servers. Pure. */
 export function operationOf(project: Running, now: number, locale: Locale): Operation {
   const state = runningState(project);
@@ -128,7 +143,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
     readAt,
     stale: readAt !== '' && now - Date.parse(readAt) > STALE_MS,
     backups: [
-      ...(readAt ? backupLines(state.config, reads, now, locale) : []),
+      ...(readAt ? backupLines(state.config, reads, now, locale).map(asAccepted(project, reads, locale)) : []), // prettier-ignore
       // It has a connection of its own, so its read can be older or newer.
       ...(project.backupServer && now - Date.parse(project.backupServer.collectedAt) <= STALE_MS
         ? backupServerLines(project.backupServer, now, locale)
@@ -140,6 +155,16 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
             daily: true,
             round: !!(project.updateRound ?? project.nicRound),
           }),
+          // Taken down with a dead server and not back yet: no read names them any more.
+          ...(project.change?.repair?.kind === 'server'
+            ? guestsLost(
+                project.change,
+                readsSince(reads, Date.parse(project.change.startedAt) || 0),
+                project.guests ?? [],
+                project.config.cluster.nodeCount,
+                locale,
+              ).filter((l) => l.help === 'guestGone')
+            : []),
           ...fillLines(state.config, reads, locale),
           ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),

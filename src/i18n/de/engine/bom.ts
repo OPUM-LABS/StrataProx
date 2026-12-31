@@ -169,6 +169,8 @@ export const bom: Translation<typeof en> = {
     `${vms === 1 ? '1 VM' : `${vms} VMs`} × ${cores} virtuelle Kerne; braucht ein Abonnement oder Software Assurance`,
   cal: (type, rds) =>
     `Windows Server 2025 ${rds ? 'RDS-' : ''}CAL, ${type === 'user' ? 'Benutzer' : 'Gerät'}`,
+  calOpen: 'Zugriffslizenzen (CAL) für Windows Server',
+  calOpenReason: 'eine pro Benutzer oder Gerät: noch hat niemand gesagt, wie viele',
   calReason: 'eine pro Benutzer oder Gerät, das einen Windows-Server nutzt',
   rdsReason: 'für Remotedesktops, zusätzlich zur CAL',
   manager: 'Server für den Proxmox Datacenter Manager, 2 Kerne, 4 GB RAM, zwei Disks ab 40 GB',
@@ -189,6 +191,10 @@ export const bom: Translation<typeof en> = {
   veeam: 'Veeam-Backup-&-Replication-Server',
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
   dualNics: 'zwei NICs, eine pro Switch',
+  hostPorts: (ports) => `mit ${ports} für das Netzwerk`,
+  switchOther: 'der andere ist schon da',
+  cableUnfit: (n) =>
+    `noch nicht bestellen: ${n === 1 ? 'eines passt' : `${n} passen`} in keinen Port des Switches, er hat dort RJ45`,
   bothSwitches: 'Ports an beiden Switches',
   offsite: 'Externes Backup-Ziel',
   offsiteReason: 'zweiter PBS oder Speicher für die externe Kopie',

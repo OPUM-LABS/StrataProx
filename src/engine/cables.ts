@@ -325,6 +325,10 @@ interface Beside {
   open: boolean;
 }
 
+/** The switch of each of its cables. */
+const homes = (d: Beside): number[] =>
+  Array.from({ length: d.at.length ? d.count : 0 }, (_, k) => d.at[k % d.at.length]!);
+
 /**
  * Of a firewall or a backup server nobody has said how fast its ports are: with the real ports of
  * the switches known, it is as fast as the port it is in, or as the fastest one that is free. A
@@ -336,7 +340,6 @@ function withFreeSpeeds(config: ProjectConfig, plan: NetworkPlan, all: Beside[])
   const gbps = (s: NicSpeed) => NIC_SPEED_GBPS[s];
   const needs = serverNeeds(config, plan);
   const take = (i: number, s: NicSpeed) => needs.set(i, [...(needs.get(i) ?? []), s]);
-  const homes = (d: Beside) => Array.from({ length: d.at.length ? d.count : 0 }, (_, k) => d.at[k % d.at.length]!); // prettier-ignore
   const placeAt = (i: number) => config.switchFaces?.faces[switchId(i)]?.place ?? {};
   for (const o of config.switchFaces?.own ?? []) {
     const i = switchIndex(o.on);
@@ -344,6 +347,15 @@ function withFreeSpeeds(config: ProjectConfig, plan: NetworkPlan, all: Beside[])
     if (port) take(i, port);
   }
   for (const d of all) if (!d.open) for (const i of homes(d)) take(i, d.speed);
+  // What the switches pass to each other comes before a firewall that would like to be faster.
+  if (!config.meta.running) {
+    for (const l of peerLinks(config)) {
+      const speed = config.order?.cables?.peer?.speed ?? peerSpeed(config, plan, l);
+      for (const i of l.pair) for (let k = 0; k < peerCables(config); k++) take(i, speed);
+    }
+    for (const l of plainLinks(config))
+      if (!isPlaced(config, l)) for (const i of l.pair) take(i, linkSpeed(config, plan, l));
+  }
   const routers = routerCables(config).map((c) => c.key as string);
   const slower = (a: NicSpeed, b: NicSpeed) => (gbps(b) < gbps(a) ? b : a);
   return all.map((d) => {
@@ -371,8 +383,8 @@ function withFreeSpeeds(config: ProjectConfig, plan: NetworkPlan, all: Beside[])
   });
 }
 
-/** The Ethernet cables of the devices beside the servers, to the cluster's switches. */
-export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
+/** The devices beside the servers, as fast as they would like to be. */
+function devicesBeside(config: ProjectConfig, plan: NetworkPlan): Beside[] {
   const beside: Beside[] = [];
   const add = (
     device: NonNullable<CableRun['device']>,
@@ -387,28 +399,6 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
     const at = device === 'router' ? routerCables(config).map((c) => c.switch) : deviceSwitches(config, device, count, storage, key); // prettier-ignore
     const open = chosen === undefined && ['router', 'pbs', 'veeam'].includes(device);
     beside.push({ device, key, count, speed: chosen ?? speed, at, open, ...(storage && { storage }) }); // prettier-ignore
-  };
-  const run = ({ device, key, count, speed: s, storage, at }: Beside): CableRun => {
-    const choice = config.order?.cables?.[key];
-    // The arrays of a mirrored pair stand one in each room, each at a switch there.
-    const pair = device === 'san' && isMetro(config.storage) && planStorages(config).some((p) => p.main && p.id === storage); // prettier-ignore
-    // Of two firewalls each stands in a room of its own where there are two.
-    const rooms = device === 'router' ? routerRooms(config) : [roomOfDevice(config, device, storage, key)]; // prettier-ignore
-    const crosses = Array.from({ length: count }, (_, k) => !pair && isBetweenRooms(rooms[k % rooms.length]!, switchRoom(config, at[k % at.length]!))); // prettier-ignore
-    const far = crosses.some(Boolean);
-    const near = crosses.filter((x) => !x).length;
-    // Alone in a third room: nobody has said how far that is.
-    const alone = device === 'qdevice' && rooms[0] === 'c' && choice?.lengthM === undefined;
-    const jack = plannedSwitchJack(config, switchId(at[0] ?? 0));
-    const cable = cableOf(config, s, choice, far, jack);
-    return {
-      ...{ use: 'device', device, key, count, speed: s },
-      cable: alone ? { ...cable, lengthM: 0 } : cable,
-      ...(far && { far }),
-      ...(far &&
-        near > 0 && { near: { count: near, cable: cableOf(config, s, choice, false, jack) } }),
-      ...(storage ? { storage } : {}),
-    };
   };
   const top = fastestToSwitch(plan);
   // Backups come from every server at once, so 10 GbE where the servers have it.
@@ -440,7 +430,34 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       add('san', `san-${p.id}`, arrays * Math.max(p.paths, both), speedAt(p.addresses[0]), p.id); // prettier-ignore
     }
   }
-  return withFreeSpeeds(config, plan, beside).map(run);
+  return beside;
+}
+
+/** The Ethernet cables of the devices beside the servers, to the cluster's switches. */
+export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
+  const run = ({ device, key, count, speed: s, storage, at }: Beside): CableRun => {
+    const choice = config.order?.cables?.[key];
+    // The arrays of a mirrored pair stand one in each room, each at a switch there.
+    const pair = device === 'san' && isMetro(config.storage) && planStorages(config).some((p) => p.main && p.id === storage); // prettier-ignore
+    // Of two firewalls each stands in a room of its own where there are two.
+    const rooms = device === 'router' ? routerRooms(config) : [roomOfDevice(config, device, storage, key)]; // prettier-ignore
+    const crosses = Array.from({ length: count }, (_, k) => !pair && isBetweenRooms(rooms[k % rooms.length]!, switchRoom(config, at[k % at.length]!))); // prettier-ignore
+    const far = crosses.some(Boolean);
+    const near = crosses.filter((x) => !x).length;
+    // Alone in a third room: nobody has said how far that is.
+    const alone = device === 'qdevice' && rooms[0] === 'c' && choice?.lengthM === undefined;
+    const jack = plannedSwitchJack(config, switchId(at[0] ?? 0));
+    const cable = cableOf(config, s, choice, far, jack);
+    return {
+      ...{ use: 'device', device, key, count, speed: s },
+      cable: alone ? { ...cable, lengthM: 0 } : cable,
+      ...(far && { far }),
+      ...(far &&
+        near > 0 && { near: { count: near, cable: cableOf(config, s, choice, false, jack) } }),
+      ...(storage ? { storage } : {}),
+    };
+  };
+  return withFreeSpeeds(config, plan, devicesBeside(config, plan)).map(run);
 }
 
 /** The speed of each port of a switch, in their order; null while nobody has said them. */
@@ -460,14 +477,21 @@ function peerSpeed(
   config: ProjectConfig,
   plan: NetworkPlan,
   { pair, keys }: ReturnType<typeof peerLinks>[number],
+  count = peerCables(config),
 ): NicSpeed {
   const top = fastestToSwitch(plan);
   const gbps = (s: NicSpeed) => NIC_SPEED_GBPS[s];
-  const { switches } = switchPortPlan(config, plan);
-  const devices = deviceCables(config, plan).flatMap((r) => {
-    const at = r.device === 'router' ? [] : deviceSwitches(config, r.device!, r.count, r.storage);
-    return Array.from({ length: at.length ? r.count : 0 }, (_, i) => ({ speed: r.speed, on: at[i % at.length]! })); // prettier-ignore
-  });
+  // The port plan asks for the devices, and those ask for this: without a running cluster by itself.
+  const servers = config.meta.running
+    ? new Map(switchPortPlan(config, plan).switches.map((s) => [s.index, s.rows.map((r) => r.speed)])) // prettier-ignore
+    : serverNeeds(config, plan);
+  const devices = config.meta.running
+    ? deviceCables(config, plan).flatMap((r) => {
+        const at = r.device === 'router' ? [] : deviceSwitches(config, r.device!, r.count, r.storage); // prettier-ignore
+        return Array.from({ length: at.length ? r.count : 0 }, (_, i) => ({ speed: r.speed, on: at[i % at.length]! })); // prettier-ignore
+      })
+    : // Those that take what is free come after it, unless somebody has put them into a port.
+      devicesBeside(config, plan).flatMap((d) => (d.open ? [] : homes(d).map((on) => ({ speed: d.speed, on })))); // prettier-ignore
   let speed = top;
   for (const [side, index] of pair.entries()) {
     // On a running cluster they are in the ports they were drawn in: faster servers change nothing.
@@ -477,13 +501,13 @@ function peerSpeed(
     const place = config.switchFaces?.faces[switchId(index)]?.place ?? drawn?.place ?? {};
     const put = Object.entries(place).flatMap(([key, n]) => keys[side]!.includes(key) ? (ports[n - 1] ?? []) : []); // prettier-ignore
     const needs = [
-      ...(switches.find((s) => s.index === index)?.rows ?? []).map((r) => r.speed),
+      ...(servers.get(index) ?? []),
       ...devices.filter((d) => d.on === index).map((d) => d.speed),
+      ...(config.meta.running ? [] : Object.entries(place).flatMap(([key, n]) => (/^(?:router|pbs|veeam)/.test(key) && config.order?.cables?.[key.split('/')[0]!]?.speed === undefined ? (ports[n - 1] ?? []) : []))), // prettier-ignore
     ];
     const room = (s: NicSpeed) =>
       ports.filter((p) => gbps(p) >= gbps(s)).length - needs.filter((n) => gbps(n) >= gbps(s)).length; // prettier-ignore
-    const possible =
-      put.length > 0 ? put : [...new Set(ports)].filter((s) => room(s) >= peerCables(config));
+    const possible = put.length > 0 ? put : [...new Set(ports)].filter((s) => room(s) >= count);
     if (possible.length === 0) continue;
     const here =
       put.length > 0
@@ -492,6 +516,18 @@ function peerSpeed(
     if (gbps(here) < gbps(speed)) speed = here;
   }
   return speed;
+}
+
+const placeOfEnd = (config: ProjectConfig, on: number, id: string) =>
+  config.switchFaces?.faces[switchId(on)]?.place?.[id];
+const isPlaced = (config: ProjectConfig, { ends, pair }: PlainLink): boolean =>
+  ends.some((id, i) => placeOfEnd(config, pair[i]!, id) !== undefined);
+/** One that is in no port yet: as fast as both switches still have a port for it. */
+function linkSpeed(config: ProjectConfig, plan: NetworkPlan, link: PlainLink): NicSpeed {
+  const others = plainLinks(config).filter((l) => !isPlaced(config, l));
+  const most = Math.max(1, ...link.pair.map((i) => others.filter((l) => l.pair.includes(i)).length)); // prettier-ignore
+  const { ends, pair } = link;
+  return peerSpeed(config, plan, { pair, keys: [[ends[0]], [ends[1]]] }, most);
 }
 
 interface PortLook {
@@ -535,8 +571,15 @@ export function linkCables(config: ProjectConfig, plan: NetworkPlan): LinkCable[
       return port ? [port] : (all ?? []);
     });
     const known = looks.filter((l) => l.length > 0);
-    const speed = choice?.speed ?? least(known.map((l) => fastest(l.map((p) => p.speed))));
-    const jack = known.some((l) => l.filter((p) => gbps(p.speed) >= gbps(speed)).every((p) => p.plug === 'rj45')); // prettier-ignore
+    const link = { ends, pair };
+    const speed = choice?.speed ?? (isPlaced(config, link) || config.meta.running ? least(known.map((l) => fastest(l.map((p) => p.speed)))) : linkSpeed(config, plan, link)); // prettier-ignore
+    // In a port already: what that one takes. In none yet: what those of its speed take.
+    const free = !config.meta.running && !isPlaced(config, link);
+    const takes = (l: PortLook[]) => {
+      const same = free ? l.filter((p) => p.speed === speed) : [];
+      return same.length > 0 ? same : l.filter((p) => gbps(p.speed) >= gbps(speed));
+    };
+    const jack = known.some((l) => takes(l).every((p) => p.plug === 'rj45'));
     const apart = isBetweenRooms(switchRoom(config, pair[0]), switchRoom(config, pair[1]));
     const base = cableOf(config, speed, choice, apart);
     const slots = known.length > 0 && !jack && base.kind === 'copper' && speed !== '2.5G';

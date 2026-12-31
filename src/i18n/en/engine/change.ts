@@ -31,11 +31,13 @@ export const change = {
     },
     /** Something is broken already, so the cluster cannot be healthy. */
     failed: {
-      backup: (server: boolean): string =>
-        `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' The guests of the failed server cannot be backed up now: for them the last backup counts.' : ''}`,
+      backup: (server: boolean, unsaved = ''): string =>
+        `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' Of the failed server, those that run elsewhere by now can be backed up again; for the others the last backup counts.' : ''}${unsaved && ` These have none at all, save them now: ${unsaved}.`}`,
       title: 'Check that nothing else is broken',
       detail:
         'The part that failed shows up here, so the cluster does not count as healthy. Everything else must be. Fix anything else that is wrong first.',
+      waits: (changes: string): string =>
+        `Known, and to be repaired after this: what ${changes} is about. Go on here all the same.`,
       quorum: (host: string): string => `# Quorate: Yes, and every server but ${host} listed`,
       noMajority: '# Quorate: No is expected here: one of two servers has no majority',
       cephDisk: '# HEALTH_WARN is expected: only the failed disk may be down',
@@ -138,6 +140,9 @@ export const change = {
     growUnsaved: (guests: string) => `Without a usable backup on it: ${guests}.`,
     growExpand: '# it takes the new room by itself after the last disk',
     growNames: '# the names of the disks, with their serial numbers',
+    growOutdated: (read: string, now: string) =>
+      `The last read is of before the disks with ${now} came in, it still names those with ${read}: read the servers first, then their names and serial numbers stand here.`,
+    growCount: (done: number, all: number) => `${done} of ${all} disks are swapped, as last read`,
     growEach: (disks: number) =>
       `the lines from here to “status” once for each of the ${disks} disks:`,
     growSwap: 'pull the old disk by its serial number, put the new one in, look up its name',
@@ -365,7 +370,7 @@ export const change = {
     noBackupYet: (host: string) => `${host}: no finished backup was found.`,
     /** `guests`: those without a backup of that run, '' = nobody tells. */
     backupFailed: (host: string, age: string, guests: string) =>
-      `${host}: the last backup failed (${age})${guests && `, without a new one: ${guests}`}.`,
+      `${host}: the last backup failed (${age})${guests && `; no new backup since: ${guests}`}.`,
     backupCaughtUp: (host: string, age: string) =>
       `${host}: the last run of the backup job failed (${age}), but every guest has a newer backup since.`,
     backupWarnings: (host: string, age: string) =>
@@ -383,6 +388,10 @@ export const change = {
     guestGone: (guest: string) =>
       `${guest} is on no server any more, though it was there before the change.`,
     guestOff: (guest: string) => `${guest} is off. It ran before the failure.`,
+    onlineLeft: (n: number, dead: string) =>
+      n === 1
+        ? `The server that is left is online; ${dead} is missing.`
+        : `The ${n} servers that are left are online; ${dead} is missing.`,
     online: (n: number) => (n === 1 ? 'The server is online.' : `All ${n} servers are online.`),
     linksUnknown: 'The Corosync links could not be read.',
     linksDown: 'At least one Corosync link is down.',
@@ -567,9 +576,9 @@ export const change = {
     restoreEach:
       'restore every guest you need now from a backup, on this server; the others come back with their disks in a later step',
     fromBackup: (guest: string, storage: string) =>
-      `${guest} was on ${storage}, on its own disks: restore it from a backup if you cannot wait, and do not move its configuration`,
+      `Guest ${guest} was on ${storage}, on its own disks: restore it from a backup if you cannot wait, and do not move its configuration`,
     noBackup: (guest: string, storage: string) =>
-      `${guest} was on ${storage}, on its own disks, and no backup of it is known: its disks are all there is. Keep them, a later step brings it back`,
+      `Guest ${guest} was on ${storage}, on its own disks, and no backup of it is known: its disks are all there is. Keep them, a later step brings it back`,
     wasOff: (guest: string) => `${guest} was off: leave it off`,
     ranUnknown: 'nobody read whether it ran before the failure: leave it out if it was off',
     guestsList: '# its guests',
@@ -586,7 +595,7 @@ export const change = {
       `On ${stays}: ${host} leaves the cluster while it is off. The configuration of the guests that are still in its folder is copied first, then the folder goes.`,
     keepConfig: '# the configuration of its guests, kept on this server',
     keepLook: (files: string) =>
-      `# must show ${files}: if not, stop here. Whoever else is still there comes back the same way`,
+      `# must show ${files}: if not, stop here. Other guests that are still there come back the same way`,
     keepLookAny: '# whoever is still in its folder is in the copy: compare them',
     quoted: (step: string) => `“${step}”`,
     touched: (change: string, host: string, steps: string) =>
@@ -595,14 +604,21 @@ export const change = {
       `“${change}” had already done this on ${host}: ${steps}. Here ${host} is set up as it was before that, so its cables and switch ports have to be as below again; once this repair is finished, those steps are open again.`,
     disksTitle: (host: string) => `Keep the data disks of ${host}`,
     disksDetail:
-      'The installation erases the disks it is given, so take these out before it starts and label them.',
+      'The installation erases the disks it is given, so take the disks below out before it starts and label them.',
     disksData: (storages: string) =>
       `The disks of ${storages}: note the slot of each one and put them back once Proxmox VE is installed.`,
     disksSystem: (storages: string) =>
-      `The boot disks hold guests too (${storages}): install on new ones, and put the old ones into free slots afterwards. Only if every guest on them is restored from a backup, and looked at, may they be erased.`,
+      `The boot disks hold guests (${storages}): install on new ones, and put the old ones into free slots afterwards. Only if every guest on them is restored from a backup, and looked at, may they be erased.`,
+    disksNotRead: 'which disks, nobody has read: look at the machine',
+    disksUnknown:
+      'Some disks are in use, and nothing that was read tells for what. Take them out as well, and look at them before anybody erases them.',
+    disksUnknownList: 'in use, nobody knows for what:',
     disksGuests: (host: string) => `guests of ${host} may be on it`,
     disksNoGuests: 'no guest on it, as read',
-    zap: '# only disks that were in Ceph before: wipes them, the copies are on the other servers',
+    zapList: '# the disks that still carry an old OSD: only these',
+    zapGuess: 'by their size and number these were, compare them with the list:',
+    zapNever: (pools: string) => `NEVER these, they hold ${pools}:`,
+    zap: '# once for each of them: wipes it, the copies are on the other servers',
     backTitle: (host: string) => `Bring back what was only on ${host}`,
     backDetail:
       'With the old disks in again: the pools first, then the configuration of the guests that was kept, then the guests. Leave out whoever was restored from a backup meanwhile. If a pool cannot be imported, only the backup is left.',
@@ -884,7 +900,7 @@ export const change = {
     clsHint: {
       settings: 'Nothing moves: the guests keep running on the storage they use.',
       rewrite:
-        'The data stays where it is: Ceph adds or deletes copies, or moves them between OSDs. While it copies, the guests are slower.',
+        'The data stays in its storage: Ceph adds, deletes or moves copies, or ZFS writes a new disk full. While it copies, the guests are slower.',
       move: 'Guest disks move to other storage, one guest at a time, the old copy kept until the guest is checked.',
     } satisfies Record<StorageClass, string>,
     planned: 'Planned below.',

@@ -1,3 +1,4 @@
+import { stillToCome } from '../moves.ts';
 import { planNetwork } from '../networkGenerator.ts';
 import { qdeviceVotesLost } from '../switchNet.ts';
 import { KMS_MIN_SERVERS, windowsLicensing } from '../../model/windowsLicensing.ts';
@@ -304,6 +305,32 @@ export const clusterRules: Rule[] = [
     },
   },
   {
+    // Somebody gave a sum first and entered the VMs later: the bigger truth is in the list.
+    id: 'compute.load-list',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.loadFrom',
+    docs: DOCS.qmMemory,
+    evaluate: ({ config, live, guests, moves, t }) => {
+      const { compute } = config.cluster;
+      if (compute.loadFrom === 'guests' || config.meta.running) return undefined;
+      const load = guestLoad(guests, live, moves);
+      if (load.count === 0 || (!compute.plannedRamGb && !compute.plannedVcpu)) return undefined;
+      const ram = compute.plannedRamGb > 0 && load.memoryGb > compute.plannedRamGb;
+      const cpu = compute.plannedVcpu > 0 && load.cores > compute.plannedVcpu;
+      if (!ram && !cpu) return null;
+      const r = t.cluster['compute.load-list'];
+      return {
+        severity: 'warning',
+        title: ram
+          ? r.ram(formatGb(load.memoryGb), formatGb(compute.plannedRamGb))
+          : r.cpu(load.cores, compute.plannedVcpu),
+        detail: r.detail(load.count),
+        inputs: { list: load.memoryGb, own: compute.plannedRamGb, cores: load.cores },
+      };
+    },
+  },
+  {
     id: 'compute.ha-headroom',
     category: 'operations',
     step: 'cluster',
@@ -365,7 +392,11 @@ export const clusterRules: Rule[] = [
     step: 'cluster',
     field: 'cluster.compute.ramPerNodeGb',
     docs: DOCS.qmMemory,
-    evaluate: ({ config, live, guests, t, locale }) => {
+    evaluate: ({ config, live, guests: own, moves, t, locale }) => {
+      // Those that are still to move here need a server that is large enough, too.
+      const known = new Set([...own, ...(live?.guests ?? [])].map((g) => g.id));
+      const coming = stillToCome(moves, known).map((m) => ({ id: -1, name: m.name, cores: m.cores, memoryGb: m.memoryGb, kind: 'linux' as const, ha: false, draft: false })); // prettier-ignore
+      const guests = [...own, ...coming];
       const hosts = computeSizing(config).hosts;
       const compute = allCompute(config);
       if (compute.some((c) => c.ramPerNodeGb === 0)) return undefined;
@@ -382,11 +413,13 @@ export const clusterRules: Rule[] = [
         const cpu = g.kind !== 'container' && cores.every((c) => c > 0) && g.cores > threads;
         if (g.memoryGb <= largest && !cpu) return [];
         const note = cpu ? r.cores(g.cores, threads) : r.memory(num(g.memoryGb));
-        return [{ name: g.name, guest: g.id, note }];
+        return [{ name: g.name, ...(g.id > 0 && { guest: g.id }), note }];
       });
       // HA needs a second server that is large enough.
       const alone = real
-        .filter((g) => g.ha && hosts.length > 1 && !tooBig.some((x) => x.guest === g.id))
+        .filter(
+          (g) => g.ha && hosts.length > 1 && !tooBig.some((x) => 'guest' in x && x.guest === g.id),
+        )
         .filter((g) => hosts.filter((h) => h.guestGb >= g.memoryGb).length < 2)
         .map((g) => ({ name: g.name, guest: g.id, note: r.memory(num(g.memoryGb)) }));
       const items = tooBig.length > 0 ? tooBig : alone;

@@ -15,10 +15,11 @@ export function MoveNetworks() {
   const moves = useProject((s) => s.moves) ?? [];
   const setMoves = useProject((s) => s.setMoves);
   const plan = useNetworkPlan();
-  const old = [...new Set(moves.map((m) => m.oldNetwork).filter(Boolean))].sort();
-  if (old.length === 0) return null;
+  /** '' = those somebody entered by hand: nobody has said what their network was called. */
+  const old = [...new Set(moves.map((m) => m.oldNetwork))].sort();
+  if (moves.length === 0) return null;
   const networks = guestNetworks(config, plan);
-  const open = moves.some((m) => m.oldNetwork && !m.network);
+  const open = moves.some((m) => !m.network && m.state === 'planned');
   return (
     <FormSection id="moves-networks" title={t.title} description={t.text} startsFolded={!open}>
       <ul className="flex flex-col gap-2">
@@ -35,14 +36,14 @@ export function MoveNetworks() {
           return (
             <li key={name} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="w-56 wrap-anywhere">
-                <span className="font-medium">{name}</span>{' '}
+                <span className="font-medium">{name || t.unnamed}</span>{' '}
                 <span className="text-slate-600 dark:text-slate-400">
                   ({[vlan && t.vlan(vlan), t.vms(own.length)].filter(Boolean).join(', ')})
                 </span>
               </span>
               <ArrowRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
               <select
-                aria-label={name}
+                aria-label={name || t.unnamed}
                 // Several for one: some VMs were given another by hand.
                 value={chosen.size === 1 ? own[0]!.network : ''}
                 onChange={(e) => {

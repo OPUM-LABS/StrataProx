@@ -310,13 +310,21 @@ const MISTAKES_OF: Record<string, 'vm' | 'container'> = {
 };
 
 /** The topics of the guide that matter for this guest. */
+/** Cloud images are of Linux; and what a storage does with deleted space is told of the main one. */
+const LINUX_ONLY: readonly string[] = ['cloudInit'];
+
 export function guideItems(guide: readonly GuideSection[], guest: Guest): GuideItem[] {
   const kind = guest.kind === 'container' ? 'container' : 'vm';
-  return guide
-    .filter((s) => guideApplies(s.id, guest.kind))
-    .flatMap((s) => s.items)
-    .filter((i) => (MISTAKES_OF[i.id] ?? kind) === kind)
-    .filter((i) => guest.folders.length > 0 || !['nas', 'nested', 'bindBackup'].includes(i.id));
+  return (
+    guide
+      .filter((s) => guideApplies(s.id, guest.kind))
+      .flatMap((s) => s.items)
+      .filter((i) => (MISTAKES_OF[i.id] ?? kind) === kind)
+      .filter((i) => guest.kind !== 'windows' || !LINUX_ONLY.includes(i.id))
+      // Its disks are elsewhere: then that sentence is about another storage.
+      .filter((i) => i.id !== 'discard' || guest.storage === '')
+      .filter((i) => guest.folders.length > 0 || !['nas', 'nested', 'bindBackup'].includes(i.id))
+  );
 }
 
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>

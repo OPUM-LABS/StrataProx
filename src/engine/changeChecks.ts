@@ -199,10 +199,17 @@ export function healthLines(
       lines.push({
         state: 'fail',
         help: 'offline',
+        ...(off.length === 1 && { host: off[0]!.hostname }),
         text: t.offline(off.map((n) => n.hostname).join(', ')),
       });
     else if (online && outside.length < expected.length)
-      lines.push({ state: 'pass', text: t.online(expected.length - outside.length) });
+      lines.push({
+        state: 'pass',
+        text:
+          old && !replaced && !online.includes(old)
+            ? t.onlineLeft(expected.length - outside.length, old)
+            : t.online(expected.length - outside.length),
+      });
     const broken = brokenLinks(all);
     // Every link to a dead server is down.
     if (broken && !dead) lines.push({ state: 'fail', help: 'linksDown', text: t.linksDown });
@@ -351,6 +358,28 @@ export function provenSteps(
       // Other disks in the same number look the same from here.
       return item?.kind === 'osd' && item.same && osdsUp(host) === planned(host);
     }
+    /** Of these commands: who is moved, restored or started by them. */
+    const lines = (s.commands ?? '').split('\n');
+    const idsOf = (re: RegExp) => lines.flatMap((l) => { const m = re.exec(l); return m ? [Number(m[1])] : []; }); // prettier-ignore
+    const everybody = [...(guests ?? []), ...templates];
+    const runs = (ids: number[]) =>
+      ids.every((id) => guests?.some((g) => g.id === id && g.running));
+    host = part(/^repair\.(.+)\.guests$/);
+    if (host) {
+      const ids = idsOf(/^mv \S+\/(\d+)\.conf /);
+      const off = everybody.filter((g) => ids.includes(g.id) && g.node !== host);
+      return ids.length > 0 && guests !== null && off.length === ids.length && runs(idsOf(/^(?:qm|pct) start (\d+)/)); // prettier-ignore
+    }
+    host = part(/^repair\.(.+)\.ceph$/);
+    if (host && ceph) return !ceph.osds.some((o) => o.host === host) && ceph.mons?.includes(host) === false; // prettier-ignore
+    host = part(/^repair\.(.+)\.leave$/);
+    if (host) return members !== null && !members.includes(host);
+    host = part(/^repair\.(.+)\.(?:back|home)$/);
+    if (host) {
+      const ids = idsOf(/^(?:cp \S+\/(\d+)\.conf |(?:qm|pct) migrate \d+ )/).filter((id) => !Number.isNaN(id)); // prettier-ignore
+      const moved = [...ids, ...idsOf(/^(?:qm|pct) migrate (\d+) /)];
+      return back(host) && moved.length > 0 && moved.every((id) => everybody.some((g) => g.id === id && g.node === host)) && runs(idsOf(/^(?:qm|pct) start (\d+)/)); // prettier-ignore
+    }
     host = part(/^repair\.(.+)\.osd$/);
     if (host) return osdsUp(host) === planned(host) && newest.live.cephHealth === 'HEALTH_OK';
     host = part(/^upgrade\.(pve\S*|.+)$/);
@@ -431,7 +460,7 @@ export function guestsLost(
   const off = [...known.values()].filter((g) => g.running && there.get(g.id)?.running === false);
   return [
     // In a cluster every read names the guests of all servers, also while one of them is away.
-    ...(live.complete || Object.values(reads).some((f) => f.cluster && f.guests.list) ? gone.map((g): CheckLine => ({ state: 'fail', text: t.guestGone(say(g)) })) : []), // prettier-ignore
+    ...(live.complete || Object.values(reads).some((f) => f.cluster && f.guests.list) ? gone.map((g): CheckLine => ({ state: 'fail', help: 'guestGone', text: t.guestGone(say(g)) })) : []), // prettier-ignore
     ...off.map((g): CheckLine => ({ state: 'fail', text: t.guestOff(say(g)) })),
   ];
 }
@@ -440,6 +469,8 @@ export function guestsLost(
  * What the servers do not have as the target says, as last read since the change began: by this
  * change, and what was different before it already. Both empty = as planned, or not read.
  */
+const nodesOf = (change: Change) => allNodes(change.before);
+
 export function notAsPlanned(
   change: Change,
   target: ProjectConfig,
@@ -453,7 +484,23 @@ export function notAsPlanned(
     const v = verifyServers(c, planNetwork(c), reads, locale);
     return [...v.cluster, ...v.servers.flatMap((s) => s.lines.map((l) => ({ ...l, text: `${s.node.hostname}: ${l.text}` })))].filter((l) => l.state === 'fail'); // prettier-ignore
   };
-  const was = new Set(wrong(change.before).map((l) => l.text));
+  // What the failed part had is what a repair brings back: missing after it, it is not done. Only what
+  // the server had otherwise while it still lived was different before.
+  const part = change.repair && nodesOf(change).find((n) => n.index === change.repair!.node);
+  const lived = change.repair?.kind === 'server' ? change.known?.own : undefined;
+  const livedSo = new Set(
+    part && lived
+      ? (verifyServers(change.before, planNetwork(change.before), { [String(part.index)]: lived }, locale).servers.find((s) => s.node.index === part.index)?.lines ?? []) // prettier-ignore
+          .filter((l) => l.state === 'fail')
+          .map((l) => `${part.hostname}: ${l.text}`)
+      : [],
+  );
+  const isPart = (text: string) => part !== undefined && text.startsWith(`${part.hostname}: `) && !livedSo.has(text); // prettier-ignore
+  const was = new Set(
+    wrong(change.before)
+      .map((l) => l.text)
+      .filter((x) => !isPart(x)),
+  );
   const now = wrong(target);
   const networks = guestNetworks(target, planNetwork(target), locale);
   const live = newestFirst(reads).find((f) => f.guests.list !== null)?.guests.list ?? [];

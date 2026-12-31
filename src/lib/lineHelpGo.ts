@@ -1,10 +1,14 @@
 import type { HelpId } from '../engine/lineHelp.ts';
 import type { Part } from './places.ts';
+import { allNodes } from '../engine/networkRenderer.ts';
+import type { CheckLine } from '../engine/verifyServers.ts';
+import type { Change, ProjectConfig } from '../model/schema.ts';
 import type { Route } from './routes.ts';
 
 /** Where a red line leads: to a part of Operation, or to a page. Nothing where only a server helps. */
 export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route; at?: string }>> = {
   offline: { route: { view: 'trouble' } },
+  guestGone: { route: { view: 'change' } },
   serviceOff: { route: { view: 'trouble' } },
   notQuorate: { route: { view: 'trouble' } },
   storageOff: { route: { view: 'trouble' } },
@@ -29,6 +33,26 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route; at
   jobGc: { part: 'backup-server' },
   noGc: { part: 'backup-server' },
   noVerify: { part: 'backup-server' },
+  testCopy: { route: { view: 'restore-test' } },
   attacked: { route: { view: 'security' } },
   oldKey: { part: 'connected-servers' },
 };
+
+/** The same for one line: a server that is named opens with it, or its repair if that has begun. */
+export function lineGo(
+  line: CheckLine,
+  config: ProjectConfig,
+  change: Change | undefined,
+): (typeof LINE_GO)[HelpId] {
+  const go = line.help && LINE_GO[line.help];
+  if (line.help !== 'offline' || !line.host) return go;
+  const node = allNodes(config).find((n) => n.hostname === line.host)?.index;
+  if (!node) return go;
+  const { repair } = change ?? {};
+  return {
+    route:
+      repair?.kind === 'server' && repair.node === node
+        ? { view: 'change' }
+        : { view: 'trouble', node },
+  };
+}

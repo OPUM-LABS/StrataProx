@@ -2,7 +2,8 @@ import { Check, ChevronRight, CircleHelp, X } from 'lucide-react';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { LINE_HELP, type HelpId } from '../../engine/lineHelp.ts';
 import { useT } from '../../i18n/index.ts';
-import { LINE_GO } from '../../lib/lineHelpGo.ts';
+import { lineGo } from '../../lib/lineHelpGo.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { goToPart } from '../../lib/places.ts';
 import { toHash } from '../../lib/routes.ts';
@@ -67,7 +68,9 @@ const URGENCY = {
 /** A line that opens: how urgent it is, what it means, what to do and where. */
 function Explained({ line, help, wide }: { line: CheckLine; help: HelpId; wide: boolean }) {
   const t = useT().engine.lineHelp;
-  const go = LINE_GO[help];
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.change);
+  const go = lineGo(line, config, change);
   const { means, todo } = t.lines[help];
   const urgency = LINE_HELP[help];
   const link =

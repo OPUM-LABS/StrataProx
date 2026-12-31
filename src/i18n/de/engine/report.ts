@@ -14,7 +14,7 @@ export const report: Translation<typeof en> = {
   },
   chapters: {
     pageWhat: 'Was es ist',
-    pageBrings: 'Wovor es schützt',
+    pageBrings: 'Wenn etwas ausfällt',
     pageMove: 'Was der Umzug bedeutet',
     pageCost: 'Was es kostet',
     pageNext: 'Wie es weitergeht',
@@ -74,7 +74,7 @@ export const report: Translation<typeof en> = {
     missing: 'In diesem Dokument, aber nicht auf den Servern',
     missingText:
       'Das Dokument beschreibt die Installation, wie sie geplant wurde. Das letzte Lesen der Server fand diese Unterschiede:',
-    more: (n) => `… und ${n} weitere`,
+    more: (n) => `… und ${n} weitere, genannt in der vollständigen Dokumentation`,
     open: (change, day) =>
       `Seit ${day} läuft eine Änderung: **${change}**. Dieses Dokument zeigt die Installation, wie sie davor war; Teile davon können inzwischen anders sein.`,
     waits: (change, day) =>
@@ -157,7 +157,7 @@ export const report: Translation<typeof en> = {
     },
     cases: {
       smoke:
-        'Rauch oder ein Geruch nach Verbranntem: alle Stromkabel ziehen und ihn nicht wieder einschalten. Sonst:',
+        'Rauch oder ein Geruch nach Verbranntem: Zieh alle Stromkabel und schalte ihn nicht wieder ein. Sonst:',
       look: 'Seinen Bildschirm oder die Fernwartung ansehen. Hängt er, einmal aus- und wieder einschalten.',
       haMoves:
         'Warten: Gäste mit Hochverfügbarkeit starten nach etwa zwei Minuten auf einem anderen Server. `ha-manager status` zeigt, wo. Sie nicht von Hand verschieben.',
@@ -175,17 +175,18 @@ export const report: Translation<typeof en> = {
       reinstall: 'Ist er endgültig defekt: reparieren oder Proxmox VE neu installieren.',
       restoreAll: 'Den Backup-Speicher wieder hinzufügen und die Gäste daraus wiederherstellen.',
       osdFind:
-        'Die Disk finden: `ceph osd tree down` zeigt die Nummer ihres OSD und den Server, `ceph osd metadata <ID>` ihre Seriennummer (device_ids). Kommt keine Antwort, mit dem Inventar vergleichen.',
+        'Die Disk finden: `ceph osd tree down` zeigt die Nummer ihres OSD und den Server, `ceph osd metadata <ID>` ihre Seriennummer (device_ids). Kommt keine Antwort, die Etikette der Disk mit der technischen Dokumentation vergleichen, Kapitel „Inventar“.',
       osdWait: 'Warten, bis `ceph -s` HEALTH_OK meldet: Dann sind alle Kopien wieder vollständig.',
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
       poolBeside: (pools) =>
         `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie, dann kopiert ZFS die Daten von selbst darauf: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
-      zfsFind: 'Die Disk finden: `zpool status` nennt sie, ihre Seriennummer steht im Inventar.',
+      zfsFind:
+        'Die Disk finden: `zpool status` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       zfsReplace:
         'Sie tauschen, dann kopiert ZFS die Daten von selbst darauf: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
       bootFind:
-        'Die Disk finden: `zpool status rpool` nennt sie, ihre Seriennummer steht im Inventar.',
+        'Die Disk finden: `zpool status rpool` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       bootReplace:
         'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden.',
       switchPower: 'Stromversorgung und Lämpchen prüfen, einmal aus- und wieder einschalten.',
@@ -251,7 +252,7 @@ export const report: Translation<typeof en> = {
       intro:
         'Für Arbeiten an der Stromversorgung oder einen Umzug. Genug Zeit nehmen: 20 bis 30 Minuten.',
       guests: (ha, backup) =>
-        `Alle Gäste herunterfahren: bei jedem Server im Menü „Bulk Actions“ → „Bulk Shutdown“.${backup ? ' Den Backup-Server zuletzt, denn er ist einer davon.' : ''}${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
+        `Alle Gäste herunterfahren: bei jedem Server im Menü „Massenaktionen (Bulk Actions)“ → „Herunterfahren (Bulk Shutdown)“.${backup ? ' Den Backup-Server zuletzt, denn er ist einer davon.' : ''}${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
       check: 'Warten, bis kein Gast mehr läuft: `qm list` und `pct list` auf jedem Server.',
       cephFlag:
         'Ceph sagen, dass die Server absichtlich ausgehen: `ceph osd set noout`. Es beginnt dann nicht zu reparieren.',
@@ -484,7 +485,7 @@ export const report: Translation<typeof en> = {
     missing: (n, all) =>
       `${n} von ${all} Posten haben noch keinen Preis, die Summe wird also höher.`,
     notIncluded: (windows, offsite) =>
-      `Nicht enthalten: Strom, Installation durch andere${windows ? ', die Windows-Lizenzen für diese Server' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
+      `Nicht enthalten: Strom, Installation durch andere${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
     today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
     moving: {
       time: (from, to, line) =>
@@ -548,8 +549,8 @@ export const report: Translation<typeof en> = {
       'Es gehen keine Daten verloren, weil die anderen Disks des Servers sie ebenfalls enthalten. Die Disk wird im laufenden Betrieb ersetzt.',
     dataDiskCeph: (pools) =>
       `Eine Disk von Ceph: Es gehen keine Daten verloren, weil es weitere Kopien gibt, und sie wird im laufenden Betrieb ersetzt. Die Pools daneben (${pools}) haben nur, was auf ihrem eigenen Server liegt.`,
-    dataDiskSick: (pools) =>
-      `Beim letzten Lesen fehlte schon eine Disk in ${pools}: Eine weitere kann dort alles kosten, was darauf liegt.`,
+    dataDiskSick: (pool, spare) =>
+      `Beim letzten Lesen fehlte schon eine Disk in ${pool} oder hatte Fehler: ${spare > 0 ? `${spare === 1 ? 'Eine weitere darf' : `${spare} weitere dürfen`} dort ausfallen, danach ist alles darauf verloren` : 'Eine weitere kann dort alles kosten, was darauf liegt'}.`,
     dataDiskText:
       'Es gehen keine Daten verloren, weil es weitere Kopien gibt. Die Disk wird im laufenden Betrieb ersetzt.',
     systemDisk: 'Eine Boot-Disk',
@@ -567,6 +568,11 @@ export const report: Translation<typeof en> = {
     wayOutText:
       'Es gibt kein Internet, und von einem Netz ins andere kommt nichts, bis sie ersetzt ist. Die virtuellen Maschinen selbst laufen weiter.',
     wayOutPair: 'Die zweite übernimmt.',
+    wayOutOpen: 'Der Weg ins Internet',
+    wayOutOpenText:
+      'Noch hat niemand gesagt, was ins Internet und von einem Netz ins andere führt. Fällt es aus, laufen die virtuellen Maschinen weiter, aber von aussen erreicht sie niemand.',
+    switchVms: (bridge, names) =>
+      `An ${bridge}, also ohne Netzwerk, wenn dessen Switch ausfällt: ${names}.`,
     switchStop:
       'Verbindungen gehen verloren: Einige oder alle Systeme sind nicht erreichbar, bis er ersetzt ist.',
     storage: 'Der zentrale Speicher',
@@ -695,8 +701,8 @@ export const report: Translation<typeof en> = {
       firewallOn: 'Eine Firewall begrenzt, wer die Administration erreicht.',
       oob: 'Die Fernwartung der Server hat ein eigenes Netz.',
       backupsEncrypted: 'Backups werden verschlüsselt, bevor sie die Server verlassen.',
-      disksEncrypted: 'Die Datendisks von Ceph sind verschlüsselt.',
-      dataDisksEncrypted: 'Die Datendisks in den Servern sind verschlüsselt.',
+      disksEncrypted: 'Die Daten-Disks von Ceph sind verschlüsselt.',
+      dataDisksEncrypted: 'Die Daten-Disks in den Servern sind verschlüsselt.',
       certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
       backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
       backupSome: (without) =>
@@ -732,8 +738,8 @@ export const report: Translation<typeof en> = {
     open: {
       centralEncryption:
         'Die Verschlüsselung des zentralen Speichers wird am Speicher selbst eingestellt.',
-      disksPlain: 'Die Datendisks in den Servern sind nicht verschlüsselt.',
-      disksPartly: 'Nur die Datendisks von Ceph sind verschlüsselt, die übrigen nicht.',
+      disksPlain: 'Die Daten-Disks in den Servern sind nicht verschlüsselt.',
+      disksPartly: 'Nur die Daten-Disks von Ceph sind verschlüsselt, die übrigen nicht.',
       ownCertificate: 'Die Weboberfläche verwendet ihr eigenes Zertifikat, vor dem Browser warnen.',
       veeamEncryption: 'Die Verschlüsselung der Veeam-Backups wird in Veeam eingestellt.',
       storageBackupsPlain: (ids) =>
@@ -822,8 +828,8 @@ export const report: Translation<typeof en> = {
     vms: 'Virtuelle Maschinen',
     data: 'Daten',
     time: 'Zeit, um alle Daten zu kopieren',
-    timeText: (from, to) =>
-      `insgesamt etwa ${from} bis ${to} Stunden, verteilt auf mehrere Abende; die erste virtuelle Maschine zeigt, wie schnell es wirklich geht`,
+    timeText: (from, to, line) =>
+      `insgesamt etwa ${from} bis ${to} Stunden mit einer Leitung von ${line} zu den alten Servern, verteilt auf mehrere Abende; die erste virtuelle Maschine zeigt, wie schnell es wirklich geht`,
     open: 'noch offen',
     stepsTitle: 'So läuft es ab',
     steps: [
@@ -844,6 +850,8 @@ export const report: Translation<typeof en> = {
     diskOf: (size) => `Disk ${size}`,
     otherSize: (list) =>
       `Die Tabelle zeigt, was heute läuft. Eine andere Grösse ist geplant: ${list}.`,
+    sinceRead: (change) =>
+      `Seit die Änderung **${change}** abgeschlossen ist, wurden die Server nicht gelesen: Die Grössen sind jene der Planung.`,
     plannedName: (name) => `${name} (geplant)`,
     aheadText: (n) =>
       n === 1
@@ -935,6 +943,8 @@ export const report: Translation<typeof en> = {
     checksHead: ['Prüfung', 'Bestanden', 'Datum', 'Bemerkungen'],
     passed: 'ja',
     failed: 'nein',
+    untested:
+      'Nicht getestet, denn jedes davon endet in einem Ausfall: Die Planung hat dort nichts, was übernimmt.',
     openTitle: 'Offene Punkte',
     noOpen: 'Der Plan hat keine offenen Warnungen und keine akzeptierten Risiken.',
     openPoint: 'offen',

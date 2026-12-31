@@ -59,7 +59,7 @@ export const storage: Translation<typeof en> = {
     detailOsdLoss: (fill, usable, recommended) =>
       `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Disk-Ausfall würden die anderen Disks dieses Servers über nearfull laufen. Höchstens ${dec(recommended)} einplanen.`,
     detailFillTarget: (fill, usable, recommended) =>
-      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber es bleibt kein Platz für Wachstum, Snapshots und Rebalancing. Höchstens ${dec(recommended)} einplanen.`,
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber es bleibt kein Platz für Wachstum, Snapshots und Umverteilen. Höchstens ${dec(recommended)} einplanen.`,
   },
   'ceph.osd-count': {
     label: 'Ceph hat mehrere OSDs pro Server',
@@ -143,7 +143,7 @@ export const storage: Translation<typeof en> = {
       'Ihr Verkehr konkurriert: Ein Backup auf ein NAS oder eine Ceph-Recovery bremst die VM-Disks des anderen Speichers. Jedem Speicher eigene NICs geben oder die Bandbreite von Backups und Migrationen begrenzen.',
   },
   'storage.shared-single-uplink': {
-    label: 'Gemeinsamer Speicher an beiden Switches',
+    label: 'Der gemeinsame Speicher selbst hat Ports an beiden Switches',
     title: (ids) => `${ids} hängt an einem Switch`,
     detailFiles:
       'Fällt dieser Switch aus, sind die Dateien darauf nicht erreichbar, bis er wieder da ist: Backups laufen nicht, und ISO-Images fehlen. Die Gäste laufen weiter. Verkable den Speicher mit beiden Switches, wenn dir das wichtig ist (Speicher → „angeschlossen an“: beide wählen).',
@@ -228,7 +228,7 @@ export const storage: Translation<typeof en> = {
     label: 'ZFS für die VMs liegt nicht auf Hardware-RAID',
     title: 'ZFS für die VMs auf Hardware-RAID',
     detail:
-      'Die VMs sollen mit ZFS auf den Boot-Disks liegen, aber diese hängen an einem Hardware-RAID-Controller. ZFS braucht direkten Zugriff auf die Disks. Gib den VMs eigene Disks oder richte die Boot-Disks als ZFS-RAID1-Mirror ein.',
+      'Die VMs sollen mit ZFS auf den Boot-Disks liegen, aber diese hängen an einem Hardware-RAID-Controller. ZFS braucht direkten Zugriff auf die Disks. Gib den VMs eigene Disks oder richte die Boot-Disks als ZFS-Spiegel (RAID1) ein.',
   },
   'storage.local-ha': {
     label: 'HA erreicht die Disks der Gäste',

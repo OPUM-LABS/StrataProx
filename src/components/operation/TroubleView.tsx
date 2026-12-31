@@ -215,7 +215,7 @@ export function TroubleView({
       <FormSection id="trouble-sheet" title={s.sheet} description={s.sheetText}>
         <div>
           <Button icon={<Printer className="h-4 w-4" aria-hidden />} onClick={print}>
-            {s.sheet}
+            {s.toSheet}
           </Button>
         </div>
       </FormSection>

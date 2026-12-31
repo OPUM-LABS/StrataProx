@@ -1,3 +1,4 @@
+import { addressesSaid } from '../../engine/haveAnswers.ts';
 import { BeforeYouBegin } from './BeforeYouBegin.tsx';
 import { Finished } from './Finished.tsx';
 import { isDone } from '../../engine/deploymentPlan.ts';
@@ -254,6 +255,11 @@ function Start({ act }: { act: Act }) {
       >
         <div>
           <p className="text-sm font-medium">{t.start.servers}</p>
+          {!addressesSaid(config) && (
+            <p className="mt-1 text-sm font-medium text-amber-800 dark:text-amber-300">
+              {t.start.example}
+            </p>
+          )}
           <ul className="mt-1 font-mono text-sm">
             {allNodes(config).map((n) => (
               <li key={n.index}>

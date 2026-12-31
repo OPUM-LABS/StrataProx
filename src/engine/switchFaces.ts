@@ -112,6 +112,8 @@ export interface SwitchFace {
   ports: FacePort[];
   /** What found no port. */
   homeless: Plugged[];
+  /** Those of them for which there is a free port that is fast enough, with the other socket. */
+  unfit: Plugged[];
   /** Ports of servers that would go to it and have no cable, on purpose. */
   noCable: Plugged[];
   /** All ports beside each other, not in pairs one above the other. */
@@ -359,6 +361,10 @@ function cablesOf(
   return out;
 }
 
+/** Somebody has put a cable somewhere; that the others kept their ports by it is not their doing. */
+const isByUser = (face: Face | undefined): boolean =>
+  face?.place !== undefined && (face.moved === undefined || face.moved.length > 0);
+
 /** Servers and storages come with slots; a small computer or a UPS has a jack only. */
 const hasSlot = (c: Plugged): boolean => /^(?:pbs|veeam|nas-|san-|router)/.test(c.key);
 
@@ -555,11 +561,16 @@ export function switchFaces(
           differs.push({ cable: p.cable!, here: p.label, there: there.label });
       }
     }
+    const unfit = homeless.filter((c) => {
+      const enough = ports.filter((p) => !p.cable && c.speed && NIC_SPEED_GBPS[p.speed] >= NIC_SPEED_GBPS[c.speed]); // prettier-ignore
+      return enough.length > 0;
+    });
     return {
+      unfit,
       ...{ id, title: name ? `${label} · ${name}` : label },
       cables: cables.filter((c) => !isMissing(c)),
       noCable: cables.filter(isMissing),
-      ...{ groups: set?.groups ?? [], ports, homeless, byUser: set?.place !== undefined, differs },
+      ...{ groups: set?.groups ?? [], ports, homeless, byUser: isByUser(set), differs },
       ...{ guessed, ten },
       oneRow: set?.oneRow === true,
       fromBelow: set?.fromBelow === true && !set.oneRow,
@@ -680,10 +691,11 @@ const movedWith = (
 export function loosened(c: ProjectConfig): ProjectConfig {
   const all = c.switchFaces;
   if (!all || c.meta.running === true) return c;
+  const planned = new Set((all.own ?? []).flatMap((o) => (o.planned ? [o.id] : [])));
   const faces = Object.fromEntries(
     Object.entries(all.faces).map(([id, f]) => {
       if (!f?.place || !f.moved) return [id, f];
-      const mine = Object.entries(f.place).filter(([k]) => f.moved!.includes(k) || /^port\.\d/.test(k)); // prettier-ignore
+      const mine = Object.entries(f.place).filter(([k]) => f.moved!.includes(k) || (/^port\.\d/.test(k) && !planned.has(k))); // prettier-ignore
       const rest = omit(f, 'place', 'moved');
       return [
         id,

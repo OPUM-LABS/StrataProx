@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { liveGuests } from '../../engine/guestCompare.ts';
+import { liveGuests, wasThere } from '../../engine/guestCompare.ts';
 import { copyGuest, newGuest, placeGuest } from '../../engine/guestList.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -43,7 +43,8 @@ export function useGuestActions() {
     copy: (guest: Guest) =>
       add(copyGuest(guest, projectStore.getState().guests, liveIds, config.cluster.vmIds)),
     remove: (guest: Guest) => {
-      if (!window.confirm(t.removeConfirm(guest.name))) return;
+      const there = live?.guests.some((g) => g.id === guest.id) || wasThere(guest);
+      if (!window.confirm((there ? t.removeConfirm : t.removePlanned)(guest.name))) return;
       open();
       removeWithWayBack(guest);
     },

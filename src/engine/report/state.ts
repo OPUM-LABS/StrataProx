@@ -16,7 +16,7 @@ import type { Block } from './model.ts';
  */
 
 /** So many are named; of the short papers fewer. */
-const NAMED = { page: 5, overview: 5, emergency: 5, design: 15, full: 15 } as const;
+const NAMED = { page: 8, overview: 8, emergency: 8, design: 15, full: 15 } as const;
 
 const ADDRESS = /\d+(?:\.\d+){3}(?:\/\d+)?/;
 const readsOf = ({ project }: Context) => currentReads(project.servers ?? {});
@@ -88,7 +88,13 @@ export function stateNotes(c: Context): Block[] {
     ...(last && read > 0 && Date.parse(last.finishedAt) > read
       ? [note(t.readBefore(last.name, day(read)))]
       : []),
-    ...(last && last.open > 0 ? [note(t.leftOpen(last.name, last.open))] : []),
+    // Also the one before, as long as nobody has read the servers since.
+    ...(history ?? [])
+      .filter(
+        (h) =>
+          h.open > 0 && !('left' in h && h.left) && (h === last || Date.parse(h.finishedAt) > read),
+      ) // prettier-ignore
+      .map((h) => note(t.leftOpen(h.name, h.open))),
   ];
 }
 
@@ -97,7 +103,8 @@ export function state(c: Context, now: number): Block[] {
   const t = MESSAGES[c.locale].engine.report.state;
   const max = NAMED[c.level];
   const some = (lines: string[]) =>
-    lines.length > max ? [...lines.slice(0, max), t.more(lines.length - max)] : lines;
+    // One or two more take no more room than the line that says so.
+    lines.length > max + 2 ? [...lines.slice(0, max), t.more(lines.length - max)] : lines;
   const broken = brokenNow(c, now);
   const missing = c.level === 'emergency' ? [] : notOnServers(c);
   const out: Block[] = [

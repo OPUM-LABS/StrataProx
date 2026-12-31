@@ -1,3 +1,4 @@
+import { isTestCopy } from './testCopy.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { guestsToBridge } from './guestBridge.ts';
@@ -42,7 +43,8 @@ export function liveGuests(
     if (f.cluster?.nodes.some((n) => covered.has(n))) continue;
     covered.add(f.host);
     f.cluster?.nodes.forEach((n) => covered.add(n));
-    guests.push(...f.guests.list!);
+    // The copy of a restore test is no guest of anybody (engine/testCopy.ts names those).
+    guests.push(...f.guests.list!.filter((g) => !isTestCopy(g)));
     readAt = f.collectedAt;
   }
   return { guests, readAt, complete: covered.size >= nodeCount };

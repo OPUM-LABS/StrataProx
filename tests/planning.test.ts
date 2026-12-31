@@ -85,7 +85,8 @@ describe('a switch per port', () => {
       },
     };
     const found = rules(c).get('network.plug-fits')!;
-    expect(found.severity).toBe('warning');
+    // The modules are on the order list: something to know, and no mistake.
+    expect(found.severity).toBe('info');
     expect(found.items?.[0]?.name).toMatch(/^pve1 /);
     c.network.portSwitch = Object.fromEntries(
       planNetwork(c)

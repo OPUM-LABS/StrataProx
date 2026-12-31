@@ -140,8 +140,16 @@ export interface NetworkWay {
   full: string[];
   /** What the VMs of a server have to the switches. */
   vms: { count: number; speed: NicSpeed } | null;
-  /** The servers have slots and a switch has jacks: no cable fits both. */
-  mixed: boolean;
+  /** The servers have slots and these switches have jacks: no cable fits both. */
+  mixed: string[];
+  /** So many cables go into a slot of a switch only with a module, which is on the order list. */
+  modules: number;
+  /** What the switches pass to each other, where it is slower than what a server has. */
+  between: { count: number; speed: NicSpeed } | null;
+  /** Devices that get slower ports than the servers, as no fast one is left. */
+  slower: { speed: NicSpeed; names: string[] } | null;
+  /** What does not work in any of the ways: no reason to choose, and none to call one of them good. */
+  stuck: Finding[];
   /** It needs switches that act as one, and nobody has said that they can. */
   asOne: boolean;
   /** Cables that find no port, by speed. */
@@ -149,6 +157,12 @@ export interface NetworkWay {
   /** What speaks against it and not against each of the ways. */
   against: Finding[];
 }
+
+/** With one of these the plan does not work, however it is cabled. */
+const STUCK: readonly string[] = [
+  ...['network.no-vlan', 'network.vlan-mixed', 'sdn.vlan-switch'],
+  ...['network.vlan-aware-without-8021q', 'network.collision'],
+];
 
 type Project = Pick<ProjectData, 'riskAcceptances' | 'servers' | 'guests' | 'moves'>;
 
@@ -202,8 +216,24 @@ export function networkWays(
     const used = inFast.map((ports) => ports.filter((p) => p.cable).length);
     const against = open.filter((f) => !everywhere(f) && !(missing.size > 0 && f.ruleId === 'network.switch-ports')); // prettier-ignore
     const mixed =
-      plannedServersJack(config) === 'sfp' &&
-      faces.some((f) => f.ten === 'rj45' && f.cables.some((k) => k.of === 'server' && k.speed === '10G')); // prettier-ignore
+      plannedServersJack(config) !== 'sfp'
+        ? []
+        : faces
+            .filter(
+              (f) =>
+                f.unfit.some((k) => k.of === 'server') ||
+                (f.ten === 'rj45' &&
+                  (f.guessed || f.ports.every((p) => p.speed !== '10G' || p.plug === 'rj45')) &&
+                  f.cables.some((k) => k.of === 'server' && k.speed === '10G')),
+            ) // prettier-ignore
+            .map((f) => f.title);
+    const modules = faces.flatMap((f) => f.ports.filter((p) => p.misfit === 'module')).length;
+    const stuck = open.filter((f) => STUCK.includes(f.ruleId) && everywhere(f));
+    /** The fastest a server has there: what the switches have for each other is held against it. */
+    const best = Math.max(1, ...faces.flatMap((f) => f.cables).filter((k) => k.of === 'server').map((k) => gbps(k.speed ?? '1G'))); // prettier-ignore
+    const peers = (faces[0]?.cables ?? []).filter((k) => k.of === 'peer' && k.speed);
+    const slowest = peers.map((k) => k.speed!).sort((a, b) => gbps(a) - gbps(b))[0];
+    const behind = best < 10 ? [] : faces.filter((f) => !f.guessed).flatMap((f) => f.cables.filter((k) => k.of === 'device' && k.speed !== null && gbps(k.speed) < 10 && /^(?:router|pbs|veeam)/.test(k.key) && !(/^router/.test(k.key) && config.network.router?.kind !== 'firewall') && config.order?.cables?.[k.order?.key ?? '']?.speed === undefined)); // prettier-ignore
     const full = faces.filter((f) => !f.guessed && f.ports.every((p) => p.cable)).map((f) => f.title); // prettier-ignore
     /** Of a device nobody has said the ports of: a slower port does it as well. */
     const flexible = (k: Plugged) =>
@@ -216,9 +246,13 @@ export function networkWays(
         others.set(p.cable.of === 'peer' ? '' : p.cable.device, (others.get(p.cable.of === 'peer' ? '' : p.cable.device) ?? 0) + 1); // prettier-ignore
     const home = plan.links.find((l) => l.name === plan.bridges[0]?.port);
     const tone: NetworkWay['tone'] =
-      mixed || missing.size > 0 || against.some((f) => f.severity === 'critical')
+      mixed.length > 0 || missing.size > 0 || against.some((f) => f.severity === 'critical')
         ? 'no'
-        : against.length > 0 || full.length > 0
+        : against.length > 0 ||
+            full.length > 0 ||
+            stuck.length > 0 ||
+            modules > 0 ||
+            asOneOpen(config)
           ? 'warn'
           : 'yes';
     return {
@@ -230,9 +264,15 @@ export function networkWays(
           used: used.reduce((a, b) => a + b, 0),
           of: told ? inFast.reduce((n, p) => n + p.length, 0) : null,
         },
-        ...{ mixed, full, asOne: asOneOpen(config) },
+        ...{ mixed, modules, stuck, full, asOne: asOneOpen(config) },
+        between: slowest && gbps(slowest) < best ? { count: peers.length, speed: slowest } : null,
+        slower:
+          behind.length > 0
+            ? { speed: behind[0]!.speed!, names: [...new Set(behind.map((k) => k.device))] }
+            : null,
         others: [...others].map(([name, count]) => ({ name, count })),
-        vms: home ? { count: home.members.length, speed: home.members[0]!.speed } : null,
+        // Of a pair where one takes over from the other, one works at a time.
+        vms: home ? { count: home.bondMode === 'active-backup' ? 1 : home.members.length, speed: home.members[0]!.speed } : null, // prettier-ignore
         better:
           extra > 0
             ? {

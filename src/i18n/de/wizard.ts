@@ -221,6 +221,9 @@ export const wizard: Translation<typeof en> = {
   hardware: {
     every: 'In jedem Server',
     one: 'Im Server',
+    offer: (cores, ram) =>
+      `Für das, was laufen soll, reichen ${cores} Kerne und ${ram} GB RAM in jedem Server, auch wenn einer ausfällt.`,
+    takeOffer: 'Diese nehmen',
     everyHint: 'Was hier steht, gilt für alle Server. Weicht einer ab, sag es bei diesem Server.',
     perServer: 'Server für Server',
     coresEach: 'Kerne je CPU',
@@ -680,6 +683,10 @@ export const wizard: Translation<typeof en> = {
         backupAddress: {
           title: 'Trag die Adresse des Backup-Servers ein',
           text: 'Dann richtet StrataProx ihn zusammen mit dem Cluster ein. Ohne sie werden die Backups nachher von Hand verbunden.',
+        },
+        ssdClass: {
+          title: 'Welche Klasse haben die SSDs der VMs?',
+          text: 'Ceph und ZFS brauchen Enterprise-SSDs mit Schutz bei Stromausfall. Ohne die Klasse bietet ein Lieferant irgendwelche an.',
         },
         roomDistance: {
           title: 'Wie weit sind die Räume auseinander?',
@@ -1444,7 +1451,9 @@ export const wizard: Translation<typeof en> = {
       pullAria: (port) => `Das Kabel von ${port} ziehen`,
       pullHow: 'Klick auf einen Port, um sein Kabel zu ziehen. Nichts davon wird gespeichert.',
       out: 'Kabel gezogen',
-      goesOn: (gbps) => `läuft weiter, ${gbps} Gbit/s`,
+      goesOn: (link, gbps) => `${link} läuft mit ${gbps} Gbit/s weiter.`,
+      outNoHa:
+        'Der Server fällt aus dem Cluster. Seine VMs laufen weiter, aber niemand kann dort eine starten oder ändern, bis er zurück ist.',
       fine: 'Alles läuft über die anderen Ports weiter.',
       effects: {
         outOfCluster:
@@ -1674,7 +1683,7 @@ ${
       withoutDisks: (disks) => `ohne ${disks}`,
       none: 'kein Backup',
       missed: 'der letzte Lauf schlug fehl',
-      daysOld: (n) => `${n} Tage alt`,
+      daysOld: (n) => `beim letzten Lesen ${n} Tage alt`,
       copies: (n) => (n === 1 ? '1 Backup' : `${n} Backups`),
       goneTitle: (n) =>
         n === 1 ? 'Backups von 1 VM, die weg ist' : `Backups von ${n} VMs, die weg sind`,

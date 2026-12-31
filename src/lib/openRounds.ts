@@ -49,7 +49,7 @@ export function openRounds(p: Rounds): OpenRound[] {
       route: { view: 'nic-names' },
     });
   if (test)
-    out.push({ kind: 'restore', name: `${test.name} (${test.guest})`, ...(test.part === 'restore' && { begun: false as const }), route: { view: 'restore-test' } }); // prettier-ignore
+    out.push({ kind: 'restore', name: `${test.name} (${test.guest})`, ...(test.part === 'restore' && !test.there && { begun: false as const }), route: { view: 'restore-test' } }); // prettier-ignore
   // Once the first one is over, until somebody has confirmed the last.
   const { over, back, confirmed, all } = moveProgress(p.moves ?? []);
   if (over + back > 0 && confirmed < all)

@@ -2,7 +2,7 @@
 export const install = {
   header: (host: string) => `# Proxmox VE automated installation for ${host}, made by StrataProx.`,
   prepare: (file: string) =>
-    `# Fill in the two marked places, then: proxmox-auto-install-assistant validate-answer ${file}`,
+    `# Fill in the marked places, then: proxmox-auto-install-assistant validate-answer ${file}`,
   password:
     '# TODO: set the root password. Create a hash with: mkpasswd --method=sha-512, then remove the # below.',
   portKnown: '# The port that carries the management network in the plan:',
@@ -12,9 +12,9 @@ export const install = {
   vlanPve8: (id: number) =>
     `# The management network uses VLAN ${id}: during the installation, the switch port must carry it untagged.`,
   disksMirror:
-    '# TODO: choose the two boot disks (names or a filter, not both). Everything on them is erased.',
+    '# TODO: choose the two boot disks (names or a filter, not both). Everything on them is erased: never old disks with guests on them.',
   diskSingle:
-    '# TODO: choose the boot disk (name or a filter, not both). Everything on it is erased.',
+    '# TODO: choose the boot disk (name or a filter, not both). Everything on it is erased: never an old disk with guests on it.',
   diskRaid:
     '# TODO: choose the RAID volume of the controller (name or a filter, not both). Everything on it is erased.',
   wsl: '# Windows only, in PowerShell as administrator:',

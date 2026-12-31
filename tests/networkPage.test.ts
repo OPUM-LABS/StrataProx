@@ -99,7 +99,11 @@ describe('the Networking page', () => {
     ] as const) {
       // prettier-ignore
       const { guide, nicNames } = MESSAGES[locale].wizard;
-      const there = [...Object.values(guide.titles), nicNames.title];
+      const there = [
+        ...Object.values(guide.titles),
+        nicNames.title,
+        MESSAGES[locale].netStart.have.title,
+      ];
       const said = texts(`src/i18n/${locale}`).flatMap((x) => [...x.matchAll(page)].map((m) => m[1]!)); // prettier-ignore
       expect(said.length).toBeGreaterThan(4);
       // “Edit” is a button of Proxmox VE, in the hardware of a VM.

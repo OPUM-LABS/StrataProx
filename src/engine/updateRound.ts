@@ -197,10 +197,9 @@ export function startRound(
   const { guests } = guestsOfRound(config, servers, known);
   const count = (host: string) => guests.filter((g) => g.node === host).length;
   const list = serverUpdates(config, servers);
-  const open = list
-    .filter((s) => !isUpToDate(s))
-    .sort((a, b) => count(a.host) - count(b.host) || a.node - b.node);
-  const order = (open.length > 0 ? open : list).map((s) => s.node);
+  const sorted = list.toSorted((a, b) => count(a.host) - count(b.host) || a.node - b.node);
+  const open = sorted.filter((s) => !isUpToDate(s));
+  const order = (open.length > 0 ? open : sorted).map((s) => s.node);
   const at = now.toISOString();
   return {
     startedAt: at,

@@ -77,13 +77,13 @@ export function renderAnswerFile(
       'filesystem = "zfs"',
       'zfs.raid = "raid1"',
       t.disksMirror,
-      '# disk-list = ["sda", "sdb"]',
+      '# disk-list = ["<disk 1>", "<disk 2>"]',
     );
   else
     lines.push(
       'filesystem = "ext4"',
       config.storage.bootDisk === 'hw-raid' ? t.diskRaid : t.diskSingle,
-      '# disk-list = ["sda"]',
+      '# disk-list = ["<disk>"]',
     );
   lines.push(t.diskFilter, '# filter.ID_SERIAL = "Samsung_SSD_*"', '');
   return {

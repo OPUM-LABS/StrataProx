@@ -315,7 +315,9 @@ export const output: Translation<typeof en> = {
       sameDisk:
         'Die alte und die neue Disk haben denselben Namen: Schau sie noch einmal nach, sonst ersetzt der Pool die Disk durch sich selbst.',
       names: {
-        'OLD-DISK': 'Die ausgefallene Disk, wie zpool status sie nennt',
+        'CEPH-DISK':
+          'Eine Disk, die schon in Ceph war, wie „ceph-volume lvm list“ sie nennt, zum Beispiel nvme0n1. Nie eine der Disks, die du behältst',
+        'OLD-DISK': 'Die Disk, die herauskommt, wie zpool status sie nennt',
         'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
         'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
         'POOL-ID': 'Die Nummer des alten Pools rpool, wie zpool import sie nennt',
@@ -353,7 +355,7 @@ export const output: Translation<typeof en> = {
         'Ein Skript erledigt alles, was hier steht, sobald das Einrichtungsskript angewendet ist. Es fragt nach dem, was der Plan nicht weiss, etwa Passwörtern; eine leere Antwort lässt den Teil für später. Es fragt, bevor es eine Disk verwendet, und löscht nie eine mit Daten.',
       pbsTitle: 'Skript auf dem Backup-Server ausführen',
       pbsText:
-        'Ein Skript für den Proxmox Backup Server: Paketquellen, Updates, der Datastore, reiner Schreibzugriff für den Cluster und die Jobs hier. Bewahre das Token-Secret und den Fingerprint auf, die es zeigt: Das Cluster-Skript fragt danach.',
+        'Ein Skript für den Proxmox Backup Server: Paketquellen, Updates, der Datastore, reiner Schreibzugriff für den Cluster und die Jobs hier. Bewahre das Token-Secret und den Fingerabdruck (Fingerprint) auf, die es zeigt: Das Cluster-Skript fragt danach.',
       offsite: '# danach auf dem externen Backup-Server',
       does: 'Was es erledigt',
       tickAll: (n) =>
@@ -472,7 +474,7 @@ export const output: Translation<typeof en> = {
     },
     cablingTitle: (mode) => `Mesh-Verkabelung — ${mode}`,
     cablingDescription:
-      'Diese Ports direkt mit DAC-/Glasfaserkabeln verbinden; kein Switch dazwischen.',
+      'Verbinde diese Ports direkt mit den Kabeln der Bestellliste; kein Switch dazwischen.',
     colCable: 'Kabel',
     colFrom: 'Von',
     colTo: 'Nach',
@@ -598,6 +600,10 @@ export const output: Translation<typeof en> = {
     firewallOff: (servers) => `Die Firewall ist aus: ${servers}`,
     firewallStopped: (servers) => `Die Firewall ist eingeschaltet, läuft aber nicht: ${servers}`,
     zfsOk: 'Jeder ZFS-Pool ist online und ohne Fehler.',
+    uncoveredAccepted: (n) =>
+      n === 1
+        ? '1 Gast ist in keinem Backup-Job: in der Prüfung der Planung akzeptiert.'
+        : `${n} Gäste sind in keinem Backup-Job: in der Prüfung der Planung akzeptiert.`,
     zfsSystem: 'Die Systemdisks sind online und ohne Fehler (ZFS).',
     systemPool: (pool) => `${pool} (die Systemdisks)`,
     zfsBad: (host, pools) => `${host}: ZFS-Pool mit fehlender Disk oder Fehlern: ${pools}`,
@@ -729,7 +735,7 @@ export const output: Translation<typeof en> = {
       ready: (open, all) =>
         open === 0
           ? 'bereit für einen Verlust'
-          : `${open} von ${all} Punkten für einen Verlust offen`,
+          : `Bereit für einen Verlust: ${open} von ${all} Punkten offen`,
       wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
       levels: {
         good: 'in Ordnung',
@@ -840,7 +846,7 @@ export const output: Translation<typeof en> = {
     memory: {
       title: 'Swap und RAM im schlimmsten Moment',
       unread:
-        'Beim letzten Lesen wurde das nicht erfasst. Mit dem aktuellen Sammelskript kommt es mit.',
+        'Beim letzten Lesen wurde das nicht erfasst. Mit dem aktuellen Sammelskript wird es gelesen.',
       text: 'Was Proxmox VE vor dem letzten Lesen aufgezeichnet hat. Der Cache von ZFS zählt als frei, weil er Platz macht.',
       server: 'Server',
       what: 'Was',
@@ -861,7 +867,7 @@ export const output: Translation<typeof en> = {
       intro:
         'Dein Cluster als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
       levels: {
-        page: 'Für alle, die entscheiden: was es ist, wovor es schützt und was es kostet, auf einer Seite.',
+        page: 'Für alle, die entscheiden, auf einer Seite: was es ist, was geschieht, wenn etwas ausfällt, und was es kostet, sobald Preise eingetragen sind.',
         overview: 'Für Kunden oder die Geschäftsleitung: die Installation in einfachen Worten.',
         design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',
         full: 'Für alle, die ihn betreiben: auch die Routinen. Die Schritte zum Einrichten eines Servers lassen sich dazunehmen.',
@@ -909,6 +915,10 @@ export const output: Translation<typeof en> = {
         `Die Planung hat sich seither geändert: ${what}. In den Dokumenten steht wieder „ohne Gewähr“, bis jemand den Plan neu geprüft hat.`,
       takeBack: 'Freigabe zurücknehmen',
       open: (n) => (n === 1 ? '1 Punkt ist noch offen:' : `${n} Punkte sind noch offen:`),
+      broken: (n) =>
+        n === 1
+          ? 'Auf den Servern stimmt gerade nicht:'
+          : `${n} Dinge stimmen auf den Servern gerade nicht:`,
       openText: 'Du kannst den Plan trotzdem freigeben.',
       name: 'Dein Name',
       company: 'Firma',
@@ -924,7 +934,7 @@ export const output: Translation<typeof en> = {
     levelNav: 'Ausführlichkeit',
     level: 'Wie ausführlich soll das Dokument sein?',
     levels: {
-      page: 'Für alle, die entscheiden: was es ist, wovor es schützt und was es kostet, auf einer Seite.',
+      page: 'Für alle, die entscheiden, auf einer Seite: was es ist, was geschieht, wenn etwas ausfällt, und was es kostet, sobald Preise eingetragen sind.',
       overview:
         'Für Kunden oder die Geschäftsleitung: die Lösung in einfachen Worten, ohne Befehle.',
       design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',
@@ -961,8 +971,8 @@ export const output: Translation<typeof en> = {
     pdfText: 'Öffnet den Druckdialog. Wähl dort „Als PDF speichern“.',
     changeOpen: (name) => `Das Dokument zeigt den Cluster vor der Änderung „${name}“`,
     changeOpenText: 'Sobald du die Änderung abschliesst, zeigt es das Ziel.',
-    changeWaitsText: (name) =>
-      `„${name}“ wartet so lange und kann zum Teil schon auf den Servern sein: Das Dokument sagt es an seinem Anfang.`,
+    changeWaitsText: (names) =>
+      `${names.map((n) => `„${n}“`).join(' und ')} ${names.length === 1 ? 'wartet so lange und kann' : 'warten so lange und können'} zum Teil schon auf den Servern sein: Das Dokument sagt es an seinem Anfang.`,
     printOrPdf: 'Drucken oder PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText:

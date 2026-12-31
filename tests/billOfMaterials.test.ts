@@ -20,9 +20,9 @@ describe('bill of materials', () => {
     c.network.switch.redundantSwitches = true;
     Object.assign(c.backup, { solution: 'pbs', pbsPlacement: 'dedicated', dualUplink: true });
     const pbs = bom(c).find((l) => l.id === 'pbs')!;
-    expect(pbs.reason).toContain('dedicated host with its own disks; two NICs, one per switch; at least 4 cores and'); // prettier-ignore
+    expect(pbs.reason).toContain('dedicated host with its own disks; two NICs, one per switch; with 2 × '); // prettier-ignore
     c.backup.dualUplink = false;
-    expect(bom(c).find((l) => l.id === 'pbs')!.reason).toMatch(/^dedicated host with its own disks; at least 4 cores/); // prettier-ignore
+    expect(bom(c).find((l) => l.id === 'pbs')!.reason).toMatch(/^dedicated host with its own disks; with 1 × [^;]+; at least 4 cores/); // prettier-ignore
   });
 
   it('orders one cable for every port that is cabled, for every sample', () => {
@@ -92,7 +92,7 @@ describe('bill of materials', () => {
     expect(csv).toContain('Server,3,,Proxmox-VE-Server,,"Cluster mit 3 Servern; zwei Netzteile; Fernwartung (iDRAC, iLO oder IPMI) mit Bildschirm und virtueller CD"'); // prettier-ignore
     const project = SAMPLES.find((s) => s.id === 'ceph-3-node')!.build();
     expect(exportMarkdown(project)).toContain(
-      '| 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server; connected directly (HBA), not through a RAID controller |',
+      '| 12× | NVMe SSD, 3.84 TB (Ceph OSD), enterprise class with power-loss protection | 4 per server; connected directly (HBA), not through a RAID controller |',
     );
     expect(exportFiles(project).some((f) => f.path.endsWith('/bill-of-materials.csv'))).toBe(true);
   });

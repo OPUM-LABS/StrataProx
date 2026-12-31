@@ -1,3 +1,4 @@
+import { withMaintenance, withSwitchCount } from '../src/model/switchEdit.ts';
 import { withNewStorage } from '../src/model/storageEdit.ts';
 import { withAbility } from '../src/model/switchEdit.ts';
 import { moveNetwork, movePort, portCards } from '../src/engine/portPlan.ts';
@@ -89,6 +90,14 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
   'spof.single-uplink': [
     (c) => void (c.network.portLayout = movePort(c, bondPort(c), null) ?? []),
     ['autoPorts'],
+  ],
+  'network.switch-alone': [
+    (c) => {
+      const third = withSwitchCount(c, 3);
+      const alone = withMaintenance(third, 'none');
+      Object.assign(c, alone);
+    },
+    ['maintenanceHere'],
   ],
   'corosync.single-link': [oneNic, ['corosyncPorts']],
   'spof.single-switch': [
@@ -482,11 +491,16 @@ function metro(c: ProjectConfig) {
 describe('every finding with a solution', () => {
   // Several storages on one link need a storage of their own: tested on its own below.
   it('is tested here', () => {
-    expect([...Object.keys(CASES), 'storage.shared-storage-link'].sort()).toEqual(
-      fixableRules().sort(),
-    );
+    expect(
+      [...Object.keys(CASES), 'storage.shared-storage-link', 'compute.load-list'].sort(),
+    ).toEqual(fixableRules().sort());
     const seen = new Set(Object.values(CASES).flatMap(([, ids]) => ids));
-    expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual(['managementBoth', 'oneCable']); // tests/networkHave.test.ts
+    expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual([
+      'managementBoth',
+      'oneCable',
+      'cablesBack',
+      'countGuests',
+    ]); // tests/networkHave.test.ts, tests/roundNineteen.test.ts
   });
 
   it.each(Object.entries(CASES))('%s is solved', (ruleId, [change, ids]) => {

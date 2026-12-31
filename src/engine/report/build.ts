@@ -43,6 +43,7 @@ import {
 } from '../../model/extraStorage.ts';
 import { PRICES_AS_OF, TIER_NAME, formatEuro, licensing } from '../../model/licensing.ts';
 import {
+  lastFinished,
   REPORT_CHAPTERS,
   type ProjectConfig,
   type ReportChapter,
@@ -73,6 +74,7 @@ import {
   type PlanStep,
 } from '../deploymentPlan.ts';
 import { onceSteps } from '../../lib/handover.ts';
+import { failuresThatStop } from '../failoverTests.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
 import { approvedBy, validApproval } from '../approval.ts';
@@ -83,7 +85,6 @@ import {
   byServer,
   groupTitle,
   nicsByServer,
-  planNotes,
   portGroups,
   bridgeTable,
   guestVlanRows,
@@ -92,6 +93,7 @@ import {
   trafficPorts,
   interfacesRead,
 } from '../perServer.ts';
+import { notesOf } from '../planNotes.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
 import { evaluate, SAID_BY_READ, type Finding } from '../rulesEngine.ts';
@@ -111,7 +113,7 @@ import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { CLUSTER_FW_PATH } from '../firewall.ts';
 import { itemsAlone } from '../switchItems.ts';
-import { switchCount, ownAlone } from '../switchFailure.ts';
+import { bridgesOnOne, switchCount, ownAlone } from '../switchFailure.ts';
 import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } from '../../model/switches.ts'; // prettier-ignore
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
 import { plugName } from '../plugs.ts';
@@ -311,6 +313,7 @@ export function buildReport(
           : exportTopologySvg(config, plan, locale, project.servers),
       diagramFile: level === 'overview' || level === 'page' ? 'overview.svg' : 'topology.svg',
       ...lookOf(brand, level),
+      ...(!config.meta.running && { onPages: t.approved.unbuilt }),
       footer: footerOf(
         {
           madeBy: t.createdWith(APP_NAME),
@@ -715,6 +718,14 @@ function asOnServers({
   return real === config ? { config, plan } : { config: real, plan: planNetwork(real) };
 }
 
+/** The guests with a network card on this bridge, as read, else as planned. */
+function guestsOn({ project, live }: Context, bridge: string): string[] {
+  const nameOf = (g: { id: number; name: string }) => g.name || String(g.id);
+  const real = live?.guests.filter((g) => g.check?.nets?.some((n) => n.bridge === bridge)) ?? [];
+  const planned = (project.guests ?? []).filter((g) => !g.draft && [g.network, ...g.nets.map((n) => n.network)].some((n) => n === bridge || n.startsWith(`${bridge}.`) || n.startsWith(`${bridge}:`))); // prettier-ignore
+  return [...new Set([...real, ...planned].map(nameOf))];
+}
+
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
   const { locale, imported, open } = c;
@@ -758,9 +769,9 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const pools = dataPools(Object.values(currentReads(c.project.servers ?? {})));
   const nameOf = (p: (typeof pools)[number]) => `${p.name} (${p.host})`;
   const beside = pools.map(nameOf);
-  const sick = pools.filter((p) => p.well === false).map(nameOf);
+  const sick = pools.filter((p) => p.well === false);
   if (hasCeph(config) && verdictOf(config, plan, { kind: 'disk', node: 1 }) !== 'outage')
-    add(t.dataDisk, 'none', beside.length > 0 ? t.dataDiskCeph(beside.join(', ')) : t.dataDiskText, sick.length > 0 && t.dataDiskSick(sick.join(', '))); // prettier-ignore
+    add(t.dataDisk, 'none', beside.length > 0 ? t.dataDiskCeph(beside.join(', ')) : t.dataDiskText, ...sick.map((p) => t.dataDiskSick(nameOf(p), p.spare ?? 0))); // prettier-ignore
   else if (zfsDisks) add(t.dataDisk, 'none', t.dataDiskPool);
   else if (storage.primary === 'local' && storage.local.place === 'own')
     add(t.dataDisk, 'stop', t.dataDiskLocal);
@@ -777,14 +788,23 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   else add(t.systemDisk, 'none', t.systemDiskMirror);
 
   const count = switchCount(config);
-  const sw = switchVerdict(config, plan);
+  // What no read found on the servers can still be what somebody relies on: the worse one counts.
+  const real = switchVerdict(config, plan);
+  const at =
+    real !== 'outage' && switchVerdict(c.config, c.plan) === 'outage' ? c : { config, plan };
+  const sw = switchVerdict(at.config, at.plan);
+  /** Who is without a network then, by name. */
+  const cut = bridgesOnOne(at.config, at.plan).flatMap(({ bridge }) => {
+    const names = guestsOn(c, bridge);
+    return names.length > 0 ? [t.switchVms(bridge, names.join(', '))] : [];
+  });
   const what = count > 1 ? t.switch : t.onlySwitch;
   if (open.has('switches')) add(t.switch, 'unknown', r.switchUnknown);
   else if (sw === 'outage' || count === 1)
-    add(what, 'stop', t.switchStop, count > 1 && switchReasons(config, plan, locale));
+    add(what, 'stop', t.switchStop, count > 1 && switchReasons(at.config, at.plan, locale), ...cut);
   else {
     // What people would notice though the virtual machines run on.
-    const cut = networkSwitches(config).map((index) =>
+    const seen = networkSwitches(config).map((index) =>
       simulateFailure(config, plan, { kind: 'switch', index }, locale),
     );
     const management = plan.assignments.find((a) => a.role === 'management')?.link;
@@ -793,7 +813,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       what,
       'none',
       t.switchNone,
-      cut.some((s) => management !== undefined && s.links[management] === 'down') &&
+      seen.some((s) => management !== undefined && s.links[management] === 'down') &&
         t.switchManagement,
       names.length > 0 && t.switchOwn(names.join(', ')),
     );
@@ -803,6 +823,8 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const router = routerOf(config);
   if (router && isRouterDevice(router))
     add(t.wayOut[router.kind], isRouterPair(router) ? 'none' : 'stop', isRouterPair(router) ? t.wayOutPair : t.wayOutText); // prettier-ignore
+  // Nobody has said what it is; that it can fail everybody should know.
+  else if (!router) add(t.wayOutOpen, 'stop', t.wayOutOpenText);
 
   if (isMetro(storage))
     add(
@@ -1137,7 +1159,9 @@ function migration({ project, config, locale }: Context): Block[] {
     table(undefined, [
       [t.vms, config.migration.vms || project.moves?.length || t.open],
       [t.data, tb === null ? t.open : M.common.num(formatTb(tb))],
-      ...(hours === null ? [] : [[t.time, t.timeText(...hours)]]),
+      ...(hours === null
+        ? []
+        : [[t.time, t.timeText(...hours, config.migration.link.replace('G', ' GbE'))]]),
     ]),
     ...(fromVmware(config) && config.migration.vsan ? [note(t.vsan)] : []),
     heading(2, t.stepsTitle),
@@ -1192,10 +1216,14 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
   // Beside guests that run, one that is only planned must not look as if it was there.
   const ahead = new Set(live ? known.filter((g) => guestStatus(g, live).status === 'planned') : []);
   const { plannedName } = MESSAGES[locale].engine.report.guests;
+  const last = lastFinished(project.history);
+  const newest = Math.max(0, ...Object.values(currentReads(project.servers ?? {})).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
+  const unread = last !== undefined && newest > 0 && Date.parse(last.finishedAt) > newest;
   const saved = known.map((g) => {
     if (ahead.has(g)) return { ...g, name: plannedName(g.name) };
     const real = live?.guests.find((l) => l.id === g.id && sameKind(g, l));
-    return real ? { ...g, cores: real.cores, memoryGb: real.memoryGb, diskGb: real.diskGb > 0 ? real.diskGb : g.diskGb } : g; // prettier-ignore
+    // The read is older than the change: what it says of the size is of before.
+    return real && !unread ? { ...g, cores: real.cores, memoryGb: real.memoryGb, diskGb: real.diskGb > 0 ? real.diskGb : g.diskGb } : g; // prettier-ignore
   });
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;
@@ -1225,6 +1253,7 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
       : []),
     ...(ahead.size > 0 ? [text(t.aheadText(ahead.size))] : []),
     ...(later.length > 0 ? [note(t.otherSize(later.join('; ')))] : []),
+    ...(unread && live ? [note(t.sinceRead(last.name))] : []),
   ];
   const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(guestDiskGb(g))];
   if (level === 'overview')
@@ -1371,6 +1400,8 @@ function handover(c: Context): Block[] {
     : onceSteps(c.deployment()).filter((s) => !isDone(project.checklistState, s.key));
   // Filing the documents is no check; they are in the list of what is handed over.
   const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
+  // What ends in an outage is no test to pass; whoever signs has to know it all the same.
+  const untested = failuresThatStop(config, plan, locale);
   const licences = config.backup.repository === 'enterprise';
   const given = [
     running ? r.docs : t.given.docs,
@@ -1406,6 +1437,9 @@ function handover(c: Context): Block[] {
         ];
       }),
     ),
+    ...(untested.length > 0
+      ? [text(t.untested), list(untested.map((x) => `${x.title}: ${x.effect}`))]
+      : []),
     heading(2, t.openTitle),
     points.length + undone.length + real.length + Number(nobodyHears(c)) > 0
       ? ({
@@ -1674,7 +1708,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
   const bridges = bridgeTable(config, plan, locale);
   if (bridges.length > 0)
     out.push(heading(2, t.bridges), table(t.bridgesHead, bridges.map((b) => [b.name, b.port, b.vlans, b.note]))); // prettier-ignore
-  const notes = planNotes(config, plan, locale);
+  const notes = notesOf(config, plan, locale);
   if (notes.length) out.push(heading(2, t.notes), list(notes));
   return out;
 }

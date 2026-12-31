@@ -213,6 +213,9 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                         {t.named(r.name)}
                       </span>
                     )}
+                    {r.change && (
+                      <span className="block text-xs wrap-anywhere">{t.withChange(r.change)}</span>
+                    )}
                     {r.marked && (
                       <span className="block text-xs text-slate-600 dark:text-slate-400">
                         {t.marked}

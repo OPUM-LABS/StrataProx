@@ -181,6 +181,15 @@ export function withLinkAt(
   };
 }
 
+/** The same without ports: nobody has put it anywhere, so it goes where there is room. */
+function withPlannedLink(c: ProjectConfig, a: SwitchId, b: SwitchId): ProjectConfig {
+  const own = c.switchFaces?.own ?? [];
+  const last = Math.max(0, ...own.map((o) => Number(o.id.slice(5))));
+  const [one, two] = [`port.${last + 1}`, `port.${last + 2}`];
+  const end = (id: string, on: SwitchId, far: string, to: SwitchId) => ({ id, on, far, device: switchKey(switchIndex(to)), name: '', note: '', planned: true as const }); // prettier-ignore
+  return { ...c, switchFaces: { faces: {}, ...c.switchFaces, own: [...own, end(one, a, two, b), end(two, b, one, a)] } }; // prettier-ignore
+}
+
 /** For a list: `core-1 enp1s0 (2)`. */
 export const withPort = (c: Plugged, port: string): string => `${cableName(c)} (${port})`;
 
@@ -339,6 +348,10 @@ export function withSwitchesLinked(c: ProjectConfig): ProjectConfig {
     const from = networkSwitches(next).find((x) => !apart.switches.includes(x));
     if (from === undefined) return next;
     const [a, b] = [faceOf(from), faceOf(apart.switches[0]!)];
+    if (!next.meta.running && [a, b].every((f) => f.guessed || f.ports.some((p) => !p.cable))) {
+      next = withPlannedLink(next, a.id, b.id);
+      continue;
+    }
     const gbps = (p: FacePort) => NIC_SPEED_GBPS[p.speed];
     const most = Math.max(...faces.flatMap((f) => f.cables).map((x) => (x.of === 'server' && x.speed ? NIC_SPEED_GBPS[x.speed] : 1))); // prettier-ignore
     const free = (f: SwitchFace) => f.ports.filter((p) => !p.cable);
@@ -386,6 +399,8 @@ function withPairsLinked(before: ProjectConfig, after: ProjectConfig): ProjectCo
       !linked.includes(p.toSorted().join()),
   );
   if (lost.length === 0) return after;
+  if (!after.meta.running)
+    return lost.reduce((next, [x, y]) => withPlannedLink(next, switchId(x), switchId(y)), after);
   const was = switchFaces(before, planNetwork(before), {}, 'en', true);
   return lost.reduce((next, [x, y]) => {
     const faces = switchFaces(next, planNetwork(next), {}, 'en', true);

@@ -214,6 +214,16 @@ export function buildDeploymentPlan(
           cableTables(config, plan, servers, locale),
           sw.csvHeader,
           sw.ports.native,
+          // Whoever opens only the table has to see what no read found.
+          {
+            title: sw.statusTitle,
+            of: (r) => {
+              const f = config.meta.running && currentReads(servers)[String(r.node)];
+              return f && !f.nics.some((n) => n.name === r.port)
+                ? ct['prep.switches'].notThere
+                : '';
+            },
+          },
         ),
         download: 'strataprox-switch-ports.csv',
       });
@@ -232,7 +242,7 @@ export function buildDeploymentPlan(
     if (s.id === 'prep.dns-ntp')
       step.files.push({
         name: 'ip-addresses.csv',
-        code: addressCsv(config, plan, locale),
+        code: addressCsv(config, plan, locale, servers),
         download: 'strataprox-ip-addresses.csv',
       });
     return step;

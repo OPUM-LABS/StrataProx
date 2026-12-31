@@ -108,14 +108,15 @@ export function classOf(change: StorageChange): StorageClass {
     case 'mirror':
     case 'extraContent':
     case 'extraPaths':
-    case 'grow':
     case 'mark':
     case 'copies':
       return 'settings';
     case 'extra':
       // Taking away a storage with guest disks moves them first; anything else moves nothing.
       return change.op === 'remove' && change.disks ? 'move' : 'settings';
+    // `grow`: each disk of the pool is swapped, and ZFS writes it full again.
     case 'replicas':
+    case 'grow':
     case 'osds':
       return 'rewrite';
     case 'primary':

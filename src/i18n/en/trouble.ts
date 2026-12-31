@@ -37,7 +37,8 @@ export const trouble = {
     openThem: 'Or open the web interface of a server yourself:',
     byHand: 'The same by hand, with commands',
   },
-  sheet: 'Print the emergency sheet',
+  sheet: 'The emergency sheet on paper',
+  toSheet: 'To the emergency sheet',
   sheetText:
     'All of this on paper, for the day on which StrataProx itself is not reachable. Hang it up next to the servers.',
   what: 'What is wrong?',

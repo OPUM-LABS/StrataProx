@@ -262,7 +262,9 @@ export function planNetwork(
 
   // --- 1.–4. Links and their purposes: automatic, or as the user assigned them -----
   const bondMode: BondMode = network.switch.lacp8023ad ? '802.3ad' : 'active-backup';
-  const ctx: LayoutContext = { config, d, nics, storageRoles, shared: sharing, bondMode, notes, t, node }; // prettier-ignore
+  // More ports in one server make no second Ceph network there: nobody else would be in it.
+  const alone = node !== undefined && ceph && !d.isFullMesh && network.nodePorts?.[String(node)] !== undefined && !network.portLayout && !planNetwork(shared).assignments.some((a) => a.role === 'cephCluster' && !a.sharesAddressWith); // prettier-ignore
+  const ctx: LayoutContext = { config, d, nics, storageRoles, shared: sharing, bondMode, notes, t, node, alone }; // prettier-ignore
   const { mesh, links, frontend, storageLink, storageLink2, cephClusterLink, mgmtLink, placed } =
     network.portLayout ? manualLayout(ctx, network.portLayout) : autoLayout(ctx);
   if (network.portLayout) notes.push(t.manualLayout);
@@ -595,6 +597,8 @@ export function portLayoutProblems(
 type NoteTexts = (typeof MESSAGES)['en']['engine']['network']['notes'];
 
 interface LayoutContext {
+  /** The others have no Ceph network of its own for the copies. */
+  alone: boolean;
   config: ProjectConfig;
   d: Derived;
   nics: PlanNic[];
@@ -798,7 +802,7 @@ function autoLayout(ctx: LayoutContext): Layout {
   }
 
   let cephClusterLink: Omit<Link, 'name'> | undefined;
-  if (hasCeph(config) && !mesh && storageLink && !shared.has('cephCluster')) {
+  if (hasCeph(config) && !mesh && storageLink && !shared.has('cephCluster') && !ctx.alone) {
     cephClusterLink = spare().find(
       (l) => l.gbps >= 10 && l.members.length >= storageLink!.members.length,
     );

@@ -4,9 +4,9 @@ import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { ChangeSchema, lastFinished, type Repair } from '../../model/schema.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
-import { useChangeNews, type GoesOn } from '../../store/changeNews.ts';
+import { lookOf, useChangeNews, type GoesOn } from '../../store/changeNews.ts';
 import type { LibraryResult } from '../../store/projectLibrary.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { EditableName } from '../wizard/EditableName.tsx';
@@ -42,7 +42,8 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   const cancelled = news.cancelled?.of === of ? news.cancelled : null;
   /** The new server is in; the old one can leave. */
   const next = useProject((s) => lastFinished(s.history)?.then);
-  const at = useProject((s) => s.config.meta.updatedAt);
+  // Only while something waits to be brought back: the whole project is compared.
+  const look = useProject((s) => (cancelled ? lookOf(pickProjectData(s)) : ''));
   const load = useProject((s) => s.loadProject);
   const preparing = useProject((s) => s.preparing?.id);
   // What a link names comes before the open change, unless that is its repair already.
@@ -94,7 +95,7 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
           >
             <NowOn next={cancelled.next} />
             {/* Only while nothing else was changed: it would be lost. */}
-            {cancelled.at === at ? (
+            {cancelled.after === look ? (
               <Button
                 className="mt-1"
                 icon={<Redo2 className="h-4 w-4" aria-hidden />}

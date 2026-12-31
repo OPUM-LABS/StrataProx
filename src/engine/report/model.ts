@@ -71,6 +71,8 @@ export interface Report {
   logo?: Logo;
   mark?: Logo;
   color?: string;
+  /** On every page: that nothing of it is built yet. */
+  onPages?: string;
   footer: { madeBy: string; org: string; orgUrl: string; disclaimer: string };
 }
 

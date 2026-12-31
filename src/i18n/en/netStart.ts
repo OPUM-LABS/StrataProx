@@ -13,9 +13,8 @@ export const netStart = {
     remove: (what: string, speed: string) => `${what}: remove the ports with ${speed}`,
     more: 'Other ports',
     jackOf: (what: string) => `${what}: sockets of the 10 GbE ports`,
-    jackOpen: 'RJ45 or SFP+?',
+    jackOpen: (jack: string) => `Not known yet (${jack})`,
     jacks: { rj45: 'RJ45 (network cable)', sfp: 'SFP+ (slot)' },
-    jackPlanned: (jack: string) => `Planned with ${jack} until then.`,
     there: 'We have it already: not to be ordered',
     proposed: 'These numbers are only a suggestion. Change them to what the switch has.',
     asOne: 'Switches as one',
@@ -30,6 +29,11 @@ export const netStart = {
     addresses: 'Your network',
     enterRouter: 'Enter the router',
     routerAddress: 'Address of your router',
+    enterFirewall: 'Enter the firewall',
+    firewallAddress: 'Address of the firewall, towards the servers',
+    whereFirewall:
+      'The one it has or gets towards the servers: their gateway. The box of the internet line keeps its own.',
+    exampleAddress: 'e.g. 192.168.1.1',
     whereRouter:
       'On a Windows PC: open the command prompt and type ipconfig. It is the “Default Gateway”.',
     addressesOpen: 'Until then with the example 10.10.10.0/24. It is asked again before the setup.',
@@ -38,6 +42,9 @@ export const netStart = {
     switchCount: 'How many switches',
     maintenance: (letter: string) => `Switch ${letter} is only for remote maintenance.`,
     eachSwitch: 'Each switch',
+    different: 'They are different',
+    vlans: 'It can do VLANs (every switch you can configure does)',
+    noVlans: 'Then each network needs ports of its own, and VMs cannot be in several networks.',
     enter: 'Enter the ports',
     unknownPorts: 'Then you see below how many ports they need.',
     toInternet: 'To the internet',
@@ -74,6 +81,14 @@ export const netStart = {
     together: 'Storage and VMs share their ports.',
     plain: 'Servers and VMs reach everything over the switches.',
     fits: 'Fits what you have',
+    fitsAsOne: 'Fits if your switches can act as one (MLAG or stacking)',
+    modules: (n: number) =>
+      n === 1
+        ? '1 cable needs a module at the switch: it is on the order list'
+        : `${n} cables need a module at the switch: they are on the order list`,
+    betweenSlow: (ports: string) => `Only ${ports} between the switches`,
+    slower: (speed: string, who: string) => `With ${speed} only: ${who}`,
+    noFew: '“As few cables as possible” is worked out only while all servers have the same ports.',
     works: 'Works',
     missing: (n: number, speed: string) =>
       n === 1 ? `1 port with ${speed} is missing` : `${n} ports with ${speed} are missing`,
@@ -87,10 +102,9 @@ export const netStart = {
     portsOf: (n: number, who: string) => `${n} for ${who}`,
     between: 'the cables between the switches',
     vms: (ports: string) => `VMs of a server: ${ports}`,
-    asOne: 'The switches have to act as one (MLAG or stacking)',
     full: (name: string) => `${name}: no port is free any more`,
     theSwitch: 'Switch',
-    mixed: 'SFP+ at the servers, RJ45 at the switch: no cable fits both',
+    mixed: (where: string) => `SFP+ at the servers, RJ45 at ${where}: no cable fits both`,
     suggested: 'Suggested',
     chosen: 'Chosen',
     byHand:

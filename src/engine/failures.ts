@@ -374,7 +374,16 @@ function bondCableEffects(
   if (!link) return [];
   const total = link.members.length;
   return [
-    { severity: 'warning', text: t.cable.bondDegraded(host, link.name, total - 1, total) },
+    {
+      severity: 'warning',
+      text: t.cable.bondDegraded(
+        host,
+        link.name,
+        total - 1,
+        total,
+        link.bondMode !== 'active-backup',
+      ),
+    },
     {
       severity: 'info',
       text: link.bondMode === '802.3ad' ? t.cable.lacp : t.cable.activeBackup,

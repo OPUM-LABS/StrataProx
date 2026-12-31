@@ -25,6 +25,12 @@ export const withTyped = (c: ProjectConfig, id: 'ports'): ProjectConfig =>
   c.meta.confirmed?.includes(id) ? c : withSaid(c, id, true);
 /** Somebody does not know it yet: it is asked again before anything is set up. */
 export const laterId = (id: string): string => `${id}-later`;
+export const isLater = (c: ProjectConfig, id: string): boolean =>
+  c.meta.confirmed?.includes(laterId(id)) === true;
+const withLater = (c: ProjectConfig, id: string): ProjectConfig => ({
+  ...c,
+  meta: { ...c.meta, confirmed: [...new Set([...(c.meta.confirmed ?? []), laterId(id)])] },
+});
 
 // --- Two switches as one -----------------------------------------------------------------------
 
@@ -40,7 +46,8 @@ export const asOneOpen = (c: ProjectConfig): boolean =>
 
 export function withAsOne(c: ProjectConfig, answer: AsOne | null): ProjectConfig {
   const there = networkSwitches(c);
-  const said = withSaid(c, 'asOne', answer === 'yes');
+  const open = withSaid(c, 'asOne', answer === 'yes');
+  const said = answer === null ? withLater(open, 'asOne') : open;
   if (answer === 'no')
     return withWaysKept(
       c,
@@ -79,4 +86,4 @@ export const withOwnNetworkAt = (c: ProjectConfig, gateway: string): ProjectConf
 
 /** Back to the example, until somebody knows it. */
 export const withAddressesOpen = (c: ProjectConfig): ProjectConfig =>
-  withSaid(withGateway(c, EXAMPLE.gateway, EXAMPLE.vlans.management.subnet), 'addresses', false);
+  withLater(withSaid(withGateway(c, EXAMPLE.gateway, EXAMPLE.vlans.management.subnet), 'addresses', false), 'addresses'); // prettier-ignore

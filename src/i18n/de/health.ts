@@ -103,7 +103,11 @@ export const health: Translation<typeof en> = {
       fastManagement: 'Management und Backups auf die schnellsten Ports legen',
       autoPorts: 'StrataProx die Ports verteilen lassen',
       directStorage: 'Die Server für den Speicher direkt miteinander verkabeln',
-      oneCable: 'Das zweite Kabel der Server weglassen, die dafür keinen Port finden',
+      oneCable:
+        'Das zweite Kabel der Server weglassen, die dafür keinen Port finden: Sie hängen dann an einem Switch',
+      maintenanceHere: 'Diesen Switch nur für die Fernwartung nehmen',
+      countGuests: 'Mit den VMs der Liste rechnen',
+      cablesBack: 'Die weggelassenen Kabel wieder einstecken',
       shareNetworks: 'Ein Netz für beide nutzen',
     },
     counted: {
@@ -177,6 +181,8 @@ export const health: Translation<typeof en> = {
   withChange: 'Prüfung der Planung, mit der Änderung',
   sidebar: {
     allClear: 'Nichts Kritisches und keine Warnungen.',
+    whole: (all, here) =>
+      `${all === 1 ? '1 Problem' : `${all} Probleme`} in der ganzen Planung, ${here === 0 ? 'keines' : here} davon in diesem Schritt.`,
     concerns: {
       step: 'In diesem Schritt',
       guests: 'Zu den Gästen',
@@ -187,16 +193,21 @@ export const health: Translation<typeof en> = {
     toSay: (n) => (n === 1 ? 'Eine Frage ist noch offen:' : `${n} Fragen sind noch offen:`),
     advice: (n) =>
       n === 1 ? '1 Empfehlung zu diesem Schritt' : `${n} Empfehlungen zu diesem Schritt`,
-    ports: 'Ports pro Server',
-    portsHint:
-      'Zahl und Breite = Geschwindigkeit in Gbit/s. Die Farben sind die der Live-Topologie: was ein Port trägt.',
-    portUnused: 'nicht genutzt',
-    portLost: 'im simulierten Ausfall verloren',
-    lostLegend: (what) => `Rot: was „${what}“ lahmlegt`,
-    rdmaLegend: 'RDMA (RoCE v2)',
-    hbaLegend: (speed) => `SAN über HBA (${speed})`,
-    portTitle: (name, speed, carries) => `${name} · ${speed} · ${carries}`,
-    portsRow: (host, ports) => `${host}: ${ports}`,
+    portList: {
+      title: 'Ports jedes Servers',
+      titleOne: 'Ports des Servers',
+      free: 'frei',
+      theSwitch: 'Switch',
+      switches: (letters) => `Switch ${letters}`,
+      server: 'zu den anderen Servern',
+      router: 'Internet-Router',
+      oneSwitch: 'nur an einem Switch',
+      noCable: (n) => (n === 1 ? 'einer ohne Kabel' : `${n} ohne Kabel`),
+      open: 'Öffnet diesen Port unter „Server-Ports“',
+      down: 'ausgefallen',
+      lost: 'fällt in der Simulation aus',
+      failure: (what) => `Simuliert: ${what}`,
+    },
   },
   card: {
     goToOperation: 'Zum Betrieb',

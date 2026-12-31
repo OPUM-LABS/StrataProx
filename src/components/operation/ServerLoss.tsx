@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { guestCover } from '../../engine/guestCover.ts';
 import { serverLoss, takeOverCommands, type LostGuest } from '../../engine/serverLoss.ts';
+import { livedOn } from '../../engine/deadServer.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -19,11 +20,11 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
   const guests = useProject((s) => s.guests);
   const views = useServerViews();
   const s = views.find((v) => v.node === node);
-  const loss = useMemo(
-    () => (s?.guests ? serverLoss(config, guests, s.guests) : null),
-    [config, guests, s],
-  );
   const servers = useProject((x) => x.servers);
+  const loss = useMemo(
+    () => (s?.guests ? serverLoss(config, guests, livedOn(config, servers, node) ?? []) : null),
+    [config, guests, s, servers, node],
+  );
   const now = useNow();
   const cover = useMemo(() => guestCover(config, servers, now), [config, servers, now]);
   const to = views.find((v) => v.node !== node)?.host;

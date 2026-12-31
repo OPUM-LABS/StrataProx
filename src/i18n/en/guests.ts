@@ -913,6 +913,8 @@ export const guests = {
     remove: (name: string) => `Remove ${name}`,
     removeConfirm: (name: string) =>
       `Remove “${name}” from the project? The guest on the servers stays as it is.`,
+    removePlanned: (name: string) =>
+      `Remove “${name}” from the project? It was only planned: nothing of it is on the servers.`,
     draft: 'Draft',
     draftsHint: 'Drafts are not in the totals or the documentation.',
     adopted: 'Taken over from a server: some details are missing.',

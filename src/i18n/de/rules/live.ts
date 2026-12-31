@@ -83,7 +83,7 @@ export const live: Translation<typeof en> = {
       'Hier gibt es Snapshots, die älter als 30 Tage sind. Ein Snapshot ist kein Backup: Er liegt auf demselben Storage, wächst mit jeder Änderung und kann ihn füllen oder den Gast bremsen. Nicht mehr benötigte löschen.',
   },
   'live.corosync-link': {
-    label: 'Corosync hat einen zweiten Link',
+    label: 'Beide Corosync-Links sind auf den Servern eingerichtet',
     title: 'Corosync hat nur einen Link',
     detail:
       'Fällt dieses Netz aus oder ist es überlastet, verlieren sich die Server: Am Cluster lässt sich nichts mehr ändern, und mit HA starten die Server neu. Einen zweiten Link in einem anderen Netz ergänzen, am besten mit eigenen Ports und Switches.',

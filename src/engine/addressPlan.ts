@@ -1,3 +1,4 @@
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { numberOf } from './plainVlans.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { onlyForMaintenance } from '../model/switches.ts';
@@ -428,8 +429,22 @@ export function networkName(row: Pick<AddressRow, 'network'>, locale: Locale): s
 }
 
 /** The list as CSV, to import into an IPAM. */
-export function addressCsv(config: ProjectConfig, plan: NetworkPlan, locale: Locale): string {
+export function addressCsv(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+  servers: Record<string, ServerFacts> = {},
+): string {
   const t = MESSAGES[locale].engine.network.ipPlan;
+  const nodes = allNodes(config);
+  /** An address of a server that was read and does not have it. */
+  const isMissing = (r: { address: string; device: string }) => {
+    const node = nodes.find((n) => n.hostname === r.device);
+    const f = node && currentReads(servers)[String(node.index)];
+    if (!f || !config.meta.running || f.live.ifaces.length === 0) return false;
+    const has = f.live.ifaces.flatMap((i) => i.addrs.map((a) => a.split('/')[0]));
+    return !has.includes(r.address.split('/')[0]!);
+  };
   return csvFile(
     t.csvHeader,
     addressList(config, plan, locale).map((r) => [
@@ -439,7 +454,7 @@ export function addressCsv(config: ProjectConfig, plan: NetworkPlan, locale: Loc
       networkName(r, locale),
       r.vlan ?? '',
       r.subnet ?? '',
-      r.suggested ? t.suggested : '',
+      r.suggested ? t.suggested : r.network !== 'oob' && isMissing(r) ? t.notThere : '',
     ]),
   );
 }

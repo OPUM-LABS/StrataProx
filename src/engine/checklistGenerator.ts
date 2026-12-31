@@ -1,3 +1,4 @@
+import { plannedServersJack } from '../model/jacks.ts';
 import { portInWords } from './installSheet.ts';
 import { portSets } from './serverPorts.ts';
 import { gatewayIsVm, keptApart, networkLabel, routedNetworks } from './router.ts';
@@ -391,7 +392,7 @@ const STEPS: StepDef[] = [
       const t = x.t['prep.mesh-cabling'];
       return {
         title: t.title,
-        detail: t.detail,
+        detail: t.detail(plannedServersJack(x.c) === 'rj45' && x.plan.mesh!.cabling.every((c) => x.plan.nics.find((n) => n.name === c.a.port)?.speed === '10G')), // prettier-ignore
         commands: x.plan
           .mesh!.cabling.map((cab, i) =>
             t.cable(

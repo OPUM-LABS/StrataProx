@@ -1,6 +1,7 @@
 import { currentReads } from '../../model/serverFacts.ts';
 import { liveGuests } from '../guestCompare.ts';
 import { guestCover } from '../guestCover.ts';
+import { livedOn } from '../deadServer.ts';
 import { serverLoss } from '../serverLoss.ts';
 import { dataPools } from '../poolRepair.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -155,13 +156,16 @@ function lostWith(c: Context): string[] {
   const t = texts(c).cases;
   const { config, project } = c;
   const servers = project.servers ?? {};
-  const live = liveGuests(currentReads(servers), allNodes(config).length);
-  if (!live) return [];
+  if (!liveGuests(currentReads(servers), allNodes(config).length)) return [];
   const cover = guestCover(config, servers, Date.now());
   const name = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
   return allNodes(config).flatMap((n) => {
     const host = servers[String(n.index)]?.host || n.hostname;
-    const { stuck, byHand } = serverLoss(config, project.guests ?? [], live.guests.filter((g) => g.node === host)); // prettier-ignore
+    const { stuck, byHand } = serverLoss(
+      config,
+      project.guests ?? [],
+      livedOn(config, servers, n.index) ?? [],
+    );
     const bare = stuck.filter((g) => cover?.find((x) => x.guest.id === g.id)?.worth === 'none');
     const saved = stuck.filter((g) => !bare.includes(g));
     return [

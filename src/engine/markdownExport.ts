@@ -24,10 +24,10 @@ import {
   guestVlanRows,
   netPorts,
   trafficName,
-  planNotes,
   portGroups,
   trafficPorts,
 } from './perServer.ts';
+import { notesOf } from './planNotes.ts';
 import { openItemText, openItems } from './openItems.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
@@ -323,7 +323,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
       ),
     );
   }
-  const notes = planNotes(config, plan, locale);
+  const notes = notesOf(config, plan, locale);
   if (notes.length) {
     h(4, t.notes);
     p(...notes.map((n) => `- ${n}`));

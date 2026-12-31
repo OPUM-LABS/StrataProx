@@ -182,8 +182,9 @@ export const moves: Translation<typeof en> = {
   range: (from, to) => `${from} bis ${to}`,
   networks: {
     title: 'Welches Netz ist welches?',
-    text: 'Links, wie es auf der alten Plattform heisst, rechts das aus dieser Planung. Es gilt für jede VM darin.',
+    text: 'Links, wie es auf der alten Plattform heisst, rechts das aus dieser Planung. Es gilt für jede VM darin. Eine VM, die ihre Adresse behält, braucht das Netz, zu dem diese gehört; ohne Wahl kommt sie in das erste für VMs.',
     open: 'wählen …',
+    unnamed: 'Von Hand eingetragene VMs',
     vlan: (n) => `VLAN ${n}`,
     other: (old, here) =>
       `Dort ist es VLAN ${old}, hier ${here}. Die VMs behalten ihre Adressen nur, wenn beides dasselbe Netz ist: Frag, wer die Switches betreut.`,

@@ -7,17 +7,50 @@ export interface GoesOn {
   /** By their keys: once ticked again there is nothing to say of them. */
   again: { key: string; title: string }[];
 }
+interface Cancelled {
+  of: string;
+  project: ProjectData;
+  /** What the project looked like right after it (`lookOf`). */
+  after: string;
+  next: GoesOn | null;
+}
 interface ChangeNews {
   /** The change that was just finished; `of`: the project it belongs to. */
   finished: { of: string; name: string; next: GoesOn | null } | null;
   /** The project as it was with the change that was just cancelled. */
-  cancelled: { of: string; project: ProjectData; at: string; next: GoesOn | null } | null;
+  cancelled: Cancelled | null;
   set: (news: Partial<Pick<ChangeNews, 'finished' | 'cancelled'>>) => void;
+}
+
+/** All of a project but when it was saved: an edit that was taken back leaves it as it was. */
+export const lookOf = (p: ProjectData): string =>
+  JSON.stringify({ ...p, servers: null, config: { ...p.config, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
+
+const KEY = 'strataprox:cancelled-change';
+/** For this window only: after a reload it is still there, and gone with the window. */
+function kept(): Cancelled | null {
+  try {
+    const text = sessionStorage.getItem(KEY);
+    return text ? (JSON.parse(text) as Cancelled) : null;
+  } catch {
+    return null;
+  }
+}
+function keep(cancelled: Cancelled | null): void {
+  try {
+    if (cancelled) sessionStorage.setItem(KEY, JSON.stringify(cancelled));
+    else sessionStorage.removeItem(KEY);
+  } catch {
+    // No room for it: then it is there until the page is loaded again.
+  }
 }
 
 /** What just happened to a change: still there after a look at another page. */
 export const useChangeNews = create<ChangeNews>()((set) => ({
   finished: null,
-  cancelled: null,
-  set: (news) => set(news),
+  cancelled: kept(),
+  set: (news) => {
+    if (news.cancelled !== undefined) keep(news.cancelled);
+    set(news);
+  },
 }));

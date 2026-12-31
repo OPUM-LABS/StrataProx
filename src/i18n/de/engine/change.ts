@@ -29,11 +29,13 @@ export const change: Translation<typeof en> = {
         `# auf jedem Server: ${ill ? 'neben dem mit der ausgefallenen Disk ' : ''}darf nur erscheinen, was schon bekannt ist: ${pools}`,
     },
     failed: {
-      backup: (server) =>
-        `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Die Gäste des ausgefallenen Servers lassen sich jetzt nicht sichern: Für sie zählt das letzte Backup.' : ''}`,
+      backup: (server, unsaved = '') =>
+        `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Vom ausgefallenen Server lassen sich jene wieder sichern, die jetzt anderswo laufen; für die übrigen zählt das letzte Backup.' : ''}${unsaved && ` Diese haben gar keines, sichere sie jetzt: ${unsaved}.`}`,
       title: 'Prüfen, dass sonst nichts kaputt ist',
       detail:
         'Das ausgefallene Teil zeigt sich hier, der Cluster gilt also nicht als gesund. Alles andere muss es sein. Was sonst nicht stimmt, zuerst beheben.',
+      waits: (changes) =>
+        `Bekannt, und danach an der Reihe: worum es in ${changes} geht. Hier trotzdem weitermachen.`,
       quorum: (host) => `# Quorate: Yes, und jeder Server ausser ${host} aufgeführt`,
       noMajority: '# Quorate: No ist hier zu erwarten: einer von zwei Servern hat keine Mehrheit',
       cephDisk: '# HEALTH_WARN ist zu erwarten: nur die ausgefallene Disk darf „down“ sein',
@@ -136,6 +138,9 @@ export const change: Translation<typeof en> = {
     growUnsaved: (guests) => `Darauf ohne brauchbares Backup: ${guests}.`,
     growExpand: '# nach der letzten Disk nimmt er sich den neuen Platz selbst',
     growNames: '# die Namen der Disks, mit ihren Seriennummern',
+    growOutdated: (read, now) =>
+      `Das letzte Lesen ist von vor den Disks mit ${now}, es nennt noch jene mit ${read}: Lies zuerst die Server, dann stehen hier ihre Namen und Seriennummern.`,
+    growCount: (done, all) => `${done} von ${all} Disks sind getauscht, wie zuletzt gelesen`,
     growEach: (disks) => `die Zeilen von hier bis „status“ einmal für jede der ${disks} Disks:`,
     growSwap:
       'die alte Disk nach ihrer Seriennummer herausnehmen, die neue einsetzen, ihren Namen nachschlagen',
@@ -364,7 +369,7 @@ export const change: Translation<typeof en> = {
       `${host}: Die letzten Backups wurden nicht gelesen. Der Server ist nicht verbunden, oder sein Schlüssel nutzt noch ein älteres Skript.`,
     noBackupYet: (host) => `${host}: Kein beendetes Backup gefunden.`,
     backupFailed: (host, age, guests) =>
-      `${host}: Das letzte Backup ist fehlgeschlagen (${age})${guests && `, ohne neues: ${guests}`}.`,
+      `${host}: Das letzte Backup ist fehlgeschlagen (${age})${guests && `; seither kein neues Backup: ${guests}`}.`,
     backupCaughtUp: (host, age) =>
       `${host}: Der letzte Lauf des Backup-Jobs schlug fehl (${age}), aber jeder Gast hat seither ein neueres Backup.`,
     backupWarnings: (host, age) => `${host}: Das letzte Backup endete mit Warnungen (${age}).`,
@@ -379,6 +384,10 @@ export const change: Translation<typeof en> = {
     offline: (hosts) => `Offline: ${hosts}`,
     guestGone: (guest) => `${guest} ist auf keinem Server mehr, war aber vor der Änderung da.`,
     guestOff: (guest) => `${guest} ist aus. Vor dem Ausfall lief er.`,
+    onlineLeft: (n, dead) =>
+      n === 1
+        ? `Der Server, der bleibt, ist online; ${dead} fehlt.`
+        : `Die ${n} Server, die bleiben, sind online; ${dead} fehlt.`,
     online: (n) => (n === 1 ? 'Der Server ist online.' : `Alle ${n} Server sind online.`),
     linksUnknown: 'Die Corosync-Verbindungen liessen sich nicht lesen.',
     linksDown: 'Mindestens eine Corosync-Verbindung ist unterbrochen.',
@@ -541,7 +550,7 @@ export const change: Translation<typeof en> = {
       `# auf einem anderen Server: Solange ${host} aus ist, fehlt er in der Liste`,
     offTitle: (host) => `Sicherstellen, dass ${host} aus bleibt`,
     offDetail: (host, ha) =>
-      `Ein Server, der mit seiner alten Konfiguration zurückkommt, kann dem Cluster schaden. ${host} endgültig ausschalten und seine Stromkabel ziehen. ${ha ? 'HA startet seine HA-Gäste von selbst auf den anderen Servern, sobald es ihn abgegrenzt (Fencing) hat.' : 'Seine Gäste bleiben bis zum nächsten Schritt aus.'}`,
+      `Ein Server, der mit seiner alten Konfiguration zurückkommt, kann dem Cluster schaden. Schalte ${host} endgültig aus und zieh seine Stromkabel. ${ha ? 'HA startet seine HA-Gäste von selbst auf den anderen Servern, sobald es ihn abgegrenzt (Fencing) hat.' : 'Seine Gäste bleiben bis zum nächsten Schritt aus.'}`,
     offPower: (host) =>
       `# ${host} ausschalten (oder über IPMI) und vom Strom trennen; dann auf einem anderen Server:`,
     quorum: '# Quorate: Yes, ohne ihn',
@@ -562,9 +571,9 @@ export const change: Translation<typeof en> = {
     restoreEach:
       'jeden Gast, den du jetzt brauchst, auf diesem Server aus einem Backup wiederherstellen; die anderen kommen in einem späteren Schritt mit ihren Disks zurück',
     fromBackup: (guest, storage) =>
-      `${guest} lag auf ${storage}, auf den eigenen Disks: aus einem Backup wiederherstellen, falls du nicht warten kannst, und die Konfiguration nicht verschieben`,
+      `Gast ${guest} lag auf ${storage}, auf den eigenen Disks: Stell ihn aus einem Backup wieder her, falls du nicht warten kannst, und verschieb seine Konfiguration nicht`,
     noBackup: (guest, storage) =>
-      `${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: es gibt nur diese Disks. Behalt sie: Ein späterer Schritt holt ihn zurück.`,
+      `Gast ${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: Es gibt nur diese Disks. Behalt sie: Ein späterer Schritt holt ihn zurück.`,
     wasOff: (guest) => `${guest} war aus: aus lassen`,
     ranUnknown: 'ob er vor dem Ausfall lief, hat niemand gelesen: weglassen, wenn er aus war',
     guestsList: '# seine Gäste',
@@ -581,23 +590,30 @@ export const change: Translation<typeof en> = {
       `Auf ${stays}: ${host} verlässt den Cluster, während er aus ist. Die Konfiguration der Gäste, die noch in seinem Ordner liegt, wird zuerst kopiert, dann kommt der Ordner weg.`,
     keepConfig: '# die Konfiguration seiner Gäste, aufbewahrt auf diesem Server',
     keepLook: (files) =>
-      `# muss ${files} zeigen: sonst hier aufhören. Wer sonst noch da ist, kommt auf demselben Weg zurück`,
+      `# muss ${files} zeigen: sonst hör hier auf. Weitere Gäste, die noch da sind, kommen auf demselben Weg zurück`,
     keepLookAny: '# wer noch in seinem Ordner liegt, ist in der Kopie: vergleiche sie',
     quoted: (step) => `„${step}“`,
     touched: (change, host, steps) =>
       `„${change}“ hat ${host} schon verändert: ${steps}. Schau zuerst dort nach, es kann der Grund sein.`,
     asBefore: (change, host, steps) =>
       `„${change}“ hatte auf ${host} schon das gemacht: ${steps}. Hier wird ${host} so eingerichtet, wie er davor war, also müssen auch seine Kabel und Switch-Ports wieder sein wie unten; sobald diese Reparatur abgeschlossen ist, sind jene Schritte wieder offen.`,
-    disksTitle: (host) => `Die Datendisks von ${host} behalten`,
+    disksTitle: (host) => `Die Daten-Disks von ${host} behalten`,
     disksDetail:
-      'Die Installation löscht die Disks, die sie bekommt: Nimm diese hier heraus, bevor sie beginnt, und beschrifte sie.',
+      'Die Installation löscht die Disks, die sie bekommt: Nimm die Disks unten heraus, bevor sie beginnt, und beschrifte sie.',
     disksData: (storages) =>
       `Die Disks von ${storages}: Notier von jeder den Schacht und setz sie wieder ein, sobald Proxmox VE installiert ist.`,
     disksSystem: (storages) =>
-      `Auch auf den Boot-Disks liegen Gäste (${storages}): Installiere auf neue und steck die alten danach in freie Schächte. Nur wenn jeder Gast darauf aus einem Backup wiederhergestellt und angeschaut ist, dürfen sie gelöscht werden.`,
+      `Auf den Boot-Disks liegen Gäste (${storages}): Installiere auf neue und steck die alten danach in freie Schächte. Nur wenn jeder Gast darauf aus einem Backup wiederhergestellt und angeschaut ist, dürfen sie gelöscht werden.`,
+    disksNotRead: 'welche Disks, hat niemand gelesen: schau an der Maschine nach',
+    disksUnknown:
+      'Einige Disks sind in Gebrauch, und nichts Gelesenes sagt wofür. Nimm auch sie heraus und schau sie an, bevor jemand sie löscht.',
+    disksUnknownList: 'in Gebrauch, niemand weiss wofür:',
     disksGuests: (host) => `darauf können Gäste von ${host} liegen`,
     disksNoGuests: 'kein Gast darauf, wie gelesen',
-    zap: '# nur Disks, die schon in Ceph waren: löscht sie, die Kopien liegen auf den anderen Servern',
+    zapList: '# die Disks, die noch ein altes OSD tragen: nur diese',
+    zapGuess: 'nach Grösse und Anzahl waren es diese, vergleich sie mit der Liste:',
+    zapNever: (pools) => `NIE diese, auf ihnen liegt ${pools}:`,
+    zap: '# einmal für jede davon: löscht sie, die Kopien liegen auf den anderen Servern',
     backTitle: (host) => `Zurückholen, was es nur auf ${host} gab`,
     backDetail:
       'Die alten Disks stecken wieder: zuerst die Pools, dann die aufbewahrte Konfiguration der Gäste, dann die Gäste. Lass aus, wer inzwischen aus einem Backup wiederhergestellt ist. Lässt sich ein Pool nicht importieren, bleibt nur das Backup.',
@@ -887,7 +903,7 @@ export const change: Translation<typeof en> = {
     clsHint: {
       settings: 'Nichts wird verschoben: die Gäste laufen auf ihrem Speicher weiter.',
       rewrite:
-        'Die Daten bleiben, wo sie sind: Ceph legt Kopien an oder löscht sie, oder verschiebt sie zwischen OSDs. Während Ceph kopiert, sind die Gäste langsamer.',
+        'Die Daten bleiben in ihrem Speicher: Ceph legt Kopien an, löscht oder verschiebt sie, oder ZFS schreibt eine neue Disk voll. Solange kopiert wird, sind die Gäste langsamer.',
       move: 'Gast-Disks ziehen auf anderen Speicher um, ein Gast nach dem anderen; die alte Kopie bleibt, bis der Gast geprüft ist.',
     },
     planned: 'Unten geplant.',

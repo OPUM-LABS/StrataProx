@@ -15,7 +15,9 @@ import { licensing } from '../model/licensing.ts';
 import { withFreeServers } from '../model/serverOrder.ts';
 import { withQdeviceRoom } from '../model/rooms.ts';
 import { withAbility, withMaintenance, withOneMore } from '../model/switchEdit.ts';
-import { allSwitches } from '../model/switches.ts';
+import { withGuestLoad } from './guestLoad.ts';
+import { ownsSwitch, withSwitchOwned } from '../model/order.ts';
+import { allSwitches, canVlan, networkSwitches, switchIndex } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { withFibreForLong, withRackLengths } from './cables.ts';
@@ -83,6 +85,9 @@ export const FIX_IDS = [
     'oneNetwork',
     'directStorage',
     'oneCable',
+    'cablesBack',
+    'maintenanceHere',
+    'countGuests',
   ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
@@ -122,6 +127,12 @@ const withRooms = (c: Config, patch: Partial<Config['rooms']>): Config => ({
   ...c,
   rooms: { ...c.rooms, ...patch },
 });
+
+/** One that is there and cannot do it does not learn it: another one is bought. */
+const withoutOwnedSwitches = (c: Config): Config =>
+  allSwitches(c)
+    .filter((i) => !canVlan(c, i))
+    .reduce((x, i) => withSwitchOwned(x, i, false), c);
 
 /** In two rooms its vote only helps when the servers of either reach it without the other. */
 const withWay = (c: Config): Config => {
@@ -211,11 +222,12 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
       : withNetwork(c, { oob: { ...c.network.oob, placement: 'separate' } });
   },
   vlans: (c) => {
-    const next = withSwitch(c, { vlan8021q: true });
+    const bought = withoutOwnedSwitches(c);
+    const next = withSwitch(bought, { vlan8021q: true });
     // Also those that differ from the rule.
     const own = c.network.switch.own;
     if (!own) return next;
-    return allSwitches(c).reduce((x, i) => withAbility(x, i, { vlan: true }), c);
+    return allSwitches(c).reduce((x, i) => withAbility(x, i, { vlan: true }), bought);
   },
   freeVlans: (c) => networkCollisions(c).reduce((next, p) => withOwnVlan(next, p.role), c),
   autoPorts: (c) => {
@@ -236,7 +248,9 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     return next === c ? null : next;
   },
   fastStorage: withFastStorage,
-  lacp: (c) => withSwitch(c, { lacp8023ad: true }),
+  // Switches that are there and cannot do it are not bought anew for that.
+  lacp: (c) =>
+    networkSwitches(c).some((i) => ownsSwitch(c, i)) ? null : withSwitch(c, { lacp8023ad: true }),
   sdn: (c) => withNetwork(c, { stack: 'sdn' }),
   threeCopies: (c) => withStorage(c, { ceph: { ...c.storage.ceph, replicas: 3 } }),
   moreOsds: (c, solved) => {
@@ -348,14 +362,44 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     c.storage.storageTopology === 'full-mesh' || (c.network.portLayout && !wayNow(c))
       ? null
       : withNetworkWay(c, 'direct'),
-  /** Each server has a cable of the pair on a switch already: its second one stays away. */
+  /**
+   * Each server has a cable of the pair on a switch already: its second one stays away. Not where only
+   * the socket is wrong, and not where every server would then hang on the same switch.
+   */
   oneCable: (c) => {
+    const single = !c.network.switch.redundantSwitches;
     const faces = switchFaces(c, planNetwork(c));
+    if (faces.some((f) => f.unfit.length > 0)) return null;
     const seated = faces.flatMap((f) => f.ports.flatMap((p) => p.cable?.row ?? []));
     const left = faces.flatMap((f) => f.homeless);
     const spare = left.every((k) => k.of === 'server' && k.row && seated.some((r) => r.node === k.row!.node && r.link === k.row!.link)); // prettier-ignore
     if (left.length === 0 || !spare) return null;
-    return left.reduce((x, k) => withoutCable(x, k.row!.node, k.key.split('/')[1]!, true), c);
+    const next = left.reduce((x, k) => withoutCable(x, k.row!.node, k.key.split('/')[1]!, true), c); // prettier-ignore
+    const full = new Set(left.map((k) => k.row!.link));
+    const reached = new Set(
+      switchFaces(next, planNetwork(next)).flatMap((f) =>
+        f.cables.some((k) => k.of === 'server' && k.row && full.has(k.row.link)) ? [f.id] : [],
+      ),
+    );
+    return single || reached.size > 1 ? next : null;
+  },
+  // The sum itself is written by whoever knows the list (engine/guestLoad.ts).
+  countGuests: (c) => withCluster(c, { compute: { ...c.cluster.compute, loadFrom: 'guests' } }),
+  /** A switch nothing is plugged into is a good one for remote maintenance. */
+  maintenanceHere: (c) => {
+    const alone = switchFaces(c, planNetwork(c), {}, 'en', true).filter(
+      (f) => f.cables.length === 0,
+    );
+    return alone.length === 1 ? withMaintenance(c, switchIndex(alone[0]!.id)) : null;
+  },
+  /** The cables that were left out, where the switches have a port for them by now. */
+  cablesBack: (c) => {
+    const { noCable } = c.network;
+    if (!noCable) return null;
+    const homeless = (x: Config) => switchFaces(x, planNetwork(x)).flatMap((f) => f.homeless).length; // prettier-ignore
+    const next = withNetwork(c, {});
+    Reflect.deleteProperty(next.network, 'noCable');
+    return homeless(next) <= homeless(c) ? next : null;
   },
   pairCables: (c) => {
     const rest = { ...c.network.switch };
@@ -383,12 +427,14 @@ const FIXES: Record<string, readonly FixId[]> = {
   'quorum.qdevice-room': ['qdeviceRoomC'],
   'quorum.qdevice-single-uplink': ['qdeviceBoth'],
   'compute.ram-fit': ['moreRam'],
+  'compute.load-list': ['countGuests'],
   'compute.ha-headroom': ['moreRam'],
   'windows.kms-count': ['adActivation'],
   'spof.single-nic': ['corosyncPorts'],
   'corosync.no-dedicated-link': ['autoPorts', 'corosyncPorts'],
   'network.port-layout': ['autoPorts'],
-  'spof.single-uplink': ['autoPorts'],
+  'network.switch-alone': ['maintenanceHere'],
+  'spof.single-uplink': ['cablesBack', 'autoPorts'],
   'corosync.single-link': ['corosyncPorts'],
   'spof.single-switch': ['secondSwitch'],
   'network.oob-none': ['oobSwitch'],
@@ -523,7 +569,8 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
     // Ceph on three servers works: another storage is no answer to what it cannot do.
     if (finding.ruleId === 'ceph.min-nodes' && id === 'replication' && config.cluster.nodeCount > 2)
       return [];
-    const next = APPLY[id](config, clean) ?? APPLY[id](config, (c) => better(check(c)));
+    const made = APPLY[id](config, clean) ?? APPLY[id](config, (c) => better(check(c)));
+    const next = made && withGuestLoad(made, project.guests, project.servers, project.moves);
     if (!next || !ProjectConfigSchema.safeParse(next).success) return [];
     const now = check(next);
     const added = newOnes(now);

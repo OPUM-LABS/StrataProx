@@ -7,7 +7,7 @@ import { useProject } from '../../store/projectStore.ts';
 import type { ServiceServer } from '../../lib/serviceTypes.ts';
 import type { Reading } from './useReading.ts';
 
-/** So often StrataProx asks again by itself, for half an hour. */
+/** So often StrataProx asks again by itself, for half an hour; then every five minutes. */
 const AGAIN_MS = 30_000;
 const TIMES = 60;
 
@@ -21,8 +21,10 @@ export function useAway({ cluster, failed, busy, read }: Reading): string {
   const since = round?.since ?? '';
   const attempt = failed?.error?.at ?? '';
   useEffect(() => {
-    if (host === '' || busy || Date.now() - Date.parse(since) > AGAIN_MS * TIMES) return;
-    const timer = window.setTimeout(read, AGAIN_MS);
+    if (host === '' || busy) return;
+    // Work on a server can take the whole afternoon: then it is asked less often, and still asked.
+    const long = Date.now() - Date.parse(since) > AGAIN_MS * TIMES;
+    const timer = window.setTimeout(read, long ? AGAIN_MS * 10 : AGAIN_MS);
     return () => window.clearTimeout(timer);
   }, [host, busy, since, attempt, read]);
   return host;
@@ -43,7 +45,9 @@ export function useAwayHost(
     if (node === null || !cluster || failed?.id !== cluster.id) return '';
     if (failed.error?.kind !== 'unreachable') return '';
     // One from before the server was switched off is a fault of its own.
-    if (Date.parse(failed.error.at) < Date.parse(round!.since)) return '';
+    // Switched on a moment ago, it needs its time: what failed before that is no fault of now.
+    const lag = Date.parse(failed.error.at) - Date.parse(round!.since);
+    if (round!.part === 'check' ? lag > AGAIN_MS * TIMES : lag < 0) return '';
     const runs = runningState({ config, servers, change, asRuns }).config;
     const at = cluster.address.replace(/:\d+$/, '');
     return serverAddress(runs, servers, node) === at

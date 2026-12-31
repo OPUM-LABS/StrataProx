@@ -8,9 +8,9 @@ import { changePicture } from '../../engine/changePicture.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
-import { canWait, doneSteps, waitingChanges } from '../../lib/pausedChange.ts';
+import { canWait, doneSteps, tickedSteps, waitingChanges } from '../../lib/pausedChange.ts';
 import { goesOnAfter, waitingSteps } from '../../lib/goesOn.ts';
-import { useChangeNews } from '../../store/changeNews.ts';
+import { lookOf, useChangeNews } from '../../store/changeNews.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { MAX_PREPARED, type Change } from '../../model/schema.ts';
 import { useAccess } from '../../store/access.ts';
@@ -208,7 +208,7 @@ export function OpenChange({
             const ask = [
               // Whoever works on it right now would lose it as well.
               others.length > 0 && t.projects.sync.here(others.join(', ')),
-              begun > 0 ? (replaced ? c.cancelDead(begun, replaced.hostname) : c.cancelStarted(begun)) : c.cancelConfirm, // prettier-ignore
+              begun > 0 ? (replaced ? c.cancelDead(tickedSteps(ticks), replaced.hostname) : c.cancelStarted(tickedSteps(ticks), begun)) : c.cancelConfirm, // prettier-ignore
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),
               change.repair && picture.facts.length > 0 && c.cancelEdits(picture.facts.slice(0, NAMED).map((f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`).join('; ')), // prettier-ignore
@@ -219,8 +219,8 @@ export function OpenChange({
             const project = structuredClone(pickProjectData(projectStore.getState()));
             cancel();
             const now = pickProjectData(projectStore.getState());
-            const { createdAt: of, updatedAt: at } = now.config.meta;
-            news({ finished: null, cancelled: { of, project, at, next: goesOnAfter(change, now, locale) } }); // prettier-ignore
+            const { createdAt: of } = now.config.meta;
+            news({ finished: null, cancelled: { of, project, after: lookOf(now), next: goesOnAfter(change, now, locale) } }); // prettier-ignore
           }}
         >
           {c.cancel}
@@ -292,8 +292,8 @@ export function OpenChange({
             <FilesAtTitled place={changePlace(change)} of={files} />
           </FormSection>
 
-          {next.at !== 'target' && next.at !== 'finish' && (
-            <ServerCheck change={change} at={next.at} />
+          {next.at !== 'target' && plan.change.length > 0 && (
+            <ServerCheck change={change} at={next.at === 'finish' ? 'after' : next.at} />
           )}
 
           {plan.namesFrom && (

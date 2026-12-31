@@ -1,5 +1,7 @@
 import type { PublishedVersion } from './versionTypes.ts';
 import type { BackupProblem, BackupResult } from './backupTypes.ts';
+import { LINE_HELP } from '../engine/lineHelp.ts';
+import type { CheckLine } from '../engine/verifyServers.ts';
 import type { ActivityItem, ReadErrorKind, ServiceServer, Unsent } from './serviceTypes.ts';
 
 /**
@@ -10,7 +12,7 @@ export interface Notice {
   /** Without a time: the same trouble of the next night is not news again. */
   id: string;
   /** `update`: the script on a server; `version`: StrataProx itself. */
-  kind: 'outdated' | 'update' | 'unread' | 'unsent' | 'backup' | 'version';
+  kind: 'outdated' | 'update' | 'unread' | 'unsent' | 'backup' | 'version' | 'today';
   /** A server, or where a message should have gone. */
   name: string;
   at?: string;
@@ -21,6 +23,20 @@ export interface Notice {
   server?: string;
   /** Not of the cluster: it is in another list. */
   device?: true;
+}
+
+/**
+ * What the last read found wrong in the open project, as one: the page “Today” has each of them. The
+ * same matters are the same notice, whatever their texts count.
+ */
+export function troubleNotice(lines: readonly CheckLine[], project: string, at: string): Notice[] {
+  const urgent = lines.filter((l) => l.state === 'fail' && l.help && LINE_HELP[l.help] !== 'week');
+  if (urgent.length === 0) return [];
+  const id = urgent
+    .map((l) => `${l.help}@${l.host ?? l.key ?? ''}`)
+    .sort()
+    .join('+');
+  return [{ id: `n:today:${project}:${id}`, kind: 'today', name: urgent.map((l) => l.brief?.text ?? l.text.replace(/ `[^`]+`$/, '')).join('\n'), at }]; // prettier-ignore
 }
 
 export function noticesOf(

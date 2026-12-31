@@ -120,6 +120,7 @@ export const projects = {
     none: 'No older versions yet: they come with the next changes.',
     named: (name: string) => `named “${name}” then`,
     byRead: 'Servers updated by the nightly read',
+    withChange: (change: string) => `with the open change “${change}”`,
     marked: 'Before a reset, a restore, the end of a change or other servers',
     openCopy: 'Add as a copy',
     restore: 'Restore',
@@ -986,6 +987,8 @@ export const projects = {
     page: 'Change the cluster',
     onPage: 'On this page',
     banner: (name: string) => `Change “${name}” is open`,
+    bannerRepairEdited:
+      'Something is being replaced, and the design has an edit that belongs to it.',
     bannerRepair: 'Something is being replaced. The design stays as it is.',
     bannerText:
       'The design edits the target: how the cluster should look afterwards, not the cluster as it runs today.',
@@ -1129,7 +1132,7 @@ export const projects = {
           '# FAULTED, UNAVAIL or DEGRADED, or numbers other than 0: the name in that line is <OLD-DISK>',
         findSerial: (disk: string) => `# ${disk} reported trouble itself: its names`,
         swapTitle: 'Take the old disk out and put the new one in',
-        swap: 'The new one is at least as large as the old one. In most servers that goes while it runs; if not, move the guests away and switch the server off first.',
+        swap: 'The new one is at least as large as the old one. In most servers that goes while it runs; if not, the server has to be off: move its guests away first, and shut down those that cannot move, such as the ones on this pool.',
         offline: '# if it is still in there',
         swapNow: '# swap the disk, then:',
         id: '# the name with the serial number of the new one is <NEW-DISK>',
@@ -1218,8 +1221,8 @@ export const projects = {
       `${open === 1 ? 'One step is' : `${open} steps are`} not ticked yet. Finish the change only if the cluster already runs as the target says: from then on StrataProx takes the target for the running cluster.`,
     cancelDead: (done: number, host: string) =>
       `${done === 1 ? 'One step is' : `${done} steps are`} ticked. Cancelling only puts the project back, not the servers: what was started elsewhere stays there, and once ${host} was removed from the cluster it does not come back by itself. Only cancel if ${host} runs again and was not removed. Cancel anyway?`,
-    cancelStarted: (done: number) =>
-      `${done === 1 ? 'One step of the change is' : `${done} steps of the change are`} ticked, so the servers are probably no longer as before. Cancelling only puts the project back, not the servers. Undo the steps on the servers first, or finish the change instead. Cancel anyway?`,
+    cancelStarted: (ticked: number, done: number) =>
+      `${ticked === 1 ? 'One step is' : `${ticked} steps are`} ticked${ticked > done ? `, ${done} of them of the change itself` : ''}, so the servers are probably no longer as before. Cancelling only puts the project back, not the servers. Undo the steps on the servers first, or finish the change instead. Cancel anyway?`,
     notPossible: 'Not possible now: why, and what you can do',
     cancel: 'Cancel the change',
     changeName: 'Name of the change',

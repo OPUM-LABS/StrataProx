@@ -1,3 +1,4 @@
+import { AssumedMark } from '../ui/AssumedMark.tsx';
 import { Circle, CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isPrivateDomain } from '../../engine/hardening.ts';
@@ -211,6 +212,8 @@ function Row({ field, name, why, state, text, button, children }: RowProps) {
         <span className="flex min-w-40 flex-1 items-center gap-2">
           {ICON[state]}
           {text}
+          {/* No server tells it: then it is what StrataProx assumes. */}
+          {field && <AssumedMark field={field} />}
         </span>
         {button}
       </div>

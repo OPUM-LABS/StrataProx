@@ -17,6 +17,8 @@ interface ValidatedInputProps<T> {
   className?: string;
   ariaLabel?: string;
   describedBy?: string;
+  /** Empty is no mistake as long as nobody has typed anything. */
+  quiet?: boolean;
   /** What to do instead of a value that cannot be; it gets the value from before. */
   offer?: (text: string) => { label: string; run: (before: T) => void } | null;
 }
@@ -37,6 +39,7 @@ export function ValidatedInput<T>({
   ariaLabel,
   describedBy,
   offer,
+  quiet = false,
 }: ValidatedInputProps<T>) {
   const formatted = format(value);
   const [draft, setDraft] = useState(formatted);
@@ -64,7 +67,7 @@ export function ValidatedInput<T>({
 
   const t = useT();
   const result = parse(draft);
-  const error = result.ok ? null : result.error;
+  const error = result.ok || (quiet && draft === '') ? null : result.error;
   const errorId = id ? `${id}-error` : undefined;
   const instead = error ? offer?.(draft) : null;
   const box = useRef<HTMLDivElement>(null);

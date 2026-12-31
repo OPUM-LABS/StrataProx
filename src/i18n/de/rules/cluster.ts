@@ -126,6 +126,13 @@ export const cluster: Translation<typeof en> = {
     detailTight:
       'Nach einem Ausfall passen die Gäste noch, aber fast ohne Reserve für Spitzen oder Wachstum. Etwa 10 % Reserve einplanen.',
   },
+  'compute.load-list': {
+    label: 'Die Planung rechnet mit jeder VM der Liste',
+    ram: (list, own) => `Die VMs der Liste brauchen ${list} RAM, die Planung rechnet mit ${own}`,
+    cpu: (list, own) => `Die VMs der Liste haben ${list} vCPUs, die Planung rechnet mit ${own}`,
+    detail: (n) =>
+      `${n === 1 ? 'Eine VM ist' : `${n} VMs sind`} eingetragen, und zusammen brauchen sie mehr als die Zahl, die für alle angegeben ist. Ob die Server gross genug sind, wird mit der kleineren gesagt.`,
+  },
   'compute.guest-fit': {
     label: 'Jeder Gast passt auf einen Server',
     title: (n) =>

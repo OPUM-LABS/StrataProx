@@ -132,11 +132,7 @@ export function DocsView() {
       {change && (
         <Banner tone="info" title={d.changeOpen(change.name)}>
           {change.paused
-            ? d.changeWaitsText(
-                waitingChanges(change)
-                  .map((w) => w.change.name)
-                  .join(', '),
-              )
+            ? d.changeWaitsText(waitingChanges(change).map((w) => w.change.name))
             : d.changeOpenText}
         </Banner>
       )}

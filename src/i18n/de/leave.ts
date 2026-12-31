@@ -112,13 +112,13 @@ export const leave: Translation<typeof en> = {
     token:
       'Ein Token nur für diesen Umzug. Er darf alles und läuft nach zwei Tagen ab. Das Secret wird einmal gezeigt: Kopier es.',
     print:
-      'Der Fingerprint dieses Servers, damit der alte weiss, mit wem er spricht. Kopier, was hinter dem „=“ steht.',
+      'Der Fingerabdruck (Fingerprint) dieses Servers, damit der alte weiss, mit wem er spricht. Kopier, was hinter dem „=“ steht.',
     storage:
       'Die Backups des alten Clusters dort sichtbar machen. Gefragt wird nach dem Secret des Backup-Tokens des alten Clusters.',
     key: 'Den Schlüssel der alten Backups ausleihen. Ohne Verbindung trägst du die Datei von Hand hinüber.',
     stop: 'Hier nie mehr von selbst starten, und ausschalten.',
     stopOnline: 'Hier nie mehr von selbst starten.',
-    send: 'Hinüberkopieren. Zuerst wird nach dem Secret und dem Fingerprint gefragt.',
+    send: 'Hinüberkopieren. Zuerst wird nach dem Secret und dem Fingerabdruck (Fingerprint) gefragt.',
     backup: 'Ein letztes Mal sichern.',
     file: 'Die Datei hinübertragen. Ohne Verbindung nimmst du eine Disk.',
     restore: 'Das neuste Backup dort wiederherstellen.',

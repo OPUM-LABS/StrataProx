@@ -35,6 +35,7 @@ const answered = (): ProjectConfig => {
   const c = createDefaultConfig();
   c.meta.confirmed = ['subscription', 'disks', 'ports', 'rack', 'vms', 'asOne'];
   c.network.jacks = { servers: 'sfp' };
+  c.storage.dataSsd = 'enterprise';
   Object.assign(c.cluster.compute, { coresPerSocket: 32, ramPerNodeGb: 256 });
   c.notifications.mailto = 'it@example.com';
   c.backup.pbsAddress = '192.0.2.60';
@@ -50,13 +51,13 @@ describe('what is open in the design', () => {
     expect(list).toContain('operations missing mailto');
     expect(list).toContain('network confirm addresses');
     expect(list.filter((x) => x.endsWith('warning')).length).toBeGreaterThan(0);
-    // The most important first.
-    expect(list.slice(-4)).toEqual([
+    // The most important first; what is to run decides how large the servers are.
+    expect(list.slice(-3)).toEqual([
       'storage confirm disks',
       'network confirm ports',
-      'cluster confirm vms',
       'rooms confirm rack',
     ]);
+    expect(list.indexOf('cluster confirm vms')).toBe(list.indexOf('cluster missing hardware') - 1);
     const rest = items(answered());
     expect(rest.every((x) => x.endsWith('warning'))).toBe(true);
   });

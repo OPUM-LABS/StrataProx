@@ -180,16 +180,17 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
   const expert = useExpert();
   const fresh = useProject((p) => untouched(p.config));
   const { notYet } = s;
-  const accepted = findings
-    .filter((f) => f.status === 'accepted' && scored(f))
-    .reduce((sum, f) => sum + acceptedPenalty(f.severity), 0);
+  const taken = findings.filter(
+    (f) => f.status === 'accepted' && scored(f) && f.severity !== 'info',
+  );
+  const accepted = taken.reduce((sum, f) => sum + acceptedPenalty(f.severity), 0);
   const open = (severity: 'critical' | 'warning') =>
     findings.filter((f) => f.status === 'open' && f.severity === severity && scored(f)).length;
   const [critical, warning] = [open('critical'), open('warning')];
   const parts = [
     { n: critical, points: critical * PENALTY.critical, text: s.critical(critical, PENALTY.critical) }, // prettier-ignore
     { n: warning, points: warning * PENALTY.warning, text: s.warning(warning, PENALTY.warning) }, // prettier-ignore
-    { n: counts.accepted, points: accepted, text: s.accepted(counts.accepted) },
+    { n: taken.length, points: accepted, text: s.accepted(taken.length) },
   ].filter((p) => p.n > 0);
   const lost = parts.reduce((sum, p) => sum + p.points, 0);
   return (

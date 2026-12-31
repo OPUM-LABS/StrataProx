@@ -227,9 +227,9 @@ export const security: Translation<typeof en> = {
       attacks: (n) =>
         `${n === 1 ? '1 Lücke' : `${n} Lücken`} dieses Herstellers neu für Angriffe benutzt. Schau, ob es deines betrifft:`,
       before: (n) => `Früher für Angriffe benutzt (${n})`,
-      seen: 'Diese kennen deine Server schon',
+      seen: 'Von diesen Geräten wissen deine Server schon',
       seenText:
-        'Was sie sagen, ist ausgefüllt; eine Version, die sie kennen, bleibt von selbst aktuell, eine andere trägst du ein.',
+        'Was die Server sagen, ist ausgefüllt. Kennen sie auch die Version, bleibt sie von selbst aktuell; sonst trägst du sie ein.',
       seenSwitch: (hosts) => `Switch, gesehen von ${hosts}`,
       seenBios: (n, hosts) => `BIOS von ${n} ${n === 1 ? 'Server' : 'Servern'}: ${hosts}`,
       biosName: (model) => `Firmware ${model}`,

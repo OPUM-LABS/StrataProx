@@ -243,3 +243,17 @@ export function failoverTests(
   }
   return steps;
 }
+
+/** The failures no test is made of, as something stops then: what fails, and what follows. */
+export function failuresThatStop(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): { title: string; effect: string }[] {
+  return failureOptions(config, plan, locale).flatMap((o) => {
+    const sim = simulateFailure(config, plan, o.scenario, locale);
+    if (sim.verdict !== 'outage') return [];
+    const effect = sim.effects.filter((e) => e.severity === 'critical').map((e) => e.text).join(' '); // prettier-ignore
+    return [{ title: o.label, effect }];
+  });
+}

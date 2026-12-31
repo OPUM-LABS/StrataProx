@@ -197,25 +197,30 @@ function Notices({ notices, unread }: { notices: readonly Notice[]; unread: Read
           const title =
             x.kind === 'backup'
               ? own.notice
-              : x.kind === 'version'
-                ? n.version
-                : n[x.kind](x.kind === 'unsent' ? x.name || n.email : x.name);
+              : x.kind === 'today'
+                ? n.today(x.name.split('\n').length)
+                : x.kind === 'version'
+                  ? n.version
+                  : n[x.kind](x.kind === 'unsent' ? x.name || n.email : x.name);
           const text =
             x.kind === 'backup'
               ? own.problems[x.problem!]
-              : x.kind === 'version'
-                ? x.name
-                : x.kind === 'update'
-                  ? T.service.reading.scriptState.updateText
-                  : x.kind === 'outdated'
-                    ? n.outdatedText
-                    : x.kind === 'unread'
-                      ? T.service.reading.kinds[x.error!]
-                      : n.unsentText;
+              : x.kind === 'today'
+                ? x.name.split('\n').slice(0, 3).join(' · ')
+                : x.kind === 'version'
+                  ? x.name
+                  : x.kind === 'update'
+                    ? T.service.reading.scriptState.updateText
+                    : x.kind === 'outdated'
+                      ? n.outdatedText
+                      : x.kind === 'unread'
+                        ? T.service.reading.kinds[x.error!]
+                        : n.unsentText;
           const go = () => {
             markRead([x.id]);
             showActivity(false);
             if (x.kind === 'backup') openPage({ view: 'backups' });
+            else if (x.kind === 'today') goToPart('op-today');
             else if (x.kind === 'version')
               goToElement(toHash({ view: 'access' }), ['[data-section="access-version"]']);
             else if (x.kind !== 'unsent')
@@ -249,9 +254,11 @@ function Notices({ notices, unread }: { notices: readonly Notice[]; unread: Read
                   <Button variant={fresh ? 'primary' : 'secondary'} onClick={go}>
                     {x.kind === 'backup'
                       ? own.toBackup
-                      : x.kind === 'unsent'
-                        ? n.toSettings
-                        : T.service.reads.toConnection}
+                      : x.kind === 'today'
+                        ? n.toToday
+                        : x.kind === 'unsent'
+                          ? n.toSettings
+                          : T.service.reads.toConnection}
                   </Button>
                   {fresh && (
                     <Button variant="ghost" onClick={() => markRead([x.id])}>

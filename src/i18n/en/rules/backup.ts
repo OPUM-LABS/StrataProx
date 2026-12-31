@@ -28,7 +28,7 @@ export const backup = {
       'The offsite copy stands in another room of the same building: it survives a fire in the server room, but not one that takes the building, nor a flood or a break-in there. A copy outside the building (another site or a provider) covers that.',
   },
   'backup.guest-left-out': {
-    label: 'Every planned VM is in a backup job',
+    label: 'Every VM still to be created is in a backup job',
     title: (n: number) => (n === 1 ? 'A VM is in no backup job' : `${n} VMs are in no backup job`),
     detail:
       'The backup jobs only save the guests they name. These are planned, but in none of them. Add them to a job, or let one job save all guests.',

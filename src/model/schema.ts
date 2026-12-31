@@ -1971,6 +1971,8 @@ export const SwitchItemSchema = z.object({
     .regex(/^port\.\d+$/)
     .optional(),
   note: z.string().trim().max(120, { error: 'At most 120 characters' }).default(''),
+  /** A cable between two switches that followed from an answer: StrataProx finds its ports anew. */
+  planned: z.literal(true).optional(),
 });
 export type SwitchItem = z.infer<typeof SwitchItemSchema>;
 /** What is plugged in where (engine/switchFaces.ts); missing = no switch is drawn. */

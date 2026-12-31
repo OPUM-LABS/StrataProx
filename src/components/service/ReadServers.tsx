@@ -409,7 +409,7 @@ function Connect({
       <ServerLogin
         start={start}
         label={t.address}
-        hint={t.addressHint}
+        hint={start ? t.startIsBackup : t.addressHint}
         action={t.connectGo}
         onSubmit={async ({ address, hostKey }, password) => {
           const made = await connectServer(address, hostKey, password);

@@ -92,7 +92,8 @@ export function UpdatesView({ only }: { only?: number }) {
           ...{ intro: m.intro, introAlone: m.intro, guide: m.guide },
           parts: { ...u.parts, update: m.work },
           steps: { ...u.steps, servers: m.server },
-          now: { ...u.now, after: m.after },
+          now: { before: { ...u.now.before, text: m.beforeNow }, after: m.after },
+          locked: { ...u.locked, servers: m.locked.servers, after: m.locked.after },
           nowText: {
             ...u.nowText,
             update: round?.still ? m.now.full : m.now.text,
@@ -548,6 +549,8 @@ function Whole({
   const begun = round.part !== partsOf(config)[0];
   const mine = round.guests.filter((g) => g.node === host);
   const off = mine.filter((g) => g.how === 'stop').map((g) => `${g.name} (${g.id})`);
+  /** Containers do not move while they run: whoever works with them notices it. */
+  const again = mine.filter((g) => g.how !== 'stop' && g.type === 'container').map((g) => `${g.name} (${g.id})`); // prettier-ignore
   const { job } = jobs!;
   const mineNow = job?.step === 'server' && job.server === node;
   const stopped = mineNow && job.result !== null;
@@ -577,8 +580,8 @@ function Whole({
             ? undefined
             : alone
               ? t.whole.confirmAlone
-              : off.length > 0
-                ? t.whole.confirm(off.join(', '))
+              : off.length + again.length > 0
+                ? [off.length > 0 && t.whole.confirm(off.join(', ')), again.length > 0 && t.whole.restarts(again.join(', ')), t.whole.goOn].filter(Boolean).join('\n\n') // prettier-ignore
                 : undefined
         }
         byHand={run.stepwise}

@@ -1,6 +1,7 @@
 import { maintenanceRoom } from './cables.ts';
 import { pathedSans } from '../model/inactive.ts';
 import { upsRooms } from '../model/ups.ts';
+import { isWithoutCable } from '../model/noCable.ts';
 import { cutOffServers, islandsOf, qdeviceReached, type CutOff } from './switchNet.ts';
 import { itemsAlone } from './switchItems.ts';
 import {
@@ -35,7 +36,7 @@ import {
 } from '../model/switches.ts';
 import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
 import type { ProjectConfig, SwitchItem, TrafficRole, UplinkSwitch } from '../model/schema.ts';
-import type { Link, NetworkPlan } from './networkGenerator.ts';
+import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { switchWord } from './switchNames.ts';
@@ -140,7 +141,19 @@ export function singleSwitchLinks(
   plan: NetworkPlan,
   node?: number,
 ): { link: string; traffic: VitalTraffic[] }[] {
-  const cabling = switchCabling(config, plan, node);
+  const whole = switchCabling(config, plan, node);
+  // On one server only the cables that are there count: left out on purpose is still left out.
+  const cabling =
+    node === undefined
+      ? whole
+      : Object.fromEntries(
+          uplinksOf(plan).map((l) => [
+            l.name,
+            (whole[l.name] ?? []).filter(
+              (_, i) => !isWithoutCable(config, node, l.members[i]!.ref),
+            ),
+          ]),
+        );
   const linkOf = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
   const rings = [linkOf('corosync0'), linkOf('corosync1')].filter((l) => l !== undefined);
   const reached = new Set(rings.flatMap((l) => cabling[l] ?? []));
@@ -161,6 +174,18 @@ export function singleSwitchLinks(
       return { link: l.name, traffic };
     })
     .filter((l) => l.traffic.length > 0);
+}
+
+/** `nic4`, or `nic4 (pve3: nic5)`: what a bridge hangs on, by server. */
+function portOnServers(config: ProjectConfig, plan: NetworkPlan, bridge: string): string | null {
+  const at = (p: NetworkPlan) => p.links.find((l) => l.bridge === bridge)?.name;
+  const usual = at(plan);
+  if (!usual) return null;
+  const other = allNodes(config).flatMap((n) => {
+    const port = at(planForNode(config, n.index, plan));
+    return port && port !== usual ? [`${n.hostname}: ${port}`] : [];
+  });
+  return other.length > 0 ? `${usual} (${other.join(', ')})` : usual;
 }
 
 /** Bridges beside the main one whose only cables reach one of several switches, with their link. */
@@ -531,7 +556,8 @@ export function simulateSwitchFailure(
   const main = plan.assignments.find((a) => a.role === 'vm')?.link;
   for (const l of uplinksOf(plan))
     if (l.bridge && l.name !== main && l.purposes.includes('bridge') && links[l.name] === 'down')
-      add('critical', t.bridgeDown(l.bridge, l.name));
+      // With other ports the same bridge hangs on another one there.
+      add('critical', t.bridgeDown(l.bridge, portOnServers(config, plan, l.bridge) ?? l.name));
   link = roleDown('cephPublic');
   if (link) add('critical', t.cephPublicDown(link));
   link = roleDown('cephCluster');
@@ -593,7 +619,9 @@ export function simulateSwitchFailure(
       byWay.set(key, { at, disks: holdsDisks(p), ids: [...(byWay.get(key)?.ids ?? []), p.id] });
     }
     for (const { at, disks, ids } of byWay.values()) {
-      if (reach(at) === 'left') add('info', t.storageOtherSwitch(ids.join(', '), leftOf(at)));
+      // Its own second cable helps nobody while the servers have no way there.
+      if (reach(at) === 'left' && !roleDown('storage'))
+        add('info', t.storageOtherSwitch(ids.join(', '), leftOf(at)));
       if (reach(at) !== 'cut') continue;
       if (disks) add('critical', t.storageHostDown(ids.join(', '), letter));
       // The guests go on: only backups and files are away for a while.
@@ -666,7 +694,10 @@ export function simulateSwitchFailure(
 
   for (const l of uplinksOf(plan))
     if (links[l.name] === 'degraded')
-      add('warning', t.degraded(l.name, left[l.name]!, l.members.length));
+      add(
+        'warning',
+        t.degraded(l.name, left[l.name]!, l.members.length, l.bondMode !== 'active-backup'),
+      );
 
   if (plan.mesh && ceph) add('info', t.meshUnaffected);
 

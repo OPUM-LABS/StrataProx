@@ -959,9 +959,10 @@ export const storageRules: Rule[] = [
     field: 'storage.extra',
     docs: DOCS.storageTypes,
     evaluate: ({ config, d, t }) => {
-      if (!d.isCluster || !config.cluster.haRequired) return null;
       const local = planStorages(config).filter((p) => !p.main && isLocal(p) && holdsDisks(p));
       if (!local.length) return null;
+      // Without HA nobody expects them elsewhere; in order it is not either.
+      if (!d.isCluster || !config.cluster.haRequired) return undefined;
       const ids = local.map((p) => p.id).join(', ');
       return {
         severity: 'warning',
@@ -981,16 +982,17 @@ export const storageRules: Rule[] = [
     field: 'network.nicGroups',
     docs: DOCS.storageTypes,
     evaluate: ({ config, t }) => {
-      const shared = storagesPerLink(config).filter((l) => l.ids.length > 1);
-      if (!shared.length) return null;
+      const links = storagesPerLink(config);
+      const shared = links.filter((l) => l.ids.length > 1);
+      if (!shared.length) return links.length > 1 ? null : undefined;
       // The servers have them on two; the plan can only show one.
       if (config.network.storageApart) return null;
-      const links = shared.map((l) => `${l.link} (${l.ids.join(', ')})`).join('; ');
+      const named = shared.map((l) => `${l.link} (${l.ids.join(', ')})`).join('; ');
       return {
         severity: shared.some((l) => l.gbps < 25) ? 'warning' : 'info',
-        title: t.storage['storage.shared-storage-link'].title(links),
+        title: t.storage['storage.shared-storage-link'].title(named),
         detail: t.storage['storage.shared-storage-link'].detail,
-        inputs: { links },
+        inputs: { links: named },
       };
     },
   },

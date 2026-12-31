@@ -14,7 +14,7 @@ export const backupState = {
       `The backup job runs every day, but the newest backup is older: ${n} guests`,
   },
   late: (guests: string) =>
-    `The backup job runs every day, but the newest backup of these is older: ${guests}. Look whether the job leaves them out, or whether they are in another one.`,
+    `The backup job runs every day, but here the newest backup is older: ${guests}. Look whether the job leaves something out.`,
   /** `others`: guests in no job, as far as anybody knows. */
   fresh: (n: number, days: number, others: number) =>
     others === 0

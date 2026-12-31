@@ -232,6 +232,11 @@ export const guided = {
     finished: (host: string) => `The maintenance of ${host} is finished`,
     begin: 'Take it out',
     beforeText: 'While this server is away, the others carry everything. As of the last read:',
+    beforeNow: 'While this one is away, the others carry everything.',
+    locked: {
+      servers: 'Opens when you take the server out.',
+      after: 'Opens when the guests are back.',
+    },
     otherRound: 'Something else is open: finish it first.',
     server: 'The server',
     work: 'Your work',
@@ -337,7 +342,7 @@ export const guided = {
     },
     beforeText: 'From the last read of the servers. What is red should be put right first.',
     noout:
-      'Ceph should not move data because a server restarts. This tells it, and at the end you take it back:',
+      'Ceph should not move data because a server is away for a while. This tells it, and at the end you take it back:',
     order: (hosts: string) => `In this order, the one with the fewest guests first: ${hosts}`,
     begin: 'Start the round',
     beginAnyway: 'Start all the same',
@@ -347,8 +352,10 @@ export const guided = {
       text: 'One click does all of it: the guests move away, the updates are installed, the server restarts if it has to, StrataProx checks it and brings the guests back. It stops at whatever is not right.',
       alone:
         'One click does all of it: the updates are installed, the server restarts if it has to, and StrataProx checks it. All guests stop while it restarts.',
-      confirm: (names: string) =>
-        `These guests are off while the server is updated: ${names}\n\nGo on?`,
+      confirm: (names: string) => `These guests are off while the server is updated: ${names}`,
+      restarts: (names: string) =>
+        `These containers restart when they move, and are away for a moment: ${names}`,
+      goOn: 'Go on?',
       confirmAlone: 'All guests stop while this server restarts.\n\nGo on?',
       stopped: 'It stopped here. Solve it, then go on: what is done is not done again.',
     },
@@ -678,7 +685,7 @@ export const guided = {
       },
       remove: {
         title: 'Delete the copy',
-        text: 'It takes room, and the next backup would include it.',
+        text: 'It takes room, and a backup job for all guests would include it.',
       },
     },
     locked: 'Opens when the step before it is done.',

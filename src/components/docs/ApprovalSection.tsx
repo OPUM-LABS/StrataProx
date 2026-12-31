@@ -1,6 +1,9 @@
 import { BadgeCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { approvalOf, approvedBy } from '../../engine/approval.ts';
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { liveWarnings, problemsOf } from '../../lib/operation.ts';
+import { useClusterState } from '../operation/useOperation.ts';
 import { openItemText } from '../../engine/openItems.ts';
 import { keyLabel } from '../../engine/whatChanged.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -97,6 +100,13 @@ function ApproveForm({
   const t = useT();
   const a = t.output.docs.approval;
   const open = useOpenItems();
+  const running = useProject((s) => s.config.meta.running === true);
+  const { findings } = useEvaluation();
+  const today = useClusterState();
+  /** What is wrong on the servers right now, as Today and the record say it. */
+  const broken = running
+    ? [...problemsOf(today).map((l) => l.brief?.text ?? l.text.replace(/ `[^`]+`$/, '')), ...liveWarnings(findings).map((f) => f.title)] // prettier-ignore
+    : [];
   const { me } = useProjectSync();
   const before = useProject((s) => s.approval);
   const prepared = useProject((s) => s.config.report.company);
@@ -111,11 +121,23 @@ function ApproveForm({
         if (checked && name.trim()) onApprove({ name, company });
       }}
     >
+      {broken.length > 0 && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="font-medium text-red-700 dark:text-red-400">{a.broken(broken.length)}</p>
+          <ul className="list-disc pl-4">
+            {broken.map((x) => (
+              <li key={x} className="wrap-anywhere">
+                {x}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {open.length > 0 && (
         <div className="flex flex-col gap-1 text-sm">
           <p className="font-medium">{a.open(open.length)}</p>
           <ul className="list-disc pl-4">
-            {open.slice(0, SHOWN).map((i, n) => (
+            {open.map((i, n) => (
               <li key={n}>
                 <button
                   type="button"
@@ -126,7 +148,6 @@ function ApproveForm({
                 </button>
               </li>
             ))}
-            {open.length > SHOWN && <li>{t.output.view.unfinished.more(open.length - SHOWN)}</li>}
           </ul>
           <p className={muted}>{a.openText}</p>
         </div>

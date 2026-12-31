@@ -224,7 +224,7 @@ export const storage: Translation<typeof en> = {
     bootSize: 'Grösse einer Boot-Disk (GB)',
     bootSizeHint: 'Proxmox VE selbst braucht wenig; 480 GB lassen Platz für Logs und ISO-Dateien.',
     bootLabel: 'Proxmox-VE-Boot-Disk',
-    bootMirror: 'ZFS-RAID1-Mirror',
+    bootMirror: 'ZFS-Spiegel (RAID1)',
     bootMirrorDesc: 'Zwei Disks, im Installer auswählbar. Übersteht einen Disk-Ausfall.',
     bootSingle: 'Einzelne Disk',
     bootSingleDesc: 'ext4/xfs oder ZFS auf einer Disk. Ein Disk-Ausfall legt den Server lahm.',
@@ -373,7 +373,7 @@ export const storage: Translation<typeof en> = {
     kinds: { zfs: 'ZFS-Pool', folder: 'Ordner', volume: 'Volume Group' },
     layouts: {
       stripe: 'ohne Redundanz',
-      mirror: 'Mirror',
+      mirror: 'Spiegel',
       raidz1: 'RAIDZ1, eine Disk darf ausfallen',
       raidz2: 'RAIDZ2, zwei Disks dürfen ausfallen',
       raidz3: 'RAIDZ3, drei Disks dürfen ausfallen',
@@ -400,7 +400,7 @@ export const storage: Translation<typeof en> = {
     shared: 'für alle Server',
     short: {
       stripe: 'ohne Redundanz',
-      mirror: 'Mirror',
+      mirror: 'Spiegel',
       raidz1: 'RAIDZ1',
       raidz2: 'RAIDZ2',
       raidz3: 'RAIDZ3',
@@ -437,9 +437,9 @@ export const storage: Translation<typeof en> = {
     placeSystemDesc:
       'Keine zusätzlichen Disks. Für kleine Umgebungen; Speicher und System teilen sich den Platz.',
     disks: 'Disks pro Server',
-    oddDisks: 'Mirrors brauchen Paare: Eine Disk bleibt ungenutzt.',
+    oddDisks: 'Spiegel brauchen Paare: Eine Disk bleibt ungenutzt.',
     layout: 'Pool-Aufbau',
-    layouts: { mirror: 'Mirror', raidz1: 'RAIDZ1', raidz2: 'RAIDZ2' },
+    layouts: { mirror: 'Spiegel', raidz1: 'RAIDZ1', raidz2: 'RAIDZ2' },
     layoutDesc: {
       mirror: 'Disks in Paaren. Am schnellsten für VMs; eine Disk pro Paar darf ausfallen.',
       raidz1: 'Ab 3 Disks. Langsamer für VMs; eine beliebige Disk darf ausfallen.',

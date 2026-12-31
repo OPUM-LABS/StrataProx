@@ -44,7 +44,8 @@ export const trouble: Translation<typeof en> = {
     openThem: 'Oder öffne die Weboberfläche eines Servers selbst:',
     byHand: 'Dasselbe von Hand, mit Befehlen',
   },
-  sheet: 'Das Notfallblatt drucken',
+  sheet: 'Das Notfallblatt auf Papier',
+  toSheet: 'Zum Notfallblatt',
   sheetText:
     'All das auf Papier, für den Tag, an dem StrataProx selbst nicht erreichbar ist. Häng es neben die Server.',
   what: 'Was stimmt nicht?',

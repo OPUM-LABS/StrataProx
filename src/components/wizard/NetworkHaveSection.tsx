@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { addressesSaid, asOneAnswer, withAddressesOpen, withAsOne, withOwnNetworkAt, withTyped } from '../../engine/haveAnswers.ts'; // prettier-ignore
+import { addressesSaid, asOneAnswer, isLater, withAddressesOpen, withAsOne, withOwnNetworkAt, withTyped } from '../../engine/haveAnswers.ts'; // prettier-ignore
 import { plannedServersJack, serversJack, switchJack, withServersJack, withSwitchJack } from '../../model/jacks.ts'; // prettier-ignore
 import { guestVlans } from '../../engine/guestVlans.ts';
 import { guestNetwork, planNetwork } from '../../engine/networkGenerator.ts';
@@ -38,9 +38,10 @@ import {
   type ProjectConfig,
   type SwitchFacesConfig,
   type SwitchId,
+  type SwitchPlug,
   type Vnet,
 } from '../../model/schema.ts';
-import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
+import { canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { wasEdited } from '../../store/askForVms.ts';
 import { useProject } from '../../store/projectStore.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
@@ -51,6 +52,8 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { PortKinds, type PortKind } from './PortKinds.tsx';
 import { SwitchCount } from './SwitchCount.tsx';
+import { ownsSwitch, withSwitchOwned } from '../../model/order.ts';
+import { withAbility } from '../../model/switchEdit.ts';
 import { useParseGuestVlan, useParseVnetTag } from './vmNetworkParse.ts';
 
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
@@ -157,8 +160,11 @@ function OfSwitches() {
     return switchFaces(config, plan, servers, locale, true).filter((f) => there.has(f.id));
   }, [config, plan, servers, locale]);
   const look = (f: SwitchFace) =>
-    f.guessed ? '' : JSON.stringify(kindsOf(f.ports.map((p) => p.speed)));
-  const alike = faces.every((f) => look(f) === look(faces[0]!));
+    f.guessed ? '' : JSON.stringify([kindsOf(f.ports.map((p) => p.speed)), socketOf(f)]);
+  const alike = faces.every((f) => look(f) === look(faces[0]!) && ownsSwitch(config, switchIndex(f.id)) === ownsSwitch(config, switchIndex(faces[0]!.id)) && canVlan(config, switchIndex(f.id)) === canVlan(config, switchIndex(faces[0]!.id))); // prettier-ignore
+  /** They look the same so far, and somebody is about to say how they differ. */
+  const [apart, setApart] = useState(false);
+  const together = alike && !apart;
   return (
     <>
       <Row label={t.switches}>
@@ -167,11 +173,15 @@ function OfSwitches() {
           <p className={muted}>{t.maintenance(letterOf(config, THIRD_SWITCH))}</p>
         )}
       </Row>
-      {(alike ? [faces] : faces.map((f) => [f])).map((some) => {
-        const label = alike && faces.length > 1 ? t.eachSwitch : some[0]!.title;
+      {(together ? [faces] : faces.map((f) => [f])).map((some) => {
+        const label = together && faces.length > 1 ? t.eachSwitch : some[0]!.title;
         return (
           <Row key={some[0]!.id} label={label}>
-            <SwitchKinds faces={some} label={label} />
+            <SwitchKinds
+              faces={some}
+              label={label}
+              {...(some.length > 1 && { onApart: () => setApart(true) })}
+            />
           </Row>
         );
       })}
@@ -191,7 +201,8 @@ function AsOneRow() {
       <Segmented
         label={t.asOne}
         hideLabel
-        value={answer ?? 'unknown'}
+        // Nobody has said anything yet: then the box above still asks.
+        value={answer ?? (isLater(config, 'asOne') ? 'unknown' : null)}
         options={[
           { value: 'unknown', label: t.unknown },
           { value: 'yes', label: t.asOneYes },
@@ -204,12 +215,17 @@ function AsOneRow() {
   );
 }
 
+/** The address somebody typed before they said that they do not know it, by project. */
+const TYPED = new Map<string, string>();
+
 /** The router of the network the servers come into: one number everybody can look up. */
 function OfAddresses() {
   const t = useT().netStart.have;
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeHardware);
   const said = addressesSaid(config);
+  const later = isLater(config, 'addresses');
+  const firewall = config.network.router?.kind === 'firewall';
   /** Chosen, but nothing typed yet. */
   const [asked, setAsked] = useState(false);
   const { gateway, vlans } = config.network.addressing;
@@ -219,30 +235,43 @@ function OfAddresses() {
       <Segmented
         label={t.addresses}
         hideLabel
-        value={known ? 'known' : 'unknown'}
+        value={known ? 'known' : later ? 'unknown' : null}
         options={[
           { value: 'unknown', label: t.unknown },
-          { value: 'known', label: t.enterRouter },
+          { value: 'known', label: firewall ? t.enterFirewall : t.enterRouter },
         ]}
         onChange={(to) => {
           setAsked(to === 'known');
-          if (to === 'unknown' && said) change(withAddressesOpen);
+          if (to === 'unknown') {
+            if (said) TYPED.set(config.meta.createdAt, gateway);
+            change(withAddressesOpen);
+          } else {
+            const typed = TYPED.get(config.meta.createdAt);
+            if (typed) change((c) => withOwnNetworkAt(c, typed));
+          }
         }}
       />
       {known && (
         <span className="w-44">
           <ValidatedInput
             mono
-            ariaLabel={t.routerAddress}
+            quiet
+            ariaLabel={firewall ? t.firewallAddress : t.routerAddress}
             value={said ? gateway : ''}
-            placeholder="192.168.1.1"
+            placeholder={t.exampleAddress}
             parse={parseGateway}
             onCommit={(ip) => change((c) => withOwnNetworkAt(c, ip))}
           />
         </span>
       )}
       <p className={muted}>
-        {said ? t.addressesThen(vlans.management.subnet) : known ? t.whereRouter : t.addressesOpen}
+        {said
+          ? t.addressesThen(vlans.management.subnet)
+          : known
+            ? firewall
+              ? t.whereFirewall
+              : t.whereRouter
+            : t.addressesOpen}
       </p>
     </Row>
   );
@@ -251,7 +280,22 @@ function OfAddresses() {
 /** What was entered for a switch before somebody said that they do not know it, by project and switch. */
 const BEFORE = new Map<string, SwitchFacesConfig['faces'][SwitchId]>();
 
-function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: string }) {
+/** The socket all of its ports with 10 GbE have; null = there are both, or none. */
+function socketOf(f: SwitchFace): SwitchPlug | null {
+  const plugs = new Set(f.ports.flatMap((p) => (p.speed === '10G' ? [p.plug] : [])));
+  return plugs.size === 1 ? [...plugs][0]! : null;
+}
+
+function SwitchKinds({
+  faces,
+  label,
+  onApart,
+}: {
+  faces: readonly SwitchFace[];
+  label: string;
+  /** Of several that are alike: they are not. */
+  onApart?: () => void;
+}) {
   const t = useT().netStart.have;
   const config = useProject((s) => s.config);
   const all = config.switchFaces;
@@ -261,6 +305,7 @@ function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: st
   const [face] = faces;
   const ids = faces.map((f) => f.id);
   const keyOf = (id: SwitchId) => `${config.meta.createdAt} ${id}`;
+  const vlan = ids.every((id) => canVlan(config, switchIndex(id)));
   /** The ports are what StrataProx suggested, until somebody touches them. */
   const [proposed, setProposed] = useState(false);
   const known = !face!.guessed;
@@ -310,7 +355,8 @@ function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: st
           onSpeed={(from, speed) => put(kinds.map((k) => (k.speed === from ? { ...k, speed } : k)))}
           onAdd={(speed) => put([...kinds, { speed, count: 4 }])}
           jack={{
-            said: switchJack(config, face!.id),
+            // What the picture says counts, also where only that was changed.
+            said: socketOf(face!) === face!.ten ? switchJack(config, face!.id) : socketOf(face!),
             planned: face!.ten,
             onChange: (to) => change((c) => withSwitchJack(c, ids, to)),
           }}
@@ -319,15 +365,49 @@ function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: st
         <p className={muted}>{t.unknownPorts}</p>
       )}
       {known && proposed && <p className={muted}>{t.proposed}</p>}
-      {known && <There lines={linesOfSwitches(ids)} />}
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-accent-500"
+          checked={vlan}
+          onChange={(e) => {
+            const on = e.target.checked;
+            change((c) => ids.reduce((x, id) => withAbility(x, switchIndex(id), { vlan: on }), c));
+          }}
+        />
+        {t.vlans}
+      </label>
+      {!vlan && <p className={muted}>{t.noVlans}</p>}
+      {known && <ThereSwitches ids={ids} />}
+      {onApart && (
+        <Button className="w-fit px-2! py-1! text-xs!" onClick={onApart}>
+          {t.different}
+        </Button>
+      )}
     </>
   );
 }
 
-/** The lines of the order list these switches are on: the first two are one. */
-const linesOfSwitches = (ids: readonly SwitchId[]): string[] => [
-  ...new Set(ids.map((id) => (switchIndex(id) < 2 ? 'switches' : `switch-${switchIndex(id)}`))),
-];
+/** The switches that are there already, each by itself. */
+function ThereSwitches({ ids }: { ids: readonly SwitchId[] }) {
+  const t = useT().netStart.have;
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.changeOrder);
+  return (
+    <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="h-4 w-4 accent-accent-500"
+        checked={ids.every((id) => ownsSwitch(config, switchIndex(id)))}
+        onChange={(e) => {
+          const on = e.target.checked;
+          change((c) => ids.reduce((x, id) => withSwitchOwned(x, switchIndex(id), on), c));
+        }}
+      />
+      {t.there}
+    </label>
+  );
+}
 
 /** What somebody has is not to be bought: asked here, where they say what there is. */
 function There({ lines }: { lines: readonly string[] }) {
@@ -362,7 +442,7 @@ function OfRouter() {
   const speed = config.order?.cables?.router?.speed;
   const label = (s: NicSpeed) => T.common.num(NIC_SPEED_LABEL[s]);
   return (
-    <Row label={t.toInternet}>
+    <Row label={t.toInternet} field="network.have.router">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="w-full max-w-72">
           <select

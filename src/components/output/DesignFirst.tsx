@@ -6,29 +6,48 @@ import { goToField } from '../../lib/focusField.ts';
 import { endLookAhead, useLookAhead } from '../../lib/lookAhead.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
-import { openItemText } from '../../engine/openItems.ts';
+import { openItemText, type OpenItem } from '../../engine/openItems.ts';
 import { goToOpenItem } from '../wizard/goToOpenItem.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 
-/** How many are named; the design has them all. */
+/** How many are named at once; the others open with a click. */
 const SHOWN = 4;
 
 /** What the design still lacks, one line each. */
 export function OpenDesignList() {
   const t = useT();
-  const open = useOpenItems();
+  const all = useOpenItems();
+  // What somebody did not know yet was put off until now: so it comes first.
+  const put = (i: OpenItem) => i.kind === 'confirm' && i.later === true;
+  const open = [...all.filter(put), ...all.filter((i) => !put(i))];
+  const line = (i: OpenItem) => {
+    const { title } = openItemText(i, t);
+    return (
+      <li key={`${i.step} ${title}`}>
+        <button
+          type="button"
+          onClick={() => goToOpenItem(i)}
+          className="cursor-pointer text-left underline underline-offset-2 hover:text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:text-accent-400"
+        >
+          {t.common.steps[i.step].title}: {title}
+        </button>
+      </li>
+    );
+  };
+  // At least those are all named.
+  const shown = Math.max(SHOWN, all.filter(put).length);
   return (
-    <ul className="list-disc pl-4">
-      {open.slice(0, SHOWN).map((i) => {
-        const { title } = openItemText(i, t);
-        return (
-          <li key={`${i.step} ${title}`}>
-            {t.common.steps[i.step].title}: {title}
-          </li>
-        );
-      })}
-      {open.length > SHOWN && <li>{t.output.view.unfinished.more(open.length - SHOWN)}</li>}
-    </ul>
+    <>
+      <ul className="list-disc pl-4">{open.slice(0, shown).map(line)}</ul>
+      {open.length > shown && (
+        <details>
+          <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-accent-500">
+            {t.output.view.unfinished.more(open.length - shown)}
+          </summary>
+          <ul className="list-disc pl-4">{open.slice(shown).map(line)}</ul>
+        </details>
+      )}
+    </>
   );
 }
 

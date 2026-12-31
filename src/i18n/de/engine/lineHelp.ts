@@ -13,6 +13,11 @@ export const lineHelp: Translation<typeof en> = {
         'Mehr als die Hälfte der Stimmen fehlt. Gäste, die laufen, laufen weiter, aber nichts lässt sich starten, stoppen oder ändern. Mit HA starten sich Server selbst neu.',
       todo: 'Bring die fehlenden Server zurück: zuerst den Strom, dann die Netzwerkkabel und Switches von Corosync. Erzwing keine Mehrheit mit `pvecm expected 1`, solange ein anderer Server vielleicht noch läuft.',
     },
+    guestGone: {
+      means:
+        'Er war da, als sein Server ausfiel, und ist seither auf keinem Server. Seine Disks liegen vielleicht nur auf dem alten.',
+      todo: 'Mach mit der Reparatur weiter: Ein Schritt davon holt ihn zurück. Schliess die Änderung nicht vorher ab.',
+    },
     offline: {
       means:
         'Die anderen sehen diesen Server nicht. Seine Gäste stehen still, ausser HA hat sie anderswo gestartet.',

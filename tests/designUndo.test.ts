@@ -1,3 +1,4 @@
+import { withSwitchOwned } from '../src/model/order.ts';
 /// <reference types="node" />
 import { seats } from '../src/engine/serverNets.ts';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -106,6 +107,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   changeRooms: (s) => s().changeRooms((c) => withNewUps(c, 'b')),
   changeStorages: (s) => s().changeStorages((c) => withNewStorage(c, 'shared-file')),
   changeSwitches: (s) => s().changeSwitches((c) => withSwitchCount(c, 4)),
+  changeOrder: (s) => s().changeOrder((c) => withSwitchOwned(c, 0, true)),
   setOrderThere: (s) => s().setOrderThere('switches', true, false),
   setSwitchFaces: (s) => {
     const [face] = switchFaces(s().config, planNetwork(s().config));

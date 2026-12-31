@@ -219,7 +219,10 @@ export const backupRules: Rule[] = [
             detail: t.backup['operations.no-subscription'].detail,
             inputs: {},
           }
-        : null,
+        : // Without HA it is a choice, and still not what production needs.
+          config.backup.repository === 'no-subscription'
+          ? undefined
+          : null,
   },
   {
     id: 'operations.gpu-ha',

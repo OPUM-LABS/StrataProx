@@ -167,6 +167,8 @@ export const bom = {
     `${vms === 1 ? '1 VM' : `${vms} VMs`} × ${cores} virtual cores; needs a subscription or Software Assurance`,
   cal: (type: 'user' | 'device', rds: boolean): string =>
     `Windows Server 2025 ${rds ? 'RDS ' : ''}CAL, ${type === 'user' ? 'user' : 'device'}`,
+  calOpen: 'Client access licences (CAL) for Windows Server',
+  calOpenReason: 'one per user or device: nobody has said how many',
   calReason: 'one per user or device that uses a Windows server',
   rdsReason: 'for remote desktops, in addition to the CAL',
   manager: 'Server for the Proxmox Datacenter Manager, 2 cores, 4 GB RAM, two disks from 40 GB',
@@ -187,6 +189,10 @@ export const bom = {
   veeam: 'Veeam Backup & Replication server',
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
   dualNics: 'two NICs, one per switch',
+  hostPorts: (ports: string) => `with ${ports} for the network`,
+  switchOther: 'the other one is there already',
+  cableUnfit: (n: number) =>
+    `do not order yet: ${n === 1 ? 'one goes' : `${n} go`} into no port of the switch, it has RJ45 there`,
   bothSwitches: 'ports on both switches',
   offsite: 'Offsite backup target',
   offsiteReason: 'second PBS or storage for the offsite copy',

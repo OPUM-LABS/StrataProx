@@ -251,6 +251,7 @@ function How({
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const networks = guestNetworks(config, plan);
+  const [unknown] = useState(() => hints.some((x) => x === 'system' || x === 'size'));
   const box = (label: string, on: boolean, set: (v: boolean) => void) => (
     <label className="flex items-center gap-2 text-sm">
       <input
@@ -267,7 +268,8 @@ function How({
       <Fold
         title={h.details}
         text={h.detailsText}
-        startsOpen={hints.some((x) => x === 'system' || x === 'size')}
+        // It stays as it was while somebody fills it in.
+        startsOpen={unknown}
       >
         <div className="flex flex-wrap items-start gap-4">
           <Field label={m.fields.name} className="w-56">

@@ -40,7 +40,7 @@ describe('a server on the order list', () => {
       [6, 2, '1 GbE network port, RJ45'],
       [12, 4, '10 GbE network port, SFP+'],
       [6, 2, 'Boot SSD, 480 GB'],
-      [18, 6, 'SATA/SAS SSD, 3.84 TB (ZFS pool)'],
+      [18, 6, 'SATA/SAS SSD, 3.84 TB (ZFS pool), enterprise class with power-loss protection'],
     ]);
   });
 

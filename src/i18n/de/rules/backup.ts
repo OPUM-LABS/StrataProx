@@ -30,7 +30,7 @@ export const backup: Translation<typeof en> = {
       'Die Offsite-Kopie steht in einem anderen Raum desselben Gebäudes: Sie übersteht einen Brand im Serverraum, aber keinen, der das Gebäude erfasst, und auch kein Hochwasser oder einen Einbruch dort. Eine Kopie ausserhalb des Gebäudes (anderer Standort oder Anbieter) deckt das ab.',
   },
   'backup.guest-left-out': {
-    label: 'Jede geplante VM ist in einem Backup-Job',
+    label: 'Jede VM, die noch angelegt wird, ist in einem Backup-Job',
     title: (n) =>
       n === 1 ? 'Eine VM ist in keinem Backup-Job' : `${n} VMs sind in keinem Backup-Job`,
     detail:

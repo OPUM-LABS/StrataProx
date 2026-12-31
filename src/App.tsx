@@ -66,6 +66,7 @@ import { ServicesView } from './components/services/ServicesView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { isBuilt } from './engine/changePicture.ts';
 import { useDateLocale, useDocumentLang, useT } from './i18n/index.ts';
+import { JobReads } from './components/guided/JobReads.tsx';
 import { ProjectSyncBanner } from './components/service/ProjectSyncBanner.tsx';
 import { ReadWindow } from './components/service/ReadWindow.tsx';
 import { Banner } from './components/ui/Banner.tsx';
@@ -440,6 +441,7 @@ export default function App() {
             tabIndex={-1}
             className="flex min-w-0 flex-col gap-4 outline-none max-lg:pb-20 print:pb-0"
           >
+            <JobReads key={activeId} />
             <ProjectSyncBanner quiet={route.view === 'projects' || route.view === 'customers'} />
             {/* Someone new reads first what to do. */}
             {!first && route.view === 'output' && notice}

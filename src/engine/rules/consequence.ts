@@ -33,6 +33,9 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['quorum.even-no-qdevice', 'quorum.qdevice-odd', 'quorum.qdevice-room'],
     ...['quorum.qdevice-placement', 'quorum.qdevice-single-uplink'],
     ...['compute.ram-fit', 'compute.ha-headroom', 'compute.guest-fit', 'windows.after-failure'],
+    'compute.load-list',
+    // How long everybody waits after a loss: whoever pays asks about that first.
+    'backup.slow-line',
     ...['compute.room-headroom', 'live.ceph-monitors', 'live.replication'],
     ...['spof.single-nic', 'spof.single-switch', 'spof.single-uplink', 'spof.nas'],
     ...['spof.boot-disk', 'corosync.no-dedicated-link', 'corosync.single-link'],
@@ -125,7 +128,6 @@ const BY: Record<Consequence, readonly string[]> = {
       'network.slow-links',
       'network.slow-migration',
       'network.slow-switch-ports',
-      'backup.slow-line',
       'network.switch-vlan',
       'network.no-vlan',
       'sdn.slow-tunnels',

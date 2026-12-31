@@ -51,6 +51,8 @@ export const guestRules: Rule[] = [
     evaluate: ({ config, guests, t }) => {
       const jobs = plannedJobs(config);
       if (jobs.length === 0 || jobs.some((j) => j.all && j.guests.length === 0)) return null;
+      // Those on the servers are looked at by themselves (live.guest-backup).
+      if (planned(guests).length === 0) return undefined;
       const left = planned(guests).filter((g) => !jobs.some((j) => inJob(j, g)));
       if (left.length === 0) return null;
       const r = t.backup['backup.guest-left-out'];
@@ -96,7 +98,8 @@ export const guestRules: Rule[] = [
     field: 'network.bridges',
     docs: DOCS.networkConfig,
     evaluate: ({ config, before, guests, homes, t, locale }) => {
-      if (!before) return undefined;
+      if (!before || JSON.stringify(before.network) === JSON.stringify(config.network))
+        return undefined;
       const { moved, elsewhere } = guestReach(before, config, guests, { homes });
       const r = t.network['network.vms-moved'];
       const all = moved.length > 0 ? moved : elsewhere;

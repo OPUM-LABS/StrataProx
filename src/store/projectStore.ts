@@ -305,6 +305,8 @@ export interface ProjectState extends ProjectData {
   setCurrency: (currency: Currency) => void;
   /** Already there or not needed; `usual` = what counts without saying so. */
   setOrderThere: (line: string, there: boolean, usual: boolean) => void;
+  /** An edit of model/order.ts. */
+  changeOrder: (edit: (c: Config) => Config) => void;
   setServerThere: (node: number, there: boolean) => void;
   /** What is ordered by now; null = nothing. */
   setOrdered: (ordered: Record<string, number> | null) => void;
@@ -1112,6 +1114,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), true),
           setOrderThere: (line, there, usual) =>
             setConfig((c) => withThere(c, line, there, usual), true),
+          changeOrder: (edit) => setConfig(edit, true),
           setOrdered: (ordered) =>
             setConfig((c) => withOrder(c, { ordered: ordered ?? undefined }), true),
           setServerThere: (node, there) =>

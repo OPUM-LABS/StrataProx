@@ -265,6 +265,8 @@ export interface ProjectInfo {
   marked?: boolean;
   /** What somebody called this version. */
   label?: string;
+  /** The change that was open in it. */
+  change?: string;
   /** Names this revision: after a backup was put back, a number can stand for another one. */
   tag?: string;
   /** Whose it is. */

@@ -546,13 +546,18 @@ export const network: Translation<typeof en> = {
     label: 'Jeder Switch ist mit etwas verbunden',
     title: (switches) => `Hier steckt nichts: ${switches}`,
     detail:
-      'Kein Server, kein Gerät und kein anderer Switch hat ein Kabel dorthin, also erreicht dort nichts das übrige Netzwerk. Klick einen freien Port an und steck ein Kabel zu einem anderen Switch ein, oder entfern den Switch.',
+      'Kein Server, kein Gerät und kein anderer Switch hat ein Kabel dorthin, also erreicht dort nichts das übrige Netzwerk. Ist der Switch nur für die Fernwartung da, wähl ihn unter Netzwerk → Switches & Kabel, Fernwartung. Sonst steck ein Kabel zu einem anderen Switch ein, oder entfern ihn.',
   },
   'network.switch-ports': {
     label: 'Die Switches haben genug Ports',
     title: 'Zu wenige Switch-Ports',
     detail: (needed, available, letters, switches) =>
       `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen grösseren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
+    socketTitle: (n) =>
+      `${n === 1 ? '1 Kabel passt' : `${n} Kabel passen`} nicht in die Anschlüsse des Switches`,
+    socket: (where, slots) =>
+      `Ports sind frei, aber mit dem anderen Anschluss: ${where}. Hat der Switch andere Anschlüsse als gezeichnet, sag es unter Netzwerk, „Was hast du?“. Sonst nimm einen anderen Switch${slots ? ' oder Module für die Schächte der Server, die aus SFP+ RJ45 machen (10GBASE-T; frag nach, ob die Netzwerkkarte sie nimmt), und wähl bei den Servern RJ45' : ''}.`,
+    socketAt: (title, has, cables) => `${title} hat noch ${has} für ${cables}`,
     noPort: (what) =>
       `Kein freier Port am Switch ist schnell genug und hat den richtigen Anschluss für: ${what}. Trag unter Switches & Kabel mehr oder andere Ports ein, oder lass das zweite Kabel eines Servers weg.`,
   },

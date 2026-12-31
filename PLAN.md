@@ -1126,6 +1126,24 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What the nineteenth round of testers found, and the ports of each server as a list** (nine invented people).
+  - Dead server: only disks that were in Ceph are asked for where one is erased (`CEPH-DISK`), named with size and serial
+    number beside those never to touch; its guests stay on the emergency page after a read (`livedOn`); what only it had
+    counts as open until it is back; a read ticks more steps; who has no backup is named with the command.
+  - Networking: the same answers give the same plan. Cables between two switches that follow from an answer have no fixed
+    port (`SwitchItem.planned`) and come before devices nobody has said the speed of. A wrong socket is no lack of ports
+    (`SwitchFace.unfit`); leaving out a cable is never offered for it, and is named as the loss it is.
+  - One of two switches can be there already (`model/order.ts` `ownsSwitch`); VLANs are asked with the switch; a tick right
+    after a number is no longer lost (`lib/afterClick.ts`).
+  - VMs: a list that needs more than the number somebody gave is a finding (`compute.load-list`); one that fits on no server
+    is named before it moves; a size for the servers is proposed; the class of the SSDs is asked.
+  - Papers: a switch failure says the same as the simulation, with the guests by name; the handover record names what ends
+    in an outage; an accepted risk is no fault any more; nothing important is hidden behind “and 1 more”.
+  - Operation: a backup that ends counts on every page (`JobReads.tsx`); the copy of a restore test is nobody's guest; the
+    bell names what the last read found wrong; a server that is switched on again gets its time; “Bring it back” outlives a
+    reload.
+  - Beside the design check, `engine/portList.ts` and `health/PortList.tsx` replace the coloured strip: each port with its
+    use, speed and switch, one list for servers that are alike; a click opens the port.
 - ✅ **What two testers met on the start of Networking** (round 18: one knows IP addresses, one is a teacher).
   - RJ45 or SFP+ is asked once, beside the speed (`network.jacks`, `model/jacks.ts`): servers, switches, cables and the
     order list follow. Until somebody says it, the order list marks these lines as open.

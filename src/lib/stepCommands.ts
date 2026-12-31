@@ -14,6 +14,7 @@ const LOOKS = [
   /^ceph (-s|osd (tree|metadata|perf)\b)/,
   /^ha-manager status\b/,
   /^journalctl\b/,
+  /^ls -l\b/,
   /^pct list\b/,
   /^ps -/,
   /^pvecm status\b/,

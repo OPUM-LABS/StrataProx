@@ -306,7 +306,9 @@ export const output = {
       sameDisk:
         'The old and the new disk have the same name: look them up again, else the pool replaces the disk with itself.',
       names: {
-        'OLD-DISK': 'The failed disk, as zpool status calls it',
+        'CEPH-DISK':
+          'A disk that was in Ceph before, as “ceph-volume lvm list” names it, for example nvme0n1. Never one of the disks to keep',
+        'OLD-DISK': 'The disk that goes out, as zpool status calls it',
         'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
         'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
         'POOL-ID': 'The number of the old pool rpool, as zpool import lists it',
@@ -461,7 +463,8 @@ export const output = {
       unused: 'Unused',
     } satisfies Record<LinkPurpose, string>,
     cablingTitle: (mode: string) => `Mesh cabling — ${mode}`,
-    cablingDescription: 'Connect these ports directly with DAC/fibre cables; no switch in between.',
+    cablingDescription:
+      'Connect these ports directly with the cables of the order list; no switch in between.',
     colCable: 'Cable',
     colFrom: 'From',
     colTo: 'To',
@@ -588,6 +591,10 @@ export const output = {
       `The firewall is switched on, but does not run: ${servers}`,
     zfsOk: 'Every ZFS pool is online and without errors.',
     /** Only the disks Proxmox VE is on have ZFS. */
+    uncoveredAccepted: (n: number) =>
+      n === 1
+        ? '1 guest is in no backup job: accepted in the design check.'
+        : `${n} guests are in no backup job: accepted in the design check.`,
     zfsSystem: 'The system disks are online and without errors (ZFS).',
     systemPool: (pool: string) => `${pool} (the system disks)`,
     zfsBad: (host: string, pools: string) =>
@@ -816,7 +823,8 @@ export const output = {
     wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
     memory: {
       title: 'Swap and RAM at their worst',
-      unread: 'The last read does not tell. A read with the current collector script does.',
+      unread:
+        'The servers do not tell it: Proxmox VE has not recorded it yet, or the last read is of an older collector script.',
       text: 'What Proxmox VE recorded before the last read. The cache of ZFS counts as free, as it gives way.',
       server: 'Server',
       what: 'What',
@@ -838,7 +846,7 @@ export const output = {
       intro:
         'Your cluster as a document for others: choose how much it tells, then export it. It holds what was read on the servers and what you confirm here.',
       levels: {
-        page: 'For whoever decides: what it is, what it protects against and what it costs, on one page.',
+        page: 'For whoever decides, on one page: what it is, what happens when something fails, and what it costs once prices are entered.',
         overview: 'For a customer or management: the installation in plain words.',
         design: 'For an IT team: the overview plus network, addresses, ports and checks.',
         full: 'For whoever runs it: also the routines. The steps to set up a server can be added.',
@@ -886,6 +894,10 @@ export const output = {
         `The design has changed since: ${what}. The documents say “without warranty” again until somebody has checked the plan anew.`,
       takeBack: 'Take the approval back',
       open: (n: number) => (n === 1 ? '1 thing is still open:' : `${n} things are still open:`),
+      broken: (n: number) =>
+        n === 1
+          ? 'Wrong on the servers right now:'
+          : `${n} things are wrong on the servers right now:`,
       openText: 'You can approve the plan all the same.',
       name: 'Your name',
       company: 'Company',
@@ -901,7 +913,7 @@ export const output = {
     levelNav: 'Level of detail',
     level: 'How much should the document tell?',
     levels: {
-      page: 'For whoever decides: what it is, what it protects against and what it costs, on one page.',
+      page: 'For whoever decides, on one page: what it is, what happens when something fails, and what it costs once prices are entered.',
       overview: 'For a customer or management: the solution in plain words, without commands.',
       design: 'For an IT team: the overview plus network, addresses, ports and checks.',
       full: 'For whoever builds it: everything, with every step, command and script.',
@@ -936,8 +948,8 @@ export const output = {
     pdfText: 'Opens the print dialog. Choose “Save as PDF” there.',
     changeOpen: (name: string) => `The document shows the cluster before the change “${name}”`,
     changeOpenText: 'As soon as you finish the change, it shows the target.',
-    changeWaitsText: (name: string) =>
-      `“${name}” waits meanwhile and may be on the servers in part: the document says so at its beginning.`,
+    changeWaitsText: (names: readonly string[]) =>
+      `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'waits' : 'wait'} meanwhile and may be on the servers in part: the document says so at its beginning.`,
     printOrPdf: 'Print or PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText: 'Copies headings, lists and tables to paste. Copy the diagram separately.',

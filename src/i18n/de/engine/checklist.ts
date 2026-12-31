@@ -95,7 +95,7 @@ export const checklist: Translation<typeof en> = {
     mlag: 'MLAG/MC-LAG oder Stacking über beide Switches',
     links:
       'die Kabel zwischen Switches gebündelt wie in der Spalte „LAG“ (ein Stack macht das selbst)',
-    jumbo: 'MTU 9000 (Jumbo Frames) auf allen Storage-Ports',
+    jumbo: 'MTU 9000 (Jumbo Frames) auf allen Speicher-Ports',
     portDescriptions: 'Port-Beschreibungen mit Server- und NIC-Namen',
     detail: (items: string[]) => `Vorbereiten: ${items.join('; ')}.`,
     cablingNote:
@@ -110,7 +110,7 @@ export const checklist: Translation<typeof en> = {
         'LAG',
         'Geschwindigkeit',
         'ungetaggt',
-        'tagged',
+        'getaggt',
         'MTU',
         'Beschreibung',
       ],
@@ -128,10 +128,12 @@ export const checklist: Translation<typeof en> = {
       'LAG',
       'Geschwindigkeit',
       'VLAN ungetaggt',
-      'VLANs tagged',
+      'VLANs getaggt',
       'MTU',
       'Beschreibung',
     ],
+    statusTitle: 'Status',
+    notThere: 'beim letzten Lesen nicht auf dem Server',
     suggested:
       'Ein Port in Klammern ist ein Vorschlag von StrataProx, wie im Bild: Noch niemand hat eingetragen, welche Ports der Switch wirklich hat. Hol das unter Netzwerk → Switches & Kabel nach, bevor du die Kabel einsteckst.',
     assumedAll:
@@ -142,7 +144,8 @@ export const checklist: Translation<typeof en> = {
   },
   'prep.mesh-cabling': {
     title: 'Full Mesh verkabeln',
-    detail: 'Die Mesh-Ports direkt verbinden (DAC/Glasfaser), ohne Switch dazwischen:',
+    detail: (jacks) =>
+      `Die Mesh-Ports direkt mit ${jacks ? 'Netzwerkkabeln (Cat 6A)' : 'DAC- oder Glasfaserkabeln, wie auf der Bestellliste,'} verbinden, ohne Switch dazwischen:`,
     cable: (n: number, a: string, b: string) => `# Kabel ${n}: ${a}  ⇄  ${b}`,
   },
   'prep.dns-ntp': {
@@ -1152,7 +1155,7 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
     detailSingle:
       'Ein Wartungsfenster einplanen: Die Gäste stehen, während der Server nach einem Kernel-Update neu startet.',
     eachServer: '# auf jedem Server der Reihe nach',
-    nooutComment: '# einmal, vor dem ersten Server: kein Rebalancing während eines Neustarts',
+    nooutComment: '# einmal, vor dem ersten Server: kein Umverteilen während eines Neustarts',
     rebootComment: '# nur, wenn ein neuer Kernel installiert wurde',
     healthComment: '# vor dem nächsten Server: alle OSDs up, nur die noout-Warnung bleibt',
     unsetComment: '# einmal, nach dem letzten Server',

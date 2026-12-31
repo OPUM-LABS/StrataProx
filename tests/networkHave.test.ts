@@ -68,10 +68,11 @@ describe('RJ45 or SFP+', () => {
   it('can differ, and then the card says that no cable fits both', () => {
     let c = withServersJack(plan(2, 1, 2, [16, 4]), 'sfp');
     c = withSwitchJack(c, ['0'], 'rj45');
-    expect(way(c, 'switched')).toMatchObject({ mixed: true, tone: 'no' });
+    expect(way(c, 'switched')).toMatchObject({ mixed: ['Switch'], tone: 'no' });
     // RJ45 at the servers goes into slots, with a module.
     c = withSwitchJack(withServersJack(c, 'rj45'), ['0'], 'sfp');
-    expect(way(c, 'switched').mixed).toBe(false);
+    expect(way(c, 'switched').mixed).toEqual([]);
+    expect(way(c, 'switched').modules).toBeGreaterThan(0);
   });
 
   it('takes the answer back, and what was chosen at single ports against it', () => {

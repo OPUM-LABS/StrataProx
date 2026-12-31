@@ -1,3 +1,4 @@
+import { repairEdited } from '../../lib/pausedChange.ts';
 import { useAttention } from '../operation/useOperation.ts';
 import { useEditAnswers, usePendingEdits } from '../change/usePendingEdits.ts';
 import {
@@ -75,6 +76,8 @@ export function TopBar({
   const name = useProject((s) => s.config.meta.name);
   const changeName = useProject((s) => s.change?.name ?? null);
   const repairs = useProject((s) => s.change?.repair !== undefined);
+  /** Something was put into the repair: then the design is not as the cluster was. */
+  const edited = useProject((s) => repairEdited(s.change, s.config));
   const openChange = useProject((s) => s.change);
   const waitsToo = waitingChanges(openChange).map((w) => w.change.name);
   const running = useProject(isHandedOver);
@@ -262,11 +265,13 @@ export function TopBar({
             <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden />
             <strong className="font-semibold">{t.projects.change.banner(changeName)}</strong>
             <span>
-              {waitsToo.length > 0
-                ? t.projects.change.paused.bar(waitsToo)
-                : repairs
-                  ? t.projects.change.bannerRepair
-                  : t.projects.change.bannerText}
+              {repairs && edited
+                ? t.projects.change.bannerRepairEdited
+                : waitsToo.length > 0
+                  ? t.projects.change.paused.bar(waitsToo)
+                  : repairs
+                    ? t.projects.change.bannerRepair
+                    : t.projects.change.bannerText}
             </span>
             {view !== 'change' && (
               <button

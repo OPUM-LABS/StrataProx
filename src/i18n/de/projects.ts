@@ -119,6 +119,7 @@ export const projects: Translation<typeof en> = {
     none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
     named: (name) => `damals „${name}“ benannt`,
     byRead: 'Server vom nächtlichen Lesen aktualisiert',
+    withChange: (change) => `mit der offenen Änderung „${change}“`,
     marked:
       'Vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder anderen Servern',
     openCopy: 'Als Kopie hinzufügen',
@@ -984,6 +985,7 @@ export const projects: Translation<typeof en> = {
     page: 'Den Cluster ändern',
     onPage: 'Auf dieser Seite',
     banner: (name) => `Änderung „${name}“ ist offen`,
+    bannerRepairEdited: 'Etwas wird ersetzt, und die Planung hat eine Bearbeitung, die dazugehört.',
     bannerRepair: 'Etwas wird ersetzt. Die Planung bleibt, wie sie ist.',
     bannerText:
       'Die Planung bearbeitet das Ziel: wie der Cluster danach aussehen soll, nicht den Cluster, wie er heute läuft.',
@@ -1128,7 +1130,7 @@ export const projects: Translation<typeof en> = {
         findSerial: (disk) =>
           `# ${disk} hat selbst Probleme gemeldet: So findest du ihren festen Namen`,
         swapTitle: 'Die alte Disk herausnehmen und die neue einsetzen',
-        swap: 'Die neue ist mindestens so gross wie die alte. Bei den meisten Servern geht das im Betrieb; wenn nicht, verschieb zuerst die Gäste und schalte den Server aus.',
+        swap: 'Die neue ist mindestens so gross wie die alte. Bei den meisten Servern geht das im Betrieb; wenn nicht, muss der Server aus sein: Verschieb zuerst seine Gäste und fahr jene herunter, die nicht umziehen können, zum Beispiel die auf diesem Pool.',
         offline: '# falls sie noch steckt',
         swapNow: '# die Disk tauschen, dann:',
         id: '# der Name mit der Seriennummer der neuen ist <NEW-DISK>',
@@ -1209,11 +1211,11 @@ export const projects: Translation<typeof en> = {
       'Die Änderung abschliessen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
     finishDiffers: 'Wie zuletzt gelesen, sind die Server noch nicht wie geplant:',
     finishOpen: (open) =>
-      `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann hält StrataProx das Ziel für den laufenden Cluster.`,
+      `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann gilt das Ziel in StrataProx als der laufende Cluster.`,
     cancelDead: (done, host) =>
       `${done === 1 ? 'Ein Schritt ist' : `${done} Schritte sind`} abgehakt. Abbrechen setzt nur das Projekt zurück, nicht die Server: Was woanders gestartet wurde, bleibt dort, und ist ${host} aus dem Cluster entfernt, kommt er nicht von selbst zurück. Brich nur ab, wenn ${host} wieder läuft und nicht entfernt wurde. Trotzdem abbrechen?`,
-    cancelStarted: (done) =>
-      `${done === 1 ? 'Ein Schritt der Änderung ist' : `${done} Schritte der Änderung sind`} abgehakt, die Server sind also wohl nicht mehr wie vorher. Abbrechen setzt nur das Projekt zurück, nicht die Server. Die Schritte zuerst auf den Servern rückgängig machen, oder die Änderung stattdessen abschliessen. Trotzdem abbrechen?`,
+    cancelStarted: (ticked, done) =>
+      `${ticked === 1 ? 'Ein Schritt ist' : `${ticked} Schritte sind`} abgehakt${ticked > done ? `, ${done} davon von der Änderung selbst` : ''}, die Server sind also wohl nicht mehr wie vorher. Abbrechen setzt nur das Projekt zurück, nicht die Server. Die Schritte zuerst auf den Servern rückgängig machen, oder die Änderung stattdessen abschliessen. Trotzdem abbrechen?`,
     notPossible: 'Jetzt nicht möglich: warum, und was du tun kannst',
     cancel: 'Änderung abbrechen',
     changeName: 'Name der Änderung',
@@ -1313,7 +1315,7 @@ export const projects: Translation<typeof en> = {
         intro: 'Sicherstellen, dass du zurück kannst, und von einem gesunden Cluster aus beginnen.',
         introFailed: 'Sicherstellen, dass sonst nichts kaputt ist und dass es Backups gibt.',
       },
-      change: { title: 'Ändern', intro: 'Ein Schritt pro Unterschied, in dieser Reihenfolge.' },
+      change: { title: 'Ändern', intro: 'Ein Schritt nach dem anderen, in dieser Reihenfolge.' },
       after: { title: 'Nachher', intro: 'Wieder gesund, und so, wie das Ziel sagt.' },
     },
     progress: (done, total) => `${done} von ${total} Schritten erledigt`,

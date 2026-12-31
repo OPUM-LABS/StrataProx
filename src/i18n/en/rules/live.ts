@@ -82,7 +82,7 @@ export const live = {
       'These have snapshots older than 30 days. A snapshot is no backup: it lies on the same storage, keeps growing with every change and can fill it or slow the guest down. Delete those you no longer need.',
   },
   'live.corosync-link': {
-    label: 'Corosync has a second link',
+    label: 'Both Corosync links are set up on the servers',
     title: 'Corosync has only one link',
     detail:
       'If that network fails or is overloaded, the servers lose each other: the cluster can no longer be changed, and with HA the servers restart. Add a second link on another network, best on ports and switches of its own.',

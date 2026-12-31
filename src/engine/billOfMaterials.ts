@@ -1,3 +1,4 @@
+import { ownsSwitch } from '../model/order.ts';
 import { plugName } from './plugs.ts';
 import { portKinds, switchFaces } from './switchFaces.ts';
 import { ownModels, serverLine, SERVERS_LINE } from '../model/hardware.ts';
@@ -401,7 +402,11 @@ export function billOfMaterials(
   // ---- Network: the switches with the ports they need, then every cable
   const portPlan = switchPortPlan(config, plan);
   /** Those the servers are plugged into by themselves are alike; further ones stand for themselves. */
-  const alike = portPlan.switches.filter((s) => s.index < 2);
+  const both = portPlan.switches.filter((s) => s.index < 2);
+  // One of the two is there already: the other one is bought, with the ports that one needs.
+  const missing = both.filter((s) => !ownsSwitch(config, s.index));
+  const oneThere = missing.length > 0 && missing.length < both.length;
+  const alike = oneThere ? missing : both;
   const swCount = alike.length;
   const drawn = config.switchFaces ? switchFaces(config, plan, {}, locale) : [];
   /** The ports somebody entered: what the switch has or is to have, whatever is plugged in. */
@@ -445,7 +450,8 @@ export function billOfMaterials(
             : deviceSwitches(config, run.device, run.count, run.storage);
         return n + Array.from({ length: run.count }, (_, i) => homes[i % homes.length]!).filter(at).length; // prettier-ignore
       }, 0);
-    const others = devices((i) => i < 2);
+    const bought = (i: number) => alike.some((s) => s.index === i);
+    const others = devices(bought);
     add(
       'switches',
       'network',
@@ -458,8 +464,9 @@ export function billOfMaterials(
         // Where the ports are entered, each cable is looked at by itself.
         ...(copper && fast && !alike.every((s) => config.switchFaces?.faces[switchId(s.index)]) ? [t.switchCopper(copper)] : []), // prettier-ignore
         ...(others ? [t.switchOthers(others, swCount)] : []),
-        ...(devices((i) => i < 2, true) ? [t.switchRouter(devices((i) => i < 2, true), swCount)] : []), // prettier-ignore
+        ...(devices(bought, true) ? [t.switchRouter(devices(bought, true), swCount)] : []), // prettier-ignore
         ...(oobMost ? [t.oobPorts(oobMost)] : []),
+        ...(oneThere ? [t.switchOther] : []),
         t.switchUplinks,
         ...alike.flatMap((s) => entered(s.index, swCount > 1)),
       ].join('; '),
@@ -588,14 +595,17 @@ export function billOfMaterials(
     between?.lines.length && !config.rooms.distanceM
       ? { step: 'rooms', field: 'rooms.distanceM' }
       : 'cable';
+  /** Of these cables, those that go into no port of their switch: it has the other socket. */
+  const unfit = (id: string) =>
+    drawn.flatMap((f) => f.unfit).filter((c) => c.of === 'server' && id.startsWith(`${c.kind}-${c.speed}`)).length; // prettier-ignore
   for (const [id, { item, open, jack, uses }] of cables)
     add(
       id,
       'cables',
       sum(uses.map(([c]) => c)),
       item,
-      [...uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)), ...(jack ? [t.jackOpen] : [])].join('; '), // prettier-ignore
-      jack ? openJack : open ? { open: openAt } : {},
+      [...uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)), ...(jack ? [t.jackOpen] : []), ...(unfit(id) ? [t.cableUnfit(unfit(id))] : [])].join('; '), // prettier-ignore
+      jack ? openJack : unfit(id) ? { open: { step: 'network', field: 'network.have' } } : open ? { open: openAt } : {}, // prettier-ignore
     );
   for (const [name, { count, reason }] of modules)
     add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason); // prettier-ignore
@@ -667,7 +677,14 @@ export function billOfMaterials(
   const { pbsPlacement, offsiteCopy } = config.backup;
   // A host with a second NIC on the other switch says so (backup.dualUplink).
   const nics = (host: 'pbs' | 'veeam', reason: string) =>
-    dualHomed(config, host) ? `${reason}; ${t.dualNics}` : reason;
+    [reason, dualHomed(config, host) && t.dualNics, portsOf(host)].filter(Boolean).join('; ');
+  /** Its cables are on the list as well: they have to go into what it has. */
+  const portsOf = (host: 'pbs' | 'veeam') => {
+    // Between two rooms they are two lines of cables, and still the ports of one machine.
+    const its = runs.filter((r) => r.device === host);
+    const run = its[0] && { ...its[0], count: its.reduce((n, r) => n + r.count, 0) };
+    return run && t.hostPorts(`${run.count} × ${speed(run.speed)} ${connector(run.cable.kind, run.speed)}`); // prettier-ignore
+  };
   const { pbsDiskTb } = config.backup;
   const size = pbsDiskTb ? null : backupSize(config);
   const round = (tb: number) => num(tb < 10 ? Math.ceil(tb * 10) / 10 : Math.ceil(tb));
@@ -810,6 +827,8 @@ export function billOfMaterials(
           ? t.windowsByVm(w.vms, Math.max(8, w.vcpusPerVm))
           : t.windowsByCore(win.servers, win.cores!, win.sets),
       );
+    if (w.vms > 0 && w.cals === 0)
+      add('windows-cals', 'licences', 1, t.calOpen, t.calOpenReason, { open: { step: 'cluster', field: 'windows.cals' } }); // prettier-ignore
     if (w.cals) add('windows-cals', 'licences', w.cals, t.cal(w.calType, false), t.calReason);
     if (w.rdsCals) add('windows-rds', 'licences', w.rdsCals, t.cal(w.calType, true), t.rdsReason);
   }

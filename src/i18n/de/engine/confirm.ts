@@ -62,8 +62,8 @@ export const confirm: Translation<typeof en> = {
       question: 'Hat die Weboberfläche ein vertrauenswürdiges Zertifikat?',
     },
     diskEncryption: {
-      label: 'Verschlüsselung der Datendisks',
-      question: 'Sind die Datendisks in den Servern verschlüsselt?',
+      label: 'Verschlüsselung der Daten-Disks',
+      question: 'Sind die Daten-Disks in den Servern verschlüsselt?',
     },
     syslog: {
       label: 'Separate Kopie der Protokolle',

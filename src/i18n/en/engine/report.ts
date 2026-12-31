@@ -18,7 +18,7 @@ export const report = {
   } satisfies Record<ReportLevel, string>,
   chapters: {
     pageWhat: 'What it is',
-    pageBrings: 'What it protects against',
+    pageBrings: 'When something fails',
     pageMove: 'What the move means',
     pageCost: 'What it costs',
     pageNext: 'What comes next',
@@ -79,7 +79,7 @@ export const report = {
     missing: 'In this document, but not on the servers',
     missingText:
       'The document describes the installation as it was designed. The last read of the servers found these differences:',
-    more: (n: number) => `… and ${n} more`,
+    more: (n: number) => `… and ${n} more, named in the complete documentation`,
     open: (change: string, day: string) =>
       `A change is under way since ${day}: **${change}**. This document shows the installation as it was before it; parts of it may be different by now.`,
     waits: (change: string, day: string) =>
@@ -172,12 +172,13 @@ export const report = {
       reinstall: 'If it is broken for good: repair it, or install Proxmox VE again.',
       restoreAll: 'Add the backup storage again and restore the guests from it.',
       osdFind:
-        'Find the disk: `ceph osd tree down` shows the number of its OSD and the server, `ceph osd metadata <ID>` its serial number (device_ids). Without an answer, compare with the inventory.',
+        'Find the disk: `ceph osd tree down` shows the number of its OSD and the server, `ceph osd metadata <ID>` its serial number (device_ids). Without an answer, compare the label of the disk with the technical documentation, chapter “Inventory”.',
       osdWait: 'Wait until `ceph -s` says HEALTH_OK: the copies are then complete again.',
       oneDisk: 'Replace one disk at a time, with the steps in StrataProx under “Change”.',
       poolBeside: (pools: string) =>
         `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it, and ZFS copies the data over by itself: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. The steps with all names are in StrataProx under “Change”.`,
-      zfsFind: 'Find the disk: `zpool status` names it, the inventory has its serial number.',
+      zfsFind:
+        'Find the disk: `zpool status` names it, `ls -l /dev/disk/by-id/` shows its serial number.',
       zfsReplace:
         'Swap it, and ZFS copies the data over by itself: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Wait until `zpool status` shows no “resilver” any more.',
       bootFind:
@@ -466,7 +467,7 @@ export const report = {
     missing: (n: number, all: number) =>
       `${n} of ${all} items have no price yet, so the sum will be higher.`,
     notIncluded: (windows: boolean, offsite: boolean) =>
-      `Not included: power, installation by others, ${windows ? 'the Windows licences for these servers, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
+      `Not included: power, installation by others, ${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
     today: (from: string) => `For comparison, per year today: ${from}`,
     moving: {
       time: (from: number, to: number, line: string) =>
@@ -529,8 +530,8 @@ export const report = {
       'No data is lost, because the other disks of the server hold it as well. The disk is replaced while everything keeps running.',
     dataDiskCeph: (pools: string) =>
       `A disk of Ceph: no data is lost, because more copies exist, and it is replaced while everything keeps running. The pools beside it (${pools}) have only what is on their own server.`,
-    dataDiskSick: (pools: string) =>
-      `At the last read a disk was missing already in ${pools}: one more there can cost everything on it.`,
+    dataDiskSick: (pool: string, spare: number) =>
+      `At the last read a disk was missing or had errors in ${pool}: ${spare > 0 ? `${spare === 1 ? 'one more' : `${spare} more`} may fail there, then everything on it is lost` : 'one more there can cost everything on it'}.`,
     dataDiskText:
       'No data is lost, because more copies exist. The disk is replaced while everything keeps running.',
     systemDisk: 'One boot disk',
@@ -547,6 +548,11 @@ export const report = {
     wayOutText:
       'There is no internet, and nothing passes from one network to another, until it is replaced. The virtual machines themselves run on.',
     wayOutPair: 'The second one takes over.',
+    wayOutOpen: 'The way to the internet',
+    wayOutOpenText:
+      'Nobody has said yet what leads to the internet and from one network to another. If it fails, the virtual machines run on, but nobody reaches them from outside.',
+    switchVms: (bridge: string, names: string) =>
+      `On ${bridge}, so without a network if its switch fails: ${names}.`,
     switchStop: 'Connections are lost: some or all systems cannot be reached until it is replaced.',
     storage: 'The central storage',
     storageStop: 'All virtual machines on it stop until it is repaired or restored elsewhere.',
@@ -787,8 +793,8 @@ export const report = {
     vms: 'Virtual machines',
     data: 'Data',
     time: 'Time to copy all the data',
-    timeText: (from: number, to: number) =>
-      `about ${from} to ${to} hours in all, spread over several evenings; the first virtual machine shows how fast it really goes`,
+    timeText: (from: number, to: number, line: string) =>
+      `about ${from} to ${to} hours in all with a line of ${line} to the old servers, spread over several evenings; the first virtual machine shows how fast it really goes`,
     open: 'still open',
     stepsTitle: 'How it goes',
     steps: [
@@ -809,6 +815,8 @@ export const report = {
     diskOf: (size: string): string => `disk ${size}`,
     otherSize: (list: string) =>
       `The table shows what runs today. Another size is planned: ${list}.`,
+    sinceRead: (change: string) =>
+      `The servers were not read since the change **${change}** was finished: sizes are as in the design.`,
     plannedName: (name: string) => `${name} (planned)`,
     aheadText: (n: number) =>
       n === 1
@@ -900,6 +908,8 @@ export const report = {
     checksHead: ['Check', 'Passed', 'Date', 'Remarks'],
     passed: 'yes',
     failed: 'no',
+    untested:
+      'Not tested, as each of these ends in an outage: the design has nothing that takes over there.',
     openTitle: 'Open points',
     noOpen: 'The plan has no open warnings and no accepted risks.',
     openPoint: 'open',

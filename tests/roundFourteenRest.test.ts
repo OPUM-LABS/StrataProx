@@ -122,7 +122,8 @@ describe('findings', () => {
   it('asks whether the internet router can connect several networks', () => {
     const c = withStack(cleanConfig({}), 'linux');
     c.network.router = routedByAll(c, 'router');
-    expect(found(c, 'network.router-many')!.severity).toBe('warning');
+    // Only somebody who knows the box can say it: whoever says nothing is not better off.
+    expect(found(c, 'network.router-many')!.severity).toBe('info');
     c.network.router = routedByAll(c, 'firewall');
     expect(found(c, 'network.router-many')).toBeUndefined();
   });

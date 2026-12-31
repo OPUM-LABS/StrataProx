@@ -142,7 +142,7 @@ export const storage = {
       'Their traffic competes: a backup to a NAS or a Ceph recovery slows the VM disks of the other storage. Give each storage NICs of its own, or limit the bandwidth of backups and migrations.',
   },
   'storage.shared-single-uplink': {
-    label: 'Shared storage on both switches',
+    label: 'The shared storage itself has ports on both switches',
     title: (ids: string) => `${ids} hangs on one switch`,
     detailFiles:
       'If that switch fails, the files on it are out of reach until it is back: backups do not run, and ISO images are missing. The guests go on running. Cable the storage to both switches if that matters (Storage → “connected to”: pick both).',

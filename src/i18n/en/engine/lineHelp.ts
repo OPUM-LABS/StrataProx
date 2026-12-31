@@ -16,6 +16,11 @@ export const lineHelp = {
         'More than half of the votes are missing. Guests that run keep running, but nothing can be started, stopped or changed. With HA, servers restart themselves.',
       todo: 'Bring the missing servers back: power first, then the network cables and switches of Corosync. Do not force a majority with `pvecm expected 1` while another server may still be running.',
     },
+    guestGone: {
+      means:
+        'It was there when its server failed, and since then it is on no server. Its disks may be on the old server only.',
+      todo: 'Go on with the repair: a step of it brings the guest back. Do not finish the change before that.',
+    },
     offline: {
       means:
         'The others do not see this server. Its guests stand still, unless HA has started them elsewhere.',

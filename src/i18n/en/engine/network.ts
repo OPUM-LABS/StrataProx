@@ -155,6 +155,7 @@ export const network = {
     elsewhere: 'Another site',
     outside: 'Not in this plan',
     suggested: 'suggested',
+    notThere: 'not on the server at the last read',
     csvHeader: ['IP address', 'device', 'port', 'network', 'VLAN', 'subnet', 'status'],
   },
   oob: {

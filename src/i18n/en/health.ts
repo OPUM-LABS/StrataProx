@@ -105,7 +105,11 @@ export const health = {
       fastManagement: 'Put management and backups on the fastest ports',
       autoPorts: 'Let StrataProx arrange the ports',
       directStorage: 'Cable the servers directly to each other for the storage',
-      oneCable: 'Leave out the second cable of the servers that find no port for it',
+      oneCable:
+        'Leave out the second cable of the servers that find no port for it: they then hang on one switch',
+      maintenanceHere: 'Use this switch for remote maintenance alone',
+      countGuests: 'Count with the VMs in the list',
+      cablesBack: 'Plug the cables in again that were left out',
       shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,
     counted: {
@@ -179,6 +183,8 @@ export const health = {
   withChange: 'Design check, with the change',
   sidebar: {
     allClear: 'No critical findings and no warnings.',
+    whole: (all: number, here: number) =>
+      `${all === 1 ? '1 problem' : `${all} problems`} in the whole design, ${here === 0 ? 'none' : here} of ${all === 1 ? 'it' : 'them'} in this step.`,
     concerns: {
       step: 'In this step',
       guests: 'About the guests',
@@ -190,16 +196,22 @@ export const health = {
       n === 1 ? 'One question is still open:' : `${n} questions are still open:`,
     advice: (n: number) =>
       n === 1 ? '1 recommendation for this step' : `${n} recommendations for this step`,
-    ports: 'Ports per server',
-    portsHint:
-      'Number and width = speed in Gbit/s. The colours are those of the live topology: what a port carries.',
-    portUnused: 'not used',
-    portLost: 'down in the simulated failure',
-    lostLegend: (what: string) => `Red: what “${what}” takes down`,
-    rdmaLegend: 'RDMA (RoCE v2)',
-    hbaLegend: (speed: string) => `SAN via HBA (${speed})`,
-    portTitle: (name: string, speed: string, carries: string) => `${name} · ${speed} · ${carries}`,
-    portsRow: (host: string, ports: string) => `${host}: ${ports}`,
+    /** The ports of the servers, one line each. */
+    portList: {
+      title: 'Ports of each server',
+      titleOne: 'Ports of the server',
+      free: 'free',
+      theSwitch: 'Switch',
+      switches: (letters: string) => `Switch ${letters}`,
+      server: 'to the other servers',
+      router: 'internet router',
+      oneSwitch: 'only on one switch',
+      noCable: (n: number) => (n === 1 ? 'one without a cable' : `${n} without a cable`),
+      open: 'Opens this port under “Server ports”',
+      down: 'down',
+      lost: 'down in the simulated failure',
+      failure: (what: string) => `Simulated: ${what}`,
+    },
   },
   card: {
     goToOperation: 'To Operation',

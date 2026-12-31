@@ -181,7 +181,7 @@ export const networkRules: Rule[] = [
       const single = singleSwitchLinks(config, plan);
       // On single servers whose cables go elsewhere than those of the others.
       const apart = allNodes(config).flatMap((n) =>
-        config.network.nodeSwitches?.[String(n.index)]
+        config.network.nodeSwitches?.[String(n.index)] || config.network.noCable?.[String(n.index)]
           ? singleSwitchLinks(config, planForNode(config, n.index, plan), n.index)
               .filter((l) => !single.some((s) => s.link === l.link))
               .map((l) => ({ ...l, host: n.hostname }))
@@ -835,6 +835,21 @@ export const networkRules: Rule[] = [
       const plan = planNetwork(config);
       // Where the switches are drawn, their own ports count.
       const drawn = switchFaces(config, plan, {}, locale).filter((f) => f.homeless.length > 0);
+      const x = t.network['network.switch-ports'];
+      const unfit = drawn.flatMap((f) => f.unfit);
+      // There are ports enough: they only have the other socket.
+      if (unfit.length > 0 && unfit.length === drawn.flatMap((f) => f.homeless).length)
+        return {
+          severity: 'critical',
+          title: x.socketTitle(unfit.length),
+          detail: x.socket(
+            drawn.map((f) => x.socketAt(f.title, f.unfit[0]!.plug === 'sfp' ? 'RJ45' : 'SFP+', f.unfit.map(cableName).join(', '))).join('; '), // prettier-ignore
+            unfit.some((c) => c.plug === 'sfp' && c.of === 'server'),
+          ),
+          inputs: {
+            homeless: drawn.flatMap((f) => f.homeless.map((c) => `${f.id}/${c.key}`)).join('|'),
+          },
+        };
       if (drawn.length > 0) {
         const what = drawn.map((f) => `${f.title}: ${f.homeless.map(cableName).join(', ')}`);
         return {
@@ -846,7 +861,7 @@ export const networkRules: Rule[] = [
           },
         };
       }
-      if (config.switchFaces) return null;
+      if (Object.keys(config.switchFaces?.faces ?? {}).length > 0) return null;
       const ports = switchPortPlan(config, plan);
       const over = overfullSwitches(ports);
       if (over.length === 0) return null;
@@ -1013,7 +1028,8 @@ export const networkRules: Rule[] = [
       // One between two switches has two ends and is one cable.
       const count = new Set(wrong.map((w) => w.once)).size;
       return {
-        severity: some('no') || some('optics') ? 'critical' : 'warning',
+        // The modules are on the order list: with them it works.
+        severity: some('no') || some('optics') ? 'critical' : 'info',
         title: r.title(count, wrong.every((w) => w.misfit === 'module')), // prettier-ignore
         detail: r.detail({ no: some('no'), module: some('module'), optics: some('optics') }),
         items: wrong.map((w) => ({ name: w.cable, note: r.item(w.face, w.port, w.has, w.takes) })),
@@ -1047,7 +1063,7 @@ export const networkRules: Rule[] = [
     id: 'network.router-many',
     category: 'network',
     step: 'network',
-    field: 'network.router',
+    field: 'network.have.router',
     docs: DOCS.networkChoice,
     evaluate: ({ config, t, locale }) => {
       const router = routerOf(config);
@@ -1057,7 +1073,8 @@ export const networkRules: Rule[] = [
       if (nets.filter((n) => n.key !== 'oob').length < 2) return null;
       const r = t.network['network.router-many'];
       return {
-        severity: config.meta.running ? 'info' : 'warning',
+        // A question to whoever knows the box, and no mistake: whoever says nothing is not better off.
+        severity: 'info',
         title: r.title(nets.length),
         detail: r.detail(nets.map((n) => networkLabel(n, locale)).join(', ')),
         inputs: { nets: nets.map((n) => n.key).join() },

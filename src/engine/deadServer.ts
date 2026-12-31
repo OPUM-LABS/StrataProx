@@ -119,23 +119,33 @@ const guestsOf = (own: readonly OwnStorage[]): LiveGuest[] => [
   ...new Map(own.flatMap((s) => s.guests ?? []).map((g) => [g.id, g])).values(),
 ];
 
-export function keepDisks(host: string, own: readonly OwnStorage[], locale: Locale) {
+export function keepDisks(
+  host: string,
+  own: readonly OwnStorage[],
+  /** In use, and nothing read tells for what. */
+  unknown: readonly string[],
+  locale: Locale,
+) {
   const x = MESSAGES[locale].engine.change.repair;
   const ids = (list: readonly OwnStorage[]) => list.map((s) => s.id).join(', ');
   const [system, data] = [own.filter((s) => s.system), own.filter((s) => !s.system)];
   return {
     title: x.disksTitle(host),
     detail: [
-      x.disksDetail,
+      own.length > 0 && x.disksDetail,
+      unknown.length > 0 && x.disksUnknown,
       data.length > 0 && x.disksData(ids(data)),
       system.length > 0 && x.disksSystem(ids(system)),
     ]
       .filter(Boolean)
       .join(' '),
-    commands: own.flatMap((s) => [
-      `# ${s.id}: ${names(s) || (s.guests ? x.disksNoGuests : x.disksGuests(host))}`,
-      ...s.disks.map((d) => `#   ${d}`),
-    ]),
+    commands: [
+      ...own.flatMap((s) => [
+        `# ${s.id}: ${names(s) || (s.guests ? x.disksNoGuests : x.disksGuests(host))}`,
+        ...(s.disks.length > 0 ? s.disks.map((d) => `#   ${d}`) : [`#   ${x.disksNotRead}`]),
+      ]),
+      ...(unknown.length > 0 ? [`# ${x.disksUnknownList}`, ...unknown.map((d) => `#   ${d}`)] : []),
+    ],
   };
 }
 
@@ -233,4 +243,22 @@ export function goHome(
       ...templates.map((x) => `qm migrate ${x.id} ${host}   # ${MESSAGES[locale].engine.change.names.template(x.name)}`), // prettier-ignore
     ],
   };
+}
+
+/**
+ * The guests of a server as they were when it last lived. Once it is dead, a read of the others calls
+ * them off: then nobody would seem to miss it, just when that list is needed.
+ */
+export function livedOn(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  node: number,
+): LiveGuest[] | null {
+  const reads = Object.values(currentReads(servers)).sort((a, b) => (Date.parse(b.collectedAt) || 0) - (Date.parse(a.collectedAt) || 0)); // prettier-ignore
+  const newest = reads.find((f) => f.guests.list !== null);
+  if (!newest) return null;
+  const host = servers[String(node)]?.host || allNodes(config).find((n) => n.index === node)?.hostname; // prettier-ignore
+  if (newest.live.online?.includes(host ?? '') !== false)
+    return newest.guests.list!.filter((g) => g.node === host);
+  return knownDead(config, servers, node)?.guests ?? [];
 }

@@ -16,9 +16,8 @@ export const netStart: Translation<typeof en> = {
     remove: (what, speed) => `${what}: die Ports mit ${speed} entfernen`,
     more: 'Andere Ports',
     jackOf: (what) => `${what}: Buchsen der 10-GbE-Ports`,
-    jackOpen: 'RJ45 oder SFP+?',
+    jackOpen: (jack) => `Noch offen (${jack})`,
     jacks: { rj45: 'RJ45 (Netzwerkkabel)', sfp: 'SFP+ (Einschub)' },
-    jackPlanned: (jack) => `Bis dahin mit ${jack} geplant.`,
     there: 'Haben wir schon: nicht bestellen',
     proposed: 'Diese Zahlen sind nur ein Vorschlag. Ändere sie auf das, was der Switch hat.',
     asOne: 'Switches als einer',
@@ -33,6 +32,11 @@ export const netStart: Translation<typeof en> = {
     addresses: 'Dein Netzwerk',
     enterRouter: 'Router eintragen',
     routerAddress: 'Adresse deines Routers',
+    enterFirewall: 'Firewall eintragen',
+    firewallAddress: 'Adresse der Firewall zu den Servern hin',
+    whereFirewall:
+      'Jene, die sie zu den Servern hin hat oder bekommt: deren Gateway. Die Box der Internetleitung behält ihre eigene.',
+    exampleAddress: 'z. B. 192.168.1.1',
     whereRouter:
       'Auf einem Windows-PC: Öffne die Eingabeaufforderung und tipp ipconfig ein. Es ist das „Standardgateway“.',
     addressesOpen:
@@ -42,6 +46,9 @@ export const netStart: Translation<typeof en> = {
     switchCount: 'Wie viele Switches',
     maintenance: (letter) => `Switch ${letter} ist nur für die Fernwartung.`,
     eachSwitch: 'Jeder Switch',
+    different: 'Sie sind verschieden',
+    vlans: 'Er kann VLANs (jeder Switch, den man einstellen kann)',
+    noVlans: 'Dann braucht jedes Netz eigene Ports, und VMs können nicht in mehreren Netzen sein.',
     enter: 'Ports eintragen',
     unknownPorts: 'Dann siehst du unten, wie viele Ports sie brauchen.',
     toInternet: 'Ins Internet',
@@ -78,6 +85,15 @@ export const netStart: Translation<typeof en> = {
     together: 'Speicher und VMs teilen sich die Ports.',
     plain: 'Server und VMs erreichen alles über die Switches.',
     fits: 'Passt zu dem, was du hast',
+    fitsAsOne: 'Passt, wenn deine Switches als einer arbeiten können (MLAG oder Stacking)',
+    modules: (n) =>
+      n === 1
+        ? '1 Kabel braucht ein Modul am Switch: Es steht auf der Bestellliste'
+        : `${n} Kabel brauchen ein Modul am Switch: Sie stehen auf der Bestellliste`,
+    betweenSlow: (ports) => `Nur ${ports} zwischen den Switches`,
+    slower: (speed, who) => `Nur mit ${speed}: ${who}`,
+    noFew:
+      '„So wenig Kabel wie möglich“ wird nur durchgerechnet, solange alle Server die gleichen Ports haben.',
     works: 'Geht',
     missing: (n, speed) =>
       n === 1 ? `1 Port mit ${speed} fehlt` : `${n} Ports mit ${speed} fehlen`,
@@ -89,10 +105,9 @@ export const netStart: Translation<typeof en> = {
     portsOf: (n, who) => `${n} für ${who}`,
     between: 'die Kabel zwischen den Switches',
     vms: (ports) => `VMs eines Servers: ${ports}`,
-    asOne: 'Die Switches müssen als einer arbeiten können (MLAG oder Stacking)',
     full: (name) => `${name}: kein Port ist mehr frei`,
     theSwitch: 'Switch',
-    mixed: 'SFP+ an den Servern, RJ45 am Switch: Kein Kabel passt in beide',
+    mixed: (where) => `SFP+ an den Servern, RJ45 an ${where}: Kein Kabel passt in beide`,
     suggested: 'Vorschlag',
     chosen: 'Gewählt',
     byHand:

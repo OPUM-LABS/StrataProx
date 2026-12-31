@@ -184,8 +184,9 @@ export const moves = {
   range: (from: string, to: string) => `${from} to ${to}`,
   networks: {
     title: 'Which network is which?',
-    text: 'On the left as the old platform calls it, on the right the one of this design. It counts for every VM in it.',
+    text: 'On the left as the old platform calls it, on the right the one of this design. It counts for every VM in it. A VM that keeps its address needs the network this address belongs to; without a choice it comes into the first one for VMs.',
     open: 'choose …',
+    unnamed: 'VMs entered by hand',
     vlan: (n: number) => `VLAN ${n}`,
     other: (old: number, here: string) =>
       `There it is VLAN ${old}, here ${here}. The VMs keep their addresses only if both are the same network: ask whoever looks after the switches.`,

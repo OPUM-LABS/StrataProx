@@ -570,13 +570,19 @@ export const network = {
     label: 'Every switch is connected to something',
     title: (switches: string) => `Nothing is plugged into: ${switches}`,
     detail:
-      'No server, no device and no other switch has a cable to it, so nothing there reaches the rest of the network. Click a free port and plug in a cable to another switch, or remove the switch.',
+      'No server, no device and no other switch has a cable to it, so nothing there reaches the rest of the network. For a switch that is there for remote maintenance alone, choose it under Networking → Switches & cables, Remote maintenance. Otherwise plug in a cable to another switch, or remove it.',
   },
   'network.switch-ports': {
     label: 'The switches have enough ports',
     title: 'Not enough switch ports',
     detail: (needed: number, available: number, letters: string[], switches: number) =>
       `The servers need ${needed} port${needed === 1 ? '' : 's'} on ${switches === 1 ? 'the switch' : `Switch ${letters.join(' and ')}`}, but only ${available} ${available === 1 ? 'is' : 'are'} free. Use a larger switch, fewer cables per server, or more switches; the peer link and uplinks need ports of their own.`,
+    socketTitle: (n: number) =>
+      `${n === 1 ? '1 cable does' : `${n} cables do`} not go into the sockets of the switch`,
+    socket: (where: string, slots: boolean) =>
+      `Ports are free, but they have the other socket: ${where}. If the switch has other sockets than drawn, say so under Networking, “What do you have?”. If not, take another switch${slots ? ', or modules for the slots of the servers that turn SFP+ into RJ45 (10GBASE-T; ask whether the network card takes them), and choose RJ45 for the servers' : ''}.`,
+    socketAt: (title: string, has: string, cables: string) =>
+      `${title} has ${has} left for ${cables}`,
     noPort: (what: string) =>
       `No free port on the switch is fast enough and has the right connector for: ${what}. Enter more ports, or other ones, under Switches & cables, or leave out the second cable of a server.`,
   },

@@ -1,6 +1,11 @@
 import { EthernetPort, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { CEPH_MON_MGR_GB, computeSizing, formatGb } from '../../engine/computeSizing.ts';
+import {
+  CEPH_MON_MGR_GB,
+  computeSizing,
+  formatGb,
+  suggestedServer,
+} from '../../engine/computeSizing.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -70,6 +75,7 @@ export function HardwareSection() {
   );
   const together = nodes.length > DRAWN_ALONE && alike.length > 1 ? alike : [];
   const all = h.every;
+  const offer = suggestedServer(config);
 
   return (
     <FormSection id="compute" title={t.wizard.guide.titles.compute}>
@@ -78,6 +84,22 @@ export function HardwareSection() {
           {several ? h.every : h.one}
           <Info of={h.every}>{`${several ? `${h.everyHint} ` : ''}${c.description}`}</Info>
         </h3>
+        {offer && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <p>{h.offer(offer.cores, offer.ramGb)}</p>
+            <Button
+              onClick={() =>
+                set({
+                  socketsPerNode: 1,
+                  coresPerSocket: offer.cores,
+                  ramPerNodeGb: offer.ramGb,
+                })
+              }
+            >
+              {h.takeOffer}
+            </Button>
+          </div>
+        )}
         <div className={`${box} flex flex-wrap items-center gap-x-5 gap-y-3 px-3 py-3`}>
           <span data-field="cluster.compute.socketsPerNode">
             <Cell after="CPU">

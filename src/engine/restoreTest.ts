@@ -1,3 +1,4 @@
+import { testCopies } from './testCopy.ts';
 import {
   RestoreTestSchema,
   type ProjectConfig,
@@ -99,6 +100,8 @@ export function testId(config: ProjectConfig, servers: Servers, guests: readonly
   const taken = new Set([
     ...guests.map((g) => g.id),
     ...(readGuests(config, servers)?.guests ?? []).map((g) => g.id),
+    // One that was forgotten has its number still.
+    ...testCopies(servers).map((g) => g.id),
     ...reads.flatMap((f) => (f.templates ?? []).map((t) => t.id)),
   ]);
   let id = FIRST_ID;

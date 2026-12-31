@@ -36,6 +36,10 @@ export const doneSteps = (ticks: Ticks): string[] =>
     .filter(([k, v]) => v && isOfChange(k) && !/^change\.(before|after)\./.test(k))
     .map(([k]) => k);
 
+/** All of them, as the stages of the change count them. */
+export const tickedSteps = (ticks: Ticks): number =>
+  Object.entries(ticks).filter(([k, v]) => v && isOfChange(k)).length;
+
 /** Everything that waits, the one that goes on next first. */
 export const waitingChanges = (change: Change | undefined): PausedChange[] =>
   change?.paused ? [change.paused, ...waitingChanges(change.paused.change)] : [];
@@ -104,4 +108,17 @@ export function resumed(
       ...(change.guests && { guests: structuredClone(now.guests) }),
     },
   };
+}
+
+const seen = new WeakMap<ProjectConfig, boolean>();
+/** A repair changes nothing of the design by itself; what is different was put into it. */
+export function repairEdited(change: Change | undefined, config: ProjectConfig): boolean {
+  if (!change?.repair) return false;
+  const known = seen.get(config);
+  if (known !== undefined) return known;
+  const plain = (c: ProjectConfig) =>
+    JSON.stringify({ ...c, meta: null, report: null, order: null });
+  const is = plain(change.before) !== plain(config);
+  seen.set(config, is);
+  return is;
 }

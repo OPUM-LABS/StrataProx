@@ -732,11 +732,14 @@ export function connectionsIn(text: string): string[] {
 
 function infoOf(id: string, saved: Saved): ProjectInfo {
   let name = id;
+  let change = '';
   try {
-    const meta = (
-      JSON.parse(saved.text) as { project?: { config?: { meta?: { name?: unknown } } } }
-    ).project?.config?.meta;
+    const { project } = JSON.parse(saved.text) as {
+      project?: { config?: { meta?: { name?: unknown } }; change?: { name?: unknown } };
+    };
+    const meta = project?.config?.meta;
     if (typeof meta?.name === 'string') name = meta.name;
+    if (typeof project?.change?.name === 'string') change = project.change.name;
   } catch {
     // Checked when it was saved.
   }
@@ -749,6 +752,7 @@ function infoOf(id: string, saved: Saved): ProjectInfo {
     ...(saved.by && { by: saved.by }),
     ...(saved.marked && { marked: true }),
     ...(saved.label && { label: saved.label }),
+    ...(change && { change }),
     ...(saved.tags && { tag: tagOf(saved) }),
   };
 }

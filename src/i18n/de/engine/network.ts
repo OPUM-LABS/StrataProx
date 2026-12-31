@@ -122,7 +122,7 @@ export const network: Translation<typeof en> = {
     osdLossHost: (nodes, size, osds, host, nearfull) =>
       `Bei ${nodes} Servern und ${size} Kopien können die Daten einer ausgefallenen Disk nur auf ${plural(osds, 'das andere OSD', `die anderen ${osds} OSDs`)} in ${host} wandern, ${plural(osds, 'das', 'die')} unter der Nearfull-Marke von ${nearfull} bleiben ${plural(osds, 'muss', 'müssen')}.`,
     fillTarget: (nearfull) =>
-      `Hält den Normalbetrieb unter der Nearfull-Warnung von ${nearfull}, mit Reserve für Wachstum und Rebalancing.`,
+      `Hält den Normalbetrieb unter der Nearfull-Warnung von ${nearfull}, mit Reserve für Wachstum und Umverteilen.`,
   },
   /** The IP plan: devices, the address list and its CSV. */
   ipPlan: {
@@ -134,6 +134,7 @@ export const network: Translation<typeof en> = {
     elsewhere: 'Anderer Standort',
     outside: 'Nicht in diesem Plan',
     suggested: 'Vorschlag',
+    notThere: 'beim letzten Lesen nicht auf dem Server',
     csvHeader: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz', 'Status'],
   },
   oob: {

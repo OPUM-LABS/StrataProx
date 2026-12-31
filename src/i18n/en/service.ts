@@ -28,6 +28,9 @@ export const service = {
       version: 'A newer StrataProx is there',
       unread: (name: string) => `${name} could not be read`,
       unsent: (name: string) => `The last message did not get through: ${name}`,
+      today: (n: number) =>
+        n === 1 ? 'The last read found something wrong' : `The last read found ${n} things wrong`,
+      toToday: 'To “Today”',
       email: 'email',
       unsentText: 'StrataProx tries again after the next nightly read.',
       toSettings: 'To the settings',
@@ -290,6 +293,8 @@ export const service = {
     removeOnly: 'Only remove it here',
     printed: 'That did not work. This came back:',
     address: 'Name or address',
+    startIsBackup:
+      'Filled in: the backup server of the design, as it is not connected yet. For another server, enter its address.',
     addressHint: 'As StrataProx reaches it; with :port if SSH does not use 22.',
     deniedWhy:
       'It can be missing although it was there before: the server was installed again, StrataProx was set up anew, or a second StrataProx was connected to the same cluster. Only the last one connected keeps its key.',
@@ -693,6 +698,8 @@ export const service = {
       text: 'StrataProx makes a key for this deployment only. With it StrataProx acts as root on these servers, so it is stored encrypted and removed from the servers at the end.',
       iso: 'Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
       servers: 'Servers in the plan',
+      example:
+        'These addresses are only the example of a new design. Enter your router first: Networking → What do you have?',
       noAddress: 'no address',
       passphrase: 'Passphrase',
       passphraseHint:

@@ -1,3 +1,4 @@
+import { testCopies } from '../../engine/testCopy.ts';
 import { Check, Download, Eraser, Plus, Undo2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
@@ -68,7 +69,7 @@ export function MovesView() {
   /** StrataProx gets the list itself, where it can. */
   const [fetching, setFetching] = useState(hasService && isAdmin);
   const onServers = useMemo(
-    () => readGuests(config, servers)?.guests.map((g) => g.id) ?? [],
+    () => [...(readGuests(config, servers)?.guests ?? []), ...testCopies(servers)].map((g) => g.id),
     [config, servers],
   );
   const keep = (next: Move[], whole = false) =>
@@ -111,6 +112,11 @@ export function MovesView() {
     });
   /** The one just added by hand. */
   const [fresh, setFresh] = useState<string | null>(null);
+  const addOne = () => {
+    const n = Math.max(0, ...moves.map((x) => Number(x.id.slice(1)))) + 1;
+    keep([...moves, emptyMove(`m${n}`, `VM ${n}`)]);
+    setFresh(`m${n}`);
+  };
   /** The list as it was before it was emptied. */
   const [emptied, setEmptied] = useState<{ moves: Move[]; migration: typeof config.migration } | null>(null); // prettier-ignore
   const startOver = () => {
@@ -321,11 +327,7 @@ export function MovesView() {
               <Button
                 icon={<Plus className="h-4 w-4" aria-hidden />}
                 disabled={moves.length >= MAX_MOVES}
-                onClick={() => {
-                  const n = Math.max(0, ...moves.map((x) => Number(x.id.slice(1)))) + 1;
-                  keep([...moves, emptyMove(`m${n}`, `VM ${n}`)]);
-                  setFresh(`m${n}`);
-                }}
+                onClick={addOne}
               >
                 {m.list.add}
               </Button>
@@ -465,6 +467,16 @@ export function MovesView() {
                     </section>
                   );
                 })}
+                {/* Whoever enters them by hand is at the end of the list after each one. */}
+                {fresh && (
+                  <Button
+                    className="w-fit"
+                    icon={<Plus className="h-4 w-4" aria-hidden />}
+                    onClick={addOne}
+                  >
+                    {m.list.add}
+                  </Button>
+                )}
               </>
             )}
           </FormSection>

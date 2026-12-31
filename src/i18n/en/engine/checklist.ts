@@ -138,6 +138,8 @@ export const checklist = {
       'MTU',
       'description',
     ],
+    statusTitle: 'status',
+    notThere: 'not on the server at the last read',
     suggested:
       'A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.',
     assumedAll:
@@ -148,7 +150,8 @@ export const checklist = {
   },
   'prep.mesh-cabling': {
     title: 'Cable the full mesh',
-    detail: 'Connect the mesh ports directly (DAC/fibre), no switch in between:',
+    detail: (jacks: boolean) =>
+      `Connect the mesh ports directly with ${jacks ? 'network cables (Cat 6A)' : 'DAC or fibre cables, as on the order list'}, no switch in between:`,
     cable: (n: number, a: string, b: string) => `# cable ${n}: ${a}  ⇄  ${b}`,
   },
   'prep.dns-ntp': {

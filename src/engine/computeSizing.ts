@@ -148,3 +148,33 @@ export function formatShare(share: number): string {
     ? `${share > 1 ? Math.ceil(share * 100) : Math.round(share * 100)} %`
     : '> 999 %';
 }
+
+const RAM_SIZES = [32, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048];
+const CORE_SIZES = [8, 12, 16, 24, 32, 48, 64, 96];
+
+/**
+ * A server for what is to run, while nobody has said how large they are: the smallest that holds it
+ * with one server down, with some room left. Null = known already, nobody has said what is to run,
+ * or no usual size does it.
+ */
+export function suggestedServer(config: ProjectConfig): { cores: number; ramGb: number } | null {
+  const { compute } = config.cluster;
+  if (compute.ramPerNodeGb || compute.coresPerSocket || compute.nodes || !compute.plannedRamGb)
+    return null;
+  const sized = (patch: Partial<typeof compute>) =>
+    computeSizing({ ...config, cluster: { ...config.cluster, compute: { ...compute, ...patch } } });
+  const cluster = config.cluster.deployment === 'cluster' && config.cluster.nodeCount > 1;
+  const ramGb = RAM_SIZES.find((ramPerNodeGb) => {
+    const s = sized({ ramPerNodeGb });
+    const after = s.ramUseAfterFailure ?? (cluster ? null : s.ramUse);
+    // Without HA nothing is reckoned after a failure, and somebody still wants to start the VMs.
+    const use =
+      after ?? (s.ramUse ?? 2) * (config.cluster.nodeCount / (config.cluster.nodeCount - 1));
+    return use <= 0.8;
+  });
+  if (!ramGb) return null;
+  const servers = Math.max(1, cluster ? config.cluster.nodeCount - 1 : 1);
+  const need = compute.plannedVcpu / VCPU_NOTE / servers;
+  const cores = CORE_SIZES.find((c) => c >= need && c >= 8);
+  return cores ? { cores, ramGb } : null;
+}

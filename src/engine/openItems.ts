@@ -1,3 +1,4 @@
+import { asksDataSsd, ssdClasses } from './ssdWear.ts';
 import { jackOpen } from '../model/jacks.ts';
 import { cableRuns } from './cables.ts';
 import { asOneOpen, isExampleNetwork, laterId } from './haveAnswers.ts';
@@ -35,6 +36,7 @@ export type MissingId =
   | 'subscription'
   | 'backupAddress'
   | 'roomLink'
+  | 'ssdClass'
   | 'roomDistance';
 
 const EXAMPLE_CONFIG = createDefaultConfig(new Date(0));
@@ -161,6 +163,15 @@ export function openItems(
   // What nobody has looked at is no answer; servers that were read have told it.
   if (!meta.running && read === 0) {
     const disks = exampleDisks(config);
+    // For Ceph and ZFS the cheap ones are the wrong ones: whoever orders has to know it.
+    if (
+      (!disks || meta.confirmed?.includes('disks')) &&
+      asksDataSsd(config) &&
+      !ssdClasses(config).data &&
+      !isHomelab(config)
+    )
+      // prettier-ignore
+      out.push({ kind: 'missing', step: 'storage', id: 'ssdClass', field: 'storage.dataSsd' });
     if (disks && !meta.confirmed?.includes('disks'))
       out.push({ kind: 'confirm', step: 'storage', id: 'disks', field: disks });
     if (
@@ -181,7 +192,13 @@ export function openItems(
   // Last: it only decides what is ordered.
   if (rackOpen(config))
     out.push({ kind: 'confirm', step: 'rooms', id: 'rack', field: 'racks.use' });
-  return out.sort((a, b) => rank(a) - rank(b));
+  const sorted = out.sort((a, b) => rank(a) - rank(b));
+  // How large the servers have to be follows from what is to run on them.
+  const vms = sorted.find((i) => i.kind === 'confirm' && i.id === 'vms');
+  const at = sorted.findIndex((i) => i.kind === 'missing' && i.id === 'hardware');
+  if (!vms || at < 0 || meta.mode !== 'new') return sorted;
+  const rest = sorted.filter((i) => i !== vms);
+  return [...rest.slice(0, at), vms, ...rest.slice(at)];
 }
 
 /** What is open, in words. */

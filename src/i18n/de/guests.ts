@@ -924,6 +924,8 @@ export const guests: Translation<typeof en> = {
     remove: (name) => `${name} entfernen`,
     removeConfirm: (name) =>
       `„${name}“ aus dem Projekt entfernen? Der Gast auf den Servern bleibt, wie er ist.`,
+    removePlanned: (name) =>
+      `„${name}“ aus dem Projekt entfernen? Er war nur geplant: Auf den Servern ist nichts davon.`,
     draft: 'Entwurf',
     draftsHint: 'Entwürfe sind nicht in der Summe und nicht in der Dokumentation.',
     adopted: 'Von einem Server übernommen: Einige Angaben fehlen.',

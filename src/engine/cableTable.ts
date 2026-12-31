@@ -166,15 +166,19 @@ export const cableTablesCsv = (
   tables: readonly CableTable[],
   header: readonly string[],
   native: string,
-): string =>
-  csvFile(
-    header,
-    tables.flatMap((x) =>
-      x.rows.map((r) => {
-        const cells = cableCells(r, native, '');
-        // Numbers of VLANs without a comma, which would split the field.
-        cells[7] = r.tagged.join(' ');
-        return [x.title, ...cells];
-      }),
-    ),
+  /** What is to be known of a port, such as that no server has it, and what that column is called. */
+  status?: { title: string; of: (row: CableRow) => string },
+): string => {
+  const rows = tables.flatMap((x) => x.rows.map((r) => ({ x, r, says: status?.of(r) ?? '' })));
+  // Nothing to say of any: then there is no such column.
+  const said = rows.some((r) => r.says !== '');
+  return csvFile(
+    said ? [...header, status!.title] : header,
+    rows.map(({ x, r, says }) => {
+      const cells = cableCells(r, native, '');
+      // Numbers of VLANs without a comma, which would split the field.
+      cells[7] = r.tagged.join(' ');
+      return [x.title, ...cells, ...(said ? [says] : [])];
+    }),
   );
+};

@@ -225,6 +225,9 @@ export const wizard = {
   hardware: {
     every: 'In every server',
     one: 'In the server',
+    offer: (cores: number, ram: number) =>
+      `For what is to run, ${cores} cores and ${ram} GB of RAM in each server are enough, also with one server down.`,
+    takeOffer: 'Take these',
     everyHint:
       'What is entered here counts for all servers. Where one differs, say so at that server.',
     perServer: 'Server by server',
@@ -698,6 +701,10 @@ export const wizard = {
         backupAddress: {
           title: 'Enter the address of the backup server',
           text: 'Then StrataProx sets it up together with the cluster. Without it, the backups are connected by hand afterwards.',
+        },
+        ssdClass: {
+          title: 'Which class are the SSDs of the VMs?',
+          text: 'Ceph and ZFS need enterprise SSDs with power-loss protection. Without the class a supplier offers any.',
         },
         roomDistance: {
           title: 'How far apart are the rooms?',
@@ -1470,7 +1477,9 @@ export const wizard = {
       pullAria: (port: string) => `Pull the cable of ${port}`,
       pullHow: 'Click a port to pull its cable. Nothing of this is kept.',
       out: 'cable out',
-      goesOn: (gbps: number) => `goes on, ${gbps} Gbit/s`,
+      goesOn: (link: string, gbps: number) => `${link} goes on with ${gbps} Gbit/s.`,
+      outNoHa:
+        'The server drops out of the cluster. Its VMs run on, but nobody can start or change one there until it is back.',
       fine: 'Everything goes on over the other ports.',
       effects: {
         outOfCluster:
@@ -1692,7 +1701,7 @@ ${
       withoutDisks: (disks: string) => `without ${disks}`,
       none: 'no backup',
       missed: 'the last run failed',
-      daysOld: (n: number) => `${n} days old`,
+      daysOld: (n: number) => `${n} days old at the last read`,
       copies: (n: number) => (n === 1 ? '1 backup' : `${n} backups`),
       goneTitle: (n: number) =>
         n === 1 ? 'Backups of 1 VM that is gone' : `Backups of ${n} VMs that are gone`,

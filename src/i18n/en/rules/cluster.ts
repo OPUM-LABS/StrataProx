@@ -129,6 +129,15 @@ export const cluster = {
     detailTight:
       'After a failure the guests still fit, but with almost no room for peaks or growth. Plan about 10 % headroom.',
   },
+  'compute.load-list': {
+    label: 'The design counts with every VM of the list',
+    ram: (list: string, own: string) =>
+      `The VMs in the list need ${list} of RAM, the design counts with ${own}`,
+    cpu: (list: number, own: number) =>
+      `The VMs in the list have ${list} vCPUs, the design counts with ${own}`,
+    detail: (n: number) =>
+      `${n === 1 ? 'One VM is' : `${n} VMs are`} entered, and together they need more than the number that was given for all of them. Whether the servers are large enough is said with the smaller one.`,
+  },
   'compute.guest-fit': {
     label: 'Every guest fits on a server',
     title: (n: number) =>

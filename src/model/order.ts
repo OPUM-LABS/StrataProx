@@ -64,6 +64,24 @@ export function withThere(
   return withOrder(c, { there: all });
 }
 
+/** One of the two switches the servers are on: together they are one line of the order list. */
+const oneSwitch = (index: number): string => `switches/${index}`;
+const lineOfSwitch = (index: number): string => (index < 2 ? 'switches' : `switch-${index}`);
+/** It is there already: nobody has to buy it. */
+export const ownsSwitch = (c: ProjectConfig, index: number): boolean =>
+  c.order?.there?.[lineOfSwitch(index)] ??
+  (index < 2 && c.order?.there?.[oneSwitch(index)] === true);
+export function withSwitchOwned(c: ProjectConfig, index: number, there: boolean): ProjectConfig {
+  if (index > 1) return withThere(c, lineOfSwitch(index), there, false);
+  const other = c.network.switch.redundantSwitches && ownsSwitch(c, 1 - index);
+  const all = { ...c.order?.there };
+  for (const key of ['switches', oneSwitch(0), oneSwitch(1)]) delete all[key];
+  if (there && (other || !c.network.switch.redundantSwitches)) all.switches = true;
+  else if (there) all[oneSwitch(index)] = true;
+  else if (other) all[oneSwitch(1 - index)] = true;
+  return withOrder(c, { there: all });
+}
+
 export function withOwnPart(c: ProjectConfig, part: Omit<OwnPart, 'id'>, id?: string) {
   const own = c.order?.own ?? [];
   if (id) return withOrder(c, { own: own.map((p) => (p.id === id ? { ...part, id } : p)) });

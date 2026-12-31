@@ -1,5 +1,7 @@
 import { Check, Undo2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
+import { tellUndone } from '../../lib/undone.ts';
+import { designHistory, useDesignHistory } from '../../store/useDesignHistory.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { setFixed, useFixed } from './fixed.ts';
@@ -10,6 +12,7 @@ export function FixedNote() {
   const fixed = useFixed();
   const config = useProject((s) => s.config);
   const solve = useProject((s) => s.solve);
+  const { undo } = useDesignHistory();
   if (!fixed || fixed.after !== config) return null;
   return (
     <div
@@ -21,7 +24,11 @@ export function FixedNote() {
       <Button
         icon={<Undo2 className="h-4 w-4" aria-hidden />}
         onClick={() => {
-          solve(fixed.before, null);
+          // The same step back as at the top, so that both ways lead to the same place.
+          if (undo) {
+            designHistory.undo();
+            tellUndone();
+          } else solve(fixed.before, null);
           setFixed(null);
         }}
       >

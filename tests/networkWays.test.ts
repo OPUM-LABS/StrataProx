@@ -35,7 +35,8 @@ describe('the ways to cable the servers', () => {
     const c = office();
     const ways = networkWays(c);
     expect(ways.map((w) => [w.id, w.tone, w.now])).toEqual([
-      ['direct', 'yes', false],
+      // It works if the switches can act as one, and nobody has said that they can.
+      ['direct', 'warn', false],
       ['few', 'warn', false],
       ['switched', 'no', true],
     ]);

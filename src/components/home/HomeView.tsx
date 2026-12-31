@@ -12,7 +12,7 @@ import { useOrdered } from '../output/useOrdered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
-import { LINE_GO } from '../../lib/lineHelpGo.ts';
+import { lineGo } from '../../lib/lineHelpGo.ts';
 import { goToPart } from '../../lib/places.ts';
 import { showField } from '../../lib/focusField.ts';
 import { homeEvents, type HomeItem } from '../../lib/projectHome.ts';
@@ -123,6 +123,8 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
   const t = useT();
   const dates = useDateLocale();
   const { next, open } = t.home;
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.change);
   const o = t.output.operation;
   const to = (route: Route) => () => openPage(route);
   return (item) => {
@@ -134,7 +136,7 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         };
       case 'problem': {
         const { help } = item.line;
-        const way = help && LINE_GO[help];
+        const way = lineGo(item.line, config, change);
         return {
           tone: urgencyOf(item.line) === 'now' ? 'bad' : 'warn',
           title: item.line.text,

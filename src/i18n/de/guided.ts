@@ -233,6 +233,11 @@ export const guided: Translation<typeof en> = {
     finished: (host) => `Die Wartung von ${host} ist abgeschlossen`,
     begin: 'Herausnehmen',
     beforeText: 'Solange dieser Server fehlt, tragen die anderen alles. Stand des letzten Lesens:',
+    beforeNow: 'Solange dieser hier fehlt, tragen die anderen alles.',
+    locked: {
+      servers: 'Öffnet sich, wenn du den Server herausnimmst.',
+      after: 'Öffnet sich, wenn die Gäste zurück sind.',
+    },
     otherRound: 'Etwas anderes ist offen: Schliess das zuerst ab.',
     server: 'Der Server',
     work: 'Deine Arbeit',
@@ -339,7 +344,7 @@ export const guided: Translation<typeof en> = {
     beforeText:
       'Aus dem letzten Lesen der Server. Was rot ist, solltest du zuerst in Ordnung bringen.',
     noout:
-      'Ceph soll keine Daten verschieben, nur weil ein Server neu startet. Das sagst du ihm hiermit, und am Schluss nimmst du es zurück:',
+      'Ceph soll keine Daten verschieben, nur weil ein Server eine Weile fehlt. Das sagst du ihm hiermit, und am Schluss nimmst du es zurück:',
     order: (hosts) => `In dieser Reihenfolge, der mit den wenigsten Gästen zuerst: ${hosts}`,
     begin: 'Runde beginnen',
     beginAnyway: 'Trotzdem beginnen',
@@ -349,8 +354,10 @@ export const guided: Translation<typeof en> = {
       text: 'Ein Klick macht alles: Die Gäste ziehen weg, die Updates werden installiert, der Server startet neu, wenn er muss, StrataProx prüft ihn und holt die Gäste zurück. Es hält an, sobald etwas nicht stimmt.',
       alone:
         'Ein Klick macht alles: Die Updates werden installiert, der Server startet neu, wenn er muss, und StrataProx prüft ihn. Alle Gäste stehen still, während er neu startet.',
-      confirm: (names) =>
-        `Diese Gäste sind aus, während der Server aktualisiert wird: ${names}\n\nWeiter?`,
+      confirm: (names) => `Diese Gäste sind aus, während der Server aktualisiert wird: ${names}`,
+      restarts: (names) =>
+        `Diese Container starten beim Verschieben neu und fehlen einen Moment: ${names}`,
+      goOn: 'Weiter?',
       confirmAlone: 'Alle Gäste stehen still, während dieser Server neu startet.\n\nWeiter?',
       stopped:
         'Hier hat es angehalten. Löse es, dann geht es weiter: Was erledigt ist, wird nicht noch einmal gemacht.',

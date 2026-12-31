@@ -125,6 +125,8 @@ describe('a dead server with guests on its own disks', () => {
     const { p, host } = withOwnDisks();
     p.config.storage.extra = [];
     p.guests.forEach((g) => (g.storage = ''));
+    // Of a disk in use that nobody knows the purpose of, it would be said to keep it.
+    p.servers['2']!.diskUse!.push({ kind: 'system', name: '', storages: [], disks: ['sda'] });
     const ids = deadPlan(p).change.map((s) => s.id);
     expect(ids).not.toContain(`change.repair.${host}.disks`);
     expect(ids).not.toContain(`change.repair.${host}.back`);

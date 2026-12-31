@@ -151,7 +151,7 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
         />
       );
     case 'shared':
-      return row.because === 'chosen' ? (
+      return row.because === 'chosen' || (row.because === 'noPort' && hasIdle(plan)) ? (
         <SharedRow role={role} owner={row.with} plan={plan} />
       ) : (
         <NetworkLine row={role} name={label[role]} note={x.because[row.because](label[row.with])} />
@@ -320,3 +320,7 @@ function OwnRow({
     </NetworkLine>
   );
 }
+
+/** Fast ports that nothing uses: then a network has none of its own by choice, not for want of one. */
+const hasIdle = (plan: NetworkPlan): boolean =>
+  plan.links.some((l) => l.gbps >= 10 && l.purposes.includes('unused'));

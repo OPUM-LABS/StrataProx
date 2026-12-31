@@ -26,6 +26,11 @@ export const service: Translation<typeof en> = {
       version: 'Es gibt ein neueres StrataProx',
       unread: (name) => `${name} liess sich nicht lesen`,
       unsent: (name) => `Die letzte Nachricht kam nicht an: ${name}`,
+      today: (n) =>
+        n === 1
+          ? 'Beim letzten Lesen stimmte etwas nicht'
+          : `Beim letzten Lesen stimmten ${n} Dinge nicht`,
+      toToday: 'Zu „Heute“',
       email: 'E-Mail',
       unsentText: 'StrataProx versucht es nach dem nächsten nächtlichen Lesen wieder.',
       toSettings: 'Zu den Einstellungen',
@@ -284,6 +289,8 @@ export const service: Translation<typeof en> = {
     removeOnly: 'Nur hier entfernen',
     printed: 'Das hat nicht geklappt. Das kam zurück:',
     address: 'Name oder Adresse',
+    startIsBackup:
+      'Eingetragen ist der Backup-Server der Planung, denn er ist noch nicht verbunden. Für einen anderen Server trag dessen Adresse ein.',
     addressHint: 'So, wie StrataProx ihn erreicht; mit :Port, falls SSH nicht 22 nutzt.',
     deniedWhy:
       'Er kann fehlen, obwohl er schon einmal dort war: Der Server wurde neu installiert, StrataProx neu eingerichtet, oder ein zweites StrataProx mit demselben Cluster verbunden. Nur das zuletzt verbundene behält seinen Schlüssel.',
@@ -696,6 +703,8 @@ export const service: Translation<typeof en> = {
       text: 'StrataProx erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt.',
       iso: 'Sobald sie gestartet ist, wird hier auch das ISO gebaut, das Proxmox VE von selbst installiert.',
       servers: 'Server im Plan',
+      example:
+        'Diese Adressen sind nur das Beispiel einer neuen Planung. Trag zuerst deinen Router ein: Netzwerk → Was hast du?',
       noAddress: 'keine Adresse',
       passphrase: 'Passphrase',
       passphraseHint:
@@ -1126,7 +1135,8 @@ export const service: Translation<typeof en> = {
       serialWhere: 'Vergleich sie mit dem Schild vorne am Server.',
       portPlanned: (port) =>
         `Im Plan: ${port}. Das Installationsprogramm listet die Ports in derselben Reihenfolge.`,
-      disksPlanned: (boot, data) => `Im Plan: ${boot}${data && ` Nicht die Datendisks (${data}).`}`,
+      disksPlanned: (boot, data) =>
+        `Im Plan: ${boot}${data && ` Nicht die Daten-Disks (${data}).`}`,
       urlWrong: {
         empty: 'Gib zuerst die Adresse ein.',
         http: 'Sie muss mit https:// beginnen.',
