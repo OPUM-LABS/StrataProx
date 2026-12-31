@@ -198,6 +198,8 @@ export const bom = {
   /** As Proxmox recommends it. */
   pbsNeeds: (ram: string) =>
     `at least 4 cores and ${ram} GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller`,
+  othersHave: (ports: string) => `the servers that run have ${ports}`,
+  pbsBmc: 'remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD',
   veeam: 'Veeam Backup & Replication server',
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
   dualNics: 'two NICs, one per switch',

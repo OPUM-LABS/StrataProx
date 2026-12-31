@@ -49,19 +49,22 @@ export function exportFiles(
     now = new Date(),
     brand = null,
     name = project.config.meta.name,
+    whose = '',
   }: {
     locale?: Locale;
     now?: Date;
     brand?: Brand | null;
     /** With the customer in front, where there is one: two such folders soon lie side by side. */
     name?: string;
+    /** The customer, for the scripts. */
+    whose?: string;
   } = {},
 ): ZipEntry[] {
   const documented = describedProject(project);
   // What is described: the design, or the cluster as it runs while a change is open.
   const { config } = documented;
   const plan = planNetwork(config, undefined, locale);
-  const dp = buildDeploymentPlan(config, plan, locale, documented.servers);
+  const dp = buildDeploymentPlan(config, plan, locale, documented.servers, false, whose);
   const root = fileSlug(name);
   const out: ZipEntry[] = [];
   const add = (path: string, data: string, executable = false) => {
@@ -202,7 +205,7 @@ function changeFiles(
         if (!isSetup(f.download)) add(`change/${f.download}`, f.code, f.download.endsWith('.sh'));
   }
   add('change/change-plan.md', `${out.join('\n').trimEnd()}\n`);
-  const order = changeOrder(change.before, config, locale);
+  const order = changeOrder(change.before, config, locale, false, servers);
   if (order.length > 0) add('change/order.csv', bomCsv(order, locale));
 
   // Only for servers that are not in use yet, or are installed again after a failure. By

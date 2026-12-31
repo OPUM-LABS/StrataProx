@@ -164,6 +164,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
                   withBootRead(config, servers),
                   l,
                   true,
+                  servers,
                 )
               }
             />

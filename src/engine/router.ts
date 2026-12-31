@@ -1,10 +1,11 @@
+import { islandsOf } from './switchNet.ts';
 import { guestVlans } from './guestVlans.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { NicSpeed, PortLink, ProjectConfig, RouterConfig } from '../model/schema.ts';
-import { onlyForMaintenance } from '../model/switches.ts';
+import { THIRD_SWITCH, switchIndex, onlyForMaintenance } from '../model/switches.ts';
 import { outsideDevices } from './addressPlan.ts';
 import { deviceCables } from './cables.ts';
 import type { FailureEffect } from './switchFailure.ts';
@@ -30,6 +31,8 @@ export interface RoutedNetwork {
   /** It is a VLAN or the plain network there; tunnels between the servers are not. */
   onSwitch: boolean;
   by: Way;
+  /** It is to go through the firewall, which has no cable there (`network.oob-unrouted`). */
+  cut?: true;
 }
 
 export const bridgeKey = (name: string): string => `bridge:${name}`;
@@ -121,6 +124,15 @@ export function answeredRouter(
   };
 }
 
+/** The switch for remote maintenance stands alone, and the firewall has no cable to it. */
+export function isOobCut(config: ProjectConfig): boolean {
+  const router = routerOf(config);
+  if (!router || !isRouterDevice(router) || !onlyForMaintenance(config)) return false;
+  const own = config.switchFaces?.own ?? [];
+  if (own.some((o) => switchIndex(o.on) === THIRD_SWITCH && /^router/.test(o.device ?? ''))) return false; // prettier-ignore
+  return islandsOf(config).some((g) => g.length === 1 && g[0] === THIRD_SWITCH);
+}
+
 /** The networks that need a way out: those of storage, Ceph and Corosync stay among themselves. */
 export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): RoutedNetwork[] {
   const { router, sdn, stack, oob } = config.network;
@@ -183,7 +195,7 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
     ...further,
     ...ofBridges,
     ...ofNets,
-    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob') }]), // prettier-ignore
+    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob'), ...(way('oob') === 'router' && isOobCut(config) && { cut: true as const }) }]), // prettier-ignore
   ];
 }
 
@@ -249,7 +261,7 @@ export function routerEffects(
     return effects;
   }
   const what = routerName(config, locale);
-  const mine = routedNetworks(config, plan).filter((n) => n.by === 'router');
+  const mine = routedNetworks(config, plan).filter((n) => n.by === 'router' && !n.cut);
   const nets = mine.map((n) => networkLabel(n, locale)).join(', ');
   add('critical', mine.length > 1 ? t.down(what, nets) : t.noInternet(what));
   if (config.network.addressing.dnsServer === config.network.addressing.gateway)

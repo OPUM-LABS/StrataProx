@@ -319,6 +319,8 @@ export const output: Translation<typeof en> = {
     filedLater: 'Später: abgehakt mit der Übergabe, sobald das Protokoll unterschrieben ist',
     notYet: 'Nach den Schritten davor',
     blanks: {
+      fewer: (n, planned) =>
+        `${n} von ${planned} geplanten Disks: Solange die anderen fehlen, bleibt Ceph kleiner als geplant.`,
       unclear:
         'Trag die kurzen Namen ein, etwa nvme0n1 oder sdc: Bei jedem anderen Namen lässt sich hier nicht sagen, ob es eine der Disks ist, die bleiben müssen.',
       title: 'Ausfüllen, dann sind die Befehle unten vollständig',

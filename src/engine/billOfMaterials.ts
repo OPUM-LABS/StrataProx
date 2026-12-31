@@ -763,7 +763,9 @@ export function billOfMaterials(
   if (router?.kind === 'firewall' && isRouterDevice(router)) {
     const pair = isRouterPair(router);
     const reason = [
-      t.firewallReason(routedNetworks(config, plan).filter((x) => x.by === 'router').length),
+      t.firewallReason(
+        routedNetworks(config, plan).filter((x) => x.by === 'router' && !x.cut).length,
+      ),
       ...(pair ? [t.firewallPair] : []),
       ...(!pair && routerSwitches(config).length > 1 ? [t.dualNics] : []),
       ...[socketsOf(runs.filter((r) => r.device === 'router'))].filter((x) => x !== false),
@@ -792,13 +794,15 @@ export function billOfMaterials(
   const datastoreOpen: Pick<BomLine, 'open'> = pbsDiskTb
     ? {}
     : { open: { step: 'backup', field: 'backup.pbsDiskTb' } };
+  /** It has a cable, a port and an address for it: then it has to have the socket. */
+  const pbsBmc = pbsPlacement === 'dedicated' && oobPlan(config, locale).ports.some((p) => p.cabled && p.id === 'bmc-pbs'); // prettier-ignore
   if (d.usesPbs && pbsPlacement !== 'vm') {
     add(
       'pbs',
       'other',
       1,
       `${t.pbs}, ${datastore}`,
-      `${pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated)}; ${t.pbsNeeds(num(pbsRamGb(pbsDiskTb || size?.diskTb || 0)))}`,
+      `${pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated)}; ${t.pbsNeeds(num(pbsRamGb(pbsDiskTb || size?.diskTb || 0)))}${pbsBmc ? `; ${t.pbsBmc}` : ''}`,
       datastoreOpen,
     );
   }

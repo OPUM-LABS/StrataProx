@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KEPT_NEWEST, Projects } from '../service/projects.ts';
 import { ServiceError } from '../service/servers.ts';
-import { createProjectLibrary } from '../src/store/projectLibrary.ts';
+import { createProjectLibrary, LIBRARY_KEY } from '../src/store/projectLibrary.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
-import { createProjectSync, Offline, type ProjectApi } from '../src/store/projectSync.ts';
+import { createProjectSync, Offline, SYNC_KEY, type ProjectApi } from '../src/store/projectSync.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -331,5 +331,68 @@ describe('projects kept by the service', () => {
     });
     await again.pass();
     expect(again.view().local).toHaveLength(1);
+  });
+});
+
+describe('a browser that has lost something', () => {
+  /** A project with work in it that the service keeps, and a browser that has it. */
+  async function kept() {
+    const { projects } = service();
+    const { api } = apiOf(projects);
+    const a = browser(api);
+    a.store.getState().updateMeta({ name: 'Main' });
+    a.store.getState().updateCluster({ nodeCount: 5 });
+    await a.sync.pass();
+    a.sync.moveIn(a.sync.view().local[0]!);
+    await a.sync.pass();
+    expect(projects.list().projects.map((p) => p.name)).toEqual(['Main']);
+    return { projects, api, a };
+  }
+  /** The page is opened again in the same browser, with what its storage still has. */
+  const again = (api: ProjectApi, storage: ReturnType<typeof browser>['storage']) => {
+    const store = createProjectStore(storage);
+    const lib = createProjectLibrary(store, storage);
+    return { store, lib, sync: createProjectSync({ library: lib, storage, api, variantName: (n) => `${n} (here)` }) }; // prettier-ignore
+  };
+  const nodesIn = (projects: Projects) =>
+    projects.list().projects.map((p) => JSON.parse(projects.get(p.id).text).project.config.cluster.nodeCount as number); // prettier-ignore
+
+  it('never deletes a project on the service because its own list is broken', async () => {
+    const { projects, api, a } = await kept();
+    const id = projects.list().projects[0]!.id;
+    a.storage.setItem(LIBRARY_KEY, '{broken');
+    const b = again(api, a.storage);
+    await b.sync.pass();
+    await b.sync.pass();
+    expect(projects.list().projects.map((p) => p.id)).toContain(id);
+    expect(projects.list().deleted).toEqual([]);
+    expect(b.lib.list().map((p) => p.id)).toContain(id);
+  });
+
+  it.each([
+    ['its projects', (k: string) => k !== LIBRARY_KEY && k !== SYNC_KEY],
+    ['its projects and their list', (k: string) => k !== SYNC_KEY],
+  ])('never empties or deletes a project because it has lost %s', async (_, lost) => {
+    const { projects, api, a } = await kept();
+    for (const k of a.storage.keys()) if (lost(k)) a.storage.removeItem(k);
+    const b = again(api, a.storage);
+    await b.sync.pass();
+    await b.sync.pass();
+    expect(nodesIn(projects)).toContain(5);
+    expect(b.lib.list().map((p) => p.name)).toContain('Main');
+  });
+
+  it('still deletes what somebody deletes, also when the service was away', async () => {
+    const { projects, api, a } = await kept();
+    a.lib.create();
+    a.store.getState().updateMeta({ name: 'Other' });
+    await a.sync.pass();
+    const main = projects.list().projects.find((p) => p.name === 'Main')!.id;
+    a.lib.drop(main, true);
+    // The page is closed before it could say so.
+    const b = again(api, a.storage);
+    await b.sync.pass();
+    expect(projects.list().projects.map((p) => p.name)).toEqual(['Other']);
+    expect(projects.deletedProjects().map((d) => d.name)).toEqual(['Main']);
   });
 });

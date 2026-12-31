@@ -4,6 +4,7 @@
  */
 export const script = {
   title: (host: string, fqdn: string) => `StrataProx setup script for ${host} (${fqdn})`,
+  forWhom: (customer: string) => `For: ${customer}`,
   project: (name: string, pve: number) => `Project: ${name} · Proxmox VE ${pve}`,
   intro: [
     'Without options this script only shows what would change; nothing is written.',

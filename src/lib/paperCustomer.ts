@@ -14,6 +14,13 @@ export function customerOfProject(id: string, access: Access = getAccess()): str
   return code ? `${whose.name} (${code})` : whose.name;
 }
 
+/** Only the name, for a file or a script; '' = nobody, or one's own. */
+export function customerNameOf(id: string, access: Access = getAccess()): string {
+  const mine = access.projects[id];
+  const whose = mine && access.customers.find((c) => c.id === mine.customer);
+  return !whose || whose.id === OWN_CUSTOMER ? '' : whose.name;
+}
+
 /** What a file is called after: the customer, then the project. Two of them are soon in one folder. */
 export function paperName(project: string, id?: string, access: Access = getAccess()): string {
   const mine = access.projects[id ?? projectLibrary().getIndex().activeId];

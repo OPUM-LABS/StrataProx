@@ -92,7 +92,7 @@ export function StepStatus({
                 <button
                   type="button"
                   className="cursor-pointer py-0.5 text-left underline underline-offset-2 hover:text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:text-accent-400"
-                  onClick={() => goToField(f.step, f.field)}
+                  onClick={() => goToField(f.step, f.field, [], f.server)}
                 >
                   {f.title}
                 </button>

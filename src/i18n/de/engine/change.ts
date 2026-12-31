@@ -650,6 +650,9 @@ export const change: Translation<typeof en> = {
     bootNot: 'NIE diese, was darauf liegt, wäre weg:',
     zapNever: 'NIE diese, was darauf liegt, wäre weg:',
     keptMaybe: 'Boot-Disk, darauf können Gäste liegen',
+    lastTitle: (host) => `Über die Disks von ${host} entscheiden, die niemand kennt`,
+    lastDetail:
+      'Bevor der alte Server ersetzt wurde, waren sie in Gebrauch, und kein Lesen sagte wofür. Schau sie an einem anderen Computer an, bevor sie gelöscht oder wieder gebraucht werden: Was darauf ist, gibt es nur einmal.',
     keptUnknown: 'in Gebrauch, niemand weiss wofür',
     systemNew: (never) =>
       `Das System kommt auf neue Disks${never ? `, nie auf eine von diesen: ${never}` : ''}.`,
@@ -1151,6 +1154,8 @@ export const change: Translation<typeof en> = {
     removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
     removeDetail:
       'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',
+    neverThere:
+      'beim letzten Lesen hatte der Server keinen solchen Port: Dann gibt es nichts zu ziehen',
     oldCable: (speed) => `das alte Kabel mit ${speed}; der Name ist der von vor dieser Änderung`,
     notThat: (port) => `das neue Kabel in ${port} stecken lassen: Es ist in Gebrauch`,
     nowCalled: (port) => `dieser Port heisst inzwischen ${port}`,

@@ -71,6 +71,7 @@ export const report: Translation<typeof en> = {
   state: {
     title: 'Wie es heute steht',
     fewerRead: 'laut Planung; auf den Servern wurden weniger gelesen',
+    without: (names) => `ohne ${names}, ausgeschaltet`,
     anAddress: 'eine der geplanten Adressen',
     broken: 'Defekt, oder bald anzuschauen',
     missing: 'In diesem Dokument, aber nicht auf den Servern',

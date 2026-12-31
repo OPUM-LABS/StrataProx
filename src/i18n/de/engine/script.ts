@@ -3,6 +3,7 @@ import type { Translation } from '../../types.ts';
 
 export const script: Translation<typeof en> = {
   title: (host, fqdn) => `StrataProx-Einrichtungsskript für ${host} (${fqdn})`,
+  forWhom: (customer) => `Für: ${customer}`,
   project: (name, pve) => `Projekt: ${name} · Proxmox VE ${pve}`,
   intro: [
     'Ohne Optionen zeigt dieses Skript nur, was sich ändern würde; es wird nichts geschrieben.',

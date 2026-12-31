@@ -1,3 +1,4 @@
+import { nicSummary, nicSpeed } from './inventory.ts';
 import { onlyThere } from '../lib/onlyThere.ts';
 import { guestsToBridge } from './guestBridge.ts';
 import { upsForServers } from '../model/ups.ts';
@@ -1969,7 +1970,7 @@ export function buildChangePlan(
                 const taken = !called && inUse.has(`${c.row.host} ${c.row.port}`);
                 return [
                   line(c, true),
-                  x.oldCable(NIC_SPEED_LABEL[c.row.speed]),
+                  notRead(c.row.node, c.row.port) ? x.neverThere : x.oldCable(NIC_SPEED_LABEL[c.row.speed]), // prettier-ignore
                   called,
                   taken && x.notThat(c.row.port),
                 ]
@@ -1980,6 +1981,12 @@ export function buildChangePlan(
           ]
         : [],
     };
+  }
+
+  /** A port of the design that this server did not have when it was read. */
+  function notRead(node: number, port: string): boolean {
+    const nics = currentReads(reads)[String(node)]?.nics ?? [];
+    return nics.length > 0 && !nics.some((n) => n.name === port);
   }
 
   /** VLANs of cables that are not those of the servers, and of free ports. */
@@ -2790,6 +2797,7 @@ export function buildChangePlan(
             ...s,
             keep: others.ceph.length > 0 ? never : never.filter((d) => !others.unknown.includes(d.label)), // prettier-ignore
             disks: others.ceph.map((d) => d.split(',')[0]!),
+            disksPlanned: osdLayout(target, n.index).osdsPerNode,
             // Only what was in Ceph: the disks with the pools of this server are kept, and one of them
             // erased is the only copy of its guests gone.
             commands: s
@@ -2818,6 +2826,15 @@ export function buildChangePlan(
               'home',
               goHome(h, stays.hostname, moved, real.templatesOf(h), where === 'replica', locale),
             ),
+          ]
+        : []),
+      ...(others.unknown.length > 0
+        ? [
+            of('unknown', {
+              title: x.lastTitle(h),
+              detail: x.lastDetail,
+              commands: others.unknown.map((d) => `#   ${d}`),
+            }),
           ]
         : []),
     );
@@ -4096,13 +4113,32 @@ export function withBootRead(
   return { ...config, storage: { ...config.storage, bootDiskGb: gb } };
 }
 
+/** What the servers that run have in common: '' where they differ or nobody has read it. */
+function likeTheOthers(before: ProjectConfig, reads: Record<string, ServerFacts>, locale: Locale) {
+  const all = Object.values(currentReads(reads));
+  const common = (of: (f: ServerFacts) => string): string => {
+    const [first = '', ...rest] = all.map((f) => of(f).trim());
+    return rest.every((x) => x === first) ? first : '';
+  };
+  const ports = common((f) => nicSummary(f.nics.flatMap((n) => nicSpeed(n) ?? []).map((speed) => ({ count: 1, speed })), locale)); // prettier-ignore
+  const planned = nicSummary(before.network.nicGroups, locale);
+  return {
+    model: common((f) => [f.hardware.vendor.replace(/,? Inc\.?$/, ''), f.hardware.product].filter(Boolean).join(' ')) || undefined, // prettier-ignore
+    cpu: common((f) => f.cpu?.model.replace(/\((R|TM)\)/g, '').replace(/ +/g, ' ') ?? '') || undefined, // prettier-ignore
+    ports: ports !== '' && ports !== planned ? MESSAGES[locale].engine.bom.othersHave(ports) : '',
+  };
+}
+
 /** What the target needs more of than the cluster has. */
 export function changeOrder(
   before: ProjectConfig,
   target: ProjectConfig,
   locale: Locale = 'en',
   forSales = false,
+  /** The servers as read: a new one is to be like them. */
+  reads: Record<string, ServerFacts> = {},
 ): BomLine[] {
+  const like = likeTheOthers(before, reads, locale);
   const lines = (c: ProjectConfig) => billOfMaterials(c, planNetwork(c), locale, { forSales });
   const had = new Map(lines(before).map((l) => [l.id, l]));
   const t = MESSAGES[locale].engine.bom;
@@ -4144,10 +4180,12 @@ export function changeOrder(
     const count = l.count - its - (other ? 0 : (old?.count ?? 0));
     if (count <= 0) return [];
     // A reason that counts, or a number per server, is about all of them.
-    const { id, group, item, model, reason, open } = l;
+    const { id, group, item, reason, open } = l;
+    const model = l.model ?? (/^server(s|-\d+)$/.test(id) ? like.model : /^cpu-/.test(id) ? like.cpu : undefined); // prettier-ignore
+    const note = /^server(s|-\d+)$/.test(id) ? like.ports : '';
     return [
       {
-        ...{ id, group, count, item, there: false, reason: count === l.count ? reason : '' },
+        ...{ id, group, count, item, there: false, reason: [count === l.count ? reason : '', note].filter(Boolean).join('; ') }, // prettier-ignore
         ...(model ? { model } : {}),
         ...(open ? { open } : {}),
       },

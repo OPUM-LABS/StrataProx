@@ -199,7 +199,13 @@ export function StepBody({ step: given }: { step: PlanStep }) {
   return (
     <>
       {blanks.length > 0 && (
-        <Blanks of={blanks} scope={scope} keep={given.keep ?? []} listed={given.disks ?? []} />
+        <Blanks
+          of={blanks}
+          scope={scope}
+          keep={given.keep ?? []}
+          listed={given.disks ?? []}
+          planned={given.disksPlanned ?? 0}
+        />
       )}
       {step.maintenance !== undefined && (
         <div className="flex flex-wrap items-center gap-3">

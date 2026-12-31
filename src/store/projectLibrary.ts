@@ -1,3 +1,4 @@
+import { omit } from '../lib/omit.ts';
 import { asTemplate } from '../lib/inUse.ts';
 import { useSyncExternalStore } from 'react';
 import type { StateStorage } from 'zustand/middleware';
@@ -42,6 +43,8 @@ export interface LibraryIndex {
   projects: ProjectEntry[];
   /** Projects whose copy could not be read; what the service has of them is the good one. */
   damaged?: string[];
+  /** Projects somebody deleted here, until the service knows it: only those are deleted there. */
+  removed?: string[];
 }
 
 export type LibraryResult = { ok: true } | { ok: false; error: string };
@@ -81,7 +84,12 @@ export function createProjectLibrary(
         const stand = newId();
         const projects = index.projects.filter((p) => p.id !== id);
         const live = pickProjectData(store.getState());
-        commit({ activeId: stand, projects: [entryOf(stand, live), ...projects], damaged });
+        commit({
+          ...index,
+          activeId: stand,
+          projects: [entryOf(stand, live), ...projects],
+          damaged,
+        });
         storage.removeItem(projectKey(id));
       }
     } catch {
@@ -292,7 +300,7 @@ export function createProjectLibrary(
     damaged: (): string[] => index.damaged ?? [],
     repaired() {
       if (!index.damaged) return;
-      commit({ activeId: index.activeId, projects: index.projects });
+      commit(omit(index, 'damaged'));
     },
     /** Every project, the open one with its live name. */
     list: () => withLive(index),
@@ -424,8 +432,20 @@ export function createProjectLibrary(
       }
     },
 
-    /** Deletes a project; the open one only after switching to another. The last one stays. */
-    remove(id: string): LibraryResult {
+    /** What somebody deleted here and the service has not been told yet. */
+    removed: (): string[] => index.removed ?? [],
+    /** The service knows it now. */
+    told(id: string) {
+      if (!index.removed?.includes(id)) return;
+      const left = index.removed.filter((x) => x !== id);
+      commit(left.length > 0 ? { ...index, removed: left } : omit(index, 'removed'));
+    },
+
+    /**
+     * Deletes a project; the open one only after switching to another. The last one stays.
+     * `byHand`: somebody wants it gone, so it goes from the service as well.
+     */
+    remove(id: string, byHand = true): LibraryResult {
       if (!index.projects.some((p) => p.id === id)) return { ok: true };
       if (index.projects.length <= 1)
         return { ok: false, error: 'The last project cannot be deleted' };
@@ -435,7 +455,8 @@ export function createProjectLibrary(
         if (!switched.ok) return switched;
       }
       try {
-        commit({ ...index, projects: index.projects.filter((p) => p.id !== id) });
+        const removed = byHand ? [...new Set([...(index.removed ?? []), id])].slice(-200) : index.removed; // prettier-ignore
+        commit({ ...index, projects: index.projects.filter((p) => p.id !== id), ...(removed && { removed }) }); // prettier-ignore
         storage.removeItem(projectKey(id));
         // There is room again: what the browser did not take before is saved now.
         if (store.saving.failed()) store.setState({});
@@ -477,13 +498,13 @@ export function createProjectLibrary(
      * Takes away a project, also one the service deleted. Unlike `remove`, the last one may go: a
      * new, empty project then takes its place.
      */
-    drop(id: string): LibraryResult {
+    drop(id: string, byHand = false): LibraryResult {
       if (!index.projects.some((p) => p.id === id)) return { ok: true };
       if (index.projects.length <= 1) {
         const made = this.create(true);
         if (!made.ok) return made;
       }
-      return this.remove(id);
+      return this.remove(id, byHand);
     },
 
     /** A project's data for reading (comparison): the open one live, others from storage. */

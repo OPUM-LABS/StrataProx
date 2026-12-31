@@ -390,9 +390,11 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
     const away = running ? [...notThere(config, plan, project.servers ?? {}).storages].map((id) => L.extra(id)) : []; // prettier-ignore
     const missing = absentPorts(c);
     const less = allNodes(config).some((n) => namedNics(config, n.index).some((x) => missing(n.index, x.name))); // prettier-ignore
+    /** The sum is of those that run; the list of all guests counts more. */
+    const off = config.cluster.compute.loadFrom === 'guests' ? (live?.guests ?? []).filter((g) => !g.running).map((g) => g.name || String(g.id)) : []; // prettier-ignore
     /** A table is often read on its own: what no server has says so there as well. */
     const marked = ([k, v]: [string, string]): [string, string] =>
-      away.includes(k) ? [k, absent(v, locale, true)] : k === L.nicsPerNode && less ? [k, `${v} (${MESSAGES[locale].engine.report.state.fewerRead})`] : [k, v]; // prettier-ignore
+      away.includes(k) ? [k, absent(v, locale, true)] : k === L.nicsPerNode && less ? [k, `${v} (${MESSAGES[locale].engine.report.state.fewerRead})`] : k === MESSAGES[locale].engine.report.running.load && off.length > 0 ? [k, `${v} (${MESSAGES[locale].engine.report.state.without(off.join(', '))})`] : [k, v]; // prettier-ignore
     const vms = live?.guests.length || (project.guests ?? []).filter((g) => !g.draft).length || config.migration.vms; // prettier-ignore
     // Prices have a chapter of their own, so that one switch decides about them.
     return confirmedFacts(

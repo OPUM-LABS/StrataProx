@@ -1,3 +1,4 @@
+import { scriptFor } from './scriptFor.ts';
 import { onServers } from './onServers.ts';
 import { planForNode } from './networkGenerator.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -190,6 +191,8 @@ export function buildDeploymentPlan(
   servers: Record<string, ServerFacts> = {},
   /** The self-hosted service builds the one ISO (PLAN.md v2.0 item 6): no build machine. */
   serviceIso = false,
+  /** The customer: their name is on the scripts, so that nobody takes those of another one. */
+  whose = '',
 ): DeploymentPlan {
   const viaService = serviceIso && config.install.method === 'auto';
   const steps = generateChecklist(config, plan, locale, onServers(config, plan, servers)).filter(
@@ -258,7 +261,7 @@ export function buildDeploymentPlan(
   const meshRole = plan.mesh?.role;
   const jumboRole =
     meshRole ?? plan.assignments.find((a) => a.mtu === 9000 && a.hostAddressed)?.role;
-  const scripts = nodes.map((n) => renderSetupScript(config, plan, n, locale));
+  const scripts = nodes.map((n) => scriptFor(renderSetupScript(config, plan, n, locale), whose, locale)); // prettier-ignore
   const perNode = nodes.map((n, i) => {
     const peer = n.index === 1 ? nodes[1] : nodes[0];
     // Its own bonds, as far as a cable is planned for them.
@@ -369,8 +372,8 @@ export function buildDeploymentPlan(
     ...clusterSteps.filter((s) => s.id === 'network.mesh'),
     ...clusterSteps.filter((s) => s.phase !== 'cluster' && s.id !== 'network.mesh'),
   ];
-  const clusterScript = renderClusterScript(config, plan, servers, locale);
-  const pbsScript = renderPbsScript(config, plan, locale);
+  const clusterScript = scriptFor(renderClusterScript(config, plan, servers, locale), whose, locale); // prettier-ignore
+  const pbsScript = scriptFor(renderPbsScript(config, plan, locale), whose, locale);
   const cluster = ordered.map((s) => {
     const step = plain(s);
     carriedOut(step, [clusterScript, pbsScript]);

@@ -499,6 +499,23 @@ export function createProjectSync({
     }
   }
 
+  /**
+   * An empty project under the number of one with work in it: the browser has lost it, and nobody
+   * emptied it. The service's copy comes back; what stands there now is worth nothing.
+   */
+  async function isLost(s: SyncState, id: string): Promise<boolean> {
+    const stored = await api.get(id).catch((e) => {
+      if (e instanceof Offline || e instanceof SignedOut) throw e;
+      return null;
+    });
+    const theirs = stored && parseProjectFile(stored.text);
+    if (!stored || !theirs) return false;
+    if (theirs.ok && isUntouched(theirs.project)) return false;
+    // Also one this page cannot read is worth more than an empty one: then nothing is sent.
+    if (take(s, stored)) writeState(s);
+    return true;
+  }
+
   async function send(s: SyncState, deleted: string[]) {
     for (const id of ids()) {
       if (s.local.includes(id)) continue;
@@ -513,6 +530,7 @@ export function createProjectSync({
       }
       if (refused.get(id)?.at === hash) continue;
       const data = now.data()!;
+      if (k && isUntouched(data) && (await isLost(s, id))) continue;
       // It only stands in for one that is gone; nobody made it.
       const alone = library.list().find((p) => p.id === id)?.standsIn;
       if (!k && alone && isUntouched(data)) continue;
@@ -558,9 +576,17 @@ export function createProjectSync({
         writeState(s);
         continue;
       }
+      if (!library.removed().includes(id)) {
+        // Nobody deleted it: this browser has lost its copy, and the service's is the only one left.
+        delete s.known[id];
+        s.version = looked = '';
+        writeState(s);
+        continue;
+      }
       const r = await api.remove(id, k.revision);
       if ('conflict' in r) take(s, r.conflict);
       else delete s.known[id];
+      library.told(id);
       writeState(s);
     }
   }

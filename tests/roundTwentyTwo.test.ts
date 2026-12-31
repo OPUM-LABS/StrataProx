@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { buildChangePlan } from '../src/engine/changePlan.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
@@ -13,6 +14,11 @@ import { withModelOfSwitch, withPortCables, withSwitchOwned } from '../src/model
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { switchId } from '../src/model/switches.ts';
 import { newExtraStorage } from '../src/model/extraStorage.ts';
+import { changeOrder } from '../src/engine/changePlan.ts';
+import { scriptFor } from '../src/engine/scriptFor.ts';
+import { renderSetupScript } from '../src/engine/setupScript.ts';
+import { allNodes } from '../src/engine/networkRenderer.ts';
+import { scored } from '../src/engine/rulesEngine.ts';
 import { fakeCluster } from './clusterFixture.ts';
 
 const READ = '2026-12-31T10:00:00.000Z';
@@ -129,5 +135,39 @@ describe('a server that is off', () => {
     expect(followsMissing('HEALTH_WARN', ['2 osds down', '1 nearfull osd(s)'])).toBe(false);
     expect(followsMissing('HEALTH_WARN', [])).toBe(false);
     expect(followsMissing('HEALTH_ERR', ['2 osds down'])).toBe(false);
+  });
+});
+
+describe('what was left of the round', () => {
+  it('orders a new server like those that run', () => {
+    const p = cluster();
+    for (const f of Object.values(p.servers)) {
+      f.hardware = { ...f.hardware, vendor: 'Example Inc.', product: 'R1' };
+      f.cpu = { model: 'Maker(R) Fast(R) 6426Y', sockets: 2, coresPerSocket: 16, threads: 64 };
+    }
+    const target = structuredClone(p.config);
+    target.cluster.nodeCount += 1;
+    const order = changeOrder(p.config, target, 'en', true, p.servers);
+    expect(order.find((l) => /^server/.test(l.id))?.model).toBe('Example R1');
+    // Where they differ, nobody can say which one is meant.
+    Object.values(p.servers)[0]!.hardware.product = 'R2';
+    expect(changeOrder(p.config, target, 'en', true, p.servers).find((l) => /^server/.test(l.id))?.model).toBeUndefined(); // prettier-ignore
+  });
+
+  it('writes on a script whose it is, and leaves it a script', () => {
+    const c = createDefaultProject().config;
+    const made = renderSetupScript(c, planNetwork(c), allNodes(c)[0]!, 'en');
+    const own = scriptFor(made, "O'Neil & Söhne AG", 'en');
+    expect(own.filename).toMatch(/^strataprox-o-?neil.*-pve1\.sh$/);
+    expect(own.code).toContain(`bash ${own.filename} --apply`);
+    expect(own.code).toContain("# For: O'Neil & Söhne AG");
+    expect(execFileSync('bash', ['-c', `${/^printf '%s\\n' .*$/m.exec(own.code)![0]}`], { encoding: 'utf8' })).toBe("For: O'Neil & Söhne AG\n"); // prettier-ignore
+    execFileSync('bash', ['-n'], { input: own.code });
+    expect(scriptFor(made, ' ', 'en')).toBe(made);
+  });
+
+  it('does not take points for a monitor that is missing just now', () => {
+    expect(scored({ ruleId: 'live.ceph-monitors' })).toBe(false);
+    expect(scored({ ruleId: 'live.ceph-copies' })).toBe(true);
   });
 });

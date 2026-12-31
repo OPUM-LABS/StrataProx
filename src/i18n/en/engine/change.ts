@@ -655,6 +655,9 @@ export const change = {
     bootNot: 'NEVER these, what is on them would be gone:',
     zapNever: 'NEVER these, what is on them would be gone:',
     keptMaybe: 'boot disk, guests may be on it',
+    lastTitle: (host: string) => `Decide about the disks of ${host} that nobody knows`,
+    lastDetail:
+      'Before the old server was replaced they were in use, and no read told for what. Look at them on another computer before they are erased or used again: what is on them is there only once.',
     keptUnknown: 'in use, nobody knows for what',
     systemNew: (never: string) =>
       `The system goes onto new disks${never ? `, never onto one of these: ${never}` : ''}.`,
@@ -1163,6 +1166,7 @@ export const change = {
     removeTitle: 'Pull the cables nothing uses any more',
     removeDetail:
       'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',
+    neverThere: 'at the last read the server had no such port: then there is nothing to pull',
     oldCable: (speed: string) => `the old ${speed} cable; the name is that of before this change`,
     notThat: (port: string) => `leave the new cable in ${port} alone: that one is in use`,
     nowCalled: (port: string) => `this port is called ${port} by now`,

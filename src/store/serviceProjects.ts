@@ -1,3 +1,4 @@
+import { oneTabAtATime } from '../lib/tabLock.ts';
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
@@ -22,18 +23,27 @@ import {
 
 /** The projects of the self-hosted edition, kept by the service (see projectSync.ts). */
 
+/** The largest projects take a second or two. */
+const ANSWER_MS = 30_000;
+
 async function ask(path: string, body?: unknown): Promise<{ status: number; value: unknown }> {
   let r: Response;
   try {
     r = await fetch(`./api/projects${path}`, {
       cache: 'no-store',
+      // One that never ends would hold up every tab: then it counts as not reached, and is tried again.
+      signal: AbortSignal.timeout(ANSWER_MS),
       ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     });
   } catch {
     throw new Offline();
   }
   if (r.status === 401) throw new SignedOut();
-  const value: unknown = await r.json().catch(() => null);
+  const value: unknown = await r.json().catch((e: unknown) => {
+    // Cut off in the middle by the time limit: that is no answer.
+    if (e instanceof DOMException) throw new Offline();
+    return null;
+  });
   if (r.ok || r.status === 409 || r.status === 404) return { status: r.status, value };
   // The service is there and says no: that is not being offline.
   if (r.status === 400 || r.status === 403 || r.status === 413) return { status: r.status, value };
@@ -114,10 +124,7 @@ export function serviceProjects(): ProjectSync | null {
     storage: localStorage,
     api: serviceProjectApi,
     variantName: (name) => MESSAGES[currentLocale()].projects.sync.variant(name),
-    lock: (run) =>
-      typeof navigator !== 'undefined' && 'locks' in navigator
-        ? navigator.locks.request('strataprox-sync', run)
-        : run(),
+    lock: (run) => oneTabAtATime(run),
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
     onAccess: setAccess,
     customerForNew: () => customerForNew(library.getIndex().activeId),

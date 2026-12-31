@@ -1126,6 +1126,20 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **One tab that hangs no longer stops the others** (asked 2026-12-31: customers and deleted
+  projects stayed at “Loading…”). Tabs exchange projects one at a time; a request without an end held
+  the lock for ever. A request now ends after 30 seconds, and a tab waits 20 seconds for another one
+  before it takes the lock (`lib/tabLock.ts`).
+- ✅ **No project is deleted because a browser lost it** (asked 2026-12-31, a project was gone from
+  the lab). The sync took a project missing in the browser's own list for a deleted one, and an
+  empty copy for the newest. Now only what somebody deletes is deleted (`removed` in the list of the
+  browser, until the service knows it); in every other case the service's copy comes back, also over
+  an empty one.
+- ✅ **The ten points left of the twenty-second round** (asked 2026-12-31). A new server is ordered
+  like those that run, the backup server with remote maintenance; the card of a way names servers
+  that differ; a firewall connects only networks it has a cable to; a finding about one server leads
+  to that one; unknown disks get a last step, too few Ceph disks are said; a missing monitor costs no
+  points; sums say who is left out; scripts carry the name of the customer.
 - ✅ **What the twenty-second round of testers found** (asked 2026-12-31). Dangerous ones first: a
   round on the servers asks three times whether a guest still runs and stops when nobody answers; a
   disk to erase is only taken by its short name, and the command compares its serial number; a

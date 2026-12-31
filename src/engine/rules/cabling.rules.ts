@@ -3,7 +3,7 @@ import { DEFAULT_BRIDGE } from '../../model/schema.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
-import { canVlan, networkSwitches, onlyForMaintenance, switchIndex, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
+import { canVlan, networkSwitches, onlyForMaintenance, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { MESSAGES } from '../../i18n/messages.ts';
 import { guestVlans } from '../guestVlans.ts';
 import { allNodes } from '../networkRenderer.ts';
@@ -11,12 +11,12 @@ import { planNetwork, type NetworkPlan } from '../networkGenerator.ts';
 import { networkRows } from '../networks.ts';
 import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
-import { routedNetworks } from '../router.ts';
+import { isOobCut, routedNetworks } from '../router.ts';
 import { portsBeyond, switchFaces } from '../switchFaces.ts';
 import { peerCables, peerPairs, plainLinks, reach, tooLongCables } from '../cables.ts';
 import { routerLinks } from '../switchFailure.ts';
 import { switchLoop } from '../switchLoop.ts';
-import { cutOffServers, islandsOf, switchesApart } from '../switchNet.ts';
+import { cutOffServers, switchesApart } from '../switchNet.ts';
 import { allRows, switchPortPlan } from '../switchPortPlan.ts';
 import { switchWord } from '../switchNames.ts';
 import { DOCS, type Rule } from './types.ts';
@@ -402,11 +402,8 @@ export const cablingRules: Rule[] = [
       if (!router || !isRouterDevice(router) || !onlyForMaintenance(config)) return undefined;
       const routes = routedNetworks(config, planNetwork(config)).some((n) => n.key === 'oob' && n.by === 'router'); // prettier-ignore
       if (!routes) return undefined;
-      const own = config.switchFaces?.own ?? [];
-      const cable = own.some((o) => switchIndex(o.on) === THIRD_SWITCH && /^router/.test(o.device ?? '')); // prettier-ignore
       // Over another switch it gets there as well.
-      const alone = islandsOf(config).some((g) => g.length === 1 && g[0] === THIRD_SWITCH);
-      if (cable || !alone) return null;
+      if (!isOobCut(config)) return null;
       const r = t.network['network.oob-unrouted'];
       const name = switchWord(config, THIRD_SWITCH);
       return {

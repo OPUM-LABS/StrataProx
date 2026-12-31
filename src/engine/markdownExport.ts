@@ -1,3 +1,4 @@
+import { fileSlug } from '../lib/fileSlug.ts';
 import { socketTable } from './socketTable.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import type { Brand } from './report/brand.ts';
@@ -419,17 +420,4 @@ export function markdownFileName(name: string): string {
   return `${fileSlug(name)}.md`;
 }
 
-const SPELLED: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
-
-/** A file-name-safe form of the project name. */
-export function fileSlug(name: string): string {
-  // As German is written without umlauts; other accents just go.
-  const spelled = name.replace(/[äöüß]/gi, (c) => SPELLED[c.toLowerCase()]!);
-  const slug = spelled
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return slug || 'proxmox-plan';
-}
+export { fileSlug };

@@ -126,6 +126,7 @@ export function ServerPorts({
       <div
         className="flex flex-wrap items-center gap-x-4 gap-y-2"
         data-field={at.own ? undefined : 'network.nicGroups'}
+        data-servers={at.nodes.join(' ')}
       >
         <span className="flex items-center gap-2 text-sm">
           {s.ports}

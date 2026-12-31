@@ -624,7 +624,7 @@ export function buildTopology(
   const x = MESSAGES[locale].engine.router.box;
   const pair = router !== null && isRouterPair(router);
   const ownDevice = router !== null && isRouterDevice(router);
-  const passing = routed.filter((n) => n.by === 'router');
+  const passing = routed.filter((n) => n.by === 'router' && !n.cut);
   /** What goes through it has the colours of its networks. */
   const passes: Traffic[] = [
     ...(passing.some((n) => n.key === 'vm' || n.vnet) ? (['vm'] as const) : []),

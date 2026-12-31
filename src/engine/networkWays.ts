@@ -1,3 +1,4 @@
+import { allNodes } from './networkRenderer.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import { inactiveReason } from '../model/inactive.ts';
@@ -5,7 +6,7 @@ import { nodesWithOwnPorts } from '../model/nicNames.ts';
 import { NIC_SPEEDS, type NicSpeed, type PortRole, type ProjectConfig, type ProjectData, type TrafficRole } from '../model/schema.ts'; // prettier-ignore
 import { networkSwitches, switchId } from '../model/switches.ts';
 import { serversApart } from './cables.ts';
-import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { explicitLayout, ROLE_OF, sameOutcome, withAutoPorts, withLayout } from './portPlan.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import { serverPorts } from './cables.ts';
@@ -140,6 +141,8 @@ export interface NetworkWay {
   full: string[];
   /** What the VMs of a server have to the switches. */
   vms: { count: number; speed: NicSpeed } | null;
+  /** Servers with ports of their own where this is otherwise. */
+  unlike: { hosts: string[]; apart: boolean | null; vms: NetworkWay['vms'] }[];
   /** The servers have slots and these switches have jacks: no cable fits both. */
   mixed: string[];
   /** So many cables go into a slot of a switch only with a module, which is on the order list. */
@@ -175,6 +178,32 @@ function storageApart(plan: NetworkPlan): boolean | null {
   const on = plan.assignments.filter((a) => STORAGE.includes(a.role) && a.role !== 'migration');
   if (on.length === 0) return null;
   return on.every((a) => a.link !== plan.bridges[0]?.port);
+}
+
+/** Of a pair where one takes over from the other, one works at a time. */
+function vmPorts(plan: NetworkPlan): NetworkWay['vms'] {
+  const home = plan.links.find((l) => l.name === plan.bridges[0]?.port);
+  return home
+    ? {
+        count: home.bondMode === 'active-backup' ? 1 : home.members.length,
+        speed: home.members[0]!.speed,
+      }
+    : null;
+}
+
+/** What is not so on servers with other ports; those that are alike together. */
+function differing(config: ProjectConfig, plan: NetworkPlan): NetworkWay['unlike'] {
+  const usual = JSON.stringify([storageApart(plan), vmPorts(plan)]);
+  const out = new Map<string, NetworkWay['unlike'][number]>();
+  for (const { index, hostname } of allNodes(config)) {
+    if (!config.network.nodePorts?.[String(index)]) continue;
+    const own = planForNode(config, index, plan);
+    const [apart, vms] = [storageApart(own), vmPorts(own)];
+    const key = JSON.stringify([apart, vms]);
+    if (key === usual) continue;
+    out.set(key, { hosts: [...(out.get(key)?.hosts ?? []), hostname], apart, vms });
+  }
+  return [...out.values()];
 }
 
 /** The ways there are for this design, the best one first. */
@@ -246,7 +275,6 @@ export function networkWays(
     for (const p of inFast.flat())
       if (p.cable && p.cable.of !== 'server')
         others.set(p.cable.of === 'peer' ? '' : p.cable.device, (others.get(p.cable.of === 'peer' ? '' : p.cable.device) ?? 0) + 1); // prettier-ignore
-    const home = plan.links.find((l) => l.name === plan.bridges[0]?.port);
     const tone: NetworkWay['tone'] =
       mixed.length > 0 || missing.size > 0 || against.some((f) => f.severity === 'critical')
         ? 'no'
@@ -273,8 +301,8 @@ export function networkWays(
             ? { speed: behind[0]!.speed!, names: [...new Set(behind.map((k) => k.device))] }
             : null,
         others: [...others].map(([name, count]) => ({ name, count })),
-        // Of a pair where one takes over from the other, one works at a time.
-        vms: home ? { count: home.bondMode === 'active-backup' ? 1 : home.members.length, speed: home.members[0]!.speed } : null, // prettier-ignore
+        vms: vmPorts(plan),
+        unlike: differing(config, plan),
         better:
           extra > 0
             ? {

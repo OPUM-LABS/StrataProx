@@ -6,9 +6,15 @@ import { stepOfField } from './designSteps.ts';
 import { toHash, type WizardStep } from './hashNav.ts';
 
 /** “Go to setting”: shows it, and keeps the way back to the page that led there. */
-export function goToField(step: WizardStep, field?: string, via: readonly string[] = []): void {
+export function goToField(
+  step: WizardStep,
+  field?: string,
+  via: readonly string[] = [],
+  /** The number of the server whose ports it is about. */
+  server?: number,
+): void {
   rememberWay(hashOf(step, field));
-  showField(step, field, via);
+  showField(step, field, via, server);
 }
 
 /** What only matters to a move stands on the page of the move. */
@@ -27,11 +33,12 @@ export function showField(
   field?: string,
   /** Shown instead while the field is not there: the choice it depends on. */
   via: readonly string[] = [],
+  server?: number,
 ): void {
-  goToElement(
-    hashOf(step, field),
-    field ? [field, ...via].map((f) => `[data-field="${CSS.escape(f)}"]`) : [],
-  );
+  goToElement(hashOf(step, field), [
+    ...(server ? [`[data-servers~="${server}"]`] : []),
+    ...(field ? [field, ...via].map((f) => `[data-field="${CSS.escape(f)}"]`) : []),
+  ]);
 }
 
 /**

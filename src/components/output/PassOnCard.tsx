@@ -1,6 +1,11 @@
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
-import { paperName, customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
+import {
+  customerNameOf,
+  paperName,
+  customerOfProject,
+  withPaperCustomer,
+} from '../../lib/paperCustomer.ts';
 import { ArrowRight, FileArchive, FileJson, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
@@ -48,7 +53,7 @@ export function PassOnCard() {
   /** What the sales department is to order, in their words. */
   const lines = (l: Locale) =>
     change
-      ? changeOrder(change.before, config, l, true)
+      ? changeOrder(change.before, config, l, true, project.servers)
       : billOfMaterials(builtConfig(config, project), network, l, { forSales: true });
   const wanted = toOrder(lines(ui));
 
@@ -212,9 +217,16 @@ function ZipFiles({
 }) {
   const p = useT().output.export.passOn;
   const brand = useBrand();
+  const { activeId } = useLibraryIndex();
   const files = useMemo(
-    () => exportFiles(project, { locale, brand, name: paperName(project.config.meta.name) }),
-    [project, locale, brand],
+    () =>
+      exportFiles(project, {
+        locale,
+        brand,
+        name: paperName(project.config.meta.name),
+        whose: customerNameOf(activeId),
+      }),
+    [project, locale, brand, activeId],
   );
   return (
     <Part

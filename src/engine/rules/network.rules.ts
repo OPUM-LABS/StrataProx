@@ -221,6 +221,8 @@ export const networkRules: Rule[] = [
           links: list.map((f) => (everywhere(f) ? f.all : `${f.hosts.join(', ')} ${f.all}`)).join(', '), // prettier-ignore
           redundantSwitches: true,
         },
+        // Where it is so on one or two servers only, the others are fine.
+        ...(!list.some(everywhere) && { server: servers.find((s) => list[0]!.hosts.includes(s.hostname))!.index }), // prettier-ignore
       };
     },
   },

@@ -12,6 +12,7 @@ export function Blanks({
   scope,
   keep,
   listed,
+  planned,
 }: {
   of: readonly Blank[];
   scope: string;
@@ -19,6 +20,8 @@ export function Blanks({
   keep: readonly KeptDisk[];
   /** The disks the step names itself. */
   listed: readonly string[];
+  /** So many Ceph disks the design has there. */
+  planned: number;
 }) {
   const t = useT().output.view.blanks;
   const given = useBlanks((s) => s.given);
@@ -28,7 +31,14 @@ export function Blanks({
       <legend className="px-1 text-sm font-medium">{t.title}</legend>
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         {of.map((b) => (
-          <OneBlank key={b} blank={b} at={`${scope} ${b}`} keep={keep} listed={listed} />
+          <OneBlank
+            key={b}
+            blank={b}
+            at={`${scope} ${b}`}
+            keep={keep}
+            listed={listed}
+            planned={planned}
+          />
         ))}
       </div>
       {old && old === neu && (
@@ -45,11 +55,13 @@ function OneBlank({
   at,
   keep,
   listed,
+  planned,
 }: {
   blank: Blank;
   at: string;
   keep: readonly KeptDisk[];
   listed: readonly string[];
+  planned: number;
 }) {
   const t = useT().output.view.blanks;
   const id = useId();
@@ -58,6 +70,7 @@ function OneBlank({
   const kept = blank === 'CEPH-DISK' ? value.split(/[\s,]+/).map((x) => (x ? keptDisk(x, keep) : undefined)).find(Boolean) : undefined; // prettier-ignore
   const wrong =
     kept !== undefined || (value.trim() !== '' && valuesOf(blank, value, keep) === null);
+  const entered = blank === 'CEPH-DISK' && !wrong ? (valuesOf(blank, value, keep)?.length ?? 0) : 0;
   return (
     <div className="min-w-0 text-sm">
       <label htmlFor={id}>{t.names[blank]}</label>
@@ -76,6 +89,11 @@ function OneBlank({
         <Button className="mt-1.5 px-2! py-1! text-xs!" onClick={() => set(at, listed.join(' '))}>
           {t.listed(listed.join(', '))}
         </Button>
+      )}
+      {entered > 0 && entered < planned && (
+        <p role="status" className="mt-1 text-[13px] text-amber-800 dark:text-amber-300">
+          {t.fewer(entered, planned)}
+        </p>
       )}
       {wrong && (
         <p

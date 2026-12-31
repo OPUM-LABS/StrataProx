@@ -73,7 +73,10 @@ export const SAID_BY_READ = new Set([
   'live.guest-backup',
   'live.corosync-link',
 ]);
-export const scored = (f: Pick<Finding, 'ruleId'>): boolean => !SAID_BY_READ.has(f.ruleId);
+/** Nor does this, though it stands among the warnings: a monitor is missing while a server is replaced. */
+const ONLY_NOW = new Set(['live.ceph-monitors']);
+export const scored = (f: Pick<Finding, 'ruleId'>): boolean =>
+  !SAID_BY_READ.has(f.ruleId) && !ONLY_NOW.has(f.ruleId);
 
 /** An accepted risk costs half, in whole points, so the sum on the page adds up. */
 export const acceptedPenalty = (severity: Severity): number => Math.ceil(PENALTY[severity] / 2);
@@ -271,6 +274,7 @@ export function evaluate(
       step: stepOfField(rule.step, hit.field ?? rule.field),
       field: hit.field ?? rule.field,
       docs: rule.docs,
+      ...(hit.server ? { server: hit.server } : {}),
       ...(hit.also?.length ? { also: hit.also } : {}),
       ...(hit.guide ? { guide: hit.guide } : {}),
       ...(rule.live && live ? { live: rule.live, readAt: live.readAt } : {}),

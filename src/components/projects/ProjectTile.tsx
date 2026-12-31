@@ -130,7 +130,7 @@ export function ProjectTile({
     }
     const ask = hasService ? p.sync.removeConfirm(name) : p.removeConfirm(name);
     const all = [ask, deploying ? p.deployments.removeWarning : ''].filter(Boolean).join('\n\n');
-    if (window.confirm(all)) onResult(projectLibrary().drop(entry.id));
+    if (window.confirm(all)) onResult(projectLibrary().drop(entry.id, true));
   };
   const names = index.projects.map((e) => e.name);
 

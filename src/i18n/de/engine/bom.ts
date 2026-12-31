@@ -199,6 +199,8 @@ export const bom: Translation<typeof en> = {
   pbsRemote: 'am entfernten Standort',
   pbsNeeds: (ram) =>
     `mindestens 4 Kerne und ${ram} GB RAM; SSDs, oder Festplatten mit zwei SSDs daneben für das Verzeichnis; kein RAID-Controller`,
+  othersHave: (ports) => `die laufenden Server haben ${ports}`,
+  pbsBmc: 'Fernwartung (iDRAC, iLO oder IPMI) mit Bildschirm und virtueller CD',
   veeam: 'Veeam-Backup-&-Replication-Server',
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
   dualNics: 'zwei NICs, eine pro Switch',

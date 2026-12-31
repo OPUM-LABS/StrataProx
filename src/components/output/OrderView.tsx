@@ -236,7 +236,13 @@ function OrderOfChange({ change }: { change: Change }) {
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const of = (l: Locale, forSales = false) =>
-    changeOrder(withBootRead(change.before, servers), withBootRead(target, servers), l, forSales);
+    changeOrder(
+      withBootRead(change.before, servers),
+      withBootRead(target, servers),
+      l,
+      forSales,
+      servers,
+    );
   /** Of the pool with the failed disk: those that report trouble, to order the same. */
   const failed = useMemo(() => {
     const { repair } = change;

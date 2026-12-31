@@ -156,7 +156,7 @@ export function Summary({ progress: given, onResetProgress, open: left }: Summar
                   />
                   <button
                     type="button"
-                    onClick={() => goToField(f.step, f.field)}
+                    onClick={() => goToField(f.step, f.field, [], f.server)}
                     className="text-left hover:underline"
                   >
                     {f.title}

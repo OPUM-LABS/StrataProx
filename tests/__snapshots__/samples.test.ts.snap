@@ -80,7 +80,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 17× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 5 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
 | 2× | Patch cable RJ45 Cat 6, length open | QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
-| 1× | Proxmox Backup Server, datastore 4 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 2.5 GbE RJ45 for the network; at least 4 cores and 8 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 4 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 2.5 GbE RJ45 for the network; at least 4 cores and 8 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Offsite backup target, datastore 4 TB usable | second PBS or storage for the offsite copy |
 
 ### Design check
@@ -3338,7 +3338,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 14× | DAC cable SFP28, 25 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
 | 2× | DAC cable SFP+, 10 GbE, 3 m | backup server to switch |
-| 1× | Proxmox Backup Server, datastore 30 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 30 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Offsite backup target, datastore 30 TB usable | second PBS or storage for the offsite copy |
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
@@ -7508,7 +7508,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management); plus one port to reach it from your network: its cable is not on this list, as the design does not say yet where it goes |
 | 22× | Patch cable RJ45 Cat 6, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 6 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
 | 3× | DAC cable SFP28, 25 GbE, 3 m | full mesh: one cable between each pair of the 3 servers |
-| 1× | Proxmox Backup Server, datastore 16 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 1 GbE RJ45 for the network; at least 4 cores and 32 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 16 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 1 GbE RJ45 for the network; at least 4 cores and 32 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Offsite backup target, datastore 16 TB usable | second PBS or storage for the offsite copy |
 
 ### Design check
@@ -11803,7 +11803,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 7 ports (BMCs, storage controllers, switch management); plus one port to reach it from your network: its cable is not on this list, as the design does not say yet where it goes |
 | 18× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × NAS nas-vm to switch |
 | 13× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 7 × remote maintenance (BMCs and management ports) |
-| 1× | Proxmox Backup Server, datastore 36 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 36 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Offsite backup target, datastore 36 TB usable | second PBS or storage for the offsite copy |
 | 1× | NAS, 20 TB usable | shared storage for the VM disks; ports on both switches; with 2 × 10 GbE SFP+ for the network |
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
@@ -15690,7 +15690,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management); plus one port to reach it from your network: its cable is not on this list, as the design does not say yet where it goes |
 | 16× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
-| 1× | Proxmox Backup Server, datastore 24 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 32 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 24 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 32 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Offsite backup target, datastore 24 TB usable | second PBS or storage for the offsite copy |
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
@@ -19549,7 +19549,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 20× | Transceiver SFP28 25GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
 | 2× | Transceiver SFP+ 10GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
-| 1× | Proxmox Backup Server, datastore 50 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 50 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Offsite backup target, datastore 50 TB usable | second PBS or storage for the offsite copy |
 | 2× | SAN with 2 controllers, 30 TB usable | two arrays mirrored with metro mirroring, one per room |
 | 1× | Witness for the mirrored arrays | in a third room: decides which array carries on when the mirror link fails |
@@ -24434,7 +24434,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 18× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 10 × remote maintenance (BMCs and management ports) |
 | 2× | Patch cable RJ45 Cat 6, length open | QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
-| 1× | Proxmox Backup Server, datastore 40 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller |
+| 1× | Proxmox Backup Server, datastore 40 TB usable | dedicated host with its own disks; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network; at least 4 cores and 64 GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller; remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD |
 | 1× | Veeam Backup & Replication server | runs Veeam and its Proxmox VE worker VMs; two NICs, one per switch; with 2 × 10 GbE SFP+ for the network |
 | 1× | Offsite backup target, datastore 40 TB usable | second PBS or storage for the offsite copy |
 | 1× | SAN with 2 controllers, 20 TB usable | shared storage for the VM disks; ports on both switches; with 2 × 10 GbE SFP+ for the network |

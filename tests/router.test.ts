@@ -77,12 +77,13 @@ describe('in the diagram', () => {
   it('a device hangs on its switch in the colours of its networks', () => {
     const c = withRouter(FIREWALL);
     const topo = draw(c);
-    expect(box(c)).toMatchObject({ title: 'Firewall', sub: 'connects 3 networks', dashed: false });
+    // It has no cable to the switch for remote maintenance, which stands alone.
+    expect(box(c)).toMatchObject({ title: 'Firewall', sub: 'connects 2 networks', dashed: false });
     const cables = topo.edges.filter((e) => e.id.startsWith('router-link'));
     expect(cables.map((e) => e.traffic)).toEqual([['vm', 'management']]);
     expect(topo.boxes.find((b) => b.id === 'switch0')!.sub).not.toContain('routes');
     c.network.naming.devices = { router: 'fw-1' };
-    expect(box(c)).toMatchObject({ title: 'fw-1', sub: 'Firewall · connects 3 networks' });
+    expect(box(c)).toMatchObject({ title: 'fw-1', sub: 'Firewall · connects 2 networks' });
   });
 
   it('a pair has a cable to each switch, a VM has none, and a switch has no box', () => {

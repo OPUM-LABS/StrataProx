@@ -76,6 +76,7 @@ export const report = {
   state: {
     title: 'How it is today',
     fewerRead: 'as designed; fewer were read on the servers',
+    without: (names: string) => `without ${names}, switched off`,
     anAddress: 'one of the planned addresses',
     broken: 'Broken, or to be looked at soon',
     missing: 'In this document, but not on the servers',

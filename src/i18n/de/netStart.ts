@@ -91,6 +91,7 @@ export const netStart: Translation<typeof en> = {
       n === 1
         ? '1 Kabel braucht ein Modul am Switch: Es steht auf der Bestellliste'
         : `${n} Kabel brauchen ein Modul am Switch: Sie stehen auf der Bestellliste`,
+    unlike: (hosts, what) => `Anders auf ${hosts}: ${what}`,
     betweenSlow: (ports) => `Nur ${ports} zwischen den Switches`,
     slower: (speed, who) => `Nur mit ${speed}: ${who}`,
     noFew:

@@ -195,6 +195,8 @@ export interface ChecklistStep {
   keep?: KeptDisk[];
   /** Those it is about, by name, where they are known. */
   disks?: string[];
+  /** So many of them are planned: with fewer entered, some are missing. */
+  disksPlanned?: number;
   /** The round for this server does most of it with buttons. */
   maintenance?: number;
   /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */

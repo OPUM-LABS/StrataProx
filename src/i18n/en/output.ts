@@ -312,6 +312,8 @@ export const output = {
     notYet: 'After the steps before it',
     /** Names in the commands that only a server tells (lib/blanks.ts). */
     blanks: {
+      fewer: (n: number, planned: number) =>
+        `${n} of ${planned} planned disks: with the others still missing, Ceph stays smaller than designed.`,
       unclear:
         'Enter the short names, such as nvme0n1 or sdc: by any other name nobody can tell here whether it is one of the disks to keep.',
       title: 'Fill in, and the commands below are complete',

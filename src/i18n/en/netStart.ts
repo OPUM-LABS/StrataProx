@@ -87,6 +87,7 @@ export const netStart = {
       n === 1
         ? '1 cable needs a module at the switch: it is on the order list'
         : `${n} cables need a module at the switch: they are on the order list`,
+    unlike: (hosts: string, what: string) => `Otherwise on ${hosts}: ${what}`,
     betweenSlow: (ports: string) => `Only ${ports} between the switches`,
     slower: (speed: string, who: string) => `With ${speed} only: ${who}`,
     noFew: '“As few cables as possible” is worked out only while all servers have the same ports.',

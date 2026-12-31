@@ -116,6 +116,7 @@ function Way({
         : `${t.ports(used, of, label(speed))}${others.length > 0 ? ` (${[t.portsServers(servers10), ...others].join(', ')})` : ''}`),
     of === null && w.better && t.better(w.better.count, label(w.better.speed), w.better.names.join(', ')), // prettier-ignore
     w.vms && t.vms(`${w.vms.count} × ${label(w.vms.speed)}`),
+    ...w.unlike.map((x) => t.unlike(x.hosts.join(', '), [x.apart === null ? '' : x.apart ? t.apart : t.together, x.vms ? t.vms(`${x.vms.count} × ${label(x.vms.speed)}`) : ''].filter(Boolean).join(' '))), // prettier-ignore
     w.between && t.betweenSlow(`${w.between.count} × ${label(w.between.speed)}`),
     w.slower && t.slower(label(w.slower.speed), w.slower.names.join(', ')),
   ].filter((x): x is string => typeof x === 'string');

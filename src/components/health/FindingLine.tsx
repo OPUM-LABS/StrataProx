@@ -87,7 +87,7 @@ export function FindingLine({
           }
         : {
             text: f.live ? t.health.card.goToDetails : t.health.card.goToSetting,
-            to: () => goToField(f.step, f.field),
+            to: () => goToField(f.step, f.field, [], f.server),
           };
 
   return (
