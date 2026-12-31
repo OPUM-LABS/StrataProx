@@ -27,6 +27,8 @@ import {
   withItemNames,
   withItems,
   withPortCount,
+  asDrawn,
+  withPortKinds,
   withPortSpeed,
   withPortsLike,
   withoutFace,
@@ -193,6 +195,7 @@ describe('the switches from the front', () => {
 
   it('have a speed each: one port changes alone, and keeps it when others are added', () => {
     const c = drawn(sample());
+    c.switchFaces = asDrawn(c.switchFaces!, facesOf(c)[0]!);
     let f = facesOf(c)[0]!;
     const port = f.ports[2]!;
     const before = where(f);
@@ -256,6 +259,7 @@ describe('the switches from the front', () => {
 
   it('change several ports at once: speed, devices and place', () => {
     const c = drawn(sample());
+    c.switchFaces = asDrawn(c.switchFaces!, facesOf(c)[0]!);
     let f = facesOf(c)[0]!;
     const before = where(f);
     c.switchFaces = withPortSpeed(c.switchFaces, f, f.ports.slice(0, 4), '100G');
@@ -357,11 +361,43 @@ describe('the switches from the front', () => {
 
   it('warn about a cable in a port that was made slower', () => {
     const c = drawn(sample());
+    c.switchFaces = asDrawn(c.switchFaces!, facesOf(c)[0]!);
     const f = facesOf(c)[0]!;
-    const fast = f.ports.find((p) => p.cable?.speed && NIC_SPEED_GBPS[p.cable.speed] >= 10)!;
+    const fast = f.ports.find((p) => p.cable?.of === 'server' && NIC_SPEED_GBPS[p.cable.speed!] >= 10)!; // prettier-ignore
     c.switchFaces = withPortSpeed(c.switchFaces, f, [fast], '1G');
     const now = facesOf(c)[0]!.ports[fast.number - 1]!;
     expect(now).toMatchObject({ speed: '1G', slow: true, cable: { key: fast.cable!.key } });
+  });
+
+  it('are arranged anew while they are a proposal: nobody made a mistake', () => {
+    const c = drawn(sample());
+    const f = facesOf(c)[0]!;
+    const fast = f.ports.find((p) => p.cable?.of === 'server' && p.cable.speed !== '1G')!;
+    c.switchFaces = withPortSpeed(c.switchFaces, f, [fast], '1G');
+    const now = facesOf(c)[0]!;
+    expect(now.byUser).toBe(false);
+    expect(now.ports.filter((p) => p.slow)).toEqual([]);
+    // Its cable is in another port that is fast enough.
+    const at = now.ports.find((p) => p.cable?.key === fast.cable!.key)!;
+    expect(at.number).not.toBe(fast.number);
+    expect(NIC_SPEED_GBPS[at.speed]).toBeGreaterThanOrEqual(NIC_SPEED_GBPS[fast.speed]);
+  });
+
+  it('are entered by how many there are of each speed; what somebody plugged in keeps its port', () => {
+    const c = drawn(sample());
+    const face = () => facesOf(c)[0]!;
+    c.switchFaces = withPortKinds(c.switchFaces, face(), [{ speed: '25G', count: 16 }, { speed: '1G', count: 24 }]); // prettier-ignore
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+    expect(face().groups.map((g) => [g.count, g.speed])).toEqual([[24, '1G'], [16, '25G']]); // prettier-ignore
+    expect(face().byUser).toBe(false);
+    expect(face().homeless).toEqual([]);
+    c.switchFaces = asDrawn(c.switchFaces, face());
+    const slow = face().ports.find((p) => p.cable && p.speed === '1G')!;
+    const quick = face().ports.find((p) => p.cable && p.speed === '25G')!;
+    c.switchFaces = withPortKinds(c.switchFaces, face(), [{ speed: '1G', count: 48 }, { speed: '25G', count: 16 }]); // prettier-ignore
+    const at = (key: string) => face().ports.find((p) => p.cable?.key === key)!.number;
+    expect(at(slow.cable!.key)).toBe(slow.number);
+    expect(at(quick.cable!.key)).toBe(quick.number + 24);
   });
 
   it('say when the ports are too few, as a finding', () => {

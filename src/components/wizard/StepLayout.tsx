@@ -21,6 +21,7 @@ import { StepStatus } from './StepStatus.tsx';
 import { FrameBadges } from './FrameBadges.tsx';
 import { STEP_META } from './steps.ts';
 import { useFieldMarks } from './useFieldMarks.ts';
+import { useNetStart } from './useNetStart.ts';
 
 interface StepLayoutProps {
   step: WizardStep;
@@ -45,6 +46,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const deployed = useProject((s) => s.deployed);
+  const start = useNetStart();
   const infos = useMemo(
     () => sectionInfos(builtConfig(config, { deployed }), plan, t),
     [config, deployed, plan, t],
@@ -68,7 +70,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
             </h1>
             {!expert && (
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                {t.wizard.guide.intro[meta.id]}
+                {step === 'network' && start ? t.netStart.intro : t.wizard.guide.intro[meta.id]}
               </p>
             )}
           </div>
@@ -78,7 +80,8 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         <DesignInUse />
         <DeploymentDrift />
         {!settled && <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />}
-        <TopologyPanel step={step} />
+        {/* A new plan of the network begins with questions; the picture follows them (NetworkStep.tsx). */}
+        {!(step === 'network' && start) && <TopologyPanel step={step} />}
         <FrameBadges root={root} />
 
         <div className="flex flex-col gap-4">

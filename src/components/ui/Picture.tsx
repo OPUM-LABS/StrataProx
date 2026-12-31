@@ -111,6 +111,16 @@ function Shelf({ x, y, w, children }: At & { w: number; children: ReactNode }) {
   );
 }
 
+/** What the servers are plugged into, with its ports. */
+const Switch = () => (
+  <g transform="translate(26 52)">
+    <rect width={108} height={14} rx={2} className={BODY} />
+    {[8, 18, 28, 38, 48, 58, 68, 78, 88].map((x) => (
+      <rect key={x} x={x} y={4} width={6} height={6} className={DETAIL} />
+    ))}
+  </g>
+);
+
 const ROWS = [5, 27, 49];
 const THREE = [8, 59, 110];
 /** Three servers above, for what they have together. */
@@ -209,6 +219,29 @@ const DRAWN = {
       <Shelf x={54} y={44} w={52}>
         <Folder x={13} y={4} tone="storage" />
       </Shelf>
+    </>
+  ),
+  'cabling-direct': (
+    <>
+      <path d="M50 13h9M101 13h9M20 22v10h120V22" className={CABLE.storage} strokeWidth={2} />
+      <path d="M36 22v30M80 22v30M124 22v30" className={CABLE.vm} />
+      <Servers />
+      <Switch />
+    </>
+  ),
+  'cabling-switched': (
+    <>
+      <path d="M22 22L40 52M74 22v30M118 22v30" className={CABLE.storage} strokeWidth={2} />
+      <path d="M38 22L52 52M86 22v30M136 22L128 52" className={CABLE.vm} />
+      <Servers />
+      <Switch />
+    </>
+  ),
+  'cabling-few': (
+    <>
+      <path d="M30 22L44 52M80 22v30M130 22L116 52" className={CABLE.vm} />
+      <Servers />
+      <Switch />
     </>
   ),
   'racks-none': (

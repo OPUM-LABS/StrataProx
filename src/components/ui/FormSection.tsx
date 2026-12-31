@@ -148,7 +148,7 @@ export function FormSection({
             <span className="sr-only">: {title}</span>
           </button>
         )}
-        {terms && terms.length > 0 && (!expert || (inShort && explained)) && (
+        {open && terms && terms.length > 0 && (!expert || (inShort && explained)) && (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pl-3 text-xs text-slate-700 dark:text-slate-300">
             <span className="flex items-center gap-1">
               <Info aria-hidden className="h-3.5 w-3.5" />

@@ -6,6 +6,7 @@ import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { NicSpeed, PortLink, ProjectConfig, RouterConfig } from '../model/schema.ts';
 import { onlyForMaintenance } from '../model/switches.ts';
 import { outsideDevices } from './addressPlan.ts';
+import { deviceCables } from './cables.ts';
 import type { FailureEffect } from './switchFailure.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { numberOf } from './plainVlans.ts';
@@ -89,6 +90,37 @@ export function routedByAll(config: ProjectConfig, kind: RouterConfig['kind']): 
   return next;
 }
 
+/** What leads to the internet, in one answer. */
+export const ROUTER_ANSWERS = ['router', 'firewall', 'pair', 'vm', 'switch'] as const;
+export type RouterAnswer = (typeof ROUTER_ANSWERS)[number];
+
+export function routerAnswer({ network: { router } }: ProjectConfig): RouterAnswer | null {
+  if (!router) return null;
+  if (router.kind !== 'firewall') return router.kind;
+  return router.place === 'vm' ? 'vm' : router.pair ? 'pair' : 'firewall';
+}
+
+/** The router for this answer; undefined = nobody has said it. */
+export function answeredRouter(
+  config: ProjectConfig,
+  answer: RouterAnswer | null,
+): RouterConfig | undefined {
+  if (!answer) return undefined;
+  const { router } = config.network;
+  const kind = answer === 'router' || answer === 'switch' ? answer : 'firewall';
+  // The same kind of device keeps what was said about single networks.
+  const next = router?.kind === kind ? { ...router } : routedByAll(config, kind);
+  if (kind !== 'firewall') return next;
+  const pair = answer === 'pair';
+  // Its cables are others then.
+  if (next.pair !== pair || (next.place === 'vm') !== (answer === 'vm')) delete next.on;
+  return {
+    ...next,
+    ...{ place: answer === 'vm' ? 'vm' : 'device', pair },
+    guests: next.guests.slice(0, pair ? 2 : 1),
+  };
+}
+
 /** The networks that need a way out: those of storage, Ceph and Corosync stay among themselves. */
 export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): RoutedNetwork[] {
   const { router, sdn, stack, oob } = config.network;
@@ -151,13 +183,17 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
   ];
 }
 
+/** The ports of the firewall or router: as somebody said, else as it is planned (cables.ts). */
+export const routerSpeed = (config: ProjectConfig, plan: NetworkPlan): NicSpeed =>
+  config.order?.cables?.router?.speed ??
+  deviceCables(config, plan).find((r) => r.device === 'router')?.speed ??
+  usualRouterSpeed(config, plan);
+
 /**
- * The ports of a firewall: what passes from one network to another goes in and out there, so as
+ * The ports of a firewall as long as nobody has said them: what passes from one network to another goes in and out there, so as
  * fast as the servers have it, up to 10 GbE. The router of an internet line has 1 GbE.
  */
-export function routerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
-  const chosen = config.order?.cables?.router?.speed;
-  if (chosen) return chosen;
+export function usualRouterSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
   if (config.network.router?.kind !== 'firewall') return '1G';
   const all = plan.links
     .filter((l) => !l.purposes.includes('unused'))

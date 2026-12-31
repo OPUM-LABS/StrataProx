@@ -194,6 +194,22 @@ export function withServerPortCount(c: Config, at: PortsOf, count: number): Conf
   return withSlots(c, at, slots);
 }
 
+/** So many more ports of this speed, beside those there are. */
+export function withMoreServerPorts(
+  c: Config,
+  at: PortsOf,
+  speed: NicSpeed,
+  count: number,
+): Config {
+  const slots = slotsOf(groupsAt(c, at));
+  if (slots.length + count > MAX_SERVER_PORTS) return c;
+  const last = slots.findLastIndex((s) => s.speed === speed);
+  const like = slots[last] ?? { speed, rdma: false };
+  const more = Array.from({ length: count }, () => ({ ...like, ref: null }));
+  const from = last < 0 ? slots.length : last + 1;
+  return withSlots(c, at, [...slots.slice(0, from), ...more, ...slots.slice(from)]);
+}
+
 /** These ports get another speed, or support RDMA. */
 export const withServerPorts = (
   c: Config,

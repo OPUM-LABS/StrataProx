@@ -104,6 +104,7 @@ export const health = {
       managementBoth: 'Connect the management network to both switches',
       fastManagement: 'Put management and backups on the fastest ports',
       autoPorts: 'Let StrataProx arrange the ports',
+      directStorage: 'Cable the servers directly to each other for the storage',
       shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,
     counted: {

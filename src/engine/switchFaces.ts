@@ -794,6 +794,40 @@ export function withPortsLike(
     rowsOf(other),
   );
 }
+/**
+ * What somebody plugged in stays there, whatever the port can do then. A proposal is arranged anew:
+ * else it would be their mistake that a cable StrataProx put there does not fit any more.
+ */
+const stays = (face: SwitchFace) => (face.byUser ? { place: placesOf(face) } : {});
+
+/** So many ports of each speed, the slowest first; each cable somebody plugged in keeps its port. */
+export function withPortKinds(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  kinds: readonly { speed: NicSpeed; count: number }[],
+): SwitchFacesConfig {
+  const groups = kinds
+    .filter((k) => k.count > 0)
+    .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed])
+    .map((k) => ({
+      count: Math.min(MAX_BLOCK, k.count),
+      speed: k.speed,
+      name: face.groups.find((g) => g.speed === k.speed)?.name ?? '',
+    }));
+  const next = portsOf(groups);
+  const place: Record<string, number> = {};
+  for (const p of next) {
+    const was = face.ports.filter((x) => x.speed === p.speed);
+    const before = was[next.filter((x) => x.speed === p.speed).indexOf(p)];
+    if (!onlySlots(p.speed)) p.plug = (before ?? was.at(-1) ?? p).plug;
+    if (before?.cable) place[before.cable.key] = p.number;
+  }
+  return withFace(all, face.id, {
+    ...{ groups, speeds: undefined, plugs: plugsOf(next, groups) },
+    ...(face.byUser && { place }),
+  });
+}
+
 /** Another speed for these ports. */
 export function withPortSpeed(
   all: SwitchFacesConfig | undefined,
@@ -806,10 +840,9 @@ export function withPortSpeed(
     delete speeds[port.number];
     if (speed !== face.groups[port.group]!.speed) speeds[port.number] = speed;
   }
-  // What is plugged in stays there, whatever the port can do then.
   return withFace(all, face.id, {
     speeds: Object.keys(speeds).length > 0 ? speeds : undefined,
-    place: placesOf(face),
+    ...stays(face),
   });
 }
 
@@ -822,7 +855,7 @@ export function withPortPlug(
 ): SwitchFacesConfig {
   const chosen = new Set(ports.map((p) => p.number));
   const next = face.ports.map((p) => (chosen.has(p.number) ? { ...p, plug } : p));
-  return withFace(all, face.id, { plugs: plugsOf(next, face.groups), place: placesOf(face) });
+  return withFace(all, face.id, { plugs: plugsOf(next, face.groups), ...stays(face) });
 }
 
 /** How the ports stand: in pairs with the first one above or below, or all beside each other. */

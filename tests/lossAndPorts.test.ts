@@ -40,7 +40,7 @@ describe('switch ports that do not fit', () => {
   it('are a finding that names each cable, until the port is fast enough', () => {
     const c = drawn();
     expect(hit(c, 'network.slow-switch-ports')).toBeUndefined();
-    const [f] = switchFaces(c, planNetwork(c));
+    const [f] = switchFaces(c, planNetwork(c)).map((x) => ({ ...x, byUser: true }));
     const fast = f!.ports.find((p) => p.cable?.of === 'server' && p.cable.speed !== '1G')!;
     c.switchFaces = withPortSpeed(c.switchFaces, f!, [fast], '1G');
     const found = hit(c, 'network.slow-switch-ports')!;

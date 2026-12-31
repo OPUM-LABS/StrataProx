@@ -23,6 +23,7 @@ import { withOwnVlan } from './plainVlans.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { withSwitchesLinked } from './plugIn.ts';
 import { managementOnBoth, managementOnFast, withAutoPorts, withFastStorage } from './portPlan.ts';
+import { wayNow, withNetworkWay } from './networkWays.ts';
 import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
 
 /**
@@ -78,6 +79,7 @@ export const FIX_IDS = [
     'rackLengths',
     'fibre',
     'oneNetwork',
+    'directStorage',
   ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
@@ -338,6 +340,11 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     delete storage.twoNetworks;
     return { ...c, storage };
   },
+  // Ports somebody arranged are theirs: then it is chosen on the page, which says what goes.
+  directStorage: (c) =>
+    c.storage.storageTopology === 'full-mesh' || (c.network.portLayout && !wayNow(c))
+      ? null
+      : withNetworkWay(c, 'direct'),
   pairCables: (c) => {
     const rest = { ...c.network.switch };
     delete rest.pairCables;
@@ -380,7 +387,8 @@ const FIXES: Record<string, readonly FixId[]> = {
   'network.storage-behind': ['fastStorage'],
   'corosync.busy-link': ['autoPorts'],
   'network.collision': ['freeVlans', 'shareNetworks'],
-  'network.dedicated-storage-ports': ['storagePorts'],
+  'network.dedicated-storage-ports': ['storagePorts', 'directStorage'],
+  'network.switch-ports': ['directStorage'],
   'network.slow-links': ['fasterPorts', 'storagePorts'],
   'network.lacp-unsupported': ['lacp'],
   'network.mlag-without-lacp': ['lacp'],
@@ -389,7 +397,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'network.vlan-aware-without-8021q': ['vlans'],
   'ceph.min-nodes': ['threeServers', 'fourthServer', 'replication'],
   'ceph.network-speed': ['fasterPorts', 'storagePorts'],
-  'ceph.dedicated-network': ['storagePorts'],
+  'ceph.dedicated-network': ['storagePorts', 'directStorage'],
   'ceph.replicas': ['threeCopies'],
   'ceph.capacity': ['moreOsds'],
   'ceph.osd-count': ['moreOsds'],

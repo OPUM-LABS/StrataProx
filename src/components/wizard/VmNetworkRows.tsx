@@ -1,10 +1,8 @@
 import { Plus } from 'lucide-react';
 import { useContext, useMemo } from 'react';
-import { wasThere } from '../../engine/guestCompare.ts';
-import { guestsIn, guestVlans } from '../../engine/guestVlans.ts';
+import { guestVlans } from '../../engine/guestVlans.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
 import { usesVni } from '../../engine/networkGenerator.ts';
-import { vlanUsed } from '../../engine/networkUse.ts';
 import {
   routesOnNode,
   sdnProblems,
@@ -12,18 +10,17 @@ import {
   type SdnProblem,
 } from '../../engine/sdnGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useT } from '../../i18n/index.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { hostIp } from '../../lib/ipv4.ts';
-import { intParser, parseVlanId, zodParser, type ParseResult } from '../../lib/parsers.ts';
+import { zodParser } from '../../lib/parsers.ts';
 import {
   GuestVlanSchema,
   MAX_GUEST_VLANS,
   MAX_MORE_BRIDGES,
   MAX_SERVER_NETS,
   MAX_VNETS,
-  MAX_VNI,
   SdnIdSchema,
   pveAlias,
   VnetSchema,
@@ -38,6 +35,7 @@ import { NetworkLine } from './NetworkLine.tsx';
 import { RemoveNetwork, RoutedField, RowNote, TextField, VlanField } from './NetworkFields.tsx';
 import { SubnetField } from './SubnetField.tsx';
 import { OpenRow } from './openRow.ts';
+import { useParseGuestVlan, useParseVnetTag } from './vmNetworkParse.ts';
 
 const parseName = zodParser(GuestVlanSchema.shape.name);
 const parseSubnet = zodParser(GuestVlanSchema.shape.subnet);
@@ -128,27 +126,10 @@ export function VmNetworkRows() {
 }
 
 function VlanRow({ row, network: v }: { row: string; network: GuestVlan }) {
-  const config = useProject((s) => s.config);
-  const guests = useProject((s) => s.guests);
   const change = useProject((s) => s.changeGuestVlan);
   const remove = useProject((s) => s.removeGuestVlan);
   const t = useT().wizard.guestVlans;
-  const locale = useLocale();
-  const on = guestsIn(config, v.vlan, guests);
-  const there = on.filter(wasThere);
-  const parse = (text: string): ParseResult<number> => {
-    const r = parseVlanId(text);
-    if (!r.ok) return r;
-    // Without a number it would be the network of the bridge itself.
-    if (r.value === null) return { ok: false, error: t.vlanNeeded };
-    // Another number for a network with VMs in it would only be true on paper.
-    if (r.value !== v.vlan && there.length > 0)
-      return { ok: false, error: t.guestsInIt(there.map((g) => g.name || String(g.id)).join(', ')) }; // prettier-ignore
-    const used = r.value === v.vlan ? null : vlanUsed(config, r.value, row, locale);
-    return used
-      ? { ok: false, error: t.taken(used.by, r.value, used.free) }
-      : { ok: true, value: r.value };
-  };
+  const parse = useParseGuestVlan(row, v);
   const name = v.name || `VLAN ${v.vlan}`;
   return (
     <NetworkLine
@@ -202,7 +183,6 @@ function VnetRow({
 }) {
   const t = useT();
   const s = t.wizard.sdn;
-  const locale = useLocale();
   const config = useProject((x) => x.config);
   const zone = useProject((x) => x.config.network.sdn.zoneType);
   const updateVnet = useProject((x) => x.updateVnet);
@@ -211,16 +191,7 @@ function VnetRow({
   const vni = usesVni(zone);
   const name = vnet.alias || vnet.id;
   const g = t.wizard.guestVlans;
-  const parseNumber = useMemo(
-    () => (vni ? intParser(1, MAX_VNI, 'VNI') : intParser(1, 4094, 'VLAN tag')),
-    [vni],
-  );
-  const parseTag = (text: string): ParseResult<number> => {
-    const r = parseNumber(text);
-    if (!r.ok || vni || r.value === vnet.tag) return r;
-    const used = vlanUsed(config, r.value, row, locale);
-    return used ? { ok: false, error: g.taken(used.by, r.value, used.free) } : r;
-  };
+  const parseTag = useParseVnetTag(row, vnet);
   const inPve = pveAlias(vnet.alias);
   return (
     <NetworkLine

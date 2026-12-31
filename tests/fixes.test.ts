@@ -220,7 +220,22 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
         { count: 2, speed: '10G' },
       ];
     },
-    ['storagePorts'],
+    ['storagePorts', 'directStorage'],
+  ],
+  'network.switch-ports': [
+    (c) => {
+      ceph(c);
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '10G' },
+      ];
+      const groups = [
+        { count: 24, speed: '1G' as const, name: '' },
+        { count: 4, speed: '10G' as const, name: '' },
+      ];
+      c.switchFaces = { faces: { '0': { groups }, '1': { groups } } };
+    },
+    ['directStorage'],
   ],
   'ceph.replicas': [
     (c) => {

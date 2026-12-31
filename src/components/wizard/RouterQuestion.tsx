@@ -1,8 +1,11 @@
 import { Check } from 'lucide-react';
 import { useMemo } from 'react';
+import { routerSpeed } from '../../engine/router.ts';
 import { routerFound, tellsMore } from '../../engine/routerFound.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import type { RouterConfig } from '../../model/schema.ts';
+import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { NIC_SPEEDS, type NicSpeed, type RouterConfig } from '../../model/schema.ts';
 import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -51,6 +54,7 @@ export function FirewallPanel() {
             onChange={(bothSwitches) => change({ bothSwitches, on: undefined })}
           />
         )}
+        {router.place === 'device' && <RouterPorts />}
         {router.place === 'vm' && <WhichVm router={router} onChange={change} />}
       </PanelRow>
     </SubPanel>
@@ -87,6 +91,42 @@ export function KnownRouter() {
         </Button>
       </div>
     </Banner>
+  );
+}
+
+/** How fast its ports are; until somebody says it, they take what is free on the switches. */
+function RouterPorts() {
+  const T = useT();
+  const t = T.netStart.have;
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
+  const setCable = useProject((s) => s.setDeviceCable);
+  const speed = config.order?.cables?.router?.speed;
+  const label = (s: NicSpeed) => T.common.num(NIC_SPEED_LABEL[s]);
+  return (
+    <Field
+      label={T.wizard.router.speed}
+      field="network.router.speed"
+      hint={speed ? undefined : t.planned(label(routerSpeed(config, plan)))}
+      className="max-w-60"
+    >
+      {(id, hint) => (
+        <select
+          id={id}
+          aria-describedby={hint}
+          className={inputClass}
+          value={speed ?? ''}
+          onChange={(e) => setCable('router', { speed: (e.target.value || undefined) as NicSpeed | undefined })} // prettier-ignore
+        >
+          <option value="">{t.unknown}</option>
+          {NIC_SPEEDS.map((s) => (
+            <option key={s} value={s}>
+              {label(s)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 

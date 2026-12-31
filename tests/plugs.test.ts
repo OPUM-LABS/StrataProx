@@ -95,8 +95,9 @@ describe('the ports of a switch', () => {
   it('that are RJ45 take no DAC: it cannot be built like that', () => {
     let c = design('dac', USUAL);
     expect(found(c)).toBeUndefined();
+    // Somebody said that they are plugged in like this.
     for (const f of facesOf(c))
-      c = { ...c, switchFaces: withPortPlug(c.switchFaces, f, f.ports.slice(8), 'rj45') };
+      c = { ...c, switchFaces: withPortPlug(c.switchFaces, { ...f, byUser: true }, f.ports.slice(8), 'rj45') }; // prettier-ignore
     expect(found(c)).toMatchObject({ severity: 'critical', title: '8 cables do not fit their switch ports' }); // prettier-ignore
     // Those between the switches are DACs, too.
     const order = { cables: { peer: { kind: 'copper' as const } } };

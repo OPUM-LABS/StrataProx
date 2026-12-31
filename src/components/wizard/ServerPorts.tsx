@@ -4,6 +4,7 @@ import { withBridgeOn } from '../../engine/bridgePorts.ts';
 import { cableKinds } from '../../engine/cables.ts';
 import { openQuestions } from '../../engine/confirm.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
+import { wayNow } from '../../engine/networkWays.ts';
 import { addBridge, moreBridges } from '../../engine/moreBridges.ts';
 import type { PlanNic } from '../../engine/networkGenerator.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
@@ -102,7 +103,8 @@ export function ServerPorts({
   const view = views.find((v) => host && v.hosts.split(', ').includes(host)) ?? views[0]!;
   const count = view.plan.nics.length;
   const shared = sharedPortNodes(all);
-  const arranged = view.config.network.portLayout !== undefined;
+  const few = useMemo(() => all.network.portLayout !== undefined && wayNow(all) !== null, [all]);
+  const arranged = view.config.network.portLayout !== undefined && !few;
   return (
     <section
       aria-label={o.portsOf(names)}

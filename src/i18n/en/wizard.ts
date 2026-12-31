@@ -1296,6 +1296,7 @@ export const wizard = {
     which: (n: number): string => (n === 0 ? 'Which VM is it?' : 'Which is the second one?'),
     whichHint: 'Then its server and its start are checked with every read.',
     noGuest: 'Not chosen',
+    speed: 'How fast are its ports?',
     networksNote:
       'Networks of storage, Ceph and Corosync are not routed: they stay among themselves.',
     by: {

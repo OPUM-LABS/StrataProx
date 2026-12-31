@@ -275,6 +275,22 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
       'firewall opnsense pfsense router gateway internet routing layer 3 vrrp carp ha fortigate sophos unifi',
   },
   {
+    field: 'network.router.speed',
+    step: 'network',
+    label: (t) => t.wizard.router.speed,
+    words: 'firewall ports speed 1gbe 10gbe geschwindigkeit tempo',
+    via: 'network.router',
+    on: (c) => c.network.router?.kind === 'firewall' && c.network.router.place === 'device',
+  },
+  {
+    field: 'network.way',
+    step: 'network',
+    label: (t) => t.netStart.ways.title,
+    words:
+      'layout full mesh direct cable dac few cables switch ports proposal wizard vorschlag direkt verkabeln verkabelung wenig kabel',
+    gone: (c) => c.meta.running === true || c.meta.kept !== undefined,
+  },
+  {
     field: 'network.nicNames',
     step: 'network',
     label: (t) => t.wizard.nicNames.title,
@@ -1052,6 +1068,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
 
 /** Fields the search leaves out on purpose, with the reason. */
 export const NOT_SEARCHED: Record<string, string> = {
+  'network.have': 'the first question of a plan; the section is found',
   'network.switch.cables': 'only on a switch without a cable to the others',
   'racks.rooms': 'only once racks are planned; the section is found',
   inventory: 'only for installed servers; the section is found',

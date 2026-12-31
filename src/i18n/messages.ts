@@ -37,6 +37,7 @@ import { trouble as deTrouble } from './de/trouble.ts';
 import { ups as deUps } from './de/ups.ts';
 import { selfBackup as deSelfBackup } from './de/selfBackup.ts';
 import { version as deVersion } from './de/version.ts';
+import { netStart as deNetStart } from './de/netStart.ts';
 import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
 import { admin } from './en/admin.ts';
@@ -69,6 +70,7 @@ import { trouble } from './en/trouble.ts';
 import { ups } from './en/ups.ts';
 import { selfBackup } from './en/selfBackup.ts';
 import { version } from './en/version.ts';
+import { netStart } from './en/netStart.ts';
 import { wizard } from './en/wizard.ts';
 import type { Locale, Translation } from './types.ts';
 
@@ -93,6 +95,7 @@ export const en = {
   app,
   health,
   home,
+  netStart,
   wizard,
   storage,
   output,
@@ -133,6 +136,7 @@ export const de: Translation<Messages> = {
   app: deApp,
   health: deHealth,
   home: deHome,
+  netStart: deNetStart,
   wizard: deWizard,
   storage: deStorage,
   output: deOutput,

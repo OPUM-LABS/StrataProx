@@ -26,12 +26,13 @@ import {
   THIRD_SWITCH,
 } from '../model/switches.ts';
 import { containsIp } from '../lib/ipv4.ts';
-import { meshEnds, type NetworkPlan } from './networkGenerator.ts';
+import { isWithoutCable } from '../model/noCable.ts';
+import { meshEnds, planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan, type OobPlan } from './oobPlan.ts';
 import { upsRooms } from '../model/ups.ts';
 import { onlySlots, usualPlug } from './plugs.ts';
-import { routerSpeed } from './router.ts';
+import { usualRouterSpeed } from './router.ts';
 import {
   backupHosts,
   dualHomed,
@@ -39,7 +40,9 @@ import {
   routerCables,
   deviceSwitches,
   storageDualHomed,
+  switchCabling,
   switchCount,
+  uplinksOf,
 } from './switchFailure.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 
@@ -283,9 +286,84 @@ const fastestToSwitch = (plan: NetworkPlan): NicSpeed =>
 export const routerRooms = (config: ProjectConfig): Room[] =>
   nameableDevices(config).flatMap((d) => (/^router(-2)?$/.test(d.key) ? [d.room] : []));
 
+/** How fast the ports of each server cable have to be, by the switch it goes to. */
+function serverNeeds(config: ProjectConfig, plan: NetworkPlan): Map<number, NicSpeed[]> {
+  const out = new Map<number, NicSpeed[]>();
+  for (const { index } of allNodes(config)) {
+    const own = planForNode(config, index, plan);
+    const cabling = switchCabling(config, own, index);
+    for (const link of uplinksOf(own))
+      link.members.forEach((m, i) => {
+        if (isWithoutCable(config, index, m.ref)) return;
+        const at = cabling[link.name]?.[i] ?? 0;
+        out.set(at, [...(out.get(at) ?? []), m.speed]);
+      });
+  }
+  return out;
+}
+
+/** A device beside the servers, before its cables are chosen. */
+interface Beside {
+  device: NonNullable<CableRun['device']>;
+  key: string;
+  count: number;
+  speed: NicSpeed;
+  storage?: string;
+  /** The switch of each cable, by turns. */
+  at: number[];
+  /** Nobody said how fast its ports are, and nothing depends on it: it takes what is free. */
+  open: boolean;
+}
+
+/**
+ * Of a firewall or a backup server nobody has said how fast its ports are: with the real ports of
+ * the switches known, it is as fast as the port it is in, or as the fastest one that is free. A
+ * storage is not asked for less: too few fast ports for it are worth a word.
+ */
+function withFreeSpeeds(config: ProjectConfig, plan: NetworkPlan, all: Beside[]): Beside[] {
+  const portsAt = new Map(all.flatMap((d) => d.at).map((i) => [i, portSpeeds(config, i)]));
+  if (!all.some((d) => d.open && d.at.some((i) => portsAt.get(i)))) return all;
+  const gbps = (s: NicSpeed) => NIC_SPEED_GBPS[s];
+  const needs = serverNeeds(config, plan);
+  const take = (i: number, s: NicSpeed) => needs.set(i, [...(needs.get(i) ?? []), s]);
+  const homes = (d: Beside) => Array.from({ length: d.at.length ? d.count : 0 }, (_, k) => d.at[k % d.at.length]!); // prettier-ignore
+  const placeAt = (i: number) => config.switchFaces?.faces[switchId(i)]?.place ?? {};
+  for (const o of config.switchFaces?.own ?? []) {
+    const i = switchIndex(o.on);
+    const port = portsAt.get(i)?.[(placeAt(i)[o.id] ?? 0) - 1];
+    if (port) take(i, port);
+  }
+  for (const d of all) if (!d.open) for (const i of homes(d)) take(i, d.speed);
+  const routers = routerCables(config).map((c) => c.key as string);
+  const slower = (a: NicSpeed, b: NicSpeed) => (gbps(b) < gbps(a) ? b : a);
+  return all.map((d) => {
+    if (!d.open) return d;
+    const on = homes(d);
+    const speed = on
+      .map((i, k): NicSpeed => {
+        const ports = portsAt.get(i);
+        if (!ports) return d.speed;
+        const key = d.device === 'router' ? routers[k] : `${d.key}/${k + 1}`;
+        const mine = ports[(placeAt(i)[key ?? ''] ?? 0) - 1];
+        if (mine) return slower(d.speed, mine);
+        const many = on.filter((x) => x === i).length;
+        const free = (s: NicSpeed) =>
+          ports.filter((p) => gbps(p) >= gbps(s)).length -
+          (needs.get(i) ?? []).filter((n) => gbps(n) >= gbps(s)).length;
+        const fits = [...new Set(ports)].filter((s) => gbps(s) <= gbps(d.speed) && free(s) >= many);
+        return free(d.speed) >= many || fits.length === 0
+          ? d.speed
+          : fits.reduce((a, b) => (gbps(b) > gbps(a) ? b : a));
+      })
+      .reduce(slower, d.speed);
+    for (const i of on) take(i, speed);
+    return { ...d, speed };
+  });
+}
+
 /** The Ethernet cables of the devices beside the servers, to the cluster's switches. */
 export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
-  const out: CableRun[] = [];
+  const beside: Beside[] = [];
   const add = (
     device: NonNullable<CableRun['device']>,
     key: string,
@@ -294,12 +372,16 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
     speed: NicSpeed,
     storage?: string,
   ) => {
-    const choice = config.order?.cables?.[key];
-    const s = choice?.speed ?? speed;
+    const chosen = config.order?.cables?.[key]?.speed;
     const count = config.network.devicePorts?.[key]?.count ?? usual;
+    const at = device === 'router' ? routerCables(config).map((c) => c.switch) : deviceSwitches(config, device, count, storage, key); // prettier-ignore
+    const open = chosen === undefined && ['router', 'pbs', 'veeam'].includes(device);
+    beside.push({ device, key, count, speed: chosen ?? speed, at, open, ...(storage && { storage }) }); // prettier-ignore
+  };
+  const run = ({ device, key, count, speed: s, storage, at }: Beside): CableRun => {
+    const choice = config.order?.cables?.[key];
     // The arrays of a mirrored pair stand one in each room, each at a switch there.
     const pair = device === 'san' && isMetro(config.storage) && planStorages(config).some((p) => p.main && p.id === storage); // prettier-ignore
-    const at = device === 'router' ? routerCables(config).map((c) => c.switch) : deviceSwitches(config, device, count, storage, key); // prettier-ignore
     // Of two firewalls each stands in a room of its own where there are two.
     const rooms = device === 'router' ? routerRooms(config) : [roomOfDevice(config, device, storage, key)]; // prettier-ignore
     const crosses = Array.from({ length: count }, (_, k) => !pair && isBetweenRooms(rooms[k % rooms.length]!, switchRoom(config, at[k % at.length]!))); // prettier-ignore
@@ -308,13 +390,13 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
     // Alone in a third room: nobody has said how far that is.
     const alone = device === 'qdevice' && rooms[0] === 'c' && choice?.lengthM === undefined;
     const cable = cableOf(config, s, choice, far);
-    out.push({
+    return {
       ...{ use: 'device', device, key, count, speed: s },
       cable: alone ? { ...cable, lengthM: 0 } : cable,
       ...(far && { far }),
       ...(far && near > 0 && { near: { count: near, cable: cableOf(config, s, choice, false) } }),
       ...(storage ? { storage } : {}),
-    });
+    };
   };
   const top = fastestToSwitch(plan);
   // Backups come from every server at once, so 10 GbE where the servers have it.
@@ -324,7 +406,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       add(h, h, dualHomed(config, h) ? 2 : 1, host);
   const router = routerOf(config);
   if (router && isRouterDevice(router))
-    add('router', 'router', routerCables(config).length, routerSpeed(config, plan));
+    add('router', 'router', routerCables(config).length, usualRouterSpeed(config, plan));
   if (managerRoom(config)) add('pdm', 'pdm', 1, '1G');
   // The network card of a UPS: the servers ask it over the network.
   if (config.power.connection === 'network')
@@ -346,7 +428,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       add('san', `san-${p.id}`, arrays * Math.max(p.paths, both), speedAt(p.addresses[0]), p.id); // prettier-ignore
     }
   }
-  return out;
+  return withFreeSpeeds(config, plan, beside).map(run);
 }
 
 /** The speed of each port of a switch, in their order; null while nobody has said them. */

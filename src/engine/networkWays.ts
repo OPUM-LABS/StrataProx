@@ -1,0 +1,226 @@
+import type { Locale } from '../i18n/types.ts';
+import { NIC_SPEED_GBPS } from '../model/derive.ts';
+import { inactiveReason } from '../model/inactive.ts';
+import { nodesWithOwnPorts } from '../model/nicNames.ts';
+import { NIC_SPEEDS, type NicSpeed, type PortRole, type ProjectConfig, type ProjectData, type TrafficRole } from '../model/schema.ts'; // prettier-ignore
+import { networkSwitches, switchId } from '../model/switches.ts';
+import { serversApart } from './cables.ts';
+import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { explicitLayout, ROLE_OF, sameOutcome, withAutoPorts, withLayout } from './portPlan.ts';
+import { evaluate, type Finding } from './rulesEngine.ts';
+import { serverPorts } from './cables.ts';
+import { switchFaces } from './switchFaces.ts';
+
+/**
+ * The start of the Networking page: whole ways to cable the servers, each worked out with what is
+ * there, so that somebody can choose one instead of designing it. Pure.
+ */
+
+/** `direct`: the storage from server to server; `few`: as few cables as possible. */
+export const WAY_IDS = ['direct', 'switched', 'few'] as const;
+export type WayId = (typeof WAY_IDS)[number];
+
+/** With more servers than that, each would need too many ports for the others. */
+const MOST_DIRECT = 5;
+const STORAGE: readonly TrafficRole[] = [
+  ...(['storage', 'storage2', 'cephPublic', 'cephCluster', 'migration'] as const),
+];
+
+/** Nothing arranged by hand any more, on no server. */
+function arrangedAnew(c: ProjectConfig): ProjectConfig {
+  const next = withAutoPorts(c);
+  if (!c.network.nodePorts) return next;
+  const nodePorts = Object.fromEntries(
+    Object.entries(c.network.nodePorts).map(([node, own]) => {
+      const rest = { ...own };
+      delete rest.portLayout;
+      return [node, rest];
+    }),
+  );
+  return { ...next, network: { ...next.network, nodePorts } };
+}
+
+const withTopology = (
+  c: ProjectConfig,
+  storageTopology: ProjectConfig['storage']['storageTopology'],
+): ProjectConfig => ({ ...c, storage: { ...c.storage, storageTopology } });
+
+function direct(c: ProjectConfig): ProjectConfig | null {
+  const { nodeCount } = c.cluster;
+  if (inactiveReason(c, 'storage.storageTopology') !== null) return null;
+  if (nodeCount < 2 || nodeCount > MOST_DIRECT || serversApart(c)) return null;
+  // One port for each of the others, as fast as storage needs it, and one for everything else.
+  for (let node = 1; node <= nodeCount; node++) {
+    const ports = serverPorts(c, node);
+    const fast = ports.filter((p) => NIC_SPEED_GBPS[p.speed] >= 10);
+    if (fast.length < nodeCount - 1 || ports.length < nodeCount) return null;
+  }
+  return arrangedAnew(withTopology(c, 'full-mesh'));
+}
+
+const switched = (c: ProjectConfig): ProjectConfig => arrangedAnew(withTopology(c, 'switched'));
+
+/** The ports of the storage are left empty: it runs where the VMs are. */
+function few(c: ProjectConfig): ProjectConfig | null {
+  if (nodesWithOwnPorts(c).length > 0) return null;
+  const own = switched(c);
+  // Nobody wants a network of its own for it then.
+  const base = { ...own, storage: { ...own.storage, dedicatedStorageNetwork: false } };
+  const plan = planNetwork(base);
+  const home = plan.links.find((l) => l.name === plan.bridges[0]?.port);
+  if (!home) return null;
+  const moving = new Set<PortRole>(STORAGE.flatMap((r) => ROLE_OF[r] ?? []));
+  const isHome = (ports: readonly string[]) => ports.includes(home.members[0]!.ref);
+  const layout = explicitLayout(base, plan);
+  const from = layout.filter((l) => !isHome(l.ports) && l.roles.length > 0 && l.roles.every((r) => moving.has(r))); // prettier-ignore
+  if (from.length === 0) return null;
+  const gone = new Set(from.flatMap((l) => l.roles));
+  return withLayout(
+    base,
+    layout.map((l) =>
+      from.includes(l)
+        ? { ...l, roles: [] }
+        : isHome(l.ports)
+          ? { ...l, roles: [...l.roles, ...gone] }
+          : l,
+    ),
+  );
+}
+
+const MAKE: Record<WayId, (c: ProjectConfig) => ProjectConfig | null> = { direct, switched, few };
+
+/** The design cabled that way; null = not possible with it. */
+export const withNetworkWay = (c: ProjectConfig, id: WayId): ProjectConfig | null => MAKE[id](c);
+
+const isSame = (c: ProjectConfig, way: ProjectConfig): boolean =>
+  c.storage.storageTopology === way.storage.storageTopology && sameOutcome(c, way);
+
+/** The way it is cabled now; null = somebody arranged the ports another way. */
+export function wayNow(c: ProjectConfig): WayId | null {
+  return (
+    WAY_IDS.find((id) => {
+      const way = withNetworkWay(c, id);
+      return way !== null && isSame(c, way);
+    }) ?? null
+  );
+}
+
+/** Another answer to what is there: the way somebody chose stays, with the ports there are now. */
+export function withWayKept(
+  c: ProjectConfig,
+  edit: (c: ProjectConfig) => ProjectConfig,
+): ProjectConfig {
+  const next = edit(c);
+  // What StrataProx arranges follows by itself.
+  if (!c.network.portLayout) return next;
+  const id = wayNow(c);
+  return id ? (withNetworkWay(next, id) ?? switched(next)) : next;
+}
+
+export interface NetworkWay {
+  id: WayId;
+  config: ProjectConfig;
+  now: boolean;
+  /** `no`: something is missing or does not work; `warn`: it works, with a drawback. */
+  tone: 'yes' | 'warn' | 'no';
+  /** The storage has ports of its own; null = no storage traffic on these ports. */
+  apart: boolean | null;
+  /** The ports that count, on all switches: this fast or faster. `of` is null while nobody has said them. */
+  ports: { speed: NicSpeed; used: number; of: number | null };
+  /** So many cables of each speed go to the switch that has the most of them. */
+  needs: { speed: NicSpeed; count: number }[];
+  /** Cables that find no port, by speed. */
+  missing: { speed: NicSpeed; count: number }[];
+  /** What speaks against it and not against each of the ways. */
+  against: Finding[];
+}
+
+type Project = Pick<ProjectData, 'riskAcceptances' | 'servers' | 'guests' | 'moves'>;
+
+const RANK = { yes: 0, warn: 1, no: 2 } as const;
+const gbps = (s: NicSpeed) => NIC_SPEED_GBPS[s];
+
+/** Whether the storage of the servers goes over these ports, and over some of its own. */
+function storageApart(plan: NetworkPlan): boolean | null {
+  if (plan.mesh) return true;
+  const on = plan.assignments.filter((a) => STORAGE.includes(a.role) && a.role !== 'migration');
+  if (on.length === 0) return null;
+  return on.every((a) => a.link !== plan.bridges[0]?.port);
+}
+
+/** The ways there are for this design, the best one first. */
+export function networkWays(
+  c: ProjectConfig,
+  project: Project = { riskAcceptances: {}, servers: {}, guests: [], moves: undefined },
+  locale: Locale = 'en',
+): NetworkWay[] {
+  const made = WAY_IDS.flatMap((id) => {
+    const config = withNetworkWay(c, id);
+    return config ? [{ id, config }] : [];
+  });
+  // Two that come to the same are one.
+  const all = made.filter((w, i) => !made.slice(0, i).some((x) => isSame(x.config, w.config)));
+  const seen = all.map(({ id, config }) => {
+    const plan = planNetwork(config);
+    const { score, findings } = evaluate(config, project.riskAcceptances, undefined, locale, project.servers, project.guests, project.moves); // prettier-ignore
+    const open = findings.filter((f) => f.step === 'network' && f.status === 'open' && !f.live && f.severity !== 'info'); // prettier-ignore
+    const there = new Set(networkSwitches(config).map(switchId));
+    const faces = switchFaces(config, plan, project.servers, locale, true).filter((f) => there.has(f.id)); // prettier-ignore
+    return { id, config, plan, score, open, faces };
+  });
+  /** It speaks against none of them in particular. With one way only, what works is enough. */
+  const everywhere = (f: Finding) =>
+    seen.length === 1 ? f.severity !== 'critical' : seen.every((x) => x.open.some((o) => o.ruleId === f.ruleId && o.severity === f.severity)); // prettier-ignore
+  /** The speed that is short, if one is: the fastest a server has on a switch, in any of the ways. */
+  const cables = seen.flatMap((x) =>
+    x.faces.flatMap((f) => f.cables.filter((k) => k.of === 'server')),
+  );
+  const top = cables.reduce((a, k) => (k.speed && gbps(k.speed) > gbps(a) ? k.speed : a), '1G' as NicSpeed); // prettier-ignore
+  const speed: NicSpeed = gbps(top) >= 10 ? '10G' : '1G';
+  const rows = seen.map(({ id, config, plan, score, open, faces }) => {
+    const missing = new Map<NicSpeed, number>();
+    for (const k of faces.flatMap((f) => f.homeless))
+      missing.set(k.speed ?? '1G', (missing.get(k.speed ?? '1G') ?? 0) + 1);
+    const told = faces.length > 0 && faces.every((f) => !f.guessed);
+    const inFast = faces.map((f) => f.ports.filter((p) => gbps(p.speed) >= gbps(speed)));
+    const used = inFast.map((ports) => ports.filter((p) => p.cable).length);
+    const against = open.filter((f) => !everywhere(f) && !(missing.size > 0 && f.ruleId === 'network.switch-ports')); // prettier-ignore
+    const tone: NetworkWay['tone'] =
+      missing.size > 0 || against.some((f) => f.severity === 'critical')
+        ? 'no'
+        : against.length > 0
+          ? 'warn'
+          : 'yes';
+    return {
+      score,
+      way: {
+        ...{ id, config, now: isSame(c, config), tone, apart: storageApart(plan), against },
+        ports: {
+          speed,
+          used: used.reduce((a, b) => a + b, 0),
+          of: told ? inFast.reduce((n, p) => n + p.length, 0) : null,
+        },
+        needs: NIC_SPEEDS.filter((s) => gbps(s) >= gbps(speed)).flatMap((s) => {
+          const count = Math.max(
+            0,
+            ...faces.map((f) => f.cables.filter((k) => k.speed === s).length),
+          );
+          return count > 0 ? [{ speed: s, count }] : [];
+        }),
+        missing: [...missing]
+          .map(([s, count]) => ({ speed: s, count }))
+          .sort((a, b) => gbps(b.speed) - gbps(a.speed)),
+      } satisfies NetworkWay,
+    };
+  });
+  // Up to three servers a cable to each of the others is simple; then the switches grow better.
+  const usual: WayId[] = c.cluster.nodeCount <= 3 ? ['direct', 'switched', 'few'] : ['switched', 'direct', 'few']; // prettier-ignore
+  return rows
+    .sort(
+      (a, b) =>
+        RANK[a.way.tone] - RANK[b.way.tone] ||
+        b.score - a.score ||
+        usual.indexOf(a.way.id) - usual.indexOf(b.way.id),
+    )
+    .map((r) => r.way);
+}

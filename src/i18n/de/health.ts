@@ -101,6 +101,7 @@ export const health: Translation<typeof en> = {
       managementBoth: 'Das Management-Netz mit beiden Switches verbinden',
       fastManagement: 'Management und Backups auf die schnellsten Ports legen',
       autoPorts: 'StrataProx die Ports verteilen lassen',
+      directStorage: 'Die Server für den Speicher direkt miteinander verkabeln',
       shareNetworks: 'Ein Netz für beide nutzen',
     },
     counted: {

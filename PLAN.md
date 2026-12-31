@@ -1126,6 +1126,15 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Networking starts with what is there.** A plan begins with two questions: _What do you have?_ (ports of the
+  servers, switches and their ports, what leads to the internet, networks for VMs; “I do not know yet” is an answer) and
+  _Which way do you want it?_ (`engine/networkWays.ts`: storage directly by cable, everything over the switches, as few
+  cables as possible). Each way is planned and checked with these devices: it says what is missing and what speaks against
+  it, the best one first. The picture follows, and the sections of before below it, closed. A cluster that runs keeps its
+  page: all of that is known there. Two rules with it: a proposal is arranged anew when the ports of a switch change (only
+  what somebody plugged in stays, and can be wrong), and a firewall or backup server whose speed nobody has said takes the
+  port that is free, on the page, on the order list and in the documents alike. New solution “Cable the servers directly to
+  each other” for too few switch ports and for Ceph without a network of its own. `tests/networkWays.test.ts`.
 - ✅ **Servers under each other, folding without a flash.** Where a bridge sits on another port on some servers, the
   servers stand under each other in one group, each with its port; before, they were spread over the columns between the
   other settings. A part that closes is hidden before its motion lets go of it: it used to stand there open for one more

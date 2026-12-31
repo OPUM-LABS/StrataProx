@@ -1270,6 +1270,7 @@ export const wizard: Translation<typeof en> = {
     which: (n) => (n === 0 ? 'Welche VM ist es?' : 'Welche ist die zweite?'),
     whichHint: 'Dann werden ihr Server und ihr Start bei jeder Lesung geprüft.',
     noGuest: 'Nicht gewählt',
+    speed: 'Wie schnell sind ihre Ports?',
     networksNote:
       'Netze von Speicher, Ceph und Corosync werden nicht geroutet: Sie bleiben unter sich.',
     by: {

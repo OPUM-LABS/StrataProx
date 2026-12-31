@@ -291,7 +291,9 @@ describe('the order of the steps', () => {
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate'],
       // The plan, the switches, the servers: as somebody stages it.
-      NetworkStep: ['networks', 'addresses', 'switch-ports', 'ports'],
+      NetworkStep: [
+        ...['network-have', 'network-way', 'networks', 'addresses', 'switch-ports', 'ports'],
+      ],
     };
     const c = createDefaultConfig();
     const infos = sectionInfos(c, planNetwork(c), MESSAGES.en);

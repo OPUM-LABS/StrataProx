@@ -45,7 +45,7 @@ import {
   type SwitchPortGroup,
 } from '../../model/schema.ts';
 import { NIC_SPEED_GBPS } from '../../model/derive.ts';
-import { maintenanceOf, switchParts, withSwitchCount } from '../../model/switchEdit.ts';
+import { maintenanceOf } from '../../model/switchEdit.ts';
 import { allSwitches, MAX_SWITCHES, switchId, switchIndex } from '../../model/switches.ts';
 import {
   sameOnOthers,
@@ -82,6 +82,7 @@ import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { RemoteMaintenance } from './RemoteMaintenance.tsx';
 import { RemoveSwitches } from './RemoveSwitches.tsx';
+import { SwitchCount } from './SwitchCount.tsx';
 import { SwitchFront, type Away, type Choice } from './SwitchFront.tsx';
 import { VlanFilter } from './VlanFilter.tsx';
 import { SideScroll } from '../ui/SideScroll.tsx';
@@ -203,19 +204,6 @@ export function SwitchPortsSection() {
   const order = useMemo(() => switchesInOrder(config, locale), [config, locale]);
   const racked = config.racks !== undefined && config.racks.use !== 'none';
   const [moved, setMoved] = useState('');
-  /** How many are to go, while it is asked which ones. */
-  const [going, setGoing] = useState(0);
-  const inUse = useMemo(
-    () => new Map(faces.map((f) => [switchIndex(f.id), portsInUse(f)])),
-    [faces],
-  );
-  const setCount = (count: number) => {
-    const last = allSwitches(config).slice(count);
-    // Remote maintenance alone is what every design starts with.
-    const setUp = last.some((i) => switchParts(config, i).some((p) => p !== 'maintenance'));
-    if (setUp) setGoing(last.length);
-    else change((c) => withWaysKept(c, withSwitchCount(c, count)));
-  };
   return (
     <FormSection
       id="switch-ports"
@@ -236,17 +224,7 @@ export function SwitchPortsSection() {
               </>
             }
           >
-            {(id, hint) => (
-              <NumberStepper
-                late
-                id={id}
-                describedBy={hint}
-                value={faces.length}
-                min={1}
-                max={MAX_SWITCHES}
-                onChange={setCount}
-              />
-            )}
+            {(id, hint) => <SwitchCount id={id} describedBy={hint} />}
           </Field>
           <RemoteMaintenance />
         </div>
@@ -324,7 +302,6 @@ export function SwitchPortsSection() {
                 ? [s.toPort(cableName(away.cable), titleOf(away.over.face), faces.find((f) => f.id === away.over!.face)!.ports[away.over.port - 1]!.label), away.misfit === 'module' && s.needsModuleHere].filter(Boolean).join(', ') // prettier-ignore
                 : cableName(away.cable))}
       </div>
-      {going > 0 && <RemoveSwitches count={going} inUse={inUse} onClose={() => setGoing(0)} />}
       <p aria-live="polite" className="sr-only">
         {moved}
       </p>
