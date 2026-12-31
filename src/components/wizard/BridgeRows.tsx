@@ -1,5 +1,5 @@
 import { useContext, useMemo } from 'react';
-import { bridgeVlans, guestsWithoutVlan } from '../../engine/bridgePorts.ts';
+import { bridgePlaces, bridgeVlans, guestsWithoutVlan } from '../../engine/bridgePorts.ts';
 import { mainBridge } from '../../engine/mainBridge.ts';
 import { bridgeNameTaken, moreBridges } from '../../engine/moreBridges.ts';
 import { guestCalled } from '../../engine/guestReach.ts';
@@ -82,6 +82,13 @@ function useNotAVlan() {
   };
 }
 
+/** Its port on each server; those where it is the same go together. */
+function usePlaces(name: string) {
+  const config = useProject((s) => s.config);
+  const locale = useLocale();
+  return useMemo(() => bridgePlaces(config, name, locale), [config, name, locale]);
+}
+
 function Aware({
   checked,
   needed,
@@ -161,6 +168,7 @@ export function MainBridge() {
   const itself = useItself(name);
   const facts = useBridgeFacts(name);
   const vlan = useNotAVlan();
+  const places = usePlaces(name);
   return (
     <NetworkLine
       row="bridge:main"
@@ -183,7 +191,7 @@ export function MainBridge() {
         onCommit={setBridge}
         mono
       />
-      <BridgeSitsOn name={name} main />
+      {places.length === 1 && <BridgeSitsOn name={name} main places={places} />}
       <div data-field="backup.features.vlanAwareBridges" className="self-end">
         <Aware
           checked={config.backup.features.vlanAwareBridges}
@@ -191,6 +199,7 @@ export function MainBridge() {
           onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
         />
       </div>
+      {places.length > 1 && <BridgeSitsOn name={name} main places={places} />}
       {itself && (
         <p className="col-span-full text-xs text-slate-600 dark:text-slate-400">
           {t.addressOf(T.common.labels.trafficRole[itself])}
@@ -217,6 +226,7 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
   const remove = useProject((s) => s.removeBridge);
   const facts = useBridgeFacts(b.name);
   const notVlan = useNotAVlan();
+  const places = usePlaces(b.name);
   const parse = (text: string): ParseResult<string> => {
     const r = parseName(text);
     return r.ok && bridgeNameTaken(config, r.value, b.name) ? { ok: false, error: t.taken } : r;
@@ -278,7 +288,7 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
         onCommit={(next) => change(b.name, { name: next })}
         mono
       />
-      <BridgeSitsOn name={b.name} />
+      {places.length === 1 && <BridgeSitsOn name={b.name} places={places} />}
       {number && !number.role && (
         <VlanField
           of={b.name}
@@ -306,6 +316,8 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
         needed={aware}
         onChange={(vlanAware) => change(b.name, { vlanAware })}
       />
+      {/* A line for each server takes the whole width. */}
+      {places.length > 1 && <BridgeSitsOn name={b.name} places={places} />}
       {itself && <RowNote>{t.addressOf(T.common.labels.trafficRole[itself])}</RowNote>}
       <OnIt guests={on} />
       <RemoveNetwork label={t.remove(b.name)} onRemove={() => wasEdited(() => remove(b.name))} />

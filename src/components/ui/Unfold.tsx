@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { fold } from '../../lib/foldMotion.ts';
 
@@ -19,7 +20,12 @@ export function Unfold({ open, keep = false, as = 'div', children, ...rest }: Un
   useLayoutEffect(() => {
     if (was.current === open) return;
     was.current = open;
-    if (box.current) fold(box.current, open, () => !open && setThere(false));
+    if (!box.current) return;
+    let here = true;
+    // Hidden before the motion lets go of it; React would else take its time.
+    const close = () => (here ? setThere(false) : flushSync(() => setThere(false)));
+    fold(box.current, open, () => !open && close());
+    here = false;
   }, [open]);
   if (!there && !keep) return null;
   const Tag = as;

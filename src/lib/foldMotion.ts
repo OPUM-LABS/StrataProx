@@ -25,21 +25,22 @@ function run(el: HTMLElement, from: Keyframe, to: Keyframe, px: number, done: ()
       { overflow: 'clip', ...from },
       { overflow: 'clip', ...to },
     ],
-    { duration: timeFor(px), easing: EASE },
+    // Held at its end: without it, a part that closes stands there open for one more picture.
+    { duration: timeFor(px), easing: EASE, fill: 'forwards' },
   );
   running.set(el, animation);
   const end = () => {
     if (running.get(el) !== animation) return;
     running.delete(el);
-    animation.cancel();
     done();
+    animation.cancel();
   };
   animation.onfinish = end;
   // A window that is not to be seen draws nothing, and tells no end either.
   window.setTimeout(end, timeFor(px) + 80);
 }
 
-/** Folds a part that is in the page open or closed; `done` once it is. */
+/** Folds a part that is in the page open or closed; `done` once it is, and has to hide it at once. */
 export function fold(el: HTMLElement, open: boolean, done: () => void): void {
   if (calm() || Date.now() < still || typeof el.animate !== 'function') return done();
   // From where it is, also halfway through the other way.
