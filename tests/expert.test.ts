@@ -74,7 +74,6 @@ describe('the expert view', () => {
     ] as const) {
       const { health, projects } = MESSAGES[locale];
       const says = (scored: boolean) => [
-        health.page.nowText('1.1.', scored),
         health.page.unknownText(scored),
         health.page.recommendationsText(scored),
         health.questions.open(1, scored),

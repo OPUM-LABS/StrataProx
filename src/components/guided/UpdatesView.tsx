@@ -12,6 +12,7 @@ import {
   nooutSet,
   partBefore,
   partsOf,
+  seenRunning,
   serverDone,
   serverUpdates,
   skipServer,
@@ -88,7 +89,11 @@ export function UpdatesView({ only }: { only?: number }) {
           parts: { ...u.parts, update: m.work },
           steps: { ...u.steps, servers: m.server },
           now: { ...u.now, after: m.after },
-          nowText: { ...u.nowText, update: round?.still ? m.now.full : m.now.text },
+          nowText: {
+            ...u.nowText,
+            update: round?.still ? m.now.full : m.now.text,
+            back: m.now.back,
+          },
         }
       : {}),
   };
@@ -267,9 +272,9 @@ export function UpdatesView({ only }: { only?: number }) {
                         config={config}
                         server={list.find((s) => s.node === node) ?? { node, host: hostOf(node), updates: null }} // prettier-ignore
                         fresh={fresh === node}
-                        onNext={() => {
+                        onNext={(still = stillOn(jobs, node)) => {
                           setFresh(null);
-                          next(new Date(), stillOn(jobs, node));
+                          next(new Date(), still);
                         }}
                         onPlan={setRound}
                         back={<BackStep to={backTo} onBack={back} />}
@@ -336,6 +341,7 @@ function Before({
   const checklistState = useProject((s) => s.checklistState);
   const backupServer = useProject((s) => s.backupServer);
   const round = useProject((s) => s.updateRound);
+  const guests = useProject((s) => s.guests);
   const lines = useMemo(() => {
     const now = Math.max(clock, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
     return beforeRound(
@@ -348,9 +354,9 @@ function Before({
   const start = useCallback(
     () =>
       only === undefined
-        ? startRound(config, servers, new Date())
-        : startMaintenance(config, servers, only, new Date()),
-    [config, servers, only],
+        ? startRound(config, servers, new Date(), guests)
+        : startMaintenance(config, servers, only, new Date(), guests),
+    [config, servers, only, guests],
   );
   const planned = useMemo(() => start(), [start]);
   const hosts = new Map(serverUpdates(config, servers).map((s) => [s.node, s.host]));
@@ -437,7 +443,7 @@ function ServerPart({
   server: ServerUpdates;
   /** Read by StrataProx itself right after its updates. */
   fresh: boolean;
-  onNext: () => void;
+  onNext: (still?: string[]) => void;
   onPlan: (round: UpdateRound) => void;
   onSkip: () => void;
   back: ReactNode;
@@ -454,11 +460,11 @@ function ServerPart({
     const d = parts.indexOf(p) - at;
     return d < 0 ? 'done' : d === 0 ? 'now' : 'later';
   };
-  const props = { round, config, server, onNext };
+  const props = { round, config, server, onNext: () => onNext() };
   const where = { kind: 'updates' as const, node: server.node, host: server.host };
   const part = (
     <>
-      {round.part === 'empty' && <Empty {...props} {...where} onPlan={onPlan} />}
+      {round.part === 'empty' && <Empty {...props} {...where} onNext={onNext} onPlan={onPlan} />}
       {round.part === 'update' && (out ? <Work {...props} /> : <Update {...props} />)}
       {round.part === 'check' && <CheckServer {...props} fresh={fresh} />}
       {round.part === 'back' && <Back {...props} {...where} />}
@@ -567,12 +573,16 @@ function NooutLeft({ config }: { config: ProjectConfig }) {
 }
 
 /** The server is empty: whatever has to be done on it, done by hand. */
-function Work({ round, server, onNext }: PartProps) {
+function Work({ round, config, server, onNext }: PartProps) {
   const m = useT().guided.maintenance;
-  const lines = round.still ? [m.stillText(round.still.join(', ')), ...m.workText.slice(1)] : [...m.workText]; // prettier-ignore
+  const servers = useProject((s) => s.servers);
+  // A read made since then knows better than what was said on the way here.
+  const now = seenRunning(round, server.host, config, servers);
+  const still = now ?? round.still ?? [];
   return (
     <>
-      <Texts lines={lines} />
+      {still.length > 0 && <Banner tone="error" title={m.stillText(still.join(', '))} />}
+      <Texts lines={still.length > 0 ? m.workText.slice(1) : [...m.workText]} />
       <Blocks blocks={[{ on: server.host, commands: 'poweroff' }]} />
       <Next label={m.done} onNext={onNext} quiet={false} />
     </>

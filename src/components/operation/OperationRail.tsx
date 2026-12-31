@@ -4,7 +4,6 @@ import {
   Database,
   DownloadCloud,
   GitCompare,
-  HeartPulse,
   LifeBuoy,
   ListTodo,
   Plug,
@@ -47,7 +46,6 @@ export function OperationRail({ current }: { current: OperationView }) {
           ...{ count: holes, countLabel: o.waiting(holes) },
         },
         { route: { view: 'loss' }, title: o.loss, icon: LifeBuoy },
-        { route: { view: 'status' }, title: o.health, icon: HeartPulse },
         ...(ceph
           ? [{ route: { view: 'ceph' as const }, title: t.ceph.title, icon: Database }]
           : []),

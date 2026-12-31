@@ -57,7 +57,7 @@ function one(b: Block, expert: boolean): ReactNode {
       if (lines)
         return <Commands text={lines.map((l) => l.code).join('\n')} lines={lines} className="" />;
       return (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             {b.head && (
               <thead>

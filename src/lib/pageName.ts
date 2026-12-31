@@ -72,8 +72,6 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return t.security.title;
     case 'loss':
       return o.loss;
-    case 'status':
-      return o.health;
     case 'ceph':
       return t.ceph.title;
     case 'check':

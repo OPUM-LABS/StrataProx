@@ -142,6 +142,12 @@ export function summarize(text: string, at: Date): DaySummary {
         totalBytes: total,
       });
     }
+    // Pools and folders Proxmox VE knows nothing of fill up as well.
+    for (const u of facts.diskUse ?? []) {
+      const told = out.storages.some((x) => x.host === facts.host && u.storages.includes(x.id));
+      if (u.kind === 'system' || u.kind === 'ceph' || told || !u.sizeBytes) continue;
+      out.storages.push({ host: facts.host, id: u.name, type: u.kind === 'zfs' ? 'zfspool' : u.kind, usedBytes: u.usedBytes ?? 0, totalBytes: u.sizeBytes }); // prettier-ignore
+    }
     for (const g of facts.guests.list ?? []) {
       // Every server of a cluster lists all guests.
       if (seen.has(g.id)) continue;

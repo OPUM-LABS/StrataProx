@@ -1,15 +1,12 @@
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { Check } from 'lucide-react';
-import { useMemo } from 'react';
-import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
 import { isDone, shownStage, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useT } from '../../i18n/index.ts';
 import { FILED } from '../../lib/handover.ts';
 import { isHandedOver } from '../../lib/inUse.ts';
-import { isOrdered } from '../../lib/ordered.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
+import { useOrdered } from './useOrdered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useDeployMode } from '../../lib/deployMode.ts';
 import { canDeploy } from '../../lib/service.ts';
@@ -37,21 +34,14 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   // While one from the app is open its stage ends with it, whatever is ticked.
   const ended = useProject((s) => s.deployed !== undefined);
   const deploying = fromApp && !ended;
-  const locale = useLocale();
-  const config = useProject((s) => s.config);
-  const network = useNetworkPlan();
-  const wanted = useMemo(
-    () => toOrder(billOfMaterials(config, network, locale, { prices: false })),
-    [config, network, locale],
-  );
-  const ordered = isOrdered(wanted, state);
+  const { wanted, ordered } = useOrdered();
   const signed = useProject((s) => s.recordSigned !== undefined);
 
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
       <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
         {/* A running cluster is handed over with its documents. */}
-        {OUTPUT_TABS.filter((x) => !(over && x === 'export')).map((tab) => {
+        {OUTPUT_TABS.filter((x) => !(over && (x === 'export' || x === 'order'))).map((tab) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];
           /** No stage of the setup, so it has no number: those are the same as on Home and Overview. */

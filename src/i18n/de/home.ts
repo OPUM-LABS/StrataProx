@@ -13,6 +13,11 @@ export const home: Translation<typeof en> = {
       go: 'Mit den Servern beginnen',
     },
     /** The servers are not bought yet. */
+    ordered: {
+      title: 'Die Teile sind bestellt',
+      text: 'Sind die Server da, sag es in der Planung; dann geht es mit dem Einrichten weiter. Was unter Vorbereiten zu Switches und Adressen steht, geht schon vorher.',
+      go: 'Sie sind da',
+    },
     toOrder: {
       title: 'Die Planung ist fertig: Bestell die Teile',
       text: 'Die Liste sagt, was zu kaufen ist, für den Lieferanten auch als Excel- oder Word-Datei. Sind die Server da, sag es unter Planung → Server; dann geht es mit dem Einrichten weiter.',
@@ -81,7 +86,7 @@ export const home: Translation<typeof en> = {
     title: 'Was zuletzt geschah',
     today: 'Heute',
     yesterday: 'Gestern',
-    created: 'Das Projekt wurde angelegt',
+    created: 'Das Projekt wurde in StrataProx begonnen',
     handedOver: 'Die Installation wurde übergeben: Das Protokoll ist unterschrieben',
     deployed: 'StrataProx hat die Server eingerichtet',
     approved: 'Der Plan wurde geprüft und freigegeben',

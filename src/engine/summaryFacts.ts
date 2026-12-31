@@ -1,3 +1,5 @@
+import { poolRead } from './storageFill.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
 import { planVlans } from './portVlans.ts';
 import { backupsAway } from '../model/backupTargets.ts';
 import { leastRuntime } from '../model/ups.ts';
@@ -275,6 +277,8 @@ export function confirmedFacts(
   plan: NetworkPlan,
   locale: Locale = 'en',
   prices = true,
+  /** The servers as read: a pool is as large as they say, not as reckoned. */
+  servers: Record<string, ServerFacts> = {},
 ): FactGroup[] {
   const groups = summaryFacts(config, plan, locale, prices);
   if (!config.meta.running) return groups;
@@ -285,6 +289,14 @@ export function confirmedFacts(
     [L.plannedData, M.report.running.stored],
     [L.plannedLoad, M.report.running.load],
   ]);
+  // Pools of one server, by the name of their storage.
+  const num = MESSAGES[locale].common.num;
+  const sizes = new Map(
+    config.storage.extra.flatMap((e) => {
+      const read = poolRead(servers, e.id);
+      return read ? [[L.extra(e.id), num(String(Math.round(read.sizeTb)))] as const] : [];
+    }),
+  );
   const asked = new Map<string, QuestionId>([
     [L.pbsPlacement, 'backupPlace'],
     [L.offsiteCopy, 'offsite'],
@@ -294,6 +306,8 @@ export function confirmedFacts(
     ...g,
     facts: g.facts.map(([k, v]): [string, string] => {
       const id = asked.get(k);
+      const read = sizes.get(k);
+      if (read) return [k, v.replace(new RegExp(M.bom.usable('#').replace('#', '[\\d.,]+')), M.bom.usable(read))]; // prettier-ignore
       return [label.get(k) ?? k, id && open.has(id) ? M.confirm.unknown : v];
     }),
   }));

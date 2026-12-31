@@ -237,7 +237,7 @@ export const security: Translation<typeof en> = {
         'Der Management-Controller, etwa iDRAC, iLO oder IPMI, hat eine eigene Version. Schau nach beiden.',
       take: 'Darum kümmern',
       planned: (device) =>
-        `${device}: in deinem Entwurf. Nimm es auf, wenn StrataProx dich an neue Firmware erinnern soll`,
+        `${device}: in deiner Planung. Nimm das Gerät auf, wenn StrataProx dich an neue Firmware erinnern soll`,
     },
     firewall: {
       leavesIpFire:

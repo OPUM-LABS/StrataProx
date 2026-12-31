@@ -1,20 +1,18 @@
-import { hasBackup, plannedJobs, usesPbs } from '../../model/backupTargets.ts';
+import { plannedJobs } from '../../model/backupTargets.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { QuietContext } from '../ui/short.ts';
 import { BackupJobs } from './BackupJobs.tsx';
-import { BackupServerSection } from './BackupServerSection.tsx';
+import { BackupsThere } from './BackupsThere.tsx';
 import { BackupTargets } from './BackupTargets.tsx';
-import { GuestBackupsSection } from './GuestBackupsSection.tsx';
 
-/** Where the backups go, what is backed up and when, and what is there already. */
+/** Where the backups go, and what is backed up when; what is there already is under Operation. */
 export function BackupStep() {
   const config = useProject((s) => s.config);
   return (
     <QuietContext value={true}>
+      <BackupsThere />
       <BackupTargets />
-      {usesPbs(config) && <BackupServerSection />}
       {plannedJobs(config).length > 0 && <BackupJobs />}
-      {hasBackup(config) && <GuestBackupsSection />}
     </QuietContext>
   );
 }

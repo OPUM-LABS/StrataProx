@@ -126,7 +126,11 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         {m.quietSince !== undefined && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">
             {(m.firewall ? w : n).quiet(
-              m.quietSince && new Date(m.quietSince).toLocaleDateString(dates, { timeZone: 'UTC' }),
+              m.quietSince &&
+                new Date(m.quietSince).toLocaleDateString(dates, {
+                  dateStyle: 'medium',
+                  timeZone: 'UTC',
+                }),
             )}
           </p>
         )}
@@ -170,7 +174,10 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         )}
         {m.ended && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">
-            {t.ended(m.system, new Date(m.ended).toLocaleDateString(dates))}
+            {t.ended(
+              m.system,
+              new Date(m.ended).toLocaleDateString(dates, { dateStyle: 'medium' }),
+            )}
           </p>
         )}
         {m.kind === 'app' && repair.length > 0 && (

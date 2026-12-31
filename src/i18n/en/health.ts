@@ -55,7 +55,7 @@ export const health = {
       haOff: 'Do without HA',
       threeServers: 'Plan three servers',
       fourthServer: 'Add a fourth server and a QDevice',
-      qdevice: 'Add a QDevice in a room of its own',
+      qdevice: 'Add a QDevice',
       noQdevice: 'Remove the QDevice',
       qdeviceRoomC: 'Put the QDevice in a room of its own',
       firewallBoth: 'Connect the firewall to both switches',
@@ -145,12 +145,8 @@ export const health = {
     introChange: (name: string) =>
       `The change “${name}” is open: this is about the cluster as it will be.`,
     now: 'Broken on the cluster right now',
-    /** `scored`: with the score, which the expert view leaves away. */
-    nowText: (day: string, scored: boolean) =>
-      scored
-        ? `As read on ${day}. The score below is about the design and does not count these.`
-        : `As read on ${day}. The findings below are about the design.`,
-    toOperation: 'To the cluster status',
+    nowText:
+      'This page is about the design. What is broken, and what to do about it, stands under Operation:',
     first: 'Begin here',
     firstText: 'Of all findings, this one has the worst consequences.',
     allClear: 'No critical findings and no warnings.',
@@ -198,7 +194,7 @@ export const health = {
     portsRow: (host: string, ports: string) => `${host}: ${ports}`,
   },
   card: {
-    goToOperation: 'To the cluster status',
+    goToOperation: 'To Operation',
     goToDetails: 'Show the details',
     showAll: (n: number) => `Show all ${n}`,
     showLess: 'Show less',

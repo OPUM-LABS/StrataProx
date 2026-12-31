@@ -307,6 +307,7 @@ export class Projects {
     const out: Night[] = [];
     const show = (day: string) =>
       new Date(`${day}T00:00:00Z`).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB', {
+        dateStyle: 'medium',
         timeZone: 'UTC',
       });
     for (const { id } of this.list().projects) {

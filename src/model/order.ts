@@ -114,3 +114,9 @@ export function cablesWithoutRow(
     ),
   );
 }
+
+/** This server is there already, or has to be bought after all. */
+export function withServerThere(c: ProjectConfig, node: number, there: boolean): ProjectConfig {
+  const others = (c.order?.serversThere ?? []).filter((n) => n !== node);
+  return withOrder(c, { serversThere: there ? [...others, node].sort((a, b) => a - b) : others });
+}

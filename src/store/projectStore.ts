@@ -52,11 +52,12 @@ import {
   withDelivery,
   withDeviceCable,
   withExact,
-  withOrder,
   withPrice,
   withOwnPart,
   withoutOwnPart,
   withPortCables,
+  withOrder,
+  withServerThere,
   withThere,
 } from '../model/order.ts';
 import {
@@ -300,6 +301,9 @@ export interface ProjectState extends ProjectData {
   setCurrency: (currency: Currency) => void;
   /** Already there or not needed; `usual` = what counts without saying so. */
   setOrderThere: (line: string, there: boolean, usual: boolean) => void;
+  setServerThere: (node: number, there: boolean) => void;
+  /** What is ordered by now; null = nothing. */
+  setOrdered: (ordered: Record<string, number> | null) => void;
   saveOwnPart: (part: Omit<OwnPart, 'id'>, id?: string) => void;
   removeOwnPart: (id: string) => void;
   /** A server (`server-1`) or another device; '' = as the pattern says. */
@@ -1083,6 +1087,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), true),
           setOrderThere: (line, there, usual) =>
             setConfig((c) => withThere(c, line, there, usual), true),
+          setOrdered: (ordered) =>
+            setConfig((c) => withOrder(c, { ordered: ordered ?? undefined }), true),
+          setServerThere: (node, there) => setConfig((c) => withServerThere(c, node, there), true),
           saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), true),
           removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), true),
           // What a switch is called changes nothing on the servers; a server's own name does.

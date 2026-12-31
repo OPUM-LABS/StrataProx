@@ -13,14 +13,19 @@ import type { ServerView } from '../../engine/serverView.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { serverPlace } from '../../lib/filePlace.ts';
+import { CheckLines } from '../output/CheckLines.tsx';
+import { LineBox } from '../ui/Lines.tsx';
+import { problemsOf } from '../../lib/operation.ts';
+import type { CheckLine } from '../../engine/verifyServers.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { ServerLoss } from './ServerLoss.tsx';
 import { ServiceHits } from '../services/ServiceHits.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { MemoryTable } from './MemoryTable.tsx';
 import { OperationPage } from './OperationPage.tsx';
-import { useDoubt } from './useOperation.ts';
+import { useClusterState, useDoubt } from './useOperation.ts';
 import { useServerViews } from './useServerViews.ts';
 
 const link =
@@ -43,7 +48,7 @@ function State({ s }: { s: ServerView }) {
   const id = s.online === null ? 'unknown' : s.online ? 'online' : 'offline';
   // Green is for what holds now. After a failed or old read nobody knows.
   if (doubt && s.online !== null) {
-    const when = new Date(at).toLocaleString(dates, { dateStyle: 'short', timeStyle: 'short' });
+    const when = new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
     return (
       <span className={`inline-flex items-start gap-1.5 font-medium ${muted}`}>
         <CircleHelp className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -57,6 +62,18 @@ function State({ s }: { s: ServerView }) {
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {t.states[id]}
     </span>
+  );
+}
+
+/** What the last read found wrong on it; the rest of it stands on Today. */
+function Wrong({ lines }: { lines: readonly CheckLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-1 text-xs text-red-700 dark:text-red-400">
+      {lines.map((l) => (
+        <li key={l.text}>{l.text.replace(`${l.host}: `, '').replace(`${l.host} `, '')}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -100,12 +117,14 @@ export function ServersView({ node }: { node?: number | undefined }) {
   const t = useT().servers;
   const list = useServerViews();
   const one = list.find((s) => s.node === node);
+  const problems = problemsOf(useClusterState());
+  const wrongOn = (host: string) => problems.filter((l) => l.host === host);
   return one ? (
-    <One s={one} alone={list.length === 1} />
+    <One s={one} alone={list.length === 1} wrong={wrongOn(one.host)} />
   ) : (
     <OperationPage title={t.title} intro={t.intro}>
       <FormSection id="op-servers" title={t.title}>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -129,6 +148,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
                   </th>
                   <td className={td}>
                     <State s={s} />
+                    <Wrong lines={wrongOn(s.host)} />
                   </td>
                   <td className={`${td} font-mono text-xs leading-5`}>
                     {s.address ?? '–'}
@@ -155,6 +175,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
         </div>
         <ReadLine />
       </FormSection>
+      <MemoryTable />
     </OperationPage>
   );
 }
@@ -171,7 +192,7 @@ function ServerFiles({ s }: { s: ServerView }) {
   );
 }
 
-function One({ s, alone }: { s: ServerView; alone: boolean }) {
+function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckLine[] }) {
   const T = useT();
   const running = (s.guests ?? []).filter((g) => g.running);
   const t = T.servers;
@@ -269,6 +290,13 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
           </a>
         </li>
       </ul>
+      {wrong.length > 0 && (
+        <FormSection id="server-wrong" title={T.output.operation.wrong(wrong.length)}>
+          <LineBox>
+            <CheckLines lines={wrong} rows />
+          </LineBox>
+        </FormSection>
+      )}
       <FormSection id="server-facts" title={t.facts} {...(f ? {} : { description: t.notRead })}>
         <dl className="grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
           {facts.map(([k, v]) => (
@@ -291,7 +319,10 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
           <p className={`mt-1 text-xs ${muted}`}>{t.loadText}</p>
           {least && (
             <p className={`mt-1 text-xs ${muted}`}>
-              {t.leastRam(num(least.freeGb), new Date(least.at).toLocaleDateString(dates))}
+              {t.leastRam(
+                num(least.freeGb),
+                new Date(least.at).toLocaleDateString(dates, { dateStyle: 'medium' }),
+              )}
             </p>
           )}
         </div>
@@ -352,18 +383,18 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
       {f && f.disks.length > 0 && (
         <FormSection id="server-disks" title={t.disks(f.disks.length)}>
           <Table
-            head={[t.disk, t.size, t.model, t.serial, t.wear, '']}
+            head={[t.disk, t.size, t.wear, '', t.model, t.serial]}
             rows={f.disks.map((d) => [
               <span className="font-mono">{d.name}</span>,
               bytes(d.sizeBytes),
-              d.model || '–',
-              <span className="font-mono text-xs">{d.serial || '–'}</span>,
               typeof d.wear?.used === 'number'
                 ? T.storage.step.ssdWear.life(String(Math.round(d.wear.used)))
                 : d.rotational && (d.wear || d.asleep)
                   ? T.storage.step.ssdWear.states[diskState(d)]
                   : '–',
               diskPurpose(f, d.name, T.storage.disks.system) || (d.used ? t.used : t.free),
+              d.model || '–',
+              <span className="font-mono text-xs">{d.serial || '–'}</span>,
             ])}
           />
         </FormSection>
@@ -390,7 +421,7 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
 
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[520px] text-sm">
         <thead>
           <tr className="border-b border-slate-200 dark:border-slate-800">

@@ -95,7 +95,12 @@ export function NewMachines({
               : m.installedAs !== undefined
                 ? t.installedAs(servers.find((s) => s.index === m.installedAs)?.hostname ?? '')
                 : silent(m, now)
-                  ? t.silent(new Date(m.lastSeen).toLocaleString(dates))
+                  ? t.silent(
+                      new Date(m.lastSeen).toLocaleString(dates, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }),
+                    )
                   : t.asksAgain}
           </p>
           <AssignForm
@@ -163,7 +168,8 @@ function Identity({ machine: m }: { machine: InstallMachine }) {
 export function MachineOf({ machine: m, now }: { machine: InstallMachine; now: number }) {
   const t = useT().service.deploy.auto;
   const dates = useDateLocale();
-  const time = (at: string) => new Date(at).toLocaleString(dates);
+  const time = (at: string) =>
+    new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   if (m.reported) return null;
   if (m.answeredAt) {
     const minutes = Math.max(0, Math.floor((now - Date.parse(m.answeredAt)) / 60_000));
@@ -209,7 +215,8 @@ export function MachineFacts({
 }) {
   const t = useT().service.deploy.auto;
   const dates = useDateLocale();
-  const time = (at: string) => new Date(at).toLocaleString(dates);
+  const time = (at: string) =>
+    new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="flex flex-col gap-2">
       <Identity machine={m} />

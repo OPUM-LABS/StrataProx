@@ -2,7 +2,8 @@ import type { Guest } from '../model/guests.ts';
 import type { StoredBackups } from '../model/backupFacts.ts';
 import type { Move, ProjectData, Service } from '../model/schema.ts';
 import { currentReads, type LiveGuest } from '../model/serverFacts.ts';
-import { newestBackup, storedBackups } from './backupState.ts';
+import { isDaily, isUseless, worthOf, type BackupWorth } from './guestCover.ts';
+import { storedBackups } from './storedBackups.ts';
 import { readGuests } from './guestLoad.ts';
 import {
   guestLinks,
@@ -103,7 +104,7 @@ export function affected(all: readonly Service[], guests: Iterable<number>): Aff
 }
 
 export type PartState = 'on' | 'off' | 'planned' | 'gone' | 'unknown';
-export type PartBackup = 'good' | 'unchecked' | 'old' | 'damaged' | 'none' | 'unknown';
+export type PartBackup = BackupWorth;
 export interface ServicePart {
   id: number;
   name: string;
@@ -112,8 +113,6 @@ export interface ServicePart {
   state: PartState;
   backup: PartBackup;
 }
-
-const OLD_DAYS = 8;
 
 /** Its guests as the last read saw them, in the order they start. */
 export function serviceParts(
@@ -124,6 +123,7 @@ export function serviceParts(
     guests,
     stored,
     now,
+    daily = false,
   }: {
     /** null = no read tells which guests there are. */
     live: readonly LiveGuest[] | null;
@@ -133,23 +133,14 @@ export function serviceParts(
     /** null = the backups were not read. */
     stored: readonly StoredBackups[] | null;
     now: number;
+    /** The backup job runs every day. */
+    daily?: boolean;
   },
 ): ServicePart[] {
   return service.guests.map((id) => {
     const real = live?.find((g) => g.id === id);
     const own = guests.find((g) => g.id === id);
-    const b = stored && newestBackup(stored, id);
-    const backup: PartBackup = !stored?.length
-      ? 'unknown'
-      : !b
-        ? 'none'
-        : b.verified === false
-          ? 'damaged'
-          : now / 1000 - b.newest > OLD_DAYS * 86_400
-            ? 'old'
-            : b.verified === null
-              ? 'unchecked'
-              : 'good';
+    const backup = worthOf(stored, id, now, daily);
     const state: PartState = real
       ? real.running
         ? 'on'
@@ -181,11 +172,7 @@ export function serviceState(parts: readonly ServicePart[]): ServiceState {
 
 /** Those of its parts that could not be brought back as they are. */
 export const withoutBackup = (parts: readonly ServicePart[]): ServicePart[] =>
-  parts.filter(
-    (p) =>
-      (p.state === 'on' || p.state === 'off') &&
-      (p.backup === 'none' || p.backup === 'damaged' || p.backup === 'old'),
-  );
+  parts.filter((p) => (p.state === 'on' || p.state === 'off') && isUseless(p.backup));
 
 export interface ServiceView {
   service: Service;
@@ -205,7 +192,7 @@ export function serviceViews(project: Project, now: number): ServiceView[] {
   const live = readGuests(project.config, project.servers);
   const known = {
     ...{ live: live?.guests ?? null, complete: live?.complete === true },
-    ...{ guests: project.guests, now },
+    ...{ guests: project.guests, now, daily: isDaily(project.config.backup.schedule) },
     stored: storedBackups(Object.values(currentReads(project.servers))),
   };
   const order = startOrder(all);

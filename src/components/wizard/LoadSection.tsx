@@ -68,9 +68,9 @@ export function LoadSection() {
           />
           {compute.loadFrom === 'guests' && <GuestSum />}
         </PanelRow>
-        {compute.loadFrom !== 'guests' && vmsOf(compute) !== null && (
+        {compute.loadFrom !== 'guests' && (
           <PanelRow cols={1}>
-            <ByCount now={vmsOf(compute)!} />
+            <ByCount now={vmsOf(compute)} />
           </PanelRow>
         )}
         {compute.loadFrom !== 'guests' && (
@@ -167,21 +167,26 @@ const vmsOf = ({ plannedRamGb, plannedVcpu }: { plannedRamGb: number; plannedVcp
 };
 
 /** Nobody has the sums yet, but everybody knows how many VMs there are. */
-function ByCount({ now }: { now: number }) {
+function ByCount({ now }: { now: number | null }) {
   const updateMigration = useProject((s) => s.updateMigration);
   const vms = useProject((s) => s.config.migration.vms);
   const c = useT().wizard.compute;
   const updateCompute = useProject((s) => s.updateCompute);
   return (
-    <Field label={c.count} hint={c.countHint(USUAL_VM.ramGb, USUAL_VM.vcpus)}>
+    <Field
+      label={c.count}
+      hint={now === null ? c.countOwn : c.countHint(USUAL_VM.ramGb, USUAL_VM.vcpus)}
+    >
       {(id, hint) => (
         <ValidatedInput
           id={id}
           describedBy={hint}
-          value={now}
+          value={now ?? vms}
           parse={parseCount}
           format={optional}
           onCommit={(n) => {
+            // Sums somebody has entered stay.
+            if (now === null) return updateMigration({ vms: n });
             updateCompute({
               plannedRamGb: n * USUAL_VM.ramGb,
               plannedVcpu: n * USUAL_VM.vcpus,

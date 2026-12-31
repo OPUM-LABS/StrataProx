@@ -144,7 +144,10 @@ function Picker({
               <option value="">{c.now}</option>
               {versions.map((v) => (
                 <option key={v.revision} value={v.revision}>
-                  {new Date(v.savedAt).toLocaleString(dates)}
+                  {new Date(v.savedAt).toLocaleString(dates, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
                   {v.byRead ? ` · ${t.versions.byRead}` : ''}
                 </option>
               ))}
@@ -324,7 +327,7 @@ function Numbers({ groups, all }: { groups: ReturnType<typeof compareProjects>; 
   const c = useT().projects.compareView;
   return (
     <div
-      className="overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
+      className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
       tabIndex={0}
       role="region"
       aria-label={c.numbers}

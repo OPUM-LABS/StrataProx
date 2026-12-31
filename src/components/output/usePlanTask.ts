@@ -8,6 +8,8 @@ import { planNext, stepTitleIn, type GuidedStage, type PlanTask } from '../../li
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useOrdered } from './useOrdered.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { stageText } from './planStages.ts';
 
 /** Opens a stage, or the Operation page, and goes to one of its sections; for a server, with that one chosen. */
@@ -47,6 +49,7 @@ export function usePlanTask({
       useProject((s) => s.config.meta.mode),
     ) === null;
   const toBuy = useProject((s) => serverState(s.config) === 'planned' && !s.config.meta.running && !Object.entries(s.checklistState).some(([k, done]) => done && k.startsWith('prep.'))); // prettier-ignore
+  const { ordered } = useOrdered();
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
   const deployed = useProject((s) => s.deployed?.complete === true);
   const routinesDone = useProject((s) => s.routinesDone);
@@ -115,6 +118,12 @@ export function usePlanTask({
             go: () => onGo(at, 'plan-install'),
           };
         // Nobody can prepare what nobody has bought.
+        if (toBuy && ordered && task.step.phase === 'prep')
+          return {
+            title: t.home.next.ordered.title,
+            text: t.home.next.ordered.text,
+            go: () => goToField('servers', 'meta.mode'),
+          };
         if (toBuy && task.step.phase === 'prep')
           return {
             title: g.orderFirst,

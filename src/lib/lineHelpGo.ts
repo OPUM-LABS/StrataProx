@@ -3,7 +3,7 @@ import type { Part } from './places.ts';
 import type { Route } from './routes.ts';
 
 /** Where a red line leads: to a part of Operation, or to a page. Nothing where only a server helps. */
-export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>> = {
+export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route; at?: string }>> = {
   offline: { route: { view: 'trouble' } },
   serviceOff: { route: { view: 'trouble' } },
   notQuorate: { route: { view: 'trouble' } },
@@ -14,7 +14,7 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>>
   cephFull: { route: { view: 'ceph' } },
   cephTight: { route: { view: 'ceph' } },
   osdSlow: { route: { view: 'ceph' } },
-  zfs: { route: { view: 'change' } },
+  zfs: { route: { view: 'change' }, at: '[data-change-card="pool-disk"]' },
   uncovered: { part: 'guest-backups' },
   backupFailed: { part: 'guest-backups' },
   storedNone: { part: 'guest-backups' },

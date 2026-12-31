@@ -122,7 +122,11 @@ function Measured({ onTake }: { onTake: (watts: number) => void }) {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-0 flex-1 basis-64 font-medium">
-                {m.high(num(high.watts), high.host, new Date(high.since).toLocaleDateString(dates))}
+                {m.high(
+                  num(high.watts),
+                  high.host,
+                  new Date(high.since).toLocaleDateString(dates, { dateStyle: 'medium' }),
+                )}
               </p>
               {planned !== take && (
                 <Button onClick={() => onTake(take)}>{m.take(num(take))}</Button>

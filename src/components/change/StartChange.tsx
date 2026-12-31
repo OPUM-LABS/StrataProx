@@ -200,6 +200,7 @@ function Card({
   onStart,
   ready = true,
   blocker = null,
+  before,
   children,
 }: {
   id: string;
@@ -211,6 +212,8 @@ function Card({
   /** Everything it needs is chosen. */
   ready?: boolean;
   blocker?: ChangeBlocker | null;
+  /** What to look at first, under the row. */
+  before?: ReactNode;
   /** What to choose before it starts. */
   children?: ReactNode;
 }) {
@@ -220,16 +223,23 @@ function Card({
     <li
       data-change-card={id}
       aria-labelledby={heading}
-      className="flex min-w-0 flex-col gap-2 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-4 dark:border-slate-800"
+      className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
     >
-      <h3 id={heading} className="flex items-center gap-2 text-sm font-semibold">
-        <Icon aria-hidden className="h-4 w-4 shrink-0 text-accent-700 dark:text-accent-400" />
-        {title}
-      </h3>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{text}</p>
+      <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+        <Icon
+          aria-hidden
+          className="mt-0.5 h-4 w-4 shrink-0 text-accent-700 dark:text-accent-400"
+        />
+        <div className="min-w-0">
+          <h3 id={heading} className="text-sm font-semibold">
+            {title}
+          </h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{text}</p>
+        </div>
+      </div>
       {children}
       {blocker ? (
-        <details className="group/why mt-auto text-sm">
+        <details className="group/why text-sm open:basis-full">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm py-1.5 font-medium text-amber-800 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-amber-300">
             <Ban aria-hidden className="h-4 w-4 shrink-0" />
             {c.notPossible}
@@ -241,18 +251,21 @@ function Card({
           <Blocker blocker={blocker} />
         </details>
       ) : (
-        <div className="mt-auto pt-1">
-          <Button aria-describedby={heading} disabled={!ready} onClick={onStart}>
+        ready && (
+          <Button aria-describedby={heading} onClick={onStart}>
             {action}
           </Button>
-        </div>
+        )
       )}
+      {before && <div className="basis-full">{before}</div>}
     </li>
   );
 }
 
 const Cards = ({ children }: { children: ReactNode }) => (
-  <ul className="grid items-stretch gap-3 md:grid-cols-2">{children}</ul>
+  <ul className="divide-y divide-slate-200 rounded-sm border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+    {children}
+  </ul>
 );
 
 function ServerSelect({
@@ -272,8 +285,8 @@ function ServerSelect({
   const nodes = allNodes(config).filter((n) => !only || only.includes(n.index));
   const real = changeNames(servers);
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {c.serverLabel}
+    <label className="text-sm font-medium">
+      <span className="sr-only">{c.serverLabel}</span>
       <select
         value={value ?? ''}
         onChange={(e) => onChange(Number(e.target.value))}
@@ -353,24 +366,27 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
       icon={REPAIR_ICON[kind]}
       title={c.kinds[kind]}
       text={c.repairText[kind]}
-      action={node === null ? c.chooseServer : c.repairName(kind, host)}
+      action={c.repairName(kind, host)}
       ready={node !== null}
       blocker={changeBlockers(config, config, { kind, node: node ?? 1 })[0] ?? null}
+      before={
+        kind === 'server' &&
+        node !== null && (
+          <div className="rounded-md bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800/60">
+            <p className="font-medium">{c.dead.title}</p>
+            <ol className="mt-1 list-decimal pl-5">
+              {c.dead.steps.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ol>
+            <p className="mt-1">{c.dead.back}</p>
+          </div>
+        )
+      }
       onStart={() =>
         node !== null && begin(() => start(c.repairName(kind, host), { repair: { kind, node } }))
       }
     >
-      {kind === 'server' && (
-        <div className="rounded-md bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800/60">
-          <p className="font-medium">{c.dead.title}</p>
-          <ol className="mt-1 list-decimal pl-5">
-            {c.dead.steps.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ol>
-          <p className="mt-1">{c.dead.back}</p>
-        </div>
-      )}
       {nodes.length > 1 && <ServerSelect value={node} onChange={setNode} />}
     </Card>
   );
@@ -473,9 +489,7 @@ function CommonChanges({
               icon={QUICK_ICON[q]}
               title={c.quick[q]}
               text={c.quickText[q]}
-              action={
-                q === 'swap-server' && old === null ? c.chooseServer : c.quickName[q](hostOf(q))
-              }
+              action={c.quickName[q](hostOf(q))}
               ready={q !== 'swap-server' || old !== null}
               blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
               onStart={() => run(q)}
@@ -492,7 +506,7 @@ function CommonChanges({
             icon={Wrench}
             title={maintenance.card}
             text={maintenance.cardText}
-            action={away === null ? c.chooseServer : maintenance.short}
+            action={maintenance.short}
             ready={away !== null}
             onStart={() => away !== null && openPage({ view: 'maintenance', node: away })}
           >

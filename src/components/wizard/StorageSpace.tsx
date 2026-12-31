@@ -11,6 +11,7 @@ import {
 import { spaceOf, TARGET_FILL } from '../../engine/storageCapacity.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { storageDetails, storageNodes, type PlanStorage } from '../../model/extraStorage.ts';
+import { poolRead } from '../../engine/storageFill.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { More } from '../ui/Info.tsx';
 
@@ -19,6 +20,8 @@ function useSpace(p: PlanStorage) {
   const config = useProject((s) => s.config);
   const locale = useLocale();
   const t = useT();
+  const reads = useProject((s) => s.servers);
+  const running = useProject((s) => s.config.meta.running === true);
   return useMemo(() => {
     const c = t.storage.capacity;
     const ceph = t.storage.ceph;
@@ -45,6 +48,13 @@ function useSpace(p: PlanStorage) {
     }
     const cap = spaceOf(config, p);
     if (!cap) return null;
+    // Of one that is there, the server says how large it is and what is on it.
+    const read = running ? poolRead(reads, p.id) : null;
+    if (read)
+      return {
+        ...{ usableTb: read.sizeTb, safeTb: read.sizeTb * TARGET_FILL, plannedTb: read.usedTb },
+        ...{ full: read.sizeTb, details: [c.asRead], text: [cap.kind === 'zfs' && c.noteZfsFull] },
+      };
     const { layout, place } = storageDetails(config, p);
     const servers = storageNodes(config, p).length;
     const zfs = cap.kind === 'zfs';
@@ -71,7 +81,7 @@ function useSpace(p: PlanStorage) {
         zfs && c.noteZfsFull,
       ],
     };
-  }, [config, p, locale, t]);
+  }, [config, p, locale, t, running, reads]);
 }
 
 /** The space of a storage as one bar: planned data in it, and where its reserve begins. */

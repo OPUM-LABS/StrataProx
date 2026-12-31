@@ -64,7 +64,13 @@ export function OrphanDeployments({
         {orphans.map((d) => (
           <li key={d.projectId} className="flex flex-col gap-2 py-3">
             <p className="font-medium">
-              {t.started(d.project, new Date(d.createdAt).toLocaleString(dates))}
+              {t.started(
+                d.project,
+                new Date(d.createdAt).toLocaleString(dates, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }),
+              )}
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {t.servers(d.hosts.join(', '))}

@@ -12,6 +12,7 @@ import { hasService } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Info } from '../ui/Info.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
 import { TaskList } from './TaskList.tsx';
 
@@ -56,15 +57,15 @@ export function Tasks({
       title={t.view.routines.title}
       description={hasService ? t.view.routines.textService : t.view.routines.text}
     >
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAdding(true)}>
           {o.task.add}
         </Button>
         <Button icon={<CalendarPlus className="h-4 w-4" aria-hidden />} onClick={calendar}>
           {o.calendar}
         </Button>
+        <Info of={o.calendar}>{o.calendarHint}</Info>
       </div>
-      <p className="text-xs text-slate-600 dark:text-slate-400">{o.calendarHint}</p>
       {adding && <TaskEditor onClose={() => setAdding(false)} />}
       {open.length > 0 && <TaskList routines={open} />}
       {later.length > 0 && (

@@ -125,7 +125,7 @@ function Pbs() {
                   tb(now.usedTb),
                   tb(now.totalTb),
                   Math.round((now.usedTb / now.totalTb) * 100),
-                  new Date(now.at).toLocaleDateString(dates),
+                  new Date(now.at).toLocaleDateString(dates, { dateStyle: 'medium' }),
                 ),
               }
             }

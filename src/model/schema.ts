@@ -706,6 +706,10 @@ export const OrderSchema = z.object({
   currency: z.enum(CURRENCIES).optional(),
   /** Already there, or not needed (true); to be ordered after all (false). */
   there: z.record(z.string().max(80), z.boolean()).optional(),
+  /** Servers that are there already, by number: nothing in them is ordered. */
+  serversThere: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES).optional(),
+  /** How many of each line somebody has said to be ordered. */
+  ordered: z.record(z.string().max(80), z.number().int().min(0).max(1_000_000)).optional(),
   own: z
     .array(OwnPartSchema.transform((p) => ({ ...p, item: noNewLine(p.item) })))
     .max(MAX_OWN_PARTS)

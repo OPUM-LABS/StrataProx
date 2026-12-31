@@ -79,8 +79,13 @@ export function ChannelsPanel() {
                       {!c.last
                         ? t.never
                         : c.last.ok
-                          ? t.lastOk(new Date(c.last.at).toLocaleString(dates))
-                          : `${t.lastBad(new Date(c.last.at).toLocaleString(dates))} ${t.errors[c.last.kind]} ${c.last.detail}`}
+                          ? t.lastOk(
+                              new Date(c.last.at).toLocaleString(dates, {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              }),
+                            )
+                          : `${t.lastBad(new Date(c.last.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }))} ${t.errors[c.last.kind]} ${c.last.detail}`}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">

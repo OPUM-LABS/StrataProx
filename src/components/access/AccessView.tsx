@@ -270,7 +270,7 @@ function Records({ records, several }: { records: AccessState['records']; severa
       {records.length === 0 ? (
         <p className={muted}>{t.records.none}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-slate-600 dark:text-slate-400">
               <tr>

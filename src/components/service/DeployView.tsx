@@ -1774,7 +1774,10 @@ function Run({
         </span>
         {why && `: ${why}`}
         <span className="block text-xs text-slate-600 dark:text-slate-400">
-          {t.runAt(applied ?? t.steps[run.step], new Date(run.at).toLocaleString(dates))}
+          {t.runAt(
+            applied ?? t.steps[run.step],
+            new Date(run.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+          )}
         </span>
       </p>
       {folded && good && ended && !unfolded && text !== '' && run.step !== 'read' ? (

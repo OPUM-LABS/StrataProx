@@ -210,6 +210,7 @@ export const guided = {
       title: 'Do your work on the server',
       text: 'Look once more that no guest runs on it: then nobody notices when it is off.',
       full: 'Guests still ran on it. Look before you switch it off.',
+      back: 'Then everything is as it was before.',
     },
     stillText: (names: string) =>
       `These still ran on it when you went on: ${names}. Switched off, they stop at once, or HA starts them again elsewhere. Go back one step, or move them by hand first.`,
@@ -347,9 +348,11 @@ export const guided = {
           : `${n} are moved to where there is the most room.`,
       container: 'A container restarts when it moves; a VM goes on running.',
       stop: (names: string) =>
-        `Cannot move, because they use hardware or a folder of this server: ${names}. They are off until it is back.`,
+        `Cannot move, because they use hardware, a folder or a disk that only this server has: ${names}. They are off until it is back.`,
       wait: 'Go on when nothing runs here any more. These show what still does:',
       done: 'The server is empty: go on',
+      look: 'Read the servers: then StrataProx sees whether anything still runs here.',
+      unseen: 'I have looked myself: nothing runs here',
       still: (names: string) => `These still run on it: ${names}`,
       stillText:
         'What the server says tells why. Move or shut them down, then try again. Do not switch the server off like this.',
@@ -603,10 +606,10 @@ export const guided = {
       'A backup is only worth something when it can be restored. This brings one guest back beside itself, without network, looks whether it works, and deletes the copy again. The guest itself goes on running.',
     section: 'Restore test',
     sectionText: 'Whether the backups can really be restored, one guest at a time.',
-    start: 'Test the next guest',
+    start: 'Test the next one',
     goOn: 'Go on with the test',
     running: (name: string) => `A test is open: ${name}`,
-    count: (n: number, of: number) => `${n} of ${of} guests have come back in a test.`,
+    count: (n: number, of: number) => `${n} of ${of} VMs and containers have come back in a test.`,
     noGuests: 'No guest with a backup is known. Read the servers first.',
     lastTests: 'The last tests',
     ok: 'came back',
@@ -670,6 +673,7 @@ export const guided = {
         'The last command shows its settings. Every line that begins with net has to end in link_down=1.',
       minutes: 'Minutes the restore took',
       minutesHint: 'Optional. Good to know for the day it counts.',
+      doneByHand: 'I restored it by hand, and it is cut off',
       done: 'Restored and cut off',
     },
     look: {
@@ -703,7 +707,7 @@ export const guided = {
     oldScript:
       'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Connections”, or read with the current script.',
     accounts: (n: number, admins: number) =>
-      `${n === 1 ? '1 account or token' : `${n} accounts and tokens`}, ${admins} of them may do everything`,
+      `${n === 1 ? '1 account or token' : `${n} accounts and tokens`}, ${admins === 1 ? 'one of them' : `${admins} of them`} may do everything`,
     who: 'Account',
     may: 'May',
     token: 'API token',

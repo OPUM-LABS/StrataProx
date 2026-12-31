@@ -1000,7 +1000,7 @@ export const guests = {
       network: (plan: string, real: string) =>
         `Network: ${plan} in the project, ${real} on the server.`,
     },
-    tag: (command: string) => `The tag is missing. Add it with: ${command}`,
+    tag: 'Its tag “strataprox” is missing. The command for it stands under “Commands”.',
   },
   change: {
     title: 'Change on the servers',

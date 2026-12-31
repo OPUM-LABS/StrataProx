@@ -7,7 +7,7 @@ export const snippets: Translation<typeof en> = {
   intro:
     'Befehle und Skripte, die du immer wieder brauchst. Was im Plan dieses Projekts steht, wird von selbst eingesetzt.',
   onlyService: 'Snippets behält nur das selbst betriebene StrataProx.',
-  runs: 'StrataProx zeigt und kopiert sie. Ausführen tut es sie nie.',
+  runs: 'StrataProx zeigt und kopiert sie. Es führt sie nie selbst aus.',
   add: 'Neues Snippet',
   none: 'Es gibt noch keines.',
   example: 'Mit einem Beispiel beginnen',

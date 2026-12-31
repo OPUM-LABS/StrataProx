@@ -27,7 +27,7 @@ export function Accepted({
               <p className="text-xs break-words text-slate-600 dark:text-slate-400">
                 {[
                   machines.map((m) => m.name).join(', '),
-                  t.until(new Date(a.until).toLocaleDateString(dates)),
+                  t.until(new Date(a.until).toLocaleDateString(dates, { dateStyle: 'medium' })),
                   a.by && t.by(a.by),
                 ]
                   .filter(Boolean)

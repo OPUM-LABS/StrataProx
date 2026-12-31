@@ -551,6 +551,7 @@ export const projects: Translation<typeof en> = {
       'Alles, was es für den Neuaufbau braucht, ist da. Schau nach grösseren Änderungen wieder hin.',
     open: (n, all) => `${n} von ${all} Punkten ${n === 1 ? 'ist' : 'sind'} offen`,
     openText: 'Am besten von oben nach unten: Die ersten wiegen am schwersten.',
+    inOrder: (n) => (n === 1 ? '1 Punkt ist in Ordnung' : `${n} Punkte sind in Ordnung`),
     states: {
       ok: 'in Ordnung',
       missing: 'fehlt',
@@ -585,7 +586,7 @@ export const projects: Translation<typeof en> = {
         old: (at) => `Zuletzt ausgelesen am ${at}. Seither nicht mehr: Ist der Server erreichbar?`,
       },
       guests: {
-        title: 'Ein Backup von jedem Gast',
+        title: 'Ein Backup von jeder VM und jedem Container',
         noGuests:
           'Es gibt noch keine VM und keinen Container. Das kommt mit dem ersten Gast an die Reihe.',
         ok: 'Jeder Gast ist in einem Backup-Job, und die letzten endeten gut.',
@@ -980,7 +981,7 @@ export const projects: Translation<typeof en> = {
     open: 'Änderungsplan öffnen',
     title: 'Einen laufenden Cluster ändern',
     intro:
-      'Server hinzufügen oder entfernen, Ceph-Disks ändern oder Proxmox VE aktualisieren, auf einem Cluster mit laufenden Gästen. Das Projekt, wie es jetzt ist, bleibt als Stand vor der Änderung erhalten; du bearbeitest das Projekt zum Ziel, und StrataProx plant den Weg vom einen zum anderen, mit Prüfungen davor und danach.',
+      'Sag, was anders werden soll. StrataProx plant den Weg dorthin für den laufenden Cluster, mit Prüfungen davor und danach.',
     failedTitle: 'Etwas ist ausgefallen',
     failedText:
       'Die Planung bleibt, wie sie ist. StrataProx plant, wie das kaputte Teil geht und das neue hineinkommt.',
@@ -1088,7 +1089,13 @@ export const projects: Translation<typeof en> = {
       which: 'Welcher Pool?',
       option: (pool, host, bad) =>
         `${pool} auf ${host}${bad ? ' · eine Disk fehlt oder hat Fehler' : ''}`,
-      bad: 'Beim letzten Lesen fehlte eine Disk, oder der Pool hatte Fehler. Fällt jetzt noch eine aus, kann alles darauf verloren sein.',
+      bad: 'Beim letzten Lesen fehlte eine Disk, oder der Pool hatte Fehler.',
+      noSpare: 'Fällt jetzt noch eine aus, kann alles darauf verloren gehen.',
+      spare: (n) =>
+        n === 1
+          ? 'Eine weitere darf ausfallen; mit der zweiten ist alles darauf verloren.'
+          : `${n} weitere dürfen ausfallen; danach ist alles darauf verloren.`,
+      holds: 'Was darauf liegt:',
       suspects: 'Diese Disks des Pools melden selbst Probleme:',
       serial: (serial) => (serial ? `Seriennummer ${serial}` : 'keine Seriennummer'),
       stepsTitle: 'Die Schritte',
@@ -1112,8 +1119,7 @@ export const projects: Translation<typeof en> = {
       },
     },
     serverLabel: 'Welcher Server?',
-    noServer: 'noch nicht gewählt',
-    chooseServer: 'Zuerst den Server wählen',
+    noServer: 'Welcher Server?',
     dead: {
       title: 'Zuerst: Ist er wirklich tot?',
       steps: [

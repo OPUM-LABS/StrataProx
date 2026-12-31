@@ -1,10 +1,14 @@
 import { HardDrive, TriangleAlert } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
+import { isUseless } from '../../engine/guestCover.ts';
+import { guestStorageIds } from '../../engine/guestList.ts';
 import { dataPools, poolSteps } from '../../engine/poolRepair.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { commandsIn } from '../../lib/stepCommands.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useGuestCover } from '../operation/useGuestCover.ts';
 import { CommandStep } from '../operation/CommandStep.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { inputClass } from '../ui/Field.tsx';
@@ -21,36 +25,50 @@ export function PoolRepairCard() {
   const [chosen, setChosen] = useState<string | null>(null);
   const heading = useId();
   const pool = pools.find((p) => p.key === chosen) ?? pools[0];
+  const guests = useProject((s) => s.guests);
+  const cover = useGuestCover();
+  const on = guests.filter(
+    (g) => pool && guestStorageIds(g).some((id) => pool.storages.includes(id)),
+  );
   if (!pool) return null;
   return (
     <li
       data-change-card="pool-disk"
       aria-labelledby={heading}
-      className="flex min-w-0 flex-col gap-2 md:col-span-2 rounded-sm border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+      className="flex min-w-0 flex-col gap-2 px-4 py-3"
     >
-      <h3 id={heading} className="flex items-center gap-2 text-sm font-semibold">
-        <HardDrive aria-hidden className="h-4 w-4 shrink-0 text-accent-700 dark:text-accent-400" />
-        {t.title}
-      </h3>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t.text}</p>
-      <label className="flex w-fit max-w-full flex-col gap-1 text-sm font-medium">
-        {t.which}
-        <select
-          value={pool.key}
-          onChange={(e) => setChosen(e.target.value)}
-          className={`${inputClass} w-auto! font-normal`}
-        >
-          {pools.map((p) => (
-            <option key={p.key} value={p.key}>
-              {t.option(p.name, p.host, p.well === false)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+          <HardDrive
+            aria-hidden
+            className="mt-0.5 h-4 w-4 shrink-0 text-accent-700 dark:text-accent-400"
+          />
+          <div className="min-w-0">
+            <h3 id={heading} className="text-sm font-semibold">
+              {t.title}
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t.text}</p>
+          </div>
+        </div>
+        <label className="max-w-full min-w-0 text-sm font-medium">
+          <span className="sr-only">{t.which}</span>
+          <select
+            value={pool.key}
+            onChange={(e) => setChosen(e.target.value)}
+            className={`${inputClass} w-auto! max-w-full font-normal`}
+          >
+            {pools.map((p) => (
+              <option key={p.key} value={p.key}>
+                {t.option(p.name, p.host, p.well === false)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {pool.well === false && (
         <p className="flex items-start gap-1.5 text-sm font-medium text-red-700 dark:text-red-400">
           <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-          {t.bad}
+          {t.bad} {pool.spare ? t.spare(pool.spare) : t.noSpare}
         </p>
       )}
       {pool.suspects.length > 0 && (
@@ -66,7 +84,34 @@ export function PoolRepairCard() {
           </ul>
         </div>
       )}
-      <Fold key={pool.key} title={t.stepsTitle} startsOpen={pool.well === false}>
+      {on.length > 0 && (
+        <div className="text-sm">
+          <p>{t.holds}</p>
+          <ul className="mt-1 list-disc pl-5">
+            {on.map((g) => {
+              const c = cover?.find((x) => x.guest.id === g.id);
+              const bad = c !== undefined && isUseless(c.worth);
+              return (
+                <li key={g.id}>
+                  <a
+                    href={toHash({ view: 'guests', guest: g.id })}
+                    className="underline underline-offset-2"
+                  >
+                    {g.name || g.id} ({g.id})
+                  </a>
+                  {c && (
+                    <span className={bad ? 'font-medium text-red-700 dark:text-red-400' : ''}>
+                      {' '}
+                      · {T.services.backup[c.worth]}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <Fold key={pool.key} title={t.stepsTitle}>
         <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
           {poolSteps(pool, locale).map((x) => (
             <li key={x}>

@@ -1,3 +1,4 @@
+import { fullestOf } from '../engine/storageFill.ts';
 import { stillToCome } from '../engine/moves.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
 import { approvedBy } from '../engine/approval.ts';
@@ -266,17 +267,6 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const totals = guestTotals(project.guests);
   // Those on the list to move here are planned too, though none has its own page yet.
   const coming = stillToCome(project.moves ?? [], new Set(project.guests.map((g) => g.id)));
-  const stores = newest
-    .flatMap((f) => f.live.storageStatus ?? [])
-    .flatMap((s) =>
-      s.active && s.usedBytes !== undefined && s.totalBytes
-        ? [{ id: s.id, share: s.usedBytes / s.totalBytes }]
-        : [],
-    );
-  // A pool that Proxmox VE does not know can be the fullest of all.
-  for (const u of newest.flatMap((f) => f.diskUse ?? []))
-    if (u.kind !== 'ceph' && u.sizeBytes && u.usedBytes !== undefined)
-      stores.push({ id: u.storages[0] ?? u.name, share: u.usedBytes / u.sizeBytes });
   const services = serviceViews(project, now);
   return {
     servers: count,
@@ -286,7 +276,7 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
       memoryGb: totals.memoryGb + coming.reduce((sum, m) => sum + m.memoryGb, 0),
       ...{ all: live?.length ?? null, on: live?.filter((g) => g.running).length ?? 0 },
     },
-    fullest: stores.sort((a, b) => b.share - a.share)[0] ?? null,
+    fullest: fullestOf(servers),
     services: { on: services.filter((s) => s.state === 'on').length, all: services.length },
   };
 }

@@ -18,6 +18,7 @@ import { planVlans } from '../../engine/portVlans.ts';
 import {
   bondModeFor,
   bondProblem,
+  portsRenamed,
   createBond,
   MAX_SERVER_PORTS,
   serverVlans,
@@ -260,7 +261,7 @@ function useRuns(view: PortView, drawn: PortLanes): (card: PortCard) => Runs[] {
           // Without a number and with nothing of the servers in it, it is what the VMs send.
           name:
             v.vlan === 'native' && names.length === 0 && card.link?.bridge
-              ? T.wizard.serverPorts.vmsOn(card.link.bridge)
+              ? T.wizard.serverPorts.vmsOn(bridgeCalled(config, card.link.bridge))
               : (names.length > 0 ? names : (plain?.names ?? [])).join(', '),
           untagged: v.as === 'untagged',
         };
@@ -536,7 +537,14 @@ function Front({
 }
 
 /** Speed, connector and RDMA of some ports. */
+/** `Internet (vmbr1)`, or only its name while nobody has said what it is for. */
+const bridgeCalled = ({ network }: ProjectConfig, name: string): string => {
+  const note = network.bridges?.find((b) => b.name === name)?.note;
+  return note ? `${note} (${name})` : name;
+};
+
 function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: readonly PlanNic[] }) {
+  const [renamed, setRenamed] = useState<{ from: string; to: string }[]>([]);
   const T = useT();
   const s = T.wizard.serverPorts;
   const change = useProject((s) => s.changeHardware);
@@ -548,6 +556,11 @@ function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: rea
   const canRdma = ports.every((p) => NIC_SPEED_GBPS[p.speed] >= RDMA_GBPS || p.rdma);
   return (
     <div className="flex flex-col gap-2">
+      {renamed.length > 0 && (
+        <p role="status" className="text-[13px]">
+          {s.renamed(renamed.map((x) => `${x.from} → ${x.to}`).join(', '))}
+        </p>
+      )}
       <div className="grid grid-cols-2 items-end gap-x-3">
         <Field label={s.speed}>
           {(id) => (
@@ -557,7 +570,9 @@ function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: rea
               className={inputClass}
               onChange={(e) => {
                 const to = e.target.value as NicSpeed;
+                const was = projectStore.getState().config;
                 change((c) => withServerPorts(c, at, refs, { speed: to }));
+                setRenamed(portsRenamed(was, projectStore.getState().config, at));
               }}
             >
               {!same && (
@@ -658,7 +673,7 @@ function OneCard({
   const native = vlans.find((v) => v.vlan === 'native');
   // The VMs of a bridge here, or the networks of the servers, not those of other switches.
   const plainNames = native?.as === 'untagged' && native.roles.length === 0 && link?.bridge
-    ? s.vmsOn(link.bridge)
+    ? s.vmsOn(bridgeCalled(config, link.bridge))
     : [...new Set(plan.assignments.filter((a) => a.role !== 'vm' && !a.sharesAddressWith && config.network.addressing.vlans[a.role].id === null).map((a) => label[a.role]))].join(', '); // prettier-ignore
   const refs = ports.map((p) => p.ref);
   const bond = link?.kind === 'bond';

@@ -193,7 +193,11 @@ export function UsersSection({
       {invited && (
         <div ref={intoView} className="scroll-mt-24">
           <Banner tone="info" title={t.pass(invited.name)} onDismiss={() => setInvited(null)}>
-            <p>{t.passText(new Date(invited.until).toLocaleDateString(dates))}</p>
+            <p>
+              {t.passText(
+                new Date(invited.until).toLocaleDateString(dates, { dateStyle: 'medium' }),
+              )}
+            </p>
             <Commands
               text={t.message(
                 new URL('./join', window.location.href.split('#')[0]).href,

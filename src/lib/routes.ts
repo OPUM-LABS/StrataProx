@@ -52,7 +52,6 @@ const PLAIN_VIEWS = [
     'docs',
     'operation',
     'tasks',
-    'status',
     'ceph',
     'loss',
     'check',
@@ -97,8 +96,6 @@ export type Route =
   | { view: 'operation' }
   /** What comes round again, what is done once, the log and the reminders. */
   | { view: 'tasks' }
-  /** How the servers are by their last read, and how they changed. */
-  | { view: 'status' }
   /** The servers, or everything about the one with this number. */
   | { view: 'servers'; node?: number }
   /** Whether everything would come back after a loss. */
@@ -149,6 +146,8 @@ export const DEFAULT_ROUTE: Route = { view: 'home' };
 export function parseHash(hash: string): Route {
   const [view, sub, sub2] = hash.replace(/^#\/?/, '').split('/');
   if (view === 'open') return { view, payload: hash.replace(/^#\/?open\/?/, '') };
+  // How the cluster is had a page of its own beside Today.
+  if (view === 'status') return { view: 'operation' };
   // The page was called Wizard before; its old links still open it.
   if ((view === 'design' || view === 'wizard') && isOneOf(WIZARD_STEPS, sub))
     return { view: 'wizard', step: sub };

@@ -1,7 +1,7 @@
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Guest } from '../model/guests.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
-import { planStorages } from '../model/extraStorage.ts';
+import { planStorages, storageNodes } from '../model/extraStorage.ts';
 import { usesHardware } from './changeNames.ts';
 import { guestStorageIds } from './guestList.ts';
 
@@ -50,6 +50,17 @@ export function serverLoss(
     else out.byHand.push(one);
   }
   return out;
+}
+
+/** Storages with disks of this guest that only one server has: it cannot move off that one. */
+export function boundTo(config: ProjectConfig, guest: Guest | undefined): string[] {
+  if (!guest) return [];
+  const ids = guestStorageIds(guest);
+  return planStorages(config)
+    .filter(
+      (p) => !SHARED.has(p.kind) && ids.includes(p.id) && storageNodes(config, p).length === 1,
+    )
+    .map((p) => p.id);
 }
 
 /** Guests of the project with a disk on a storage that is in one server only. */

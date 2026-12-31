@@ -1,3 +1,4 @@
+import { fullAt } from './storageFill.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 
@@ -18,7 +19,6 @@ const SWAPPING = 1024;
 const SLOW_SSD = 30;
 const SLOW_HDD = 80;
 const ENOUGH_IOS = 5;
-const FULL = 0.85;
 /** One disk of Ceph against the middle of the others of its kind. */
 const OUTLIER = 5;
 const OUTLIER_MS = { ssd: 30, hdd: 100 } as const;
@@ -245,7 +245,7 @@ export function judgeLook(text: string, locale: Locale): LookResult | null {
       const total = num(x.total);
       if (num(x.active) === 0)
         add('storages', 'bad', t.storageOff(str(s.host), name), { todo: t.storageOffTodo });
-      else if (used !== null && total && used / total >= FULL && !seen.has(key)) {
+      else if (used !== null && total && used / total >= fullAt(str(x.type)) && !seen.has(key)) {
         seen.add(key);
         add('storages', 'bad', t.full(key, n((used / total) * 100)), { todo: t.fullTodo });
       }

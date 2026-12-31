@@ -65,6 +65,7 @@ export const report = {
   /** Instead of it, once somebody stands for the plan. */
   approved: {
     label: 'Checked and approved',
+    not: 'not yet',
     by: (who: string, on: string) => `Checked and approved by ${who}, on ${on}.`,
   },
   yes: 'Yes',
@@ -395,6 +396,14 @@ export const report = {
         'The data is stored on two central storage systems that mirror each other at all times.',
     },
     backup: 'Backups are set up to run regularly.',
+    backups: {
+      planned: 'Backups are planned, to run regularly.',
+      unknown: 'There are backup jobs. How the backups are, no read tells.',
+      read: (well: number, all: number) =>
+        well === all
+          ? `Every VM and container has a recent backup (${all}).`
+          : `${well} of ${all} VMs and containers have a backup you can rely on.`,
+    },
     restore: {
       tested: (day: string) => `A backup was last restored as a test on ${day}, and it worked.`,
       untested: 'Whether data can be restored from them: no test is on record yet.',
@@ -513,6 +522,8 @@ export const report = {
     roomStop: 'Some or all systems stop until the room is back.',
     data: 'Data is deleted or encrypted by malware',
     dataRestore: 'The affected systems are restored from a backup.',
+    dataExcept: (names: string) =>
+      `Not these: they have no backup that could be restored, and would be lost: ${names}.`,
     dataReach: (span: string) =>
       `By the rules for keeping them, the oldest backups go back ${span}.`,
     dataLost: 'The data is lost, because backups are not part of this plan.',

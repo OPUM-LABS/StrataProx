@@ -1,6 +1,8 @@
 import { ShieldAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { coverCommand, coverWay, type Uncovered } from '../../engine/coverGuests.ts';
+import { guestDiskGb } from '../../engine/guestList.ts';
+import { formatTb } from '../../engine/cephCapacity.ts';
 import { serverUpdates } from '../../engine/updateRound.ts';
 import { useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
@@ -12,7 +14,8 @@ import { Commands } from '../ui/Commands.tsx';
 
 /** Guests no backup job includes: which of them get into one, and the button or command for it. */
 export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
-  const t = useT().wizard.backup.stored.cover;
+  const all = useT();
+  const t = all.wizard.backup.stored.cover;
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const change = useProject((s) => s.change);
@@ -36,6 +39,11 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
   );
   const chosen = guests.filter((g) => !left.has(g.id)).map((g) => g.id);
   const host = serverUpdates(runs, servers)[0];
+  /** Of the disks of those chosen, as Proxmox VE sees them. */
+  const project = useProject((s) => s.guests);
+  const gb = project
+    .filter((g) => chosen.includes(g.id))
+    .reduce((sum, g) => sum + guestDiskGb(g), 0);
   return (
     <section className="flex flex-col gap-2 rounded-sm border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <h3 className="flex items-start gap-2 text-sm font-semibold">
@@ -80,6 +88,11 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
               ? t.add(way.job.id!, way.job.schedule, way.job.storage, way.job.guests.length)
               : t.make(way.job.schedule, way.job.storage)}
           </p>
+          {gb > 0 && (
+            <p className="text-sm font-medium">
+              {t.room(all.common.num(formatTb(gb / 1000)), way.job.storage)}
+            </p>
+          )}
           {chosen.length > 0 && (
             <RoundJobContext value={jobs}>
               <MayRun />

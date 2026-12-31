@@ -45,7 +45,7 @@ export const verify: Translation<typeof en> = {
   onlineUnknown: 'Welche Server online sind, wurde nicht gelesen',
   offline: (hosts) => `Nicht online: ${hosts}`,
   address: (roles, ip, iface) => `${roles}: ${ip} auf ${iface}`,
-  addressMissing: (roles, ip) => `${roles}: kein Interface hat ${ip}`,
+  addressMissing: (roles, ip) => `${roles}: kein Anschluss hat ${ip}`,
   addressWrong: (roles, iface, planned, found) =>
     `${roles}: ${iface} hat ${found}, geplant ${planned}`,
   none: 'keine',
@@ -88,6 +88,7 @@ export const verify: Translation<typeof en> = {
   poolMissing: (name) => `ZFS-Pool ${name} fehlt`,
   poolHealthUnknown: (name) => `Zustand des ZFS-Pools ${name} nicht gelesen`,
   pool: (name, health) => `ZFS-Pool ${name}: ${health}`,
+  storageUnlisted: (id) => `Speicher ${id} ist da, aber der Server sagt nicht, ob er aktiv ist`,
   storageMissing: (id) => `Speicher ${id} ist nicht eingerichtet`,
   storageActive: (id) => `Speicher ${id} ist verfügbar`,
   storageInactive: (id) => `Speicher ${id} ist nicht verfügbar`,

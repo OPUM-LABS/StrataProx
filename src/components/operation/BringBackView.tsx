@@ -1,11 +1,12 @@
 import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { newestBackup, storedBackups } from '../../engine/backupState.ts';
+import { newestBackup, storedBackups } from '../../engine/storedBackups.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { commandsIn } from '../../lib/stepCommands.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -40,6 +41,8 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
   const shown = isGone ? 'gone' : kind;
   const kinds = isGone ? (['gone'] as const) : (['files', 'copy', 'whole', 'gone'] as const);
   const newest = stored && chosen !== null ? newestBackup(stored, chosen) : null;
+  /** It was read, and there is none of this one. */
+  const nothing = stored !== null && chosen !== null && !newest;
   const storage = newest?.storage ?? stored?.[0]?.storage ?? '<STORAGE>';
   // Only a backup server opens single files in the browser.
   const pbs = (newest?.type ?? stored?.[0]?.type ?? 'pbs') === 'pbs';
@@ -105,30 +108,36 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
           </div>
         )}
       </FormSection>
-      <FormSection id="back-how" title={t.what}>
-        <Segmented
-          label={t.what}
-          hideLabel
-          variant="cards"
-          columns={2}
-          value={shown}
-          options={kinds.map((v) => ({ value: v, ...t.kinds[v] }))}
-          onChange={setKind}
-        />
-        <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
-          {steps[shown].map((x) => (
-            <li key={x}>
-              <CommandStep commands={commandsIn(x)}>
-                <InlineCode text={x} />
-              </CommandStep>
-            </li>
-          ))}
-        </ol>
-        <a href={toHash({ view: 'restore-test' })} className={link}>
-          {t.otherwise}
-          <ArrowRight className="h-4 w-4" aria-hidden />
-        </a>
-      </FormSection>
+      {nothing ? (
+        <Banner tone="info" title={t.nothing}>
+          <p>{t.nothingText}</p>
+        </Banner>
+      ) : (
+        <FormSection id="back-how" title={t.what}>
+          <Segmented
+            label={t.what}
+            hideLabel
+            variant="cards"
+            columns={2}
+            value={shown}
+            options={kinds.map((v) => ({ value: v, ...t.kinds[v] }))}
+            onChange={setKind}
+          />
+          <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
+            {steps[shown].map((x) => (
+              <li key={x}>
+                <CommandStep commands={commandsIn(x)}>
+                  <InlineCode text={x} />
+                </CommandStep>
+              </li>
+            ))}
+          </ol>
+          <a href={toHash({ view: 'restore-test' })} className={link}>
+            {t.otherwise}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </a>
+        </FormSection>
+      )}
     </div>
   );
 }

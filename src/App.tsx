@@ -51,10 +51,10 @@ import { OperationRail } from './components/operation/OperationRail.tsx';
 import { LossView } from './components/operation/LossView.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
 import { BringBackView } from './components/operation/BringBackView.tsx';
+import { NotYet } from './components/operation/NotYet.tsx';
 import { TroubleView } from './components/operation/TroubleView.tsx';
 import { ServersView } from './components/operation/ServersView.tsx';
 import { CephView } from './components/operation/CephView.tsx';
-import { StatusView } from './components/operation/StatusView.tsx';
 import { TasksView } from './components/operation/TasksView.tsx';
 import { operationPage, topTab } from './lib/places.ts';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
@@ -447,7 +447,10 @@ export default function App() {
               >
                 {restoredFrom
                   ? t.app.restoredCopyBody(
-                      new Date(restoredFrom).toLocaleString(dateLocale),
+                      new Date(restoredFrom).toLocaleString(dateLocale, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }),
                       BACKUP_KEY,
                       t.common.validationError(restoreError),
                     )
@@ -549,8 +552,6 @@ export default function App() {
                 <ServersView key={activeId} node={route.node} />
               ) : route.view === 'tasks' ? (
                 <TasksView key={activeId} />
-              ) : route.view === 'status' ? (
-                <StatusView key={activeId} />
               ) : route.view === 'ceph' ? (
                 <CephView key={activeId} />
               ) : route.view === 'loss' ? (
@@ -558,13 +559,19 @@ export default function App() {
               ) : route.view === 'connections' ? (
                 <ConnectionsView key={activeId} />
               ) : route.view === 'check' ? (
-                <DesignCheckView key={activeId} />
+                built ? (
+                  <DesignCheckView key={activeId} />
+                ) : (
+                  <NotYet view="check" />
+                )
               ) : route.view === 'restore-test' ? (
                 <RestoreTestView key={activeId} onBack={() => navigate({ view: 'loss' })} />
               ) : route.view === 'security' ? (
                 <SecurityView key={activeId} />
               ) : route.view === 'nic-names' ? (
                 <NicNamesView key={activeId} onBack={() => navigate({ view: 'change' })} />
+              ) : !built && route.view === 'updates' ? (
+                <NotYet view="updates" />
               ) : route.view === 'updates' ? (
                 <UpdatesView key={activeId} />
               ) : route.view === 'rebuild' ? (

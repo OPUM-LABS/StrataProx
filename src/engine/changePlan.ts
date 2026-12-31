@@ -52,6 +52,7 @@ import { configForNode } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout, cephRelease, formatTb } from './cephCapacity.ts';
+import { guestCover } from './guestCover.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
 import { namespaceCommands, pbsSpace } from '../model/pbsNamespace.ts';
@@ -398,7 +399,7 @@ export type QuickChange =
 
 /** Where each quick change is edited: the wizard step and field it opens. */
 export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?: string }> = {
-  'guest-network': { step: 'network', field: 'network.guestVlans' },
+  'guest-network': { step: 'network', field: 'network.add' },
   'add-server': { step: 'cluster', field: 'cluster.nodeCount' },
   'swap-server': { step: 'cluster', field: 'cluster.nodeCount' },
   'remove-server': { step: 'cluster', field: 'cluster.nodeCount' },
@@ -479,7 +480,11 @@ const qdeviceMoved = (before: ProjectConfig, after: ProjectConfig) =>
   after.cluster.qdeviceAddress !== '' &&
   before.cluster.qdeviceAddress !== after.cluster.qdeviceAddress;
 
-export function diffProjects(was0: ProjectConfig, is0: ProjectConfig): ChangeDiff {
+export function diffProjects(
+  was0: ProjectConfig,
+  is0: ProjectConfig,
+  guests: readonly Guest[] = [],
+): ChangeDiff {
   const { before, after } = sameMain(was0, is0);
   const items: ChangeItem[] = [];
   const unplanned: UnplannedArea[] = [];
@@ -489,7 +494,7 @@ export function diffProjects(was0: ProjectConfig, is0: ProjectConfig): ChangeDif
   const net = diffNetwork(before, after);
   items.push(...net.changes.map((c) => ({ kind: 'network' as const, ...c })));
   unplanned.push(...net.unplanned);
-  const sto = diffStorage(was0, is0);
+  const sto = diffStorage(was0, is0, guests);
   items.push(...sto.changes.map((c) => ({ kind: 'storage' as const, ...c })));
   unplanned.push(...sto.unplanned);
   const settings = diffSettings(before, after);
@@ -628,15 +633,19 @@ export function blockerText(
 }
 
 /** What of the running cluster stands still during the change: each thing it can be. */
-export type Interruption = 'none' | 'guestNetwork' | 'servers' | 'reload' | 'repair';
+export type Interruption = 'none' | 'byHand' | 'guestNetwork' | 'servers' | 'reload' | 'repair';
 
 /** From the steps that are really there, so that nothing is announced that does not come. Pure. */
-export function interruptionOf({ change }: Pick<ChangePlan, 'change'>): Interruption {
+export function interruptionOf({
+  change,
+  unplanned = [],
+}: Pick<ChangePlan, 'change'> & Partial<Pick<ChangePlan, 'unplanned'>>): Interruption {
   const has = (re: RegExp) => change.some((s) => re.test(s.id));
   if (has(/^change\.repair\./)) return 'repair';
   if (has(/^change\.((upgrade|hardware|remove|sites\.move)\.|prep\.power$)/)) return 'servers';
   if (has(/^change\.net(-last)?\./)) return 'reload';
-  return has(/^change\.(vnets|vlans\.(taken|switched|guests))$/) ? 'guestNetwork' : 'none';
+  if (has(/^change\.(vnets|vlans\.(taken|switched|guests))$/)) return 'guestNetwork';
+  return unplanned.length > 0 ? 'byHand' : 'none';
 }
 
 /**
@@ -651,7 +660,7 @@ function harmless({ items }: ChangeDiff, before: ProjectConfig, target: ProjectC
     items.length > 0 &&
     items.every(
       (i) =>
-        (i.kind === 'update' && /^(alerts|monitoring)\./.test(i.stepId)) ||
+        (i.kind === 'update' && /^(alerts|monitoring|backup\.jobs?)\b/.test(i.stepId)) ||
         (i.kind === 'network' && i.risk === 'none' && stays),
     )
   );
@@ -738,7 +747,7 @@ export function buildChangePlan(
   /** VMs the change takes the network from, or puts into another one, though nobody moved them. */
   const { moved: taken } = guestReach(change.before, design, guests, { homes: guestHomes(reads) });
   const t = MESSAGES[locale].engine.change;
-  const diff = diffProjects(change.before, design);
+  const diff = diffProjects(change.before, design, change.guests ?? guests);
   // The steps are those for one and the same storage of new VMs; a step of its own names the new.
   const { before, after: target } = sameMain(change.before, design);
   const plan = planNetwork(target);
@@ -779,18 +788,18 @@ export function buildChangePlan(
       ha: f.ha(failedHost),
     };
   };
+  function backupStep(): PlanStep {
+    return step(
+      'change.before.backup',
+      'validate',
+      t.before.backup.title,
+      failed ? t.before.failed.backup(failed.kind === 'server') : t.before.backup.detail,
+      [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
+    );
+  }
   const beforeSteps = [
-    ...(harmless(diff, before, target)
-      ? []
-      : [
-          step(
-            'change.before.backup',
-            'validate',
-            t.before.backup.title,
-            failed ? t.before.failed.backup(failed.kind === 'server') : t.before.backup.detail,
-            [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
-          ),
-        ]),
+    // Of a dead server the guests come first: then this stands after them (repairSteps).
+    ...(harmless(diff, before, target) || failed?.kind === 'server' ? [] : [backupStep()]),
     step(
       'change.before.health',
       'validate',
@@ -1751,7 +1760,11 @@ export function buildChangePlan(
               'prep',
               x.removeTitle,
               x.removeDetail,
-              removed.map((c) => line(c, true)),
+              removed.map((c) => {
+                const now = c.row.node > 0 && all.added.find((y) => y.is !== undefined && y.is === c.is); // prettier-ignore
+                const called = now && now.row.port !== c.row.port ? ` · ${x.nowCalled(now.row.port)}` : ''; // prettier-ignore
+                return `${line(c, true)}${called}`;
+              }),
             ),
           ]
         : [],
@@ -2459,10 +2472,17 @@ export function buildChangePlan(
         `pvecm status   ${x.quorum}`,
         ...(ha ? [`ha-manager status   ${x.haRecovered}`] : []),
       ]),
-      step(`change.repair.${h}.guests`, 'cluster', x.guestsTitle(h), x.guestsDetail(h, where, ha), [
-        `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
-        ...takeOver(h, stays.hostname, where !== 'local', ha),
-      ]),
+      step(
+        `change.repair.${h}.guests`,
+        'cluster',
+        x.guestsTitle(h),
+        `${x.guestsDetail(h, where, ha)}${someLost(h) ? ` ${x.someLost(h)}` : ''}`,
+        [
+          `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
+          ...takeOver(h, stays.hostname, where !== 'local', ha),
+        ],
+      ),
+      backupStep(),
     ];
     // The copies are made again only where another server has none of them yet.
     const heals = cephHosts.length > copies;
@@ -3351,6 +3371,9 @@ export function buildChangePlan(
     const out = [...lines, ...templates];
     return out.length > 0 ? out : [`# ${t.names.noOthers(ha)}`];
   }
+  function someLost(host: string): boolean {
+    return (real.guestsOf(host) ?? []).some((g) => onItsDisks(g).length > 0);
+  }
   /** The guests of a dead server, started on another one that reaches their disks. */
   function takeOver(host: string, to: string, disksThere: boolean, ha: boolean): string[] {
     const x = t.repair;
@@ -3365,18 +3388,38 @@ export function buildChangePlan(
         `qm start <VMID>; pct start <CTID>   ${x.guestsStart(to)}`,
       ];
     if (guests.length === 0) return [`# ${t.names.noOthers(ha)}`];
+    const lost = guests.filter((g) => onItsDisks(g).length > 0);
+    const reach = guests.filter((g) => !lost.includes(g));
+    const named = (g: LiveGuest) => `${g.name} (${g.id})`.trim();
+    const cover = guestCover(before, reads, Date.now());
+    const onlyBackup = lost.map((g) => {
+      const none = cover?.find((c) => c.guest.id === g.id)?.worth === 'none';
+      return `# ${(none ? x.noBackup : x.fromBackup)(named(g), onItsDisks(g).join(', '))}`;
+    });
+    if (reach.length === 0) return onlyBackup;
     return [
-      ...guests.map(
+      ...onlyBackup,
+      ...reach.map(
         (g) =>
           `mv /etc/pve/nodes/${host}/${dir(g.type)}/${g.id}.conf /etc/pve/nodes/${to}/${dir(g.type)}/${g.name ? `   # ${g.name}` : ''}`,
       ),
       t.shared.onHost(to),
-      ...guests.map((g) =>
+      ...reach.map((g) =>
         usesHardware(g)
-          ? `# ${t.names.lostHardware(`${g.name} (${g.id})`.trim())}`
-          : `${g.type === 'vm' ? 'qm' : 'pct'} start ${g.id}`,
+          ? `# ${t.names.lostHardware(named(g))}`
+          : !g.running
+            ? `# ${x.wasOff(named(g))}`
+            : `${g.type === 'vm' ? 'qm' : 'pct'} start ${g.id}`,
       ),
     ];
+  }
+  /** Storages on the disks of its own server: with it, they are gone. */
+  function onItsDisks(g: LiveGuest): string[] {
+    const known = change.guests?.find((x) => x.id === g.id);
+    const ids = known ? guestStorageIds(known) : [];
+    return planStorages(before)
+      .filter((p) => (isLocal(p) || p.kind === 'local-zfs') && ids.includes(p.id))
+      .map((p) => p.id);
   }
   /** Storages that no other server has and that hold disks of this guest: it cannot go anywhere. */
   function onlyOn(g: LiveGuest): string[] {

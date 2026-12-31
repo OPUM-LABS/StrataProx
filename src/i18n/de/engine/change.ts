@@ -339,7 +339,8 @@ export const change: Translation<typeof en> = {
     backupsUnread: (host) =>
       `${host}: Die letzten Backups wurden nicht gelesen. Der Server ist nicht verbunden, oder sein Schlüssel nutzt noch ein älteres Skript.`,
     noBackupYet: (host) => `${host}: Kein beendetes Backup gefunden.`,
-    backupFailed: (host, age) => `${host}: Das letzte Backup ist fehlgeschlagen (${age}).`,
+    backupFailed: (host, age, guests) =>
+      `${host}: Das letzte Backup ist fehlgeschlagen (${age})${guests && `, ohne neues: ${guests}`}.`,
     backupWarnings: (host, age) => `${host}: Das letzte Backup endete mit Warnungen (${age}).`,
     backupOk: (host, age) => `${host}: Das letzte Backup endete gut (${age}).`,
     backupOld: (host, age) => `${host}: Das letzte Backup endete gut, ist aber älter (${age}).`,
@@ -514,6 +515,13 @@ export const change: Translation<typeof en> = {
     guestsTitle: (host) => `Die anderen Gäste von ${host} anderswo starten`,
     guestsDetail: (host, disks, ha) =>
       `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'} Keinen Gast verschieben, den HA schon gestartet hat.`,
+    someLost: (host) =>
+      `Nicht für alle: Was auf den Disks von ${host} selbst lag, ist mit ihm weg und kommt aus einem Backup zurück.`,
+    fromBackup: (guest, storage) =>
+      `${guest} lag auf ${storage}, auf den eigenen Disks: aus einem Backup wiederherstellen, die Konfiguration nicht verschieben`,
+    noBackup: (guest, storage) =>
+      `${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: Behalte die Disks dieses Servers, mehr gibt es nicht`,
+    wasOff: (guest) => `${guest} war aus: aus lassen`,
     guestsList: '# seine Gäste',
     guestsMove: '# einer pro Gast',
     guestsStart: (host) => `# auf ${host}`,
@@ -758,6 +766,8 @@ export const change: Translation<typeof en> = {
   interruption: {
     title: 'Unterbruch:',
     none: 'keiner. Nichts, was läuft, wird angefasst.',
+    byHand:
+      'nicht bekannt. Einen Teil dieser Änderung plant StrataProx nicht, siehe unten: Was stillsteht, hängt davon ab, wie du es machst.',
     guestNetwork:
       'Jeder Gast verliert sein Netzwerk für ein paar Sekunden, wenn er in sein neues Netz wechselt, einer nach dem anderen.',
     reload:
@@ -987,6 +997,7 @@ export const change: Translation<typeof en> = {
     removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
     removeDetail:
       'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',
+    nowCalled: (port) => `dieser Port heisst inzwischen ${port}`,
     line: (sw, port, to, old = false) =>
       port
         ? `# ${sw}, Port ${port}: ${to}`

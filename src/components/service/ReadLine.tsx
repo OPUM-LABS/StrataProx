@@ -57,7 +57,8 @@ export function ReadLine({
   const wrong = outcome?.lines.filter((l) => l.state === 'fail') ?? [];
   const connected = cluster !== undefined || backup !== undefined;
   const running = [cluster, backup].flatMap((s) => (s?.reading ? [s] : []));
-  const time = (iso: string) => new Date(iso).toLocaleString(dates);
+  const time = (iso: string) =>
+    new Date(iso).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="flex flex-col gap-2 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

@@ -31,12 +31,17 @@ export function StepStatus({
   // What the servers themselves report is nothing to enter, and still not in order.
   const troubles = useEvaluation().findings.filter((f) => f.step === step && f.live && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
 
+  // One of them can be an open item of its own already.
+  const others = troubles.filter((f) => !here.some((i) => i.kind === 'finding' && i.finding.ruleId === f.ruleId)); // prettier-ignore
+
   if (first) {
     const { title, text } = openItemText(first, t);
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3 print:hidden">
         <div className="min-w-0 flex-1 basis-72" role="status">
-          <p className="text-xs text-slate-600 dark:text-slate-400">{s.open(here.length)}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {s.open(here.length + others.length)}
+          </p>
           <p className="text-sm font-semibold">{title}</p>
           {text && <p className="mt-0.5 text-sm">{text}</p>}
         </div>
@@ -51,7 +56,7 @@ export function StepStatus({
             {t.service.deploy.guide.go}
           </Button>
         </div>
-        {here.length > 1 && (
+        {here.length + others.length > 1 && (
           <ul aria-label={s.also} className="w-full text-sm">
             {here.slice(1).map((item) => (
               <li key={`${item.kind} ${item.kind === 'finding' ? item.finding.ruleId : item.id}`}>
@@ -61,6 +66,17 @@ export function StepStatus({
                   onClick={() => goToOpenItem(item)}
                 >
                   {openItemText(item, t).title}
+                </button>
+              </li>
+            ))}
+            {others.map((f) => (
+              <li key={f.ruleId}>
+                <button
+                  type="button"
+                  className="cursor-pointer py-0.5 text-left underline underline-offset-2 hover:text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:text-accent-400"
+                  onClick={() => goToField(f.step, f.field)}
+                >
+                  {f.title}
                 </button>
               </li>
             ))}

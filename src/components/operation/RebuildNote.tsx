@@ -8,7 +8,9 @@ export function RebuildNote() {
   const dates = useDateLocale();
   const rebuild = useProject((s) => s.rebuild);
   if (!rebuild) return null;
-  const at = rebuild.at && new Date(rebuild.at).toLocaleString(dates);
+  const at =
+    rebuild.at &&
+    new Date(rebuild.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <Banner tone="info" title={at ? t.title(rebuild.of, at) : t.titleDesign(rebuild.of)}>
       <p>{t.text}</p>

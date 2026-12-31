@@ -8,7 +8,9 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { useOrdered } from '../output/useOrdered.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
 import { LINE_GO } from '../../lib/lineHelpGo.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -217,6 +219,7 @@ function Next({ data }: { data: HomeData }) {
   const { home, card } = data;
   const item = home.next;
   const planned = card.state === 'planned' && item?.kind === 'plan';
+  const { ordered } = useOrdered();
   const config = useProject((s) => s.config);
   const { title, text, go, label, fresh } = !item
     ? {
@@ -228,12 +231,18 @@ function Next({ data }: { data: HomeData }) {
       }
     : planned
       ? serverState(config) === 'planned'
-        ? // Nobody can set up what nobody has bought.
-          {
-            ...{ title: h.toOrder.title, text: h.toOrder.text, label: h.toOrder.go },
-            go: () => openPage({ view: 'output', tab: 'order' }),
-            fresh: undefined,
-          }
+        ? ordered
+          ? {
+              ...{ title: h.ordered.title, text: h.ordered.text, label: h.ordered.go },
+              go: () => goToField('servers', 'meta.mode'),
+              fresh: undefined,
+            }
+          : // Nobody can set up what nobody has bought.
+            {
+              ...{ title: h.toOrder.title, text: h.toOrder.text, label: h.toOrder.go },
+              go: () => openPage({ view: 'output', tab: 'order' }),
+              fresh: undefined,
+            }
         : // Nothing of the plan yet: its first page comes first.
           {
             ...{ title: h.toPlan.title, text: h.toPlan.text, label: h.toPlan.go },
@@ -384,7 +393,7 @@ function Facts({ data }: { data: HomeData }) {
     },
     { title: t.common.steps.cluster.title, route: step('cluster'), lines: [rail.cluster] },
     {
-      ...{ title: t.common.steps.storage.title, route: read ? { view: 'status' } : step('storage') }, // prettier-ignore
+      ...{ title: t.common.steps.storage.title, route: step('storage') },
       lines: [
         rail.storage,
         read && !!fullest && f.fullest(fullest.id, Math.round(fullest.share * 100)),

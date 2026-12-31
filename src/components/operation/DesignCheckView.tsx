@@ -36,6 +36,8 @@ export function DesignCheckView() {
     [state, network, locale],
   );
   const read = report.oldest !== '';
+  const last = useProject((s) => s.history?.at(-1));
+  const before = read && last && Date.parse(last.finishedAt) > Date.parse(report.oldest);
   return (
     <div className="flex flex-col gap-5">
       <header>
@@ -52,7 +54,12 @@ export function DesignCheckView() {
         </Banner>
       )}
       <FormSection id="check-result" title={o.result} description={read ? undefined : o.neverRead}>
-        <ReadLine primary={!read} />
+        {before && (
+          <Banner tone="warning" title={o.readBefore(last.name)}>
+            <p>{o.readBeforeText}</p>
+          </Banner>
+        )}
+        <ReadLine primary={!read || before} />
         <CheckResult report={report} take={!change} />
         <p className="text-xs text-slate-600 dark:text-slate-400">{o.readText}</p>
       </FormSection>

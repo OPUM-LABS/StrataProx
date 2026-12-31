@@ -12,6 +12,11 @@ export const home = {
       go: 'Begin with the servers',
     },
     /** The servers are not bought yet. */
+    ordered: {
+      title: 'The parts are ordered',
+      text: 'Once the servers are there, say so in the design; then it goes on with setting them up. What stands under Prepare for the switches and addresses can be done meanwhile.',
+      go: 'They are there',
+    },
     toOrder: {
       title: 'The design is finished: order the parts',
       text: 'The list says what to buy, for the supplier as an Excel or Word file. Once the servers are there, say so under Design → Servers; then it goes on with setting them up.',
@@ -79,7 +84,7 @@ export const home = {
     title: 'What happened last',
     today: 'Today',
     yesterday: 'Yesterday',
-    created: 'The project was created',
+    created: 'The project was begun in StrataProx',
     handedOver: 'The installation was handed over: the record is signed',
     deployed: 'StrataProx set the servers up',
     approved: 'The plan was checked and approved',

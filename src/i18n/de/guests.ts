@@ -1007,7 +1007,7 @@ export const guests: Translation<typeof en> = {
         `Pool: ${plan || 'keiner'} im Projekt, ${real || 'keiner'} auf dem Server.`,
       network: (plan, real) => `Netz: ${plan} im Projekt, ${real} auf dem Server.`,
     },
-    tag: (command) => `Der Tag fehlt. So setzt du ihn: ${command}`,
+    tag: 'Sein Tag „strataprox“ fehlt. Der Befehl dafür steht unter „Befehle“.',
   },
   change: {
     title: 'Auf den Servern ändern',

@@ -22,7 +22,7 @@ export function RecoverySection({
   const [open, setOpen] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [copied, setCopied] = useState(false);
-  const day = (at: string) => new Date(at).toLocaleDateString(dates);
+  const day = (at: string) => new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' });
   const file = () => `${t.file(window.location.host)}\n\n${codes!.join('\n')}\n`;
   return (
     <FormSection id="access-recovery" title={t.title} description={t.text}>

@@ -68,7 +68,7 @@ import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
 import { disksOn, disksStay, storageDetails, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
-import { POOL_FULL, STORE_FULL } from './storageFill.ts';
+import { fullAt } from './storageFill.ts';
 import { describeDisks, spaceOf, TARGET_FILL } from './storageCapacity.ts';
 import { cableName, switchFaces } from './switchFaces.ts';
 import {
@@ -470,6 +470,8 @@ function linkDetail(
   ceph = false,
   /** Without the bridge, where that stands beside it already. */
   bare = false,
+  /** What a further bridge is for, as somebody has said. */
+  calledSo: (bridge: string | undefined) => string = () => '',
 ): string {
   const vms = hasVms(l, plan);
   const tags = sdnTags ? ` (${t.sdnVlans(sdnTags)})` : '';
@@ -481,7 +483,7 @@ function linkDetail(
       p === 'frontend' && !vms
       ? (l.bridge ?? t.purpose[p])
       : p === 'frontend' || p === 'bridge'
-      ? `${l.bridge && !bare ? `${l.bridge} · ` : ''}${t.purpose[p]}${p === 'frontend' ? tags : ''}`
+      ? `${l.bridge && !bare ? `${l.bridge} · ` : ''}${(p === 'bridge' && calledSo(l.bridge)) || t.purpose[p]}${p === 'frontend' ? tags : ''}`
       : p === 'storage' && storageNames
         ? `${t.purpose[p]} (${storageNames})`
         : t.purpose[p],
@@ -960,7 +962,7 @@ export function buildTopology(
   }
   const switchY = top;
   const detailOf = (l: Link, p: NetworkPlan, bare = false) =>
-    linkDetail(l, p, t, sdnTags, storageNames, linkTraffic(l, p, cephPublic).includes('ceph'), bare); // prettier-ignore
+    linkDetail(l, p, t, sdnTags, storageNames, linkTraffic(l, p, cephPublic).includes('ceph'), bare, (b) => config.network.bridges?.find((x) => x.name === b)?.note ?? ''); // prettier-ignore
   /** What a lane is called where the servers call their ports differently: by its network. */
   const networkOf = ({ link, plan: p }: LaneLink): string => link.bridge ?? detailOf(link, p, true);
   /** The speed, when it is the same on every server that is on it. */
@@ -1868,7 +1870,7 @@ export function buildTopology(
             fill: {
               ...{ share: Math.min(1, p.share), percent: Math.round(p.share * 100) },
               ...{
-                limit: p.kind === 'zfs' ? POOL_FULL : STORE_FULL,
+                limit: fullAt(p.kind),
                 text: texts.used(Math.round(p.share * 100)),
               },
             },

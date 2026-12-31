@@ -3,6 +3,12 @@ export const backupState = {
   withDays: (guest: string, days: number) => `${guest}: ${days} days`,
   none: (guests: string) => `In a backup job, but no backup is there: ${guests}`,
   old: (guests: string) => `The newest backup is too old: ${guests}`,
+  many: {
+    none: (n: number) => `In a backup job, but no backup is there: ${n} guests`,
+    old: (n: number) => `The newest backup is too old: ${n} guests`,
+    late: (n: number) =>
+      `The backup job runs every day, but the newest backup is older: ${n} guests`,
+  },
   late: (guests: string) =>
     `The backup job runs every day, but the newest backup of these is older: ${guests}. Look whether the job leaves them out, or whether they are in another one.`,
   /** `others`: guests in no job, as far as anybody knows. */

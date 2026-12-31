@@ -33,9 +33,7 @@ export function GuestState({ check, complete }: { check: GuestCheck; complete: b
         </p>
       ))}
       {check.tagCommand && (
-        <p className="mt-0.5 pl-5 break-words text-slate-600 dark:text-slate-400">
-          {t.tag(check.tagCommand)}
-        </p>
+        <p className="mt-0.5 pl-5 break-words text-slate-600 dark:text-slate-400">{t.tag}</p>
       )}
     </div>
   );

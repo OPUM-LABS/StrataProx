@@ -215,24 +215,27 @@ export function GuestEditor({
 
       <Fragment key={round}>
         <FormSection id="guest-settings" title={b.settings}>
-          <Segmented
-            label={b.kind}
-            hideLabel
-            variant="cards"
-            columns={4}
-            value={guest.kind}
-            options={GUEST_KINDS.map((k) => ({ value: k, ...b.kinds[k] }))}
-            onChange={(kind: GuestKind) =>
-              editGuest(guest, changeKind(guest, kind, guests, config))
-            }
-          />
-          {guest.kind === 'cloud' && (
+          {/* One that exists is what it is. */}
+          {!onServers && (
+            <Segmented
+              label={b.kind}
+              hideLabel
+              variant="cards"
+              columns={4}
+              value={guest.kind}
+              options={GUEST_KINDS.map((k) => ({ value: k, ...b.kinds[k] }))}
+              onChange={(kind: GuestKind) =>
+                editGuest(guest, changeKind(guest, kind, guests, config))
+              }
+            />
+          )}
+          {guest.kind === 'cloud' && !onServers && (
             <ImagePicker key={guest.image} guest={guest} others={others} onChange={set} />
           )}
           {guest.kind === 'container' && !guest.adopted && !onServers && (
             <SystemPicker guest={guest} onChange={set} />
           )}
-          {(guest.kind === 'linux' || guest.kind === 'windows') && (
+          {(guest.kind === 'linux' || guest.kind === 'windows') && !onServers && (
             <IsoPicker guest={guest} onChange={set} />
           )}
           {addressed && !guest.adopted && <GuestKeyField />}

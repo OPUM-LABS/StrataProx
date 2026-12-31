@@ -116,7 +116,13 @@ export function GuestUsage() {
       id="guests-usage"
       title={u.title}
       description={
-        run ? (readAt ? u.running(new Date(readAt).toLocaleString(dates)) : u.unread) : u.planning
+        run
+          ? readAt
+            ? u.running(
+                new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+              )
+            : u.unread
+          : u.planning
       }
     >
       {noRoom.length > 0 && (

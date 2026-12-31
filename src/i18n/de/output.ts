@@ -287,6 +287,10 @@ export const output: Translation<typeof en> = {
     standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
     standaloneTitle: 'Speicher & Backup',
     overviewRail: 'Diagramm, Kennzahlen',
+    notBought: {
+      title: 'Laut Planung sind die Server noch nicht gekauft',
+      text: 'Lies hier, was kommt. Gemacht wird es, wenn die Server da sind; sag es dann in der Planung.',
+    },
     orderRail: 'Teile, Kabel, Lizenzen',
     exportRail: 'Dateien, Link, Übergabe',
     progress: (done, total) => `${done} von ${total} erledigt`,
@@ -512,10 +516,16 @@ export const output: Translation<typeof en> = {
       page: 'Zur Zusammenfassung auf einer Seite',
     },
     nothing: 'Nichts zu bestellen',
+    inChange: 'Was die offene Änderung braucht, steht in ihrem Plan',
     isOrdered: 'Bestellt',
+    more: (n) =>
+      n === 1
+        ? 'Seit der Bestellung braucht die Planung von 1 Teil mehr'
+        : `Seit der Bestellung braucht die Planung von ${n} Teilen mehr`,
     allOrdered: 'Alles ist bestellt oder schon da',
     allThere: 'Alles ist schon vorhanden',
     have: 'Schon vorhanden',
+    serversThere: 'Schon da, mit allem, was drin ist:',
     orderIt: 'Bestellen',
     there: (n) => `Schon vorhanden oder nicht nötig (${n})`,
     thereText: 'Das wird nicht bestellt.',
@@ -564,7 +574,7 @@ export const output: Translation<typeof en> = {
     zfsBad: (host, pools) => `${host}: ZFS-Pool mit fehlender Disk oder Fehlern: ${pools}`,
     proof: {
       'operate.updates':
-        'auf keinem Server ein Update wartet oder ein Neustart aussteht und jeder in den letzten Tagen nach Updates gesucht hat',
+        'kein Update wartet, kein Neustart aussteht und jeder Server hat in den letzten Tagen nach Updates gesucht',
       'operate.backup-check':
         'Jeder Gast ist in einem Backup-Job, sein letztes Backup ist keine zwei Tage alt, und jeder Job der letzten sieben Tage endete gut',
       'operate.pbs-check':
@@ -584,6 +594,7 @@ export const output: Translation<typeof en> = {
     calendarText: 'Wie es geht, steht in StrataProx, auf der Seite Betrieb.',
     task: {
       undo: 'Rückgängig',
+      recorded: (day) => `Eingetragen für ${day}.`,
       undoRead:
         'Ein Auslesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähle „Aufgabe ändern“.',
       byHand: 'Nur ich erledige sie, nicht das Lesen der Server',
@@ -643,13 +654,16 @@ export const output: Translation<typeof en> = {
     },
     title: 'Betrieb',
     sections: 'Seiten des Betriebs',
-    todayText: 'Was nicht stimmt und was fällig ist, und wie es um den Rest steht.',
+    todayText: 'Wie es dem Cluster geht, was nicht stimmt und was fällig ist.',
     tasksText: 'Was immer wiederkehrt, was einmal zu tun ist und was wann erledigt wurde.',
     now: 'Jetzt zu tun',
     loss: 'Backup & Verlust',
-    lossText: 'Ob alles zurückkäme: getestet, vorbereitet, und der Weg zurück.',
-    statusText: 'Wie es den Servern geht, wie sie sich verändert haben und wer dort was darf.',
+    lossText: 'Ob alles zurückkäme, und der Weg zurück.',
+    getBack: 'Etwas zurückholen',
+    choose: 'Wählen',
     lastRead: 'Was das letzte Lesen zeigt',
+    notKnown: (n) => (n === 1 ? '1 Punkt ist nicht bekannt' : `${n} Punkte sind nicht bekannt`),
+    inOrder: (n) => (n === 1 ? '1 Punkt ist in Ordnung' : `${n} Punkte sind in Ordnung`),
     verdict: {
       says: {
         unknown: (alone) =>
@@ -720,6 +734,9 @@ export const output: Translation<typeof en> = {
     result: 'Ergebnis',
     readText:
       'Das Lesen ändert nichts. Die Server pingen sich auch gegenseitig an, das zeigt, ob grosse Pakete durchkommen.',
+    readBefore: (change) => `Die Server wurden vor dem Abschluss von „${change}“ ausgelesen`,
+    readBeforeText:
+      'Darum erscheint, was du geändert hast, als Unterschied. Lies sie zuerst neu aus.',
     duringChange: (name) => `Eine Änderung ist offen: ${name}`,
     withEdits: 'Die Planung enthält Änderungen, die noch nicht auf den Servern sind',
     asItRuns:
@@ -786,10 +803,9 @@ export const output: Translation<typeof en> = {
       'Die Server wurden vor mehr als zwei Tagen zuletzt gelesen. Inzwischen kann es dem Cluster anders gehen.',
     toRead: 'Die Server lesen',
     wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
-    health: 'Zustand des Clusters',
-    healthText: 'Vom letzten Lesen der Server. Das Lesen ändert nichts.',
     memory: {
       title: 'Swap und RAM im schlimmsten Moment',
+      unread: 'Das letzte Auslesen sagt es nicht. Eines mit dem aktuellen Sammelskript schon.',
       text: 'Was Proxmox VE vor dem letzten Einlesen aufgezeichnet hat. Der Cache von ZFS zählt als frei, weil er Platz macht.',
       server: 'Server',
       what: 'Was',

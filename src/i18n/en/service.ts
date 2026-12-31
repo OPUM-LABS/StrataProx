@@ -474,6 +474,8 @@ export const service = {
       'Connected under “Operation → Connections”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
     noServers:
       'No server is connected to StrataProx yet. Connect one under “Operation → Connections”.',
+    settings: 'Which servers, when they are read, and how long it is kept',
+    setText: (at: string, days: number) => `Every night at ${at}, kept for ${days} days`,
     schedule: 'Nightly read',
     at: 'Time',
     atHint: (zone: string) => `24-hour time, in the time zone of StrataProx: ${zone}.`,

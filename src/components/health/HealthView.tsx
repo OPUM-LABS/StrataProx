@@ -19,7 +19,7 @@ import { goToSection } from '../../lib/sections.ts';
 import { byUrgency } from '../../lib/verdict.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useClusterState } from '../operation/useOperation.ts';
-import { CheckLines } from '../output/CheckLines.tsx';
+import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { LineBox } from '../ui/Lines.tsx';
 import { FindingLines } from './FindingLines.tsx';
@@ -67,21 +67,17 @@ export function HealthView() {
       <FixedNote />
       {/* The score is about the design; what is broken right now comes first. */}
       {wrong.length > 0 && (
-        <FormSection
-          id="health-now"
-          title={h.withCount(p.now, wrong.length)}
-          description={p.nowText(new Date(cluster.readAt).toLocaleDateString(dates), !expert)}
-        >
-          <LineBox>
-            <CheckLines lines={wrong} rows />
-          </LineBox>
-          <a
-            href={toHash({ view: 'status' })}
-            className="text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
-          >
-            {p.toOperation}
-          </a>
-        </FormSection>
+        <Banner tone="error" title={h.withCount(p.now, wrong.length)}>
+          <p>
+            {p.nowText}{' '}
+            <a
+              href={toHash({ view: 'operation' })}
+              className="font-medium underline underline-offset-2"
+            >
+              {t.output.operation.today}
+            </a>
+          </p>
+        </Banner>
       )}
       <Score evaluation={evaluation} />
 
@@ -113,7 +109,11 @@ export function HealthView() {
         <FormSection
           id="health-live"
           title={p.live(live.length)}
-          description={readAt ? p.liveText(new Date(readAt).toLocaleDateString(dates)) : undefined}
+          description={
+            readAt
+              ? p.liveText(new Date(readAt).toLocaleDateString(dates, { dateStyle: 'medium' }))
+              : undefined
+          }
         >
           {lines(live, 'consequence')}
         </FormSection>

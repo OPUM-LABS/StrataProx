@@ -6,7 +6,7 @@ import {
 } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import type { Guest } from '../model/guests.ts';
-import { newestBackup, storedBackups } from './backupState.ts';
+import { newestBackup, storedBackups } from './storedBackups.ts';
 import { guestStorages } from './guestGuide.ts';
 import { readGuests } from './guestLoad.ts';
 

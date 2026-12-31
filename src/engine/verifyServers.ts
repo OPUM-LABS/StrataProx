@@ -43,6 +43,8 @@ export interface CheckLine {
   text: string;
   /** For a list on a page: the text without its many names, which open with a click. */
   brief?: { text: string; names: string[] };
+  /** The one server it is about. */
+  host?: string;
   /** Names the matter when the text also counts, e.g. hours. */
   key?: string;
   /** What it means and what to do, for a red line of a running cluster. */
@@ -178,6 +180,12 @@ export function verifyServers(
 
     // Every server has at least the storage `local`: an empty list was not read.
     const storages = live.storageStatus?.length ? live.storageStatus : null;
+    // What the same read says elsewhere of storages on this server: such a one is not missing.
+    const pbsHere = f.stored?.find((s) => s.type === 'pbs')?.storage;
+    const seenHere = new Set([
+      ...(f.diskUse ?? []).flatMap((u) => u.storages),
+      ...(f.stored ?? []).map((s) => s.storage),
+    ]);
 
     // The machine itself.
     const major = Number(f.pveVersion.split('.')[0]);
@@ -553,6 +561,8 @@ export function verifyServers(
       const found = storages?.find((s) => s.id === p.id);
       const go = { step: 'storage', field: p.main ? 'storage.primary' : 'storage.extra' } as const;
       if (storages === null) add(lines, stepOf(p), 'unknown', t.storageUnknown);
+      else if (!found && seenHere.has(p.id))
+        add(lines, stepOf(p), 'unknown', t.storageUnlisted(p.id));
       else if (!found) add(lines, stepOf(p), 'fail', t.storageMissing(p.id), go);
       else if (found.active) add(lines, stepOf(p), 'pass', t.storageActive(p.id));
       else add(lines, stepOf(p), 'fail', t.storageInactive(p.id));
@@ -584,6 +594,7 @@ export function verifyServers(
       }
       const storage = storages?.find((s) => s.id === id);
       if (storages === null) add(lines, step, 'unknown', t.storageUnknown);
+      else if (!storage && seenHere.has(id)) add(lines, step, 'unknown', t.storageUnlisted(id));
       else if (!storage) add(lines, step, 'fail', t.storageMissing(id));
       else
         add(
@@ -598,6 +609,8 @@ export function verifyServers(
     if (usesPbs(config)) {
       const pbs = (storages ?? []).filter((s) => s.type === 'pbs');
       if (storages === null) add(lines, 'backup.pbs-connect', 'unknown', t.storageUnknown);
+      else if (pbs.length === 0 && pbsHere)
+        add(lines, 'backup.pbs-connect', 'unknown', t.storageUnlisted(pbsHere));
       else if (pbs.length === 0) add(lines, 'backup.pbs-connect', 'fail', t.pbsMissing);
       else
         for (const s of pbs)

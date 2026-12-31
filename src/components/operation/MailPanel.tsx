@@ -245,12 +245,17 @@ function MailForm({ state, onState }: { state: MailState; onState: (s: MailState
           >
             {last.ok
               ? [
-                  t.lastOk(new Date(last.at).toLocaleString(dates)),
+                  t.lastOk(
+                    new Date(last.at).toLocaleString(dates, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }),
+                  ),
                   last.refused && t.refusedTo(last.refused.join(', ')),
                 ]
                   .filter(Boolean)
                   .join(' ')
-              : `${t.lastBad(new Date(last.at).toLocaleString(dates))} ${t.kinds[last.kind]} ${last.detail}`}
+              : `${t.lastBad(new Date(last.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }))} ${t.kinds[last.kind]} ${last.detail}`}
           </p>
         )}
       </div>

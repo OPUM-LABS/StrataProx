@@ -39,6 +39,7 @@ import { FILED } from '../../lib/handover.ts';
 import { useDeployReads } from '../service/useDeployReads.ts';
 import { deployableBackup } from '../../engine/pbsScript.ts';
 import { goToPart } from '../../lib/places.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { PlanGuide } from './PlanGuide.tsx';
@@ -268,7 +269,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       <div className="flex flex-col gap-5">
         <header>
           <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-            {t.output.view.eyebrow} · {config.meta.name}
+            {config.meta.running && tab === 'order' ? '' : `${t.output.view.eyebrow} · `}
+            {config.meta.name}
             {!config.meta.running && ` · ${t.output.view.totalProgress(shown.done, shown.total)}`}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
@@ -305,6 +307,19 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               short={tab !== 'overview'}
               late={Boolean(deployment) || total.done > 0 || Boolean(config.meta.running)}
             />
+          )}
+
+        {serverState(config) === 'planned' &&
+          !config.meta.running &&
+          !ended &&
+          total.done === 0 &&
+          ['prepare', 'node', 'cluster', 'verify'].includes(tab) && (
+            <Banner tone="warning" title={t.output.view.notBought.title}>
+              <p>{t.output.view.notBought.text}</p>
+              <Button className="mt-2" onClick={() => goToField('servers', 'meta.mode')}>
+                {t.home.next.ordered.go}
+              </Button>
+            </Banner>
           )}
 
         {settled && ['prepare', 'cluster'].includes(tab) && (
@@ -617,7 +632,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           </>
         )}
 
-        {next && !closed && (
+        {next && !closed && !config.meta.running && (
           <div>
             <Button
               variant={tab === 'overview' ? 'primary' : 'secondary'}

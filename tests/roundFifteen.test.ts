@@ -1,160 +1,164 @@
 import { describe, expect, it } from 'vitest';
-import { bareFacts } from '../src/engine/bareServers.ts';
-import { maintenanceRoom } from '../src/engine/cables.ts';
-import { cableTables, cableTablesText } from '../src/engine/cableTable.ts';
-import { factsOf } from '../src/engine/collector.ts';
-import { keepKnown } from '../src/engine/measuredPower.ts';
+import { buildChangePlan } from '../src/engine/changePlan.ts';
+import { cableChange } from '../src/engine/cableChange.ts';
+import { asOf, coverOf, needsBackup } from '../src/engine/guestCover.ts';
+import { importCluster } from '../src/engine/clusterImport.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { oobPlan } from '../src/engine/oobPlan.ts';
-import { exportMarkdown } from '../src/engine/markdownExport.ts';
-import { withJacksFound } from '../src/engine/placesKept.ts';
-import { switchFaces, withDrawn, withGroups } from '../src/engine/switchFaces.ts';
-import { MESSAGES } from '../src/i18n/messages.ts';
-import { withSecondRoom } from '../src/model/roomEdit.ts';
-import { SAMPLES } from '../src/model/samples.ts';
-import type { ProjectConfig } from '../src/model/schema.ts';
-import { withMaintenance, withSwitchCount } from '../src/model/switchEdit.ts';
-import { createProjectStore } from '../src/store/projectStore.ts';
-import { collected, machine } from './bareMachines.ts';
+import { boundTo } from '../src/engine/serverLoss.ts';
+import { portSets, withServerPorts } from '../src/engine/serverPorts.ts';
+import { diffStorage } from '../src/engine/storageChange.ts';
+import { guestsOfRound, seenRunning, startMaintenance } from '../src/engine/updateRound.ts';
+import { billOfMaterials, toOrder } from '../src/engine/billOfMaterials.ts';
+import { beyondOrder, isOrdered, orderedNow } from '../src/lib/ordered.ts';
+import { approvalOf, validApproval } from '../src/engine/approval.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { newExtraStorage } from '../src/model/extraStorage.ts';
+import { withOrder } from '../src/model/order.ts';
+import type { Guest } from '../src/model/guests.ts';
+import type { ProjectConfig, ProjectData } from '../src/model/schema.ts';
+import type { LiveGuest, ServerFacts } from '../src/model/serverFacts.ts';
+import { cleanConfig } from './helpers.ts';
+import { fakeCluster } from './clusterFixture.ts';
 
-const sample = (id: string) =>
-  structuredClone(SAMPLES.find((s) => s.id === id)!.build(new Date(0)));
-const facesOf = (c: ProjectConfig) => switchFaces(c, planNetwork(c), {}, 'en', true);
-const memory = () => {
-  const data = new Map<string, string>();
-  return {
-    getItem: (k: string) => data.get(k) ?? null,
-    setItem: (k: string, v: string) => void data.set(k, v),
-    removeItem: (k: string) => void data.delete(k),
-  };
+const NOW = Date.parse('2026-12-31T08:00:00Z');
+const S = NOW / 1000;
+
+const imported = (): ProjectData => {
+  const r = importCluster(fakeCluster() as never, createDefaultProject());
+  if ('error' in r) throw new Error('fixture');
+  return structuredClone((r as unknown as { project: ProjectData }).project);
 };
 
-it('what the ISO saw of the RAID controller stays when a later read says nothing of it', () => {
-  const iso = { ...bareFacts(factsOf(JSON.parse(collected(machine(1))) as never)), raid: [] };
-  const { raid, devices, bare, ...rest } = iso;
-  expect([raid, devices, bare]).toEqual([[], undefined, true]);
-  expect(keepKnown(iso, rest).raid).toEqual([]);
-  // One that tells something counts.
-  const told = [{ name: 'PERC', state: 'bundled' as const, disks: ['sda'] }];
-  expect(keepKnown(iso, { ...rest, raid: told }).raid).toEqual(told);
-  // Another machine in its place is another matter.
-  expect(keepKnown(iso, { ...rest, host: 'x', hardware: { ...rest.hardware, serial: 'OTHER' } }).raid).toBeUndefined(); // prettier-ignore
-});
-
-describe('ports that are only suggested', () => {
-  const texts = MESSAGES.en.engine.checklist['prep.switches'];
-  it('stand in brackets in the lists, as in the picture', () => {
-    const { config } = sample('ceph-3-node');
-    const tables = cableTables(config, planNetwork(config));
-    const [a] = facesOf(config);
-    const first = a!.ports.find((p) => p.cable?.key.startsWith('server-1/'))!;
-    const row = tables[0]!.rows.find((r) => r.key === first.cable!.key)!;
-    expect([row.at, row.suggested]).toEqual(['', first.label]);
-    expect(cableTablesText(tables, texts.ports)).toContain(`(${first.label})`);
-    expect(exportMarkdown(sample('ceph-3-node'))).toContain('A port in brackets');
-  });
-  it('and nowhere once the cluster runs', () => {
-    const { config } = sample('ceph-3-node');
-    config.meta.running = true;
-    const rows = cableTables(config, planNetwork(config)).flatMap((t) => t.rows);
-    expect(rows.every((r) => r.at === '' && r.suggested === undefined)).toBe(true);
-  });
-});
-
-describe('an RJ45 cable in a slot', () => {
-  const full = (rooms: boolean) => {
-    const p = sample(rooms ? 'san-4-node' : 'ceph-3-node');
-    let c = withMaintenance(withSwitchCount(p.config, 2), 'shared');
-    if (rooms) {
-      c = withSecondRoom(c);
-      c.rooms.servers = ['a', 'a', 'b', 'b'];
-      c.rooms.switches = ['a', 'b'];
-      c.rooms.storage = 'a';
-    }
-    return { p, c };
+describe('a VM whose disk only one server has', () => {
+  /** One running guest of server 1 lies on a pool that only server 1 has. */
+  const bound = () => {
+    const p = imported();
+    const live = Object.values(p.servers)[0]!.guests.list!.find((g) => g.running && g.node === p.servers['1']!.host)!; // prettier-ignore
+    p.config.storage.extra = [
+      { ...newExtraStorage(p.config, 'local-zfs'), id: 'archive', nodes: [1] },
+    ];
+    const guest = p.guests.find((g) => g.id === live.id) as Guest;
+    guest.storage = 'archive';
+    return { p, live, guest };
   };
-  const slots = (c: ProjectConfig) =>
-    facesOf(c).flatMap((f) => f.ports.flatMap((x) => (x.cable?.plug === 'rj45' && x.misfit && x.cable.of !== 'peer' ? [`${f.id} ${x.cable.key}`] : []))); // prettier-ignore
 
-  it('gets the jack that becomes free on its switch', () => {
-    const { p, c } = full(false);
-    for (const f of facesOf(c)) c.switchFaces = withDrawn(c.switchFaces, f);
-    const jacks = facesOf(c).map((f) => f.ports.filter((x) => x.plug === 'rj45' && x.cable).length);
-    (['0', '1'] as const).forEach((id, i) => {
-      c.switchFaces!.faces[id]!.groups = [
-        { count: jacks[i]! - 1, speed: '1G', name: '' },
-        { count: 24, speed: '10G', name: '' },
-      ];
-      delete c.switchFaces!.faces[id]!.plugs;
-    });
-    p.config = c;
-    const store = createProjectStore(memory());
-    store.getState().loadProject(p);
-    // Somebody arranges them, one cable is left for a slot.
-    const { config } = store.getState();
-    const [a] = facesOf(config);
-    const place = Object.fromEntries(a!.ports.flatMap((x) => (x.cable ? [[x.cable.key, x.number]] : []))); // prettier-ignore
-    store.getState().setSwitchFaces({ ...config.switchFaces!, faces: { ...config.switchFaces!.faces, '0': { ...config.switchFaces!.faces['0']!, place } } }); // prettier-ignore
-    const stuck = slots(store.getState().config).filter((x) => x.startsWith('0 '));
-    expect(stuck.length).toBeGreaterThan(0);
-    // Two more jacks: it moves by itself.
-    const now = facesOf(store.getState().config)[0]!;
-    const [first, second] = now.groups;
-    store.getState().setSwitchFaces(withGroups(store.getState().config.switchFaces, now, [{ ...first!, count: first!.count + 4 }, second!])); // prettier-ignore
-    store.getState().updateCluster({ nodeCount: 3 });
-    expect(slots(store.getState().config).filter((x) => x.startsWith('0 '))).toEqual([]);
+  it('stands still when its server goes away for a while, and is not moved', () => {
+    const { p, live, guest } = bound();
+    expect(boundTo(p.config, guest)).toEqual(['archive']);
+    const how = guestsOfRound(p.config, p.servers, p.guests).guests.find((g) => g.id === live.id)!;
+    expect(how).toMatchObject({ how: 'stop', to: '' });
   });
-  describe('where one belongs to a device of the other room', () => {
-    // Switch B stands in room B with one jack too few. Controller B of the SAN stands in room A.
-    const [san, own] = ['oob/san-san-lvm-B', 'oob/bmc-4'];
-    const scene = (edit: (c: ProjectConfig) => void = () => undefined) => {
-      const { c } = full(true);
-      for (const f of facesOf(c)) c.switchFaces = withDrawn(c.switchFaces, f);
-      const used = facesOf(c)[1]!.cables.filter((k) => k.plug === 'rj45').length;
-      for (const [id, count] of [
-        ['0', 24],
-        ['1', used - 1],
-      ] as const) {
-        const face = c.switchFaces!.faces[id]!;
-        face.groups = [{ count, speed: '1G', name: '' }, { count: 24, speed: '10G', name: '' }]; // prettier-ignore
-        delete face.plugs;
-        delete face.place;
-      }
-      edit(c);
-      const before = structuredClone(c);
-      before.network.oob.placement = 'none';
-      return { c, next: withJacksFound(before, c) };
-    };
-    const on = (x: ProjectConfig, key: string) =>
-      facesOf(x).find((f) => f.cables.some((k) => k.key === key))?.id;
-    const stuck = (x: ProjectConfig) =>
-      facesOf(x)[1]!.ports.flatMap((k) =>
-        k.misfit && k.cable?.of === 'mgmt' ? [k.cable.key] : [],
-      );
 
-    it('goes to the switch there when it is the one without a jack', () => {
-      const { c, next } = scene();
-      expect(stuck(c)).toEqual([san]);
-      expect([on(next, san), on(next, own), stuck(next)]).toEqual(['0', '1', []]);
-    });
-    it('leaves its jack to one of this room', () => {
-      const { c, next } = scene((x) => void (x.switchFaces!.faces['1']!.place = { [san]: 6 }));
-      expect(stuck(c)).toEqual([own]);
-      expect([on(next, san), on(next, own), stuck(next)]).toEqual(['0', '1', []]);
-    });
-    it('stays where somebody put it by hand, and on a cluster that runs', () => {
-      const byHand = scene((x) => void (x.network.jackKept = [san]));
-      expect(on(byHand.next, san)).toBe('1');
-      const runs = scene((x) => void (x.meta.running = true));
-      expect(on(runs.next, san)).toBe('1');
-    });
+  it('needs room where it goes when its storage is taken away', () => {
+    const { p, guest } = bound();
+    guest.diskGb = 90_000;
+    const without = structuredClone(p.config);
+    without.storage.extra = [];
+    const space = diffStorage(p.config, without, p.guests).changes.find((c) => c.change.area === 'extra')?.space; // prettier-ignore
+    expect(space?.state).toBe('over');
   });
-  it('may go to a switch in the room of its device, not to one in the other', () => {
-    const { c } = full(true);
-    const guest = oobPlan(c).ports.find((x) => x.switch === 1 && maintenanceRoom(c, x.id) === 'a')!;
-    c.network.jackOn = { [`oob/${guest.id}`]: '0' };
-    expect(oobPlan(c).ports.find((x) => x.id === guest.id)!.switch).toBe(0);
-    c.network.jackOn = { 'oob/bmc-1': '1' };
-    expect(oobPlan(c).ports.find((x) => x.id === 'bmc-1')!.switch).toBe(0);
+});
+
+it('whether a server is empty, a read since then says', () => {
+  const p = imported();
+  const host = p.servers['1']!.host;
+  const round = startMaintenance(p.config, p.servers, 1, new Date(NOW), p.guests);
+  // Read before it began: nobody knows.
+  expect(seenRunning(round, host, p.config, p.servers)).toBeNull();
+  for (const f of Object.values(p.servers)) f.collectedAt = new Date(NOW + 60_000).toISOString();
+  expect(seenRunning(round, host, p.config, p.servers)!.length).toBeGreaterThan(0);
+  for (const f of Object.values(p.servers)) f.guests.list!.forEach((g) => { g.running = false; }); // prettier-ignore
+  expect(seenRunning(round, host, p.config, p.servers)).toEqual([]);
+});
+
+describe('the last backup failed', () => {
+  const live = (id: number) =>
+    ({ id, name: `g${id}`, node: 'pve1', running: true, check: { backup: true, noBackup: [] } }) as unknown as LiveGuest; // prettier-ignore
+  const copy = (id: number, hours: number) => ({ id, count: 3, newest: S - hours * 3600, verified: true, lastGood: null, damaged: 0 }); // prettier-ignore
+  const reads = [
+    {
+      ...{ host: 'pve1', collectedAt: new Date(NOW).toISOString() },
+      backups: [{ end: S - 9 * 3600, guest: null, result: 'failed' }],
+      stored: [{ storage: 'pbs1', type: 'pbs', guests: [copy(100, 10), copy(101, 34)] }],
+    },
+  ] as unknown as ServerFacts[];
+
+  it('of whom, the age of the newest ones tells', () => {
+    const cover = coverOf([live(100), live(101)], reads, NOW, '22:00');
+    expect(cover.map((c) => c.missed)).toEqual([false, true]);
+    expect(cover.filter(needsBackup).map((c) => c.guest.id)).toEqual([101]);
+  });
+
+  it('and an old read does not make every backup late', () => {
+    expect(asOf(reads, NOW + 3_600_000)).toBe(NOW + 3_600_000);
+    expect(asOf(reads, NOW + 5 * 86_400_000)).toBe(NOW);
+  });
+});
+
+it('a port that only gets another name keeps its cable', () => {
+  const c = cleanConfig({});
+  c.network.nicGroups = [{ count: 2, speed: '1G' }, { count: 4, speed: '10G' }]; // prettier-ignore
+  const at = portSets(c)[0]!;
+  // The first two of the four get faster, so the other two are numbered before them.
+  const next = withServerPorts(c, at, ['1.0', '1.1'], { speed: '25G' });
+  const side = (x: ProjectConfig) => ({ config: x, plan: planNetwork(x) });
+  const { added, removed } = cableChange(side(c), side(next), 'en');
+  const servers = (list: typeof added) => list.filter((x) => x.row.node > 0);
+  expect(servers(added).every((x) => x.row.speed === '25G')).toBe(true);
+  expect(servers(added)).toHaveLength(servers(removed).length);
+  expect(servers(added)).toHaveLength(6);
+});
+
+describe('what was ordered', () => {
+  const lines = (c: ProjectConfig) => toOrder(billOfMaterials(c, planNetwork(c)));
+  const c = cleanConfig({});
+  const ordered = withOrder(c, { ordered: orderedNow(lines(c)) });
+
+  it('is remembered when the design needs more, and what is missing is named', () => {
+    expect(isOrdered(lines(ordered), {}, ordered.order?.ordered)).toBe(true);
+    const more = structuredClone(ordered);
+    more.network.nicGroups[0]!.count += 1;
+    expect(isOrdered(lines(more), {}, more.order?.ordered)).toBe(false);
+    expect(beyondOrder(lines(more), more.order?.ordered).find((l) => l.id === 'nic-1G')?.count).toBe(3); // prettier-ignore
+  });
+
+  it('ends no approval, but another part does', () => {
+    const approval = { name: 'Ada', company: '', at: new Date(NOW).toISOString(), config: c, guests: [] }; // prettier-ignore
+    const p = {
+      ...createDefaultProject(),
+      config: c,
+      guests: [],
+      approval,
+    } as unknown as ProjectData;
+    expect(approvalOf(p)?.changed).toEqual([]);
+    expect(approvalOf({ ...p, config: ordered })?.changed).toEqual([]);
+    const more = structuredClone(ordered);
+    more.network.nicGroups[0]!.count += 1;
+    expect(validApproval({ ...p, config: more })).toBeNull();
+  });
+});
+
+describe('a dead server', () => {
+  it('does not promise what lay on its own disks, and leaves off what was off', () => {
+    const p = imported();
+    const host = p.servers['2']!.host;
+    const [lost, off] = p.guests.slice(0, 2) as [Guest, Guest];
+    for (const f of Object.values(p.servers)) f.guests.list!.forEach((g) => { g.node = [lost.id, off.id].includes(g.id) ? host : 'pve1'; }); // prettier-ignore
+    for (const f of Object.values(p.servers)) f.guests.list!.forEach((g) => { g.running = g.id !== off.id; if (g.check) { g.check.ha = false; g.check.devices = []; } }); // prettier-ignore
+    p.config.cluster.haRequired = false;
+    p.config.storage.extra = [{ ...newExtraStorage(p.config, 'local-zfs'), id: 'archive', nodes: [2] }]; // prettier-ignore
+    p.guests.find((g) => g.id === lost.id)!.storage = 'archive';
+    const plan = buildChangePlan(p.config, { name: 'x', startedAt: new Date(NOW).toISOString(), before: p.config, guests: p.guests, repair: { kind: 'server', node: 2 } }, 'en', p.servers, undefined, p.guests); // prettier-ignore
+    const steps = [...plan.before, ...plan.change];
+    const guests = steps.find((s) => s.id === `change.repair.${host}.guests`)!;
+    expect(guests.commands).toMatch(new RegExp(`# .*\\(${lost.id}\\) was on archive`));
+    expect(guests.commands).not.toMatch(
+      new RegExp(`(mv .*/${lost.id}\\.conf|start ${lost.id}\\b)`),
+    );
+    expect(guests.commands).toContain(`(${off.id}) was off: leave it off`);
+    expect(guests.commands).not.toMatch(new RegExp(`start ${off.id}\\b`));
+    // The guests are back before anybody looks after the backups of the others.
+    const at = (id: string) => steps.findIndex((s) => s.id === id);
+    expect(at('change.before.backup')).toBeGreaterThan(at(guests.id));
   });
 });

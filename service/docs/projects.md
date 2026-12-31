@@ -190,14 +190,14 @@ day, for 30 days. Those before a reset, a restore, the end of a change or a read
 
 **The wrong cluster was read into a project?** StrataProx asks before it takes in servers that are not those of the project.
 If it is in already, restore the version before. To keep what you changed since, choose the right servers under
-**Operation → Cluster status → History of the servers** instead and read them again.
+**Operation → Today → History of the servers** instead and read them again.
 
 The whole cluster is gone? See [After a loss](after-a-loss.md).
 
 ## What happens at night
 
 Every [connected server](read-servers.md) is read once a night, at 02:30 in StrataProx's time zone. You
-set the time, and how many days are kept, under **Operation → Cluster status → History of the servers**.
+set the time, and how many days are kept, under **Operation → Today → History of the servers**.
 
 - **A project that follows a server** takes its new facts as a new version that can be undone. The plan
   itself stays as it is.

@@ -43,7 +43,7 @@ export function TestRuns({ steps }: { steps: PlanStep[] }) {
     >
       {steps.map((s, i) => {
         const r = results[s.key];
-        const on = r && new Date(r.at).toLocaleDateString(dates);
+        const on = r && new Date(r.at).toLocaleDateString(dates, { dateStyle: 'medium' });
         return (
           <GuidePart
             key={s.key}

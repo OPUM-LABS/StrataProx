@@ -5,6 +5,11 @@ export const backupState: Translation<typeof en> = {
   withDays: (guest, days) => `${guest}: ${days} Tage`,
   none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
   old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,
+  many: {
+    none: (n) => `In einem Backup-Job, aber kein Backup ist da: ${n} Gäste`,
+    old: (n) => `Das neuste Backup ist zu alt: ${n} Gäste`,
+    late: (n) => `Der Backup-Job läuft jeden Tag, aber das neuste Backup ist älter: ${n} Gäste`,
+  },
   late: (guests) =>
     `Der Backup-Job läuft jeden Tag, aber das neuste Backup von diesen ist älter: ${guests}. Schau nach, ob der Job sie auslässt oder ob sie in einem anderen sind.`,
   fresh: (n, days, others) =>

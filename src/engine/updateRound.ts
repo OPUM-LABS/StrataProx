@@ -4,6 +4,8 @@ import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, ProjectData, UpdateRound } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { operationOf, problemsOf, runningState } from '../lib/operation.ts';
+import type { Guest } from '../model/guests.ts';
+import { boundTo } from './serverLoss.ts';
 import { healthLines, NOOUT } from './changeChecks.ts';
 import { readGuests } from './guestLoad.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -63,6 +65,8 @@ const staysThere = (g: LiveGuest) => (g.check?.devices ?? []).length > 0;
 export function guestsOfRound(
   config: ProjectConfig,
   servers: Servers,
+  /** Of the project: they say where the disks are. */
+  known: readonly Guest[] = [],
 ): { guests: RoundGuest[]; short: { host: string; gb: number }[] } {
   const list = serverUpdates(config, servers);
   const reads = currentReads(servers);
@@ -88,7 +92,15 @@ export function guestsOfRound(
       .sort((a, b) => b.memoryGb - a.memoryGb || a.id - b.id)
       .map((g): RoundGuest => {
         const base = { id: g.id, name: g.name, type: g.type, node: host, memoryGb: g.memoryGb };
-        if (free.size === 0 || staysThere(g)) return { ...base, how: 'stop', to: '' };
+        if (
+          free.size === 0 ||
+          staysThere(g) ||
+          boundTo(
+            config,
+            known.find((x) => x.id === g.id),
+          ).length > 0
+        )
+          return { ...base, how: 'stop', to: '' };
         // A copy is there already, so only what changed since has to move.
         const copy = copies.get(g.id);
         const [roomy, room] = [...free].sort((a, b) => b[1] - a[1])[0]!;
@@ -98,8 +110,8 @@ export function guestsOfRound(
         return g.check?.ha ? { ...base, how: 'ha', to: '' } : { ...base, how: 'move', to };
       });
     // Without the RAM of the others nothing can be said.
-    const known = list.every((s) => s.host === host || reads[String(s.node)]?.memGib);
-    if (missing > 0 && known) short.push({ host, gb: Math.ceil(missing) });
+    const told = list.every((s) => s.host === host || reads[String(s.node)]?.memGib);
+    if (missing > 0 && told) short.push({ host, gb: Math.ceil(missing) });
     return mine;
   });
   return { guests, short };
@@ -147,7 +159,7 @@ export function beforeRound(
     add('unknown', t.backupsUnknown);
   if (project.change) add('fail', t.change);
 
-  const { short } = guestsOfRound(config, project.servers);
+  const { short } = guestsOfRound(config, project.servers, project.guests);
   for (const s of short) add('fail', t.short(s.host, s.gb));
   if (list.length > 1 && short.length === 0) add('pass', t.room);
   if (list.length === 2 && !hasThirdVote(config)) add('fail', t.twoServers);
@@ -168,8 +180,13 @@ export function beforeRound(
 // ------------------------------------------------------------------ the round
 
 /** The server with the fewest guests first: when something goes wrong, it hits the least. */
-export function startRound(config: ProjectConfig, servers: Servers, now: Date): UpdateRound {
-  const { guests } = guestsOfRound(config, servers);
+export function startRound(
+  config: ProjectConfig,
+  servers: Servers,
+  now: Date,
+  known: readonly Guest[] = [],
+): UpdateRound {
+  const { guests } = guestsOfRound(config, servers, known);
   const count = (host: string) => guests.filter((g) => g.node === host).length;
   const list = serverUpdates(config, servers);
   const open = list
@@ -194,11 +211,12 @@ export function startMaintenance(
   servers: Servers,
   node: number,
   now: Date,
+  known: readonly Guest[] = [],
 ): UpdateRound {
   const at = now.toISOString();
   return {
     ...{ startedAt: at, for: 'maintenance', order: [node], done: {}, skipped: [] },
-    ...{ part: firstPart(config), since: at, guests: guestsOfRound(config, servers).guests },
+    ...{ part: firstPart(config), since: at, guests: guestsOfRound(config, servers, known).guests },
   };
 }
 
@@ -293,6 +311,20 @@ export const skipServer = <R extends UpdateRound>(r: R, config: ProjectConfig, n
 };
 
 // ------------------------------------------------------------------ what the server itself said
+
+/** Who runs on it by a read made since the round came here: `100 (web)`; null = none was made. */
+export function seenRunning(
+  r: UpdateRound,
+  host: string,
+  config: ProjectConfig,
+  servers: Servers,
+): string[] | null {
+  const read = readGuests(config, servers);
+  if (!read || !(Date.parse(read.readAt) > Date.parse(r.since))) return null;
+  return read.guests
+    .filter((g) => g.running && g.node === host)
+    .map((g) => (g.name ? `${g.id} (${g.name})` : String(g.id)));
+}
 
 /** Who still runs there, as the script said at its end: `100 (web)`; [] = it did not say so. */
 export function stillRunning(output: string): string[] {

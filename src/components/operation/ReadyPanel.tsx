@@ -23,9 +23,10 @@ import { Banner } from '../ui/Banner.tsx';
 import { openReadWindow } from '../../store/readWindow.ts';
 import { Button } from '../ui/Button.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
-import { storedBackups } from '../../engine/backupState.ts';
-import { guestBackups } from '../../engine/backupServerView.ts';
+import { storedBackups } from '../../engine/storedBackups.ts';
 import { currentReads } from '../../model/serverFacts.ts';
+import { Fold } from '../ui/Fold.tsx';
+import { useGuestCover } from './useGuestCover.ts';
 import { useNow } from './useOperation.ts';
 
 const ICON = {
@@ -61,6 +62,8 @@ export function ReadyPanel() {
   const items = useReady();
   const { open, total } = countReady(items);
   const bare = withoutBackups(items);
+  const todo = items.filter((i) => i.state !== 'ok');
+  const done = items.filter((i) => i.state === 'ok');
   return (
     <div className="flex flex-col gap-3">
       <div role="status">
@@ -71,7 +74,12 @@ export function ReadyPanel() {
           <p>{open > 0 ? t.openText : bare ? t.noBackupText : t.allReadyText}</p>
         </Banner>
       </div>
-      <ReadyRows items={items} />
+      {todo.length > 0 && <ReadyRows items={todo} />}
+      {done.length > 0 && (
+        <Fold id="ready-done" title={t.inOrder(done.length)}>
+          <ReadyRows items={done} />
+        </Fold>
+      )}
     </div>
   );
 }
@@ -96,11 +104,7 @@ function ReadyRows({
   const updateReport = useProject((s) => s.updateReport);
   const next = openReady(items)[0]?.id;
 
-  const { config, guests, servers } = project;
-  const listed = useMemo(
-    () => Boolean(guestBackups(config, guests, servers)?.length),
-    [config, guests, servers],
-  );
+  const listed = useGuestCover() !== null;
 
   const day = (at: string) => new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' });
   const download = () => {

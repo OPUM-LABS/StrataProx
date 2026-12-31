@@ -129,7 +129,10 @@ export function billOfMaterials(
   const nodes = allNodes(config);
   const n = nodes.length;
   const lines: BomLine[] = [];
-  const { models, there } = config.order ?? {};
+  const { models, there, serversThere } = config.order ?? {};
+  const here = new Set(config.meta.running ? [] : serversThere);
+  /** Its power cables are in it already. */
+  const isHere = (key: string) => here.has(Number(/^server-(\d+)$/.exec(key)?.[1]));
   const add = (
     id: string,
     group: BomGroup,
@@ -140,10 +143,15 @@ export function billOfMaterials(
   ) => {
     if (count <= 0) return;
     const model = models?.[id];
-    const per = more.perServer;
+    // In servers that are there already nothing has to be bought; with all of them there it all is.
+    const left = more.perServer?.map((c, i) => (here.has(nodes[i]!.index) ? 0 : c));
+    const some = left?.some((c) => c > 0) === true && left.some((c, i) => c !== more.perServer![i]);
+    const none = left !== undefined && !left.some((c) => c > 0);
+    const per = some ? left : more.perServer;
+    if (some) count = left.reduce((a, b) => a + b, 0);
     lines.push({
       ...{ id, group, count, item, reason },
-      ...{ there: there?.[id] ?? isThereAlready(config, group), ...more },
+      ...{ there: there?.[id] ?? (none || isThereAlready(config, group)), ...more, ...(per && { perServer: per }) }, // prettier-ignore
       ...(per?.length === n && per.every((c) => c === per[0]) ? { each: per[0]! } : {}),
       ...(model ? { model } : {}),
     });
@@ -172,7 +180,7 @@ export function billOfMaterials(
   const others = ownModels(config);
   const alone = others.flatMap((g) => g.nodes);
   const usual = nodes.filter((x) => !alone.includes(x.index)).map((x) => x.index);
-  add(SERVERS_LINE, 'servers', usual.length, t.servers, about, others.length > 0 ? inServers(1, usual) : {}); // prettier-ignore
+  add(SERVERS_LINE, 'servers', usual.length, t.servers, about, others.length > 0 || here.size > 0 ? inServers(1, usual) : {}); // prettier-ignore
   for (const g of others)
     add(serverLine(g.nodes[0]!), 'servers', g.nodes.length, t.servers, about, inServers(1, g.nodes)); // prettier-ignore
   // CPUs and RAM, by what each server has.
@@ -553,11 +561,11 @@ export function billOfMaterials(
     const strips = racks.racks.map((r) => stripsOf(config, racks, r));
     const most = Math.max(0, ...strips.map((x) => x.outlets));
     add('pdu', 'rack', sum(strips.map((x) => x.count)), t.pdu(most), t.pduReason(strips.some((x) => x.count > 1), config.power.ups)); // prettier-ignore
-    add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason); // prettier-ignore
+    add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key) && !isHere(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason); // prettier-ignore
   }
   // On a table the devices need power all the same.
   if (config.racks?.use === 'none')
-    add('power-cable', 'rack', sum(designDevices(config, locale).map((x) => x.feeds)), t.powerCableRoom, t.powerCableRoomReason); // prettier-ignore
+    add('power-cable', 'rack', sum(designDevices(config, locale).filter((x) => !isHere(x.key)).map((x) => x.feeds)), t.powerCableRoom, t.powerCableRoomReason); // prettier-ignore
   const power = powerPlan(config);
   // Without racks nobody asked for strips; a UPS with too few outlets needs one all the same.
   const short = racks ? [] : stripsForUps(config);

@@ -221,7 +221,8 @@ export function IsoPanel({
                     <span className="min-w-0">
                       <span className="block font-mono text-sm break-all">{s.name}</span>
                       <span className={`block ${muted}`}>
-                        {gb(s.size)} · {new Date(s.at).toLocaleDateString(dates)} ·{' '}
+                        {gb(s.size)} ·{' '}
+                        {new Date(s.at).toLocaleDateString(dates, { dateStyle: 'medium' })} ·{' '}
                         {s.sha256 === null ? t.checking : s.verified ? t.checked : t.unchecked}
                       </span>
                     </span>
@@ -361,7 +362,14 @@ export function IsoPanel({
           <span className={muted}>
             {built && !building ? (
               <>
-                {t.built(built.name, gb(built.size), new Date(built.at).toLocaleString(dates))}{' '}
+                {t.built(
+                  built.name,
+                  gb(built.size),
+                  new Date(built.at).toLocaleString(dates, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }),
+                )}{' '}
                 <span className="font-mono">{built.url}</span>
                 {built.vlan !== null && <> · {t.builtVlan(built.vlan)}</>}
               </>

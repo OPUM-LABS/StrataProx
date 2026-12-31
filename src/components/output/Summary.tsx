@@ -189,7 +189,10 @@ export function Summary({ progress: given, onResetProgress, open: left }: Summar
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {f.acceptance &&
                     t.output.summary.acceptedAt(
-                      new Date(f.acceptance.acceptedAt).toLocaleString(dates),
+                      new Date(f.acceptance.acceptedAt).toLocaleString(dates, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }),
                     )}
                   {f.acceptance?.by && ` · ${t.health.review.by(f.acceptance.by)}`}
                   {f.acceptance?.review &&

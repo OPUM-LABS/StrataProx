@@ -55,7 +55,9 @@ export function GuestsBack({ byHand, onServers }: { byHand: boolean; onServers: 
       .slice(0, NAMED)
       .map((g) => `${g.id} ${g.name}`)
       .join(', ') + (list.length > NAMED ? ', …' : '');
-  const at = rebuild.at ? new Date(rebuild.at).toLocaleString(dates) : null;
+  const at = rebuild.at
+    ? new Date(rebuild.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' })
+    : null;
 
   return (
     <FormSection id="guests-back" title={t.title} description={at ? t.text(at) : t.textNewest}>

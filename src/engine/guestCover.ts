@@ -1,0 +1,136 @@
+import type { StoredBackups } from '../model/backupFacts.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
+import { liveGuests } from './guestCompare.ts';
+import { newestBackup, storedBackups, type GuestBackup } from './storedBackups.ts';
+
+/**
+ * How each guest is backed up: whether a job has it, and what its newest backup is worth. The one
+ * place that says so; the pages, the readiness for a loss, the services and the checks before a
+ * change all ask here, so that they cannot tell different things. Pure.
+ */
+
+const DAY = 86_400;
+/** Jobs run daily or weekly: with a day to spare, an older backup means that one is missing. */
+export const OLD_DAYS = 8;
+/** Where the job runs every day. */
+export const LATE_DAYS = 2;
+/** One run takes no longer; an older backup is of the run before. */
+const RUN_HOURS = 16;
+
+export const isDaily = (schedule: string): boolean =>
+  /^(daily|(\*-\*-\* )?\d{1,2}:\d{2}(:\d{2})?)$/.test(schedule.trim());
+
+/** What the newest backup of a guest is worth; `late`: a night was missed. */
+export type BackupWorth =
+  | 'good'
+  /** Sound as far as anybody knows: nothing has checked it. */
+  | 'unchecked'
+  | 'late'
+  | 'old'
+  | 'damaged'
+  | 'none'
+  /** No storage for backups was read. */
+  | 'unknown';
+
+export function worthOf(
+  stored: readonly StoredBackups[] | null,
+  id: number,
+  /** Milliseconds. */
+  now: number,
+  daily = false,
+): BackupWorth {
+  if (!stored?.length) return 'unknown';
+  const b = newestBackup(stored, id);
+  if (!b) return 'none';
+  if (b.verified === false) return 'damaged';
+  const age = now / 1000 - b.newest;
+  if (age > OLD_DAYS * DAY) return 'old';
+  if (daily && age > LATE_DAYS * DAY) return 'late';
+  return b.verified === null ? 'unchecked' : 'good';
+}
+
+/** Of no use after a loss. */
+export const isUseless = (w: BackupWorth): boolean =>
+  w === 'none' || w === 'damaged' || w === 'old';
+
+export interface GuestCover {
+  guest: LiveGuest;
+  /** Whether a backup job has it; null = no read tells. */
+  job: boolean | null;
+  newest: GuestBackup | null;
+  worth: BackupWorth;
+  /** Full days since the newest one; null = there is none. */
+  days: number | null;
+  /** The last run on its server failed, and its newest backup is from before that. */
+  missed: boolean;
+  /** Disks its job leaves out. */
+  without: readonly string[];
+}
+
+/** Each of these guests, by what the reads say. */
+export function coverOf(
+  guests: readonly LiveGuest[],
+  reads: readonly ServerFacts[],
+  now: number,
+  schedule = '',
+): GuestCover[] {
+  const stored = storedBackups(reads);
+  const daily = isDaily(schedule);
+  return guests.map((guest) => {
+    const newest = stored && newestBackup(stored, guest.id);
+    const last = reads.find((f) => f.host === guest.node)?.backups?.[0];
+    const failed = last?.result === 'failed' && (last.guest === null || last.guest === guest.id);
+    return {
+      ...{ guest, job: guest.check?.backup ?? null, newest },
+      worth: worthOf(stored, guest.id, now, daily),
+      days: newest ? Math.max(0, Math.floor((now / 1000 - newest.newest) / DAY)) : null,
+      missed: Boolean(failed && guest.check?.backup && newest && last!.end - newest.newest > RUN_HOURS * 3600), // prettier-ignore
+      without: guest.check?.noBackup ?? [],
+    };
+  });
+}
+
+/** The guests that are on the servers; null = no read lists them. */
+export const guestsRead = (reads: readonly ServerFacts[]): readonly LiveGuest[] | null =>
+  liveGuests(Object.fromEntries(reads.entries()), 0)?.guests ?? null;
+
+/** Every guest that is on the servers; null = no read tells which there are. */
+export function guestCover(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  clock: number,
+): GuestCover[] | null {
+  const reads = Object.values(currentReads(servers));
+  const now = asOf(reads, clock);
+  const guests = guestsRead(reads);
+  return guests && coverOf(guests, reads, now, config.backup.schedule);
+}
+
+/**
+ * Until when the age of a backup counts: today, as long as the read is fresh. What ran since an old
+ * read nobody knows, so there it counts to the read, or every backup would seem to be missing.
+ */
+export function asOf(reads: readonly Pick<ServerFacts, 'collectedAt'>[], clock: number): number {
+  const newest = Math.max(0, ...reads.map((f) => Date.parse(f.collectedAt) || 0));
+  return newest > 0 && clock - newest > DAY * 1000 ? newest : clock;
+}
+
+/** Something is wrong with how it is backed up. */
+export const needsBackup = (c: GuestCover): boolean =>
+  c.job === false || c.missed || isUseless(c.worth) || c.worth === 'late';
+
+const WEIGHT: Record<BackupWorth, number> = {
+  ...{ none: 0, damaged: 1, old: 3, late: 4 },
+  ...{ unknown: 5, unchecked: 6, good: 7 },
+};
+/** Whoever would be lost comes first. */
+export const byNeed = (a: GuestCover, b: GuestCover): number => {
+  const weight = (c: GuestCover) =>
+    Math.min(WEIGHT[c.worth], c.job === false ? 2 : c.missed ? 3 : 9);
+  return (
+    weight(a) - weight(b) ||
+    a.guest.name.localeCompare(b.guest.name, 'en', { numeric: true }) ||
+    a.guest.id - b.guest.id
+  );
+};

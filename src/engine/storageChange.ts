@@ -1,3 +1,4 @@
+import type { Guest } from '../model/guests.ts';
 import { hostName } from '../model/naming.ts';
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
 import {
@@ -182,7 +183,12 @@ export const mainStays = (before: ProjectConfig, after: ProjectConfig): boolean 
   );
 };
 
-export function diffStorage(was: ProjectConfig, is: ProjectConfig): StorageDiff {
+export function diffStorage(
+  was: ProjectConfig,
+  is: ProjectConfig,
+  /** Those of the project: how much lies where. */
+  guests: readonly Guest[] = [],
+): StorageDiff {
   const { before, after, mark } = sameMain(was, is);
   const b = before.storage;
   const a = after.storage;
@@ -303,11 +309,29 @@ export function diffStorage(was: ProjectConfig, is: ProjectConfig): StorageDiff 
             class: cls,
             space:
               change.area === 'extra'
-                ? { state: 'unknown', reason: 'notModelled' }
+                ? movedSpace(after, change.id, guests)
                 : spaceCheck(before, after),
           };
     }),
     unplanned,
+  };
+}
+
+/**
+ * What lies on a storage that goes away moves to the one of new VMs: with what is planned there
+ * already it has to fit. Without the guests nobody knows how much it is.
+ */
+function movedSpace(after: ProjectConfig, id: string, guests: readonly Guest[]): SpaceCheck {
+  const gb = guests
+    .flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks])
+    .reduce((sum, d) => sum + (d.storage === id ? d.sizeGb : 0), 0);
+  const cap = mainSpace(after);
+  if (gb === 0 || !cap) return { state: 'unknown', reason: 'notModelled' };
+  const data = gb / 1000 + (plannedDataTb(after) ?? 0);
+  return {
+    state: data <= cap.recommendedTb + 1e-9 ? 'ok' : 'over',
+    ...{ dataTb: data, safeTb: cap.recommendedTb, usableTb: cap.usableTb },
+    full: after.storage.primary === 'ceph' && data > cap.usableTb * CEPH_FULL,
   };
 }
 

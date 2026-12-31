@@ -723,3 +723,30 @@
     animation: none;
   }
 }
+
+/*
+ * A table that goes on to the right fades there, until it is scrolled to its end. Browsers without
+ * scroll-driven animations show it as before.
+ */
+@property --goes-on {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes goes-on {
+  from {
+    --goes-on: 3rem;
+  }
+  to {
+    --goes-on: 0px;
+  }
+}
+@media screen {
+  @supports (animation-timeline: scroll()) {
+    .overflow-x-auto:has(> table) {
+      animation: goes-on linear both;
+      animation-timeline: scroll(self inline);
+      mask-image: linear-gradient(to left, transparent, #000 var(--goes-on));
+    }
+  }
+}

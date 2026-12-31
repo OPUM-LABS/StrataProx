@@ -2,6 +2,7 @@ import { pbsStorageId, plainJob } from '../model/backupTargets.ts';
 import type { BackupJob, ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { jobCommand } from './backupJobs.ts';
+import { guestsRead } from './guestCover.ts';
 
 /**
  * Guests that no backup job includes, and the way into one: the job that names its guests gets
@@ -18,9 +19,7 @@ const newestFirst = ({ servers }: Reads) =>
 
 /** As the last read says; empty also when it does not tell. */
 export const uncoveredGuests = (project: Reads): Uncovered[] =>
-  (newestFirst(project).find((f) => f.guests.list !== null)?.guests.list ?? []).filter(
-    (g) => g.check?.backup === false,
-  );
+  (guestsRead(newestFirst(project)) ?? []).filter((g) => g.check?.backup === false);
 
 /** The job StrataProx makes for them. */
 export const OWN_JOB = 'strataprox-more';

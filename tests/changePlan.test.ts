@@ -414,6 +414,8 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     expect(p.change.map((s) => s.id)).toEqual([
       'change.repair.pve2.off',
       'change.repair.pve2.guests',
+      // Their guests run again first, then somebody looks after the backups of the others.
+      'change.before.backup',
       'change.repair.pve2.ceph',
       'change.repair.pve2.leave',
       'change.add.pve2.prepare',
@@ -422,20 +424,20 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
       'change.ceph.pve2',
     ]);
     // Three servers, three copies: Ceph cannot heal before the server is back, so no waiting.
-    const ceph = lineOrder(p.change[2]!.commands!);
-    expect(p.change[2]!.commands).not.toMatch(/wait for HEALTH_OK/);
-    expect(p.change[2]!.detail).toMatch(/do not wait for HEALTH_OK/);
+    const ceph = lineOrder(p.change[3]!.commands!);
+    expect(p.change[3]!.commands).not.toMatch(/wait for HEALTH_OK/);
+    expect(p.change[3]!.detail).toMatch(/do not wait for HEALTH_OK/);
     expect(ceph(/^ceph pg stat/)).toBeLessThan(ceph(/^ceph osd purge/));
     expect(ceph(/^ceph -s .*HEALTH_WARN is expected/)).toBeGreaterThan(ceph(/crush remove/));
     expect(ceph(/^ceph mon remove pve2/)).toBeGreaterThan(-1);
-    const leave = p.change[3]!.commands!;
+    const leave = p.change[4]!.commands!;
     expect(leave).toContain('pvecm delnode pve2');
     expect(leave).toContain('rm -r /etc/pve/nodes/pve2');
-    const join = p.change[5]!.commands!;
+    const join = p.change[6]!.commands!;
     expect(join).toMatch(/^pvecm add 10\.10\.10\.11 /);
     expect(join).toContain('pvecm updatecerts');
     // It ran a monitor: the new one gets one again.
-    expect(p.change[7]!.commands).toContain('pveceph mon create');
+    expect(p.change[8]!.commands).toContain('pveceph mon create');
     // The cluster is as planned: nothing to order, nothing new from the review.
     expect(p.order).toEqual([]);
     expect(p.rules.added).toEqual([]);
@@ -446,16 +448,17 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     expect(p.change.shift()!.id).toBe('change.repair.pve1.dead');
     const ids = p.change.map((s) => s.id);
     // Its vote is the majority until the guests run elsewhere.
-    expect(ids.slice(0, 5)).toEqual([
+    expect(ids.slice(0, 6)).toEqual([
       'change.repair.pve1.off',
       'change.repair.pve1.guests',
+      'change.before.backup',
       'change.repair.ha-off',
       'change.qdevice.remove',
       'change.repair.pve1.leave',
     ]);
     expect(ids.at(-1)).toBe('change.qdevice.setup');
     // `pvecm qdevice remove` refuses while a server is off.
-    const off = p.change[3]!.commands!;
+    const off = p.change[4]!.commands!;
     expect(off).not.toContain('pvecm qdevice remove');
     expect(off).toContain('mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf');
     // One of two has no majority: Proxmox VE would refuse to delete the other.
@@ -463,7 +466,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     const alone = lineOrder(off);
     expect(alone(/^pvecm expected 1/)).toBe(alone(/^mv /) + 1);
     expect(ids.indexOf('change.repair.ha-on')).toBeGreaterThan(ids.indexOf('change.add.pve1'));
-    const leave = lineOrder(p.change[4]!.commands!);
+    const leave = lineOrder(p.change[5]!.commands!);
     expect(leave(/^pvecm expected 1/)).toBeGreaterThan(-1);
     expect(leave(/^pvecm expected 1/)).toBeLessThan(leave(/^pvecm delnode/));
     expect(ids).not.toContain('change.repair.pve1.ceph');
@@ -594,7 +597,7 @@ describe('changes that cannot work, and parts to build in', () => {
       buildChangePlan(structuredClone(c), {
         ...{ name: 'test', startedAt: NOW.toISOString(), before: c },
         ...(repair ? { repair } : {}),
-      }).before[1]!;
+      }).before.find((x) => x.id === 'change.before.health')!;
     expect(health().commands).toMatch(/^ceph -s {3}# HEALTH_OK$/m);
     const server = health({ kind: 'server', node: 2 });
     expect(server.title).toBe('Check that nothing else is broken');

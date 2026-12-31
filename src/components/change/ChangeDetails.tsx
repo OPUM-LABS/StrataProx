@@ -138,7 +138,9 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
       )}
       {plan.order.length > 0 && (
         <>
-          <h3 className="mt-3 text-sm font-semibold">{c.order}</h3>
+          <h3 id="change-order" className="mt-3 text-sm font-semibold">
+            {c.order}
+          </h3>
           <ul className="mt-1 list-disc pl-5 text-sm">
             {plan.order.map((l) => (
               <li key={l.id}>

@@ -56,7 +56,12 @@ export function DeletedProjects() {
               <span className="min-w-0 flex-1">
                 <span className="block font-medium wrap-anywhere">{d.name}</span>
                 <span className="block text-xs text-slate-600 dark:text-slate-400">
-                  {t.deletedAt(new Date(d.deletedAt).toLocaleString(dates))}
+                  {t.deletedAt(
+                    new Date(d.deletedAt).toLocaleString(dates, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }),
+                  )}
                 </span>
               </span>
               <Button busy={busy === d.key} disabled={busy !== null} onClick={() => void back(d)}>

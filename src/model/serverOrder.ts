@@ -74,6 +74,9 @@ function orderWith(order: OrderConfig, to: (node: number) => number | null): Ord
   if (next.prices) next.prices = byServer(next.prices, to);
   if (next.there) next.there = byServer(next.there, to);
   if (next.exact) next.exact = byServer(next.exact, to);
+  if (next.ordered) next.ordered = byServer(next.ordered, to);
+  if (next.serversThere)
+    next.serversThere = next.serversThere.flatMap((n) => to(n) ?? []).sort((a, b) => a - b);
   return next;
 }
 

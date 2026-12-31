@@ -40,7 +40,7 @@ export function StateMark({ state, mayBeOff }: { state: ServiceState; mayBeOff?:
 
 const BACKUP: Record<PartBackup, string> = {
   ...{ good: muted, unchecked: muted, unknown: muted },
-  ...{ old: YELLOW, damaged: RED, none: RED },
+  ...{ late: YELLOW, old: YELLOW, damaged: RED, none: RED },
 };
 
 /** One guest of a service: its page, whether and where it runs, and its backup. */

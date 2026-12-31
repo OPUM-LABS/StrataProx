@@ -76,7 +76,7 @@ export function FindingLine({
   const go = runs
     ? {
         text: t.health.card.goToOperation,
-        to: () => open({ view: 'status' }),
+        to: () => open({ view: 'operation' }),
       }
     : f.live === 'guests'
       ? {
@@ -116,7 +116,9 @@ export function FindingLine({
 
           {dated && f.readAt && (
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              {t.health.card.readAt(new Date(f.readAt).toLocaleDateString(dates))}
+              {t.health.card.readAt(
+                new Date(f.readAt).toLocaleDateString(dates, { dateStyle: 'medium' }),
+              )}
             </p>
           )}
 
@@ -125,7 +127,9 @@ export function FindingLine({
               “{f.acceptance.reason}”
               <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400 not-italic">
                 {t.health.card.acceptedOn(
-                  new Date(f.acceptance.acceptedAt).toLocaleDateString(dates),
+                  new Date(f.acceptance.acceptedAt).toLocaleDateString(dates, {
+                    dateStyle: 'medium',
+                  }),
                   f.severity,
                 )}
                 {by && ` · ${t.health.review.by(by)}`}

@@ -52,7 +52,7 @@ export const health: Translation<typeof en> = {
       haOff: 'Auf HA verzichten',
       threeServers: 'Drei Server planen',
       fourthServer: 'Einen vierten Server und ein QDevice dazunehmen',
-      qdevice: 'Ein QDevice in einem eigenen Raum dazunehmen',
+      qdevice: 'Ein QDevice hinzufügen',
       noQdevice: 'Das QDevice entfernen',
       qdeviceRoomC: 'Das QDevice in einen eigenen Raum stellen',
       firewallBoth: 'Die Firewall an beide Switches anschliessen',
@@ -142,11 +142,8 @@ export const health: Translation<typeof en> = {
     introChange: (name) =>
       `Die Änderung „${name}“ ist offen: Hier geht es um den Cluster, wie er sein wird.`,
     now: 'Im Cluster gerade kaputt',
-    nowText: (day, scored) =>
-      scored
-        ? `Ausgelesen am ${day}. Die Zahl unten gilt der Planung und zählt das nicht mit.`
-        : `Ausgelesen am ${day}. Was darunter steht, gilt der Planung.`,
-    toOperation: 'Zum Zustand des Clusters',
+    nowText:
+      'Diese Seite handelt von der Planung. Was defekt ist und was zu tun ist, steht unter Betrieb:',
     first: 'Hier beginnen',
     firstText: 'Von allen Befunden hat dieser die schlimmsten Folgen.',
     allClear: 'Nichts Kritisches und keine Warnungen.',
@@ -195,7 +192,7 @@ export const health: Translation<typeof en> = {
     portsRow: (host, ports) => `${host}: ${ports}`,
   },
   card: {
-    goToOperation: 'Zum Zustand des Clusters',
+    goToOperation: 'Zum Betrieb',
     goToDetails: 'Einzelheiten zeigen',
     showAll: (n) => `Alle ${n} anzeigen`,
     showLess: 'Weniger anzeigen',

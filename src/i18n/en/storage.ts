@@ -382,8 +382,11 @@ export const storage = {
     usedBy: (names: string) => `Used by ${names}.`,
     noBackupText:
       'The backup jobs of Proxmox VE leave these folders out: back them up another way.',
-    unclear: (disks: string) =>
-      `Something is on these, but the read does not say what. Look before you use or remove them (\`lsblk -f\`): ${disks}`,
+    unclearTitle: (n: number) =>
+      n === 1
+        ? 'What is on 1 disk, the read does not say'
+        : `What is on ${n} disks, the read does not say`,
+    unclear: 'Look before you use or remove them: `lsblk -f` on the server.',
     unclearDisk: (host: string, name: string, model: string, serial: string) =>
       `${host} ${[name, model, serial].filter(Boolean).join(', ')}`,
     unused: (disks: string) => `Not used, as far as the read tells: ${disks}`,
@@ -446,6 +449,7 @@ export const storage = {
     rawSub: (servers: number, pool: string) =>
       servers === 1 ? `${pool} in the pool` : `${servers} servers, each pool ${pool}`,
     rawMixed: (servers: number) => `${servers} servers with different pools`,
+    asRead: 'As the last read says: its size, and what is on it.',
     usableReplicated: 'with one replica per VM',
     usableTwoRooms: 'each room holds every VM',
     usableAlone: 'for VMs',
@@ -459,8 +463,8 @@ export const storage = {
     noteReserve: 'The reserve is for growth and snapshots.',
     noteZfsFull: 'ZFS also gets slower the fuller it is.',
     onBootDisks: 'On the boot disks',
-    pool: (n: number, size: string, media: string, layout: string) =>
-      `${n} × ${size} ${media} per server (${layout === 'Mirror' ? 'mirror' : layout})`,
+    pool: (n: number, size: string, media: string, layout: string, alone = false) =>
+      `${n} × ${size} ${media}${alone ? '' : ' per server'} (${layout === 'Mirror' ? 'mirror' : layout})`,
   },
   ceph: {
     osdsPerNode: 'OSD disks per server',

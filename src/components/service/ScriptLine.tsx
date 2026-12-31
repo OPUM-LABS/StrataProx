@@ -11,7 +11,9 @@ export function ScriptLine({ server: s }: { server: ServiceServer }) {
   const dates = useDateLocale();
   // Of one that is too old, its own notice says what to do.
   if (!s.script || s.script === 'outdated') return null;
-  const at = s.last ? new Date(s.last.at).toLocaleString(dates) : '';
+  const at = s.last
+    ? new Date(s.last.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' })
+    : '';
   // Their key shows versions; there is no script on them.
   const bare = (s.nas || s.firewall) && !s.ipfire;
   const [Icon, color, text] = {

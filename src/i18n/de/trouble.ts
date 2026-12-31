@@ -98,6 +98,9 @@ export const trouble: Translation<typeof en> = {
     choose: 'Einen Gast wählen …',
     goneGuest: (id) => `${id} · nur noch im Backup`,
     noBackup: 'Kein Speicher hat ein Backup dieses Gastes, soweit er gelesen wurde.',
+    nothing: 'Es gibt nichts, woraus etwas zurückkäme',
+    nothingText:
+      'Was noch helfen kann: ein Snapshot der VM in Proxmox VE, eine Kopie in der VM selbst (etwa Schattenkopien in Windows) oder der Speicher, falls er Snapshots behält. Solange niemand dort schreibt, lässt sich eine gelöschte Datei manchmal retten: Lass die VM also in Ruhe, bis jemand nachgesehen hat.',
     unread:
       'Welche Backups es gibt, wurde nicht gelesen. Die Schritte sind dieselben; die Liste siehst du in Proxmox VE.',
     there: (n, newest, storage) =>

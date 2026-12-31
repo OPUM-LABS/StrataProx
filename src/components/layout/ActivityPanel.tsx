@@ -240,7 +240,7 @@ function Notices({ notices, unread }: { notices: readonly Notice[]; unread: Read
                 {x.at && (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     {new Date(x.at).toLocaleString(dates, {
-                      dateStyle: 'short',
+                      dateStyle: 'medium',
                       timeStyle: 'short',
                     })}
                   </p>
@@ -373,7 +373,7 @@ function Item({
     (i.kind === 'readOnce' ? isAdmin : i.kind === 'read' && (isAdmin || (canEdit && !foreign)));
   const at = new Date(i.end ?? i.since);
   const today = at.toDateString() === new Date().toDateString();
-  const time = at.toLocaleString(dates, today ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }); // prettier-ignore
+  const time = at.toLocaleString(dates, today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }); // prettier-ignore
   const asked = i.question && (i.question.kind === 'text' || i.question.kind === 'confirm' ? i.question.text : t.asks[i.question.kind]); // prettier-ignore
   const open = () => {
     if (!place) return;

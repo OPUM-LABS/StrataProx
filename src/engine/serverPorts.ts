@@ -556,3 +556,22 @@ export function withoutDefaultVlan(
     };
   return setServerVlan(view, ref, plain.vlan, 'tagged');
 }
+
+/**
+ * Ports are numbered from the slowest to the fastest, so another speed for one gives others new
+ * names too. Which are called otherwise after an edit that keeps their number. Pure.
+ */
+export function portsRenamed(
+  before: Config,
+  after: Config,
+  at: PortsOf,
+): { from: string; to: string }[] {
+  const names = (c: Config) => {
+    const view = at.own ? configForNode(c, at.nodes[0]!) : c;
+    const byRef = new Map(planNetwork(view).nics.map((n) => [n.ref, n.name]));
+    return slotsOf(groupsAt(c, at)).map((s) => byRef.get(s.ref!) ?? '');
+  };
+  const [was, is] = [names(before), names(after)];
+  if (was.length !== is.length) return [];
+  return was.flatMap((from, i) => (from && is[i] && from !== is[i] ? [{ from, to: is[i] }] : []));
+}

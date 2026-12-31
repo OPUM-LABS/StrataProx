@@ -186,6 +186,8 @@ export function describeZfs(
     m.common.num(formatTb(disks.sizeTb)),
     m.common.labels.cephMedia[disks.media],
     t.layouts[layout],
+    // Of a pool on one server only, “per server” would be wrong.
+    config.cluster.nodeCount > 1 && storageNodes(config, p).length === 1,
   );
   const others = storageNodes(config, p).filter((n) => !sameDisks(disksOn(config, p, n), disks));
   return others.length === 0

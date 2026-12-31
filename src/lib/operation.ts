@@ -63,7 +63,12 @@ function moreLines(
     const names = f
       .zfs!.filter((p) => !p.well)
       .map((p) => (p.name === SYSTEM_POOL ? t.systemPool(p.name) : p.name));
-    lines.push({ state: 'fail', help: 'zfs', text: t.zfsBad(f.host, names.join(', ')) });
+    lines.push({
+      state: 'fail',
+      help: 'zfs',
+      host: f.host,
+      text: t.zfsBad(f.host, names.join(', ')),
+    });
   }
   // Beside Ceph, ZFS is only on the disks of the system: said so, or it looks like a mistake.
   const system = pools.every((f) => f.zfs!.every((p) => p.name === SYSTEM_POOL));

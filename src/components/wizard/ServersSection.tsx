@@ -431,7 +431,7 @@ function ServerRow({
             </button>
             {facts ? (
               <span className="inline-flex items-center gap-1 text-[13px]">
-                {at ? l.read(at.toLocaleDateString(dates)) : l.readOnce}
+                {at ? l.read(at.toLocaleDateString(dates, { dateStyle: 'medium' })) : l.readOnce}
                 <Info of={hostname}>{identity(facts, locale)}</Info>
                 <button
                   type="button"

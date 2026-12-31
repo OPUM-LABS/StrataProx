@@ -295,7 +295,8 @@ function Device({
   const [removing, setRemoving] = useState(false);
   const [entering, setEntering] = useState(false);
   const [user, setUser] = useState(s.signIn ?? 'root');
-  const time = (at: string) => new Date(at).toLocaleString(dates);
+  const time = (at: string) =>
+    new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const name = s.last?.name || s.address;
   const why = s.error && { ...r.kinds, failed: t.failed, data: t.data }[s.error.kind];
   const broken = s.outdated || ['denied', 'failed', ...(s.nas || s.firewall ? ['data'] : [])].includes(s.error?.kind ?? ''); // prettier-ignore

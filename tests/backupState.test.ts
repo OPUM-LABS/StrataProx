@@ -4,13 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Projects } from '../service/projects.ts';
-import {
-  backupServerLines,
-  newestBackup,
-  offsiteCopy,
-  storedBackups,
-  storedLines,
-} from '../src/engine/backupState.ts';
+import { backupServerLines, offsiteCopy, storedLines } from '../src/engine/backupState.ts';
+import { newestBackup, storedBackups } from '../src/engine/storedBackups.ts';
 import { factsOf, readBackupServer, readCollectorFile } from '../src/engine/collector.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { provenTasks } from '../src/engine/readTasks.ts';

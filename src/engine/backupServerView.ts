@@ -2,7 +2,7 @@ import type { BackupServerFacts } from '../model/backupFacts.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig, Retention } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
-import { storedBackups } from './backupState.ts';
+import { storedBackups } from './storedBackups.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { readGuests } from './guestLoad.ts';
 import { unreadRules } from './rules/unread.ts';

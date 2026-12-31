@@ -28,10 +28,10 @@ export function TaskLogTable() {
     .sort((a, b) => b.e.day.localeCompare(a.e.day) || b.i - a.i);
   const shown = all ? sorted : sorted.slice(0, SHORT);
   const day = (d: string) =>
-    new Date(`${d}T00:00:00Z`).toLocaleDateString(dates, { timeZone: 'UTC' });
+    new Date(`${d}T00:00:00Z`).toLocaleDateString(dates, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
     <FormSection id="op-log" title={t.log.title} description={t.log.text}>
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.log.title}>
+      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t.log.title}>
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-300 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">

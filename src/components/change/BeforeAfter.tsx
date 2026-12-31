@@ -80,7 +80,7 @@ export function BeforeAfter({
         </div>
       )}
       {picture.facts.length > 0 && (
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={c.facts}>
+        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={c.facts}>
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-300 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">

@@ -128,7 +128,12 @@ function Standing({ state }: { state: VersionState }) {
             {standing === 'older' ? says.older(newer.length) : says[standing]}
             {checkedAt && (
               <span className="block text-xs text-slate-600 dark:text-slate-400">
-                {t.checked(new Date(checkedAt).toLocaleString(dates))}
+                {t.checked(
+                  new Date(checkedAt).toLocaleString(dates, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }),
+                )}
               </span>
             )}
           </span>

@@ -67,6 +67,8 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
     return d < 0 ? 'done' : d === 0 ? 'now' : 'later';
   };
   const save = (next: RestoreTest | undefined) => {
+    // What the step before said is of another part, or of another guest.
+    jobs.clear();
     setTests({ done: tests?.done ?? [], ...(next && { open: next }) });
     goToGuide(`restore-${next?.part ?? 'choose'}`);
   };
@@ -174,7 +176,8 @@ function Choose({
   const storages = targetStorages(config, guests, guest);
   const storage = target && storages.includes(target) ? target : (storages[0] ?? '');
   const room = roomiest(config, servers, guest.memoryGb);
-  const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(dates);
+  const day = (iso: string) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' });
   const about = (x: Candidate) =>
     [
       x.newest
@@ -347,6 +350,7 @@ function Restore({ test, onNext, back }: PartProps) {
   const jobs = useRunning();
   const [typed, setMinutes] = useState<string | null>(null);
   const done = wentThrough(jobs, 'restore', node) ? jobs!.job! : null;
+  const failed = jobs?.job?.step === 'restore' && jobs.job.result !== null && !done;
   // StrataProx has looked at the clock.
   const measured = done?.endedAt ? String(Math.max(1, Math.round((Date.parse(done.endedAt) - Date.parse(done.startedAt)) / 60_000))) : ''; // prettier-ignore
   const minutes = typed ?? measured;
@@ -383,7 +387,7 @@ function Restore({ test, onNext, back }: PartProps) {
           icon={<Check className="h-4 w-4" aria-hidden />}
           onClick={() => onNext({ ...test, part: 'look', minutes: took })}
         >
-          {t.done}
+          {failed ? t.doneByHand : t.done}
         </Button>
         {back}
       </div>
@@ -395,9 +399,12 @@ function Restore({ test, onNext, back }: PartProps) {
 function Look({ test, onNext, back }: PartProps) {
   const t = useT().guided.restore.look;
   const node = useNodeOf(test.on);
-  const [result, setResult] = useState<RestoreTest['result']>(test.result);
+  /** Nothing is chosen until somebody has looked. */
+  const [result, setResult] = useState<RestoreTest['result'] | null>(
+    test.note ? test.result : null,
+  );
   const [note, setNote] = useState(test.note);
-  const possible = result === 'ok' || note.trim() !== '';
+  const possible = result === 'ok' || (result === 'problem' && note.trim() !== '');
   return (
     <>
       <p className="text-sm">{t.text}</p>
@@ -416,14 +423,14 @@ function Look({ test, onNext, back }: PartProps) {
       </div>
       <Segmented
         label={t.result}
-        value={result}
+        value={result ?? ''}
         options={[
-          { value: 'ok', label: t.results.ok },
-          { value: 'problem', label: t.results.problem },
+          { value: 'ok' as const, label: t.results.ok },
+          { value: 'problem' as const, label: t.results.problem },
         ]}
-        onChange={setResult}
+        onChange={(x) => x && setResult(x)}
       />
-      <Field label={result === 'ok' ? t.note : t.noteProblem}>
+      <Field label={result === 'problem' ? t.noteProblem : t.note}>
         {(id) => (
           <textarea
             id={id}
@@ -440,7 +447,7 @@ function Look({ test, onNext, back }: PartProps) {
           variant="primary"
           disabled={!possible}
           icon={<Check className="h-4 w-4" aria-hidden />}
-          onClick={() => onNext({ ...test, part: 'remove', result, note: note.trim() })}
+          onClick={() => result && onNext({ ...test, part: 'remove', result, note: note.trim() })}
         >
           {t.next}
         </Button>

@@ -106,18 +106,23 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'rebuild disaster attack ransomware fire restore recovery angriff brand katastrophe wiederherstellen neu aufbauen ausfall', // prettier-ignore
   },
   {
-    ...{ id: 'status', title: (t) => t.output.operation.health, place: operation, cluster: true },
-    route: { view: 'status' },
-    words: 'health status ceph quorum swap ram memory gesundheit zustand',
+    ...{ id: 'status', title: (t) => t.output.operation.lastRead, place: (t) => t.output.operation.today }, // prettier-ignore
+    ...{ route: { view: 'operation' }, at: ['op-health'], cluster: true },
+    words: 'cluster health status ceph quorum gesundheit zustand',
   },
   {
-    ...{ id: 'history', title: (t) => t.service.history.title, place: (t) => t.output.operation.health }, // prettier-ignore
-    ...{ route: { view: 'status' }, at: ['history'], needs: 'service', cluster: true },
+    ...{ id: 'op-memory', title: (t) => t.output.operation.memory.title, place: (t) => t.servers.title }, // prettier-ignore
+    ...{ route: { view: 'servers' }, at: ['op-memory'], cluster: true },
+    words: 'swap ram memory full speicher arbeitsspeicher voll',
+  },
+  {
+    ...{ id: 'history', title: (t) => t.service.history.title, place: (t) => t.output.operation.today }, // prettier-ignore
+    ...{ route: { view: 'operation' }, at: ['history'], needs: 'service', cluster: true },
     words: 'nightly read schedule time zone night trend wear what changed days verlauf zeitplan uhrzeit nacht nächtlich auslesen entwicklung', // prettier-ignore
   },
   {
-    ...{ id: 'op-access', title: (t) => t.guided.access.title, place: (t) => t.output.operation.health }, // prettier-ignore
-    ...{ route: { view: 'status' }, at: ['op-access'], cluster: true },
+    ...{ id: 'op-access', title: (t) => t.guided.access.title, place: (t) => t.security.title }, // prettier-ignore
+    ...{ route: { view: 'security' }, at: ['op-access'], cluster: true },
     words: 'permission users groups roles tokens accounts who may berechtigung berechtigungen rechte benutzer gruppen rollen konten', // prettier-ignore
   },
   {
@@ -209,6 +214,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ id: 'bring-back', title: (t) => t.trouble.back.title, place: (t) => t.output.operation.loss }, // prettier-ignore
     ...{ route: { view: 'bring-back' }, cluster: true },
     words: 'restore recover undelete delete deleted file files folder single vm guest older version previous snapshot rollback backup datei dateien ordner gelöscht gelöschte wiederherstellen zurückholen einzelne', // prettier-ignore
+  },
+  {
+    ...{ id: 'backup-server', title: (t) => t.wizard.backup.server.title, place: (t) => t.output.operation.loss }, // prettier-ignore
+    ...{ route: { view: 'loss' }, at: ['backup-server'], cluster: true },
+    words:
+      'pbs dedup deduplication deduplizierung prune verify sync gc garbage collection namespace',
   },
   {
     ...{ id: 'guest-backups', title: (t) => t.wizard.backup.stored.title, place: (t) => t.output.operation.loss }, // prettier-ignore

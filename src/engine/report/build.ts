@@ -1,3 +1,4 @@
+import { guestCover, isUseless, needsBackup } from '../guestCover.ts';
 import { keptApart, networkLabel } from '../router.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { sizeGb, stillToCome } from '../moves.ts';
@@ -276,7 +277,8 @@ export function buildReport(
           [t.customer, customer.trim()],
           [t.company, company.trim()],
           [t.date, on(now)],
-          [t.approved.label, approved ? approved.join(', ') : ''],
+          // Whoever files it has to see that nobody has checked it.
+          [t.approved.label, approved ? approved.join(', ') : level === 'emergency' || config.meta.running ? '' : t.approved.not], // prettier-ignore
           // As old as its oldest part.
           [t.running.readAt, serversRun(config, reads) ? readOn(config, reads, locale) : ''],
         ] as [string, string][]
@@ -349,9 +351,9 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   windows,
   guests,
   handover,
-  facts: ({ config, plan, locale }) =>
+  facts: ({ config, plan, locale, project }) =>
     // Prices have a chapter of their own, so that one switch decides about them.
-    confirmedFacts(config, plan, locale, false).flatMap((g) => [
+    confirmedFacts(config, plan, locale, false, project.servers).flatMap((g) => [
       heading(2, g.title),
       table(undefined, g.facts),
     ]),
@@ -455,6 +457,28 @@ function restoreText({ config, project, locale, running }: Context): string {
   return running ? t.untested : t.planned[config.operations.restoreTestEvery];
 }
 
+/** Those of a running cluster that no backup brings back, by name. */
+function withoutBackups({ config, project, running }: Context): string[] {
+  const servers = project.servers ?? {};
+  const cover = running ? guestCover(config, servers, Date.now()) : null;
+  if (!cover?.some((x) => x.worth !== 'unknown')) return [];
+  return cover
+    .filter((x) => x.job === false || isUseless(x.worth))
+    .map((x) => x.guest.name || String(x.guest.id));
+}
+
+/** Of a cluster that runs only what a read shows; before that it is a plan. */
+function backupText({ config, project, locale, running }: Context): string {
+  const t = MESSAGES[locale].engine.report.summary.backups;
+  if (!running) return t.planned;
+  const reads = Object.values(currentReads(project.servers ?? {}));
+  const newest = Math.max(0, ...reads.map((f) => Date.parse(f.collectedAt) || 0));
+  // As it was at the read: how old the document gets says nothing about the backups.
+  const cover = guestCover(config, project.servers ?? {}, newest);
+  if (!cover?.some((x) => x.worth !== 'unknown')) return t.unknown;
+  return t.read(cover.filter((x) => !needsBackup(x)).length, cover.length);
+}
+
 /** Guests on the disks of one server, while the others are kept on several: never left unsaid. */
 function elsewhere({ config, locale, project }: Context): string[] {
   const { primary } = config.storage;
@@ -500,7 +524,7 @@ function summary(c: Context): Block[] {
               : t.storage.nas,
     ...apartNets(c),
     ...elsewhere(c),
-    ...(d.hasBackup ? [t.backup, restoreText(c)] : [c.imported ? r.noBackup : t.noBackup]),
+    ...(d.hasBackup ? [backupText(c), restoreText(c)] : [c.imported ? r.noBackup : t.noBackup]),
   );
   return [list(lines)];
 }
@@ -658,6 +682,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const { config, plan, locale, running, imported, open } = c;
   const t = MESSAGES[locale].engine.report.failures;
   const r = MESSAGES[locale].engine.report.running;
+  const lost = withoutBackups(c);
   const some = someHa(c);
   const d = plan.derived;
   const { storage, cluster } = config;
@@ -769,6 +794,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       t.data,
       'restore',
       t.dataRestore,
+      ...(lost.length > 0 ? [t.dataExcept(lost.join(', '))] : []),
       d.usesPbs &&
         !open.has('retention') &&
         retentionSpan(config.backup.retention).days > 0 &&

@@ -1,3 +1,4 @@
+import type { Guest } from '../model/guests.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { IFACE_NAME_RE, type NicRound, type ProjectConfig } from '../model/schema.ts';
@@ -189,8 +190,10 @@ export function startNicRound(
   servers: Servers,
   names: Record<string, Rename[]>,
   now: Date,
+  /** Of the project: they say where the disks are. */
+  known: readonly Guest[] = [],
 ): NicRound {
-  const { guests } = guestsOfRound(config, servers);
+  const { guests } = guestsOfRound(config, servers, known);
   const reads = currentReads(servers);
   const count = (node: string) => guests.filter((g) => g.node === reads[node]?.host).length;
   const at = now.toISOString();

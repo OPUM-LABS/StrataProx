@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { toHash, type Route } from '../../lib/hashNav.ts';
-import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
+import { goesOn, useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { SectionList } from '../layout/SectionList.tsx';
 
 export interface RailPage {
@@ -24,14 +24,15 @@ export function PageRail({
 }: {
   label: string;
   pages: readonly RailPage[];
-  current: Route['view'];
+  /** null = none of them. */
+  current: Route['view'] | null;
   /** Whether the open page shows its sections here. */
   sections?: boolean;
 }) {
   const list = useScrollCurrentIntoView<HTMLUListElement>(current);
   return (
     <nav aria-label={label} className="print:hidden">
-      <ul ref={list} className="flex gap-1 overflow-x-auto lg:flex-col">
+      <ul ref={list} className={`flex gap-1 overflow-x-auto lg:flex-col ${goesOn}`}>
         {pages.map(({ route, title, icon: Icon, count = 0, countLabel }) => {
           const active = route.view === current;
           return (

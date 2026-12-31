@@ -11,6 +11,8 @@ import type { NetworkPlan } from './networkGenerator.ts';
 export interface CableAt {
   table: CableTable;
   row: CableRow;
+  /** The same cable or port before and after. */
+  is?: string;
 }
 export interface CableChange {
   added: CableAt[];
@@ -34,13 +36,29 @@ function between(tables: readonly CableTable[]): Map<string, CableAt[]> {
   return out;
 }
 
+/** `server-2/1.0` as `server-2#3`, the third port of the server: rows of ports split and join. */
+const placeOf = (config: ProjectConfig) => (row: CableRow) => {
+  const m = /^(server-(\d+))\/(\d+)\.(\d+)$/.exec(row.key);
+  if (!m) return row.key;
+  const { network } = config;
+  const groups = network.nodePorts?.[m[2]!]?.nicGroups ?? network.nicGroups;
+  const before = groups.slice(0, Number(m[3])).reduce((n, g) => n + g.count, 0);
+  // With another number of ports nobody can say which is which: then its row tells.
+  const all = groups.reduce((n, g) => n + g.count, 0);
+  return `${m[1]}#${before + Number(m[4])} of ${all}`;
+};
+
 /** Every other cable by what it belongs to. */
-function others(tables: readonly CableTable[]): Map<string, CableAt> {
+function others(config: ProjectConfig, tables: readonly CableTable[]): Map<string, CableAt> {
+  const place = placeOf(config);
   return new Map(
     tables.flatMap((table) =>
       table.rows
         .filter((row) => row.to === undefined)
-        .map((row) => [`${table.index}|${row.key}`, { table, row }] as const),
+        .map((row) => {
+          const is = place(row);
+          return [`${table.index}|${is}`, { table, row, is }] as const;
+        }),
     ),
   );
 }
@@ -61,7 +79,7 @@ export function cableChange(
   const pair = (from: CableAt, to: CableAt) => {
     if (from.row.at !== to.row.at && isKnown(from) && isKnown(to)) out.moved.push({ from, to });
   };
-  const [a, b] = [others(was), others(now)];
+  const [a, b] = [others(before.config, was), others(after.config, now)];
   for (const [k, to] of b) {
     const from = a.get(k);
     // For a port of another speed it is another cable, and it goes into another port.
@@ -71,7 +89,7 @@ export function cableChange(
     } else if (from) pair(from, to);
     else {
       // From one switch to another, or to the router: the end at the server stays where it is.
-      const same = [...a].find(([x, y]) => !b.has(x) && y.row.key === to.row.key && y.row.speed === to.row.speed); // prettier-ignore
+      const same = [...a].find(([x, y]) => !b.has(x) && y.is === to.is && y.row.speed === to.row.speed); // prettier-ignore
       if (same) {
         out.moved.push({ from: same[1], to });
         a.delete(same[0]);

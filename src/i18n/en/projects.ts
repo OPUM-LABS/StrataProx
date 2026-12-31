@@ -556,6 +556,7 @@ export const projects = {
     allReadyText: 'Everything a rebuild needs is there. Look again after larger changes.',
     open: (n: number, all: number) => `${n} of ${all} things ${n === 1 ? 'is' : 'are'} open`,
     openText: 'Best from top to bottom: the first ones weigh the most.',
+    inOrder: (n: number) => (n === 1 ? '1 thing is in order' : `${n} things are in order`),
     states: {
       ok: 'in order',
       missing: 'missing',
@@ -591,7 +592,7 @@ export const projects = {
           `Last read on ${at}. Since then nothing was read: is the server reachable?`,
       },
       guests: {
-        title: 'A backup of every guest',
+        title: 'A backup of every VM and container',
         noGuests: 'There is no VM or container yet. This is looked at with the first one.',
         ok: 'Every guest is in a backup job, and the last ones ended well.',
         notTold:
@@ -983,7 +984,7 @@ export const projects = {
     open: 'Open the change plan',
     title: 'Change a running cluster',
     intro:
-      'Add or remove servers, change Ceph disks or upgrade Proxmox VE on a cluster that runs guests. The project as it is now is kept as the state before the change; you edit the project into the target, and StrataProx plans the way from one to the other, with checks before and after.',
+      'Say what is to be different. StrataProx plans the way there for the cluster that runs, with checks before and after.',
     failedTitle: 'Something has failed',
     failedText:
       'The design stays as it is. StrataProx plans how the broken part goes and the new one comes in.',
@@ -1091,7 +1092,13 @@ export const projects = {
       which: 'Which pool?',
       option: (pool: string, host: string, bad: boolean) =>
         `${pool} on ${host}${bad ? ' · a disk is missing or has errors' : ''}`,
-      bad: 'At the last read, a disk was missing or the pool had errors. If another one fails now, everything on it can be lost.',
+      bad: 'At the last read, a disk was missing or the pool had errors.',
+      noSpare: 'If another one fails now, everything on it can be lost.',
+      spare: (n: number) =>
+        n === 1
+          ? 'One more may fail; with a second one, everything on it is lost.'
+          : `${n} more may fail; then everything on it is lost.`,
+      holds: 'What lies on it:',
       suspects: 'These disks of the pool report trouble themselves:',
       serial: (serial: string) => (serial ? `serial number ${serial}` : 'no serial number'),
       stepsTitle: 'The steps',
@@ -1115,8 +1122,7 @@ export const projects = {
       },
     },
     serverLabel: 'Which server?',
-    noServer: 'not chosen yet',
-    chooseServer: 'Choose the server first',
+    noServer: 'Which server?',
     dead: {
       title: 'First: is it really dead?',
       steps: [

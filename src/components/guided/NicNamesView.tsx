@@ -285,7 +285,7 @@ function Names({
     use.kind === 'free' ? t.table.free : use.kind === 'bond' ? t.table.bond(use.name) : use.name;
   const head = 'py-1.5 pr-4 font-medium';
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[480px] text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-left text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
@@ -390,6 +390,7 @@ function Before({
   const checklistState = useProject((s) => s.checklistState);
   const backupServer = useProject((s) => s.backupServer);
   const updating = useProject((s) => s.updateRound !== undefined);
+  const guests = useProject((s) => s.guests);
   const lines = useMemo(() => {
     const now = Math.max(clock, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
     const project = { config: edited, servers, change, asRuns, checklistState, backupServer };
@@ -401,7 +402,7 @@ function Before({
   if (round) return <p className={muted}>{u.running(Object.keys(round.done).length, round.order.length)}</p>; // prettier-ignore
   const rows = proposed.map((r) => ({ ...r, name: typed[r.key] ?? r.name }));
   const names = renamesOf(rows);
-  const planned = startNicRound(config, servers, names, new Date());
+  const planned = startNicRound(config, servers, names, new Date(), guests);
   const kept = keptCards(rows);
   const all = [...new Set(rows.flatMap((r) => r.cards.map((c) => c.node)))].sort((a, b) => a - b);
   const same = all.filter((n) => !names[String(n)]);

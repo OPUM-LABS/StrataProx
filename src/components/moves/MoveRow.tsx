@@ -120,7 +120,8 @@ export function MoveRow({
         </button>
         <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATE[v.state]}`}>
           {m.states[v.state]}
-          {v.day && `, ${new Date(`${v.day}T12:00:00`).toLocaleDateString(dates)}`}
+          {v.day &&
+            `, ${new Date(`${v.day}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' })}`}
           {v.state === 'confirmed' && v.who && ` (${v.who})`}
         </span>
         <span className="flex flex-wrap gap-1.5">

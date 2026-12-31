@@ -1,6 +1,6 @@
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
-import { backBlocks, currentServer, emptyBlocks, giveUpBlocks, setNoout, unsetNoout, usesHa, withStill } from '../../engine/updateRound.ts'; // prettier-ignore
+import { backBlocks, currentServer, emptyBlocks, giveUpBlocks, seenRunning, setNoout, unsetNoout, usesHa, withStill } from '../../engine/updateRound.ts'; // prettier-ignore
 import type { RoundKind } from '../../lib/serviceTypes.ts';
 import { useT } from '../../i18n/index.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
@@ -103,11 +103,18 @@ export function Empty({
   host,
   onNext,
   onPlan,
-}: PartProps & { onPlan: (round: UpdateRound) => void }) {
+}: Omit<PartProps, 'onNext'> & {
+  /** Those that still run there, as far as anybody knows. */
+  onNext: (still: string[]) => void;
+  onPlan: (round: UpdateRound) => void;
+}) {
   const t = useT().guided.updates;
   const jobs = useRunning();
   const servers = useProject((s) => s.servers);
-  const still = stillOn(jobs, node);
+  const went = wentThrough(jobs, 'empty', node);
+  const seen = seenRunning(round, host, config, servers);
+  const told = stillOn(jobs, node);
+  const still = told.length > 0 ? told : (seen ?? []);
   // Came here since the last read: the plan does not have them yet.
   const wider = withStill(round, host, still, config, servers);
   const isNew = emptyBlocks(wider, host, config)[0]?.commands !== emptyBlocks(round, host, config)[0]?.commands; // prettier-ignore
@@ -150,10 +157,23 @@ export function Empty({
           )}
         </Banner>
       )}
+      {/* Nobody has to say that it is empty where a read can: only who switches it off knows better. */}
+      {mine.length > 0 && !went && still.length === 0 && seen === null && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p>{t.empty.look}</p>
+          <ReadLine primary={jobs === null} />
+        </div>
+      )}
       <Next
-        label={still.length > 0 ? t.empty.anyway : t.empty.done}
-        onNext={onNext}
-        quiet={jobs !== null && blocks.length > 0 && !wentThrough(jobs, 'empty', node)}
+        label={
+          still.length > 0
+            ? t.empty.anyway
+            : mine.length === 0 || went || seen !== null
+              ? t.empty.done
+              : t.empty.unseen
+        }
+        onNext={() => onNext(still)}
+        quiet={mine.length > 0 && !went && (seen === null || still.length > 0)}
       />
     </>
   );

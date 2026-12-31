@@ -252,11 +252,11 @@ function List({
     const [from, to] = [new Date(e.at), last(e)];
     return from.toDateString() === to.toDateString()
       ? time.format(from)
-      : from.toLocaleString(dates, { dateStyle: 'short', timeStyle: 'short' });
+      : from.toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   };
   const head = customers ? j.head : j.head.filter((h) => h !== j.head[3]);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className={`text-xs ${muted}`}>
           <tr>

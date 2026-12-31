@@ -1,5 +1,4 @@
 import { CircleCheck, CircleHelp, Plug, TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
 import { keepText } from '../../engine/backupJobs.ts';
 import {
   alsoDeletes,
@@ -7,10 +6,9 @@ import {
   dedupOf,
   growthOf,
   ownDatastore,
-  serverSettings,
 } from '../../engine/backupServerView.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import { openQuestions } from '../../engine/confirm.ts';
+import { storageFills } from '../../engine/storageFill.ts';
 import { inDays } from '../../engine/forecast.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -24,7 +22,7 @@ import { useReading } from '../service/useReading.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { SubPanel } from '../ui/SubPanel.tsx';
+import { ServerDiffers } from './ServerDiffers.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const head = 'py-1.5 pr-3 font-medium';
@@ -42,6 +40,8 @@ export function BackupServerSection() {
   const there = useProject(
     (x) => x.config.meta.running === true || Object.keys(x.servers).length > 0,
   );
+  const servers = useProject((x) => x.servers);
+  const fill = storageFills(servers).find((x) => x.type === 'pbs');
   const { known, backup } = useReading(useInto());
   if (!facts && !there) return null;
   return (
@@ -67,6 +67,9 @@ export function BackupServerSection() {
         <Told facts={facts} />
       ) : (
         <>
+          <p className="text-sm font-medium">
+            {fill ? s.fillOf(fill.id, Math.round(fill.share * 100)) : s.fillUnknown}
+          </p>
           <p className="text-sm">{s.why}</p>
           {!hasService ? (
             <p className={muted}>{s.byHand}</p>
@@ -135,7 +138,12 @@ function Told({ facts: b }: { facts: BackupServerFacts }) {
           <span className="font-medium">{b.host}</span>
           {b.version && ` · Proxmox Backup Server ${b.version}`}
           <span className={`block ${muted}`}>
-            {s.readAt(new Date(b.collectedAt).toLocaleString(dates))}
+            {s.readAt(
+              new Date(b.collectedAt).toLocaleString(dates, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            )}
           </span>
         </p>
       </div>
@@ -187,88 +195,9 @@ function Told({ facts: b }: { facts: BackupServerFacts }) {
             .join(', ')}
         </p>
       )}
-      {own && !own.failed && <Differences facts={b} />}
+      {own && !own.failed && <ServerDiffers facts={b} />}
       <Jobs facts={b} />
     </>
-  );
-}
-
-/** What the server has set, where the design says something else or nobody has said it yet. */
-function Differences({ facts }: { facts: BackupServerFacts }) {
-  const canEdit = useMayEdit();
-  const t = useT();
-  const b = t.wizard.backup;
-  const s = b.server;
-  const locale = useLocale();
-  const config = useProject((x) => x.config);
-  const take = useProject((x) => x.takeServerSettings);
-  const there = useMemo(() => serverSettings(config, facts), [config, facts]);
-  const { backup } = config;
-  const open = openQuestions(config);
-  const tb = (n: number) => `${t.common.num(String(n))} TB`;
-  const rows = [
-    there.datastore && [s.datastore, backup.datastore ?? 'store1', there.datastore],
-    there.sizeTb && [
-      s.size,
-      backup.pbsDiskTb > 0 ? tb(backup.pbsDiskTb) : s.open,
-      tb(there.sizeTb),
-    ],
-    there.retention && [
-      b.retention,
-      open.includes('retention') ? s.open : keepText(backup.retention, locale),
-      keepText(there.retention, locale),
-    ],
-    there.offsite && [
-      b.offsiteLabel,
-      open.includes('offsite') ? s.open : t.engine.report.no,
-      s.sends,
-    ],
-  ].filter((r) => Array.isArray(r));
-  if (rows.length === 0)
-    return (
-      <p className="flex items-center gap-1.5 text-sm">
-        <CircleCheck
-          className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
-          aria-hidden
-        />
-        {s.same}
-      </p>
-    );
-  return (
-    <SubPanel title={s.differs}>
-      <div className="px-4 py-3.5">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className={muted}>
-              <tr className={line}>
-                {s.differsHead.map((h) => (
-                  <th key={h} scope="col" className={head}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(([what, here, now]) => (
-                <tr key={what} className={line}>
-                  <th scope="row" className={`${head} align-top`}>
-                    {what}
-                  </th>
-                  <td className="py-1.5 pr-3 align-top">{here}</td>
-                  <td className="py-1.5 align-top font-medium">{now}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {canEdit && (
-          <Button variant="primary" className="mt-3" onClick={() => take(there)}>
-            {s.take}
-          </Button>
-        )}
-        <p className={`mt-2 ${muted}`}>{s.takeNote}</p>
-      </div>
-    </SubPanel>
   );
 }
 
@@ -283,7 +212,7 @@ function Jobs({ facts: b }: { facts: BackupServerFacts }) {
   const prune = jobs.find((j) => j.kind === 'prune' && j.keep)?.keep;
   if (jobs.length === 0) return <p className="text-sm">{s.noJobs}</p>;
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="mb-1 text-left text-sm font-medium">{s.jobs}</caption>
         <thead className={muted}>
@@ -338,7 +267,10 @@ function Jobs({ facts: b }: { facts: BackupServerFacts }) {
                     {j.end === null ? s.neverRan : j.ok === false ? s.failed : s.well}
                     {j.end !== null && (
                       <span className={`block ${muted}`}>
-                        {new Date(j.end * 1000).toLocaleString(dates)}
+                        {new Date(j.end * 1000).toLocaleString(dates, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
                       </span>
                     )}
                   </span>

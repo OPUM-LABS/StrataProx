@@ -303,16 +303,6 @@ function wizardSections(config: ProjectConfig): Section[] {
       g('backup'),
       'backup solution target pbs veeam nas datastore size backup-lösung ziel grösse',
     ],
-    ...(config.backup.solution.includes('pbs') && config.meta.running && !config.meta.built
-      ? ([
-          [
-            'backup',
-            'backup-server',
-            (l) => MESSAGES[l].wizard.backup.server.title,
-            'pbs dedup deduplication deduplizierung prune verify sync gc garbage collection namespace',
-          ],
-        ] as Section[])
-      : []),
     ...(plannedJobs(config).length > 0
       ? ([
           [
@@ -530,7 +520,9 @@ export function searchEntries(
     [section('guests-usage')],
     'free space left full storage capacity room for more guests vms memory cpu freier platz speicher voll frei kapazität auslastung load',
   );
-  for (const tab of OUTPUT_TABS)
+  // A cluster that runs is not set up from here again.
+  const tabs = OUTPUT_TABS.filter((x) => !config.meta.running || x === 'overview' || x === 'order' || x === 'export'); // prettier-ignore
+  for (const tab of tabs)
     page(
       `tab-${tab}`,
       'page',
@@ -540,15 +532,16 @@ export function searchEntries(
       [],
       TAB_WORDS[tab] ?? '',
     );
-  page(
-    'plan-topology',
-    'page',
-    [t.output.summary.topology, alt.output.summary.topology],
-    bar.deploymentPlan,
-    toHash({ view: 'output', tab: 'overview' }),
-    [section('plan-topology')],
-    'diagram diagramm drawing zeichnung',
-  );
+  if (!config.meta.running)
+    page(
+      'plan-topology',
+      'page',
+      [t.output.summary.topology, alt.output.summary.topology],
+      bar.deploymentPlan,
+      toHash({ view: 'output', tab: 'overview' }),
+      [section('plan-topology')],
+      'diagram diagramm drawing zeichnung',
+    );
   page(
     'docs',
     'page',

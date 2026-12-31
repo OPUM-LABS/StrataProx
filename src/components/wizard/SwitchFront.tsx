@@ -428,7 +428,18 @@ export function VlanMarks({
   const { line, squares, more } = vlanMarks(vlans, colorOf);
   return (
     <span aria-hidden className="mt-auto flex w-full flex-col gap-0.5">
-      <span className="flex h-1.5 gap-px px-1">
+      {/* A few have room for their numbers; of more, the colours tell, and the legend names them. */}
+      {vlans.tagged.length > 0 && vlans.tagged.length <= 2 && (
+        <span className="flex w-full gap-1 overflow-hidden px-1 font-mono text-[9px] leading-[9px]">
+          {vlans.tagged.map((n, i) => (
+            <span key={n} className="flex items-center gap-0.5">
+              <span className="h-1.5 w-1.5 rounded-[1px]" style={{ background: squares[i] }} />
+              {n}
+            </span>
+          ))}
+        </span>
+      )}
+      <span className={`h-1.5 gap-px px-1 ${vlans.tagged.length > 2 ? 'flex' : 'hidden'}`}>
         {squares.map((color, i) => (
           <span
             key={i}

@@ -326,7 +326,7 @@ function SideBySide({
         x.items.some((i) => i.in.some((p) => p.project === project)),
     );
   return (
-    <div className="overflow-x-auto rounded-sm border border-slate-300 dark:border-slate-700">
+    <div className="relative overflow-x-auto rounded-sm border border-slate-300 dark:border-slate-700">
       <table className="w-full min-w-max text-[13px]">
         <caption className="sr-only">{f.title}</caption>
         <thead>

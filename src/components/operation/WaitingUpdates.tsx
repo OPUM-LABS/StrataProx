@@ -35,7 +35,7 @@ export function WaitingUpdates() {
       {...(told && read ? { description: `${t.asOf(time(read))} ${t.lookedText}` } : {})}
     >
       {told ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[340px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">

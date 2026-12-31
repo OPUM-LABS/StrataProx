@@ -1,6 +1,7 @@
+import { allNodes } from '../../engine/networkRenderer.ts';
 import { rackOpen } from '../../engine/openItems.ts';
 import { priceOf } from '../../lib/price.ts';
-import { ArrowDown, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   BOM_GROUPS,
@@ -20,6 +21,8 @@ import { integerParser, zodParser, type ParseResult } from '../../lib/parsers.ts
 import { openPage } from '../../lib/hashNav.ts';
 import { budget, isYearly, money } from '../../engine/budget.ts';
 import { Segmented } from '../ui/Segmented.tsx';
+import { goToElement } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
@@ -34,7 +37,7 @@ import {
   type CableKind,
   type NicSpeed,
 } from '../../model/schema.ts';
-import { isOrdered, orderKey } from '../../lib/ordered.ts';
+import { beyondOrder, isOrdered, orderedNow, orderKey } from '../../lib/ordered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -71,6 +74,14 @@ export function OrderView() {
   const wanted = toOrder(lines);
   const ticks = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
+  const setOrdered = useProject((s) => s.setOrdered);
+  const ordered = isOrdered(wanted, ticks, config.order?.ordered);
+  const say = (yes: boolean) => {
+    setOrdered(yes ? orderedNow(wanted) : null);
+    // As it was kept before.
+    if (!yes && ticks[orderKey(wanted)]) setStep(orderKey(wanted), false);
+  };
+  const more = ordered ? [] : beyondOrder(wanted, config.order?.ordered);
   /** The parts of a change are listed there; who gets them, and when, is entered here. */
   const changing = useProject((s) => s.change !== undefined);
   const there = lines.filter((l) => l.there);
@@ -93,16 +104,20 @@ export function OrderView() {
 
   return (
     <>
+      {changing && (
+        <Banner tone="info" title={o.inChange}>
+          <Button onClick={() => goToElement(toHash({ view: 'change' }), ['#change-order'])}>
+            {t.projects.change.order}
+          </Button>
+        </Banner>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm">
-          {wanted.length > 0 && isOrdered(wanted, ticks) ? o.isOrdered : o.count(wanted.length)}
+          {wanted.length > 0 && ordered ? o.isOrdered : o.count(wanted.length)}
           {config.meta.running && ` ${o.running}`}
         </p>
-        {config.meta.mode === 'existing' && wanted.length > 0 && !isOrdered(wanted, ticks) && (
-          <Button
-            icon={<Check className="h-4 w-4" aria-hidden />}
-            onClick={() => setStep(orderKey(wanted), true)}
-          >
+        {config.meta.mode === 'existing' && wanted.length > 0 && !ordered && (
+          <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={() => say(true)}>
             {o.allThere}
           </Button>
         )}
@@ -132,6 +147,18 @@ export function OrderView() {
         </Banner>
       )}
 
+      {more.length > 0 && (
+        <Banner tone="warning" title={o.more(more.length)}>
+          <ul className="list-disc pl-5">
+            {more.map((l) => (
+              <li key={l.id}>
+                {l.count} × {t.common.num(l.item)}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
+
       {open.length > 0 && (
         <FormSection id="order-open" title={o.open(open.length)} description={o.openText}>
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
@@ -147,6 +174,7 @@ export function OrderView() {
 
       {servers.length > 0 && (
         <FormSection id="order-servers" title={b.groups.servers}>
+          <ServersThere />
           <Lines lines={servers} perServer prices={prices} />
         </FormSection>
       )}
@@ -166,8 +194,8 @@ export function OrderView() {
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
           <input
             type="checkbox"
-            checked={isOrdered(wanted, ticks)}
-            onChange={(e) => setStep(orderKey(wanted), e.target.checked)}
+            checked={ordered}
+            onChange={(e) => say(e.target.checked)}
             className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
           />
           {o.allOrdered}
@@ -338,7 +366,13 @@ function Line({
           {l.model && l.group !== 'licences' && <Exact line={l.id} item={item} />}
         </div>
         <Button
-          variant="ghost"
+          icon={
+            l.there ? (
+              <ShoppingCart className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <Check className="h-3.5 w-3.5" aria-hidden />
+            )
+          }
           className="col-start-2 w-fit text-xs! @lg:col-start-auto"
           onClick={() => setThere(l.id, !l.there, isThereAlready(config, l.group))}
         >
@@ -347,6 +381,35 @@ function Line({
         </Button>
       </div>
     </li>
+  );
+}
+
+/** Which of the servers are there already: nothing in those is ordered. */
+function ServersThere() {
+  const o = useT().output.order;
+  const config = useProject((s) => s.config);
+  const set = useProject((s) => s.setServerThere);
+  const nodes = allNodes(config);
+  // With all of them there or bought, this is said in the first step of the design.
+  if (nodes.length < 2 || config.meta.running || config.meta.mode === 'existing') return null;
+  const there = config.order?.serversThere ?? [];
+  return (
+    <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+      <legend className="float-left mr-4 font-medium">{o.serversThere}</legend>
+      {nodes.map((n) => (
+        <label key={n.index} className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={there.includes(n.index)}
+            onChange={(e) => set(n.index, e.target.checked)}
+            className="h-4 w-4 accent-accent-500"
+          />
+          <span translate="no" className="font-mono text-[13px]">
+            {n.hostname}
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

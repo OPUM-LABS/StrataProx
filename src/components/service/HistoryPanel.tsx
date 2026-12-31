@@ -26,6 +26,7 @@ import { setZone } from '../../lib/accessApi.ts';
 import { browserZone, sameClock } from '../../lib/firstSteps.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Sparkline } from '../ui/Sparkline.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
@@ -55,7 +56,8 @@ export function HistoryPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (!follows) return;
+    // One that is not connected has no days: the choice below says so.
+    if (!follows || !state?.servers.some((s) => s.id === follows)) return;
     let gone = false;
     readDays(follows).then(
       (days) => !gone && setHistory({ id: follows, days }),
@@ -65,7 +67,7 @@ export function HistoryPanel() {
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [follows]);
+  }, [follows, state]);
   const days = history && history.id === follows ? history.days : null;
   const { own, others } = useConnectedServers(state?.servers);
   const option = (s: ServiceServer) => (
@@ -75,36 +77,45 @@ export function HistoryPanel() {
   );
 
   return (
-    <FormSection id="history" title={t.title} description={t.intro}>
+    <FormSection id="history" title={t.title} description={t.intro} startsFolded={follows !== null}>
       {state?.servers.every((s) => s.machine) && <p className="text-sm">{t.noServers}</p>}
-      {state?.servers.some((s) => !s.machine) && (
-        <div className="flex flex-wrap items-end gap-4">
-          <Field label={t.follows} hint={t.followsHint} className="min-w-64 flex-1">
-            {(id, hint) => (
-              <select
-                id={id}
-                aria-describedby={hint}
-                className={inputClass}
-                value={follows ?? ''}
-                onChange={(e) => setFollows(e.target.value || null)}
-              >
-                <option value="">{t.none}</option>
-                {own.map(option)}
-                {others.length > 0 && <optgroup label={t.others}>{others.map(option)}</optgroup>}
-              </select>
-            )}
-          </Field>
-          <Schedule state={state} onSaved={setState} />
-        </div>
-      )}
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}
-      {follows && !days && !error && <p className="text-sm">{t.loading}</p>}
+      {follows && !days && !error && state?.servers.some((s) => s.id === follows) && (
+        <p className="text-sm">{t.loading}</p>
+      )}
       {follows && days?.length === 0 && <p className="text-sm">{t.empty}</p>}
       {follows && days && days.length > 0 && <Days server={follows} days={days} />}
+      {state?.servers.some((s) => !s.machine) && (
+        <Fold
+          id="history-set"
+          title={t.settings}
+          text={follows ? t.setText(state.schedule.at, state.schedule.keepDays) : t.none}
+          startsOpen={!follows}
+        >
+          <div className="flex flex-wrap items-end gap-4">
+            <Field label={t.follows} hint={t.followsHint} className="min-w-64 flex-1">
+              {(id, hint) => (
+                <select
+                  id={id}
+                  aria-describedby={hint}
+                  className={inputClass}
+                  value={follows ?? ''}
+                  onChange={(e) => setFollows(e.target.value || null)}
+                >
+                  <option value="">{t.none}</option>
+                  {own.map(option)}
+                  {others.length > 0 && <optgroup label={t.others}>{others.map(option)}</optgroup>}
+                </select>
+              )}
+            </Field>
+            <Schedule state={state} onSaved={setState} />
+          </div>
+        </Fold>
+      )}
     </FormSection>
   );
 }

@@ -170,7 +170,7 @@ describe('the service', () => {
     expect(nights.map((n) => n.id).sort()).toEqual([NORD, sued].sort());
     const whose = ofNight(customers);
     const report = nightReport('en', [], nights, (p) => customers.nameOf(whose(p.id)));
-    expect(report.body).toContain('Warranty.pdf · ends on 31/03/2027');
+    expect(report.body).toContain('Warranty.pdf · ends on 31 Mar 2027');
     expect(report.body).toContain('Sonnental · Files');
     expect(report.counts.due).toBe(2);
     // Once it is over it is news again.

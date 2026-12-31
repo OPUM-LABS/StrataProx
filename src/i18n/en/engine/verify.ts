@@ -91,6 +91,8 @@ export const verify = {
   poolMissing: (name: string) => `ZFS pool ${name} is missing`,
   poolHealthUnknown: (name: string) => `State of the ZFS pool ${name} not read`,
   pool: (name: string, health: string) => `ZFS pool ${name}: ${health}`,
+  storageUnlisted: (id: string) =>
+    `Storage ${id} is there, but the server does not say whether it is active`,
   storageMissing: (id: string) => `Storage ${id} is not set up`,
   storageActive: (id: string) => `Storage ${id} is available`,
   storageInactive: (id: string) => `Storage ${id} is not available`,

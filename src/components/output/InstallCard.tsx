@@ -117,7 +117,12 @@ export function InstallCard({
         )}
       </div>
       {/* Focusable so the table can be scrolled with the keyboard on narrow screens. */}
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={s.tableCaption}>
+      <div
+        className="relative overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={s.tableCaption}
+      >
         <table className="w-full min-w-[560px] text-sm">
           <caption className="sr-only">{s.tableCaption}</caption>
           <thead>

@@ -3,7 +3,8 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
-import { newestBackup, storedBackups } from './backupState.ts';
+import { newestBackup, storedBackups } from './storedBackups.ts';
+import { isUseless, worthOf } from './guestCover.ts';
 import { realDevices } from './deviceChoice.ts';
 import { sameKind } from './guestCompare.ts';
 import { guestNetworks, networkCalled } from './guestGuide.ts';
@@ -104,8 +105,6 @@ export interface TableRow {
   cells: Record<TableColumn, TableCell>;
 }
 
-/** A backup older than this is a missed one, as in backupState.ts. */
-const OLD_BACKUP_DAYS = 8;
 const NOTHING: TableCell = { text: '–', sort: null, tone: 'muted' };
 
 export function guestTable(
@@ -125,7 +124,8 @@ export function guestTable(
   const stored = storedBackups(reads);
   const networks = guestNetworks(config, plan, locale);
   const readAt = reads.map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
-  const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale]);
+  const day = (seconds: number) =>
+    new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale], { dateStyle: 'medium' });
   const { ownJobs } = derive(config);
 
   const words = (list: readonly string[]): TableCell =>
@@ -237,8 +237,7 @@ export function guestTable(
             text: day(backup.newest),
             sort: backup.newest,
             title: backup.verified === false ? t.damaged(backup.storage) : t.inStorage(backup.storage), // prettier-ignore
-            ...(backup.verified === false ||
-            (Date.parse(readAt) || 0) / 1000 - backup.newest > OLD_BACKUP_DAYS * 86_400
+            ...(isUseless(worthOf(stored, live!.id, Date.parse(readAt) || 0))
               ? { tone: 'warn' }
               : {}),
           }
@@ -248,7 +247,7 @@ export function guestTable(
       backups: backup ? count(backup.count, t.inStorage(backup.storage)) : NOTHING,
       backupSize: backup?.bytes
         ? {
-            text: num(backup.bytes / 1e9),
+            text: num(Math.round((backup.bytes / 2 ** 30) * 10) / 10),
             sort: backup.bytes,
             ...(backup.type === 'pbs' ? { title: t.beforeDedup } : {}),
           }

@@ -4,7 +4,8 @@ import type { ProjectData } from '../model/schema.ts';
 import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.ts';
 import type { BackupStanding } from '../lib/backupTypes.ts';
 import { runningState } from '../lib/operation.ts';
-import { newestBackup, offsiteCopy, storedBackups } from './backupState.ts';
+import { offsiteCopy } from './backupState.ts';
+import { guestCover, isUseless } from './guestCover.ts';
 
 /**
  * What would be missing if the whole cluster were lost today (PLAN.md, “Rebuild after a loss”,
@@ -79,8 +80,6 @@ const FILE_DAYS = 30;
 const YEAR = 366;
 /** What somebody saw in another backup product counts for a quarter. */
 const LOOKED_DAYS = 92;
-/** The newest backup of a guest is older only when a job was missed, also a weekly one. */
-const BACKUP_DAYS = 8;
 
 const older = (at: string, days: number, now: number) => now - Date.parse(at) > days * DAY;
 
@@ -118,27 +117,22 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   const reads = Object.values(currentReads(project.servers)).sort((a, b) =>
     b.collectedAt.localeCompare(a.collectedAt),
   );
-  const list = reads.find((f) => f.guests.list !== null)?.guests.list;
+  const list = guestCover(config, project.servers, now);
   if (!list) return { id, state: 'unknown' };
-  const without = list.filter((g) => g.check?.backup === false);
-  if (without.length > 0) return { id, state: 'missing', names: without.map(nameOf) };
+  const without = list.filter((c) => c.job === false);
+  if (without.length > 0)
+    return { id, state: 'missing', names: without.map((c) => nameOf(c.guest)) };
   // On a server the last job can be of one guest only; a failed one is worth a look all the same.
   const failed = reads.filter((f) => f.backups?.[0]?.result === 'failed').map((f) => f.host);
   if (failed.length > 0) return { id, state: 'missing', why: 'failed', names: failed.sort() };
   // In a job is not enough: there has to be one, not too old and not damaged.
-  const stored = storedBackups(reads);
-  if (stored?.length) {
-    const useless = list.filter((g) => {
-      const b = newestBackup(stored, g.id);
-      return !b || b.verified === false || now / 1000 - b.newest > BACKUP_DAYS * 86_400;
-    });
-    if (useless.length > 0)
-      return { id, state: 'missing', why: 'unusable', names: useless.map(nameOf) };
-  }
-  if (!list.every((g) => typeof g.check?.backup === 'boolean')) return { id, state: 'unknown' };
+  const useless = list.filter((c) => isUseless(c.worth));
+  if (useless.length > 0)
+    return { id, state: 'missing', why: 'unusable', names: useless.map((c) => nameOf(c.guest)) };
+  if (list.some((c) => c.job === null)) return { id, state: 'unknown' };
   // Nothing says how the backups are: neither their storages nor the last runs were read.
   const ran = (host: string) => (reads.find((f) => f.host === host)?.backups?.length ?? 0) > 0;
-  const proven = Boolean(stored?.length) || list.every((g) => ran(g.node));
+  const proven = list.every((c) => c.worth !== 'unknown' || ran(c.guest.node));
   return proven ? { id, state: 'ok' } : { id, state: 'unknown', why: 'notTold' };
 }
 

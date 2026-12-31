@@ -201,7 +201,14 @@ function OtherServers({
                 <p className="font-mono text-sm font-medium break-all">{s.address}</p>
                 <p className={muted}>
                   {s.last
-                    ? t.last(new Date(s.last.at).toLocaleString(dates), s.last.name, s.last.servers)
+                    ? t.last(
+                        new Date(s.last.at).toLocaleString(dates, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        }),
+                        s.last.name,
+                        s.last.servers,
+                      )
                     : t.never}
                 </p>
                 <p className={muted}>{usersText(s, t)}</p>
@@ -248,7 +255,8 @@ function ServerRow({
   // What the block puts right: the key, or the collector it starts.
   const broken = s.outdated || s.error?.kind === 'denied' || s.error?.kind === 'failed';
   const dates = useDateLocale();
-  const time = (at: string) => new Date(at).toLocaleString(dates);
+  const time = (at: string) =>
+    new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   /** Puts the script of this version there. */
   const renew = (
     <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">

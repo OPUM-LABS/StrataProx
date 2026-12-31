@@ -339,7 +339,9 @@ export const change = {
     backupsUnread: (host: string) =>
       `${host}: the last backups were not read. The server is not connected, or its key still uses an older script.`,
     noBackupYet: (host: string) => `${host}: no finished backup was found.`,
-    backupFailed: (host: string, age: string) => `${host}: the last backup failed (${age}).`,
+    /** `guests`: those without a backup of that run, '' = nobody tells. */
+    backupFailed: (host: string, age: string, guests: string) =>
+      `${host}: the last backup failed (${age})${guests && `, without a new one: ${guests}`}.`,
     backupWarnings: (host: string, age: string) =>
       `${host}: the last backup ended with warnings (${age}).`,
     backupOk: (host: string, age: string) => `${host}: the last backup ended well (${age}).`,
@@ -516,6 +518,14 @@ export const change = {
     guestsTitle: (host: string) => `Start the other guests of ${host} elsewhere`,
     guestsDetail: (host: string, disks: 'shared' | 'replica' | 'local', ha: boolean) =>
       `${ha ? `HA guests are back already. ` : ''}${disks === 'shared' ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : disks === 'local' ? `The disks of ${host}'s guests were only on ${host}: restore the guests from backups on a server that stays, instead of moving their configuration.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`} Do not move a guest that HA already started.`,
+    /** Some of its guests were on its own disks. */
+    someLost: (host: string) =>
+      `Not all of them: what lay on the disks of ${host} itself is gone with it and comes back from a backup.`,
+    fromBackup: (guest: string, storage: string) =>
+      `${guest} was on ${storage}, on its own disks: restore it from a backup, do not move its configuration`,
+    noBackup: (guest: string, storage: string) =>
+      `${guest} was on ${storage}, on its own disks, and no backup of it is known: keep the disks of this server, they are all there is`,
+    wasOff: (guest: string) => `${guest} was off: leave it off`,
     guestsList: '# its guests',
     guestsMove: '# one per guest',
     guestsStart: (host: string) => `# on ${host}`,
@@ -752,6 +762,8 @@ export const change = {
   interruption: {
     title: 'Interruption:',
     none: 'none. Nothing that runs is touched.',
+    byHand:
+      'not known. StrataProx does not plan a part of this change, see below: what stands still depends on how you do it.',
     guestNetwork:
       'each guest loses its network for a few seconds when it is moved to its new network, one at a time.',
     reload:
@@ -996,6 +1008,7 @@ export const change = {
     removeTitle: 'Pull the cables nothing uses any more',
     removeDetail:
       'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',
+    nowCalled: (port: string) => `this port is called ${port} by now`,
     line: (sw: string, port: string, to: string, old = false) =>
       port
         ? `# ${sw}, port ${port}: ${to}`

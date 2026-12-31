@@ -4,7 +4,7 @@ import { currentReads, type ServerDisk, type ServerFacts } from '../model/server
 import { diskState, yearsLeft, type WearState } from './measuredWear.ts';
 import { allNodes } from './networkRenderer.ts';
 import { isBeside, placeName, realUses, type RealUse } from './realStorage.ts';
-import { POOL_FULL, STORE_FULL, storageFills } from './storageFill.ts';
+import { fullAt, shareOf, STORE_FULL, storageFills } from './storageFill.ts';
 
 /**
  * The storages of a running cluster as one table: a row for each of them, a column for each
@@ -61,10 +61,6 @@ const keyOf = (u: RealUse): string =>
     : isBeside(u)
       ? `${u.kind} ${placeName(u)}`
       : u.storages.join(', ');
-export const shareOf = (u: Pick<RealUse, 'usedBytes' | 'sizeBytes'>): number | null =>
-  u.sizeBytes && u.usedBytes !== undefined ? u.usedBytes / u.sizeBytes : null;
-export const limitOf = (u: Pick<RealUse, 'kind'>): number =>
-  u.kind === 'zfs' ? POOL_FULL : STORE_FULL;
 
 const BAD: readonly WearState[] = ['failing', 'worn', 'soon', 'errors'];
 
@@ -77,7 +73,7 @@ function looksOf(uses: ReadonlyMap<number, RealUse[]>, servers: Servers): Look[]
     for (const u of list) {
       const at = { row: keyOf(u), node, host: u.host };
       const share = shareOf(u);
-      if (share !== null && share >= limitOf(u))
+      if (share !== null && share >= fullAt(u.kind))
         out.push({ ...at, bad: true, what: 'full', percent: Math.round(share * 100) });
       if (u.layout && f.zfs?.some((z) => z.name === u.name && !z.well))
         out.push({ ...at, bad: true, what: 'pool' });

@@ -469,6 +469,8 @@ export const service: Translation<typeof en> = {
       'Verbunden unter „Betrieb → Verbindungen“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
     noServers:
       'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Betrieb → Verbindungen“.',
+    settings: 'Welche Server, wann sie ausgelesen werden und wie lange es bleibt',
+    setText: (at, days) => `Jede Nacht um ${at}, ${days} Tage behalten`,
     schedule: 'Nächtliches Auslesen',
     at: 'Uhrzeit',
     atHint: (zone) => `24 Stunden, in der Zeitzone von StrataProx: ${zone}.`,

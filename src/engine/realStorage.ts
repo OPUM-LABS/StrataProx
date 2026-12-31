@@ -84,7 +84,12 @@ export function unusedDisks(servers: Servers, node: number): RealDisk[] {
 export function unclearDisks(servers: Servers, node: number): ServerDisk[] {
   const f = currentReads(servers)[String(node)];
   const taken = new Set(f?.diskUse?.flatMap((u) => u.disks));
-  return f?.diskUse ? f.disks.filter((d) => !taken.has(d.name) && d.used) : [];
+  if (!f?.diskUse) return [];
+  const open = f.disks.filter((d) => !taken.has(d.name) && d.used);
+  // A read that does not name the disks of Ceph says how many there are: the same number is them.
+  const osds = Object.values(currentReads(servers)).find((x) => x.cephCluster?.osds)?.cephCluster?.osds?.filter((o) => o.host === f.host).length ?? 0; // prettier-ignore
+  const solid = open.filter((d) => !d.rotational);
+  return osds > 0 && solid.length === osds ? open.filter((d) => d.rotational) : open;
 }
 
 /** Files of others: no storage of Proxmox VE lies on it. */

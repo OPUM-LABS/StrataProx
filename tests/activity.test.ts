@@ -221,7 +221,7 @@ describe('the panel', () => {
   it('leads to where each thing is', () => {
     const to = (more: Partial<ActivityItem>, runs = false) => placeOf(item('pve1', more), runs);
     expect(to({ of: 'cluster' })!.route).toEqual({ view: 'wizard', step: 'servers' });
-    expect(to({ of: 'cluster' }, true)!.route).toEqual({ view: 'status' });
+    expect(to({ of: 'cluster' }, true)!.route).toEqual({ view: 'operation' });
     expect(to({ of: 'device' }, true)!.route).toEqual({ view: 'connections' });
     // Put right where it is connected.
     expect(to({ of: 'cluster', state: 'failed' }, true)!.route).toEqual({ view: 'connections' });

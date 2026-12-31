@@ -117,7 +117,7 @@ export const wizard: Translation<typeof en> = {
       planned: {
         label: 'Noch nicht gekauft',
         description:
-          'Du planst alles und gibst die Hardware von Hand ein. Die Server stehen auf der Bestellliste.',
+          'Du planst alles und gibst die Hardware von Hand ein. Die Server stehen auf der Bestellliste; sind einige schon da, hak sie dort an.',
         line: 'Sie kommen auf die Bestellliste',
       },
       bare: {
@@ -210,6 +210,7 @@ export const wizard: Translation<typeof en> = {
     vcpu: 'vCPUs aller Gäste',
     vcpuHint: 'VMs und Container zusammen.',
     count: 'Wie viele VMs werden es?',
+    countOwn: 'Die Summen darunter sind deine eigenen; diese Zahl ändert sie nicht.',
     countHint: (ram, vcpus) =>
       `Nur wenn du die Summen noch nicht kennst: StrataProx trägt dann für jede ${ram} GB RAM und ${vcpus} vCPUs ein, wie sie ein Büro-Server meist hat. Korrigiere danach die beiden Summen.`,
     guestRam: 'RAM aller Gäste (GB)',
@@ -1339,6 +1340,8 @@ export const wizard: Translation<typeof en> = {
     selected: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
     createBond: 'Bond erstellen',
     vmsOn: (bridge) => `VMs auf ${bridge}`,
+    renamed: (list) =>
+      `Ports sind vom langsamsten zum schnellsten nummeriert, darum heissen sie jetzt anders: ${list}. Eine gedruckte Kabelliste stimmt nicht mehr.`,
     jumboNot: (link, hosts, numbered) =>
       `Nicht auf ${link}${hosts && ` von ${hosts}`}: Dort läuft das Management ungetaggt, und es braucht normale Pakete. Leg es auf einen anderen Port, oder ${numbered ? 'lass den Server das Tag setzen (Netze → Management → „VLAN-Tag kommt“)' : 'gib ihm eine VLAN-ID und lass den Server das Tag setzen'}.`,
     bondText: {
@@ -1549,6 +1552,8 @@ export const wizard: Translation<typeof en> = {
       `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Das ist das Höchste: ein Backup pro Tag, jede Änderung an einer anderen Stelle, nichts komprimiert. Gewöhnlich trifft die Hälfte der Änderungen wieder dieselben Stellen, und die Kompression spart etwa 30 %; Filme, Bilder und verschlüsselte Daten lassen sich kaum komprimieren.`,
     guestsLeft: (n) => (n === 1 ? '1 Gast ist in keinem Job.' : `${n} Gäste sind in keinem Job.`),
     server: {
+      fillOf: (id, percent) => `${id} ist zu ${percent} % voll.`,
+      fillUnknown: 'Wie voll er ist, sagt das letzte Auslesen nicht.',
       title: 'Backup-Server jetzt',
       question: 'Was sagt der Backup-Server selbst?',
       why: 'Ist der Backup-Server verbunden, sagt er, wie lange der Platz reicht, wie seine Jobs endeten und was er aufbewahrt. StrataProx übernimmt dann seine Einstellungen in die Planung, statt dich zu fragen. Es liest nur.',
@@ -1605,12 +1610,17 @@ export const wizard: Translation<typeof en> = {
         `Hier löschen zwei Stellen: Proxmox VE nach seinem Backup-Job (behält ${own}) und der Backup-Server (behält ${server}). Ein Backup ist weg, sobald es eine von beiden fallen lässt, also zählt die kürzere Regel. Soll nur der Backup-Server entscheiden, stell im Job von Proxmox VE „Alle Backups behalten“ ein.`,
       neverRan: 'lief noch nie',
     },
+    there: {
+      title: 'Jetzt auf den Servern',
+      look: 'Was gesichert ist und wie voll es ist, siehst du unter Betrieb.',
+      full: (host, percent) => `${host} ist zu ${percent} % voll.`,
+    },
     stored: {
       now: {
         title: 'Jetzt ein Backup machen',
-        text: 'Von einem Gast, ohne auf den nächsten Lauf zu warten. Er läuft dabei weiter.',
-        which: 'Von welchem Gast?',
-        choose: 'Gast wählen …',
+        text: 'Ohne auf den nächsten Lauf zu warten. Die VM läuft dabei weiter.',
+        which: 'Von welcher?',
+        choose: 'Wählen …',
         steps: (guest, host, storage, pbs) =>
           `1. Öffne die Weboberfläche von ${host} und klicke links ${guest} an.
 2. Klicke in der Liste daneben auf „Backup“, dann oben auf „Backup jetzt erstellen“.
@@ -1623,20 +1633,36 @@ ${
 5. Lies hier die Server noch einmal: Die rote Zeile ist weg, wenn alles gut ist.`,
         command: (host) => `Als Befehl, auf ${host}`,
       },
-      title: 'Backups der Gäste',
-      question: 'Welche Gäste haben Backups, und wie gross sind sie?',
-      guest: 'Gast',
+      title: 'Backups der VMs und Container',
+      question: 'Welche davon kämen zurück?',
+      sum: (well, all) =>
+        well === all
+          ? all === 1
+            ? 'Die einzige VM hat ein Backup.'
+            : `Alle ${all} VMs und Container haben ein Backup.`
+          : `${well} von ${all} VMs und Containern haben ein Backup, auf das du dich verlassen kannst.`,
+      notTold: 'Welche Backups es gibt, sagt das letzte Auslesen nicht.',
+      job: 'In einem Job',
+      yes: 'ja',
+      noJob: 'in keinem',
+      withoutDisks: (disks) => `ohne ${disks}`,
+      none: 'kein Backup',
+      missed: 'der letzte Lauf schlug fehl',
+      daysOld: (n) => `${n} Tage alt`,
+      copies: (n) => (n === 1 ? '1 Backup' : `${n} Backups`),
+      goneTitle: (n) =>
+        n === 1 ? 'Backups von 1 VM, die weg ist' : `Backups von ${n} VMs, die weg sind`,
+      goneText: 'Sie sind auf keinem Server mehr, ihre Backups brauchen aber weiter Platz.',
+      guest: 'VM oder Container',
       storage: 'Speicher',
       size: 'Grösse',
       count: 'Backups',
       newest: 'Neustes',
       checked: 'Dessen Prüfung',
       unknown: 'Unbekannter Gast',
-      gone: 'nicht mehr auf den Servern',
       sound: 'in Ordnung',
       damaged: 'beschädigt',
       notYet: 'noch nicht',
-      without: (names) => `Kein Backup gefunden von: ${names}`,
       cover: {
         title: (n) =>
           n === 1 ? '1 Gast ist in keinem Backup-Job' : `${n} Gäste sind in keinem Backup-Job`,
@@ -1645,6 +1671,8 @@ ${
           `Sie kommen in den Job ${id}, der ${n === 1 ? '1 Gast' : `${n} Gäste`} sichert: ${schedule}, auf ${storage}. Die anderen darin bleiben.`,
         make: (schedule, storage) =>
           `Sie erhalten einen eigenen Job, ${schedule}, auf ${storage}, denn die anderen Jobs lassen sie aus.`,
+        room: (tb, storage) =>
+          `Ihre Disks sind zusammen ${tb} gross. Das erste Backup braucht bis zu so viel auf ${storage}: Schau nach, ob das dort frei ist.`,
         none: 'StrataProx kennt hier keinen Speicher für Backups. Richte in Proxmox VE einen ein und lies die Server nochmals aus.',
         byHand: 'Oder führe den Befehl selbst aus, auf einem beliebigen Server',
         done: 'Sie sind im Job. Das erste Backup entsteht beim nächsten Lauf. Lies die Server nochmals aus, damit jede Seite es weiss.',
@@ -1653,12 +1681,6 @@ ${
       fewer: 'Weniger zeigen',
       dedupNote:
         'Die Grösse ist die des neusten Backups vor der Deduplizierung. Wie viel ein Gast auf dem Backup-Server wirklich belegt, lässt sich nicht sagen, weil sich die Gäste dort ihre Daten teilen.',
-      noSizes:
-        'Die Server wurden ausgelesen, bevor StrataProx die Grössen lesen konnte. Lies sie noch einmal aus, um sie zu sehen.',
-      goneNote: (n) =>
-        n === 1
-          ? 'Einer dieser Gäste ist weg, seine Backups brauchen aber weiter Platz.'
-          : `${n} dieser Gäste sind weg, ihre Backups brauchen aber weiter Platz.`,
     },
     channelTest:
       'Läuft er schon? Proxmox VE schickt einen Test: Rechenzentrum → Benachrichtigungen → das Ziel wählen → Testen.',

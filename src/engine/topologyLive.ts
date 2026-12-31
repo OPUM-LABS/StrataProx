@@ -10,7 +10,7 @@ import { openQuestions } from './confirm.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { isBeside, placeName, realUses } from './realStorage.ts';
-import { cephFill, storageFills } from './storageFill.ts';
+import { cephFill, shareOf, storageFills } from './storageFill.ts';
 import { switchCabling, uplinksOf } from './switchFailure.ts';
 import { poolId, type LightState, type Looks, type PoolLook } from './topologyFront.ts';
 import type { LiveState } from './topologySigns.ts';
@@ -21,7 +21,7 @@ export const poolsOf = (config: ProjectConfig, servers: Record<string, ServerFac
     (realUses(servers, node) ?? []).filter(isBeside).map((u) => ({
       ...{ id: poolId(node, placeName(u)), node, name: placeName(u) },
       ...{ kind: u.kind, layout: u.layout, set: u.set },
-      share: u.sizeBytes && u.usedBytes !== undefined ? u.usedBytes / u.sizeBytes : null,
+      share: shareOf(u),
     })),
   );
 

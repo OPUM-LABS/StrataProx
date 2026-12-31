@@ -1,6 +1,7 @@
 import type { Guest } from '../model/guests.ts';
 import { netName, netsApart, sameKind } from './guestCompare.ts';
 import { guestNetworks } from './guestGuide.ts';
+import { asOf, coverOf, guestsRead } from './guestCover.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, nodeCompute } from '../model/derive.ts';
@@ -45,7 +46,7 @@ const newestFirst = (reads: Reads) =>
 export function backupLines(
   config: ProjectConfig,
   reads: Reads,
-  now: number,
+  clock: number,
   locale: Locale,
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
@@ -54,7 +55,8 @@ export function backupLines(
   if (solution === 'other')
     return [{ state: 'unknown', aside: true, text: t.otherBackup(product) }];
   const all = newestFirst(reads);
-  const list = all.find((f) => f.guests.list !== null)?.guests.list;
+  const now = asOf(all, clock);
+  const list = guestsRead(all);
   if (!list) return [{ state: 'unknown', text: t.guestsUnknown }];
   if (list.length === 0) return [{ state: 'pass', text: t.noGuests }];
   const lines: CheckLine[] = [];
@@ -88,12 +90,14 @@ export function backupLines(
     const hours = Math.max(0, Math.round((now - last.end * 1000) / 3_600_000));
     const recent = now - last.end * 1000 <= RECENT_BACKUP_MS;
     const age = hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24));
+    const missed = coverOf(list, all, now).filter((c) => c.missed && c.guest.node === f.host).map((c) => name(c.guest)); // prettier-ignore
     if (last.result === 'failed')
       lines.push({
         state: 'fail',
         help: 'backupFailed',
         key: `backup:${f.host}`,
-        text: t.backupFailed(f.host, age),
+        host: f.host,
+        text: t.backupFailed(f.host, age, missed.join(', ')),
       });
     else if (last.result === 'warnings')
       lines.push({ state: 'unknown', text: t.backupWarnings(f.host, age) });

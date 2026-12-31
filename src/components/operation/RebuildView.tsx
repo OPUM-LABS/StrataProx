@@ -114,7 +114,7 @@ export function RebuildView({
     c.kind === 'night'
       ? dayText(c.night.day)
       : c.kind === 'last'
-        ? t.last(new Date(c.at).toLocaleString(dates))
+        ? t.last(new Date(c.at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }))
         : t.design;
 
   const choose = (key: string) => {

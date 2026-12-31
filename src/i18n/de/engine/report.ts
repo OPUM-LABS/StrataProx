@@ -60,6 +60,7 @@ export const report: Translation<typeof en> = {
   disclaimer: 'Dieser Plan ist ohne Gewähr.',
   approved: {
     label: 'Geprüft und freigegeben',
+    not: 'noch nicht',
     by: (who, on) => `Geprüft und freigegeben von ${who}, am ${on}.`,
   },
   yes: 'Ja',
@@ -412,6 +413,14 @@ export const report: Translation<typeof en> = {
         'Die Daten liegen auf zwei zentralen Speichersystemen, die sich ständig gegenseitig spiegeln.',
     },
     backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
+    backups: {
+      planned: 'Backups sind geplant und laufen dann regelmässig.',
+      unknown: 'Es gibt Backup-Jobs. Wie es den Backups geht, sagt kein Auslesen.',
+      read: (well, all) =>
+        well === all
+          ? `Jede VM und jeder Container hat ein aktuelles Backup (${all}).`
+          : `${well} von ${all} VMs und Containern haben ein Backup, auf das Verlass ist.`,
+    },
     restore: {
       tested: (day) =>
         `Zuletzt wurde am ${day} zum Test ein Backup wiederhergestellt, und es funktionierte.`,
@@ -536,6 +545,8 @@ export const report: Translation<typeof en> = {
     roomStop: 'Einige oder alle Systeme stehen still, bis der Raum wieder verfügbar ist.',
     data: 'Daten werden gelöscht oder von Schadsoftware verschlüsselt',
     dataRestore: 'Die betroffenen Systeme werden aus einem Backup wiederhergestellt.',
+    dataExcept: (names) =>
+      `Diese nicht: Sie haben kein Backup, das sich wiederherstellen liesse, und wären verloren: ${names}.`,
     dataReach: (span) =>
       `Nach den Regeln der Aufbewahrung reichen die ältesten Backups ${span} zurück.`,
     dataLost: 'Die Daten sind verloren, weil Backups nicht Teil dieses Plans sind.',

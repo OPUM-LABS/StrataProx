@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { currentReads, type MemoryPeaks } from '../../model/serverFacts.ts';
+import { FormSection } from '../ui/FormSection.tsx';
 import { useProject } from '../../store/projectStore.ts';
 
 const kind = 'px-2 py-1.5 align-top text-xs leading-5 font-normal';
@@ -15,10 +16,16 @@ export function MemoryTable() {
     () => Object.values(currentReads(servers)).filter((f) => f.memoryPeaks),
     [servers],
   );
-  if (read.length === 0) return null;
+  if (Object.keys(servers).length === 0) return null;
+  if (read.length === 0)
+    return (
+      <FormSection id="op-memory" title={t.title}>
+        <p className="text-sm">{t.unread}</p>
+      </FormSection>
+    );
   const num = (n: number) => T.common.num(String(Math.round(n * 10) / 10));
   const time = (at: string) =>
-    new Date(at).toLocaleString(dates, { dateStyle: 'short', timeStyle: 'short' });
+    new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const cell = (key: string, value: string | null, at = '') => (
     <td key={key} className="px-2 py-1.5 align-top tabular-nums">
       {value ?? '–'}
@@ -36,9 +43,7 @@ export function MemoryTable() {
   const ram = (key: string, p: MemoryPeaks['day']) =>
     p ? cell(key, t.of(num(p.ram.freeGb), num(p.ram.totalGb)), p.ram.at) : cell(key, null);
   return (
-    <div data-section="op-memory" className="flex flex-col gap-1">
-      <h3 className="text-sm font-semibold">{t.title}</h3>
-      <p className="text-xs text-slate-600 dark:text-slate-400">{t.text}</p>
+    <FormSection id="op-memory" title={t.title} description={t.text}>
       <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
@@ -79,6 +84,6 @@ export function MemoryTable() {
           </tbody>
         </table>
       </div>
-    </div>
+    </FormSection>
   );
 }

@@ -49,9 +49,14 @@ function Row({ routine }: { routine: Routine }) {
   const locale = useLocale();
   const record = useProject((s) => s.recordRoutine);
   const [editing, setEditing] = useState(false);
+  /** Recorded here just now, for another day. */
+  const [saved, setSaved] = useState<string | null>(null);
   const today = localDay();
   const show = (day: string) =>
-    new Date(`${day}T00:00:00Z`).toLocaleDateString(dates, { timeZone: 'UTC' });
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(dates, {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    });
   const urgent = state === 'overdue' || state === 'today' || state === 'problem';
   const Icon =
     state === 'problem' ? TriangleAlert : state === 'later' ? CalendarCheck : CalendarClock;
@@ -149,7 +154,7 @@ function Row({ routine }: { routine: Routine }) {
           </Button>
         )}
       </div>
-      <div className="flex flex-col gap-2 pl-8 print:hidden">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pl-8 print:hidden">
         <Fold label={o.task.how} title={step.title}>
           {step.detail && (
             <StepText text={step.detail} className="text-sm text-slate-600 dark:text-slate-400" />
@@ -174,13 +179,28 @@ function Row({ routine }: { routine: Routine }) {
           {!step.detail && !step.commands && <p className="text-sm">{o.task.nothing}</p>}
         </Fold>
         <Fold label={o.task.record} title={step.title}>
-          <RecordForm routine={routine} />
+          <RecordForm routine={routine} onSaved={(day) => setSaved(day === today ? null : day)} />
         </Fold>
         <button type="button" onClick={() => setEditing(true)} className={`${SUMMARY} w-fit`}>
           <Pencil aria-hidden className="h-3.5 w-3.5" />
           {o.task.change}
           <span className="sr-only">: {step.title}</span>
         </button>
+        {saved && (
+          <p role="status" className="flex basis-full flex-wrap items-center gap-2 text-sm">
+            {o.task.recorded(show(saved))}
+            <Button
+              icon={<Undo2 aria-hidden className="h-4 w-4" />}
+              onClick={() => {
+                record(step.key, null, { who: recordedBy() });
+                setSaved(null);
+              }}
+            >
+              {o.task.undo}
+              <span className="sr-only">: {step.title}</span>
+            </Button>
+          </p>
+        )}
         {editing && <TaskEditor step={step} onClose={() => setEditing(false)} />}
       </div>
     </li>
@@ -198,7 +218,7 @@ function Fold({
   children: React.ReactNode;
 }) {
   return (
-    <details className="group/fold">
+    <details className="group/fold open:basis-full">
       <summary className={SUMMARY}>
         <ChevronRight
           aria-hidden
@@ -213,7 +233,13 @@ function Fold({
 }
 
 /** Done on another day, by someone, or with something that went wrong. */
-function RecordForm({ routine: { step, last } }: { routine: Routine }) {
+function RecordForm({
+  routine: { step, last },
+  onSaved,
+}: {
+  routine: Routine;
+  onSaved: (day: string) => void;
+}) {
   const t = useT().output.operation.task;
   const clear = useT().output.view.routines.clear;
   const record = useProject((s) => s.recordRoutine);
@@ -231,6 +257,7 @@ function RecordForm({ routine: { step, last } }: { routine: Routine }) {
         if (!possible) return;
         rememberRecordedBy(who.trim());
         record(step.key, day, { title: step.title, who: who.trim(), result, note: note.trim() });
+        onSaved(day);
         setNote('');
         setResult('ok');
         const fold = e.currentTarget.closest('details');

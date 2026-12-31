@@ -328,7 +328,8 @@ export function guestGaps(
   const swap = guestSwap(found, live.servers);
   const { ownJobs } = derive(config);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
-  const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale]);
+  const date = (seconds: number) =>
+    new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale], { dateStyle: 'medium' });
   // By its address: on another server there is another card at it, or none.
   const rawCards = (check.devices ?? [])
     .filter((d) => d.type === 'pci' && !d.ref.startsWith('mapping:'))
@@ -338,7 +339,7 @@ export function guestGaps(
   return {
     memory: [wasFull, wasKilled].filter((x) => x !== null),
     warnings: [
-      ...(check.backup === false && !ownJobs && found.running ? [t.noBackup] : []),
+      ...(check.backup === false && !ownJobs ? [t.noBackup] : []),
       ...(guest.ha && rawCards.length > 0 ? [t.haCard(rawCards.join(', '))] : []),
       ...(check.backup !== false && check.noBackup.length > 0 && !ownJobs
         ? [t.disks(check.noBackup.join(', '))]
@@ -352,7 +353,6 @@ export function guestGaps(
       ...(old ? [t.snapshots(check.snapshots!.count, date(check.snapshots!.oldest))] : []),
     ],
     notes: [
-      ...(check.backup === false && !ownJobs && !found.running ? [t.noBackup] : []),
       ...(check.agent === false ? [t.agent] : []),
       ...(agentSilent(found, servers) ? [t.agentSilent] : []),
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),

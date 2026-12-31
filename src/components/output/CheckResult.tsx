@@ -73,7 +73,12 @@ export function CheckResult({
           title={differs.length > 0 ? c.differs(differs.length) : fits ? c.fits : c.fitsSoFar(open)}
         >
           <p>
-            {c.asOf(new Date(report.oldest).toLocaleString(dates))}
+            {c.asOf(
+              new Date(report.oldest).toLocaleString(dates, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            )}
             {old && ` ${c.old}`}
           </p>
           {children}
@@ -178,7 +183,12 @@ export function CheckResult({
                   {p.name}
                   {p.at && (
                     <span className="ml-2 text-xs font-normal text-slate-600 dark:text-slate-400">
-                      {c.readAt(new Date(p.at).toLocaleString(dates))}
+                      {c.readAt(
+                        new Date(p.at).toLocaleString(dates, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        }),
+                      )}
                     </span>
                   )}
                 </h4>

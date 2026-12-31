@@ -19,6 +19,15 @@ export const STORE_FULL = 0.85;
 export const STORE_FULL_NOW = 0.93;
 /** ZFS gets slow before it is full. */
 export const POOL_FULL = 0.8;
+/** From where on somebody has to look, by what it is: a ZFS pool earlier than the rest. */
+export const fullAt = (kind: string): number =>
+  kind === 'zfs' || kind === 'zfspool' ? POOL_FULL : STORE_FULL;
+
+/** How full something is; null = no read tells. */
+export const shareOf = (u: {
+  usedBytes?: number | undefined;
+  sizeBytes?: number | undefined;
+}): number | null => (u.sizeBytes && u.usedBytes !== undefined ? u.usedBytes / u.sizeBytes : null);
 
 export interface StoreFill {
   id: string;
@@ -50,6 +59,51 @@ export function storageFills(servers: Record<string, ServerFacts>): StoreFill[] 
   return [...out.values()].sort((a, b) => b.share - a.share);
 }
 
+/** A pool of one server under a storage: what it can hold and holds, as read; null = not told. */
+export function poolRead(
+  servers: Record<string, ServerFacts>,
+  storage: string,
+): { sizeTb: number; usedTb: number } | null {
+  const at = Object.values(currentReads(servers)).flatMap(
+    (f) =>
+    (f.diskUse ?? []).filter((u) => u.kind !== 'system' && u.kind !== 'ceph' && u.storages.includes(storage) && u.sizeBytes), // prettier-ignore
+  );
+  return at.length === 1
+    ? { sizeTb: at[0]!.sizeBytes! / 1e12, usedTb: (at[0]!.usedBytes ?? 0) / 1e12 }
+    : null;
+}
+
+export interface PlaceFill {
+  host: string;
+  /** The pool, or where the folder is. */
+  name: string;
+  key: string;
+  kind: string;
+  share: number;
+}
+
+/** Pools and folders Proxmox VE knows nothing of, and so does not say how full they are. */
+export const fillsBeside = (servers: Record<string, ServerFacts>): PlaceFill[] =>
+  Object.values(currentReads(servers)).flatMap((f) =>
+    (f.diskUse ?? []).flatMap((u): PlaceFill[] => {
+      const told = (f.live.storageStatus ?? []).some((s) => u.storages.includes(s.id));
+      const share = shareOf(u);
+      if (u.kind === 'system' || u.kind === 'ceph' || told || share === null) return [];
+      return [{ host: f.host, name: u.path ?? u.name, key: u.name, kind: u.kind, share }];
+    }),
+  );
+
+/** What has the least room left, whoever tells it. */
+export function fullestOf(
+  servers: Record<string, ServerFacts>,
+): { id: string; share: number } | null {
+  const all = [
+    ...storageFills(servers).map((s) => ({ id: s.id, share: s.share })),
+    ...fillsBeside(servers).map((p) => ({ id: p.key, share: p.share })),
+  ];
+  return all.sort((a, b) => b.share - a.share)[0] ?? null;
+}
+
 /** How full Ceph may be so that a lost disk or server still fits: the smallest of its limits. */
 export function cephLimit(config: ProjectConfig): number | null {
   if (!hasCeph(config)) return null;
@@ -78,6 +132,7 @@ export function fillLines(
     const name = [s.host, s.id].filter(Boolean).join(' ');
     const line = (help: CheckLine['help'], text: string): CheckLine => ({
       ...{ state: 'fail', key: `fill:${s.host}/${s.id}`, text },
+      ...(s.host && { host: s.host }),
       ...(help && { help }),
     });
     if (CEPH.has(s.type)) {
@@ -92,26 +147,20 @@ export function fillLines(
         ? [line('cephTight', t.cephTight(name, percent, safe!))]
         : [];
     }
-    if (s.share < STORE_FULL) return [];
-    return [
-      line(s.share >= STORE_FULL_NOW ? 'storageFullNow' : 'storageFull', t.full(name, percent)),
-    ];
+    if (s.share < fullAt(s.type)) return [];
+    const help = s.type === 'zfspool' ? 'poolFull' : 'storageFull';
+    return [line(s.share >= STORE_FULL_NOW ? 'storageFullNow' : help, t.full(name, percent))];
   });
-  // Pools and folders Proxmox VE knows nothing of: it does not say how full they are.
-  const beside = Object.values(currentReads(servers)).flatMap((f) =>
-    (f.diskUse ?? []).flatMap((u): CheckLine[] => {
-      const told = (f.live.storageStatus ?? []).some((s) => u.storages.includes(s.id));
-      if (u.kind === 'system' || told || !u.sizeBytes) return [];
-      const share = (u.usedBytes ?? 0) / u.sizeBytes;
-      if (share < (u.kind === 'zfs' ? POOL_FULL : STORE_FULL)) return [];
-      return [
-        {
-          ...{ state: 'fail', key: `fill:${f.host}/${u.name}` },
-          help: u.kind === 'zfs' ? 'poolFull' : 'storageFull',
-          text: t.full(`${f.host} ${u.path ?? u.name}`, Math.round(share * 100)),
-        },
-      ];
-    }),
+  const beside = fillsBeside(servers).flatMap((p): CheckLine[] =>
+    p.share < fullAt(p.kind)
+      ? []
+      : [
+          {
+            ...{ state: 'fail', key: `fill:${p.host}/${p.key}`, host: p.host },
+            help: p.kind === 'zfs' ? 'poolFull' : 'storageFull',
+            text: t.full(`${p.host} ${p.name}`, Math.round(p.share * 100)),
+          },
+        ],
   );
   return [...stores, ...beside];
 }

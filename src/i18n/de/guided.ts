@@ -216,6 +216,7 @@ export const guided: Translation<typeof en> = {
       title: 'Mach deine Arbeit am Server',
       text: 'Schau nochmals, dass kein Gast mehr darauf läuft: Dann merkt niemand, wenn er aus ist.',
       full: 'Darauf liefen noch Gäste. Schau nach, bevor du ihn ausschaltest.',
+      back: 'Dann ist alles wieder wie vorher.',
     },
     stillText: (names) =>
       `Diese liefen noch darauf, als du weitergingst: ${names}. Beim Ausschalten bleiben sie sofort stehen, oder HA startet sie anderswo neu. Geh einen Schritt zurück, oder verschieb sie zuerst von Hand.`,
@@ -356,9 +357,11 @@ export const guided: Translation<typeof en> = {
           : `${n} werden dorthin verschoben, wo am meisten Platz ist.`,
       container: 'Ein Container startet beim Umzug neu; eine VM läuft weiter.',
       stop: (names) =>
-        `Können nicht umziehen, weil sie Hardware oder einen Ordner dieses Servers nutzen: ${names}. Sie sind aus, bis er zurück ist.`,
+        `Können nicht umziehen, weil sie Hardware, einen Ordner oder eine Disk nutzen, die nur dieser Server hat: ${names}. Sie sind aus, bis er zurück ist.`,
       wait: 'Mach weiter, wenn hier nichts mehr läuft. Das zeigt, was noch läuft:',
       done: 'Der Server ist leer: weiter',
+      look: 'Lies die Server aus: Dann sieht StrataProx, ob hier noch etwas läuft.',
+      unseen: 'Ich habe selbst nachgesehen: Hier läuft nichts',
       still: (names) => `Diese laufen noch darauf: ${names}`,
       stillText:
         'Was der Server sagt, nennt den Grund. Verschieb sie oder fahr sie herunter, dann versuch es noch einmal. Schalte den Server so nicht aus.',
@@ -616,10 +619,10 @@ export const guided: Translation<typeof en> = {
       'Ein Backup ist nur etwas wert, wenn es sich wiederherstellen lässt. Hier holst du einen Gast neben sich selbst zurück, ohne Netzwerk, schaust, ob er funktioniert, und löschst die Kopie wieder. Der Gast selbst läuft weiter.',
     section: 'Wiederherstellungstest',
     sectionText: 'Ob sich die Backups wirklich wiederherstellen lassen, ein Gast nach dem anderen.',
-    start: 'Nächsten Gast testen',
+    start: 'Die nächste testen',
     goOn: 'Mit dem Test weitermachen',
     running: (name) => `Ein Test ist offen: ${name}`,
-    count: (n, of) => `${n} von ${of} Gästen kamen in einem Test zurück.`,
+    count: (n, of) => `${n} von ${of} VMs und Containern kamen in einem Test zurück.`,
     noGuests: 'Kein Gast mit einem Backup ist bekannt. Lies zuerst die Server aus.',
     lastTests: 'Die letzten Tests',
     ok: 'kam zurück',
@@ -684,6 +687,7 @@ export const guided: Translation<typeof en> = {
         'Der letzte Befehl zeigt ihre Einstellungen. Jede Zeile, die mit net beginnt, muss mit link_down=1 enden.',
       minutes: 'Minuten, die es dauerte',
       minutesHint: 'Freiwillig. Gut zu wissen für den Tag, an dem es zählt.',
+      doneByHand: 'Ich habe sie von Hand wiederhergestellt und abgeschottet',
       done: 'Wiederhergestellt und abgeschottet',
     },
     look: {
@@ -717,7 +721,7 @@ export const guided: Translation<typeof en> = {
     oldScript:
       'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
     accounts: (n, admins) =>
-      `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, davon dürfen ${admins} alles`,
+      `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, ${admins === 1 ? 'eines davon darf' : `${admins} davon dürfen`} alles`,
     who: 'Konto',
     may: 'Darf',
     token: 'API-Token',

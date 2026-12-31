@@ -3,7 +3,7 @@ export const ceph = {
   title: 'Ceph',
   intro: 'Every disk and pool of Ceph in numbers, as of the last read, and how they change.',
   none: 'This cluster has no Ceph',
-  noneText: 'Its storages stand under Cluster status, with how they fill up.',
+  noneText: 'Its storages stand under Design → Storage, with how full they are.',
   noNumbers: 'The last read has no numbers of the disks',
   noNumbersText:
     'Read the servers again. If StrataProx says that its script on the server is too old, set the connection up again once.',

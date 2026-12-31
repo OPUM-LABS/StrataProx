@@ -30,7 +30,7 @@ export function AccessPanel() {
           <summary className="cursor-pointer text-sm font-medium">
             {t.accounts(who.length, who.filter(isAdmin).length)}
           </summary>
-          <div className="mt-2 overflow-x-auto">
+          <div className="relative mt-2 overflow-x-auto">
             <table className="w-full min-w-[360px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
@@ -55,7 +55,11 @@ export function AccessPanel() {
                           w.token && t.token,
                           !w.on && t.off,
                           w.until > 0 &&
-                            t.until(new Date(w.until * 1000).toLocaleDateString(dates)),
+                            t.until(
+                              new Date(w.until * 1000).toLocaleDateString(dates, {
+                                dateStyle: 'medium',
+                              }),
+                            ),
                         ]
                           .filter(Boolean)
                           .join(' · ')}

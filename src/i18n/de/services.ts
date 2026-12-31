@@ -52,6 +52,7 @@ export const services: Translation<typeof en> = {
   backup: {
     good: 'Backup geprüft',
     unchecked: 'hat ein Backup',
+    late: 'eine Nacht ausgelassen',
     old: 'Backup ist alt',
     damaged: 'Backup ist beschädigt',
     none: 'kein Backup',

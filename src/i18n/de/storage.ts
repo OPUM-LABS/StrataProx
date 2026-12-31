@@ -386,8 +386,11 @@ export const storage: Translation<typeof en> = {
     usedBy: (names) => `Gebraucht von ${names}.`,
     noBackupText:
       'Die Backup-Jobs von Proxmox VE lassen diese Ordner aus: Sichere sie auf einem anderen Weg.',
-    unclear: (disks) =>
-      `Auf diesen ist etwas, aber der Lesevorgang sagt nicht was. Schau nach, bevor du sie brauchst oder ausbaust (\`lsblk -f\`): ${disks}`,
+    unclearTitle: (n) =>
+      n === 1
+        ? 'Was auf 1 Disk liegt, sagt das Auslesen nicht'
+        : `Was auf ${n} Disks liegt, sagt das Auslesen nicht`,
+    unclear: 'Schau nach, bevor du sie brauchst oder ausbaust: `lsblk -f` auf dem Server.',
     unclearDisk: (host, name, model, serial) =>
       `${host} ${[name, model, serial].filter(Boolean).join(', ')}`,
     unused: (disks) => `Nicht gebraucht, soweit man es sieht: ${disks}`,
@@ -449,6 +452,7 @@ export const storage: Translation<typeof en> = {
     rawSub: (servers, pool) =>
       servers === 1 ? `${pool} im Pool` : `${servers} Server, je Pool ${pool}`,
     rawMixed: (servers) => `${servers} Server mit verschiedenen Pools`,
+    asRead: 'Wie beim letzten Auslesen: seine Grösse und was darauf ist.',
     usableReplicated: 'mit einem Replikat pro VM',
     usableTwoRooms: 'jeder Raum fasst alle VMs',
     usableAlone: 'für VMs',
@@ -462,7 +466,8 @@ export const storage: Translation<typeof en> = {
     noteReserve: 'Die Reserve ist für Wachstum und Snapshots.',
     noteZfsFull: 'ZFS wird ausserdem langsamer, je voller es ist.',
     onBootDisks: 'Auf den Boot-Disks',
-    pool: (n, size, media, layout) => `${n} × ${size} ${media} pro Server (${layout})`,
+    pool: (n, size, media, layout, alone = false) =>
+      `${n} × ${size} ${media}${alone ? '' : ' pro Server'} (${layout})`,
   },
   ceph: {
     osdsPerNode: 'OSD-Disks pro Server',

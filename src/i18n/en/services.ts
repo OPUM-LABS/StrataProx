@@ -51,6 +51,7 @@ export const services = {
   backup: {
     good: 'backup checked',
     unchecked: 'has a backup',
+    late: 'missed a night',
     old: 'backup is old',
     damaged: 'backup is damaged',
     none: 'no backup',

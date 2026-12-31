@@ -1,4 +1,4 @@
-import { GitCompareArrows, ListChecks, Network } from 'lucide-react';
+import { GitCompareArrows, Network, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
@@ -38,7 +38,7 @@ export function ChangeRail({
     <div className="flex flex-col gap-3 lg:gap-5">
       <PageRail
         label={t.app.topBar.change}
-        current={plan ? 'output' : nics ? 'nic-names' : 'change'}
+        current={plan === 'order' ? 'output' : nics ? 'nic-names' : plan ? null : 'change'}
         sections={false}
         pages={[
           { route: { view: 'change' }, title: t.projects.change.page, icon: GitCompareArrows },
@@ -48,14 +48,19 @@ export function ChangeRail({
           ...(running && !preparing
             ? [
                 {
-                  ...{ route: { view: 'output' as const, tab: 'overview' as const } },
-                  ...{ title: t.app.topBar.deploymentPlan, icon: ListChecks },
+                  ...{ route: { view: 'output' as const, tab: 'order' as const } },
+                  ...{ title: t.output.view.stages.order.title, icon: ShoppingCart },
                 },
               ]
             : []),
         ]}
       />
-      {plan ? <PlanRail current={plan} onSelect={onPlan} /> : !nics && <Parts />}
+      {/* The plan of its deployment: only for whoever followed a link to it. */}
+      {plan && plan !== 'order' ? (
+        <PlanRail current={plan} onSelect={onPlan} />
+      ) : (
+        !nics && !plan && <Parts />
+      )}
     </div>
   );
 }

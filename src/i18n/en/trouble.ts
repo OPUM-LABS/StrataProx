@@ -93,6 +93,9 @@ export const trouble = {
     choose: 'Choose a guest …',
     goneGuest: (id: number) => `${id} · only in a backup`,
     noBackup: 'No storage has a backup of this guest, as far as it was read.',
+    nothing: 'There is nothing to bring back from',
+    nothingText:
+      'What may still help: a snapshot of the VM in Proxmox VE, a copy inside the VM (such as shadow copies in Windows), or the storage itself if it keeps snapshots. As long as nobody writes there, a deleted file can sometimes be recovered: so leave the VM alone until somebody has looked.',
     unread:
       'Which backups there are was not read. The steps are the same; you see the list in Proxmox VE.',
     there: (n: number, newest: string, storage: string) =>

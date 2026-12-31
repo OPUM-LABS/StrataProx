@@ -7,7 +7,7 @@ export const ceph: Translation<typeof en> = {
   intro:
     'Jede Disk und jeder Pool von Ceph in Zahlen, Stand letztes Auslesen, und wie sie sich ändern.',
   none: 'Dieser Cluster hat kein Ceph',
-  noneText: 'Seine Speicher stehen unter „Zustand des Clusters“, mit ihrer Belegung.',
+  noneText: 'Seine Speicher stehen unter „Planung → Storage“, mit ihrer Belegung.',
   noNumbers: 'Beim letzten Auslesen fehlen die Zahlen der Disks',
   noNumbersText:
     'Lies die Server neu ein. Sagt StrataProx, dass sein Skript auf dem Server zu alt ist, richte die Verbindung einmal neu ein.',

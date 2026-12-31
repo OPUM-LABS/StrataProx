@@ -26,6 +26,10 @@ export interface DataPool {
   well: boolean | null;
   /** One more may not fail: without a second copy, a lost disk is a lost pool. */
   alone: boolean;
+  /** So many more disks may fail once one is gone; null = not told. */
+  spare: number | null;
+  /** The storages of Proxmox VE on it. */
+  storages: readonly string[];
   /** Its disks that report trouble themselves. */
   suspects: PoolDisk[];
 }
@@ -44,6 +48,8 @@ export function dataPools(reads: readonly ServerFacts[]): DataPool[] {
         return {
           ...{ key: `${f.host}/${name}`, host: f.host, name },
           well: f.zfs?.find((p) => p.name === name)?.well ?? null,
+          spare: use?.layout === 'raidz2' ? 1 : use?.layout === 'raidz3' ? 2 : use?.layout === 'mirror' || use?.layout === 'raidz1' ? 0 : null, // prettier-ignore
+          storages: use?.storages ?? [],
           alone: use?.layout === 'single' || use?.layout === 'stripe',
           suspects: f.disks.flatMap((d) => {
             const state = diskState(d);

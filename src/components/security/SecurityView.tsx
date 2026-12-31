@@ -26,6 +26,8 @@ import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { isBuilt } from '../../engine/changePicture.ts';
+import { AccessPanel } from '../operation/AccessPanel.tsx';
 import { AllowVms } from './AllowVms.tsx';
 import { Accepted } from './Accepted.tsx';
 import { AcceptContext } from './acceptContext.ts';
@@ -51,6 +53,7 @@ export function SecurityView() {
   const devices = useProject((s) => s.devices);
   const byHand = useMemo(() => handDevices(devices), [devices]);
   const known = useAttacks(byHand);
+  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState, s.deployed));
   const switched = async () => {
     known.again();
     await security.refresh();
@@ -112,6 +115,7 @@ export function SecurityView() {
       {states && isOn && (
         <Lists states={states} working={states.some((s) => s.working)} security={security} />
       )}
+      {built && <AccessPanel />}
     </div>
   );
 }
@@ -200,7 +204,10 @@ function Tiles({
   const dates = useDateLocale();
   const ago = (n: number | undefined) =>
     before && n !== undefined
-      ? T.ago(new Date(before.day).toLocaleDateString(dates, { timeZone: 'UTC' }), n)
+      ? T.ago(
+          new Date(before.day).toLocaleDateString(dates, { dateStyle: 'medium', timeZone: 'UTC' }),
+          n,
+        )
       : undefined;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -303,7 +310,9 @@ function Report({
       <FormSection
         id="security-holes"
         title={t.holes}
-        description={t.holesText(new Date(readAt).toLocaleString(dates))}
+        description={t.holesText(
+          new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+        )}
       >
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
@@ -463,7 +472,14 @@ function Lists({
               </a>
               <span className="text-slate-600 dark:text-slate-400">
                 {': '}
-                {at ? t.lists.from(new Date(at).toLocaleString(dates)) : t.lists.never}
+                {at
+                  ? t.lists.from(
+                      new Date(at).toLocaleString(dates, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }),
+                    )
+                  : t.lists.never}
               </span>
               {error && (
                 <span className="block text-xs text-amber-800 dark:text-amber-300">

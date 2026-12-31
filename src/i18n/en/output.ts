@@ -278,6 +278,10 @@ export const output = {
     standaloneIntro: 'Storage and backup, once the server runs Proxmox VE.',
     standaloneTitle: 'Storage & backup',
     overviewRail: 'Diagram, key numbers',
+    notBought: {
+      title: 'The design says that the servers are not bought yet',
+      text: 'Read this page to know what comes. It is done once the servers are there; say so in the design then.',
+    },
     orderRail: 'Parts, cables, licences',
     exportRail: 'Files, link, handover',
     progress: (done: number, total: number) => `${done} of ${total} done`,
@@ -498,10 +502,16 @@ export const output = {
       page: 'To the summary on one page',
     },
     nothing: 'Nothing to order',
+    inChange: 'What the open change needs stands in its plan',
     isOrdered: 'Ordered',
+    more: (n: number) =>
+      n === 1
+        ? 'Since you ordered, the design needs more of 1 part'
+        : `Since you ordered, the design needs more of ${n} parts`,
     allOrdered: 'All of it is ordered or already there',
     allThere: 'Everything is there already',
     have: 'Already there',
+    serversThere: 'Already there, with all that is in them:',
     orderIt: 'Order it',
     there: (n: number) => `Already there or not needed (${n})`,
     thereText: 'These are not on the order.',
@@ -575,6 +585,7 @@ export const output = {
     calendarText: 'How it is done stands in StrataProx, on the page Operation.',
     task: {
       undo: 'Undo',
+      recorded: (day: string) => `Recorded for ${day}.`,
       undoRead:
         'A read of the servers recorded it. If the next read shows it again, it comes back; to decide yourself, choose “Change the task”.',
       byHand: 'Only I complete it, not a read of the servers',
@@ -634,13 +645,16 @@ export const output = {
     },
     title: 'Operation',
     sections: 'Pages of the operation',
-    todayText: 'What is wrong and what is due, and how the rest stands.',
+    todayText: 'How the cluster is, what is wrong and what is due.',
     tasksText: 'What comes round again, what is done once, and what was done when.',
     now: 'To do now',
     loss: 'Backup & loss',
-    lossText: 'Whether everything would come back: tested, prepared, and the way back.',
-    statusText: 'How the servers are, how they changed, and who may do what on them.',
+    lossText: 'Whether everything would come back, and the way back.',
+    getBack: 'Get something back',
+    choose: 'Choose',
     lastRead: 'What the last read tells',
+    notKnown: (n: number) => (n === 1 ? '1 thing is not known' : `${n} things are not known`),
+    inOrder: (n: number) => (n === 1 ? '1 thing is in order' : `${n} things are in order`),
     verdict: {
       says: {
         unknown: (alone: boolean) => `How the ${alone ? 'server' : 'cluster'} is now is not known`,
@@ -697,6 +711,8 @@ export const output = {
     result: 'Result',
     readText:
       'Reading changes nothing. The servers also ping each other, which shows whether large packets get through.',
+    readBefore: (change: string) => `The servers were read before “${change}” was finished`,
+    readBeforeText: 'So what you changed shows as a difference. Read them again first.',
     duringChange: (name: string) => `A change is open: ${name}`,
     withEdits: 'The design has edits that are not on the servers yet',
     asItRuns:
@@ -761,10 +777,9 @@ export const output = {
     oldRead: 'The last read is more than two days old. How the cluster is now may differ.',
     toRead: 'Read the servers',
     wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
-    health: 'Cluster status',
-    healthText: 'From the last read of the servers. Reading changes nothing.',
     memory: {
       title: 'Swap and RAM at their worst',
+      unread: 'The last read does not tell. A read with the current collector script does.',
       text: 'What Proxmox VE recorded before the last read. The cache of ZFS counts as free, as it gives way.',
       server: 'Server',
       what: 'What',

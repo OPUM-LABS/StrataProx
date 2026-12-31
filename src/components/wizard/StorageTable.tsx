@@ -2,15 +2,11 @@ import { Star, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { diskState } from '../../engine/measuredWear.ts';
+import { fullAt, shareOf } from '../../engine/storageFill.ts';
+import { Fold } from '../ui/Fold.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { unclearDisks, unusedDisks, type RealUse } from '../../engine/realStorage.ts';
-import {
-  limitOf,
-  shareOf,
-  type Look,
-  type StorageTable as Table,
-  type TableRow,
-} from '../../engine/storageTable.ts';
+import { type Look, type StorageTable as Table, type TableRow } from '../../engine/storageTable.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { currentReads, type ServerDisk } from '../../model/serverFacts.ts';
@@ -174,7 +170,7 @@ export function StorageTable({
                 {x.kind === 'shared' ? (
                   <td colSpan={columns.length} className="px-2.5 py-2">
                     {x.all ? (
-                      <Room of={x.all} limit={limitOf({ kind: 'volume' })} />
+                      <Room of={x.all} limit={fullAt('volume')} />
                     ) : (
                       <span className={muted}>{r.spaceOpen}</span>
                     )}
@@ -221,9 +217,16 @@ export function StorageTable({
       </div>
       {free.length > 0 && <p className={muted}>{r.unused(free.join(' · '))}</p>}
       {unclear.length > 0 && (
-        <p className={muted}>
-          <InlineCode text={r.unclear(unclear.join(' · '))} />
-        </p>
+        <Fold id="disks-unclear" title={r.unclearTitle(unclear.length)}>
+          <p className="text-sm">
+            <InlineCode text={r.unclear} />
+          </p>
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {unclear.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+        </Fold>
       )}
       <ReadLine />
     </div>
@@ -267,7 +270,7 @@ function Cell({
       </span>
       {uses.length > 1 && told(one) && <span className={muted}>{r.fullest(one.host)}</span>}
       {told(one) ? (
-        <Room of={one} limit={limitOf(one)} />
+        <Room of={one} limit={fullAt(one.kind)} />
       ) : (
         one.kind !== 'ceph' && <span className={`block ${muted}`}>{r.spaceOpen}</span>
       )}

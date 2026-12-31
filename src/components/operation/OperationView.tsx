@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
 import { problemsOf } from '../../lib/operation.ts';
-import { goToPart } from '../../lib/places.ts';
+import { hasService } from '../../lib/service.ts';
+import { goToPart, type Part } from '../../lib/places.ts';
 import { urgencyOf, type Level } from '../../lib/verdict.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -12,17 +13,19 @@ import { EndingFiles } from '../files/EndingFiles.tsx';
 import { FindingLines } from '../health/FindingLines.tsx';
 import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
+import { HistoryPanel } from '../service/HistoryPanel.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { LineBox, LineGroup } from '../ui/Lines.tsx';
 import { DoubtNote } from './DoubtNote.tsx';
+import { LastRead } from './LastRead.tsx';
 import { OpenRounds } from './OpenRounds.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskList } from './TaskList.tsx';
 import { useToday, type Day } from './useToday.ts';
 import { Verdict } from './Verdict.tsx';
 
-/** What the day begins with: what is wrong and due, and how the other pages stand. */
+/** How the cluster is: what is wrong and due, how the other pages stand, and what a read tells. */
 export function OperationView() {
   const o = useT().output.operation;
   const day = useToday();
@@ -33,6 +36,8 @@ export function OperationView() {
       <OpenRounds rounds={day.rounds} />
       <Glance day={day} />
       <Today day={day} />
+      <LastRead day={day} />
+      {hasService && <HistoryPanel />}
     </OperationPage>
   );
 }
@@ -67,8 +72,8 @@ function Glance({ day }: { day: Day }) {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
       <Tile
-        route={{ view: 'status' }}
-        title={t.output.operation.health}
+        route={{ view: 'servers' }}
+        title={t.servers.title}
         level={status}
         lines={[
           health.length > 0
@@ -184,6 +189,8 @@ function Tile({
   );
 }
 
+type Open = { text: string; part: Part } | { text: string; route: Route };
+
 /** What needs someone now: what the last read found wrong, then the routines that are due. */
 function Today({ day }: { day: Day }) {
   const t = useT();
@@ -207,15 +214,15 @@ function Today({ day }: { day: Day }) {
   const loss = countReady(ready);
   const { counts } = evaluation;
   /** Nothing of it is urgent, but it is not finished either. */
-  const open = [
+  const open: Open[] = [
     ...(!doubt && unknown > 0
-      ? [{ text: o.open.unknown(unknown), route: { view: 'status' } as Route }]
+      ? [{ text: o.open.unknown(unknown), part: 'op-health' as const }]
       : []),
     ...(counts.critical + counts.warning > 0
-      ? [{ text: o.open.design(counts.critical, counts.warning), route: { view: 'health' } as Route }] // prettier-ignore
+      ? [{ text: o.open.design(counts.critical, counts.warning), route: { view: 'health' } as const }] // prettier-ignore
       : []),
     ...(loss.open > 0
-      ? [{ text: o.open.loss(loss.open, loss.total), route: { view: 'loss' } as Route }]
+      ? [{ text: o.open.loss(loss.open, loss.total), route: { view: 'loss' } as const }]
       : []),
   ];
   const quiet = wrong === 0 && due.length === 0 && risks.length === 0 && ends.length === 0;
@@ -274,12 +281,22 @@ function Today({ day }: { day: Day }) {
           <ul className="flex flex-col gap-1 text-sm">
             {open.map((x) => (
               <li key={x.text}>
-                <a
-                  href={toHash(x.route)}
-                  className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
-                >
-                  {x.text}
-                </a>
+                {'part' in x ? (
+                  <button
+                    type="button"
+                    onClick={() => goToPart(x.part)}
+                    className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+                  >
+                    {x.text}
+                  </button>
+                ) : (
+                  <a
+                    href={toHash(x.route)}
+                    className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+                  >
+                    {x.text}
+                  </a>
+                )}
               </li>
             ))}
           </ul>

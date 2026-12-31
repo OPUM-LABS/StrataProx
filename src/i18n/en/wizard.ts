@@ -122,7 +122,7 @@ export const wizard = {
       planned: {
         label: 'Not bought yet',
         description:
-          'You plan everything and enter the hardware by hand. The servers are on the order list.',
+          'You plan everything and enter the hardware by hand. The servers are on the order list; if some are there already, tick them there.',
         line: 'They go on the order list',
       },
       bare: {
@@ -214,6 +214,7 @@ export const wizard = {
     vcpu: 'vCPUs of all guests',
     vcpuHint: 'VMs and containers together.',
     count: 'How many VMs will there be?',
+    countOwn: 'The sums below are your own, so this number does not change them.',
     countHint: (ram: number, vcpus: number) =>
       `Only if you do not know the sums yet: StrataProx then enters ${ram} GB of RAM and ${vcpus} vCPUs for each, as an office server usually has. Correct the two sums afterwards.`,
     guestRam: 'RAM of all guests (GB)',
@@ -1367,6 +1368,8 @@ export const wizard = {
     selected: (n: number) => (n === 1 ? '1 port selected' : `${n} ports selected`),
     createBond: 'Create a bond',
     vmsOn: (bridge: string) => `VMs on ${bridge}`,
+    renamed: (list: string) =>
+      `Ports are numbered from the slowest to the fastest, so they are called otherwise now: ${list}. A list of the cables you have printed is out of date.`,
     jumboNot: (link: string, hosts: string, numbered: boolean) =>
       `Not on ${link}${hosts && ` of ${hosts}`}: the management network runs there untagged, and it needs normal packets. Put it on another port, or ${numbered ? 'let the server set its tag (Networks → Management → “Tag set by”)' : 'give it a VLAN ID and let the server set its tag'}.`,
     bondText: {
@@ -1570,6 +1573,8 @@ export const wizard = {
     guestsLeft: (n: number) => (n === 1 ? '1 guest is in no job.' : `${n} guests are in no job.`),
     /** The backup server as it runs, in the Backup step of an imported cluster. */
     server: {
+      fillOf: (id: string, percent: number) => `${id} is ${percent} % full.`,
+      fillUnknown: 'How full it is, the last read does not tell.',
       title: 'Backup server now',
       question: 'What does the backup server itself say?',
       why: 'Connected, the backup server tells how long the space lasts, how its jobs ended and what it keeps. StrataProx then takes its settings over into the design instead of asking you. It only reads.',
@@ -1627,12 +1632,17 @@ export const wizard = {
       neverRan: 'never ran',
     },
     /** The backups that are there, by guest. */
+    there: {
+      title: 'On the servers now',
+      look: 'What is backed up and how full it is, you see under Operation.',
+      full: (host: string, percent: number) => `${host} is ${percent} % full.`,
+    },
     stored: {
       now: {
         title: 'Make a backup now',
-        text: 'Of one guest, without waiting for the next run. It goes on running meanwhile.',
-        which: 'Of which guest?',
-        choose: 'Choose a guest …',
+        text: 'Without waiting for the next run. The VM goes on running meanwhile.',
+        which: 'Of which one?',
+        choose: 'Choose …',
         steps: (guest: string, host: string, storage: string, pbs: boolean) =>
           `1. Open the web interface of ${host} and click ${guest} on the left.
 2. Click “Backup” in the list beside it, then “Backup now” at the top.
@@ -1645,20 +1655,34 @@ ${
 5. Read the servers here once more: the red line is gone when all is well.`,
         command: (host: string) => `As a command, on ${host}`,
       },
-      title: 'Backups of the guests',
-      question: 'Which guests have backups, and how big are they?',
-      guest: 'Guest',
+      title: 'Backups of the VMs and containers',
+      question: 'Which of them would come back?',
+      sum: (well: number, all: number) =>
+        well === all
+          ? `${all === 1 ? 'The only VM or container has' : `All ${all} VMs and containers have`} a backup.`
+          : `${well} of ${all} VMs and containers have a backup you can rely on.`,
+      notTold: 'Which backups there are, the last read does not tell.',
+      job: 'In a job',
+      yes: 'yes',
+      noJob: 'in none',
+      withoutDisks: (disks: string) => `without ${disks}`,
+      none: 'no backup',
+      missed: 'the last run failed',
+      daysOld: (n: number) => `${n} days old`,
+      copies: (n: number) => (n === 1 ? '1 backup' : `${n} backups`),
+      goneTitle: (n: number) =>
+        n === 1 ? 'Backups of 1 VM that is gone' : `Backups of ${n} VMs that are gone`,
+      goneText: 'They are on no server any more, but their backups still take space.',
+      guest: 'VM or container',
       storage: 'Storage',
       size: 'Size',
       count: 'Backups',
       newest: 'Newest',
       checked: 'Check of it',
       unknown: 'Unknown guest',
-      gone: 'no longer on the servers',
       sound: 'sound',
       damaged: 'damaged',
       notYet: 'not yet',
-      without: (names: string) => `No backup was found of: ${names}`,
       cover: {
         title: (n: number) =>
           n === 1 ? 'No backup job covers 1 guest' : `No backup job covers ${n} guests`,
@@ -1667,6 +1691,8 @@ ${
           `They get into the job ${id}, which saves ${n === 1 ? '1 guest' : `${n} guests`} at ${schedule} to ${storage}. The others in it stay.`,
         make: (schedule: string, storage: string) =>
           `They get a job of their own, at ${schedule} to ${storage}, as the other jobs leave them out.`,
+        room: (tb: string, storage: string) =>
+          `Their disks are ${tb} together. The first backup needs up to that much on ${storage}: look whether it is free there.`,
         none: 'StrataProx knows no storage for backups here. Add one in Proxmox VE and read the servers again.',
         byHand: 'Or run the command yourself, on any server',
         done: 'They are in the job. The first backup is made at its next run. Read the servers again, so that every page knows it.',
@@ -1675,12 +1701,6 @@ ${
       fewer: 'Show fewer',
       dedupNote:
         'The size is that of the newest backup before deduplication. How much one guest really takes on the backup server cannot be said, as guests share their data there.',
-      noSizes:
-        'The servers were read before StrataProx could read the sizes. Read them again to see them.',
-      goneNote: (n: number) =>
-        n === 1
-          ? 'One of these guests is gone, but its backups still take space.'
-          : `${n} of these guests are gone, but their backups still take space.`,
     },
     channelTest:
       'Running already? Proxmox VE sends a test: Datacenter → Notifications → choose the target → Test.',

@@ -37,7 +37,8 @@ export function HandRow({
   const dates = useDateLocale();
   const [editing, setEditing] = useState(false);
   const [today] = useState(() => localDay());
-  const day = (iso: string) => new Date(iso).toLocaleDateString(dates, { timeZone: 'UTC' });
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(dates, { dateStyle: 'medium', timeZone: 'UTC' });
   const state = stateOf(d, attacks, today);
   const { version, read } = versionOf(d, seen);
   const maker = deviceMaker(d.maker);

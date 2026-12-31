@@ -3,6 +3,7 @@ import type { CheckLine } from '../../engine/verifyServers.ts';
 import { LINE_HELP, type HelpId } from '../../engine/lineHelp.ts';
 import { useT } from '../../i18n/index.ts';
 import { LINE_GO } from '../../lib/lineHelpGo.ts';
+import { goToElement } from '../../lib/focusField.ts';
 import { goToPart } from '../../lib/places.ts';
 import { toHash } from '../../lib/routes.ts';
 import { FreshTag } from '../ui/FreshTag.tsx';
@@ -105,6 +106,14 @@ function Explained({ line, help, wide }: { line: CheckLine; help: HelpId; wide: 
           <div>
             {'part' in go ? (
               <button type="button" className={link} onClick={() => goToPart(go.part)}>
+                {t.go}
+              </button>
+            ) : go.at ? (
+              <button
+                type="button"
+                className={link}
+                onClick={() => goToElement(toHash(go.route), [go.at!])}
+              >
                 {t.go}
               </button>
             ) : (
