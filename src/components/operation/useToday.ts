@@ -1,3 +1,4 @@
+import { readBeforeChange } from '../../lib/readBefore.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
 import { runningState } from '../../lib/operation.ts';
@@ -10,7 +11,6 @@ import { useT } from '../../i18n/index.ts';
 import { endsDue } from '../../lib/fileEnds.ts';
 import { liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
 import { openRounds } from '../../lib/openRounds.ts';
-import { lastFinished } from '../../model/schema.ts';
 import { reviewDue } from '../../lib/risks.ts';
 import { dueNow, localDay } from '../../lib/routines.ts';
 import { hasService } from '../../lib/service.ts';
@@ -72,9 +72,8 @@ export function useToday() {
     const unknown = unknownOf(state).length;
     const news = then && { day: then.day, count: problems.filter((l) => l.fresh).length };
     const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
-    const last = lastFinished(project.history);
     /** The change that was finished after the servers were read: what they told is from before it. */
-    const before = last && state.readAt !== '' && Date.parse(last.finishedAt) > Date.parse(state.readAt) ? last.name : null; // prettier-ignore
+    const before = readBeforeChange(project);
     return {
       counts,
       ...{

@@ -1041,11 +1041,13 @@ export const networkRules: Rule[] = [
       const r = t.network['network.plug-fits'];
       const some = (m: Misfit) => wrong.some((w) => w.misfit === m);
       // One between two switches has two ends and is one cable.
-      const count = new Set(wrong.map((w) => w.once)).size;
+      const onlyModules = wrong.every((w) => w.misfit === 'module');
+      // Those that only need a module do fit then: they are not counted with the others.
+      const count = new Set(wrong.filter((w) => onlyModules || w.misfit !== 'module').map((w) => w.once)).size; // prettier-ignore
       return {
         // The modules are on the order list: with them it works.
         severity: some('no') || some('optics') ? 'critical' : 'info',
-        title: r.title(count, wrong.every((w) => w.misfit === 'module')), // prettier-ignore
+        title: r.title(count, onlyModules),
         detail: r.detail({ no: some('no'), module: some('module'), optics: some('optics') }),
         items: wrong.map((w) => ({ name: w.cable, note: r.item(w.face, w.port, w.has, w.takes) })),
         inputs: { cables: wrong.map((w) => w.cable).join('|') },

@@ -262,7 +262,7 @@ export const guided: Translation<typeof en> = {
       `Diese liefen noch darauf, als du weitergingst: ${names}. Beim Ausschalten bleiben sie sofort stehen, oder HA startet sie anderswo neu. Geh einen Schritt zurück, oder verschieb sie zuerst von Hand.`,
     workText: [
       'In der Weboberfläche hat unter diesem Server kein Gast einen grünen Pfeil. Dann darf er neu starten oder aus sein. Was auf seinen eigenen Disks liegt, etwa ein freigegebener Ordner, ist so lange weg, wie er aus ist.',
-      'Schalte ihn mit dem Befehl unten aus, nicht am Netzschalter. Mach dann deine Arbeit.',
+      'Schalte ihn hier aus, nicht am Netzschalter. Mach dann deine Arbeit.',
       'Schalte ihn wieder ein und warte, bis seine Weboberfläche antwortet.',
     ],
     done: 'Die Arbeit ist getan, und er ist wieder an',
@@ -377,6 +377,9 @@ export const guided: Translation<typeof en> = {
         'Hier hat es angehalten. Löse es, dann geht es weiter: Was erledigt ist, wird nicht noch einmal gemacht.',
     },
     nothing: {
+      unsure: 'Beim letzten gelungenen Lesen wartete nichts, aber seither ging das Lesen schief',
+      unsureText:
+        'Schau unter „Verbindungen“ nach, warum, und lies die Server neu. Wie es jetzt ist, ist nicht bekannt.',
       title: 'Nichts wartet: Alle Server sind aktuell',
       text: 'Es gibt nichts zu tun. Die Server durchzugehen, würde nur ohne Grund Gäste verschieben.',
       anyway: 'Die Server trotzdem durchgehen',

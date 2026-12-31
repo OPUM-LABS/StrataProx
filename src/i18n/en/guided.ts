@@ -261,7 +261,7 @@ export const guided = {
       `These still ran on it when you went on: ${names}. Switched off, they stop at once, or HA starts them again elsewhere. Go back one step, or move them by hand first.`,
     workText: [
       'In the web interface, no guest under this server has a green arrow. Then it may restart or be switched off. What lies on its own disks, such as a shared folder, is away as long as it is off.',
-      'Switch it off with the command below, not at the power button. Then do your work.',
+      'Switch it off here, not at the power button. Then do your work.',
       'Switch it on again and wait until its web interface answers.',
     ],
     done: 'The work is done, and it is on again',
@@ -374,6 +374,9 @@ export const guided = {
       stopped: 'It stopped here. Solve it, then go on: what is done is not done again.',
     },
     nothing: {
+      unsure: 'At the last good read nothing waited, but reading failed since then',
+      unsureText:
+        'Look under “Connections” why, and read the servers again. How it is now is not known.',
       title: 'Nothing waits: all servers are up to date',
       text: 'There is nothing to do. Going through the servers would only move guests for no reason.',
       anyway: 'Go through the servers all the same',

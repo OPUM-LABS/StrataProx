@@ -282,6 +282,8 @@ export class Projects {
       if (!now || !now.text.includes(server)) continue;
       const parsed = parseProjectFile(now.text);
       if (!parsed.ok) continue;
+      // A state somebody kept shows how it was then.
+      if (parsed.project.config.meta.kept) continue;
       const { follows, followsBackup } = parsed.project;
       if (follows !== server && followsBackup !== server) continue;
       if (!this.belongs(id, server)) continue;
@@ -313,7 +315,7 @@ export class Projects {
     for (const { id } of this.list().projects) {
       const now = this.read(id);
       const parsed = now && parseProjectFile(now.text);
-      if (!parsed?.ok) continue;
+      if (!parsed?.ok || parsed.project.config.meta.kept) continue;
       const { devices } = parsed.project;
       const mine = (s: string | undefined) => (s && this.belongs(id, s) ? s : undefined);
       const follows = mine(parsed.project.follows);

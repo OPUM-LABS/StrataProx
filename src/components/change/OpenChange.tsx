@@ -162,7 +162,11 @@ export function OpenChange({
             text:
               s.id !== 'change' && !checked
                 ? g.canCheck
-                : g.inStage(c.stages[s.id as 'before'].title, s.done + 1, s.steps.length),
+                : g.inStage(
+                    c.stages[s.id as 'before'].title,
+                    s.steps.findIndex((x) => x.key === next.step?.key) + 1 || s.done + 1,
+                    s.steps.length,
+                  ),
             go: () =>
               s.id !== 'change' && !checked
                 ? goToSection('change-check')

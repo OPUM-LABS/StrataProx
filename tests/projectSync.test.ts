@@ -382,6 +382,42 @@ describe('a browser that has lost something', () => {
     expect(b.lib.list().map((p) => p.name)).toContain('Main');
   });
 
+  it('makes no copy when only a read or a new version has touched the project', async () => {
+    const { projects, api, a } = await kept();
+    const id = projects.list().projects[0]!.id;
+    // The nightly read ticks a task and notes it, on the service.
+    const now = projects.get(id);
+    const night = JSON.parse(now.text);
+    night.project.checklistState = { ...night.project.checklistState, 'operate.updates': true };
+    night.project.taskLog = [{ task: 'operate.updates', title: '', day: '2026-12-31', who: '', result: 'ok', note: '', by: 'read' }]; // prettier-ignore
+    projects.save(id, now.revision, JSON.stringify(night), { byRead: true });
+    // And the new version of the page counts its own copy as another one.
+    const state = JSON.parse(a.storage.getItem(SYNC_KEY)!);
+    state.known[id].hash = 'before-the-update';
+    a.storage.setItem(SYNC_KEY, JSON.stringify(state));
+    const b = again(api, a.storage);
+    await b.sync.pass();
+    await b.sync.pass();
+    expect(projects.list().projects.map((p) => p.name)).toEqual(['Main']);
+    expect(b.lib.list().map((p) => p.name)).toEqual(['Main']);
+    expect(b.lib.read(id)!.checklistState['operate.updates']).toBe(true);
+  });
+
+  it('still keeps what was edited here when nobody can put the two together', async () => {
+    const { projects, api, a } = await kept();
+    const id = projects.list().projects[0]!.id;
+    const now = projects.get(id);
+    const other = JSON.parse(now.text);
+    other.project.config.cluster.nodeCount = 7;
+    other.project.config.meta.updatedAt = '2026-12-31T20:00:00.000Z';
+    projects.save(id, now.revision, JSON.stringify(other));
+    a.store.getState().updateCluster({ nodeCount: 4 });
+    const b = again(api, a.storage);
+    await b.sync.pass();
+    await b.sync.pass();
+    expect(nodesIn(projects).sort()).toEqual([4, 7]);
+  });
+
   it('still deletes what somebody deletes, also when the service was away', async () => {
     const { projects, api, a } = await kept();
     a.lib.create();

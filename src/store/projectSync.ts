@@ -1,3 +1,4 @@
+import { sameWork } from '../lib/withoutReads.ts';
 import { shortHash } from '../lib/shortHash.ts';
 import { isUntouched } from '../lib/emptyProject.ts';
 import { isEmptyProject } from './newProject.ts';
@@ -327,11 +328,22 @@ export function createProjectSync({
   }
 
   /**
+   * This browser's copy has no work in it that the other one lacks: a new version writes the same
+   * project a little differently, and the nightly read adds its facts. Neither is worth a copy.
+   */
+  function nobodyEdited(theirs: StoredProject): boolean {
+    const mine = current(theirs.id)?.data();
+    const other = parseProjectFile(theirs.text);
+    return !!mine && other.ok && sameWork(mine, other.project);
+  }
+
+  /**
    * Two changed it at once: their changes together, when what both started with is still kept. The
    * next pass sends them. False = they cannot be put together.
    */
   async function merge(s: SyncState, theirs: StoredProject): Promise<boolean> {
     const k = s.known[theirs.id];
+    if (nobodyEdited(theirs)) return take(s, theirs);
     if (!k || !api.revision) return false;
     const kept = await api.revision(theirs.id, k.revision);
     // Of reads right after each other the service keeps only the newest; this page had it open.
@@ -386,7 +398,10 @@ export function createProjectSync({
     as = data.config.meta.name,
     by = '',
   ) {
-    const name = variantName(data.config.meta.name);
+    // A copy of a copy is one all the same.
+    const plain = data.config.meta.name;
+    const mark = variantName('');
+    const name = plain.endsWith(mark) ? plain : variantName(plain);
     const copy = structuredClone(data);
     copy.config.meta.name = name;
     // Not a second cluster that runs: a copy to look at, folded below the project.
@@ -447,7 +462,8 @@ export function createProjectSync({
       const theirs = parseProjectFile(stored.text);
       if (mine && theirs.ok && hashOf(theirs.project) !== mine.hash) {
         const data = mine.data();
-        if (data && !isEmptyProject(data)) keepVariant(s, p.id, data, 'older', true);
+        if (data && !isEmptyProject(data) && !sameWork(data, theirs.project))
+          keepVariant(s, p.id, data, 'older', true);
       }
       take(s, stored);
     }
@@ -619,7 +635,13 @@ export function createProjectSync({
       if (mine) {
         const theirs = parseProjectFile(stored.text);
         const data = mine.data();
-        if (data && theirs.ok && hashOf(theirs.project) !== mine.hash)
+        if (
+          data &&
+          theirs.ok &&
+          hashOf(theirs.project) !== mine.hash &&
+          !sameWork(data, theirs.project)
+        )
+          // prettier-ignore
           keepVariant(s, p.id, data, 'older', true);
       }
       const open = library.getIndex().activeId === p.id;

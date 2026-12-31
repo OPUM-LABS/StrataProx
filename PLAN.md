@@ -992,6 +992,11 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
 
 ## Open ideas
 
+- **The whole maintenance of a server at one click** (put on the list by the user on 2026-12-31, from testers in round 22): the updates do one server at one press, the maintenance takes about nine clicks: tell Ceph, take it out, move its guests, switch off, work done, it is well, bring them back, take it back, finish.
+  - First click: everything up to “it is off, do your work”. Second click, once it answers again: everything until its guests are back. The steps stay visible, and each can still be done on its own.
+  - Stops as today when a guest cannot move, a server does not answer, or Ceph is not well; never goes on by itself past the work somebody does by hand.
+  - Where: `guided/UpdatesView.tsx` (`wholeNow`), `engine/roundScript.ts` (the `server` step of the updates).
+
 - **Ceph with several pools, or fast and slow disks in one Ceph** (put off 2026-12-27, when the Storage page was reworked): today a design has one Ceph pool, and every server one kind of disk for it.
   - Several pools on the same disks (another number of copies, or only for some VMs): each a storage of its own in the list, sharing the space.
   - Several kinds of disk per server (NVMe and HDD) with device classes and a CRUSH rule per pool; WAL/DB of HDD OSDs on NVMe.
@@ -1126,6 +1131,12 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **No copies “(from this browser)” without an edit** (asked 2026-12-31). After an update the page
+  took its own copy for edited, and with the nightly read on the other side it kept both. Now two
+  copies are compared without what StrataProx writes by itself (`lib/withoutReads.ts`), a copy of a
+  copy gets no second mark, and states that were kept no longer follow the reads. Also: the number of
+  a step, updates after a failed read, the way to missing Ceph disks after a change, and no new read
+  asked for right after the one that confirmed a change.
 - ✅ **One tab that hangs no longer stops the others** (asked 2026-12-31: customers and deleted
   projects stayed at “Loading…”). Tabs exchange projects one at a time; a request without an end held
   the lock for ever. A request now ends after 30 seconds, and a tab waits 20 seconds for another one

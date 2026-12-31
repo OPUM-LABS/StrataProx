@@ -1,3 +1,7 @@
+import { toHash } from '../../lib/hashNav.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { useShallow } from 'zustand/react/shallow';
+import { healthLines } from '../../engine/changeChecks.ts';
 import { nodeInfo } from '../../engine/networkRenderer.ts';
 import { Redo2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
@@ -25,6 +29,8 @@ interface ChangeViewProps {
   removing?: number | undefined;
 }
 
+const NONE: string[] = [];
+
 /**
  * A change to the running cluster (PLAN.md v1.8 item 4): start one, see what the target
  * changes and the plan from Before to After, and finish or cancel it.
@@ -40,6 +46,8 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   // Of this project only, and only until the next change is under way.
   const finished = news.finished?.of === of && (!change || change.name === news.finished.next?.name) ? news.finished : null; // prettier-ignore
   const cancelled = news.cancelled?.of === of && (!change || change.name === news.cancelled.next?.name) ? news.cancelled : null; // prettier-ignore
+  /** Finished without some of the disks for Ceph: the page with the step for them. */
+  const lacks = useProject(useShallow((s) => (finished ? healthLines(s.config, s.servers, 'en', { daily: true }).flatMap((l) => (l.help === 'osdsMissing' && l.host ? [l.host] : [])) : NONE))); // prettier-ignore
   /** The new server is in; the old one can leave. */
   const next = useProject((s) => lastFinished(s.history)?.then);
   // Only while something waits to be brought back: the whole project is compared.
@@ -82,6 +90,22 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
           onDismiss={() => news.set({ finished: null })}
         >
           <NowOn next={finished.next} />
+          {lacks.length > 0 && (
+            <>
+              <p>{t.ceph.missing.text}</p>
+              <Button
+                className="mt-1"
+                onClick={() =>
+                  goToElement(toHash({ view: 'ceph' }), [
+                    `[data-section="ceph-missing-${lacks[0]}"]`,
+                  ])
+                }
+              >
+                {/* prettier-ignore */}
+                {t.ceph.missing.title(lacks.join(', '))}
+              </Button>
+            </>
+          )}
         </Banner>
       )}
       {/* Not over a new one of the same name: that one is meant. */}

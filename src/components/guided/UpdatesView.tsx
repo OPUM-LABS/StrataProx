@@ -41,7 +41,7 @@ import { goToGuide } from '../../lib/scroll.ts';
 import type { RoundJob, RoundStep } from '../../lib/serviceTypes.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
-import { useNow } from '../operation/useOperation.ts';
+import { useFailedRead, useNow } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { useReading } from '../service/useReading.ts';
@@ -168,6 +168,9 @@ export function UpdatesView({ only }: { only?: number }) {
   const current = list.every((s) => s.updates && isUpToDate(s));
   /** Somebody wants to go through them although nothing waits. */
   const [anyway, setAnyway] = useState(false);
+  const readAt = Object.values(servers).map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
+  /** The last attempt to read failed: what waits is not known. */
+  const failed = useFailedRead(readAt) !== undefined;
   const nothing = !round && !out && current && !anyway;
   const before = round && partBefore(round, config);
   const back = () => {
@@ -194,8 +197,11 @@ export function UpdatesView({ only }: { only?: number }) {
         {round && !out && only !== undefined && <Banner tone="warning" title={m.otherRound} />}
         {!out && <WaitingUpdates />}
         {nothing && (
-          <Banner tone="success" title={t.nothing.title}>
-            <p>{t.nothing.text}</p>
+          <Banner
+            tone={failed ? 'warning' : 'success'}
+            title={failed ? t.nothing.unsure : t.nothing.title}
+          >
+            <p>{failed ? t.nothing.unsureText : t.nothing.text}</p>
             <Button className="mt-2" onClick={() => setAnyway(true)}>
               {t.nothing.anyway}
             </Button>
@@ -632,7 +638,7 @@ function Work({ round, config, server, onNext }: PartProps) {
         )}
       </div>
       {still.length > 0 && <Banner tone="error" title={m.stillText(still.join(', '))} />}
-      <Texts lines={still.length > 0 || round.away ? m.workText.slice(1) : [...m.workText]} />
+      {!back && <Texts lines={m.workText.slice(round.away ? 2 : still.length > 0 ? 1 : 0)} />}
       {!round.away && (
         <RunStep kind="updates" step="off" node={server.node} host={server.host}>
           <Blocks blocks={[{ on: server.host, commands: 'poweroff' }]} />
