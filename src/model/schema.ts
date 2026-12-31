@@ -686,6 +686,8 @@ export const MAX_OWN_PARTS = 100;
 
 /** Who gets the order, where and by when; on the document for the sales department. */
 export const OrderDeliverySchema = z.object({
+  /** The supplier it goes to; the customer is who orders. */
+  to: orderText(200).optional(),
   contact: orderText(200).optional(),
   address: orderText(500).optional(),
   date: z.iso.date().optional(),
@@ -973,6 +975,8 @@ export const NetworkSchema = z.object({
           .optional(),
         /** The cables of these ports, as `cables` for the shared ones. */
         cables: z.record(PortRefSchema, CableSchema).optional(),
+        /** Its sockets with 10 GbE; missing = as `jacks.servers`. */
+        jack: SwitchPlugSchema.optional(),
       }),
     )
     .optional(),
@@ -2423,6 +2427,8 @@ export const ChangeLogSchema = z.object({
   open: z.int().min(0),
   /** It was cancelled after so many steps: the servers are not as before it. */
   left: z.int().min(0).optional(),
+  /** The titles of those steps, in the language of that day. */
+  steps: z.array(z.string().max(200)).max(200).optional(),
   /** The documents were filed before it, and nobody has filed new ones since. */
   unfiled: z.literal(true).optional(),
   /** What the user writes about it. */
@@ -2523,7 +2529,8 @@ const upgradeProject = (data: unknown): unknown => {
 
 /** What came out of a test of the Verify stage. */
 export const TestResultSchema = z.object({
-  result: z.enum(['passed', 'failed']),
+  /** `skipped`: nobody could do it, and the note says why. */
+  result: z.enum(['passed', 'failed', 'skipped']),
   at: isoDate,
   note: z.string().max(1000),
 });
@@ -2545,6 +2552,8 @@ export const UpdateRoundSchema = z.object({
   still: z.array(z.string().max(300)).max(1000).optional(),
   /** Since when a read of this server counts, for the way back to its check. */
   checkSince: isoDate.optional(),
+  /** When the server was seen off while somebody works on it: a read after that is of the time after. */
+  away: isoDate.optional(),
   /** The running guests as they were at the start: where they live, and how they make room. */
   guests: z
     .array(
@@ -2664,6 +2673,30 @@ export const ApprovalSchema = z.object({
 });
 export type Approval = z.infer<typeof ApprovalSchema>;
 
+/** Who sees to an open point of the handover, and until when. */
+export const OpenPointSchema = z.object({
+  who: WhoSchema.default(''),
+  until: z.iso.date().nullable().default(null),
+  /** Somebody says that it is dealt with, where no read can show it. */
+  settled: z.union([z.literal(true), isoDate]).optional(),
+});
+export type OpenPointNote = z.infer<typeof OpenPointSchema>;
+export const MAX_RECORD = 1_000_000;
+export const HandoverSchema = z.object({
+  /** The record as it was downloaded last, and from the signature on as it was signed. */
+  kept: z
+    .object({
+      /** The document (report/model.ts) as JSON. */
+      text: z.string().max(MAX_RECORD),
+      madeAt: isoDate,
+      signedAt: isoDate.optional(),
+    })
+    .optional(),
+  /** By the key of the point (engine/openPoints.ts). */
+  points: z.record(z.string().max(200), OpenPointSchema).optional(),
+});
+export type Handover = z.infer<typeof HandoverSchema>;
+
 export const ProjectDataSchema = z.preprocess(
   upgradeProject,
   z.object({
@@ -2676,6 +2709,8 @@ export const ProjectDataSchema = z.preprocess(
     routinesDone: z.record(z.string(), z.iso.date()).optional(),
     /** The day the handover record was signed. */
     recordSigned: z.iso.date().optional(),
+    /** The record itself, and who sees to what is open in it. */
+    handover: HandoverSchema.optional().catch(undefined),
     /** Without one that cannot be read, the documents say again that there is no warranty. */
     approval: ApprovalSchema.optional().catch(undefined),
     /** What was done on the Operation page, in the order it was recorded. */

@@ -68,7 +68,7 @@ describe('what changed, device by device', () => {
     const list = changed((c) => {
       c.switchFaces!.faces['1']!.speeds = { 1: '2.5G', 2: '2.5G' };
     });
-    expect(line(list)).toContain('Switch B: ports: 48 × 1 GbE, 4 × 10 GbE → 46 × 1 GbE, 2 × 2.5 GbE, 4 × 10 GbE'); // prettier-ignore
+    expect(line(list)).toContain('Switch B: ports: 48 × 1 GbE RJ45, 4 × 10 GbE SFP+ → 46 × 1 GbE RJ45, 2 × 2.5 GbE RJ45, 4 × 10 GbE SFP+'); // prettier-ignore
     expect(list.every((c) => c.field)).toBe(true);
   });
 

@@ -22,6 +22,10 @@ export const verify: Translation<typeof en> = {
   otherPorts: (roles, iface, ports, planned) =>
     `${roles}: ${iface} läuft über ${ports}, geplant über ${planned}`,
   bridge: (name) => `Bridge ${name} für die Gäste`,
+  sshKeys: 'SSH lässt nur Schlüssel zu',
+  sshPasswords: 'SSH lässt noch Passwörter zu, die Planung nur Schlüssel',
+  haMissing: (names) =>
+    `Die Hochverfügbarkeit ist im Projekt an und auf den Servern aus für: ${names}`,
   lldp: 'Die Switches sagen, wer sie sind (LLDP)',
   lldpMissing: 'lldpd ist nicht installiert, darum lässt sich die Verkabelung nicht prüfen',
   lldpSilent: 'Kein Switch sagt, wer er ist. Ist LLDP dort an?',
@@ -104,6 +108,9 @@ export const verify: Translation<typeof en> = {
   quorumUnknown: 'Quorum nicht gelesen',
   quorate: 'Der Cluster hat eine Mehrheit (quorat)',
   notQuorate: 'Der Cluster hat kein Quorum',
+  serverOff: 'Er ist aus. Was er vorher sagte, wird erst wieder verglichen, wenn er zurück ist',
+  followsOff: (what) => `${what}. Das folgt aus dem Server, der aus ist`,
+  cephNoout: 'Ceph lässt seine Daten, wo sie sind (noout), wie verlangt',
   allOnline: (n) => `Alle ${n} Server online`,
   corosyncUnknown: 'Corosync-Links nicht gelesen',
   corosyncOk: 'Alle Corosync-Links verbunden',

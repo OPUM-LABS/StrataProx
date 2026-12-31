@@ -83,7 +83,7 @@ describe('topology model', () => {
     expect(all).toEqual(expect.arrayContaining(['vm', 'ceph', 'management', 'corosync']));
     expect(strandsOf(lane, 2.5).map((s) => s.tone)).toEqual(all);
     const text = `${lane.detail} ${lane.detail2}`;
-    for (const word of ['VMs', 'Ceph', 'management', 'Corosync']) expect(text).toContain(word);
+    for (const word of ['VMs', 'Ceph', 'mgmt', 'Corosync']) expect(text).toContain(word);
     for (const port of portStrip(c, plan)[0]!.ports.filter((p) => p.link === lane.link))
       expect(port.traffic).toEqual(all);
     // Red as a whole once it is down.
@@ -132,7 +132,7 @@ describe('topology model', () => {
       for (const a of plan.assignments.filter((x) => x.role === 'management')) {
         const lane = t.lanes.find((l) => l.link === a.link)!;
         expect(trafficOf(lane), s.id).toContain('management');
-        expect(`${lane.detail} ${lane.detail2 ?? ''}`, s.id).toContain('management');
+        expect(`${lane.detail} ${lane.detail2 ?? ''}`, s.id).toContain('mgmt');
       }
     }
   });

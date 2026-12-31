@@ -39,12 +39,27 @@ export function keptDisk(text: string, keep: readonly KeptDisk[]): KeptDisk | un
   );
 }
 
-/** What of it goes into the commands: a disk to keep never does. */
-const valueOf = (b: Blank, text: string, keep: readonly KeptDisk[]): string | null => {
-  if (b !== 'CEPH-DISK') return blankValue(text);
+/**
+ * As the kernel calls a disk. By any other name (`wwn-…`, a path, a label) nobody can see here which
+ * disk it is, and with disks to keep in the same server that is not good enough.
+ */
+const KERNEL_NAME =
+  /^(?:\/dev\/)?(?:sd[a-z]{1,3}|vd[a-z]{1,2}|xvd[a-z]|hd[a-z]|nvme\d+n\d+|mmcblk\d+)$/;
+export const isUnclear = (text: string, keep: readonly KeptDisk[]): boolean =>
+  keep.length > 0 && text.split(/[\s,]+/).some((x) => x !== '' && !KERNEL_NAME.test(x));
+
+/** What of it goes into the commands, one by one; a disk to keep never does. null = none of it. */
+export function valuesOf(b: Blank, text: string, keep: readonly KeptDisk[] = []): string[] | null {
+  if (b !== 'CEPH-DISK') {
+    const one = blankValue(text);
+    return one === null ? null : [one];
+  }
+  if (isUnclear(text, keep)) return null;
   // The commands have `/dev/` already, and by-id is a folder in it.
-  return keptDisk(text, keep) ? null : blankValue(text.trim().replace(/^\/dev\//, ''));
-};
+  const all = text.split(/[\s,]+/).filter(Boolean).map((x) => (keptDisk(x, keep) ? null : blankValue(x.replace(/^\/dev\//, '')))); // prettier-ignore
+  const good = all.filter((x) => x !== null);
+  return good.length > 0 && good.length === all.length ? [...new Set(good)] : null;
+}
 
 /** The commands with what was entered; the rest stays to be filled in. */
 export const fillBlanks = (
@@ -54,12 +69,17 @@ export const fillBlanks = (
 ): string =>
   commands
     .split('\n')
-    .map((line) => {
+    .flatMap((line) => {
       const code = codeOf(line);
-      const done = blanksIn(code).reduce((s, b) => {
-        const value = valueOf(b, given[b] ?? '', keep);
-        return value === null ? s : s.replaceAll(spot(b), value);
-      }, code);
-      return done + line.slice(code.length);
+      // Several disks: the line for each of them.
+      return blanksIn(code)
+        .reduce(
+          (lines, b) => {
+            const values = valuesOf(b, given[b] ?? '', keep);
+            return values === null ? lines : lines.flatMap((s) => values.map((v) => s.replaceAll(spot(b), v))); // prettier-ignore
+          },
+          [code],
+        )
+        .map((done) => done + line.slice(code.length));
     })
     .join('\n');

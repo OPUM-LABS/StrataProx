@@ -136,7 +136,7 @@ export const storage = {
       `Local storage stays on its server: when the server fails, HA cannot start the guests whose disks are there on another one. Keep guests under HA on shared storage and use local storage for guests that can wait${zfs ? ', or replicate the ZFS pool to the other servers with replication jobs' : ''}.`,
   },
   'storage.shared-storage-link': {
-    label: 'Each storage has a link of its own',
+    label: 'No link carries several storages',
     title: (links: string) => `Several storages share a link: ${links}`,
     detail:
       'Their traffic competes: a backup to a NAS or a Ceph recovery slows the VM disks of the other storage. Give each storage NICs of its own, or limit the bandwidth of backups and migrations.',
@@ -236,7 +236,7 @@ export const storage = {
       'When a server fails, the disks of its guests are gone with it, so HA has nothing to start on another one. Choose ZFS with replication or a shared storage, or turn HA off.',
   },
   'storage.local-single': {
-    label: 'Guests do not depend on one server’s disks',
+    label: 'The storage for new VMs is not the disks of one server',
     title: 'Each guest’s disks are on one server only',
     detail:
       'If a server fails, its guests stay off until it is back or they are restored from a backup. Moving a guest copies its disks, so it takes longer. That is fine for a small setup with good backups; for more, use ZFS with replication or a shared storage.',

@@ -1,5 +1,7 @@
+import { budget } from './budget.ts';
+import { withSwitchJack } from '../model/jacks.ts';
 import { withoutCable } from '../model/noCable.ts';
-import { switchFaces } from './switchFaces.ts';
+import { type SwitchFace, slowSlots, type Plugged, switchFaces } from './switchFaces.ts';
 import { withUsualPorts } from './devicePorts.ts';
 import { reachesBoth } from './switchFailure.ts';
 import { isTwoSites } from '../model/derive.ts';
@@ -8,7 +10,13 @@ import { leastRuntime, withRuntime } from '../model/ups.ts';
 import { builtConfig } from './asBuilt.ts';
 import { isInUse } from '../lib/inUse.ts';
 import { channelsOf, withChannels } from './notifications.ts';
-import { DEFAULT_RETENTION, MAX_OSDS_PER_NODE, ProjectConfigSchema } from '../model/schema.ts';
+import {
+  type Currency,
+  type SwitchId,
+  DEFAULT_RETENTION,
+  MAX_OSDS_PER_NODE,
+  ProjectConfigSchema,
+} from '../model/schema.ts';
 import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
 import { licensing } from '../model/licensing.ts';
@@ -19,7 +27,7 @@ import { withGuestLoad } from './guestLoad.ts';
 import { ownsSwitch, withDeviceCable, withPortCables, withSwitchOwned } from '../model/order.ts';
 import { allSwitches, canVlan, networkSwitches, switchIndex } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
-import { billOfMaterials } from './billOfMaterials.ts';
+import { toOrder, billOfMaterials } from './billOfMaterials.ts';
 import { withFibreForLong, withRackLengths } from './cables.ts';
 import { diffProjects } from './changePlan.ts';
 import { networkCollisions, sharedWith, withoutNetwork } from './networks.ts';
@@ -88,7 +96,9 @@ export const FIX_IDS = [
     'cablesBack',
     'maintenanceHere',
     'countGuests',
+    'switchSockets',
     'serverModules',
+    'modulesAndOut',
   ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
@@ -163,6 +173,18 @@ const first = <T>(values: readonly T[], good: (v: T) => boolean): T | undefined 
   values.find(good);
 
 const RAM = [64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096];
+
+/** A module at the server's end of each of these cables. */
+function withModules(c: Config, cables: readonly Plugged[]): Config {
+  return cables.reduce((x, k) => {
+    // Between the switches the module goes into the one with the slot.
+    if (k.of !== 'server') return withDeviceCable(x, 'peer', { kind: 'copper' });
+    const ref = k.key.split('/')[1]!;
+    const node = k.row!.node;
+    const own = x.network.nodePorts?.[String(node)] !== undefined;
+    return withPortCables(x, [ref], { kind: 'copper', module: true }, own ? node : undefined);
+  }, c);
+}
 
 /** What each solution does to the design; null = not possible in this one. */
 const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Config | null> = {
@@ -370,7 +392,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   oneCable: (c) => {
     const single = !c.network.switch.redundantSwitches;
     const faces = switchFaces(c, planNetwork(c));
-    if (faces.some((f) => f.unfit.length > 0)) return null;
+    if (faces.some((f) => f.unfit.some((k) => k.of !== 'server' || k.speed === '10G'))) return null; // prettier-ignore
     const seated = faces.flatMap((f) => f.ports.flatMap((p) => p.cable?.row ?? []));
     const left = faces.flatMap((f) => f.homeless);
     const spare = left.every((k) => k.of === 'server' && k.row && seated.some((r) => r.node === k.row!.node && r.link === k.row!.link)); // prettier-ignore
@@ -393,18 +415,34 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     );
     return alone.length === 1 ? withMaintenance(c, switchIndex(alone[0]!.id)) : null;
   },
+  /** A switch nobody has yet comes with the sockets of the servers. */
+  switchSockets: (c) => {
+    // A card with 25 GbE goes into a slot with 10 GbE, and into no RJ45 port of any speed.
+    const lost = (f: SwitchFace) => (f.unfit.length > 0 ? f.unfit : f.homeless);
+    const faces = switchFaces(c, planNetwork(c)).filter((f) => lost(f).length > 0 && (f.unfit.length > 0 || slowSlots(f))); // prettier-ignore
+    const plugs = new Set(faces.flatMap((f) => lost(f).flatMap((k) => (k.of === 'server' ? (k.plug ?? []) : [])))); // prettier-ignore
+    const [plug] = plugs;
+    if (!plug || plugs.size > 1 || c.meta.running || faces.some((f) => ownsSwitch(c, switchIndex(f.id)))) return null; // prettier-ignore
+    return withSwitchJack(c, faces.map((f) => f.id as SwitchId), plug); // prettier-ignore
+  },
   /** SFP+ at the servers, RJ45 at a switch: a module at the server's end of each such cable. */
   serverModules: (c) => {
     const unfit = switchFaces(c, planNetwork(c)).flatMap((f) => f.unfit);
-    if (unfit.length === 0 || unfit.some((k) => !(k.of === 'server' || k.key.startsWith('peer/')) || k.plug !== 'sfp' || k.speed !== '10G')) return null; // prettier-ignore
-    return unfit.reduce((x, k) => {
-      // Between the switches the module goes into the one with the slot.
-      if (k.of !== 'server') return withDeviceCable(x, 'peer', { kind: 'copper' });
-      const ref = k.key.split('/')[1]!;
-      const node = k.row!.node;
-      const own = x.network.nodePorts?.[String(node)] !== undefined;
-      return withPortCables(x, [ref], { kind: 'copper', module: true }, own ? node : undefined);
-    }, c);
+    const fits = unfit.filter((k) => (k.of === 'server' || k.key.startsWith('peer/')) && k.plug === 'sfp' && k.speed === '10G'); // prettier-ignore
+    if (fits.length === 0) return null;
+    const next = withModules(c, fits);
+    return fits.length === unfit.length ? next : null;
+  },
+  /** One server whose cards take no such module is no reason to give up the way for the others. */
+  modulesAndOut: (c, clean) => {
+    const next = APPLY.serverModules(c, clean);
+    if (!next) return null;
+    const faces = switchFaces(next, planNetwork(next));
+    const left = faces.flatMap((f) => f.homeless);
+    const seated = faces.flatMap((f) => f.ports.flatMap((p) => p.cable?.row ?? []));
+    const spare = left.every((k) => k.of === 'server' && k.row && seated.some((r) => r.node === k.row!.node && r.link === k.row!.link)); // prettier-ignore
+    if (left.length === 0 || !spare) return null;
+    return left.reduce((x, k) => withoutCable(x, k.row!.node, k.key.split('/')[1]!, true), next);
   },
   /** The cables that were left out, where the switches have a port for them by now. */
   cablesBack: (c) => {
@@ -460,7 +498,13 @@ const FIXES: Record<string, readonly FixId[]> = {
   'corosync.busy-link': ['autoPorts'],
   'network.collision': ['freeVlans', 'shareNetworks'],
   'network.dedicated-storage-ports': ['storagePorts', 'directStorage'],
-  'network.switch-ports': ['serverModules', 'directStorage', 'oneCable'],
+  'network.switch-ports': [
+    'switchSockets',
+    'serverModules',
+    'modulesAndOut',
+    'directStorage',
+    'oneCable',
+  ],
   'network.slow-links': ['fasterPorts', 'storagePorts'],
   'network.lacp-unsupported': ['lacp'],
   'network.mlag-without-lacp': ['lacp'],
@@ -529,11 +573,26 @@ export interface Fix {
   spare: { count: number; item: string }[];
   /** Proxmox subscriptions, EUR a year. */
   perYear: { from: number; to: number };
+  /** With the prices that are entered, and how many of the lines then have none; null = no prices. */
+  once: { from: number; to: number; missing: number; currency: Currency } | null;
   /** On a cluster that runs, it is work on the servers: a change is planned. */
   asChange: boolean;
 }
 
 const RANK = { critical: 2, warning: 1, info: 0 } as const;
+
+function onceOf(before: Config, after: Config, locale: Locale): Fix['once'] {
+  if (before.meta.running || !before.order?.prices) return null;
+  const [a, b] = [before, after].map((c) =>
+    budget(c, billOfMaterials(c, planNetwork(c), locale, { prices: false })),
+  );
+  return {
+    from: a!.onceTotal,
+    to: b!.onceTotal,
+    missing: b!.missing.length,
+    currency: b!.currency,
+  };
+}
 
 /** What solves a finding in this project, with everything that comes of it. */
 export function fixesFor(project: ProjectData, finding: Finding, locale: Locale = 'en'): Fix[] {
@@ -559,13 +618,17 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
   };
   const was = check(config);
   const had = new Map(was.findings.map((f) => [f.ruleId, f]));
-  const parts = (c: Config) =>
-    new Map(
-      billOfMaterials(c, planNetwork(c), locale, { prices: false }).map((l) => [
-        `${l.id}|${l.item}`,
-        l,
-      ]),
-    );
+  /** By what it is: the same switch on another line of the list is not one more and one less. */
+  const parts = (c: Config) => {
+    const out = new Map<string, { count: number; item: string }>();
+    const lines = billOfMaterials(c, planNetwork(c), locale, { prices: false });
+    for (const { count, item: name, ports } of c.meta.running ? lines : toOrder(lines)) {
+      // A switch with other sockets is another one.
+      const item = ports ? `${name} (${ports})` : name;
+      out.set(item, { item, count: count + (out.get(item)?.count ?? 0) });
+    }
+    return out;
+  };
 
   const newOnes = (e: Evaluation) =>
     e.findings.filter(
@@ -615,6 +678,7 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
         buy: more(before, after),
         spare: more(after, before),
         perYear: { from: licensing(config).perYear, to: licensing(next).perYear },
+        once: onceOf(config, next, locale),
         asChange,
       },
     ];

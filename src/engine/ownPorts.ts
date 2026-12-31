@@ -92,7 +92,9 @@ export function withOwnPorts(c: Config, node: number, like?: number): Config {
   });
   const next = withNetwork(c, { nodeNicNames: withoutKey(c.network.nodeNicNames, key) });
   const { portLayout, cables } = structuredClone({ portLayout: c.network.portLayout, cables: c.network.cables }); // prettier-ignore
-  return withOwn(next, node, { nicGroups, ...(portLayout && { portLayout }), ...(cables && { cables }) }); // prettier-ignore
+  // Which sockets the servers have was said of this one as well.
+  const jack = c.network.jacks?.servers;
+  return withOwn(next, node, { nicGroups, ...(portLayout && { portLayout }), ...(cables && { cables }), ...(jack && { jack }) }); // prettier-ignore
 }
 
 /** What was said about single ports of this server, only for those that `stay`. */

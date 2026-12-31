@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../model/noCable.ts';
 import { portLost } from './lostParts.ts';
 import { productAway, storageTargets } from '../model/backupTargets.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
@@ -524,6 +525,8 @@ export interface TopologyOptions {
   width?: number;
   /** Simulate this failure. */
   failure?: FailureScenario | null;
+  /** What of the design is on the servers (onServers.ts): nothing else can fail. */
+  real?: { config: ProjectConfig; plan: NetworkPlan };
   /** What the last read says about the devices; missing = only the design. */
   looks?: Looks | undefined;
   /** For a picture without what is only so today: the pools, without how full they are. */
@@ -543,6 +546,7 @@ export function buildTopology(
   {
     width = 760,
     failure: failureScenario = null,
+    real = { config, plan },
     guests = {},
     looks,
     pools: given,
@@ -2340,7 +2344,7 @@ export function buildTopology(
   // Only a scenario this plan has (a stale one, e.g. Switch B after going single, is ignored).
   const failure =
     failureScenario && scenarioFits(config, plan, failureScenario)
-      ? simulateFailure(config, plan, failureScenario, locale)
+      ? simulateFailure(real.config, real.plan, failureScenario, locale)
       : undefined;
   const sc = failure?.scenario;
   // The switches the failure takes down: the one simulated, or those in the failed room.
@@ -2368,7 +2372,9 @@ export function buildTopology(
       const gone = (name: string) =>
         n.servers.every((i) => {
           const mine = planForNode(config, i, plan).links.find((l) => l.name === name);
-          return mine && mine.members.every((m) => portLost(failure.lost, i, m.slot));
+          // One without a cable is no way that is left.
+          const cabled = mine?.members.filter((m) => !isWithoutCable(config, i, m.ref)) ?? [];
+          return cabled.length > 0 && cabled.every((m) => portLost(failure.lost, i, m.slot));
         });
       for (const e of edges)
         if (e.link && e.id.startsWith(`${n.id}-`) && e.joins.includes(`lane-${e.link}`))
@@ -2389,6 +2395,8 @@ export function buildTopology(
       // Out of reach only when every link it has is down (a second NIC keeps it on).
       const own = edges.filter((e) => e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`));
       if (!own.length || !own.every((e) => e.failed)) continue;
+      // Where there is none, none is out of reach.
+      if (b === witness && !d.hasQDevice) continue;
       Object.assign(b, { failed: true, sub: t.failure.unreachableSub });
       if (!backups.includes(b)) continue;
       for (const e of edges) if (e.id === 'offsite-sync') e.failed = true;
@@ -2542,6 +2550,12 @@ export function buildTopology(
       for (const e of edges)
         if (e.id === `extra-${p.index!}-bus` || e.id === `extra-${p.index!}-trunk`) e.failed = true;
     }
+    // Local ones go with the servers they are on.
+    for (const p of storages.filter(isLocal))
+      if (storageNodes(config, p).every((n) => lost.servers.includes(n))) {
+        const own = box(p.main ? 'local-label' : `extra-${p.index}`);
+        if (own) own.failed = true;
+      }
     // A storage cut off by a switch failure (on one switch only) is out of reach, not broken.
     if (sc?.kind === 'switch')
       for (const b of boxes)

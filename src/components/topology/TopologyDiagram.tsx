@@ -1,3 +1,4 @@
+import { onServers } from '../../engine/onServers.ts';
 import { useNotThere } from '../wizard/useNotThere.ts';
 import { SideScroll } from '../ui/SideScroll.tsx';
 import { useShown } from '../../store/asItRuns.ts';
@@ -10,7 +11,7 @@ import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState
 import { sameScenario, type FailureSim } from '../../engine/failures.ts';
 import { useFailure } from '../../store/failureStore.ts';
 import type { Severity } from '../../engine/switchFailure.ts';
-import { fit } from '../../lib/fitText.ts';
+import { fit, fitList } from '../../lib/fitText.ts';
 import {
   handleY,
   LIGHTS,
@@ -175,6 +176,7 @@ export function TopologyDiagram({
       buildTopology(config, plan, locale, {
         width: layout,
         failure,
+        real: onServers(config, plan, servers),
         guests: guestsByServer(config, servers),
         looks: liveLooks(config, plan, servers, live, backupServer),
       }),
@@ -938,7 +940,7 @@ function Box({
           x={b.x + b.w / 2}
           y={b.y + 10}
           textAnchor="middle"
-          className={`text-[11px] font-medium ${b.tone === 'muted' ? SUBTEXT : FILL[b.tone]}`}
+          className={`text-[11px] font-medium ${b.failed ? 'fill-red-600 dark:fill-red-400' : b.tone === 'muted' ? SUBTEXT : FILL[b.tone]}`}
         >
           {b.title}
         </text>
@@ -1003,7 +1005,7 @@ function Box({
             textAnchor="middle"
             className={`${SUBTEXT} text-[10.5px]`}
           >
-            {fit(b.sub, b.w - 12, 5.6)}
+            {fitList(b.sub, b.w - 12, 5.6, ' · ')}
           </text>
         )}
       </g>
@@ -1103,7 +1105,7 @@ function CellBox({
       </text>
       {b.sub && (
         <text x={b.x + 12} y={b.y + 60} className={`${SUBTEXT} text-[11px]`}>
-          {fit(b.sub, b.w - 24, 5.7)}
+          {fitList(b.sub, b.w - 24, 5.7, ' · ')}
         </text>
       )}
       {b.fill && (
@@ -1154,7 +1156,7 @@ function Lane({
         y={l.y - (l.detail ? 1 : -3)}
         className={`${TEXT} font-mono text-[11px] font-semibold group-hover:underline group-focus-visible:underline`}
       >
-        {fit(l.label, (l.labelEnd ?? l.x1) - 34, 6.6)}
+        {fitList(l.label, (l.labelEnd ?? l.x1) - 34, 6.6)}
       </text>
       {l.detail && (
         <text
@@ -1162,7 +1164,7 @@ function Lane({
           y={l.y + 11}
           className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[10.5px]`}
         >
-          {fit(l.detail, (l.labelEnd ?? l.x1) - 34, 5.4)}
+          {fitList(l.detail, (l.labelEnd ?? l.x1) - 34, 5.4)}
         </text>
       )}
       {l.detail2 && (
@@ -1171,7 +1173,7 @@ function Lane({
           y={l.y + 21}
           className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[10.5px]`}
         >
-          {fit(l.detail2, (l.labelEnd ?? l.x1) - 34, 5.4)}
+          {fitList(l.detail2, (l.labelEnd ?? l.x1) - 34, 5.4)}
         </text>
       )}
     </g>
@@ -1314,7 +1316,7 @@ function Node({
         ))}
         {n.facts.map((f, i) => (
           <text key={f} x={n.x + 10} y={cardLineY(n, i)} className={`${SUBTEXT} text-[11px]`}>
-            {fit(f, n.w - 18, 5.6)}
+            {fitList(f, n.w - 18, 5.6, ' · ')}
           </text>
         ))}
         {n.rows.map((r, i) => {
@@ -1337,7 +1339,7 @@ function Node({
               </text>
               {n.w - 30 - labelW >= 28 && (
                 <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[10.5px]`}>
-                  {fit(r.detail, n.w - 30 - labelW, 5.3)}
+                  {fitList(r.detail, n.w - 30 - labelW, 5.3)}
                 </text>
               )}
             </g>

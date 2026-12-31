@@ -1,3 +1,6 @@
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useAccess } from '../../store/access.ts';
+import { paperName, customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
 import { ArrowRight, FileArchive, FileJson, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
@@ -36,7 +39,11 @@ export function PassOnCard() {
   const [to, setTo] = useState<Recipient | ''>('');
 
   // All of it: an open change, the log and the history belong to the project file in there.
-  const project = useMemo(() => pickProjectData(state), [state]);
+  const paperFor = customerOfProject(useLibraryIndex().activeId, useAccess());
+  const project = useMemo(
+    () => withPaperCustomer(pickProjectData(state), paperFor),
+    [state, paperFor],
+  );
   const used = isInUse(project);
   /** What the sales department is to order, in their words. */
   const lines = (l: Locale) =>
@@ -205,7 +212,10 @@ function ZipFiles({
 }) {
   const p = useT().output.export.passOn;
   const brand = useBrand();
-  const files = useMemo(() => exportFiles(project, { locale, brand }), [project, locale, brand]);
+  const files = useMemo(
+    () => exportFiles(project, { locale, brand, name: paperName(project.config.meta.name) }),
+    [project, locale, brand],
+  );
   return (
     <Part
       text={
@@ -220,7 +230,11 @@ function ZipFiles({
         variant={primary ? 'primary' : 'secondary'}
         icon={<FileArchive className="h-4 w-4" aria-hidden />}
         onClick={() =>
-          downloadBytes(zipFileName(project.config.meta.name), createZip(files), 'application/zip')
+          downloadBytes(
+            zipFileName(paperName(project.config.meta.name)),
+            createZip(files),
+            'application/zip',
+          )
         }
       >
         {p.zip}
@@ -247,7 +261,7 @@ function ProjectFile({
         icon={<FileJson className="h-4 w-4" aria-hidden />}
         onClick={() =>
           downloadText(
-            projectFileName(project.config.meta.name),
+            projectFileName(paperName(project.config.meta.name)),
             serializeProject(project),
             'application/json',
           )

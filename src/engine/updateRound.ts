@@ -1,3 +1,5 @@
+import { offNow } from './offNow.ts';
+import { buildChangePlan } from './changePlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -29,6 +31,29 @@ const LOOKED_MS = 4 * 86_400_000;
 /** Of the RAM of a server; the rest is for Proxmox VE itself, ZFS and Ceph. */
 const RAM_USABLE = 0.85;
 
+/** With one server less, these can stop the cluster or cost data; the others wait. */
+const RISKY: ReadonlySet<HelpId> = new Set<HelpId>([
+  ...([
+    'notQuorate',
+    'offline',
+    'offlineOut',
+    'linksDown',
+    'ceph',
+    'noout',
+    'ha',
+    'storageOff',
+  ] as const),
+  ...([
+    'cephFullNow',
+    'cephFull',
+    'storageFullNow',
+    'zfs',
+    'osdsDown',
+    'osdsMissing',
+    'attacked',
+  ] as const),
+]);
+
 export interface ServerUpdates {
   node: number;
   host: string;
@@ -39,9 +64,12 @@ export interface ServerUpdates {
 /** The servers of the cluster as it runs, with what waits on each. */
 export function serverUpdates(config: ProjectConfig, servers: Servers): ServerUpdates[] {
   const reads = currentReads(servers);
+  const off = offNow(servers);
   return allNodes(config).map((n) => {
     const facts = reads[String(n.index)];
-    return { node: n.index, host: facts?.host ?? n.hostname, updates: facts?.updates ?? null };
+    const host = facts?.host ?? n.hostname;
+    // One that is off tells nothing: what it said before is not how it is.
+    return { node: n.index, host, updates: off.has(host) ? null : (facts?.updates ?? null) };
   });
 }
 
@@ -152,14 +180,21 @@ export function beforeRound(
 
   const state = operationOf(project, now, locale);
   const wrong = problemsOf(state);
-  lines.push(...wrong);
+  // Red is what makes a server less dangerous now. The rest is still to do, and no reason to wait.
+  lines.push(...wrong.map((l) => (l.help && !RISKY.has(l.help) ? { ...l, state: 'unknown' as const } : l)).toSorted((a, b) => Number(b.state === 'fail') - Number(a.state === 'fail'))); // prettier-ignore
   if (state.readAt && wrong.length === 0) add('pass', t.well);
   if (
     state.backups.some((l) => l.state !== 'pass') &&
     !state.backups.some((l) => l.state === 'fail')
   )
     add('unknown', t.backupsUnknown);
-  if (project.change) add('fail', t.change);
+  if (project.change) {
+    const { name } = project.change;
+    const step = only === undefined ? null : changeStepFor(project, only, locale);
+    if (step) add('pass', t.changeThis(name, step));
+    else if (only !== undefined) add('unknown', t.changeOther(name));
+    else add('fail', t.change);
+  }
 
   const { short, guests } = guestsOfRound(config, project.servers, project.guests);
   const its = list.filter((s) => only === undefined || s.node === only).map((s) => s.host);
@@ -183,6 +218,24 @@ export function beforeRound(
   const silent = list.filter((s) => reads[String(s.node)] && !s.updates);
   if (silent.length > 0) add('unknown', t.silent(names(silent)));
   return lines;
+}
+
+/** The step of the open change that this maintenance is for; null = it has none for this server. */
+export function changeStepFor(
+  p: Pick<ProjectData, 'config' | 'servers' | 'change'> & Partial<Pick<ProjectData, 'guests' | 'backupServer'>>, // prettier-ignore
+  node: number,
+  locale: Locale,
+): string | null {
+  if (!p.change) return null;
+  const plan = buildChangePlan(
+    p.config,
+    p.change,
+    locale,
+    p.servers,
+    p.backupServer,
+    p.guests ?? [],
+  );
+  return plan.change.find((s) => s.maintenance === node)?.title ?? null;
 }
 
 // ------------------------------------------------------------------ the round
@@ -253,6 +306,11 @@ export function guestsBackHome(
   return { back: mine.length - away.length, away: away.map((g) => `${g.name || g.id} (${g.id})`) };
 }
 
+/** It takes a moment until a server that was told to switch off is off: a read before that says nothing. */
+const GOING_MS = 60_000;
+export const goneSince = (r: Pick<UpdateRound, 'away' | 'since'>): string =>
+  new Date(Date.parse(r.away ?? r.since) + GOING_MS).toISOString();
+
 /** The round after the part at hand is done. */
 export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R {
   const node = currentServer(r);
@@ -260,10 +318,15 @@ export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now
   const parts = partsOf(config);
   const next = parts[parts.indexOf(r.part) + 1];
   const since = now.toISOString();
-  if (next) return { ...r, part: next, since, ...(next === 'check' ? { checkSince: since } : {}) };
+  if (next) {
+    // It was off, and everything read since then is of the server after the work on it.
+    const from = next === 'check' && r.for === 'maintenance' && r.away ? goneSince(r) : since;
+    return { ...r, part: next, since: from, ...(next === 'check' ? { checkSince: from } : {}) };
+  }
   const after = { ...r, part: parts[0]!, since, done: { ...r.done, [String(node)]: since } };
   delete after.checkSince;
   delete after.still;
+  delete after.away;
   return after;
 }
 

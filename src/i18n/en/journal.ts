@@ -80,6 +80,7 @@ export const journal = {
     empty: 'move the guests away',
     update: 'install updates',
     prepare: 'prepare the names of the network cards',
+    off: 'switch the server off',
     restart: 'restart',
     undo: 'take back the names of the network cards',
     back: 'bring the guests back',

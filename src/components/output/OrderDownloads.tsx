@@ -1,3 +1,6 @@
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { projectLibrary } from '../../store/projectLibrary.ts';
+import { customerOfProject, withPaperCustomer, paperName } from '../../lib/paperCustomer.ts';
 import { FileSpreadsheet, FileType } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { BomLine } from '../../engine/billOfMaterials.ts';
@@ -26,10 +29,12 @@ export function OrderDownloads({
   const config = useProject((s) => s.config);
   const ui = useLocale();
   const brand = useBrand();
+  const { findings } = useEvaluation();
+  const critical = findings.filter((f) => f.severity === 'critical' && f.status === 'open').map((f) => f.title); // prettier-ignore
   const o = useT().output.order;
   const locale = config.report.language ?? ui;
-  const document = () => orderDocument(config, lines(locale), locale);
-  const name = (ext: string) => `${fileSlug(config.meta.name)}-${o.fileName}.${ext}`;
+  const document = () => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical); // prettier-ignore
+  const name = (ext: string) => `${fileSlug(paperName(config.meta.name))}-${o.fileName}.${ext}`;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button

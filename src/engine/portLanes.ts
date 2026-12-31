@@ -79,11 +79,16 @@ export function laneState({ card }: PortLane, out: ReadonlySet<string>): LaneSta
 }
 
 /** What a link carries with the cables that are in, in Gbit/s: a spare port adds nothing. */
-export function linkGbps({ ports, link }: PortCard, out: ReadonlySet<string> = new Set()): number {
-  const left = ports.filter((p) => !out.has(p.ref));
+export function linkGbps(
+  { ports, link }: PortCard,
+  out: ReadonlySet<string> = new Set(),
+  /** What the port of the switch at the other end allows; `null` = it has no cable. */
+  ends: (ref: string) => number | null | undefined = () => undefined,
+): number {
+  const left = ports.filter((p) => !out.has(p.ref) && ends(p.ref) !== null);
   if (left.length === 0) return 0;
   // Ports of different speeds run at the lowest one.
-  const each = Math.min(...ports.map((p) => p.gbps));
+  const each = Math.min(...left.map((p) => Math.min(p.gbps, ends(p.ref) ?? Infinity)));
   return link?.bondMode === 'active-backup' ? each : each * left.length;
 }
 
@@ -129,7 +134,7 @@ export function pullEffects(
     bridgeOffline: gone.some((l) => l.card.link?.to !== 'router'),
     noManagement: down('management'),
     oneHeartbeat: lost.length > 0 && !all,
-    noFiles: noWay && !disksThere,
+    noFiles: noWay && !disksThere && !down('cephPublic') && !down('cephCluster'),
     noBackup: down('backup') && !down('management'),
     // Of a server without its cluster nobody asks that.
     noMoving: down('migration') && !all,

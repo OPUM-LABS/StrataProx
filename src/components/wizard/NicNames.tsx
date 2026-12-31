@@ -3,6 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
+  configForNode,
   nicNameConflict,
   namedNics,
   nodesWithOwnNicNames,
@@ -44,6 +45,10 @@ export function NicNames() {
     () => (node ? planForNode(config, node, basePlan) : basePlan),
     [config, node, basePlan],
   );
+  /** Ports of its own are no names of its own. */
+  const namesGiven = (node: number) =>
+    configForNode(config, node).network.nicGroups.some((g) => g.names?.some((x) => x !== '')) ||
+    config.network.nodeNicNames?.[String(node)]?.some((g) => g.some((x) => x !== '')) === true;
   const customised = useMemo(() => new Set(nodesWithOwnNicNames(config)), [config]);
   /** The network cards of this server as read; empty = not read. */
   const cards = useProject((x) => x.servers[String(node)]?.nics);
@@ -86,7 +91,7 @@ export function NicNames() {
       .filter((n) => !(alone && n.hostname === alone))
       .map((n) => ({
         ...{ key: n.index, label: n.hostname },
-        ...(customised.has(n.index) ? { mark } : {}),
+        ...(customised.has(n.index) && namesGiven(n.index) ? { mark } : {}),
       })),
   ];
 

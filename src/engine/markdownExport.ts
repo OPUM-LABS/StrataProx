@@ -68,6 +68,9 @@ export type ExportProject = Pick<
       | 'services'
       | 'approval'
       | 'change'
+      | 'handover'
+      | 'recordSigned'
+      | 'routinesDone'
     >
   >;
 

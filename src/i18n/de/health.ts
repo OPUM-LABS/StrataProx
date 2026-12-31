@@ -45,6 +45,8 @@ export const health: Translation<typeof en> = {
     buy: 'Zu kaufen',
     spare: 'Nicht mehr nötig',
     more: (euro) => `${euro} mehr im Jahr für Proxmox-Abos`,
+    once: (from, to, missing) =>
+      `Einmalig: ${from} → ${to}${missing > 0 ? `, ${missing} ${missing === 1 ? 'Zeile hat' : 'Zeilen haben'} noch keinen Preis` : ''}`,
     less: (euro) => `${euro} weniger im Jahr für Proxmox-Abos`,
     done: (what) => `Erledigt: ${what}`,
     undo: 'Rückgängig',
@@ -107,7 +109,10 @@ export const health: Translation<typeof en> = {
         'Das zweite Kabel der Server weglassen, die dafür keinen Port finden: Sie hängen dann an einem Switch',
       maintenanceHere: 'Diesen Switch nur für die Fernwartung nehmen',
       countGuests: 'Mit den VMs der Liste rechnen',
+      switchSockets: 'Den Switch mit den Anschlüssen der Server bestellen',
       serverModules: 'RJ45-Module (10GBASE-T) in die SFP+-Schächte',
+      modulesAndOut:
+        'RJ45-Module (10GBASE-T) in die SFP+-Schächte; das zweite Kabel weglassen, wo kein Modul passt: Dieser Server hängt dann an einem Switch',
       cablesBack: 'Die weggelassenen Kabel wieder einstecken',
       shareNetworks: 'Ein Netz für beide nutzen',
     },
@@ -149,7 +154,7 @@ export const health: Translation<typeof en> = {
     intro: 'Was die Prüfung in diesem Projekt findet, das Wichtigste zuerst.',
     introChange: (name) =>
       `Die Änderung „${name}“ ist offen: Hier geht es um den Cluster, wie er sein wird.`,
-    now: 'Im Cluster gerade kaputt',
+    now: 'Im Cluster defekt, beim letzten Lesen',
     nowText:
       'Diese Seite handelt von der Planung. Was defekt ist und was zu tun ist, steht unter Betrieb:',
     first: 'Hier beginnen',
@@ -196,6 +201,7 @@ export const health: Translation<typeof en> = {
       n === 1 ? '1 Empfehlung zu diesem Schritt' : `${n} Empfehlungen zu diesem Schritt`,
     portList: {
       title: 'Ports jedes Servers',
+      asList: 'Die Ports als Liste',
       titleOne: 'Ports des Servers',
       free: 'frei',
       theSwitch: 'Switch',
@@ -203,10 +209,12 @@ export const health: Translation<typeof en> = {
       server: 'zu den anderen Servern',
       router: 'Internet-Router',
       oneSwitch: 'nur an einem Switch',
-      noCable: (n) => (n === 1 ? 'einer ohne Kabel' : `${n} ohne Kabel`),
+      noCable: (ports) => `${ports} ohne Kabel`,
       open: 'Öffnet diesen Port unter „Server-Ports“',
       down: 'ausgefallen',
       lost: 'fällt in der Simulation aus',
+      part: (n, of) => `${n} von ${of} fallen in der Simulation aus`,
+      modules: (n) => (n === 1 ? 'ein Schacht mit RJ45-Modul' : `${n} Schächte mit RJ45-Modul`),
       failure: (what) => `Simuliert: ${what}`,
     },
   },

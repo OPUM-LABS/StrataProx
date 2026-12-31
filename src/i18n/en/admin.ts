@@ -78,6 +78,10 @@ export const admin = {
   },
   protect: {
     on: 'Switch on',
+    keysOnly: 'Allow keys only',
+    keysNot: 'Allow passwords too',
+    encrypt: 'Encrypt',
+    encryptNot: 'Do not encrypt',
     off: 'Switch off',
     names: {
       ssh: 'SSH',

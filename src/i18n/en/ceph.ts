@@ -2,6 +2,10 @@
 export const ceph = {
   title: 'Ceph',
   intro: 'Every disk and pool of Ceph in numbers, as of the last read, and how they change.',
+  missing: {
+    title: (host: string) => `Put the disks of ${host} into Ceph`,
+    text: 'The design has more disks for Ceph on this server than are in it, as after it was replaced.',
+  },
   none: 'This cluster has no Ceph',
   noneText: 'Its storages stand under Design → Storage, with how full they are.',
   noNumbers: 'The last read has no numbers of the disks',
@@ -12,10 +16,12 @@ export const ceph = {
   health: 'Health',
   healthOk: 'Ceph reports no problem.',
   space: 'Space in use',
-  spaceLimit: (percent: string) =>
-    `Up to ${percent} % a failed disk or server still fits on the others.`,
-  spaceOver: (percent: string) =>
-    `Too full: only below ${percent} % does a failed disk or server still fit on the others.`,
+  spaceLimit: (percent: string, heals: boolean) =>
+    heals
+      ? `Up to ${percent} % the data of a failed disk or server still fits on the others.`
+      : `Up to ${percent} % the data of a failed disk still fits on the others. After a failed server Ceph waits for its replacement: with so few servers it has nowhere to make the missing copies.`,
+  spaceOver: (percent: string, heals: boolean) =>
+    `Too full: only below ${percent} % does the data of a failed disk${heals ? ' or server' : ''} still fit on the others.`,
   data: 'Copies of the data',
   dataState: {
     good: 'All copies are there',

@@ -26,6 +26,8 @@ export interface ServerLoss {
   stuck: LostGuest[];
   /** Their storage is not known, so nobody can promise anything. */
   unclear: LostGuest[];
+  /** Switched off: nobody misses them now, but they are not there either. */
+  off: LostGuest[];
 }
 
 const SHARED = new Set<string>(['ceph', 'shared-file', 'shared-block', 'zfs-replication']);
@@ -38,9 +40,12 @@ export function serverLoss(
   there: readonly LiveGuest[],
 ): ServerLoss {
   const kinds = new Map(planStorages(config).map((s) => [s.id, s.kind as string]));
-  const out: ServerLoss = { again: [], byHand: [], stuck: [], unclear: [] };
+  const out: ServerLoss = { again: [], byHand: [], stuck: [], unclear: [], off: [] };
   for (const g of there) {
-    if (!g.running) continue;
+    if (!g.running) {
+      out.off.push({ id: g.id, name: g.name || String(g.id), type: g.type, on: [] });
+      continue;
+    }
     const ids = guests.filter((x) => x.id === g.id).flatMap(guestStorageIds);
     const on = ids.filter((id) => kinds.has(id) && !SHARED.has(kinds.get(id)!));
     const one: LostGuest = { id: g.id, name: g.name || String(g.id), type: g.type, on };

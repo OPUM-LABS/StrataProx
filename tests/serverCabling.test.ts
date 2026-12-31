@@ -99,7 +99,7 @@ describe('a server with all cables of a link on one switch', () => {
     const link = bondOf(c).name;
     const found = (x: ProjectConfig) => evaluate(x).findings.find((f) => f.ruleId === 'spof.single-uplink'); // prettier-ignore
     expect(found(c)?.title ?? '').not.toContain('pve2');
-    expect(found(next)?.title).toContain(`pve2 ${link}`);
+    expect(found(next)?.title).toContain(`${link} on pve2`);
     const fails = (x: ProjectConfig, index: number) =>
       simulateFailure(x, planNetwork(x), { kind: 'switch', index }).effects.map((e) => e.text).join(' '); // prettier-ignore
     expect(fails(next, 0)).toContain(`pve2: ${link} is down, as all of its cables go there.`);

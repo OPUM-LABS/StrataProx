@@ -19,6 +19,7 @@ export const netStart: Translation<typeof en> = {
     jackOpen: (jack) => `Noch offen (${jack})`,
     jacks: { rj45: 'RJ45 (Netzwerkkabel)', sfp: 'SFP+ (Einschub)' },
     there: 'Haben wir schon: nicht bestellen',
+    model: 'Hersteller und Modell (optional)',
     proposed: 'Diese Zahlen sind nur ein Vorschlag. Ändere sie auf das, was der Switch hat.',
     asOne: 'Switches als einer',
     asOneYes: 'Können sie',

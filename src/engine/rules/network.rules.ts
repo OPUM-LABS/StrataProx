@@ -8,7 +8,7 @@ import { switchRoom, isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
-import { planForNode, planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
+import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import {
   deviceConflicts,
   deviceField,
@@ -27,7 +27,9 @@ import {
 import {
   routerSwitches,
   managementOnOne,
+  portsByServer,
   bridgesOnOne,
+  serverCablings,
   singleSwitchLinks,
   storageNetwork,
   switchCount,
@@ -36,7 +38,14 @@ import { canVlan, letterOf, networkSwitches, switchId } from '../../model/switch
 import { oobPlan } from '../oobPlan.ts';
 import { roomLinkGap, roomLinks } from '../roomLinks.ts';
 import { plugName, type Misfit } from '../plugs.ts';
-import { cableName, cableOnce, slowLinks, slowPorts, switchFaces } from '../switchFaces.ts';
+import {
+  slowSlots,
+  cableName,
+  cableOnce,
+  slowLinks,
+  slowPorts,
+  switchFaces,
+} from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { NicSpeed, TrafficRole } from '../../model/schema.ts';
@@ -178,36 +187,38 @@ export const networkRules: Rule[] = [
     evaluate: ({ config, d, t }) => {
       if (switchCount(config) < 2 || d.totalNics < 2) return null;
       const plan = planNetwork(config);
-      const single = singleSwitchLinks(config, plan);
-      // On single servers whose cables go elsewhere than those of the others.
-      const apart = allNodes(config).flatMap((n) =>
-        config.network.nodeSwitches?.[String(n.index)] || config.network.noCable?.[String(n.index)]
-          ? singleSwitchLinks(config, planForNode(config, n.index, plan), n.index)
-              .filter((l) => !single.some((s) => s.link === l.link))
-              .map((l) => ({ ...l, host: n.hostname }))
-          : [],
-      );
-      const bridges = bridgesOnOne(config, plan);
-      if (!single.length && !apart.length && !bridges.length) return null;
+      // What each server has on one switch only: with its own ports and cables.
+      const servers = serverCablings(config, plan);
+      const own = config.network.noCable;
+      const found = new Map<string, { hosts: string[]; what: string; corosync: boolean; all: string }>(); // prettier-ignore
       const x = t.network['spof.single-uplink'];
-      const links = [
-        ...single.map((l) => `${l.link} (${x.what(l.traffic)})`),
-        ...apart.map((l) => `${l.host} ${l.link} (${x.what(l.traffic)})`),
-        ...bridges.map((l) => `${l.link} (${x.onBridge(l.bridge)})`),
-      ].join(', ');
+      for (const s of servers) {
+        const same = s.plan === plan && !own?.[String(s.index)] && !config.network.nodeSwitches?.[String(s.index)]; // prettier-ignore
+        const here = [
+          ...singleSwitchLinks(config, s.plan, same ? undefined : s.index).map((l) => ({
+            ...{ link: l.link, what: x.what(l.traffic), corosync: l.traffic.includes('corosync') },
+          })),
+          ...bridgesOnOne(config, s.plan, s.index).map((l) => ({ link: l.link, what: x.onBridge(l.bridge), corosync: false })), // prettier-ignore
+        ];
+        for (const { link, what, corosync } of here) {
+          const key = `${link} (${what})`;
+          const known = found.get(key) ?? { hosts: [], what, corosync, all: link };
+          known.hosts.push(s.hostname);
+          found.set(key, known);
+        }
+      }
+      if (found.size === 0) return null;
+      const list = [...found.values()];
+      const everywhere = (f: (typeof list)[number]) => f.hosts.length === servers.length;
+      const links = list.map((f) => `${everywhere(f) ? f.all : x.at(f.all, f.hosts.join(', '))} (${f.what})`).join('; '); // prettier-ignore
       return {
         severity: 'warning',
         title: x.title(links),
-        detail:
-          single.length || bridges.length
-            ? x.detail(config.cluster.haRequired && single.some((l) => l.traffic.includes('corosync'))) // prettier-ignore
-            : x.detailApart,
+        detail: list.some(everywhere)
+          ? x.detail(config.cluster.haRequired && list.some((f) => f.corosync && everywhere(f)))
+          : x.detailApart,
         inputs: {
-          links: [
-            ...single.map((l) => l.link),
-            ...apart.map((l) => `${l.host} ${l.link}`),
-            ...bridges.map((l) => l.link),
-          ].join(', '),
+          links: list.map((f) => (everywhere(f) ? f.all : `${f.hosts.join(', ')} ${f.all}`)).join(', '), // prettier-ignore
           redundantSwitches: true,
         },
       };
@@ -230,7 +241,7 @@ export const networkRules: Rule[] = [
       // It is not in order either.
       if (isHomelab(config)) return undefined;
       const x = t.network['network.management-one-switch'];
-      return { severity: 'info', title: x.title(link), detail: x.detail, inputs: { link } };
+      return { severity: 'info', title: x.title(portsByServer(serverCablings(config, plan).map((s) => ({ hostname: s.hostname, link: managementOnOne(config, s.plan, s.index) ?? undefined })), link)), detail: x.detail, inputs: { link } }; // prettier-ignore
     },
   },
   {
@@ -837,6 +848,8 @@ export const networkRules: Rule[] = [
       const drawn = switchFaces(config, plan, {}, locale).filter((f) => f.homeless.length > 0);
       const x = t.network['network.switch-ports'];
       const unfit = drawn.flatMap((f) => f.unfit);
+      const speedOf = (c: { speed: NicSpeed | null }) =>
+        MESSAGES[locale].common.num(NIC_SPEED_LABEL[c.speed!]);
       // There are ports enough: they only have the other socket.
       if (unfit.length > 0 && unfit.length === drawn.flatMap((f) => f.homeless).length)
         return {
@@ -854,8 +867,8 @@ export const networkRules: Rule[] = [
         const what = drawn.map((f) => `${f.title}: ${f.homeless.map(cableName).join(', ')}`);
         return {
           severity: 'critical',
-          title: t.network['network.switch-ports'].title,
-          detail: t.network['network.switch-ports'].noPort(what.join('; ')),
+          title: x.noPortTitle(drawn.flatMap((f) => f.homeless).length),
+          detail: drawn.every(slowSlots) ? x.slowSlot(what.join('; '), speedOf(drawn[0]!.homeless[0]!), speedOf(drawn[0]!.ports.find((p) => !p.cable && p.plug === 'rj45' && p.speed !== '1G')!)) : x.noPort(what.join('; ')), // prettier-ignore
           inputs: {
             homeless: drawn.flatMap((f) => f.homeless.map((c) => `${f.id}/${c.key}`)).join('|'),
           },
@@ -897,7 +910,7 @@ export const networkRules: Rule[] = [
       return {
         severity: 'warning',
         title: r.title(new Set([...slow, ...links].map((x) => cableOnce(x.face, x.port.cable!))).size), // prettier-ignore
-        detail: r.detail(slow.length > 0, links.length > 0),
+        detail: r.detail(slow.length > 0, links.length > 0, slow.some((x) => x.port.plug === 'sfp' && x.port.cable?.of === 'server' && x.port.cable.speed === '25G')), // prettier-ignore
         items: [...slow, ...links].map(({ face, port }) => ({
           name: r.port(face.title, port.label, cableName(port.cable!), speed(port.speed), port.slow ? speed(port.cable!.speed!) : null), // prettier-ignore
         })),

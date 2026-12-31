@@ -1,3 +1,4 @@
+import { isWithoutCable, withoutCable } from '../../model/noCable.ts';
 import { usePortToOpen } from '../../store/portToOpen.ts';
 import { Link2, Plus, SquareMousePointer, Trash2, Undo2, Unlink2, Unplug, WandSparkles } from 'lucide-react'; // prettier-ignore
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react'; // prettier-ignore
@@ -303,6 +304,8 @@ function Front({
   const { cards } = drawn;
   const runsOn = useRuns(view, drawn);
   const goesTo = useSwitchPorts(at.nodes);
+  /** How fast the other end lets a port be; without a cable it carries nothing. */
+  const ends = (ref: string) => at.nodes.every((n) => isWithoutCable(config, n, ref)) ? null : goesTo.get(ref)?.gbps; // prettier-ignore
   const [{ places, many }, setChosen] = useState<Chosen>(NONE);
   const [several, setSeveral] = useState(false);
   const close = useCallback(() => setChosen(NONE), []);
@@ -412,7 +415,7 @@ function Front({
       {!pulling && at.nodes.length > 1 && (
         <p className="text-[13px] text-slate-600 dark:text-slate-400">{s.portsInOrder(names)}</p>
       )}
-      <div className="relative">
+      <div className="relative" data-servers={shown.map((n) => n.index).join(' ')}>
         <SideScroll data-front more={l.lanes.morePorts}>
           <div
             ref={root}
@@ -457,7 +460,7 @@ function Front({
                     !c.link
                       ? l.meshCables(plan.derived.nodeCount - 1)
                       : bond
-                        ? l.lanes.pair(c.link.name, c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled)) // prettier-ignore
+                        ? l.lanes.pair(c.link.name, c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
                         : ''
                   }
                   runs={runs}
@@ -558,7 +561,7 @@ function Front({
               ...drawn.lanes
                 .filter((x) => laneState(x, pulled) === 'less' && x.card.link)
                 .slice(0, effects.length === 0 ? 0 : 1)
-                .map((x) => l.lanes.goesOn(x.card.link!.name, linkGbps(x.card, pulled))),
+                .map((x) => l.lanes.goesOn(x.card.link!.name, linkGbps(x.card, pulled, ends))),
             ].join(' ')
           : ''}
       </p>
@@ -576,15 +579,116 @@ const bridgeCalled = ({ network }: ProjectConfig, name: string): string => {
   return note ? `${note} (${name})` : name;
 };
 
+/** The connector of these ports and the kind of their cables, both of which one choice says. */
+function ConnectorPick({
+  id,
+  at,
+  view,
+  ports,
+  label,
+}: {
+  id?: string;
+  at: PortsOf;
+  view: PortView;
+  ports: readonly PlanNic[];
+  label?: string;
+}) {
+  const T = useT();
+  const setCables = useProject((x) => x.changeSwitches);
+  const refs = ports.map((p) => p.ref);
+  const { speed } = ports[0]!;
+  const same = ports.every((p) => p.speed === speed);
+  const kindOf = (p: PlanNic) => {
+    const c = portCable(view.config, p.ref, p.speed);
+    return c.module ? MODULE_CHOICE : c.kind;
+  };
+  const kinds = [...new Set(ports.map(kindOf))];
+  return (
+    <select
+      id={id}
+      aria-label={label}
+      value={same && kinds.length === 1 ? kinds[0] : ''}
+      disabled={!same}
+      className={inputClass}
+      onChange={(e) => {
+        const to = e.target.value;
+        const patch: CableChoice = to === MODULE_CHOICE ? { kind: 'copper', module: true } : { kind: to as CableKind }; // prettier-ignore
+        setCables((c) => withServerCables(c, at, refs, patch), true);
+      }}
+    >
+      {(!same || kinds.length > 1) && (
+        <option value="" disabled>
+          {T.wizard.faces.different}
+        </option>
+      )}
+      {same &&
+        cableKinds(speed).map((k) => (
+          <option key={k} value={k}>
+            {plugName(plugOf(k), speed)}, {T.wizard.cable.row[k]}
+          </option>
+        ))}
+      {same && takesModule(speed) && (
+        <option value={MODULE_CHOICE}>
+          {plugName('sfp', speed)}, {T.wizard.cable.withModule}
+        </option>
+      )}
+    </select>
+  );
+}
+
+/** The ports of a bond one by one: each has a cable of its own, and one may have none. */
+function EachPort({ at, view, ports }: { at: PortsOf; view: PortView; ports: readonly PlanNic[] }) {
+  const s = useT().wizard.serverPorts;
+  const goesTo = useSwitchPorts(at.nodes);
+  const { noCable } = useProject((x) => x.config.network);
+  const isOut = (p: PlanNic) => at.nodes.every((n) => noCable?.[String(n)]?.includes(p.ref));
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium">{s.eachPort}</summary>
+      <ul className="mt-2 flex flex-col gap-3">
+        {ports.map((p) => (
+          <li key={p.ref} className="flex flex-col gap-1.5">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="font-mono">{p.name}</span>
+              <span className={muted}>{isOut(p) ? s.isOut : (goesTo.get(p.ref)?.long ?? '')}</span>
+            </span>
+            {!isOut(p) && (
+              <ConnectorPick at={at} view={view} ports={[p]} label={`${s.connector}: ${p.name}`} />
+            )}
+            <CableOut at={at} refs={[p.ref]} name={p.name} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Leaves the cables of these ports out, on purpose, or plugs them in again. */
+function CableOut({ at, refs, name }: { at: PortsOf; refs: readonly string[]; name: string }) {
+  const s = useT().wizard.serverPorts;
+  const change = useProject((x) => x.changeSwitches);
+  const { noCable } = useProject((x) => x.config.network);
+  const each = at.nodes.flatMap((n) => refs.map((ref) => ({ n, ref })));
+  const out = each.every(({ n, ref }) => noCable?.[String(n)]?.includes(ref));
+  return (
+    <Button
+      className={`${small} w-fit`}
+      icon={<Unplug className="h-3.5 w-3.5" aria-hidden />}
+      onClick={() => change((c) => each.reduce((x, { n, ref }) => withoutCable(x, n, ref, !out), c), true)} // prettier-ignore
+    >
+      {out ? s.cableIn : s.cableOut}
+      <span className="sr-only">: {name}</span>
+    </Button>
+  );
+}
+
 function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: readonly PlanNic[] }) {
   const [renamed, setRenamed] = useState<{ from: string; to: string }[]>([]);
   const T = useT();
   const s = T.wizard.serverPorts;
   const change = useProject((s) => s.changeHardware);
-  const setCables = useProject((x) => x.changeSwitches);
   const refs = ports.map((p) => p.ref);
   const same = ports.every((p) => p.speed === ports[0]!.speed);
-  const kinds = [...new Set(ports.map((p) => { const c = portCable(view.config, p.ref, p.speed); return c.module ? MODULE_CHOICE : c.kind; }))]; // prettier-ignore
   const speed = ports[0]!.speed;
   const canRdma = ports.every((p) => NIC_SPEED_GBPS[p.speed] >= RDMA_GBPS || p.rdma);
   return (
@@ -622,36 +726,7 @@ function PortKind({ at, view, ports }: { at: PortsOf; view: PortView; ports: rea
           )}
         </Field>
         <Field label={s.connector}>
-          {(id) => (
-            <select
-              id={id}
-              value={same && kinds.length === 1 ? kinds[0] : ''}
-              disabled={!same}
-              className={inputClass}
-              onChange={(e) => {
-                const to = e.target.value;
-                const patch: CableChoice = to === MODULE_CHOICE ? { kind: 'copper', module: true } : { kind: to as CableKind }; // prettier-ignore
-                setCables((c) => withServerCables(c, at, refs, patch), true);
-              }}
-            >
-              {(!same || kinds.length > 1) && (
-                <option value="" disabled>
-                  {T.wizard.faces.different}
-                </option>
-              )}
-              {same &&
-                cableKinds(speed).map((k) => (
-                  <option key={k} value={k}>
-                    {plugName(plugOf(k), speed)}, {T.wizard.cable.row[k]}
-                  </option>
-                ))}
-              {same && takesModule(speed) && (
-                <option value={MODULE_CHOICE}>
-                  {plugName('sfp', speed)}, {T.wizard.cable.withModule}
-                </option>
-              )}
-            </select>
-          )}
+          {(id) => <ConnectorPick id={id} at={at} view={view} ports={ports} />}
         </Field>
       </div>
       {canRdma && (
@@ -750,11 +825,13 @@ function OneCard({
         node={node}
         plan={plan}
         cabling={cabling}
-        servers={at.nodes.length}
+        nodes={at.nodes}
         setLayout={setLayout}
         setCables={(list, patch) => setCables((c) => withServerCables(c, at, list, patch), true)}
       />
+      {bond && !unused && <EachPort at={at} view={view} ports={ports} />}
       <div className="flex flex-wrap gap-2">
+        {link && !bond && !unused && !link.to && <CableOut at={at} refs={refs} name={link.name} />}
         {bond && (
           <Button
             className={small}

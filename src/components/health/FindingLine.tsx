@@ -158,7 +158,13 @@ export function FindingLine({
                 className={`${action} text-accent-700! dark:text-accent-400!`}
                 aria-expanded={solving}
                 aria-controls={panel}
-                onClick={() => setSolving(!solving)}
+                onClick={(e) => {
+                  const card = e.currentTarget.closest('li, article, section');
+                  setSolving(!solving);
+                  // What opens below may be past the edge of the window.
+                  if (!solving)
+                    requestAnimationFrame(() => card?.scrollIntoView({ block: 'nearest' }));
+                }}
               >
                 <Lightbulb className="h-3 w-3" aria-hidden />
                 {solving ? t.health.fix.hide : t.health.fix.solve}

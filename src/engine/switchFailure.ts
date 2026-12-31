@@ -119,6 +119,42 @@ export function switchCabling(
   return out;
 }
 
+export interface ServerCabling {
+  index: number;
+  hostname: string;
+  plan: NetworkPlan;
+  /** As `switchCabling`, on this server. */
+  cabling: Record<string, number[]>;
+}
+/** Each server with its own ports and cables; those like the others share one plan. */
+export function serverCablings(config: ProjectConfig, plan: NetworkPlan): ServerCabling[] {
+  const shared = { plan, cabling: switchCabling(config, plan) };
+  const { nodePorts, nodeSwitches } = config.network;
+  return allNodes(config).map(({ index, hostname }) => {
+    const own = planForNode(config, index, plan);
+    const like = own === plan && !nodePorts?.[String(index)] && !nodeSwitches?.[String(index)];
+    return { index, hostname, ...(like ? shared : { plan: own, cabling: switchCabling(config, own, index) }) }; // prettier-ignore
+  });
+}
+
+/**
+ * The port something hangs on, by server where they differ: `nic4`, `nic4 (pve3: nic5)`, or
+ * `nic3 (pve1, pve2)` where it goes on on the others.
+ */
+export function portsByServer(
+  list: readonly { hostname: string; link: string | undefined }[],
+  usual: string,
+): string {
+  const groups = new Map<string, string[]>();
+  for (const { hostname, link } of list)
+    if (link) groups.set(link, [...(groups.get(link) ?? []), hostname]);
+  if (groups.size === 0) return usual;
+  const named = [...groups].sort(([a], [b]) => Number(b === usual) - Number(a === usual));
+  if (list.some((s) => !s.link)) return named.map(([l, hosts]) => `${l} (${hosts.join(', ')})`).join(', '); // prettier-ignore
+  const [first, ...rest] = named;
+  return rest.length === 0 ? first![0] : `${first![0]} (${rest.map(([l, hosts]) => `${hosts.join(', ')}: ${l}`).join('; ')})`; // prettier-ignore
+}
+
 /** Switches a link reaches (sorted, unique). */
 export const switchesOf = (cabling: Record<string, number[]>, link: string): number[] =>
   [...new Set(cabling[link] ?? [])].sort();
@@ -176,24 +212,13 @@ export function singleSwitchLinks(
     .filter((l) => l.traffic.length > 0);
 }
 
-/** `nic4`, or `nic4 (pve3: nic5)`: what a bridge hangs on, by server. */
-function portOnServers(config: ProjectConfig, plan: NetworkPlan, bridge: string): string | null {
-  const at = (p: NetworkPlan) => p.links.find((l) => l.bridge === bridge)?.name;
-  const usual = at(plan);
-  if (!usual) return null;
-  const other = allNodes(config).flatMap((n) => {
-    const port = at(planForNode(config, n.index, plan));
-    return port && port !== usual ? [`${n.hostname}: ${port}`] : [];
-  });
-  return other.length > 0 ? `${usual} (${other.join(', ')})` : usual;
-}
-
 /** Bridges beside the main one whose only cables reach one of several switches, with their link. */
 export function bridgesOnOne(
   config: ProjectConfig,
   plan: NetworkPlan,
+  node?: number,
 ): { link: string; bridge: string }[] {
-  const cabling = switchCabling(config, plan);
+  const cabling = switchCabling(config, plan, node);
   const main = plan.assignments.find((a) => a.role === 'vm')?.link;
   return uplinksOf(plan).flatMap((l) =>
     l.bridge && l.name !== main && l.purposes.includes('bridge') && switchesOf(cabling, l.name).length === 1 // prettier-ignore
@@ -203,9 +228,13 @@ export function bridgesOnOne(
 }
 
 /** The link the web interface and SSH hang on, when it reaches only one of two switches. */
-export function managementOnOne(config: ProjectConfig, plan: NetworkPlan): string | null {
+export function managementOnOne(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node?: number,
+): string | null {
   const link = plan.assignments.find((a) => a.role === 'management')?.link;
-  const reached = link ? switchesOf(switchCabling(config, plan), link) : [];
+  const reached = link ? switchesOf(switchCabling(config, plan, node), link) : [];
   // A switch of its own for it is planned that way.
   return link &&
     switchCount(config) > 1 &&
@@ -535,10 +564,22 @@ export function simulateSwitchFailure(
     left[l.name] = alive;
     links[l.name] = alive === 0 ? 'down' : alive < sw.length ? 'degraded' : 'up';
   }
+  const servers = serverCablings(config, plan);
+  /** Its port by server, as far as it is down there. */
+  const portDown = (usual: string, linkIn: (p: NetworkPlan) => string | undefined) =>
+    portsByServer(
+      servers.map((s) => {
+        const link = linkIn(s.plan);
+        const at = (link && s.cabling[link]) || [];
+        return { hostname: s.hostname, link: at.length > 0 && at.every((i) => down.includes(i)) ? link : undefined }; // prettier-ignore
+      }),
+      usual,
+    );
   // A role on the mesh (or on a link not in the plan) never depends on a switch.
   const roleDown = (role: TrafficRole) => {
-    const a = plan.assignments.find((x) => x.role === role);
-    return a !== undefined && links[a.link] === 'down' ? a.link : null;
+    const on = (p: NetworkPlan) => p.assignments.find((x) => x.role === role)?.link;
+    const link = on(plan);
+    return link !== undefined && links[link] === 'down' ? portDown(link, on) : null;
   };
   const effects: FailureEffect[] = [];
   const add = (severity: Severity, text: string, cuts = false) => {
@@ -557,7 +598,7 @@ export function simulateSwitchFailure(
   for (const l of uplinksOf(plan))
     if (l.bridge && l.name !== main && l.purposes.includes('bridge') && links[l.name] === 'down')
       // With other ports the same bridge hangs on another one there.
-      add('critical', t.bridgeDown(l.bridge, portOnServers(config, plan, l.bridge) ?? l.name));
+      add('critical', t.bridgeDown(l.bridge, portDown(l.name, (p) => p.links.find((x) => x.bridge === l.bridge)?.name))); // prettier-ignore
   link = roleDown('cephPublic');
   if (link) add('critical', t.cephPublicDown(link));
   link = roleDown('cephCluster');
@@ -586,7 +627,11 @@ export function simulateSwitchFailure(
       add('critical', t.corosyncDown(config.cluster.haRequired));
     // Said below, with the servers that are left alone.
     else if (alive.length < rings.length && !apart.some((x) => x.role === 'corosync'))
-      add('info', t.corosyncOneLeft(alive.map((a) => a.link).join(', ')));
+      add('info', t.corosyncOneLeft(alive.map((a) => {
+        // On a server with other ports it is another one that goes on.
+        const list = servers.map((s) => ({ hostname: s.hostname, link: s.plan.assignments.find((x) => x.role === a.role)?.link })); // prettier-ignore
+        return portsByServer(list, a.link);
+      }).join(', '))); // prettier-ignore
   }
 
   link = roleDown('management');

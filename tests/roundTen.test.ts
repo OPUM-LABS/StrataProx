@@ -517,7 +517,8 @@ describe('the smaller things', () => {
 
   it('says that servers are away when one leaves or moves to another room', () => {
     const of = (id: string) => interruptionOf({ change: [{ id }] } as never);
-    expect(of('change.remove.pve3')).toBe('servers');
+    // Only the one that goes is away, and for good (round 22).
+    expect(of('change.remove.pve3')).toBe('leaves');
     expect(of('change.sites.move.pve3')).toBe('servers');
     expect(of('change.cables.add')).toBe('none');
   });

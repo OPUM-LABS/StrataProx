@@ -62,6 +62,7 @@ export const output = {
     backupServer: (host: string) => `${host}: what the backup server says about itself is here now`,
     loaded: (host: string, node: string) =>
       host === node ? `${host} read` : `${host} read as ${node}`,
+    replacing: (host: string) => `${host} is being replaced, so nothing was read from it.`,
     unmatched: (host: string) =>
       `${host} is not one of the planned servers (by host name or number).`,
     cluster: 'Cluster',
@@ -159,6 +160,10 @@ export const output = {
       note: 'Note',
       noteHint: 'Optional, for example how long it took.',
       pass: 'Passed',
+      skip: 'Not done',
+      skipWhy: 'A test that nobody can do here: write the reason above, then “Not done”.',
+      notKept: 'The note is kept once you choose one of these.',
+      skippedOn: (date: string) => `Not done, noted on ${date}`,
       fail: 'Not passed',
       passedOn: (date: string) => `Passed on ${date}`,
       failedOn: (date: string) => `Not passed on ${date}`,
@@ -254,10 +259,15 @@ export const output = {
       'This project was imported from servers in use. The steps and scripts here set up new servers: on yours they would overwrite the network or form a cluster again. Use them to read, or for a second cluster built the same way. To change the running one, plan a change.',
     runningChange: 'Plan a change',
     runningSecond: 'Use the plan for a second cluster',
+    orderNot:
+      'Do not order yet: the design check has something critical, and the list changes with it.',
     sections: 'Deployment plan stages',
     stages: {
       overview: { title: 'Overview', intro: 'What you are building, at a glance.' },
-      order: { title: 'What to order', intro: 'Everything this design needs, ready to buy.' },
+      order: {
+        title: 'What to order',
+        intro: 'What this design needs, as a list to buy from.',
+      },
       prepare: { title: 'Prepare', intro: 'Before any server is installed.' },
       node: {
         title: 'Per server',
@@ -302,12 +312,14 @@ export const output = {
     notYet: 'After the steps before it',
     /** Names in the commands that only a server tells (lib/blanks.ts). */
     blanks: {
+      unclear:
+        'Enter the short names, such as nvme0n1 or sdc: by any other name nobody can tell here whether it is one of the disks to keep.',
       title: 'Fill in, and the commands below are complete',
       sameDisk:
         'The old and the new disk have the same name: look them up again, else the pool replaces the disk with itself.',
       names: {
         'CEPH-DISK':
-          'A disk that was in Ceph before, as “ceph-volume lvm list” names it, for example nvme0n1. Never one of the disks to keep',
+          'The disks that were in Ceph before, as “ceph-volume lvm list” names them, with a space between: nvme0n1 nvme1n1. Never one of the disks to keep',
         'OLD-DISK': 'The disk that goes out, as zpool status calls it',
         'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
         'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
@@ -317,6 +329,7 @@ export const output = {
         POOL: 'The pool',
       },
       wrong: 'Only a name: letters, digits and . : - _ /',
+      listed: (disks: string) => `Those of the list: ${disks}`,
       keep: (disk: string) =>
         `Not this one, it is not erased: ${disk}. As last read, it holds the system or data to keep. If the disks have other names since the installation, give its name from /dev/disk/by-id.`,
     },
@@ -365,9 +378,20 @@ export const output = {
       text: 'Nothing to do by hand: StrataProx reads these from the servers and ticks them.',
       byHand: 'Check by hand',
     },
+    byRound:
+      'Empties it, switches it off and brings everything back, with buttons. By hand it goes with the commands below.',
+    byRoundGo: 'Take it out for maintenance',
+    withoutBackup: {
+      gone: (names: string) =>
+        `${names}: no backup, and out of reach while its server is off. Its old disks are the only copy, so keep them.`,
+      who: (names: string) =>
+        `As last read, these have no backup, are in no job, or their last backup failed: ${names}. Back them up first; one that may be lost needs none.`,
+      go: 'Back them up',
+    },
     embeds: {
       'network-matrix': 'Port and VLAN plan',
       'qdevice-guide': 'QDevice guide',
+      'guest-backups': 'Without a backup',
     } satisfies Record<PlanEmbed, string>,
   },
   install: {
@@ -428,7 +452,7 @@ export const output = {
   network: {
     trafficTitle: 'Traffic & VLAN allocation',
     trafficDescription:
-      'Which interface carries each traffic type, identical on every server; addresses increment per server.',
+      'Which interface carries each traffic type, by server where they differ; addresses increment per server.',
     colTraffic: 'Traffic',
     colInterface: 'Interface',
     colCarrier: 'Physical carrier',
@@ -523,7 +547,7 @@ export const output = {
     priceAria: (item: string) => `Price of one: ${item}`,
     cost: {
       title: 'What it costs',
-      text: 'The prices you enter above, for you and the summary on one page. They are not on the order document and never in a shared link.',
+      text: 'The prices you enter above, for you and the summary on one page. They are not on the order document and never in a shared link. StrataProx adds no VAT: enter all of them without it, or all with it.',
       currency: 'Currency',
       once: 'Paid once',
       perYear: 'Per year',
@@ -569,6 +593,37 @@ export const output = {
     documentText:
       'For the sales department or a supplier, who need no StrataProx to read it: no server names or IP addresses, but empty columns for article number and price. All fields are optional.',
     sharedNote: 'The same as on the Documentation page, like the language.',
+    dealer: 'To (the supplier)',
+    words: 'What the words mean',
+    wordList: [
+      [
+        'SFP+, SFP28',
+        'Slots in a switch or a network card, for 10 and 25 GbE. A cable with a plug for them goes in, or a module.',
+      ],
+      ['RJ45', 'The usual network socket. At 10 GbE it is also called 10GBASE-T.'],
+      [
+        'DAC cable',
+        'A short copper cable with both plugs fixed to it, from slot to slot. It needs no modules.',
+      ],
+      [
+        'Transceiver',
+        'The module that goes into a slot, so that a fibre or an RJ45 cable can be plugged in.',
+      ],
+      [
+        'Stacking, MLAG, MC-LAG',
+        'Two switches work as one: a server is plugged into both, uses both cables at once and goes on if one fails. Both have to be able to do it with each other.',
+      ],
+      [
+        'HBA',
+        'A card that connects disks or a storage system directly, without a RAID of its own.',
+      ],
+      [
+        'PDU',
+        'The strip of sockets in a rack. C13 and C19 are its sockets for 10 and 16 A, C14 is the plug that goes in.',
+      ],
+    ] as [string, string][],
+    orders: 'Customer (who orders)',
+    lineTotal: (sum: string) => `${sum} together`,
     contact: 'Contact',
     contactHint: 'For questions, with phone number or email.',
     deliverBy: 'Deliver by',
@@ -637,6 +692,7 @@ export const output = {
       nothing: 'No instructions were written down.',
       record: 'Another day, or something went wrong',
       firstGuest: 'with the first VM or container',
+      noneWaited: (day: string) => `on ${day} no update waited, as read`,
       lastBy: (day: string, who: string) => `last done ${day} by ${who}`,
       first: (day: string) => `due ${day}`,
       responsible: (who: string) => `Responsible: ${who}`,
@@ -670,6 +726,9 @@ export const output = {
       offTitle: (n: number) => `Switched off or over (${n})`,
     },
     log: {
+      noUpdates: 'No update waits on any server',
+      noUpdatesNote:
+        'A read of the servers showed it. Who installed the last ones, nobody has noted.',
       byRead: 'A read of the servers showed it.',
       title: 'Log',
       text: 'What was done, by whom and with what result. It can be a chapter of the documentation.',
@@ -736,6 +795,7 @@ export const output = {
         n === 0
           ? 'all servers are up to date'
           : `something to install on ${n} of ${all} ${all === 1 ? 'server' : 'servers'}`,
+      wereUpToDate: 'up to date at the last read',
       comparing: 'not compared yet',
       attacked: (n: number) =>
         n === 1 ? '1 vulnerability is used in attacks' : `${n} vulnerabilities are used in attacks`,
@@ -765,7 +825,7 @@ export const output = {
       'What is here begins once it runs. Until then the deployment plan leads from step to step.',
     today: 'Today',
     nothingDue: 'No task is due.',
-    brokenNow: 'Broken now',
+    brokenNow: 'Broken',
     open: {
       title: 'Still open',
       unknown: (n: number) => (n === 1 ? '1 thing is not known' : `${n} things are not known`),
@@ -850,7 +910,7 @@ export const output = {
       introBuilt:
         'Your cluster as a document for others: choose how much it tells, then export it. It describes the installation as it was set up.',
       intro:
-        'Your cluster as a document for others: choose how much it tells, then export it. It holds what was read on the servers and what you confirm here.',
+        'Your cluster as a document for others: choose how much it tells, then export it. It describes the cluster as designed, names first what was read otherwise on the servers, and holds what you confirm here.',
       levels: {
         page: 'For whoever decides, on one page: what it is, what happens when something fails, and what it costs once prices are entered.',
         overview: 'For a customer or management: the installation in plain words.',
@@ -975,7 +1035,8 @@ export const output = {
       ]
         .filter(Boolean)
         .join(' and ')}`,
-    openText: 'The overview does not mention them. Solve or accept them before you hand it out.',
+    openText:
+      'The overview names only what is broken or not on the servers, not the other warnings. Solve or accept them before you hand it out.',
   },
   export: {
     handover: {
@@ -997,6 +1058,20 @@ export const output = {
       tick: 'It is filed',
       untick: 'Take back',
       getRecord: 'Download the record',
+      resolve: 'Resolve or accept them',
+      testsRest: (done: number, all: number) =>
+        `${done} of ${all} passed. The others have a result and are open points above.`,
+      getSigned: 'Download the signed text',
+      getToday: 'Download one of today, unsigned',
+      scanFile: '6-signed-record',
+      points: {
+        who: 'Who',
+        until: 'By when',
+        settled: 'It is settled',
+        accepted: 'accepted',
+        past: 'This day is over: enter one that is still to come.',
+        forAll: (n: number) => `Enter it for the ${n} that lack it`,
+      },
       recordFile: 'handover-record',
       package: 'Package for the new team',
       packageText:
@@ -1032,21 +1107,24 @@ export const output = {
         tests: {
           title: 'Tests',
           done: 'All passed.',
-          open: (done: number, total: number) => `${done} of ${total} passed.`,
+          open: (done: number, total: number, running?: boolean) =>
+            running
+              ? `${done} of ${total} passed. Each stops something on purpose: do them in a maintenance window. The record says which were not done.`
+              : `${done} of ${total} passed.`,
         },
         broken: {
-          title: 'Broken now',
-          done: 'Nothing.',
-          open: (n: number) =>
-            n === 1
-              ? 'At the last read, 1 thing was not right: repair it, or say so in the record.'
-              : `At the last read, ${n} things were not right: repair them, or say so in the record.`,
+          title: 'What is open, and who sees to it',
+          done: 'Each has somebody and a day. The record names them.',
+          open: (done: number, total: number) =>
+            `${done} of ${total} have somebody and a day. What is repaired goes by itself with the next read.`,
         },
         findings: {
           title: 'Open warnings',
-          done: 'None: all are resolved or accepted.',
+          done: 'Each is resolved, accepted, or somebody sees to it until a day.',
           open: (n: number) =>
-            n === 1 ? '1 is open: resolve or accept it.' : `${n} are open: resolve or accept them.`,
+            n === 1
+              ? '1 is open: resolve it, accept it, or enter who sees to it and until when.'
+              : `${n} are open: resolve them, accept them, or enter who sees to them and until when.`,
         },
         routines: {
           title: 'Routines',

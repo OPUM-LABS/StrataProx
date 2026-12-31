@@ -118,7 +118,10 @@ describe('what it changes', () => {
     expect(sim.effects[0]).toMatchObject({ severity: 'critical' });
     expect(sim.effects[0]!.text).toContain(bond.name);
     // The failure of that other switch takes nothing more.
-    expect(fails(alone, b!)).toEqual(fails(c, b!));
+    const plain = (x: ReturnType<typeof fails>) => ({ ...x, effects: x.effects.map((e) => ({ ...e, text: e.text.replace(/ \(.*?\) runs on/, ' runs on') })) }); // prettier-ignore
+    expect(plain(fails(alone, b!))).toEqual(fails(c, b!));
+    // What has only one cable left there has no pair that gets thinner.
+    expect(fails(alone, b!).effects.map((e) => e.text).join()).toContain(`${bond.name} (pve2, pve3) runs on 1 of 2`); // prettier-ignore
   });
 });
 

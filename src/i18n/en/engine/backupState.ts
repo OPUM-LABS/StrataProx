@@ -28,7 +28,7 @@ export const backupState = {
   checkComes: (guests: string) =>
     `The first backup is new, the backup server checks it with its next run: ${guests}`,
   checked: (n: number, of: number) =>
-    `The backup server has checked a backup of ${n < of ? `${n} of ${of} guests` : n === 1 ? 'the guest' : `all ${n} guests`} and found it sound.`,
+    `The backup server has checked a backup of ${n < of ? `${n} of ${of} guests` : n === 1 ? 'the guest' : `all ${n} guests that have one`} and found it sound.`,
   unchecked: (guests: string) =>
     `The backup server has not checked a backup lately of: ${guests}. Is there a verify job?`,
   storeGone: (host: string, store: string) => `${host}: the datastore ${store} does not answer.`,

@@ -34,6 +34,8 @@ export interface ProjectCard {
   /** When the servers were last read, '' = never; an old read tells no problems. */
   readAt: string;
   stale: boolean;
+  /** Tasks that come round again and that nobody has ever done. */
+  never: number;
   /** Things the last read could not tell. */
   unknown: number;
   /** Rounds that somebody began on the servers and did not finish. */
@@ -88,8 +90,9 @@ export function projectCard(
     critical: counts.critical,
     warnings: counts.warning,
     progress: shownProgress(plan, checklistState),
-    problems:
-      inUse && !health.stale ? problemsOf(health).length + liveWarnings(findings).length : 0,
+    // Also from an old read: what was broken then is broken until somebody has seen it repaired.
+    problems: inUse ? problemsOf(health).length + liveWarnings(findings).length : 0,
+    never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
     due: inUse
       ? dueNow([
           ...routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog),

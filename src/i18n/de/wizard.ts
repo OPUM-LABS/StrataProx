@@ -665,6 +665,8 @@ export const wizard: Translation<typeof en> = {
       troubles: (n) =>
         `Einzutragen ist hier nichts, aber die Server melden ${n === 1 ? 'ein Problem' : `${n} Probleme`}`,
       clear: 'In diesem Schritt ist nichts offen.',
+      later:
+        'Mach weiter: Was du noch nicht weisst, wird noch einmal gefragt, bevor etwas eingerichtet wird.',
       complete: 'Die Planung ist vollständig: Nichts ist offen.',
       goOn: (step, n) => `Weiter: ${step} (${n} offen)`,
       missing: {
@@ -979,8 +981,8 @@ export const wizard: Translation<typeof en> = {
     byYouText: 'Die Kabel bleiben, wo du sie hinsteckst.',
     byApp: 'Vorschlag',
     byAppText:
-      'StrataProx hat die Kabel angeordnet; vom Switch wurde nichts gelesen. Sind sie so eingesteckt, sag es, dann bleiben sie, wo sie sind.',
-    isSo: 'So ist es eingesteckt',
+      'StrataProx hat die Kabel angeordnet; vom Switch wurde nichts gelesen. Jede Bearbeitung kann sie an andere Ports verschieben. Behalte sie, dann bleiben sie, wo sie sind: bevor ein Plan gedruckt wird, oder sobald sie so eingesteckt sind.',
+    isSo: 'Diese Ports behalten',
     giveBack: 'StrataProx anordnen lassen',
     usage: (used, all, free) =>
       `${used} von ${all} Ports belegt, ${free === 1 ? '1 ist' : `${free} sind`} frei`,
@@ -1025,6 +1027,7 @@ export const wizard: Translation<typeof en> = {
     onSwitch: 'An Switch',
     connector: 'Anschluss',
     itsCable: 'Sein Kabel',
+    atServer: 'Beim Server zeigen',
     theirCables: 'Kabel, für alle zwischen diesen Switches',
     slotsOnly: 'Ab 25 GbE haben Switches nur Schächte.',
     misfit: {
@@ -1080,7 +1083,7 @@ export const wizard: Translation<typeof en> = {
     removeItem: (name) => `${name} entfernen`,
     slow: (port, cable) => `Der Port hat ${port}, das Kabel ${cable}.`,
     noRoom:
-      'Kein freier Port ist schnell genug für diese hier und hat den richtigen Anschluss. Klick eines an, oder ändere die Ports des Switches:',
+      'Kein freier Port ist schnell genug für diese hier und hat den richtigen Anschluss. Die Prüfung der Planung hat Lösungen, oder ändere die Ports des Switches:',
     differs: 'Der Switch sagt beim letzten Lesen etwas anderes:',
     differsRow: (cable, there, here) => `${cable} steckt in ${there}, nicht in ${here}`,
     alone: 'Nichts verbindet ihn mit den anderen Switches.',
@@ -1362,6 +1365,7 @@ export const wizard: Translation<typeof en> = {
     several: 'Mehrere auswählen',
     portAria: (name, what) => `${name}: ${what}`,
     nothing: 'hier läuft nichts',
+    noNetwork: 'für diesen Port ist nichts geplant: weder ein VLAN noch ein Netz',
     free: 'frei',
     selected: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
     createBond: 'Bond erstellen',
@@ -1388,6 +1392,10 @@ export const wizard: Translation<typeof en> = {
     },
     splitBond: 'Bond auflösen',
     splitText: 'Seine Netze bleiben auf dem ersten Port.',
+    eachPort: 'Jeder Port für sich',
+    cableOut: 'Sein Kabel weglassen',
+    cableIn: 'Wieder einstecken',
+    isOut: 'mit Absicht kein Kabel',
     made: (ports) => `${ports} sind jetzt ein Bond`,
     speed: 'Geschwindigkeit',
     connector: 'Anschluss und Kabel',
@@ -1709,8 +1717,11 @@ ${
           `Sie kommen in den Job ${id}, der ${n === 1 ? '1 Gast' : `${n} Gäste`} sichert: ${schedule}, auf ${storage}. Die anderen darin bleiben.`,
         make: (schedule, storage) =>
           `Sie erhalten einen eigenen Job, ${schedule}, auf ${storage}, denn die anderen Jobs lassen sie aus.`,
+        tooSmall: (free) => `Das passt nicht: Dort sind ${free} frei.`,
+        fits: (free) => `Dort sind ${free} frei.`,
         room: (tb, storage) =>
-          `Ihre Disks sind zusammen ${tb} gross. Das erste Backup braucht bis zu so viel auf ${storage}: Schau nach, ob das dort frei ist.`,
+          `Ihre Disks sind zusammen ${tb} gross. Das erste Backup braucht bis zu so viel auf ${storage}.`,
+        look: 'Schau nach, ob das dort frei ist.',
         none: 'StrataProx kennt hier keinen Speicher für Backups. Richte in Proxmox VE einen ein und lies die Server nochmals.',
         byHand: 'Oder führ den Befehl selbst aus, auf einem beliebigen Server',
         done: 'Sie sind im Job. Das erste Backup entsteht beim nächsten Lauf. Lies die Server nochmals, damit jede Seite es weiss.',

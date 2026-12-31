@@ -132,6 +132,7 @@ export const checklist: Translation<typeof en> = {
       'MTU',
       'Beschreibung',
     ],
+    cable: 'Kabel und Modul',
     statusTitle: 'Status',
     notThere: 'beim letzten Lesen nicht auf dem Server',
     suggested:
@@ -655,7 +656,8 @@ export const checklist: Translation<typeof en> = {
     expect: 'Erwartet:',
     nothing: 'Nichts ändert sich, alles läuft weiter.',
     on: (host) => `# auf ${host}`,
-    onConsole: (host) => `# auf ${host}, über die BMC-Konsole (Management ist ausgefallen)`,
+    onConsole: (host) =>
+      `# auf ${host}, am Bildschirm oder über die Fernwartung (Management ist ausgefallen)`,
     switch: {
       title: (letter) => `Failover-Test: Switch ${letter} fällt aus`,
       action: (letter) =>
@@ -912,6 +914,7 @@ export const checklist: Translation<typeof en> = {
       'die URL des Chat- oder Ticketsystems, Header Content-Type: application/json,',
       'Body z. B. {"text": "{{ title }}: {{ message }}"}; dann die Matcher unten anfügen',
     ],
+    ifMissing: '# nur, wenn es das noch nicht gibt',
     testComment: '# sendet eine Testnachricht',
     appendSuffix: '(ans Ende anfügen)',
   },
@@ -1180,8 +1183,8 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
   },
   'operate.ceph-health': {
     title: 'Ceph prüfen',
-    detail: (safe) =>
-      `Ceph sollte HEALTH_OK melden; Warnungen mit \`ceph health detail\` lesen. Die Daten unter ${safe} des nutzbaren Platzes halten, damit ein ausgefallener Server oder eine Disk noch wiederhergestellt werden kann.`,
+    detail: (safe, more) =>
+      `Ceph sollte HEALTH_OK melden; Warnungen mit \`ceph health detail\` lesen. Die Daten unter ${safe} des nutzbaren Platzes halten, damit Ceph die Kopien einer ausgefallenen Disk noch anderswo anlegen kann${more ? ', oder die eines ganzen Servers' : ''}.`,
   },
   'operate.disk-health': {
     title: 'Disks prüfen',

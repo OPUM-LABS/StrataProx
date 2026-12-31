@@ -1,3 +1,4 @@
+import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { HandDrift } from './HandDrift.tsx';
 import { useShown } from '../../store/asItRuns.ts';
 import { derive } from '../../model/derive.ts';
@@ -162,6 +163,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const toInstall = !plan.alreadyDone.some((d) => d.id === 'install.iso');
   /** Stages that differ by it; Prepare only for the installation. */
   const modeMatters = tab === 'node' || tab === 'cluster' || (tab === 'prepare' && toInstall);
+  const critical = useEvaluation().counts.critical;
   const stage = stageText(t, tab, isCluster, fromApp, derive(config).hasBackup);
 
   const link = useDeployment(fromApp);
@@ -275,7 +277,11 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {settled && tab === 'overview' ? t.output.view.ended.intro : stage.intro}
+            {settled && tab === 'overview'
+              ? t.output.view.ended.intro
+              : tab === 'order' && critical > 0
+                ? t.output.view.orderNot
+                : stage.intro}
           </p>
         </header>
 

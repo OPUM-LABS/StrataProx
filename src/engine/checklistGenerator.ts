@@ -179,6 +179,8 @@ export interface KeptDisk {
   name: string;
   serial: string;
   label: string;
+  /** What is on it. */
+  why?: string;
 }
 
 export interface ChecklistStep {
@@ -191,6 +193,10 @@ export interface ChecklistStep {
   erase?: string;
   /** Disks with data to keep: a command that erases takes none of them. */
   keep?: KeptDisk[];
+  /** Those it is about, by name, where they are known. */
+  disks?: string[];
+  /** The round for this server does most of it with buttons. */
+  maintenance?: number;
   /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */
   listing?: { title: string; download: string };
   /** A routine of the Operation page: how often it comes round. */
@@ -1156,7 +1162,7 @@ const STEPS: StepDef[] = [
     build: ({ t }) => ({
       title: t['ha.policy'].title,
       detail: t['ha.policy'].detail,
-      commands: '# /etc/pve/datacenter.cfg\nha: shutdown_policy=migrate',
+      commands: 'pvesh set /cluster/options --ha shutdown_policy=migrate',
     }),
   },
   {
@@ -2182,7 +2188,7 @@ const STEPS: StepDef[] = [
       const safe = `${Math.round(cap.safeRatio * 100)} %`;
       return {
         title: x.t['operate.ceph-health'].title,
-        detail: x.t['operate.ceph-health'].detail(safe),
+        detail: x.t['operate.ceph-health'].detail(safe, cap.nodes > cap.size),
         commands: 'ceph -s\nceph health detail\nceph df\nceph osd df tree',
         every: 'week',
       };
@@ -2284,6 +2290,8 @@ export function generateChecklist(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
   locale: Locale = 'en',
+  /** What of it is on the servers (onServers.ts): the tests are about that. */
+  real: { config: ProjectConfig; plan: NetworkPlan } = { config, plan },
 ): ChecklistStep[] {
   const nodes = allNodes(config);
   const x: Ctx = {
@@ -2324,7 +2332,7 @@ export function generateChecklist(
   );
   // The failover tests open the validate phase, before the restore test.
   const at = steps.findIndex((s) => s.phase === 'validate');
-  steps.splice(at < 0 ? steps.length : at, 0, ...failoverTests(config, plan, locale));
+  steps.splice(at < 0 ? steps.length : at, 0, ...failoverTests(real.config, real.plan, locale));
   return steps;
 }
 

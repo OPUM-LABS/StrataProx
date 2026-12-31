@@ -394,6 +394,7 @@ export const network = {
     label: 'VMs, storage and Corosync survive the loss of a switch',
     title: (links: string) => `Only on one switch: ${links}`,
     onBridge: (bridge: string) => `VMs on ${bridge}`,
+    at: (link: string, hosts: string) => `${link} on ${hosts}`,
     what: (traffic: ('vm' | 'ceph' | 'storage' | 'corosync')[]) =>
       traffic
         .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'storage', corosync: 'Corosync' })[x])
@@ -554,9 +555,11 @@ export const network = {
     label: 'Every cable is in a switch port that is fast enough',
     title: (n: number) =>
       n === 1 ? 'A cable is in a slow switch port' : `${n} cables are in slow switch ports`,
-    detail: (slow: boolean, links: boolean) =>
+    detail: (slow: boolean, links: boolean, smaller: boolean) =>
       [
         slow && 'The connection only gets as fast as the port.',
+        smaller &&
+          'SFP28 slots of the servers run at 10 GbE in SFP+ ports, if the network card can do that: ask for it. The order list has the cables for these ports.',
         links &&
           'What goes from one switch to the other has to fit through the cables between them, and both switches have faster ports free.',
         'Move them in the picture of the switches, or change the speed of the ports there.',
@@ -583,6 +586,10 @@ export const network = {
       `Ports are free, but they have the other socket: ${where}. If the switch has other sockets than drawn, say so under Networking, “What do you have?”. If not, take another switch${slots ? ', or modules for the slots of the servers that turn SFP+ into RJ45 (10GBASE-T; ask whether the network card takes them)' : ''}.`,
     socketAt: (title: string, has: string, cables: string) =>
       `${title} has ${has} left for ${cables}`,
+    noPortTitle: (n: number) =>
+      `${n === 1 ? '1 cable finds' : `${n} cables find`} no port that fits on the switches`,
+    slowSlot: (what: string, card: string, port: string) =>
+      `The switch has RJ45 left, and a card with ${card} goes into no RJ45 port: ${what}. No faster switch is needed: the card also goes into an SFP+ slot with ${port} and then runs at that speed. Take a switch with SFP+ slots; if this one has some, say so under Networking, “What do you have?”.`,
     noPort: (what: string) =>
       `No free port on the switch is fast enough and has the right connector for: ${what}. Enter more ports, or other ones, under Switches & cables, or leave out the second cable of a server.`,
   },

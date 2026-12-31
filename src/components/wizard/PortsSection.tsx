@@ -1,3 +1,4 @@
+import { PortList } from '../health/PortList.tsx';
 import { canDeploy } from '../../lib/service.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useReadingState } from '../reading/useReadingState.ts';
@@ -98,6 +99,15 @@ export function PortsSection() {
           </div>
           <ServerMark field="network.nicGroups" />
         </div>
+        {/* Beside the page where there is room for it. */}
+        <details className="lg:hidden">
+          <summary className="cursor-pointer text-sm font-medium">
+            {t.health.sidebar.portList.asList}
+          </summary>
+          <div className="mt-2">
+            <PortList />
+          </div>
+        </details>
         <div ref={pictures} data-field="network.portLayout" className="flex flex-col gap-4">
           {sets.map((at) => (
             <ServerPorts

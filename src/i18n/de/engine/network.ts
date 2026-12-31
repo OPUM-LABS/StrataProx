@@ -125,6 +125,7 @@ export const network: Translation<typeof en> = {
       `Hält den Normalbetrieb unter der Nearfull-Warnung von ${nearfull}, mit Reserve für Wachstum und Umverteilen.`,
   },
   /** The IP plan: devices, the address list and its CSV. */
+  standby: 'Ersatzpaar, ohne LACP',
   ipPlan: {
     qdevice: 'QDevice (Witness)',
     portal: (san, n) => `${san}, Portal${n === null ? '' : ` ${n}`}`,
@@ -134,6 +135,7 @@ export const network: Translation<typeof en> = {
     elsewhere: 'Anderer Standort',
     outside: 'Nicht in diesem Plan',
     suggested: 'Vorschlag',
+    storageNotThere: 'beim letzten Lesen auf den Servern nicht als Speicher eingerichtet',
     notThere: 'beim letzten Lesen nicht auf dem Server',
     csvHeader: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz', 'Status'],
   },

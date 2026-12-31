@@ -288,7 +288,7 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
   const list = useLiveGuests();
   const [chosen, setChosen] = useState<number | null>(guest ?? null);
   const live = list.find((x) => x.id === chosen);
-  const name = live ? `${live.name || live.id} (${live.id})` : g.none;
+  const name = live ? `${live.name || live.id} (${live.id})` : g.theOne;
   // Where it is just now, when somebody looked; else where it was at the last read.
   const now = useLookResult()?.guests.find((x) => x.id === chosen);
   const host = now?.node ?? live?.node ?? '';

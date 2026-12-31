@@ -1,5 +1,5 @@
 import type { Guest } from '../model/guests.ts';
-import { liveGuests, netName, netsApart, sameKind, wasThere } from './guestCompare.ts';
+import { haMissing, liveGuests, netName, netsApart, sameKind, wasThere } from './guestCompare.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { deleteCopy, testCopies } from './testCopy.ts';
@@ -17,7 +17,13 @@ import type { ChangePlan } from './changePlan.ts';
 import type { PlanStep } from './deploymentPlan.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
-import { brokenLinks, verifyServers, worstHealth, type CheckLine } from './verifyServers.ts';
+import {
+  NOOUT_SET,
+  brokenLinks,
+  verifyServers,
+  worstHealth,
+  type CheckLine,
+} from './verifyServers.ts';
 
 /**
  * What a read of the servers says about an open change: whether the cluster is healthy and backed
@@ -132,12 +138,27 @@ export function backupLines(
 }
 
 /** What Ceph reports while it is told to leave its data where it is. */
-export const NOOUT = 'noout flag(s) set';
+export const NOOUT = NOOUT_SET;
 
 /**
  * Quorum, links, Ceph, HA and storages. With something `failed`, only the rest must be well.
  * `during` a change a server that has not joined yet is not missed, and Ceph may be moving data.
  */
+/**
+ * What Ceph says when a server is off and nothing else is the matter: its disks and its monitor are
+ * away and copies are missing. Anything else, such as a full pool or data nobody reaches, is not.
+ */
+const FROM_MISSING = [
+  /^\d+ (osds?|hosts?|racks?|datacenters?)( \(\d+ osds?\))? down\b/i,
+  /^\d+\/\d+ mons? down\b/i,
+  /^Degraded data redundancy\b/i,
+  /^no active mgr standby\b|^insufficient standby/i,
+];
+export const followsMissing = (health: string | null, problems: readonly string[]): boolean =>
+  health === 'HEALTH_WARN' &&
+  problems.some((p) => p !== NOOUT) &&
+  problems.every((p) => p === NOOUT || FROM_MISSING.some((x) => x.test(p.trim())));
+
 export function healthLines(
   config: ProjectConfig,
   reads: Reads,
@@ -149,6 +170,7 @@ export function healthLines(
     round = false,
     replaced = false,
     replacing = 0,
+    out = 0,
   }: {
     failed?: Repair | undefined;
     during?: Change;
@@ -158,6 +180,8 @@ export function healthLines(
     round?: boolean;
     /** The dead server was taken out: the one that answers is the new one. */
     replaced?: boolean;
+    /** The server a round has taken out on purpose: that it is off is no fault. */
+    out?: number;
     /** The server an open change replaces: nobody may switch it on again. */
     replacing?: number;
   } = {},
@@ -178,6 +202,7 @@ export function healthLines(
   );
   if (all.length === 0) return [{ state: 'unknown', text: t.notRead }];
   const lines: CheckLine[] = [];
+  let missing = 0;
   const unread = expected.filter((n) => !reads[String(n.index)]).map((n) => n.hostname);
   if (unread.length > 0) lines.push({ state: 'unknown', text: t.serversUnread(unread.join(', ')) });
 
@@ -204,7 +229,11 @@ export function healthLines(
     const away = online
       ? expected.filter((n) => !online.includes(n.hostname) && !outside.includes(n))
       : [];
-    const off = away.filter((n) => n.index !== replacing);
+    // With a server off, the links to it are down as well: that is no other fault.
+    missing = away.length;
+    const off = away.filter((n) => n.index !== replacing && n.index !== out);
+    for (const { hostname: host } of away.filter((n) => n.index === out))
+      lines.push({ state: 'unknown', aside: true, host, text: t.outNow(host) });
     for (const { hostname: host } of away.filter((n) => n.index === replacing))
       lines.push({ state: 'fail', help: 'offlineOut', host, text: t.offline(host) });
     if (off.length > 0)
@@ -224,11 +253,34 @@ export function healthLines(
       });
     const broken = brokenLinks(all);
     // Every link to a dead server is down.
-    if (broken && !dead) lines.push({ state: 'fail', help: 'linksDown', text: t.linksDown });
+    if (broken && !dead && missing === 0 && !(during?.repair?.kind === 'server' && !replaced))
+      lines.push({ state: 'fail', help: 'linksDown', text: t.linksDown }); // prettier-ignore
+    else if (broken && missing > 0)
+      lines.push({ state: 'unknown', aside: true, text: t.linksFollow });
     else if (broken === null) lines.push({ state: 'unknown', text: t.linksUnknown });
-    else if (!dead) lines.push({ state: 'pass', text: t.linksOk });
+    else if (!dead && !broken) lines.push({ state: 'pass', text: t.linksOk });
   }
   if (hasCeph(config)) {
+    // Disks of the plan that are not in Ceph: nothing gets well by waiting for it.
+    const osds = all.find((f) => f.cephCluster)?.cephCluster?.osds;
+    const there = all.map((f) => f.live.online).find((o) => o !== null);
+    const lacks =
+      !osds || !(daily || (during?.repair?.kind === 'server' && replaced))
+        ? []
+        : expected.flatMap((n) => {
+            if (there?.includes(n.hostname) === false || !reads[String(n.index)]) return [];
+            const has = osds.filter((o) => o.host === n.hostname).length;
+            const want = osdLayout(config, n.index).osdsPerNode;
+            return has < want ? [{ host: n.hostname, has, want }] : [];
+          });
+    /** The plan of the repair puts them in: that they are not there yet is its next step. */
+    const next = during?.repair?.kind === 'server';
+    for (const { host, has, want } of lacks)
+      lines.push(
+        next
+          ? { state: 'unknown', host, text: t.osdsNext(host, has, want) }
+          : { state: 'fail', help: 'osdsMissing', host, text: t.osdsMissing(host, has, want) },
+      );
     const health = worstHealth(all);
     const told = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
     const problems = told.filter((p) => p !== NOOUT);
@@ -237,6 +289,9 @@ export function healthLines(
     const what = problems.length > 0 ? `: ${problems.join('; ')}` : '';
     if (!health) lines.push({ state: 'unknown', text: t.cephUnknown });
     else if (health === 'HEALTH_OK') lines.push({ state: 'pass', text: t.cephOk });
+    // The disks and the monitor of that server are missing with it: one fault, not two.
+    else if (daily && missing > 0 && !failed && !during && followsMissing(health, problems))
+      lines.push({ state: 'unknown', aside: true, text: t.cephFollows(`${health}${what}`) });
     else if (onlyNoout)
       lines.push(
         round
@@ -250,7 +305,7 @@ export function healthLines(
     )
       // Whether it is only the failed part is for a person to tell.
       lines.push({ state: 'unknown', text: t.cephExpected(`${health}${what}`) });
-    else if (during && health === 'HEALTH_WARN')
+    else if (during && (lacks.length === 0 || next) && health === 'HEALTH_WARN')
       lines.push({ state: 'unknown', text: t.cephDuring(`${health}${what}`) });
     else lines.push({ state: 'fail', help: 'ceph', text: t.cephBad(`${health}${what}`) });
   }
@@ -522,6 +577,8 @@ export function notAsPlanned(
     if (!there || !sameKind(g, there)) return [];
     return netsApart(g, there, networks).map(({ wanted, real }) => ({ state: 'fail', text: `${g.name || g.id}: ${t.network(netName(wanted), netName(real))}` })); // prettier-ignore
   });
+  const noHa = haMissing(planned, live);
+  if (noHa.length > 0) vms.push({ state: 'fail', text: MESSAGES[locale].engine.verify.haMissing(noHa.join(', ')) }); // prettier-ignore
   return {
     mine: [
       ...guestsLost(change, reads, planned, allNodes(target).length, locale),

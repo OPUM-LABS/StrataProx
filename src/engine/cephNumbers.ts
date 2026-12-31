@@ -1,6 +1,7 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
-import { CEPH_NEARFULL } from './cephCapacity.ts';
+import { cephCapacity, CEPH_NEARFULL } from './cephCapacity.ts';
 import { slowOsds } from './lookNow.ts';
 import type { DaySummary, TrendPoint } from './readHistory.ts';
 import { cephLimit } from './storageFill.ts';
@@ -61,6 +62,8 @@ export interface CephNumbers {
   used: number | null;
   /** Up to here the data of a failed disk or server still fits. */
   limit: number | null;
+  /** After a failed server there are others to make its copies on. */
+  heals: boolean;
   /** The emptiest and the fullest disk, when they are far apart. */
   uneven: { from: number; to: number } | null;
   /** The script on the server told the numbers of the disks. */
@@ -81,6 +84,12 @@ function dataState(states: readonly { state: string; count: number }[]): DataSta
 }
 
 /** null = no read tells of a Ceph. */
+const healsServer = (config: ProjectConfig): boolean => {
+  if (!hasCeph(config)) return true;
+  const { nodes, size } = cephCapacity(config);
+  return nodes > size;
+};
+
 export function cephNumbers(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
@@ -139,7 +148,7 @@ export function cephNumbers(
           ...{ writes: now.writes, repaired: now.repairedBytes },
         }
       : null,
-    ...{ used: c.usedRatio ?? null, limit: cephLimit(config) },
+    ...{ used: c.usedRatio ?? null, limit: cephLimit(config), heals: healsServer(config) }, // prettier-ignore
     uneven: fills.length > 2 && high - low >= FAR_APART && high >= 0.5 ? { from: low, to: high } : null, // prettier-ignore
     detailed: osds.some((o) => o.used !== null || o.ms !== null),
   };

@@ -4,7 +4,7 @@ import type { ServerDisk, ServerFacts } from '../../model/serverFacts.ts';
 import { formatTb } from '../cephCapacity.ts';
 import { installedRamGb } from '../collector.ts';
 import { formatGb } from '../computeSizing.ts';
-import { plausible } from '../measuredWear.ts';
+import { diskState, plausible } from '../measuredWear.ts';
 import { diskPurpose } from '../realStorage.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { heading, note, table, text, type Context } from './context.ts';
@@ -39,6 +39,8 @@ export function inventory({ config, project, locale }: Context): Block[] {
   const disks = read.flatMap(({ name, facts }) =>
     facts.disks.map((d) => ({ name, facts, d, wear: plausible(d.wear ?? null, d.used) })),
   );
+  /** One of them tells of trouble. */
+  const ill = disks.some((x) => ['failing', 'worn', 'soon', 'errors'].includes(diskState(x.d)));
   const worn = disks.some((x) => x.wear?.used !== null && x.wear?.used !== undefined);
   const cards = read.flatMap(({ name, facts }) =>
     (facts.devices?.pci ?? [])
@@ -72,7 +74,7 @@ export function inventory({ config, project, locale }: Context): Block[] {
       ? [
           heading(2, t.disks),
           table(
-            [...t.disksHead, ...(worn ? [t.worn] : [])],
+            [...t.disksHead, ...(worn ? [t.worn] : []), ...(ill ? [t.health] : [])],
             disks.map(({ name, facts, d, wear }) => [
               name,
               d.name,
@@ -82,6 +84,7 @@ export function inventory({ config, project, locale }: Context): Block[] {
               kind(d),
               diskPurpose(facts, d.name, M.storage.disks.system) || (d.used ? t.inUse : t.free),
               ...(worn ? [wear?.used == null ? '–' : `${num(String(wear.used))} %`] : []),
+              ...(ill ? [M.storage.step.ssdWear.states[diskState(d)]] : []),
             ]),
             true,
           ),

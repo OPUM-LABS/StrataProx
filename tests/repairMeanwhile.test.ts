@@ -227,7 +227,10 @@ it('bridges and storages no server has are named, and those that are there are n
   for (const f of Object.values(p.servers)) f.live.storageStatus = [{ id: 'NAS_iso', active: true }] as never; // prettier-ignore
   p.config.storage.extra.push({ ...newExtraStorage(p.config, 'shared-file'), id: 'not-made' });
   expect([...notThere(p.config, planNetwork(p.config), p.servers).storages]).toEqual(['not-made']);
-  // Without a read of all of them, nobody can tell.
+  // A new one that nobody has read yet hides nothing; without one that belongs to it nobody can tell.
+  const more = structuredClone(p.config);
+  more.cluster.nodeCount += 1;
+  expect([...notThere(more, planNetwork(more), p.servers).storages]).toEqual(['not-made']);
   expect(notThere(p.config, plan, { 1: p.servers['1']! }).storages.size).toBe(0);
 });
 

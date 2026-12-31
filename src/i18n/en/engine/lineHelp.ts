@@ -41,6 +41,11 @@ export const lineHelp = {
         'Ceph has fewer copies than planned, or something else is wrong. With HEALTH_WARN the guests go on. With HEALTH_ERR some of them can stand still.',
       todo: 'Restart no server now. In Proxmox VE, Datacenter → Ceph names the reason; `ceph osd tree down` lists disks that failed. If a disk is dead, replace it. If a server is off, bring it back first.',
     },
+    osdsMissing: {
+      means:
+        'The design has more disks for Ceph on this server. Until they are in it, Ceph has less room and may lack copies.',
+      todo: '`lsblk` on the server shows its disks. For each one that is meant for Ceph and holds nothing: `pveceph osd create /dev/<disk>`. One that was in Ceph before has to be erased first: the page “Ceph” has the commands, and leaves out the disks that must be kept.',
+    },
     noout: {
       means:
         'Somebody told Ceph to leave its data where it is (noout), as before a restart, and did not take it back. Everything runs, but if a server or disk fails now, Ceph does not make its copies again.',

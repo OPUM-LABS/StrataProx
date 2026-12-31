@@ -6,6 +6,10 @@ export const ceph: Translation<typeof en> = {
   title: 'Ceph',
   intro:
     'Jede Disk und jeder Pool von Ceph in Zahlen, Stand letztes Lesen, und wie sie sich ändern.',
+  missing: {
+    title: (host) => `Die Disks von ${host} in Ceph einsetzen`,
+    text: 'Die Planung hat auf diesem Server mehr Disks für Ceph, als darin sind, etwa nach einem Ersatz.',
+  },
   none: 'Dieser Cluster hat kein Ceph',
   noneText: 'Seine Speicher stehen unter „Planung → Storage“, mit ihrer Belegung.',
   noNumbers: 'Beim letzten Lesen fehlen die Zahlen der Disks',
@@ -16,10 +20,12 @@ export const ceph: Translation<typeof en> = {
   health: 'Gesundheit',
   healthOk: 'Ceph meldet kein Problem.',
   space: 'Belegter Platz',
-  spaceLimit: (percent) =>
-    `Bis ${percent} % passt eine ausgefallene Disk oder ein Server noch auf die anderen.`,
-  spaceOver: (percent) =>
-    `Zu voll: Nur unter ${percent} % passt eine ausgefallene Disk oder ein Server noch auf die anderen.`,
+  spaceLimit: (percent, heals) =>
+    heals
+      ? `Bis ${percent} % passen die Daten einer ausgefallenen Disk oder eines Servers noch auf die anderen.`
+      : `Bis ${percent} % passen die Daten einer ausgefallenen Disk noch auf die anderen. Nach dem Ausfall eines Servers wartet Ceph auf seinen Ersatz: Bei so wenigen Servern kann es die fehlenden Kopien nirgends neu anlegen.`,
+  spaceOver: (percent, heals) =>
+    `Zu voll: Nur unter ${percent} % passen die Daten einer ausgefallenen Disk${heals ? ' oder eines Servers' : ''} noch auf die anderen.`,
   data: 'Kopien der Daten',
   dataState: {
     good: 'Alle Kopien sind da',

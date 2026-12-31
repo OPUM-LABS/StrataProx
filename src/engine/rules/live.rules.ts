@@ -1,3 +1,5 @@
+import { followsMissing } from '../changeChecks.ts';
+import { offNow } from '../offNow.ts';
 import { plannedJobs } from '../../model/backupTargets.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
@@ -792,6 +794,8 @@ export const liveRules: Rule[] = [
     evaluate: ({ config, d, live, t }) => {
       const mons = live?.servers.map((s) => s.cephCluster?.mons).find(Boolean);
       if (!mons || !d.isHyperConverged) return undefined;
+      // The monitor of a server that is off takes no part, and still is one.
+      if (offNow(Object.fromEntries((live?.servers ?? []).map((s, i) => [i, s]))).size > 0) return undefined; // prettier-ignore
       return mons.length >= 3 || d.nodeCount < 3
         ? null
         : {
@@ -837,6 +841,10 @@ export const liveRules: Rule[] = [
     evaluate: ({ live, t }) => {
       const health = worstHealth(live?.servers ?? []);
       if (!health) return undefined;
+      // It misses the disks of a server that is off, which is said by itself.
+      const said = (live?.servers ?? []).find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
+      const off = offNow(Object.fromEntries((live?.servers ?? []).map((s, i) => [i, s])));
+      if (off.size > 0 && followsMissing(health, said)) return undefined;
       return health === 'HEALTH_OK'
         ? null
         : {

@@ -1,3 +1,6 @@
+import { RESTORE_TEST } from '../engine/asRead.ts';
+import { omit } from '../lib/omit.ts';
+import { type Handover, type OpenPointNote, MAX_RECORD } from '../model/schema.ts';
 import { withoutJobGuest } from '../engine/backupJobs.ts';
 import { withRacksKept } from '../engine/rackPlan.ts';
 import { withSocket } from '../model/sockets.ts';
@@ -394,7 +397,11 @@ export interface ProjectState extends ProjectData {
     entry?: Partial<Pick<TaskLog, 'title' | 'who' | 'result' | 'note'>>,
   ) => void;
   /** The day the handover record was signed; null = it is not. */
-  setRecordSigned: (day: string | null) => void;
+  setRecordSigned: (day: string | null, record?: string) => void;
+  /** The record as it was downloaded: what will be signed. After the signature it stays. */
+  keepRecord: (record: string) => void;
+  /** Who sees to an open point of the handover; null forgets it. */
+  setOpenPoint: (key: string, note: Partial<OpenPointNote> | null) => void;
   /** Whoever has checked the plan stands for it; null takes that back. */
   approvePlan: (who: { name: string; company: string } | null) => void;
   /** Confirms something for the case of a loss, or takes it back with null. */
@@ -438,7 +445,7 @@ export interface ProjectState extends ProjectData {
   /** Minutes until the network safety net puts the old file back (1–60). */
   setSafetyMinutes: (minutes: number) => void;
   /** Drops the change and puts the project back as it was before it, with its guests. */
-  cancelChange: () => void;
+  cancelChange: (steps?: string[]) => void;
   /** No reminder of the open change until that day; '' = it does not wait. */
   setWait: (until: string, what: string) => void;
   /** Set while the page shows a prepared change instead of the project itself. */
@@ -522,6 +529,16 @@ export function normalizeCluster(cluster: Config['cluster'], patch: Partial<Conf
   return next;
 }
 
+/** The signature stays with the paper it is on: with the one that was downloaded, else with this one. */
+function withSigned(
+  handover: Handover | undefined,
+  record: string | undefined,
+  at: string,
+): Handover | undefined {
+  const kept = handover?.kept ?? (record && record.length <= MAX_RECORD ? { text: record, madeAt: at } : undefined); // prettier-ignore
+  return kept ? { ...handover, kept: { ...kept, signedAt: at } } : handover;
+}
+
 /** The project as it is saved; while a prepared change is shown, with what was edited in it. */
 export function pickProjectData(
   state: ProjectData & { preparing?: Preparing | undefined },
@@ -534,6 +551,7 @@ export function pickProjectData(
     ...(state.testResults ? { testResults: state.testResults } : {}),
     ...(state.routinesDone ? { routinesDone: state.routinesDone } : {}),
     ...(state.recordSigned ? { recordSigned: state.recordSigned } : {}),
+    ...(state.handover ? { handover: state.handover } : {}),
     ...(state.approval ? { approval: state.approval } : {}),
     ...(state.taskLog ? { taskLog: state.taskLog } : {}),
     servers: state.servers,
@@ -742,7 +760,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           set((s) => {
             const guests = markSeen(s.guests, s.config, s.servers);
             const config = withGuestLoad(s.config, guests, s.servers, s.moves);
-            return guests === s.guests && config === s.config ? {} : { guests, config };
+            // What it is compared with counts the same guests: that some are off now is no edit.
+            const before = s.change && withGuestLoad(s.change.before, s.change.guests ?? guests, s.servers, s.moves); // prettier-ignore
+            const asRuns = s.asRuns && withGuestLoad(s.asRuns, guests, s.servers, s.moves);
+            return {
+              ...(guests !== s.guests && { guests }),
+              ...(config !== s.config && { config }),
+              ...(s.change && before !== s.change.before && { change: { ...s.change, before: before! } }), // prettier-ignore
+              ...(asRuns !== s.asRuns && { asRuns }),
+            };
           });
         /** Reads replace each other: what the old one knew is remembered first. */
         const setServers = (fn: (servers: ProjectData['servers']) => ProjectData['servers']) => {
@@ -832,7 +858,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ) as RacksConfig;
               return { ...c, racks };
             }, 'drawn'),
-          coverGuests: (way, ids) => setConfig((c) => withCovered(c, way, ids), true),
+          coverGuests: (way, ids) => {
+            setConfig((c) => withCovered(c, way, ids), true);
+            // The servers have it from now on: it is no edit of the design, and none of the change.
+            set((s) => ({
+              ...(s.change && { change: { ...s.change, before: withCovered(s.change.before, way, ids) } }), // prettier-ignore
+              ...(s.asRuns && { asRuns: withCovered(s.asRuns, way, ids) }),
+            }));
+          },
           setSwitchFaces: (switchFaces) =>
             setConfig((c) => {
               const next = { ...c, switchFaces: switchFaces! };
@@ -1311,6 +1344,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
+              handover: undefined,
               taskLog: undefined,
               // It is set up from the beginning: the design is a plan again.
               deployed: undefined,
@@ -1750,7 +1784,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ? { change: { ...s.change, safetyMinutes: minutes } }
                 : {},
             ),
-          cancelChange: () => {
+          cancelChange: (steps = []) => {
             set((s) => {
               if (!s.change || s.preparing) return {};
               // The documents' settings are not part of the change.
@@ -1768,7 +1802,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   ? {
                       history: [
                         ...(s.history ?? []),
-                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length }, // prettier-ignore
+                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
                       ].slice(-MAX_HISTORY),
                     }
                   : {};
@@ -1911,6 +1945,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
+              handover: undefined,
               approval: undefined,
               taskLog: undefined,
               ...project,
@@ -1954,6 +1989,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
+              handover: undefined,
               approval: undefined,
               taskLog: undefined,
               ...fresh,
@@ -1961,13 +1997,35 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               restoredFrom: null,
             });
           },
-          setRecordSigned: (day) =>
+          keepRecord: (record) =>
+            set(
+              (s) =>
+              s.recordSigned || record.length > MAX_RECORD
+                ? {}
+                : { handover: { ...s.handover, kept: { text: record, madeAt: now().toISOString() } } }, // prettier-ignore
+            ),
+          setOpenPoint: (key, note) =>
+            set((s) => {
+              const points = { ...s.handover?.points };
+              delete points[key];
+              if (note) {
+                const next = { ...{ who: '', until: null }, ...s.handover?.points?.[key], ...note };
+                if (next.who.trim() || next.until || next.settled) points[key] = { ...next, who: next.who.slice(0, 80) }; // prettier-ignore
+              }
+              return { handover: { ...s.handover, points } };
+            }),
+          setRecordSigned: (day, record) =>
             set((s) =>
               day
-                ? { recordSigned: day }
+                ? {
+                    recordSigned: day,
+                    handover: withSigned(s.handover, record, now().toISOString()),
+                  }
                 : // What is filed is the signed record: without it, that is open again too.
                   {
                     recordSigned: undefined,
+                    // The next one that is signed is of that day.
+                    handover: s.handover && omit(s.handover, 'kept'),
                     checklistState: { ...s.checklistState, [FILED]: false },
                   },
             ),
@@ -2017,7 +2075,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               };
             }),
           setRanWith: (ranWith) => set({ ranWith }),
-          setRestoreTests: (restoreTests) => set({ restoreTests }),
+          setRestoreTests: (restoreTests) =>
+            set((s) => {
+              const last = restoreTests?.done.at(-1);
+              if (!last || restoreTests!.done.length <= (s.restoreTests?.done.length ?? 0)) return { restoreTests }; // prettier-ignore
+              // The plan and the record ask for the same test: nobody enters it twice.
+              const passed = last.result === 'ok';
+              return {
+                restoreTests,
+                checklistState: { ...s.checklistState, [RESTORE_TEST]: passed },
+                testResults: {
+                  ...s.testResults,
+                  [RESTORE_TEST]: { result: passed ? 'passed' : 'failed', note: last.name.slice(0, 1000), at: now().toISOString() }, // prettier-ignore
+                },
+              };
+            }),
           setServices: (fn) => set((s) => ({ services: fn(s.services ?? []) })),
           // They are about the way here, not about how the cluster is built.
           setMoves: (fn, whole = false) =>

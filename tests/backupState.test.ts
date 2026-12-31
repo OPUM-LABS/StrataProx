@@ -40,7 +40,7 @@ describe('the backups of the guests', () => {
   it('are well when each is fresh and checked', () => {
     expect(lines([guest(100), guest(200)])).toEqual([
       'pass: The newest backup of all 2 guests is younger than 8 days.',
-      'pass: The backup server has checked a backup of all 2 guests and found it sound.',
+      'pass: The backup server has checked a backup of all 2 guests that have one and found it sound.',
     ]);
   });
 

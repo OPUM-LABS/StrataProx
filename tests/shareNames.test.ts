@@ -125,7 +125,7 @@ const GOES = [
     'order.own[].id',
   ],
   ...['order.own[].item', 'order.own[].reason', 'order.delivery.contact'],
-  ...['order.delivery.address', 'order.delivery.date', 'order.delivery.note'],
+  ...['order.delivery.address', 'order.delivery.date', 'order.delivery.note', 'order.delivery.to'], // prettier-ignore
   ...['racks.rooms.a[].name', 'racks.rooms.b[].name', 'racks.own[].name'],
   ...['switchFaces.own[].name', 'switchFaces.own[].note'],
   ...['network.switch.drawn{}.groups[].name', 'network.sdn.mainVnet'],
@@ -205,7 +205,7 @@ function named(): ProjectConfig {
   Object.assign(c.report, { customer: 'Zebra AG', company: 'Zebra IT', intro: 'For Zebra.' });
   c.order = {
     own: [{ id: 'own.1', count: 1, item: 'Zebra sign', reason: 'Zebra' }],
-    delivery: { contact: 'Zebra', address: 'Zebra street', note: 'Zebra' },
+    delivery: { to: 'Zebra', contact: 'Zebra', address: 'Zebra street', note: 'Zebra' },
   };
   c.switchFaces = {
     faces: {

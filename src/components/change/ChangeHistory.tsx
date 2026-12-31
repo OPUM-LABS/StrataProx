@@ -1,10 +1,11 @@
-import { logLines } from '../../engine/changeLog.ts';
+import { leftKey, logLines } from '../../engine/changeLog.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeLog } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { changePlace } from '../../lib/filePlace.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
+import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
@@ -14,6 +15,8 @@ const NONE: ChangeLog[] = [];
 export function ChangeHistory() {
   const history = useProject((s) => s.history ?? NONE);
   const setNote = useProject((s) => s.setHistoryNote);
+  const points = useProject((s) => s.handover?.points);
+  const setPoint = useProject((s) => s.setOpenPoint);
   const locale = useLocale();
   const dates = useDateLocale();
   const c = useT().projects.change.history;
@@ -35,8 +38,21 @@ export function ChangeHistory() {
                 <span className="font-semibold">{h.name}</span>
               </p>
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {logLines(h, locale).join(' · ')}
+                {logLines(h, locale, points?.[leftKey(h)]).join(' · ')}
               </p>
+              {/* What is still done on the servers, or was said to be settled by mistake. */}
+              {!!h.left && (
+                <Button
+                  className="w-fit"
+                  onClick={
+                    () =>
+                    setPoint(leftKey(h), { settled: points?.[leftKey(h)]?.settled ? undefined : new Date().toISOString() }) // prettier-ignore
+                  }
+                >
+                  {points?.[leftKey(h)]?.settled ? c.notSettled : c.settled}
+                  <span className="sr-only">: {h.name}</span>
+                </Button>
+              )}
               <Field label={c.note}>
                 {(id) => (
                   <textarea

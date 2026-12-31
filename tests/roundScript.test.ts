@@ -125,6 +125,37 @@ describe('the steps on a server', SCRIPT_TEST, () => {
     expect([run({ step: 'restart' }).status, box.log().includes('later')]).toEqual([3, false]);
   });
 
+  it('never take a server that gives no answer for an empty one', () => {
+    const p = open([guest(100, 'move', 'pve2')]);
+    const { box, run } = server(p);
+    box.put(100, 'pve1');
+    box.put(200, 'pve1', { type: 'ct' });
+    for (const name of ['qm', 'pct']) box.tool(name, `echo "${name} $*" >> '${box.root}/log'; echo 'SyntaxError' >&2; exit 1`); // prettier-ignore
+    const r = run({ step: 'empty' });
+    expect(r.status).toBe(3);
+    expect(r.out).toContain('does not say whether these run: 100, 200');
+    expect(r.out).not.toContain('Nothing runs on this server any more');
+    expect([run({ step: 'restart' }).status, box.log().includes('later')]).toEqual([3, false]);
+    // Nor is one switched off for maintenance.
+    p.updateRound = { ...p.updateRound!, for: 'maintenance', order: [1], part: 'update' };
+    expect([run({ step: 'off' }).status, box.log().includes('later')]).toEqual([3, false]);
+    // The folder of the cluster is away: nobody knows which guests there are.
+    rmSync(box.at('etc/pve/nodes/pve1'), { recursive: true });
+    expect(run({ step: 'restart' }).status).toBe(3);
+  });
+
+  it('switch off a server that is out for maintenance, and no other', () => {
+    const p = open([guest(100, 'move', 'pve2')]);
+    p.updateRound = { ...p.updateRound!, for: 'maintenance', order: [1], part: 'update' };
+    const { box, run } = server(p);
+    box.put(100, 'pve1');
+    expect(run({ step: 'off' }).out).toContain('Still running here: 100');
+    box.move('etc/pve/nodes/pve1/qemu-server/100.conf', 'etc/pve/nodes/pve2/qemu-server/100.conf');
+    expect([run({ step: 'off' }).status, box.log().includes('later')]).toEqual([0, true]);
+    delete p.updateRound.for;
+    expect(roundScript(p, { kind: 'updates', step: 'off', server: 1 }, 'en')).toBeNull();
+  });
+
   it('bring the guests back from wherever they are', () => {
     const { box, run } = server(open([guest(100, 'move', 'pve2'), guest(101, 'stop'), guest(200, 'move', 'pve2', 'container'), guest(999, 'move', 'pve2')], true)); // prettier-ignore
     box.put(100, 'pve3');

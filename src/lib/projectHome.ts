@@ -1,3 +1,6 @@
+import { namedNics } from '../model/nicNames.ts';
+import { nodeInfo } from '../engine/networkRenderer.ts';
+import { leftKey } from '../engine/changeLog.ts';
 import { fullestOf } from '../engine/storageFill.ts';
 import { stillToCome } from '../engine/moves.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
@@ -40,6 +43,10 @@ export type HomeItem =
   | { kind: 'plan' }
   /** The documents were filed before this change. */
   | { kind: 'refile'; change: string }
+  /** A change was cancelled, and some of its steps are still done on the servers. */
+  | { kind: 'left'; change: string; steps: number }
+  /** The new server is in, and the one it replaces is still there. */
+  | { kind: 'leaves'; host: string }
   /** The design lacks it. */
   | { kind: 'design'; item: OpenItem }
   /** What the design check says about a cluster that runs with it anyway. */
@@ -70,6 +77,7 @@ export interface HomeInput {
   planLeft: boolean;
   /** The last change since the documents were filed. */
   refile?: string | undefined;
+  half?: readonly HomeItem[];
   design: readonly OpenItem[];
   /** What the design check counts, as on its own page. */
   counts: { critical: number; warning: number };
@@ -86,6 +94,18 @@ export interface Home {
 /** What a running cluster can live with: named, but never the next step, or it would be for ever. */
 const quiet = (i: HomeItem): boolean =>
   i.kind === 'findings' || i.kind === 'loss' || (i.kind === 'round' && !!i.round.waits);
+
+/** What was begun with a change and is not finished, though none is open. */
+export function halfDone(p: ProjectData): HomeItem[] {
+  if (p.change) return [];
+  const points = p.handover?.points ?? {};
+  const last = (p.history ?? []).filter((h) => h.left === undefined).at(-1)?.then?.remove;
+  const host = last !== undefined && last <= p.config.cluster.nodeCount ? nodeInfo(p.config, last).hostname : ''; // prettier-ignore
+  return [
+    ...(host ? [{ kind: 'leaves', host } as const] : []),
+    ...(p.history ?? []).flatMap((h): HomeItem[] => (h.left && !points[leftKey(h)]?.settled ? [{ kind: 'left', change: h.name, steps: h.left }] : [])), // prettier-ignore
+  ];
+}
 
 /** The one thing to do next, and the rest. */
 export function homeOfProject(p: HomeInput): Home {
@@ -141,6 +161,7 @@ function homeItems(p: HomeInput): HomeItem[] {
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
     ...changes.filter((r) => !r.repair).map(round),
     ...behind.map(round),
+    ...(p.half ?? []),
     ...plan,
     ...(p.refile === undefined ? [] : [{ kind: 'refile', change: p.refile } as const]),
     ...lines('week'),
@@ -184,7 +205,9 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
   const out: HomeEvent[] = [
     { kind: 'created', at: meta.createdAt, who: '' },
     ...(p.deployed?.complete ? [{ kind: 'deployed', at: p.deployed.at, who: '' } as const] : []),
-    ...(p.recordSigned ? [{ kind: 'handedOver', at: p.recordSigned, who: '' } as const] : []),
+    ...(p.recordSigned
+      ? [{ kind: 'handedOver', at: p.handover?.kept?.signedAt ?? p.recordSigned, who: '' } as const]
+      : []),
     ...(p.approval
       ? [{ kind: 'approved', at: p.approval.at, who: approvedBy(p.approval) } as const]
       : []),
@@ -210,10 +233,12 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
       (r) =>
         ({ kind: 'restore', at: r.day, name: r.name, ok: r.result === 'ok', who: '' }) as const,
     ),
-    ...Object.entries(p.testResults ?? {}).map(
-      ([step, r]) =>
-        ({ kind: 'test', at: r.at, step, ok: r.result === 'passed', who: '' }) as const,
-    ),
+    ...Object.entries(p.testResults ?? {})
+      .filter(([, r]) => r.result !== 'skipped')
+      .map(
+        ([step, r]) =>
+          ({ kind: 'test', at: r.at, step, ok: r.result === 'passed', who: '' }) as const,
+      ),
     ...edits,
   ];
   return newestFirst(out);
@@ -265,7 +290,7 @@ export function editDays(all: readonly Version[]): EditDay[] {
 }
 
 /** Told by an event of its own, or kept by the page itself: most ticks come from a read. */
-const TOLD = new Set(['checklistState', 'history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'ranWith', 'approval', 'config.meta']); // prettier-ignore
+const TOLD = new Set(['checklistState', 'history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'ranWith', 'approval', 'recordSigned', 'handover', 'config.meta']); // prettier-ignore
 export const editedKeys = (keys: readonly string[]): string[] => keys.filter((k) => !TOLD.has(k));
 
 // ------------------------------------------------------------------ the cluster as read
@@ -278,6 +303,13 @@ export interface HomeFacts {
   /** The storage with the least room left. */
   fullest: { id: string; share: number } | null;
   services: { on: number; all: number };
+  /** Network ports read on a server, where that is fewer than in the design; null = as designed. */
+  ports: number | null;
+}
+
+function fewerPorts(config: ProjectData['config'], reads: ReturnType<typeof currentReads>) {
+  const less = Object.entries(reads).flatMap(([n, f]) => (f.nics.length > 0 && f.nics.length < namedNics(config, Number(n)).length ? [f.nics.length] : [])); // prettier-ignore
+  return less.length > 0 ? Math.min(...less) : null;
 }
 
 /** What the last read tells about the cluster as it runs. */
@@ -301,6 +333,7 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
       ...{ all: live?.length ?? null, on: live?.filter((g) => g.running).length ?? 0 },
     },
     fullest: fullestOf(servers),
+    ports: fewerPorts(config, reads),
     services: { on: services.filter((s) => s.state === 'on').length, all: services.length },
   };
 }

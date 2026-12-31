@@ -1,6 +1,16 @@
+import { deviceLabel } from './deviceList.ts';
+import type { Locale } from '../i18n/types.ts';
+import { isWithoutCable } from '../model/noCable.ts';
+import { switchKey, networkSwitches } from '../model/switches.ts';
+import { uplinksOf, serverCablings } from './switchFailure.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
+import { portCable } from './cables.ts';
+import { nicSummary } from './inventory.ts';
+import { allNodes } from './networkRenderer.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import { stable } from '../lib/mergeProjects.ts';
-import type { ProjectData } from '../model/schema.ts';
+import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import { deviceAreaOf, deviceChanges } from './changedDevices.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
 
@@ -73,13 +83,24 @@ export function pathLabel(path: Path, t: Messages): { label: string; field?: str
 /** Read from the servers, not changed by anybody. */
 const READ = new Set(['servers', 'backupServer', 'asRuns']);
 
+/** The sum of the guests as they run at the moment: it goes along, and nobody has set it. */
+const isGuestSum = (path: Path, p: ProjectData): boolean =>
+  /^config\.cluster\.compute\.planned(?:Vcpu|RamGb)$/.test(path.join('.')) &&
+  p.config?.cluster?.compute?.loadFrom === 'guests';
+
 /** What somebody changed, as the names of settings (`config.storage.primary`) and parts. */
 export function changedKeys(before: ProjectData, after: ProjectData): string[] {
   const areas = MESSAGES.en.projects.whatChanged.areas;
   const all: { path: Path; a: unknown; b: unknown }[] = [];
   leaves(before, after, [], all);
   const keys = all
-    .filter(({ path }) => !READ.has(String(path[0])) && !QUIET.has(String(path.at(-1))))
+    .filter(
+      ({ path }) =>
+        !READ.has(String(path[0])) &&
+        path.join('.') !== 'config.report.level' &&
+        !QUIET.has(String(path.at(-1))) &&
+        !isGuestSum(path, after),
+    ) // prettier-ignore
     .map(({ path: [part, ...rest] }) =>
       part === 'config'
         ? `config.${settingAt(rest)?.field ?? (partOf(rest) in areas ? partOf(rest) : String(rest[0]))}`
@@ -93,14 +114,75 @@ export const keyLabel = (key: string, t: Messages): string => pathLabel(key.spli
 /** `pbs+veeam` or `none` is how the file says it, no word for a person. */
 const isCode = (v: unknown): boolean => typeof v === 'string' && /^[a-z]+(?:[-+_][a-z]+)*$/.test(v);
 
+/** What says how the ports of the servers are: told server by server, with what stands there. */
+const PORTS = new Set(['nicGroups', 'nodePorts', 'noCable', 'cables', 'portSwitch', 'nodeSwitches']); // prettier-ignore
+
+/** Which switch each port of a server goes to, by the name of the port. */
+function switchOfPorts(c: ProjectConfig, node: number, locale: Locale): Map<string, string> {
+  const base = planNetwork(c);
+  const at = serverCablings(c, base).find((s) => s.index === node);
+  if (!at || networkSwitches(c).length < 2) return new Map();
+  return new Map(
+    uplinksOf(at.plan).flatMap((l) =>
+      l.members.flatMap((m, i) => {
+        const sw = at.cabling[l.name]?.[i];
+        return sw === undefined || isWithoutCable(c, node, m.ref) ? [] : [[m.name, deviceLabel(c, switchKey(sw), locale)] as const]; // prettier-ignore
+      }),
+    ),
+  );
+}
+
+/** `pve3: 2 × 1 GbE + 2 × 25 GbE → …`, the ports without a cable, and the cables that are others. */
+function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): Changed[] {
+  const locale = t === MESSAGES.de ? 'de' : 'en';
+  const w = t.projects.whatChanged;
+  const kindText = (c: ProjectConfig, ref: string, speed: NicSpeed, n: number) => {
+    const { kind, module } = portCable(c, ref, speed, n);
+    return `${t.wizard.cable.row[kind]}${module ? w.withModule : ''}`;
+  };
+  const hosts = new Map(
+    [...allNodes(before), ...allNodes(after)].map((n) => [n.index, n.hostname]),
+  );
+  const there = (c: ProjectConfig, n: number) => n <= Math.max(1, c.cluster.nodeCount);
+  return [...hosts].flatMap(([n, host]): Changed[] => {
+    // A server that comes or goes is told as that; what a new one has no cable for is not.
+    if (!there(after, n)) return [];
+    const isNew = !there(before, n);
+    const [a, b] = [before, after].map((c) => {
+      if (!there(c, n)) return { ports: '', out: '', cables: new Map(), to: new Map() };
+      const nics = namedNics(c, n);
+      const without = c.network.noCable?.[String(n)] ?? [];
+      return {
+        ports: nicSummary(configForNode(c, n).network.nicGroups, locale),
+        out: nics.filter((x) => without.includes(`${x.group}.${x.position}`)).map((x) => x.name).join(', '), // prettier-ignore
+        cables: new Map(nics.map((x) => [x.name, kindText(c, `${x.group}.${x.position}`, x.speed, n)])), // prettier-ignore
+        to: switchOfPorts(c, n, locale),
+      };
+    }) as [PortFacts, PortFacts];
+    if (isNew) return b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', from: '–', to: b.out }] : []; // prettier-ignore
+    const other = [...b.cables].filter(([name, kind]) => a.cables.has(name) && a.cables.get(name) !== kind); // prettier-ignore
+    const moved = [...b.to].filter(([name, sw]) => a.to.has(name) && a.to.get(name) !== sw);
+    return [
+      ...(a.ports !== b.ports ? [{ label: w.portsOf(host), field: 'network.nicGroups', from: a.ports, to: b.ports }] : []), // prettier-ignore
+      ...(a.out !== b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', from: a.out || '–', to: b.out || '–' }] : []), // prettier-ignore
+      ...other.map(([name, kind]) => ({ label: w.cableOf(`${host} ${name}`), field: 'network.nicGroups', from: a.cables.get(name) ?? '', to: kind })), // prettier-ignore
+      ...moved.map(([name, sw]) => ({ label: w.switchOf(`${host} ${name}`), field: 'network.nicGroups', from: a.to.get(name)!, to: sw })), // prettier-ignore
+    ];
+  });
+}
+type PortFacts = { ports: string; out: string; cables: Map<string, string>; to: Map<string, string> }; // prettier-ignore
+
 export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
   const all: { path: Path; a: unknown; b: unknown }[] = [];
   leaves(before, after, [], all);
   const out = new Map<string, Changed>();
+  const ports = all.some(({ path }) => path[0] === 'config' && path[1] === 'network' && PORTS.has(String(path[2]))) ? portChanges(before.config, after.config, t) : []; // prettier-ignore
+  for (const x of ports) out.set(x.label, x);
   /** Areas that say it device by device, once each; false = nothing could be said there. */
   const areas = new Map<number, boolean>();
   for (const { path, a, b } of all) {
-    if (QUIET.has(String(path.at(-1)))) continue;
+    if (QUIET.has(String(path.at(-1))) || isGuestSum(path, after)) continue;
+    if (ports.length > 0 && path[0] === 'config' && path[1] === 'network' && PORTS.has(String(path[2]))) continue; // prettier-ignore
     const area = path[0] === 'config' ? deviceAreaOf(path.slice(1)) : -1;
     if (area >= 0) {
       if (!areas.has(area)) {
@@ -115,7 +197,22 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
     // That somebody pressed “They are right” changes nothing in the design.
-    if (path.slice(0, 3).join('.') === 'config.meta.confirmed') continue;
+    if (path.slice(0, 3).join('.') === 'config.meta.confirmed') {
+      const h = t.netStart.have;
+      const said = [before, after].map(
+        (p) => p.config?.meta?.confirmed?.includes('asOne') === true,
+      );
+      if (said[0] !== said[1]) out.set(h.asOne, { label: h.asOne, field: 'network.have.asOne', from: said[0] ? h.asOneYes : h.unknown, to: said[1] ? h.asOneYes : h.unknown }); // prettier-ignore
+      continue;
+    }
+    if (path.slice(0, 3).join('.') === 'config.backup.jobs') {
+      const jobs = (p: ProjectData) => (p.config?.backup?.jobs ?? []).map((j) => `${j.schedule}${j.storage ? ` → ${j.storage}` : ''}${j.all ? '' : ` (${j.guests.length || j.pool})`}`).join('; ') || '–'; // prettier-ignore
+      const label = t.projects.whatChanged.areas['backup.jobs'];
+      const row = { label, field: 'backup.schedule', from: jobs(before), to: jobs(after) };
+      // What is left is how long they are kept, which the field beside it says.
+      if (!out.has(label)) out.set(label, row.from === row.to ? { ...row, from: '', to: '' } : row);
+      continue;
+    }
     const { label: plain, field } = pathLabel(path, t);
     // Which of the further storages, and in what a disk is counted.
     const of = path.slice(0, 3).join('.') === 'config.storage.extra' && typeof path[3] !== 'undefined' ? [after, before].map((p) => p.config.storage.extra[Number(path[3])]?.id).find(Boolean) : undefined; // prettier-ignore
@@ -125,12 +222,14 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     const say = [a, b].every(
       (v) => v === undefined || v === '' || (valueText(v, t) !== '' && !isCode(v)),
     );
+    // Sizes nobody has entered yet are kept as 0.
+    const isOpen = (v: unknown) => v === 0 && /^(coresPerSocket|ramPerNodeGb|bootDiskGb|.*Tb)$/.test(String(path.at(-1))); // prettier-ignore
     // A number that is kept as a yes or no: two switches, or one.
     const count = field === 'network.switch.redundantSwitches' ? (v: unknown) => (v ? '2' : '1') : null; // prettier-ignore
     const [from, to] = count
       ? [count(a), count(b)]
       : say
-        ? ([a, b].map((v) => (typeof v === 'number' ? `${valueText(v, t)}${unit}` : valueText(v, t))) as [string, string]) // prettier-ignore
+        ? ([a, b].map((v) => (isOpen(v) ? '–' : typeof v === 'number' ? `${valueText(v, t)}${unit}` : valueText(v, t))) as [string, string]) // prettier-ignore
         : ['', ''];
     const known = out.get(label);
     // Several values of one setting: that it changed is enough.

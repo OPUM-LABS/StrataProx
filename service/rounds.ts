@@ -42,7 +42,7 @@ const MARKS = new RegExp(`^(${RESTART_MARK} (yes|no)|${NOTHING_MARK})\n?`, 'gm')
 /** So long everything may need to be well again after a restart. */
 const SETTLE_MS = 15 * 60_000;
 /** After these the pages would say of the servers what was so before. */
-const TOLD_BY_READ: readonly RoundStep[] = ['lists', 'save', 'cover', 'empty', 'back'];
+const TOLD_BY_READ: readonly RoundStep[] = ['lists', 'save', 'cover', 'empty', 'back', 'noout-off'];
 /** It answers, but its read says nothing of it: that does not get better by waiting. */
 const UNREAD_MS = 60_000;
 

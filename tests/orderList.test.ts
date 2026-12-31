@@ -145,7 +145,8 @@ describe('the cables', () => {
     expect(line(c, 'nic-10G-rj45')!.item).toBe('10 GbE network port, RJ45');
     expect(line(c, 'nic-10G')).toBeUndefined();
     expect(line(c, 'switches')!.reason).toContain('6 × 10 GbE RJ45');
-    expect(texts(c)).toContain('12 × Patch cable RJ45 Cat 6A, 3 m');
+    // With the switches as the servers are: also those of the backup server and between the switches.
+    expect(texts(c)).toContain('16 × Patch cable RJ45 Cat 6A, 3 m');
   });
 
   it('reach the devices beside the servers too', () => {

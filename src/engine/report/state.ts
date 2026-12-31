@@ -1,3 +1,4 @@
+import { haMissing, liveGuests } from '../guestCompare.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { liveWarnings, operationOf, problemsOf } from '../../lib/operation.ts';
@@ -62,16 +63,35 @@ export function notOnServers(c: Context): string[] {
   const add = (line: string, host?: string) => {
     const key = line.replace(ADDRESS, '#');
     const { hosts, texts } = by.get(key) ?? { hosts: [], texts: [] };
-    by.set(key, { hosts: host ? [...hosts, host] : hosts, texts: [...texts, line] });
+    by.set(key, {
+      hosts: host && !hosts.includes(host) ? [...hosts, host] : hosts,
+      texts: [...texts, line],
+    });
   };
   for (const l of v.cluster) if (l.state === 'fail') add(l.text);
   for (const s of v.servers)
     for (const l of s.lines) if (l.state === 'fail') add(l.text, s.node.hostname);
+  const live = liveGuests(readsOf(c), c.config.cluster.nodeCount)?.guests ?? [];
+  const noHa = haMissing(c.project.guests ?? [], live);
+  if (noHa.length > 0) add(MESSAGES[c.locale].engine.verify.haMissing(noHa.join(', ')));
   return [...by.values()].map(({ hosts, texts }) => {
-    const all = [...new Set(texts.map((x) => ADDRESS.exec(x)?.[0] ?? ''))].join(', ');
+    // For the customer and whoever decides there is no address on the paper.
+    const all = c.level === 'overview' || c.level === 'page' ? MESSAGES[c.locale].engine.report.state.anAddress : [...new Set(texts.map((x) => ADDRESS.exec(x)?.[0] ?? ''))].join(', '); // prettier-ignore
     return `${hosts.length > 0 ? `${hosts.join(', ')}: ` : ''}${texts[0]!.replace(ADDRESS, all)}`;
   });
 }
+
+/** What a failure is worked out with and the servers do not have: parts of the design that are not there. */
+export function plannedOnly(c: Context): Block[] {
+  const missing = notOnServers(c);
+  if (missing.length === 0) return [];
+  const t = MESSAGES[c.locale].engine.report;
+  // One more line is shorter than the hint that there is one.
+  const some = missing.length <= PLANNED_ONLY + 2 ? missing : missing.slice(0, PLANNED_ONLY);
+  const more = missing.length - some.length;
+  return [note(t.failures.planned([...some, ...(more > 0 ? [t.state.more(more)] : [])].join('; ')))]; // prettier-ignore
+}
+const PLANNED_ONLY = 4;
 
 /** Why this paper is not how the cluster is: an open change, an older state, a read from before. */
 export function stateNotes(c: Context): Block[] {

@@ -1,4 +1,7 @@
-import { Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { toHash } from '../../lib/hashNav.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { usePortToOpen } from '../../store/portToOpen.ts';
+import { ArrowRight, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import {
   cableName,
   withItem,
@@ -164,6 +167,20 @@ export function SwitchPortCard({
                 )}
               </Field>
             </>
+          )}
+          {c.of === 'server' && c.row && (
+            <Button
+              className="w-fit"
+              icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                const { node } = c.row!;
+                onClose();
+                usePortToOpen.getState().ask({ node, ref: c.key.split('/')[1]! });
+                goToElement(toHash({ view: 'wizard', step: 'network' }), [`[data-servers~="${node}"]`]); // prettier-ignore
+              }}
+            >
+              {s.itsCable}: {s.atServer}
+            </Button>
           )}
           {c.order && c.speed && (
             <Field label={c.of === 'peer' ? s.theirCables : s.itsCable}>

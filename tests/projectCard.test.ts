@@ -54,7 +54,7 @@ describe('what a project card says', () => {
     bad.routinesDone = { 'operate.ceph-health': '2026-12-01' };
     expect(card(bad)).toMatchObject({ problems: 1, due: 1 });
     const later = new Date(NOW.getTime() + 5 * 86_400_000);
-    expect(projectCard(bad, later, 'en')).toMatchObject({ problems: 0, stale: true });
+    expect(projectCard(bad, later, 'en')).toMatchObject({ problems: 1, stale: true });
   });
 
   it('shows the cluster as it runs while a change is open', () => {

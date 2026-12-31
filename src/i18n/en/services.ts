@@ -160,6 +160,7 @@ export const services = {
     byHand: 'stands still until somebody starts it elsewhere',
     noServices: 'Which services this hits is not known yet.',
     make: 'Say which VMs belong together',
+    now: 'StrataProx does not know yet which VMs make up a service. Look at the VM the program runs on: above, under “One VM or container does not work”. If it needs others, such as a database, look at them the same way.',
   },
   trouble: {
     title: 'A service does not work',

@@ -500,7 +500,9 @@ describe('every finding with a solution', () => {
       'oneCable',
       'cablesBack',
       'countGuests',
+      'switchSockets',
       'serverModules',
+      'modulesAndOut',
     ]); // tests/networkHave.test.ts, tests/roundNineteen.test.ts, tests/smallerPoints.test.ts
   });
 

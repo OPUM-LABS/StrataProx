@@ -79,7 +79,8 @@ export const guests = {
   guide: {
     vm: {
       title: 'Virtual machines',
-      intro: 'These settings matter for every VM. The commands above already contain them.',
+      intro:
+        'These settings matter for every VM. The commands of a guest’s own page already contain them.',
       agent: {
         title: 'Install the QEMU guest agent',
         text: 'Switch it on in the VM’s options and install `qemu-guest-agent` inside the VM. Proxmox VE then shows the IP address, shuts the VM down cleanly and freezes the file system for a consistent backup.',
@@ -196,7 +197,7 @@ export const guests = {
       },
       updates: {
         title: 'Updates are up to you',
-        text: 'The template is only the starting point. Update each container like any Linux system: `pct exec 200 -- apt-get update`, then `apt-get full-upgrade`.',
+        text: 'The template is only the starting point. Update each container like any Linux system: `pct exec <CTID> -- apt-get update`, then `apt-get full-upgrade`.',
       },
     },
     mistakes: {
@@ -694,7 +695,7 @@ export const guests = {
     noRoom: (names: string) =>
       `Fit nowhere as it is now: ${names}. The page of each says what is missing.`,
     realFull: (id: string, percent: number) => `${id} is ${percent} % full, as last read`,
-    realLimit: (percent: number) => `up to ${percent} % a failed disk or server still fits`,
+    realLimit: (percent: number) => `up to ${percent} % the data of a failed disk still fits`,
     vcpus: (n: number) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
     good: 'Fits',
     tight: 'Tight',
@@ -768,7 +769,7 @@ export const guests = {
     was: { running: 'was on', off: 'was off' },
     readAt: (at: string) => `As read on ${at}`,
     doubt: (at: string) =>
-      `So it was on ${at}. How it is now is not known: StrataProx could not read the servers since.`,
+      `So it was on ${at}. How it is now is not known: the servers were not read since.`,
     running: 'is on',
     off: 'is off',
     cpu: 'CPU',
@@ -971,7 +972,7 @@ export const guests = {
   check: {
     title: 'Read the servers',
     intro:
-      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk, pool, start at boot, HA and the swap of containers.',
+      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk, network, pool, start at boot, HA and the swap of containers.',
     readAt: (date: string) => `As of ${date}`,
     none: 'Every guest on the servers is in the project.',
     templates: (names: string) => `Templates are no guests and not counted: ${names}.`,
@@ -1014,10 +1015,10 @@ export const guests = {
   change: {
     title: 'Change on the servers',
     intro:
-      'This guest exists already, so StrataProx does not touch it. These commands bring it to what the project says, as of the last read; you run them yourself.',
+      'This guest exists already. These commands bring it to what the project says, as of the last read: run them on the server. StrataProx itself changes nothing here.',
     nothing: 'Nothing to run: as last read, the guest matches the project.',
     notCompared:
-      'This comparison leaves out storage, network, IP address, further disks and network cards, devices and shared folders. If you change one of these, change it on the server too.',
+      'These commands leave out storage, network, IP address, further disks and network cards, devices and shared folders. If you change one of these, change it on the server too.',
     all: 'All commands, as for a new guest',
     restart: 'takes effect after a shutdown and start of the VM',
     whichDisk: 'the boot disk; if it is not scsi0, change the next line',

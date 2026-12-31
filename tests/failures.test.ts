@@ -197,7 +197,7 @@ describe('failure simulations', () => {
         // The servers reach it over management: without that, its other cable is of no use.
         const cut = said.some((x) => /web UI, SSH and API are unreachable/.test(x));
         expect(said.includes(keeps)).toBe(!cut);
-        expect(said.some((x) => /backups stop/.test(x))).toBe(cut);
+        expect(said.some((x) => /backups to the backup server stop/.test(x))).toBe(cut);
       }
       // Without a second switch there is nothing to connect it to.
       c.network.switch.redundantSwitches = false;

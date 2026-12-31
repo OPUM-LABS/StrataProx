@@ -19,7 +19,7 @@ export const topology = {
     frontend: 'VMs',
     storage: 'storage',
     cephCluster: 'Ceph cluster',
-    management: 'management',
+    management: 'mgmt',
     corosync: 'Corosync',
     bridge: 'VMs',
     server: 'servers',
@@ -70,7 +70,7 @@ export const topology = {
   switchTitle: 'Switch',
   assumed: 'assumed',
   switchTitleRedundant: (letter: string) => `Switch ${letter}`,
-  switchSubRedundant: (caps: string) => `${caps} · MLAG/stack`,
+  switchSubRedundant: (caps: string) => `${caps} · MLAG`,
   serverGroup: (n: number) => `${n} servers`,
   ownPorts: 'own ports',
   osdSum: (n: number) => `${n} OSDs, not the same on every server`,
@@ -195,6 +195,9 @@ export const topology = {
       `${host}: ${link} is down, as its other port has no cable.`,
     allOnIt: (host: string, link: string) =>
       `${host}: ${link} is down, as all of its cables go there.`,
+    loses: (host: string, what: string) => `${host} loses: ${what}.`,
+    haStays:
+      'Its Corosync goes on, so HA takes the server for well and moves none of its VMs: move them by hand.',
     ringsOnIt: (host: string) =>
       `${host}: Corosync has no link left, as all of its cables go there. The server is on its own.`,
     noRingCable: (host: string) =>
@@ -216,10 +219,11 @@ export const topology = {
       `Without ${link}, the storage network to ${ids} is gone: what lies there, such as ISO images or backups, is out of reach until it is back. The guests go on running.`,
     corosyncDown: (ha: boolean) =>
       `All Corosync links are down: the servers lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
+    haFences: 'High availability restarts it, and its guests under HA start on the other servers.',
     corosyncOneLeft: (links: string) => `Corosync keeps quorum over ${links}.`,
     managementDown: (link: string) => `Without ${link}, web UI, SSH and API are unreachable.`,
     migrationDown: (link: string) => `Without ${link}, live migration stops.`,
-    backupNetworkDown: (link: string) => `Without ${link}, backups stop.`,
+    backupNetworkDown: (link: string) => `Without ${link}, the backups to the backup server stop.`,
     qdeviceNoWay:
       'No server reaches the QDevice any more: its vote is missing until the switch is back.',
     upsUnheard: (names: string) =>
@@ -251,7 +255,8 @@ export const topology = {
       `${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : 'as fast as before, but '}no further redundancy.`,
     meshUnaffected: 'The full mesh does not use the switches: Ceph keeps running.',
     failedNode: 'failed',
-    redLegend: 'Red, dashed: everything this failure takes down.',
+    redLegend:
+      'Red, dashed: what this failure takes down on all servers. What only one of them loses stands in the text.',
     cutOffNode: 'cut off',
     noQuorumNode: 'no quorum',
     server: {
@@ -274,6 +279,8 @@ export const topology = {
       haUnknown: (host: string) =>
         `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give RAM and the planned load under “Hardware & licences”.`,
       vcpuHigh: (ratio: string) => `CPU overcommit rises to ${ratio} on the remaining servers.`,
+      noHaLocal: (host: string, ids: string) =>
+        `HA is off: ${host}'s guests stay down until somebody starts them on another server. Those with disks on ${ids} cannot start there: they come back with ${host} or, if there is one, from a backup.`,
       noHa: (host: string) =>
         `HA is off: ${host}'s guests stay down until somebody starts them on another server, or it is back.`,
       cephRecovers: (host: string) =>

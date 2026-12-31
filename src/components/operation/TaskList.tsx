@@ -75,7 +75,7 @@ function Row({ routine }: { routine: Routine }) {
   const doneBy = entry && entryTexts(entry, locale).who;
   const facts = [
     every ? v.every[every] : o.task.once,
-    state === 'waits' ? o.task.firstGuest : last ? (doneBy ? o.task.lastBy(show(last), doneBy) : v.routines.last(show(last))) : due ? null : v.routines.never, // prettier-ignore
+    state === 'waits' ? o.task.firstGuest : last ? (entry?.by === 'read' && step.id === 'operate.updates' ? o.task.noneWaited(show(last)) : doneBy ? o.task.lastBy(show(last), doneBy) : v.routines.last(show(last))) : due ? null : v.routines.never, // prettier-ignore
   ].filter(Boolean);
 
   return (

@@ -236,6 +236,7 @@ function serverEffects(
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired), ALL);
 
   // HA restarts the guests elsewhere, if they fit. Not from disks only this server has.
+  const own = localDiskExtras(config, [node]);
   if (disksStay(config) && storageNodes(config).includes(node))
     add('critical', t.server.localDown(host));
   else if (quorate) {
@@ -249,7 +250,7 @@ function serverEffects(
       const cpu = s.vcpuRatioAfterFailure;
       if (cpu !== null && cpu > VCPU_HIGH) add('warning', t.server.vcpuHigh(formatRatio(cpu)));
       // Its guests are down, whatever else runs on.
-    } else add('critical', t.server.noHa(host));
+    } else add('critical', own ? t.server.noHaLocal(host, own) : t.server.noHa(host));
   }
 
   // Storage.
@@ -279,7 +280,9 @@ function serverEffects(
     else if (copied === 'unknown') add('warning', t.server.zfsUnknown(host));
   }
   const local = localDiskExtras(config, [node]);
-  if (local) add('warning', t.server.localExtra(local, host));
+  // Without HA it is said above already.
+  if (local && (config.cluster.haRequired || !quorate))
+    add('warning', t.server.localExtra(local, host));
 
   // Which server a firewall runs on is not planned.
   const router = routerOf(config);

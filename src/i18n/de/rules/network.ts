@@ -367,6 +367,7 @@ export const network: Translation<typeof en> = {
   'spof.single-uplink': {
     label: 'VMs, Speicher und Corosync überstehen den Ausfall eines Switches',
     title: (links) => `Nur an einem Switch: ${links}`,
+    at: (link, hosts) => `${link} auf ${hosts}`,
     onBridge: (bridge) => `VMs an ${bridge}`,
     what: (traffic) =>
       traffic
@@ -530,9 +531,11 @@ export const network: Translation<typeof en> = {
       n === 1
         ? 'Ein Kabel steckt in einem zu langsamen Switch-Port'
         : `${n} Kabel stecken in zu langsamen Switch-Ports`,
-    detail: (slow, links) =>
+    detail: (slow, links, smaller) =>
       [
         slow && 'Die Verbindung wird nur so schnell wie der Port.',
+        smaller &&
+          'SFP28-Schächte der Server laufen in SFP+-Ports mit 10 GbE, wenn die Netzwerkkarte das kann: Frag danach. Die Bestellliste hat die Kabel für diese Ports.',
         links &&
           'Was von einem Switch zum anderen geht, muss durch die Kabel zwischen ihnen passen, und beide Switches haben schnellere Ports frei.',
         'Steck sie im Bild der Switches um, oder ändere dort die Geschwindigkeit der Ports.',
@@ -558,6 +561,10 @@ export const network: Translation<typeof en> = {
     socket: (where, slots) =>
       `Ports sind frei, aber mit dem anderen Anschluss: ${where}. Hat der Switch andere Anschlüsse als gezeichnet, sag es unter Netzwerk, „Was hast du?“. Sonst nimm einen anderen Switch${slots ? ' oder Module für die Schächte der Server, die aus SFP+ RJ45 machen (10GBASE-T; frag nach, ob die Netzwerkkarte sie nimmt)' : ''}.`,
     socketAt: (title, has, cables) => `${title} hat noch ${has} für ${cables}`,
+    noPortTitle: (n) =>
+      `${n === 1 ? '1 Kabel findet' : `${n} Kabel finden`} auf den Switches keinen passenden Port`,
+    slowSlot: (what, card, port) =>
+      `Am Switch ist noch RJ45 frei, und eine Karte mit ${card} geht in keinen RJ45-Anschluss: ${what}. Einen schnelleren Switch braucht es nicht: Die Karte geht auch in einen SFP+-Schacht mit ${port} und läuft dann so schnell. Nimm einen Switch mit SFP+-Schächten; wenn dieser welche hat, sag es unter Netzwerk, „Was hast du?“.`,
     noPort: (what) =>
       `Kein freier Port am Switch ist schnell genug und hat den richtigen Anschluss für: ${what}. Trag unter Switches & Kabel mehr oder andere Ports ein, oder lass das zweite Kabel eines Servers weg.`,
   },

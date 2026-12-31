@@ -1,6 +1,13 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { CHANGE_AREAS, type Change, type ChangeLog, type ProjectConfig } from '../model/schema.ts';
+import {
+  type OpenPointNote,
+  CHANGE_AREAS,
+  type Change,
+  type ChangeLog,
+  type ProjectConfig,
+} from '../model/schema.ts';
 import { diffProjects, type ChangeItem } from './changePlan.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -55,11 +62,25 @@ export function changeLog(
   };
 }
 
+/** The key under which its open point is kept. */
+export const leftKey = (h: Pick<ChangeLog, 'startedAt'>): string =>
+  `change:${h.startedAt}`.slice(0, 200);
+
 /** The same in words, without its name and note. */
-export function logLines(entry: ChangeLog, locale: Locale): string[] {
+export function logLines(
+  entry: ChangeLog,
+  locale: Locale,
+  /** What was noted of its open point (report/openPoints.ts). */
+  note?: OpenPointNote,
+): string[] {
   const t = MESSAGES[locale].engine.change.log;
   // What it was about stands in its name; nothing of it is said to be done.
-  if (entry.left !== undefined) return [t.left(entry.left)];
+  if (entry.left !== undefined) {
+    const what = `${t.left(entry.left, note?.settled !== undefined)}${entry.steps?.length ? `: ${entry.steps.join('; ')}` : ''}`; // prettier-ignore
+    if (!note?.settled) return [what];
+    const day = typeof note.settled === 'string' ? new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(note.settled)) : ''; // prettier-ignore
+    return [what, t.settled(note.who, day)];
+  }
   return [
     ...(entry.added.length ? [t.added(entry.added.join(', '))] : []),
     ...(entry.removed.length ? [t.removed(entry.removed.join(', '))] : []),

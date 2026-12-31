@@ -1126,6 +1126,48 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What the twenty-second round of testers found** (asked 2026-12-31). Dangerous ones first: a
+  round on the servers asks three times whether a guest still runs and stops when nobody answers; a
+  disk to erase is only taken by its short name, and the command compares its serial number; a
+  server that leaves says what lies only on its own disks. Handover: a test nobody can do is “not
+  done” with the reason, open warnings get somebody and a day as well, a day in the past does not
+  count, what was settled is in the history with day and name. A server that is out is one calm line
+  on every page, Ceph is not a second fault as long as it only misses that server, and StrataProx
+  asks until it is back. Order list: the model stays with the switch that is there
+  (`switches/<n>`), solutions count only what is bought and show the cost, modules go when both ends
+  have slots, 25 GbE cards are told that an SFP+ slot with 10 GbE will do, the paper warns of a
+  critical finding, the words are explained. The port plan has a column for cable and module. The
+  failure of a switch says what each single server loses. What a change left half done stands on
+  Home. Papers mark storages and ports the servers do not have (`engine/onServers.ts`), the
+  customer's paper has no addresses, files are named after the customer.
+- ✅ **What the twenty-first round of testers found, the handover first** (asked 2026-12-31).
+  - Disks of a replaced server: one list of what must not be erased, with the reason (`neverErase`), in the answer file,
+    the steps and the machine StrataProx installs itself (`lib/keptDisks.ts`). Boot disks count as kept unless it is sure
+    that no guest is on them.
+  - Handover: the record is kept as it was signed (`handover.kept`) and is in the package with its scan; each open point
+    has somebody and a day (`report/openPoints.ts`); the tests are on the page, a restore tested with the round counts;
+    a cancelled change with steps done is an open point and names them.
+  - What a read shows weighs more than a tick: SSH, HA, the UPS (`asRead.ts`), steps of a change (`objections.ts`).
+    Commands for a cluster that others have set up make what is missing.
+  - Order list: the ports the switch needs, sockets per machine, a card that must run slower too; port plan with the
+    speed of the port and one link for a firewall with two cables; the solution `modulesAndOut`.
+  - A server that is off is one line (`offNow.ts`). Maintenance: belongs to its change, red only for what is dangerous,
+    a button to switch the server off, StrataProx keeps asking on every page and sees when it is back.
+  - Papers mark what the servers do not have, failures are reckoned without it; files are named after the customer.
+- ✅ **The rest of the twentieth round of testers, servers and switches that differ first** (asked 2026-12-31).
+  - Each server is judged by its own ports and cables: the simulation of a switch (`serverCablings`, `portsByServer`), the
+    findings “Only on one switch” and “Management only on one switch”, the step that verifies the bonds, the drawing.
+  - Sockets per server (`nodePorts.jack`, `withOwnJack`); “Cable goes to” moves only the cables of the servers one is at
+    (`withCablesTo`). SFP28 slots run at 10 GbE in SFP+ ports: a warning, with the cables for it on the order list.
+  - Order list: two switches that differ are two lines; each cable of a device has the plug of its own switch
+    (`CableRun.each`); modules say where they go. A second way out for sockets: order the other switch (`switchSockets`).
+  - Port list: also on the phone, leads to the right server, marks half a bond. Each port of a bond has its own cable, and
+    a cable can be left out at the port.
+  - Dead server: several disks at once, the boot disks by serial number, who has no backup with the way there, planned Ceph
+    disks that are missing (`osdsMissing`), the emergency sheet keeps the guests of a server that is away.
+  - Maintenance: the read after Ceph is told that all are back, one line per connection in the bell and none for a server
+    that is out, no edit where only the running guests changed.
+  - Papers: the customer's name, what is only planned beside the failures, no made-up port numbers of a running cluster.
 - ✅ **First fixes of the twentieth round of testers** (six invented people, 2026-12-31; the rest is in the review).
   - Dead server: the field for the disk to erase refuses those with data to keep, by name, partition or serial number
     (`ChecklistStep.keep`, `keptDisk`). Nobody is told to switch on a server that is being replaced (`offlineOut`).
@@ -1174,7 +1216,7 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
     out the second cable”. Entered ports come back after “I do not know yet”, a second switch starts like the first.
   - A click right after typing a number is not lost any more (`lib/afterClick.ts`). Networks have the names somebody gave
     them, server ports name the switch port of every server, the port plan counts all ports at the back.
-  `tests/networkHave.test.ts`.
+    `tests/networkHave.test.ts`.
 - ✅ **What round 17 of testers found** (36 points). The worst first:
   - A dead server: what was known when the repair began is kept with the change (`KnownDeadSchema`, `knownDead`), so
     the plan stays the same whatever is read while it is worked through: which VMs ran, the pools and serial numbers of
@@ -1189,7 +1231,7 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - The order list names what a supplier must know: no RAID controller, two power supplies, remote maintenance, CPU and RAM
     of the backup server. A design without a single VM asks for them; one in both lists is named.
   - Home, waiting changes, bell, restore steps in the right order, a new name for an open change, and the German texts the testers named.
-  `tests/roundSeventeen.test.ts`. Left out: how much work a design is (no numbers to go by).
+    `tests/roundSeventeen.test.ts`. Left out: how much work a design is (no numbers to go by).
 - ✅ **Networking starts with what is there.** A plan begins with two questions: _What do you have?_ (ports of the
   servers, switches and their ports, what leads to the internet, networks for VMs; “I do not know yet” is an answer) and
   _Which way do you want it?_ (`engine/networkWays.ts`: storage directly by cable, everything over the switches, as few

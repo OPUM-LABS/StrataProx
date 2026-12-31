@@ -219,7 +219,9 @@ function Needs({
                 <span className="font-semibold">{x.entry.name}</span>
                 {': '}
                 {[
-                  x.card.problems > 0 ? p.problems(x.card.problems) : '',
+                  x.card.problems > 0
+                    ? (x.card.stale ? p.problemsThen : p.problems)(x.card.problems)
+                    : '',
                   x.card.due > 0 ? p.due(x.card.due) : '',
                   x.card.rounds.length > 0 ? c.begun : '',
                 ]

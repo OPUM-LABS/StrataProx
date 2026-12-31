@@ -36,6 +36,9 @@ export async function refreshConnections(): Promise<void> {
   window.clearTimeout(timer);
   if (listeners.size > 0 && view.state?.servers.some((s) => s.reading)) soon(BUSY_MS);
 }
+/** As last asked, for what is no component. */
+export const knownConnections = (): ServiceState | null => view.state;
+
 function soon(ms: number) {
   window.clearTimeout(timer);
   timer = window.setTimeout(() => void refreshConnections(), ms);

@@ -103,7 +103,8 @@ function Load({ s }: { s: ServerView }) {
 
 function Updates({ s }: { s: ServerView }) {
   const t = useT().servers;
-  if (!s.updates) return <span className={muted}>{t.notKnown}</span>;
+  // One that is away tells nothing: what it had then is no longer of use.
+  if (!s.updates || s.online === false) return <span className={muted}>{t.notKnown}</span>;
   const { total, restart } = s.updates;
   const open = [total > 0 && t.packages(total), restart && t.restart].filter(Boolean);
   return open.length === 0 ? (

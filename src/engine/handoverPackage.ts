@@ -1,4 +1,5 @@
 import { localDay } from '../lib/routines.ts';
+import { TEXT_DATES } from '../i18n/dates.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
@@ -48,6 +49,34 @@ export function handoverRecord(project: ProjectData, options: Options): Report {
   };
 }
 
+const dayOf = (day: string, locale: Locale) =>
+  new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(
+    new Date(`${day}T12:00:00`),
+  );
+
+/** A record as text, to keep it with the project. */
+export const packRecord = (r: Report): string => JSON.stringify(r);
+
+/**
+ * The record that was signed, word for word, whatever has changed since. Null = none was signed, or
+ * it was signed before StrataProx kept it.
+ */
+export function signedRecord(
+  project: Pick<ProjectData, 'handover' | 'recordSigned'>,
+): Report | null {
+  const kept = project.handover?.kept;
+  if (!project.recordSigned || !kept?.signedAt) return null;
+  try {
+    const r = JSON.parse(kept.text) as Report;
+    if (!Array.isArray(r.chapters) || !Array.isArray(r.facts)) return null;
+    const t = MESSAGES[r.locale === 'de' ? 'de' : 'en'].engine.markdown.package;
+    // Said on the paper itself, as the lines to sign are empty on this copy.
+    return { ...r, intro: [t.copyOfSigned(dayOf(project.recordSigned, r.locale))] };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * What the new team gets, in one folder: every document as Word, the emergency sheet to print,
  * the record to sign, the project file, the network as tables and the configuration files.
@@ -60,9 +89,12 @@ export async function handoverPackage(
     now = new Date(),
     brand = null,
     picture,
+    scan = null,
   }: Options & {
     /** Draws a picture for Word; the browser does that. */
     picture: (svg: string) => Promise<DocxPicture>;
+    /** The signed record as it was scanned and added, with its name. */
+    scan?: { name: string; data: Uint8Array } | null;
   },
 ): Promise<ZipEntry[]> {
   const t = MESSAGES[locale].engine.markdown.package;
@@ -82,7 +114,7 @@ export async function handoverPackage(
       documentOf(project, 'full', { handover: false, files: false }, { locale, now, brand }),
     ],
     ['emergency', documentOf(project, 'emergency', {}, { locale, now, brand })],
-    ['record', handoverRecord(project, { locale, now, brand })],
+    ['record', signedRecord(project) ?? handoverRecord(project, { locale, now, brand })],
   ];
   const plan = planNetwork(config, undefined, locale);
   const dp = buildDeploymentPlan(config, plan, locale, servers);
@@ -116,7 +148,7 @@ export async function handoverPackage(
   add(
     `${t.readme}.txt`,
     [
-      config.meta.name,
+      [config.report.customer.trim(), config.meta.name].filter(Boolean).join(': '),
       t.generated(APP_NAME, localDay(now)),
       '',
       ...documents.map(([id]) => line(`${t.files[id]}.docx`, t.what[id])),
@@ -125,12 +157,20 @@ export async function handoverPackage(
       ...(configuration.length ? [line(`${t.configuration}/`, t.what.configuration)] : []),
       '',
       ...(project.change ? [t.change(project.change.name), ''] : []),
-      t.signed,
+      ...(scan ? [line(scan.name, t.scan)] : []),
+      project.recordSigned
+        ? project.handover?.kept?.signedAt
+          ? scan
+            ? t.signedHere(dayOf(project.recordSigned, locale))
+            : t.signedElsewhere(dayOf(project.recordSigned, locale))
+          : t.signedUnknown(dayOf(project.recordSigned, locale))
+        : t.signed,
       t.passwords,
       '',
     ].join('\r\n'),
   );
   for (const [path, data] of words) add(path, data);
+  if (scan) add(scan.name, scan.data);
   add(file, serializeProject(project, now));
   for (const f of tables) add(`${t.network}/${f.download}`, f.code);
   for (const [path, code] of configuration) add(`${t.configuration}/${path}`, code);

@@ -4,7 +4,12 @@ import { ArrowDown, ArrowRight, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 import { retentionSpan } from '../../engine/backupSize.ts';
-import { backupHosts, backupSwitch } from '../../engine/switchFailure.ts';
+import {
+  serverCablings,
+  portsByServer,
+  backupHosts,
+  backupSwitch,
+} from '../../engine/switchFailure.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { decimalParser, zodParser } from '../../lib/parsers.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -412,7 +417,12 @@ function BackupWay() {
   const link = plan.links.find((l) => l.name === at?.link);
   if (!link || link.gbps >= 10) return null;
   const speed = t.common.num(NIC_SPEED_LABEL[link.members[0]!.speed]);
-  return <p className={muted}>{t.backups.way(link.name, speed)}</p>;
+  // On a server with ports of its own it is another one.
+  const ways = portsByServer(
+    serverCablings(config, plan).map((s) => ({ hostname: s.hostname, link: s.plan.assignments.find((a) => a.role === at!.role)?.link })), // prettier-ignore
+    link.name,
+  );
+  return <p className={muted}>{t.backups.way(ways, speed)}</p>;
 }
 
 /** The copy elsewhere, or the way to one. */

@@ -1,3 +1,4 @@
+import { paperName } from '../../lib/paperCustomer.ts';
 import { untouched } from '../../lib/untouched.ts';
 import { useExpert } from '../../lib/expert.ts';
 import {
@@ -239,7 +240,11 @@ export function ProjectTile({
                   Icon={Download}
                   label={c.export(name)}
                   onClick={() =>
-                    downloadText(projectFileName(name), serializeProject(data), 'application/json')
+                    downloadText(
+                      projectFileName(paperName(name, entry.id)),
+                      serializeProject(data),
+                      'application/json',
+                    )
                   }
                 />
                 {hasService && !local && (
@@ -334,7 +339,7 @@ function Facts({ card, kept }: { card: ProjectCard; kept: boolean }) {
   const rail = useMemo(() => railSummaries(card.config, planNetwork(card.config), t), [card, t]);
   const { done, total } = card.progress;
   const waiting = [
-    card.problems > 0 ? c.problems(card.problems) : '',
+    card.problems > 0 ? (card.stale ? c.problemsThen : c.problems)(card.problems) : '',
     card.due > 0 ? c.due(card.due) : '',
   ].filter(Boolean);
   const read = card.readAt !== '' && !card.stale;
@@ -380,7 +385,9 @@ function Facts({ card, kept }: { card: ProjectCard; kept: boolean }) {
               ? c.well
               : read && card.unknown > 0
                 ? c.mostWell
-                : c.notDue}
+                : card.never > 0
+                  ? c.neverDone(card.never)
+                  : c.notDue}
         </p>
       ) : (
         <p>

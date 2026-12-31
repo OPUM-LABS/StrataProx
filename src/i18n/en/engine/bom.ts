@@ -45,7 +45,8 @@ export const bom = {
   powerCableRoomReason:
     'one per power supply; often in the box of the device; above 2000 W a server may need C19',
   powerCable: 'Power cable C13 to C14, about 1.5 m',
-  powerCableReason: 'one per power supply; above 2000 W a server may need C19',
+  powerCableReason:
+    'one per power supply, counted with two for each server, switch and backup server; above 2000 W a server may need C19',
   cpu: (cores: number) => `CPU with ${cores} cores`,
   ram: (gb: string) => `${gb} GB RAM`,
   ramMore: (more: string, from: string, to: string) =>
@@ -73,6 +74,8 @@ export const bom = {
     `${speed} network port, ${plug}, RDMA-capable (RoCE v2)`,
   bootSsd: (size: string) => `Boot SSD, ${size}`,
   bootKit: (size: string) => `Boot kit with RAID 1 (e.g. BOSS card), 2 × ${size}`,
+  askAsOne: 'may the two switches act as one (stacking or MLAG)?',
+  askJack: 'which sockets do the network cards have, SFP+ or RJ45?',
   switchPorts: (ports: string, switches: number) =>
     `${switches === 1 ? '' : 'each '}${ports} for the servers (see the port plan)`,
   switchOthers: (n: number, switches: number) =>
@@ -81,7 +84,9 @@ export const bom = {
     `${n} for the firewall or router${switches === 1 ? '' : ', on both together'}`,
   switchCopper: (n: number) =>
     `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or plan them on another switch that has them`,
-  switchUplinks: 'plus uplinks',
+  switchBetween: (n: number, port: string) => `plus ${n} × ${port} to the other switch`,
+  switchUplinks:
+    'plus free ports for the way to other switches or to the provider, where there is one',
   switchEntered: (letter: string | null, ports: string) =>
     `ports entered${letter ? ` for Switch ${letter}` : ''}: ${ports}`,
   copper: (cat: string) => `Patch cable RJ45 Cat ${cat}`,
@@ -109,9 +114,10 @@ export const bom = {
   },
   transceiver: (name: string) => `Transceiver ${name}`,
   asItsPort: ', for the port it is in',
-  serverModuleReason:
-    'for an RJ45 cable at an SFP+ slot of a server; ask whether the network card takes it',
-  copperModuleReason: 'for an RJ45 cable in an SFP slot of a switch; approved for that switch',
+  serverModuleReason: (n: number) =>
+    `${n} into SFP+ slots of the servers, for RJ45 cables; ask whether the network cards take them`,
+  copperModuleReason: (n: number, name: string) =>
+    `${n} into ${name}, for RJ45 cables in its slots; approved for that switch`,
   transceiverReason: 'one at each end of a fibre cable; approved for the device it goes into',
   fcSwitch: (speed: string) => `Fibre Channel switch, ${speed}`,
   fcSwitchReason: (ports: number) =>
@@ -145,7 +151,11 @@ export const bom = {
   oobPorts: (n: number) => `plus ${n} out-of-band port${n === 1 ? '' : 's'} (BMCs, controllers)`,
   oobSwitch: 'Switch for remote maintenance, 1 GbE',
   oobSwitchReason: (ports: number) =>
-    `out-of-band management: ${ports} port${ports === 1 ? '' : 's'} (BMCs, storage controllers, switch management), plus an uplink`,
+    `out-of-band management: ${ports} port${ports === 1 ? '' : 's'} (BMCs, storage controllers, switch management)`,
+  oobWayOut:
+    'plus one port to reach it from your network: its cable is not on this list, as the design does not say yet where it goes',
+  alsoAt: (speeds: string) =>
+    `the card must also run at ${speeds}, as the port of the switch does: ask for it`,
   meshReason: (servers: number) =>
     `full mesh: one cable between each pair of the ${servers} servers`,
   fcPorts: (speed: string) => `Fibre Channel HBA port, ${speed}`,
@@ -192,7 +202,8 @@ export const bom = {
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
   dualNics: 'two NICs, one per switch',
   hostPorts: (ports: string) => `with ${ports} for the network`,
-  switchOther: 'the other one is there already',
+  switchOther: (there: string, asOne: boolean) =>
+    `the other one is there already (${there})${asOne ? '; both have to be able to act as one with each other, so ask the vendor whether this model does it with the one that is there' : ''}`,
   cableUnfit: (n: number) =>
     `do not order yet: ${n === 1 ? 'one goes' : `${n} go`} into no port of the switch, it has RJ45 there`,
   bothSwitches: 'ports on both switches',
@@ -251,7 +262,7 @@ export const bom = {
     pbs: 'Server for backups (Proxmox Backup Server)',
     datastore: (tb: string) => `${tb} TB usable`,
     oobSwitchReason: (ports: number) =>
-      `for remote maintenance: ${ports} port${ports === 1 ? '' : 's'}, plus an uplink`,
+      `for remote maintenance: ${ports} port${ports === 1 ? '' : 's'}`,
     offsiteReason: 'a second backup server or storage in another place',
     forStorage: (_id: string, reason: string) => reason,
   },
@@ -259,6 +270,8 @@ export const bom = {
   document: {
     title: 'Order',
     project: 'Project',
+    to: 'To',
+    critical: (what: string) => `Do not order yet, the plan is still to be changed: ${what}`,
     customer: 'Customer',
     company: 'Prepared by',
     date: 'Date',

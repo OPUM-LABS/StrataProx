@@ -66,12 +66,19 @@ export function withThere(
 }
 
 /** One of the two switches the servers are on: together they are one line of the order list. */
-const oneSwitch = (index: number): string => `switches/${index}`;
+export const oneSwitch = (index: number): string => `switches/${index}`;
 const lineOfSwitch = (index: number): string => (index < 2 ? 'switches' : `switch-${index}`);
 /** It is there already: nobody has to buy it. */
 export const ownsSwitch = (c: ProjectConfig, index: number): boolean =>
   c.order?.there?.[lineOfSwitch(index)] ??
   (index < 2 && c.order?.there?.[oneSwitch(index)] === true);
+/** Make and model of one that is there; '' = nobody has said. */
+export const modelOfSwitch = (c: ProjectConfig, index: number): string =>
+  ownsSwitch(c, index)
+    ? (c.order?.models?.[index < 2 ? oneSwitch(index) : lineOfSwitch(index)] ?? '')
+    : '';
+export const withModelOfSwitch = (c: ProjectConfig, index: number, model: string): ProjectConfig =>
+  withModel(c, index < 2 ? oneSwitch(index) : lineOfSwitch(index), model);
 export function withSwitchOwned(c: ProjectConfig, index: number, there: boolean): ProjectConfig {
   if (index > 1) return withThere(c, lineOfSwitch(index), there, false);
   const other = c.network.switch.redundantSwitches && ownsSwitch(c, 1 - index);

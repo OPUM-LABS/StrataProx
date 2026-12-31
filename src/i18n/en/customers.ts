@@ -28,6 +28,7 @@ export const customers = {
   } satisfies Record<Standing, string>,
   needsTitle: 'What needs you',
   begun: 'something begun is not finished',
+  oldRead: 'the last read is too old',
   projects: 'Projects',
   events: 'What happened last',
   settings: 'Settings',

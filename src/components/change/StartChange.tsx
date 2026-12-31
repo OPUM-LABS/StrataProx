@@ -1,3 +1,6 @@
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { repairNeeds } from '../../lib/repairNeeds.ts';
+import { spaceForThem, onlyThere } from '../../lib/onlyThere.ts';
 import {
   ArrowRightLeft,
   Cable,
@@ -41,7 +44,6 @@ import { useDeployment } from '../service/useDeployment.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { waitingChanges, canWait } from '../../lib/pausedChange.ts';
 import { goToElement, goToField } from '../../lib/focusField.ts';
-import { isLocal, planStorages, storageNodes } from '../../model/extraStorage.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
 import { ChangeSchema, type Change, type Repair } from '../../model/schema.ts';
 import { useProjectSync } from '../../store/serviceProjects.ts';
@@ -400,8 +402,16 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
   const [chosen, setNode] = useState<number | null>(initial ?? (nodes.length > 1 ? null : 1));
   const node = chosen === null ? null : Math.min(chosen, nodes.length);
   const host = node === null ? '' : nodes[node - 1]!.hostname;
+  const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  const locale = useLocale();
+  /** To be at hand before it begins, not to be read in its first step. */
+  const needs = useMemo(
+    () => (kind === 'server' && node !== null ? repairNeeds({ config, servers, guests, change }, node, locale) : []), // prettier-ignore
+    [kind, node, config, servers, guests, change, locale],
+  );
   /** The very same part is being replaced already, now or once the open repair is done. */
-  const going = (change ? [change, ...waitingChanges(change).map((w) => w.change)] : []).find((x) => x.repair?.kind === kind && x.repair.node === node); // prettier-ignore
+  const going = (change ? [change, ...waitingChanges(change).map((w) => w.change)] : []).find((x) => x.repair?.node === node && (x.repair.kind === kind || x.repair.kind === 'server')); // prettier-ignore
   return (
     <Card
       id={kind}
@@ -422,6 +432,16 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
               ))}
             </ol>
             <p className="mt-1">{c.dead.back}</p>
+            {needs.length > 0 && (
+              <>
+                <p className="mt-2 font-medium">{c.dead.needs}</p>
+                <ul className="list-disc pl-5">
+                  {needs.map((x) => (
+                    <li key={x.item}>{`${x.count} × ${x.item}`}</li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         )
       }
@@ -464,10 +484,14 @@ function CommonChanges({
   /** The one that is replaced while it still runs. */
   const [old, setOld] = useState<number | null>(null);
   /** Storages only that one has: the new server needs disks for them as well. */
-  const only = old === null ? [] : planStorages(config).filter((p) => isLocal(p) || p.kind === 'local-zfs').filter((p) => storageNodes(config, p).join() === String(old)).map((p) => p.id); // prettier-ignore
+  const only = old === null ? [] : onlyThere(config, old);
+  const all = useT().common;
+  const tb = (x: number) => all.num(formatTb(x));
   /** The server that goes into maintenance. */
   const [away, setAway] = useState<number | null>(null);
   const servers = useProject((s) => s.servers);
+  /** Said before anybody buys a server: whether what lies on them would fit elsewhere. */
+  const lies = useMemo(() => (old === null ? null : spaceForThem(config, servers, old)), [config, servers, old]); // prettier-ignore
   const naming = useProject((s) => s.nicRound !== undefined);
   const cards = useMemo(
     () => Object.keys(renamesOf(cardRows(config, servers))).length,
@@ -541,6 +565,8 @@ function CommonChanges({
                 only.length > 0 && (
                   <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
                     {c.swapOnly(nodeInfo(config, old).hostname, only.join(', '))}
+                    {lies &&
+                      ` ${c.swapSpace(tb(lies.dataTb), lies.most?.id ?? '', tb(lies.most?.freeTb ?? 0), (lies.most?.freeTb ?? 0) > lies.dataTb)}`}
                   </p>
                 )
               }

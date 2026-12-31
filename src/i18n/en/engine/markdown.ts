@@ -48,6 +48,15 @@ export const markdown = {
     change: (name: string) =>
       `The change “${name}” is still open. The documents show the cluster as it ran before it.`,
     signed: 'The record in here is not signed. Add the signed one.',
+    scan: 'the signed record, as it was scanned',
+    signedHere: (day: string) =>
+      `The record was signed on ${day}: in here as text and as it was signed.`,
+    signedElsewhere: (day: string) =>
+      `The record in here is the one that was signed on ${day}, without the signatures. Add the paper that was signed.`,
+    signedUnknown: (day: string) =>
+      `A record was signed on ${day}. What it said was not kept in StrataProx: add the paper that was signed. The record in here says how things are today.`,
+    copyOfSigned: (day: string) =>
+      `This is the text that was signed on ${day}. The signatures are on the paper.`,
     passwords: 'No passwords or keys are in here. Hand them over separately.',
   },
   generated: (pve: number, app: string, date: string) =>

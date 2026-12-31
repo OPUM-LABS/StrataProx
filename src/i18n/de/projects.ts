@@ -79,6 +79,12 @@ export const projects: Translation<typeof en> = {
     reset: (name) => `${name} auf die Vorgaben zurücksetzen`,
     score: (score) => `Planung ${score} von 100`,
     steps: (done, total) => `${done} von ${total} Schritten erledigt`,
+    problemsThen: (n) =>
+      n === 1
+        ? 'Beim letzten Lesen stimmte 1 Ding nicht'
+        : `Beim letzten Lesen stimmten ${n} Dinge nicht`,
+    neverDone: (n) =>
+      n === 1 ? '1 Aufgabe wurde noch nie erledigt' : `${n} Aufgaben wurden noch nie erledigt`,
     problems: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Sachen stimmen nicht`),
     due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
     kept: (n) => (n === 1 ? '1 aufbewahrter Stand' : `${n} aufbewahrte Stände`),
@@ -212,6 +218,9 @@ export const projects: Translation<typeof en> = {
   openNamed: (name) => `Projekt „${name}“ öffnen`,
   openCustomer: (name) => `Zum Kunden „${name}“`,
   whatChanged: {
+    portsOf: (host) => `Ports von ${host}`,
+    withoutCable: (host) => `Absichtlich ohne Kabel, auf ${host}`,
+    cableOf: (port) => `Kabel von ${port}`,
     title: 'Was geändert wurde',
     every: 'Jede Einstellung, die abweicht',
     differs: 'weicht ab',
@@ -224,7 +233,11 @@ export const projects: Translation<typeof en> = {
     parts: {
       ...{ riskAcceptances: 'Akzeptierte Risiken', checklistState: 'Haken im Plan' },
       ...{ testResults: 'Ergebnisse der Tests', routinesDone: 'Erledigte Aufgaben' },
-      ...{ recordSigned: 'Übergabeprotokoll', taskLog: 'Protokoll der Aufgaben' },
+      ...{
+        recordSigned: 'Übergabeprotokoll',
+        handover: 'Offene Punkte der Übergabe',
+        taskLog: 'Protokoll der Aufgaben',
+      },
       approval: 'Freigabe der Dokumente',
       ...{ servers: 'Was auf den Servern gelesen wurde', guests: 'VMs und Container' },
       ...{
@@ -271,9 +284,12 @@ export const projects: Translation<typeof en> = {
       watts: (name) => `${name}: Leistung`,
       room: (name) => `${name}: Raum`,
     },
+    withModule: ' mit einem RJ45-Modul',
+    switchOf: (port) => `Switch von ${port}`,
     areas: {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches zwischen den Servern',
+      'network.jacks': 'Anschlüsse der Server und Switches (RJ45 oder SFP+)',
       'network.portVlans': 'Standard-VLAN und getaggte VLANs von Ports',
       'network.vlanNames': 'Wofür VLANs sind',
       'network.devicePorts': 'Ports von Backup-Server und NAS',
@@ -590,7 +606,7 @@ export const projects: Translation<typeof en> = {
           'Dieses Projekt folgt keinem Server, darum behält StrataProx keine Nächte. Wähl einen, dann liest es den Cluster jede Nacht.',
         byHand:
           'Lies die Server ab und zu: Ein Neuaufbau beginnt beim letzten Lesen. Ein eigenes StrataProx im Netz macht es jede Nacht.',
-        old: (at) => `Zuletzt gelesen am ${at}. Seither nicht mehr: Ist der Server erreichbar?`,
+        old: (at) => `Zuletzt gelesen am ${at}, seither nicht mehr.`,
       },
       guests: {
         title: 'Ein Backup von jeder VM und jedem Container',
@@ -997,7 +1013,7 @@ export const projects: Translation<typeof en> = {
       'Sag, was anders werden soll. StrataProx plant den Weg dorthin für den laufenden Cluster, mit Prüfungen davor und danach.',
     failedTitle: 'Etwas ist ausgefallen',
     failedText:
-      'Die Planung bleibt, wie sie ist. StrataProx plant, wie das kaputte Teil geht und das neue hineinkommt.',
+      'Die Planung bleibt, wie sie ist. StrataProx plant, wie das kaputte Teil herauskommt und das neue hinein.',
     quickTitle: 'Häufige Änderungen',
     quickHint:
       'StrataProx passt die Planung an, und du kannst sie vor dem ersten Schritt noch ändern.',
@@ -1013,8 +1029,13 @@ export const projects: Translation<typeof en> = {
     },
     onlyGuests:
       'Nichts an der Planung ist Arbeit an den Servern. Es gibt aber Gäste zu erstellen oder zu ändern: Sie stehen unten.',
+    swapTwo: (host) => `Die erste von zwei Änderungen: ${host} bleibt bis zur zweiten`,
+    swapTwoText: (host) =>
+      `Diese bringt den neuen Server herein. Ist sie abgeschlossen, bietet StrataProx die Änderung an, die die Gäste von ${host} wegbringt und ihn herausnimmt.`,
     swapOnly: (host, storages) =>
       `Nur ${host} hat ${storages}. Plane dieselben Disks für den neuen Server, oder verschieb zuerst auf einen anderen Speicher, was dort liegt: Geht ${host}, geht es mit.`,
+    swapSpace: (data, id, free, fits) =>
+      `Darauf liegen ${data}. ${id === '' ? 'Es wurde kein anderer Speicher gelesen, der sie aufnehmen könnte.' : fits ? `Von den anderen hat ${id} am meisten Platz: ${free} frei. Lass dort eine Reserve.` : `Sie passen nirgends sonst hin: Am meisten Platz hat ${id}, und dort sind nur ${free} frei. Der neue Server braucht also diese Disks, oder es muss zuerst mehr gekauft werden.`}`,
     swapNext: (host) => `Der neue Server ist drin. Jetzt kann ${host} gehen`,
     swapNextText: 'Seine Gäste ziehen zuerst auf die anderen, dann verlässt er den Cluster.',
     quick: {
@@ -1035,7 +1056,7 @@ export const projects: Translation<typeof en> = {
       'add-server':
         'Seine Switch-Ports, die Installation und der Beitritt, dann seine Disks. Die Gäste laufen weiter.',
       'swap-server':
-        'Der neue tritt zuerst bei, dann geht der alte: zwei Änderungen, eine nach der anderen. Die Gäste laufen die ganze Zeit.',
+        'Der neue tritt zuerst bei, dann geht der alte: zwei Änderungen, eine nach der anderen. VMs laufen weiter, Container starten beim Umzug neu.',
       'remove-server':
         'Seine Gäste und seine Daten ziehen zuerst auf die anderen Server, dann verlässt er den Cluster.',
       upgrade:
@@ -1077,7 +1098,7 @@ export const projects: Translation<typeof en> = {
       runs: '„Der Cluster läuft schon so“ korrigiert nur die Planung, etwa wenn etwas falsch eingetragen war. Es folgen keine Schritte daraus.',
     },
     inUse: {
-      title: 'Der Cluster ist eingerichtet: Die Planung zeigt, wie er läuft',
+      title: 'Der Cluster ist eingerichtet: Das ist seine Planung',
       text: 'Du kannst alles ansehen wie bisher. Was du bearbeitest, wird zu einer Änderung mit eigenen Schritten für die Server.',
       start: 'Änderung planen',
     },
@@ -1118,7 +1139,7 @@ export const projects: Translation<typeof en> = {
       spare: (n) =>
         n === 1
           ? 'Eine weitere darf ausfallen; mit der zweiten ist alles darauf verloren.'
-          : `${n} weitere dürfen ausfallen; danach ist alles darauf verloren.`,
+          : `${n} weitere dürfen ausfallen; mit der nächsten ist alles darauf verloren.`,
       holds: 'Was darauf liegt:',
       suspects: 'Diese Disks des Pools melden selbst Probleme:',
       serial: (serial) => (serial ? `Seriennummer ${serial}` : 'keine Seriennummer'),
@@ -1127,7 +1148,7 @@ export const projects: Translation<typeof en> = {
         findTitle: (pool) => `Die ausgefallene Disk von ${pool} finden`,
         find: 'Der Pool sagt, welche Disk es ist. Vergleich ihre Seriennummer mit dem Etikett, bevor du etwas herausziehst.',
         findStatus:
-          '# FAULTED, UNAVAIL oder DEGRADED, oder andere Zahlen als 0: der Name in dieser Zeile ist <OLD-DISK>',
+          '# es zählen nur die Zeilen der Disks, die am weitesten rechts stehen: FAULTED, UNAVAIL, DEGRADED oder andere Zahlen als 0. Dieser Name ist <OLD-DISK>. Die Zeilen darüber, etwa der Pool, mirror-0 oder raidz2-0, können auch DEGRADED sagen und sind keine Disk',
         findSerial: (disk) =>
           `# ${disk} hat selbst Probleme gemeldet: So findest du ihren festen Namen`,
         swapTitle: 'Die alte Disk herausnehmen und die neue einsetzen',
@@ -1176,6 +1197,7 @@ export const projects: Translation<typeof en> = {
     noServer: 'Welcher Server?',
     dead: {
       title: 'Zuerst: Ist er wirklich tot?',
+      needs: 'Das brauchst du, bevor du beginnst:',
       steps: [
         'Schau auf seinen Bildschirm oder in seine Fernwartung.',
         'Prüf Netzteile und Stromkabel, dann Netzwerkkabel und Switch.',
@@ -1269,6 +1291,8 @@ export const projects: Translation<typeof en> = {
       finishDetail:
         'Das Ziel wird zum Cluster, wie er läuft. Der Stand vorher bleibt als eigenes Projekt erhalten, zum Nachsehen oder Vergleichen.',
     },
+    namesBefore: (at) =>
+      `Die Schritte nennen die Gäste und Disks des Servers, wie sie vor dem Ausfall waren, gelesen am ${at}. Das bleibt so, bis die Änderung abgeschlossen ist.`,
     namesFrom: (at) =>
       `Die Schritte nennen die Gäste und Disks, wie sie am ${at} gelesen wurden. Ist seither etwas umgezogen, lies die Server erneut.`,
     check: {
@@ -1292,6 +1316,8 @@ export const projects: Translation<typeof en> = {
       title: 'Abgeschlossene Änderungen',
       text: 'Sie stehen auch in der technischen und der vollständigen Dokumentation.',
       note: 'Notiz',
+      settled: 'Ist erledigt',
+      notSettled: 'Doch nicht erledigt',
       notePlaceholder: 'z. B. wer es gemacht hat, eine Ticketnummer, worauf zu achten ist',
     },
     picture: {

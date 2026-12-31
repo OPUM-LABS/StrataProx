@@ -29,10 +29,13 @@ export function ServiceTrouble() {
     (views.length === 1 ? views[0] : bad.length === 1 ? bad[0] : undefined);
   if (views.length === 0)
     return (
-      <a href={toHash({ view: 'services' })} className={link}>
-        {t.hits.make}
-        <ArrowRight className="h-4 w-4" aria-hidden />
-      </a>
+      <div className="flex flex-col gap-2 text-sm">
+        <p className="max-w-prose">{t.hits.now}</p>
+        <a href={toHash({ view: 'services' })} className={link}>
+          {t.hits.make}
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </a>
+      </div>
     );
   const st = t.trouble.steps;
   /** What starts it, on the server beside its name; nothing for one that runs or is gone. */

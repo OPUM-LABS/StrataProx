@@ -1,3 +1,4 @@
+import { dataPools } from '../../engine/poolRepair.ts';
 import { useMemo, useState } from 'react';
 import { guestCover } from '../../engine/guestCover.ts';
 import { serverLoss, takeOverCommands, type LostGuest } from '../../engine/serverLoss.ts';
@@ -30,8 +31,10 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
   const to = views.find((v) => v.node !== node)?.host;
   if (!s) return null;
   if (!loss) return <p className="text-sm">{t.unread}</p>;
-  const all = [...loss.stuck, ...loss.byHand, ...loss.again, ...loss.unclear];
-  if (all.length === 0) return <p className="text-sm">{t.nothing(s.host)}</p>;
+  const all = [...loss.stuck, ...loss.byHand, ...loss.again, ...loss.unclear, ...loss.off];
+  /** Pools on its own disks that no VM is on: what else lies there is gone with it as well. */
+  const pools = dataPools(Object.values(servers).filter((f) => f.host === s.host)).filter((p) => !loss.stuck.some((g) => g.on.some((id) => p.storages.includes(id)))); // prettier-ignore
+  if (all.length + pools.length === 0) return <p className="text-sm">{t.nothing(s.host)}</p>;
   const names = (list: readonly LostGuest[]) =>
     list.map((g) => (g.on.length > 0 ? `${g.name} (${g.on.join(', ')})` : g.name)).join(', ');
   /** Nothing brings them back but their disks. */
@@ -41,6 +44,7 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
     ['byHand', loss.byHand],
     ['again', loss.again],
     ['unclear', loss.unclear],
+    ['off', loss.off],
   ] as const;
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -59,6 +63,12 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
               <dd className="wrap-anywhere">{names(list)}</dd>
             </div>
           ))}
+        {pools.length > 0 && (
+          <div>
+            <dt className="font-semibold">{t.pools}</dt>
+            <dd className="wrap-anywhere">{pools.map((p) => p.name).join(', ')}</dd>
+          </div>
+        )}
       </dl>
       {commands && loss.byHand.length > 0 && to && (
         <div>

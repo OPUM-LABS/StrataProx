@@ -1,5 +1,6 @@
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useEffect, useMemo } from 'react';
-import { currentServer } from '../../engine/updateRound.ts';
+import { currentServer, goneSince } from '../../engine/updateRound.ts';
 import { serverAddress } from '../../engine/roundScript.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { runningState } from '../../lib/operation.ts';
@@ -16,17 +17,37 @@ const TIMES = 60;
  * updates: that it does not answer is no fault. It is asked again until it does. '' = it is not so.
  */
 export function useAway({ cluster, failed, busy, read }: Reading): string {
+  const canEdit = useMayEdit();
+  const setRound = useProject((s) => s.setUpdateRound);
   const host = useAwayHost(cluster, failed);
   const round = useProject((s) => s.updateRound ?? s.nicRound);
   const since = round?.since ?? '';
   const attempt = failed?.error?.at ?? '';
+  const work = useProject((s) => s.updateRound);
+  const servers = useProject((s) => s.servers);
+  /** Read through another one: nothing fails then, and it is asked all the same until it is back. */
+  const waits = work?.for === 'maintenance' && work.part === 'update' && work.away !== undefined && !((servers[String(currentServer(work))]?.collectedAt ?? '') > goneSince(work)); // prettier-ignore
+  const last = Object.values(servers).map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
   useEffect(() => {
-    if (host === '' || busy) return;
+    if ((host === '' && !waits) || busy || !canEdit) return;
     // Work on a server can take the whole afternoon: then it is asked less often, and still asked.
     const long = Date.now() - Date.parse(since) > AGAIN_MS * TIMES;
     const timer = window.setTimeout(read, long ? AGAIN_MS * 10 : AGAIN_MS);
     return () => window.clearTimeout(timer);
-  }, [host, busy, since, attempt, read]);
+  }, [host, waits, last, busy, since, attempt, read, canEdit]);
+  const config = useProject((s) => s.config);
+  // Where another server is read through, that one says who is missing.
+  const seen = useMemo(() => {
+    if (work?.for !== 'maintenance' || work.part !== 'update') return '';
+    if (host !== '') return attempt;
+    const name = allNodes(config).find((n) => n.index === currentServer(work))?.hostname ?? '';
+    return Object.values(servers).filter((f) => f.host !== name && f.collectedAt > work.since && f.live.online?.includes(name) === false).map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
+  }, [work, host, attempt, servers, config]);
+  useEffect(() => {
+    if (!canEdit || !work || seen === '' || seen <= (work.away ?? '') || seen <= work.since) return;
+    // The first time says since when it is off.
+    if (!work.away) setRound({ ...work, away: new Date(seen).toISOString() });
+  }, [canEdit, seen, work, setRound]);
   return host;
 }
 

@@ -1,3 +1,8 @@
+import { namedNics } from '../../model/nicNames.ts';
+import { asOneOpen } from '../haveAnswers.ts';
+import { hearsFailures, targetsOf } from '../notifications.ts';
+import { asRead, powerProof, RESTORE_TEST } from '../asRead.ts';
+import { itemNames, openPoints } from './openPoints.ts';
 import { withBootRead } from '../changePlan.ts';
 import { guestCover, isUseless, needsBackup } from '../guestCover.ts';
 import { keptApart, networkLabel } from '../router.ts';
@@ -50,7 +55,7 @@ import {
   type ReportConfig,
   type ReportLevel,
 } from '../../model/schema.ts';
-import { addressList, networkName } from '../addressPlan.ts';
+import { addressMissing, addressList, networkName } from '../addressPlan.ts';
 import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { dedupOf, ownDatastore } from '../backupServerView.ts';
 import { retentionSpan } from '../backupSize.ts';
@@ -73,13 +78,18 @@ import {
   type DeploymentPlan,
   type PlanStep,
 } from '../deploymentPlan.ts';
-import { onceSteps } from '../../lib/handover.ts';
 import { failuresThatStop } from '../failoverTests.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
 import { approvedBy, validApproval } from '../approval.ts';
 import { numberOf } from '../plainVlans.ts';
-import { planNetwork, roleLabel, vlanLabel, type NetworkPlan } from '../networkGenerator.ts';
+import {
+  planForNode,
+  planNetwork,
+  roleLabel,
+  vlanLabel,
+  type NetworkPlan,
+} from '../networkGenerator.ts';
 import { addressRange, allNodes } from '../networkRenderer.ts';
 import {
   byServer,
@@ -96,17 +106,17 @@ import {
 import { notesOf } from '../planNotes.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
-import { evaluate, SAID_BY_READ, type Finding } from '../rulesEngine.ts';
+import { evaluate, type Finding } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
-import { brokenNow, nobodyHears, notOnServers, state, stateNotes } from './state.ts';
+import { nobodyHears, plannedOnly, state, stateNotes } from './state.ts';
 import { notThere } from '../notThere.ts';
 import { deviceLabel } from '../deviceList.ts';
 import { dataPools } from '../poolRepair.ts';
 import { switchKey } from '../../model/switches.ts';
-import { removeBridge } from '../moreBridges.ts';
+import { onServers } from '../onServers.ts';
 import { planOfBuilt } from '../asBuilt.ts';
 import { answerOf, openQuestions, withSeenAnswers, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
@@ -125,7 +135,7 @@ import { code, heading, list, note, readOn, someHa, table, text, type Context } 
 import { footerOf, lookOf, type Brand } from './brand.ts';
 import * as emergency from './emergency.ts';
 import { serviceTable } from './services.ts';
-import { logLines } from '../changeLog.ts';
+import { leftKey, logLines } from '../changeLog.ts';
 import { inventory } from './inventory.ts';
 import { overviewSvg } from './overviewPicture.ts';
 import { rich, type Block, type Chapter, type Report, type Rich } from './model.ts';
@@ -217,23 +227,15 @@ export interface ReportResult {
   available: ReportChapter[];
 }
 
-export function buildReport(
-  project: ExportProject,
-  {
-    locale = 'en',
-    now = new Date(),
-    brand = null,
-  }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
-): ReportResult {
+/** What the writers of the chapters know of a project; `project` as the documents describe it. */
+export function contextOf(project: ExportProject, locale: Locale): Context {
   const config = withSeenAnswers(project.config, project.servers ?? {}, project.restoreTests);
-  const { level, customer, company, intro } = config.report;
-  const M = MESSAGES[locale];
-  const t = M.engine.report;
+  const { level } = config.report;
   const plan = planNetwork(config, undefined, locale);
   let steps: DeploymentPlan | undefined;
   const running = config.meta.running === true;
   const reads = currentReads(project.servers ?? {});
-  const ctx: Context = {
+  return {
     project,
     config,
     plan,
@@ -256,6 +258,22 @@ export function buildReport(
     deployment: () =>
       (steps ??= buildDeploymentPlan(planOfBuilt(config), plan, locale, project.servers)),
   };
+}
+
+export function buildReport(
+  project: ExportProject,
+  {
+    locale = 'en',
+    now = new Date(),
+    brand = null,
+  }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
+): ReportResult {
+  const ctx = contextOf(project, locale);
+  const { config, plan, level, running } = ctx;
+  const { customer, company, intro } = config.report;
+  const reads = currentReads(project.servers ?? {});
+  const M = MESSAGES[locale];
+  const t = M.engine.report;
   const available: ReportChapter[] = [];
   const real = state(ctx, now.getTime());
   const chapters: Chapter[] = real.length > 0 ? [{ id: 'state', title: t.state.title, blocks: real }] : []; // prettier-ignore
@@ -366,13 +384,27 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   windows,
   guests,
   handover,
-  facts: ({ config, plan, locale, project, live }) => {
+  facts: (c) => {
+    const { config, plan, locale, project, live, running } = c;
+    const L = MESSAGES[locale].engine.summary.labels;
+    const away = running ? [...notThere(config, plan, project.servers ?? {}).storages].map((id) => L.extra(id)) : []; // prettier-ignore
+    const missing = absentPorts(c);
+    const less = allNodes(config).some((n) => namedNics(config, n.index).some((x) => missing(n.index, x.name))); // prettier-ignore
+    /** A table is often read on its own: what no server has says so there as well. */
+    const marked = ([k, v]: [string, string]): [string, string] =>
+      away.includes(k) ? [k, absent(v, locale, true)] : k === L.nicsPerNode && less ? [k, `${v} (${MESSAGES[locale].engine.report.state.fewerRead})`] : [k, v]; // prettier-ignore
     const vms = live?.guests.length || (project.guests ?? []).filter((g) => !g.draft).length || config.migration.vms; // prettier-ignore
     // Prices have a chapter of their own, so that one switch decides about them.
-    return confirmedFacts(config, plan, locale, false, project.servers).flatMap((g, i) => [
+    return confirmedFacts(
+      asRead(config, project.servers),
+      plan,
+      locale,
+      false,
+      project.servers,
+    ).flatMap((g, i) => [
       heading(2, g.title),
       table(undefined, [
-        ...g.facts,
+        ...g.facts.map(marked),
         ...(i === 0 && vms > 0 ? [[MESSAGES[locale].guests.title, String(vms)] as [string, string]] : []), // prettier-ignore
       ]),
     ]);
@@ -412,7 +444,9 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
           .map((h) => [
             date.format(new Date(h.finishedAt)),
             [{ text: h.name, bold: true }],
-            [...logLines(h, locale), h.note.trim()].filter(Boolean).join('. '),
+            [...logLines(h, locale, project.handover?.points?.[leftKey(h)]), h.note.trim()]
+              .filter(Boolean)
+              .join('. '),
           ]),
       ),
     ];
@@ -451,9 +485,14 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   emContacts: emergency.contacts,
   emServices: emergency.services,
   emAddresses: emergency.addresses,
-  emCases: (c) => emergency.cases(c, new Map(failureRows(c).map(([what, , text]) => [what, text]))),
-  emOff: emergency.off,
-  emOn: emergency.on,
+  // Whoever stands before a broken server needs how it is, not how it was meant to be.
+  emCases: (c) =>
+    emergency.cases(
+      { ...c, ...asOnServers(c) },
+      new Map(failureRows(c).map(([what, , text]) => [what, text])),
+    ),
+  emOff: (c) => emergency.off({ ...c, ...asOnServers(c) }),
+  emOn: (c) => emergency.on({ ...c, ...asOnServers(c) }),
   pageWhat: summary,
   pageBrings,
   pageMove,
@@ -603,8 +642,9 @@ function pageBrings(c: Context): Block[] {
     text(brings),
     table(
       MESSAGES[c.locale].engine.report.failures.head.slice(0, 2),
-      rows.map(([what, effect]) => [[{ text: what, bold: true }], effect]),
+      rows.map(([what, effect]) => [[{ text: what, bold: true }], what === MESSAGES[c.locale].engine.report.failures.switch && asOneOpen(c.config) ? [...rich(effect), { text: `, ${MESSAGES[c.locale].engine.report.failures.ifAsOne}` }] : effect]), // prettier-ignore
     ),
+    ...plannedOnly(c),
     ...(rows.some(([, , happens]) => happens.includes(replicaLoss)) ? [text(replicaLoss)] : []),
     ...(alone.length > 0 ? [text(MESSAGES[c.locale].engine.report.failures.switchOwn(alone.join(', ')))] : []), // prettier-ignore
     ...(accepted.length > 0 ? [text(MESSAGES[c.locale].engine.report.page.accepted(accepted.join(', ')))] : []), // prettier-ignore
@@ -713,9 +753,7 @@ function asOnServers({
   project,
   running,
 }: Context): Pick<Context, 'config' | 'plan'> {
-  const { bridges } = running ? notThere(config, plan, project.servers ?? {}) : { bridges: [] };
-  const real = [...bridges].reduce(removeBridge, config);
-  return real === config ? { config, plan } : { config: real, plan: planNetwork(real) };
+  return running ? onServers(config, plan, project.servers ?? {}) : { config, plan };
 }
 
 /** The guests with a network card on this bridge, as read, else as planned. */
@@ -745,7 +783,8 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const localIds = planStorages(config)
     .filter((p) => isLocal(p) && holdsDisks(p) && !p.main)
     .map((p) => p.id);
-  const local = localIds.length > 0 && t.localDisks(localIds.join(', '));
+  // Without HA the simulation says it already.
+  const local = ha && localIds.length > 0 && t.localDisks(localIds.join(', '));
   const unknown = !computeSizing(config).ramKnown && t.roomUnknown;
   const server = serverVerdict(config, plan);
   if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
@@ -788,20 +827,29 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   else add(t.systemDisk, 'none', t.systemDiskMirror);
 
   const count = switchCount(config);
-  // What no read found on the servers can still be what somebody relies on: the worse one counts.
-  const real = switchVerdict(config, plan);
-  const at =
-    real !== 'outage' && switchVerdict(c.config, c.plan) === 'outage' ? c : { config, plan };
-  const sw = switchVerdict(at.config, at.plan);
+  const sw = switchVerdict(config, plan);
+  /** Planned on a bridge that no server has: whoever reads this has to know that it is open. */
+  const lostBridges = c.plan.bridges.map((b) => b.name).filter((b) => !plan.bridges.some((x) => x.name === b)); // prettier-ignore
+  const nowhere = lostBridges.flatMap((bridge) => {
+    const names = guestsOn(c, bridge);
+    return names.length > 0 ? [t.switchNowhere(bridge, names.join(', '))] : [];
+  });
   /** Who is without a network then, by name. */
-  const cut = bridgesOnOne(at.config, at.plan).flatMap(({ bridge }) => {
+  const cut = bridgesOnOne(config, plan).flatMap(({ bridge }) => {
     const names = guestsOn(c, bridge);
     return names.length > 0 ? [t.switchVms(bridge, names.join(', '))] : [];
   });
   const what = count > 1 ? t.switch : t.onlySwitch;
   if (open.has('switches')) add(t.switch, 'unknown', r.switchUnknown);
   else if (sw === 'outage' || count === 1)
-    add(what, 'stop', t.switchStop, count > 1 && switchReasons(at.config, at.plan, locale), ...cut);
+    add(
+      what,
+      'stop',
+      t.switchStop,
+      count > 1 && switchReasons(config, plan, locale),
+      ...cut,
+      ...nowhere,
+    );
   else {
     // What people would notice though the virtual machines run on.
     const seen = networkSwitches(config).map((index) =>
@@ -813,9 +861,11 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       what,
       'none',
       t.switchNone,
+      asOneOpen(config) && t.switchAsOne,
       seen.some((s) => management !== undefined && s.links[management] === 'down') &&
         t.switchManagement,
       names.length > 0 && t.switchOwn(names.join(', ')),
+      ...nowhere,
     );
   }
 
@@ -849,9 +899,10 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
 
   if (open.has('ups')) add(t.power, 'unknown', r.upsUnknown);
   else if (powerPlan(config) !== null) {
+    const proof = powerProof(c.project);
     const kept = new Set(upsForServers(config).flatMap((r) => r.servers));
     const hard = allNodes(config).filter((n) => !kept.has(n.index));
-    add(t.power, 'stop', t.powerText, hard.length > 0 && t.powerHard(hard.map((n) => n.hostname).join(', '))); // prettier-ignore
+    add(t.power, 'stop', proof === 'failed' ? t.powerFailed : c.running && !proof ? t.powerUntested : t.powerText, hard.length > 0 && t.powerHard(hard.map((n) => n.hostname).join(', '))); // prettier-ignore
   } else add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
 
   if (!d.hasBackup) add(t.data, 'stop', imported ? r.dataLost : t.dataLost);
@@ -1063,15 +1114,20 @@ function security(c: Context): Block[] {
     heading(2, running ? r.securityTitle : t.planTitle),
     table(
       head(running ? r.securityHead.slice(0, imported ? 4 : 3) : t.planHead),
-      securityConcept(config, plan, evaluation, locale, someHa(c) !== null, withoutBackups(c)).map(
-        (row) => [
-          [{ text: t.topics[row.topic], bold: true }],
-          row.planned.join(' ') || t.nothing,
-          row.open.join(' ') || t.nothing,
-          ...(imported ? [row.unknown.join(', ') || t.nothing] : []),
-          ...(framework ? [reference(framework, row.topic, locale)] : []),
-        ],
-      ),
+      securityConcept(
+        asRead(config, c.project.servers),
+        plan,
+        evaluation,
+        locale,
+        someHa(c) !== null,
+        withoutBackups(c),
+      ).map((row) => [
+        [{ text: t.topics[row.topic], bold: true }],
+        row.planned.join(' ') || t.nothing,
+        row.open.join(' ') || t.nothing,
+        ...(imported ? [row.unknown.join(', ') || t.nothing] : []),
+        ...(framework ? [reference(framework, row.topic, locale)] : []),
+      ]),
     ),
     ...accounts(c),
     heading(2, t.orgTitle),
@@ -1387,17 +1443,11 @@ function handover(c: Context): Block[] {
   const r = MESSAGES[locale].engine.report.running;
   const { customer, company } = config.report;
   const blank = '\u00a0';
-  const points = evaluation.findings.filter(
-    (f) => f.status === 'accepted' || f.severity !== 'info',
-  );
-  /** What is wrong with the servers today weighs more than what the design could do better. */
-  const real = [...brokenNow(c, Date.now()), ...notOnServers(c)];
-  const { state: s } = MESSAGES[locale].engine.report;
-  const known = new Set(points.map((f) => f.title));
-  // Signed with them open, the new team has to know.
-  const undone = c.imported
-    ? []
-    : onceSteps(c.deployment()).filter((s) => !isDone(project.checklistState, s.key));
+  const points = openPoints(c, Date.now());
+  const day = (at: string) =>
+    new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(at));
+  const own = new Set((config.operations.own ?? []).map((o) => `step:${o.id}`));
+  const tips = evaluation.findings.filter((f) => f.status === 'open' && f.severity === 'info').length; // prettier-ignore
   // Filing the documents is no check; they are in the list of what is handed over.
   const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
   // What ends in an outage is no test to pass; whoever signs has to know it all the same.
@@ -1417,17 +1467,20 @@ function handover(c: Context): Block[] {
   ];
   return [
     text(running ? r.handover : t.intro),
+    ...(project.recordSigned
+      ? [note(t.signedBefore(day(`${project.recordSigned}T12:00:00`)))]
+      : []),
     // Whoever signs has to know what the papers do not show yet.
     ...stateNotes(c),
     heading(2, t.checksTitle),
     table(
       t.checksHead,
       checks.map((s) => {
-        const r = project.testResults?.[s.key];
-        const passed = isDone(project.checklistState, s.key);
+        const r = resultOf(project, s.key);
+        const passed = isDone(project.checklistState, s.key) || r?.result === 'passed';
         return [
           s.title,
-          passed ? t.passed : r?.result === 'failed' ? t.failed : blank,
+          passed ? t.passed : r?.result === 'failed' ? t.failed : r ? t.skipped : t.notYet,
           r
             ? new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(
                 new Date(r.at),
@@ -1441,27 +1494,29 @@ function handover(c: Context): Block[] {
       ? [text(t.untested), list(untested.map((x) => `${x.title}: ${x.effect}`))]
       : []),
     heading(2, t.openTitle),
-    points.length + undone.length + real.length + Number(nobodyHears(c)) > 0
-      ? ({
-          kind: 'list',
-          items: [
-            ...real.filter((x) => ![...known].some((k) => x.startsWith(k))).map((x) => `${x} (${t.openPoint})`), // prettier-ignore
-            ...(nobodyHears(c) ? [`${s.nobodyHears} (${t.openPoint})`] : []),
-            // What the read says already stands above, with the names.
-            ...points
-              .filter((f) => f.status !== 'accepted' && !SAID_BY_READ.has(f.ruleId))
-              .map((f) => `${f.title}${itemNames(f)} (${t.openPoint})`),
-            ...points.filter((f) => f.status === 'accepted').map((f) => acceptedLine(f, locale)),
-            ...undone.map((s) => `${s.title} (${t.toDo})`),
-            ...evaluation.unchecked.map((u) => `${u.title} (${t.unchecked})`),
-          ].map((x): Rich => (typeof x === 'string' ? [{ text: x }] : x)),
-        } satisfies Block)
+    points.length > 0
+      ? wide(
+          table(
+            t.openHead,
+            points
+              .filter((p) => !own.has(p.key))
+              .map((p) => [
+                p.finding && p.kind === 'accepted' ? acceptedLine(p.finding, locale) : p.text,
+                t.kinds[p.kind],
+                p.who || blank,
+                p.until ? day(`${p.until}T12:00:00`) : blank,
+              ]),
+          ),
+          [60, 14, 14, 12],
+        )
       : text(running ? r.noOpen : t.noOpen),
+    ...(tips + c.open.size > 0 ? [text(t.elsewhere(tips, c.open.size))] : []),
+    ...(running && !nobodyHears(c) ? [text(t.messagesTo(hearers(c)))] : []),
     text(t.ownPoints),
-    table(
-      t.ownHead,
-      [0, 1, 2].map(() => [blank, blank, blank]),
-    ),
+    table(t.ownHead, [
+      ...points.filter((p) => own.has(p.key)).map((p) => [p.text, p.who || blank, p.until ? day(`${p.until}T12:00:00`) : blank]), // prettier-ignore
+      ...[0, 1, 2].map(() => [blank, blank, blank]),
+    ]),
     heading(2, t.givenTitle),
     table(
       t.givenHead,
@@ -1486,9 +1541,33 @@ const detailOf = (f: Finding): string => {
   return f.detail.endsWith(':') ? `${f.detail} ${names.join(', ')}${more}.` : `${names.join('; ')}${more}. ${f.detail}`; // prettier-ignore
 };
 
-/** `: a, b, c`: what a finding is about, where its title only counts. */
-const itemNames = (f: Finding): string =>
-  f.items.length > 0 ? `: ${f.items.slice(0, 6).map((i) => i.name).join(', ')}${f.items.length > 6 ? ' …' : ''}` : ''; // prettier-ignore
+/** Who gets the messages about failures, as somebody reads it who has to change it one day. */
+const hearers = ({ config, locale }: Pick<Context, 'config' | 'locale'>): string =>
+  targetsOf(config)
+    .filter(hearsFailures)
+    .map((x) =>
+      x.kind === 'smtp'
+        ? `${x.to.join(', ')}${config.notifications.smtpServer ? ` (${MESSAGES[locale].engine.report.handover.over(config.notifications.smtpServer)})` : ''}`
+        : x.kind === 'gotify'
+          ? 'Gotify'
+          : 'Webhook',
+    ) // prettier-ignore
+    .join('; ');
+
+const wide = (b: Block, widths: number[]): Block => (b.kind === 'table' ? { ...b, widths } : b);
+
+/** What came of a test; a restore that was tested with the round counts like one entered here. */
+function resultOf(project: ExportProject, key: string) {
+  const entered = project.testResults?.[key];
+  if (entered || key !== RESTORE_TEST) return entered;
+  const last = project.restoreTests?.done.at(-1);
+  if (!last) return undefined;
+  return {
+    result: last.result === 'ok' ? ('passed' as const) : ('failed' as const),
+    at: `${last.day}T12:00:00.000Z`,
+    note: last.name,
+  };
+}
 
 /** An accepted risk to be signed: what it is about, why, who accepted it and when. */
 function acceptedLine(f: Finding, locale: Locale): Rich {
@@ -1497,7 +1576,7 @@ function acceptedLine(f: Finding, locale: Locale): Rich {
   const a = f.acceptance;
   const when = a?.acceptedAt ? new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(a.acceptedAt)) : ''; // prettier-ignore
   return [
-    { text: `${f.title}${itemNames(f)} (${t.report.handover.accepted}) ${t.markdown.reason}: ` },
+    { text: `${f.title}${itemNames(f)}. ${t.markdown.reason}: ` },
     // The user's own text: no marks are read in it.
     { text: a?.reason || '–', italic: true },
     {
@@ -1624,13 +1703,41 @@ function costs({ config, locale }: Context): Block[] {
 
 // ------------------------------------------------------------------- technical design
 
+/** Ports of the design that a server which was read does not have, by its number. */
+function absentPorts({
+  config,
+  project,
+  imported,
+}: Context): (node: number, port: string) => boolean {
+  if (!imported) return () => false;
+  const reads = currentReads(project.servers ?? {});
+  const has = new Map(allNodes(config).flatMap((n) => {
+    const nics = reads[String(n.index)]?.nics;
+    return nics && nics.length > 0 ? [[n.index, new Set(nics.map((x) => x.name))] as const] : [];
+  })); // prettier-ignore
+  return (node, port) => /^(nic|en|eth)\w*$/.test(port) && has.get(node)?.has(port) === false;
+}
+/** `nic4 (not on the server at the last read)`. */
+const absent = (what: string, locale: Locale, storage = false): string =>
+  `${what} (${MESSAGES[locale].engine.network.ipPlan[storage ? 'storageNotThere' : 'notThere']})`;
+
 /** The ports first, then what they carry. */
-function network({ config, plan, locale, project }: Context): Block[] {
+function network(c: Context): Block[] {
+  const { config, plan, locale, project, running } = c;
+  const missing = absentPorts(c);
+  const gone = running ? notThere(config, plan, project.servers ?? {}).bridges : new Set<string>();
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   const out: Block[] = [
     heading(2, t.shared),
-    table(['', ''], addressFacts(config, locale).facts),
+    table(
+      ['', ''],
+      addressFacts(config, locale, [
+        ...new Set(
+          Object.values(currentReads(project.servers ?? {})).flatMap((f) => f.timeServers ?? []),
+        ),
+      ]).facts,
+    ),
     ...portGroups(config, plan, true).flatMap((g) => [
       heading(2, groupTitle(t.ports, g)),
       table(
@@ -1639,7 +1746,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
           const link = g.plan.links.find((l) => l.members.some((m) => m.name === nic.name));
           const inMesh = g.plan.mesh?.ports.includes(nic.name);
           return [
-            nic.name,
+            missing(g.node ?? 1, nic.name) ? absent(nic.name, locale) : nic.name,
             M.common.num(NIC_SPEED_LABEL[nic.speed]),
             [
               inMesh
@@ -1707,13 +1814,15 @@ function network({ config, plan, locale, project }: Context): Block[] {
   );
   const bridges = bridgeTable(config, plan, locale);
   if (bridges.length > 0)
-    out.push(heading(2, t.bridges), table(t.bridgesHead, bridges.map((b) => [b.name, b.port, b.vlans, b.note]))); // prettier-ignore
-  const notes = notesOf(config, plan, locale);
+    out.push(heading(2, t.bridges), table(t.bridgesHead, bridges.map((b) => [gone.has(b.name) ? absent(b.name, locale) : b.name, b.port, b.vlans, b.note]))); // prettier-ignore
+  // A port that no server has is no room for anything.
+  const none = new Set(allNodes(config).flatMap((n) => planForNode(config, n.index, plan).nics.filter((x) => missing(n.index, x.name)).map((x) => x.name))); // prettier-ignore
+  const notes = notesOf(config, plan, locale).filter((n) => !(n.match(/\b(?:nic|en|eth)\w*\b/g) ?? []).some((x) => none.has(x))); // prettier-ignore
   if (notes.length) out.push(heading(2, t.notes), list(notes));
   return out;
 }
 
-function addresses({ config, plan, locale, project }: Context): Block[] {
+function addresses({ config, plan, locale, project, running }: Context): Block[] {
   const t = MESSAGES[locale].engine.report;
   const real = interfacesRead(config, plan, project.servers ?? {});
   const hosts = new Set(allNodes(config).map((n) => n.hostname));
@@ -1723,12 +1832,17 @@ function addresses({ config, plan, locale, project }: Context): Block[] {
       : r,
   );
   if (!rows.length) return [];
+  const missing = addressMissing(config, project.servers ?? {});
+  const stores = running ? [...notThere(config, plan, project.servers ?? {}).storages] : [];
+  const { notThere: gone } = MESSAGES[locale].engine.network.ipPlan;
   return [
     table(
       t.addressesHead,
       rows.map((r) => [
-        r.suggested ? t.suggested(r.address) : r.address,
-        r.device,
+        r.suggested ? t.suggested(r.address) : missing(r) ? `${r.address} (${gone})` : r.address,
+        stores.some((id) => r.device.endsWith(` ${id}`))
+          ? absent(r.device, locale, true)
+          : r.device,
         r.port,
         networkName(r, locale),
         r.vlan ?? '',
@@ -1782,6 +1896,7 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
                 [
                   r && r.mtu > 1500 && `MTU ${r.mtu}`,
                   c.note,
+                  rows.get(f.id)?.get(c.key)?.cable,
                   c.speed !== null &&
                     c.speed !== from.speed &&
                     t.cableSpeed(num(NIC_SPEED_LABEL[c.speed]), from.slow),
@@ -1809,7 +1924,18 @@ function switchPorts(context: Context): Block[] {
   const { num } = MESSAGES[locale].common;
   const fronts = switchFronts(context);
   // In the order of the switches: with its picture where its ports are known, else its cables.
-  const all = cableTables(config, plan, project.servers ?? {}, locale);
+  const missing = absentPorts(context);
+  const stores = context.imported
+    ? [...notThere(config, plan, project.servers ?? {}).storages]
+    : [];
+  const all = cableTables(config, plan, project.servers ?? {}, locale).map((x) => ({
+    ...x,
+    rows: x.rows.map((r) => ({
+      ...r,
+      port: r.node > 0 && missing(r.node, r.port) ? absent(r.port, locale) : r.port,
+      host: stores.some((id) => r.host.endsWith(` ${id}`)) ? absent(r.host, locale, true) : r.host,
+    })),
+  }));
   const open = all.filter(
     (x) => x.index >= 0 && x.rows.length > 0 && !fronts.has(switchId(x.index)),
   );
@@ -1899,6 +2025,9 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
     Object.values(currentReads(project.servers ?? {})).some((f) => f.firewall?.on);
   const codeOf = (f: PlanStep['files'][number]) =>
     f.name === CLUSTER_FW_PATH && firewallOn ? f.code.replace(/^enable: 0$/m, 'enable: 1') : f.code;
+  /** A read saw that no update waits: that somebody made the round it does not say. */
+  const onlySeen = (key: string) => key === 'operate.updates' && lastOf(key)?.by === 'read';
+  const lastOf = (key: string) => (project.taskLog ?? []).filter((e) => e.task === key).toSorted((a, b) => a.day.localeCompare(b.day)).at(-1); // prettier-ignore
   return steps.map((s, i): Block => {
     const all = textBlocks(s.detail);
     const [first, ...rest] = all;
@@ -1918,9 +2047,17 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
     if (s.embed === 'qdevice-guide') blocks.push(text(M.engine.report.seeGuide));
     return {
       kind: 'step',
-      done: isDone(project.checklistState, s.key),
+      // Somebody looked, and something was wrong: that is no tick.
+      done:
+        isDone(project.checklistState, s.key) &&
+        lastOf(s.key)?.result !== 'problem' &&
+        !onlySeen(s.key),
       title: `${i + 1}. ${s.title}`,
       note: [
+        onlySeen(s.key) &&
+          `(${M.output.operation.log.noUpdates}. ${M.output.operation.log.noUpdatesNote})`,
+        lastOf(s.key)?.result === 'problem' &&
+          `(${[M.output.operation.task.results.problem, lastOf(s.key)!.note.trim()].filter(Boolean).join(': ')})`,
         s.every && `(${M.output.view.every[s.every]})`,
         s.who && `(${M.output.operation.task.responsible(s.who)})`,
         s.kind !== 'hand' && t.kind[s.kind],

@@ -12,7 +12,14 @@ import { InlineCode } from '../ui/InlineCode.tsx';
 import { StepCommands } from '../ui/StepCommands.tsx';
 
 /** The tests of the Verify stage, one at a time, each with what came out. */
-export function TestRuns({ steps }: { steps: PlanStep[] }) {
+export function TestRuns({
+  steps,
+  inside = false,
+}: {
+  steps: PlanStep[];
+  /** On the page of the handover, whose list says what they are for. */
+  inside?: boolean;
+}) {
   const t = useT().output.view.tests;
   const dates = useDateLocale();
   const ticks = useProject((s) => s.checklistState);
@@ -22,11 +29,40 @@ export function TestRuns({ steps }: { steps: PlanStep[] }) {
   if (steps.length === 0) return null;
   const passed = (s: PlanStep) => isDone(ticks, s.key);
   const failed = (s: PlanStep) => !passed(s) && results[s.key]?.result === 'failed';
+  const skipped = (s: PlanStep) => !passed(s) && results[s.key]?.result === 'skipped';
   const open = steps.filter((s) => !passed(s));
   // What did not go well first: each test wants everything back to normal.
-  const next = open.find(failed) ?? open[0];
+  const next = open.find(failed) ?? open.find((s) => !skipped(s));
   const bad = steps.filter(failed).length;
   const ready = isBuilt(config, servers, ticks) || open.length < steps.length;
+  const list = steps.map((s, i) => {
+    const r = results[s.key];
+    const on = r && new Date(r.at).toLocaleDateString(dates, { dateStyle: 'medium' });
+    return (
+      <GuidePart
+        key={s.key}
+        id={s.key}
+        label={String(i + 1)}
+        title={s.title}
+        state={passed(s) ? 'done' : s === next ? 'now' : failed(s) || skipped(s) ? 'open' : 'later'}
+        startsOpen={s === next}
+        note={
+          passed(s)
+            ? r?.result === 'passed'
+              ? t.passedOn(on!)
+              : t.ticked
+            : skipped(s)
+              ? t.skippedOn(on!)
+              : failed(s)
+                ? t.failedOn(on!)
+                : undefined
+        }
+      >
+        <TestRun step={s} result={r} passed={passed(s)} />
+      </GuidePart>
+    );
+  });
+  if (inside) return <div className="flex flex-col gap-3">{list}</div>;
   return (
     <FormSection
       id="plan-tests"
@@ -41,31 +77,7 @@ export function TestRuns({ steps }: { steps: PlanStep[] }) {
         </span>
       }
     >
-      {steps.map((s, i) => {
-        const r = results[s.key];
-        const on = r && new Date(r.at).toLocaleDateString(dates, { dateStyle: 'medium' });
-        return (
-          <GuidePart
-            key={s.key}
-            id={s.key}
-            label={String(i + 1)}
-            title={s.title}
-            state={passed(s) ? 'done' : s === next ? 'now' : failed(s) ? 'open' : 'later'}
-            startsOpen={s === next}
-            note={
-              passed(s)
-                ? r?.result === 'passed'
-                  ? t.passedOn(on!)
-                  : t.ticked
-                : failed(s)
-                  ? t.failedOn(on!)
-                  : undefined
-            }
-          >
-            <TestRun step={s} result={r} passed={passed(s)} />
-          </GuidePart>
-        );
-      })}
+      {list}
     </FormSection>
   );
 }
@@ -137,6 +149,16 @@ function TestRun({
               {t.pass}
             </Button>
             <Button onClick={() => record(step.key, 'failed', note)}>{t.fail}</Button>
+            <Button disabled={note.trim() === ''} onClick={() => record(step.key, 'skipped', note)}>
+              {t.skip}
+            </Button>
+            {note.trim() === '' ? (
+              <p className="basis-full text-[13px] text-slate-600 dark:text-slate-400">
+                {t.skipWhy}
+              </p>
+            ) : (
+              !result && <p className="basis-full text-[13px] font-medium">{t.notKept}</p>
+            )}
           </>
         )}
         {(passed || result) && (

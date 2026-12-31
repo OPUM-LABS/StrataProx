@@ -77,6 +77,12 @@ export const change = {
     prepareDetail: (host: string) =>
       `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE (same version, name and address as in the plan) and apply its setup script: it is below, with the answers for an automatic installation. Copy it to the server, run it once without and once with \`--apply\`. It joins the cluster empty: no guests on it.`,
     portsTitle: (host: string) => `Switch ports for ${host}`,
+    portsFree:
+      'Nobody has entered which cable is in which port of the switch: take a free port of the right kind for each, note which one it is, and leave the cables that are there alone.',
+    portsAbsent: (host: string, ports: string) =>
+      `The design has more ports than were read on ${host}: ${ports}. They are not in the table. If the new server does not have them either, take them out of the design first, else its script stops at them; if it has them, plug them in as the design says.`,
+    portsBack:
+      'Nobody has entered which cable is in which port of the switch: plug each one back where it was, and look at the labels before you pull one out.',
     title: (host: string) => `Join ${host} to the cluster`,
     detail: (host: string, first: string) =>
       `Run the join on ${host}. It asks for the root password of ${first} and copies the cluster configuration over; afterwards ${host} shows up in the GUI of every server.`,
@@ -174,7 +180,7 @@ export const change = {
     cephStays: '# Ceph itself (OSDs, monitors) stays',
     unmap: '# then unmap the LUN on the array',
     unmounts: '# the files stay on the disk',
-    freesDisks: '# on every server: frees its disks',
+    freesDisks: '# frees its disks',
     removeDetail: {
       ceph: 'Only once nothing is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose.',
       local:
@@ -289,6 +295,11 @@ export const change = {
     monsNow: '# which servers run a monitor: three have to stay, if as many servers have Ceph',
     monAdd: '# if fewer would stay: on a server that stays and has none, before anything else',
     monNew: '# a monitor in place of the one that leaves',
+    localTitle: (host: string) => `Save what is only on ${host}`,
+    localDetail: (host: string, what: string) =>
+      `These lie on disks of ${host} and nowhere else: ${what}. When it leaves, they go with it, with or without a backup. Ask whom they belong to, copy what is still needed to another storage and look at the copy, before anything else is done here. Tick it only when nobody needs any of it any more.`,
+    localPool: '# what is in the pool',
+    localStorage: '# what is in this storage',
     guestsTitle: (host: string) => `Move every guest off ${host}`,
     guestsDetail: (host: string, ha: boolean, replication: boolean) =>
       `${ha ? `Maintenance mode moves the HA guests off ${host} and keeps new ones away; migrate any other guest by hand.` : `Migrate every guest off ${host}.`}${replication ? ` Replication jobs to or from ${host} have to go too: delete them, and create new ones to a server that stays.` : ''} Go on only when ${host} runs nothing.`,
@@ -394,6 +405,8 @@ export const change = {
         : `The ${n} servers that are left are online; ${dead} is missing.`,
     online: (n: number) => (n === 1 ? 'The server is online.' : `All ${n} servers are online.`),
     linksUnknown: 'The Corosync links could not be read.',
+    linksFollow:
+      'Corosync links are down, as those to the server that is off are. Look again once it is back.',
     linksDown: 'At least one Corosync link is down.',
     linksOk: 'Every Corosync link is connected.',
     cephUnknown: 'The state of Ceph could not be read.',
@@ -405,6 +418,14 @@ export const change = {
     cephDuring: (what: string) =>
       `Ceph is not healthy at the moment. That is normal while it moves data: ${what}`,
     cephBad: (what: string) => `Ceph is not healthy: ${what}`,
+    outNow: (host: string) => `${host} is off, as it is out for the work on it.`,
+    cephFollows: (what: string) =>
+      `Ceph misses the disks of the server that is off: ${what}. It gets well once that one is back.`,
+    readSays: (what: string) => `The last read of the servers says otherwise: ${what}.`,
+    osdsNext: (host: string, has: number, want: number) =>
+      `${has} of ${want} planned disks of ${host} are in Ceph: a step of this plan puts them in.`,
+    osdsMissing: (host: string, has: number, want: number) =>
+      `${host}: ${has} of ${want} planned disks are in Ceph`,
     haBad: (what: string) => `HA has problems: ${what}`,
     haOk: 'No HA service is in an error state.',
     storageOff: (host: string, ids: string) => `${host}: storage not active: ${ids}`,
@@ -440,19 +461,23 @@ export const change = {
       rooms: 'rooms',
       settings: 'settings',
     },
-    left: (n: number) =>
+    left: (n: number, settled: boolean) =>
       n === 0
         ? 'Cancelled before anything was changed on the servers'
-        : n === 1
-          ? 'Cancelled after 1 step, which is still done on the servers'
-          : `Cancelled after ${n} steps, which are still done on the servers`,
+        : settled
+          ? `Cancelled after ${n === 1 ? '1 step' : `${n} steps`}`
+          : n === 1
+            ? 'Cancelled after 1 step, which is still done on the servers'
+            : `Cancelled after ${n} steps, which are still done on the servers`,
+    settled: (who: string, day: string) =>
+      `Settled since${day ? `: noted on ${day}` : ''}${who ? `, seen to by ${who}` : ''}`,
     open: (n: number) => (n === 1 ? '1 step was not ticked' : `${n} steps were not ticked`),
   },
   firewall: {
     oldTitle: 'Take out the firewall rules nobody needs any more',
     title: 'Adjust the firewall rules',
     detail:
-      'StrataProx has not read the firewall of the cluster, so it only lists what changes: never replace the whole file with one from a plan. If there is no such file, or the firewall is off, skip this step. With rules of your own, add or remove the same addresses wherever the other servers stand.',
+      'Only what changes is listed: never replace the whole file with one from a plan. If there is no such file, or the firewall is off, skip this step. With rules of your own, add or remove the same addresses wherever the other servers stand.',
     status: '# “disabled”: skip this step',
     now: '# what is there now',
     file: 'What changes in /etc/pve/firewall/cluster.fw',
@@ -617,9 +642,24 @@ export const change = {
     disksUnknownList: 'in use, nobody knows for what:',
     disksGuests: (host: string) => `guests of ${host} may be on it`,
     disksNoGuests: 'no guest on it, as read',
+    zapStop: 'STOP: this disk is to be kept',
     zapList: '# the disks that still carry an old OSD: only these',
     zapGuess: 'by their size and number these were, compare them with the list:',
-    zapNever: (pools: string) => `NEVER these, they hold ${pools}:`,
+    newBoot: (size: string) =>
+      `New disk for the system${size ? `, at least ${size}` : ''}: guests are on the old boot disks, and those are kept`,
+    needsBoot: (n: number) =>
+      `Have ${n === 1 ? 'a new disk' : `${n} new disks`} for the system ready before you begin: guests are on the old boot disks, and they are kept.`,
+    bootWere: (host: string) => `The boot disks of ${host}, as last read; a new one has others:`,
+    bootNew: (host: string) =>
+      `New disks: what is on the old boot disks of ${host} is to be kept. Take the old ones out first.`,
+    bootNot: 'NEVER these, what is on them would be gone:',
+    zapNever: 'NEVER these, what is on them would be gone:',
+    keptMaybe: 'boot disk, guests may be on it',
+    keptUnknown: 'in use, nobody knows for what',
+    systemNew: (never: string) =>
+      `The system goes onto new disks${never ? `, never onto one of these: ${never}` : ''}.`,
+    systemAsBefore: (boot: string, never: string) =>
+      `The system goes onto the boot disks as before${boot ? ` (${boot})` : ''}${never ? `, never onto one of these: ${never}` : ''}.`,
     zap: '# once for each of them: wipes it, the copies are on the other servers',
     backTitle: (host: string) => `Bring back what was only on ${host}`,
     backDetail:
@@ -629,7 +669,8 @@ export const change = {
     importOther: (storage: string) =>
       `# ${storage}: its disks are there again; LVM shows up by itself, a directory needs its mount point`,
     importSystem: '# the pool of the old boot disks, under another name',
-    exportSystem: '# once the guests run, the old boot disks can go',
+    exportSystem:
+      '# take the old boot disks out and keep them until every guest that was on them has a backup you have looked at',
     storageActive: '# must say active',
     homeTitle: (host: string) => `Move the guests back to ${host}`,
     homeDetail: (host: string) =>
@@ -847,6 +888,13 @@ export const change = {
     allGroups: '# replaces all groups of the user: name others they are in as well, with commas',
     userGone: '# no longer planned; without the account, nobody signs in with it any more',
     jobGone: '# no longer planned; its backups stay',
+    whole: (detail: string) =>
+      `Others have set this cluster up, and nobody has read whether it has this already. So the step is listed whole: it makes what is missing and can run again where it is there. The step as planned: ${detail}`,
+    haPick:
+      'nobody has chosen any: these run now and can move. Which ones HA watches you choose on the page of each VM: “Restart on another server if one fails (HA)”',
+    messages:
+      'Run this on any one server. It makes the target and the rules that are missing, sets those that are there to what you entered, and sends a test message. Put in the password or token yourself; it is kept on the servers only. Then look whether the message has arrived.',
+    groupThere: '# says that it exists where it does: then go on',
     keepKey: '# only if the backups are encrypted: removing the entry deletes the key',
     storageStays: '# the address of an entry cannot be changed; the backups stay on the server',
     keyBack: '# only if the backups are encrypted',
@@ -867,6 +915,8 @@ export const change = {
       'each server loses its network for a few seconds, one after the other. Guests stay where they are; plan it outside of working hours.',
     servers:
       'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move. What only one server can run stands still meanwhile.',
+    leaves:
+      'the server that leaves is away for good, the others run on. VMs move to them first and keep running; containers restart when they move.',
     repair: 'what failed is away already. The steps below bring it back and touch nothing else.',
     repairMore:
       'what failed is away already. This plan holds more than the repair: the design was edited meanwhile, and those steps touch other servers, too.',

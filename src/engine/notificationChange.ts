@@ -113,6 +113,44 @@ export function changedNotifications(
   return [...ends, ...rules, ...tests];
 }
 
+/**
+ * For a cluster that others have set up: nobody has seen whether an entry is there, and changing one
+ * that is not would do nothing. Each is made if it is missing; what is there gets the values that
+ * were entered.
+ */
+export function ensuredNotifications(target: ProjectConfig, locale: Locale): string[] {
+  const t = MESSAGES[locale].engine.checklist['alerts.target'];
+  const is = targetsOf(target);
+  const missing = (path: string) => `pvesh get ${path} >/dev/null 2>&1`;
+  const ends = is.flatMap((x) => {
+    if (x.kind === 'webhook') return [`# ${t.webhookName(x.name)} ${t.webhookGui.join(' ')}`];
+    const at = `${PATH}/endpoints/${x.kind}`;
+    const all = optionsOf(target, x, locale);
+    const secret = x.kind === 'gotify' ? ' --token <GOTIFY-TOKEN>' : '';
+    const entered = Object.fromEntries(
+      Object.entries(all).filter(([, v]) => !v[0]!.startsWith('<')),
+    );
+    return [
+      `${missing(`${at}/${x.name}`)} || pvesh create ${at} --name ${x.name}${written(all)}${secret}   ${t.ifMissing}`,
+      `pvesh set ${at}/${x.name}${written(entered)}`,
+    ];
+  });
+  const rules = matchersOf(target).flatMap(({ rule, targets }) => {
+    const at = `${PATH}/matchers`;
+    const name = `${NOTIFY_TARGET}-${rule}`;
+    const to = targets.map((x) => ` --target ${x.name}`).join('');
+    return [
+      `${missing(`${at}/${name}`)} || pvesh create ${at} --name ${name} ${MATCH[rule]}${to}`,
+      `pvesh set ${at}/${name}${to}`,
+    ];
+  });
+  return [
+    ...ends,
+    ...rules,
+    ...is.map((x) => `pvesh create ${PATH}/targets/${x.name}/test   ${t.testComment}`),
+  ];
+}
+
 /** Targets nobody plans any more, once no rule names them. */
 export const deletedTargets = (before: ProjectConfig, target: ProjectConfig): string[] =>
   goneTargets(before, target).map((x) => `pvesh delete ${PATH}/endpoints/${x}`);

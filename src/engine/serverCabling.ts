@@ -50,7 +50,7 @@ function withOthersKept(
   before: ProjectConfig,
   after: ProjectConfig,
   /** The one that goes elsewhere on all of them. */
-  moved: { ref: string; to: number },
+  moved?: { ref: string; to: number },
 ): ProjectConfig {
   if (!before.network.nodePorts) return after;
   const cablesOf = (c: ProjectConfig, node: number) => {
@@ -63,7 +63,7 @@ function withOthersKept(
     if (!before.network.nodePorts[String(node)]) continue;
     const now = cablesOf(next, node);
     for (const [ref, was] of cablesOf(before, node)) {
-      const to = ref === moved.ref ? moved.to : was;
+      const to = ref === moved?.ref ? moved.to : was;
       if (to !== undefined && now.has(ref) && now.get(ref) !== to)
         next = withEntries(next, (n, r) => !(n === String(node) && r === ref), { node, ref, to });
     }
@@ -115,4 +115,22 @@ export function withServerPortOn(
   if (switchOf(next, node, ref, true) === to) return tidy(withEntries(next, mine));
   const all = allNodes(next).flatMap((n) => switchOf(next, n.index, ref) ?? []);
   return all.every((s) => s === to) ? withPortOnAll(next, node, ref) : tidy(next);
+}
+
+/**
+ * The cables of these ports go to these switches (null = as StrataProx spreads them), on the servers
+ * that share their ports, or on those with ports of their own; all others stay as they are.
+ */
+export function withCablesTo(
+  c: ProjectConfig,
+  /** null = those that share their ports. */
+  nodes: readonly number[] | null,
+  ports: readonly { ref: string }[],
+  way: readonly number[] | null,
+): ProjectConfig {
+  if (nodes === null) return tidy(withOthersKept(c, withPortsOn(c, ports, way)));
+  return nodes.reduce(
+    (x, node) => ports.reduce((now, p, i) => withServerPortOn(now, node, p.ref, way && way[i % way.length]!), x), // prettier-ignore
+    c,
+  );
 }

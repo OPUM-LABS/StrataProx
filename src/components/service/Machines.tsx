@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
 import { bootDisksOf } from '../../engine/bareDisks.ts';
 import { placeOf } from '../../engine/bareServers.ts';
@@ -16,6 +16,7 @@ import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { ranOut, silent, type InstallState } from '../../lib/deployGuide.ts';
 import { diskExamples, isQemu } from '../../lib/diskExamples.ts';
 import { likeBefore } from '../../lib/likeBefore.ts';
+import { keptDisks } from '../../lib/keptDisks.ts';
 import { assignMachine, releaseMachine } from '../../lib/serviceApi.ts';
 import { ANSWER_MINUTES, type Deployment, type InstallMachine } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
@@ -346,9 +347,17 @@ function AssignForm({
     before?.disks ?? { property: 'list' as const, pattern: '' };
   /** Its real disks, when the ISO read it: then they are ticked, not described. */
   const own = m.disks ?? [];
+  /** A server that is being replaced: what of its old disks must not be erased. */
+  const project = useProject((s) => s);
+  const host = servers.find((s) => String(s.index) === chosen)?.hostname;
+  const keep = useMemo(
+    () => (host ? keptDisks(pickProjectData(project), host, locale) : []),
+    [project, host, locale],
+  );
+  const kept = (d: { serial?: string | undefined }) => keep.find((k) => k.serial !== '' && k.serial === d.serial); // prettier-ignore
   // By the serial number: the same disk can have another name after the next start.
-  const wantedDisks = ticked ?? bootDisksOf(own, config.storage.bootDisk).map(keyOf);
-  const boot = own.filter((d) => wantedDisks.includes(keyOf(d)));
+  const wantedDisks = ticked ?? bootDisksOf(own.filter((d) => !kept(d)), config.storage.bootDisk).map(keyOf); // prettier-ignore
+  const boot = own.filter((d) => !kept(d) && wantedDisks.includes(keyOf(d)));
   const disks = own.length > 0 ? withSerials(boot, own) : { property, pattern: pattern.trim() };
   /** As the question before it erases them says it. */
   const inWords = boot.map((d) => {
@@ -433,12 +442,18 @@ function AssignForm({
           {t.notCabled}
         </p>
       )}
+      {keep.length > 0 && (own.length === 0 || own.some(kept)) && (
+        <p role="alert" className="basis-full text-sm font-medium text-red-700 dark:text-red-400">
+          {t.disksKept(keep.map((d) => `${d.label} (${d.why ?? ''})`).join('; '))}
+        </p>
+      )}
       {own.length > 0 ? (
         <DiskList
           disks={own}
           bundled={m.bundled ?? []}
           boot={boot}
           mirror={mirror}
+          why={(d) => kept(d)?.why ?? null}
           onBoot={setTicked}
         />
       ) : (
@@ -529,6 +544,7 @@ function DiskList({
   bundled,
   boot,
   mirror,
+  why,
   onBoot,
 }: {
   disks: Disks;
@@ -536,6 +552,8 @@ function DiskList({
   boot: Disks;
   /** Two of them; else one. */
   mirror: boolean;
+  /** What is on one that must not be erased; null = it may be. */
+  why: (disk: Disks[number]) => string | null;
   onBoot: (keys: string[]) => void;
 }) {
   const t = useT().service.deploy.auto;
@@ -556,12 +574,19 @@ function DiskList({
                 type={mirror ? 'checkbox' : 'radio'}
                 name={group}
                 checked={boot.includes(d)}
+                disabled={why(d) !== null}
                 onChange={(e) => change(d, e.target.checked)}
               />
               <span className="w-20 shrink-0 font-mono text-[13px]">{d.name}</span>
               <span className="w-28 shrink-0">{disksText([diskOf(d)])}</span>
               <span className={`${muted} min-w-0 wrap-anywhere`}>
                 {[d.model, d.serial].filter(Boolean).join(' · ')}
+                {why(d) !== null && (
+                  <span className="font-medium text-red-700 dark:text-red-400">
+                    {' '}
+                    {t.diskKept(why(d)!)}
+                  </span>
+                )}
                 {bundled.includes(d.name) && (
                   <span className="font-medium text-amber-800 dark:text-amber-300">
                     {' '}

@@ -1,3 +1,6 @@
+import { StepText } from '../ui/StepText.tsx';
+import { StepBody } from '../output/PlanSteps.tsx';
+import { osdSteps } from '../../lib/missingOsds.ts';
 import {
   ArrowRight,
   CircleCheck,
@@ -86,6 +89,7 @@ export function CephView() {
           {c && (
             <>
               <Now c={c} trend={usedTrend(days)} />
+              <MissingOsds />
               <Disks c={c} trends={trends} />
               {c.pools.length > 0 && <Pools pools={c.pools} />}
             </>
@@ -94,6 +98,35 @@ export function CephView() {
       )}
     </OperationPage>
   );
+}
+
+/** Disks of a server that are planned for Ceph and not in it, with the way in. */
+function MissingOsds() {
+  const t = useT().ceph;
+  const locale = useLocale();
+  const [now] = useState(() => Date.now());
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  // An open change has the step in its own plan.
+  const open = useProject((s) => s.change !== undefined);
+  const list = useMemo(
+    () => (open ? [] : osdSteps({ config, servers, guests }, now, locale)),
+    [open, config, servers, guests, now, locale],
+  );
+  return list.map(({ host, step }) => (
+    <FormSection
+      key={host}
+      id={`ceph-missing-${host}`}
+      title={t.missing.title(host)}
+      description={t.missing.text}
+    >
+      <p className="text-sm">
+        <StepText text={step.detail} />
+      </p>
+      <StepBody step={step} />
+    </FormSection>
+  ));
 }
 
 function Tile({
@@ -198,7 +231,7 @@ function Now({ c, trend }: { c: CephNumbers; trend: TrendPoint[] }) {
           >
             <Bar share={c.used} limit={c.limit} tone={over ? 'bg-red-600' : 'bg-accent-500'} />
             {c.limit !== null && (
-              <p>{over ? t.spaceOver(f.percent(c.limit)) : t.spaceLimit(f.percent(c.limit))}</p>
+              <p>{(over ? t.spaceOver : t.spaceLimit)(f.percent(c.limit), c.heals)}</p>
             )}
             {left !== null && (
               <p className={left <= WARN_DAYS ? `font-medium ${RED}` : ''}>

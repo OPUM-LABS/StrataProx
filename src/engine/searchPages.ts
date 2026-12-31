@@ -96,6 +96,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'emergency prepared rescue file notfall vorbereitet rettungsdatei',
   },
   {
+    ...{ id: 'handover', title: (t) => t.output.export.handover.title, place: (t) => t.output.view.stages.export.title }, // prettier-ignore
+    ...{ route: { view: 'output', tab: 'export' }, at: ['plan-handover'] },
+    words: 'failover test tests acceptance record sign signed customer open points übergabe protokoll abnahme unterschrift unterschreiben kunde offene punkte ausfall testen', // prettier-ignore
+  },
+  {
     ...{ id: 'restore-test', title: (t) => t.guided.restore.title, place: (t) => t.output.operation.loss }, // prettier-ignore
     ...{ route: { view: 'restore-test' }, cluster: true },
     words: 'backup recovery verify pbs sicherung wiederherstellung wiederherstellen prüfen',

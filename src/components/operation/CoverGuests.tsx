@@ -1,3 +1,5 @@
+import type { Guest } from '../../model/guests.ts';
+import { currentReads } from '../../model/serverFacts.ts';
 import { ShieldAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { coverCommand, coverWay, type Uncovered } from '../../engine/coverGuests.ts';
@@ -12,6 +14,23 @@ import { RoundJobContext, useRoundJob } from '../guided/roundJob.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { Commands } from '../ui/Commands.tsx';
 
+/** Who does not fit beside the others, the largest first; the disks as if they were full. */
+function tooLarge(guests: readonly Uncovered[], project: readonly Guest[], free: number | null) {
+  const out = new Set<number>();
+  if (free === null) return out;
+  const bytes = (id: number) => {
+    const g = project.find((x) => x.id === id);
+    return g ? guestDiskGb(g) * 2 ** 30 : 0;
+  };
+  let sum = guests.reduce((n, g) => n + bytes(g.id), 0);
+  for (const g of guests.toSorted((a, b) => bytes(b.id) - bytes(a.id))) {
+    if (sum <= free) break;
+    out.add(g.id);
+    sum -= bytes(g.id);
+  }
+  return out;
+}
+
 /** Guests no backup job includes: which of them get into one, and the button or command for it. */
 export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
   const all = useT();
@@ -21,13 +40,14 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   const covered = useProject((s) => s.coverGuests);
+  const project = useProject((s) => s.guests);
   const runs = useMemo(
     () => runningState({ config, servers, change, asRuns }).config,
     [config, servers, change, asRuns],
   );
   const way = useMemo(() => coverWay({ config: runs, servers }), [runs, servers]);
   // Kept while the page is open, also when something did not go through.
-  const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
+  const [own, setLeft] = useState<ReadonlySet<number> | null>(null);
   /** Those the step was begun with. */
   const [sent, setSent] = useState<number[]>([]);
   const [done, setDone] = useState(false);
@@ -39,10 +59,16 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
     },
     (job) => job.step === 'cover',
   );
+  /** Bytes free where the job keeps its backups, as read; null = no read tells. */
+  const free = useMemo(() => {
+    const s = Object.values(currentReads(servers)).flatMap((f) => f.live.storageStatus ?? []).find((x) => x.id === way?.job.storage && x.totalBytes); // prettier-ignore
+    return s ? s.totalBytes! - (s.usedBytes ?? 0) : null;
+  }, [servers, way]);
+  // The largest stay out until the others fit: a full store would end the backups of everybody.
+  const left = own ?? tooLarge(guests, project, free);
   const chosen = guests.filter((g) => !left.has(g.id)).map((g) => g.id);
   const host = anyServer(runs, servers);
   /** Of the disks of those chosen; Proxmox VE counts a GB as 2^30 bytes, a storage as 10^9. */
-  const project = useProject((s) => s.guests);
   const gb = project
     .filter((g) => chosen.includes(g.id))
     .reduce((sum, g) => sum + guestDiskGb(g), 0);
@@ -55,7 +81,8 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
         />
         {t.title(guests.length)}
       </h3>
-      {done ? (
+      {/* Once a read knows them in the job, those that are left stand here again. */}
+      {done && guests.some((g) => sent.includes(g.id)) ? (
         <>
           <p className="text-sm">{t.done}</p>
           <ReadLine primary />
@@ -92,7 +119,12 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
           </p>
           {gb > 0 && (
             <p className="text-sm font-medium">
-              {t.room(all.common.num(formatTb((gb * 2 ** 30) / 1e12)), way.job.storage)}
+              {t.room(all.common.num(formatTb((gb * 2 ** 30) / 1e12)), way.job.storage)}{' '}
+              {free === null
+                ? t.look
+                : (gb * 2 ** 30 > free ? t.tooSmall : t.fits)(
+                    all.common.num(formatTb(free / 1e12)),
+                  )}
             </p>
           )}
           {chosen.length > 0 && (

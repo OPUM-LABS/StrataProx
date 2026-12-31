@@ -8,7 +8,8 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 import { switchIndex } from '../model/switches.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { portVlans } from './portVlans.ts';
-import { switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
+import { copperModule, portCable, transceiver } from './cables.ts';
+import { switchFaces, type FacePort, type Plugged, type SwitchFace } from './switchFaces.ts';
 import { lagOfDevice } from './devicePorts.ts';
 import { switchLags } from './switchLags.ts';
 import type { SwitchPortRow } from './switchPortPlan.ts';
@@ -25,6 +26,10 @@ export interface CableRow extends SwitchPortRow {
   at: string;
   /** Where the picture has it while the ports are only assumed; missing on a cluster that runs. */
   suggested?: string;
+  /** The cable, and the module at an end that needs one, in words; '' = nobody knows. */
+  cable: string;
+  /** Which network it is, where that has no number. */
+  net?: string;
   /** The other switch, by its number, where it goes to one. */
   to?: number;
 }
@@ -57,6 +62,14 @@ export function cableTables(
   const largest = (tagged: readonly number[] = []) =>
     Math.max(1500, ...plan.assignments.flatMap((a) => (a.vlan !== null && tagged.includes(a.vlan) ? [a.mtu] : []))); // prettier-ignore
   const most = (f: SwitchFace) => Math.max(1500, ...f.cables.map((c) => c.row?.mtu ?? 0));
+  /** Management and remote maintenance can both be without a number. */
+  const netOf = (c: Plugged): { net?: string } => {
+    const names = MESSAGES[locale];
+    if (c.of === 'mgmt' || c.key.startsWith('oob/'))
+      return { net: names.engine.network.ipPlan.oob };
+    const roles = c.row ? plan.assignments.filter((a) => a.vlan === null && a.link === c.row!.link).map((a) => names.common.labels.trafficRole[a.role]) : []; // prettier-ignore
+    return roles.length > 0 ? { net: [...new Set(roles)].join(', ') } : {};
+  };
   const onSwitches = faces.map((f) => {
     const portOf = (c: Plugged) => f.ports.find((p) => p.cable?.key === c.key);
     const index = switchIndex(f.id);
@@ -81,7 +94,7 @@ export function cableTables(
           .join(' '),
       };
       return {
-        row: { ...(c.row ?? usual), ...(v ?? {}), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }) }, // prettier-ignore
+        row: { ...(c.row ?? usual), ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), cable: real ? '' : cableWords(config, c, port ?? null, locale) }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
         rank: f.guessed && real ? ORDER[c.of] : (port?.number ?? 999),
       };
@@ -96,6 +109,7 @@ export function cableTables(
     return {
       ...{ key: `server-${node}/${member.ref}`, switch: -1, node, host, port, at: '' },
       ...{ link: link.bridge ?? '', lag: null, speed: member.speed },
+      cable: '',
       ...{ untagged: null, tagged: [], mtu: link.mtu, description: `${host} ${port}` },
     };
   });
@@ -131,6 +145,30 @@ export const cableHeading = (table: CableTable, t: CableTableTexts): string => {
   );
 };
 
+/** Which cable goes in, and what has to be put into a slot first: whoever plugs it in needs both. */
+function cableWords(
+  config: ProjectConfig,
+  c: Plugged,
+  port: FacePort | null,
+  locale: Locale,
+): string {
+  const w = MESSAGES[locale];
+  const speed = c.speed ?? port?.speed;
+  const mine = c.of === 'server' && c.row ? portCable(config, c.key.split('/')[1]!, c.row.speed, c.row.node) : null; // prettier-ignore
+  const kind = mine?.kind ?? c.order?.kind ?? c.kind ?? (c.of === 'mgmt' || c.key.startsWith('oob/') ? 'copper' : undefined); // prettier-ignore
+  if (!kind || !speed) return '';
+  const t = w.engine.switchFaces.cableIn;
+  const both = transceiver(kind, speed);
+  return [
+    w.wizard.cable.row[kind],
+    both && t.both(both),
+    mine?.module && t.there(copperModule(speed)),
+    port?.misfit === 'module' && t.here(copperModule(speed)),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 const NONE = '–';
 /** `7`, or `(7)` as long as it is only suggested. */
 export const portCell = (r: CableRow): string => r.at || (r.suggested ? `(${r.suggested})` : '');
@@ -142,7 +180,7 @@ export const cableCells = (r: CableRow, native: string, none = NONE): string[] =
   r.link || none,
   r.lag ?? none,
   NIC_SPEED_LABEL[r.speed],
-  r.untagged === null ? none : r.untagged === 'native' ? native : String(r.untagged),
+  r.untagged === null ? none : r.untagged === 'native' ? `${native}${r.net ? ` (${r.net})` : ''}` : String(r.untagged), // prettier-ignore
   r.tagged.length ? r.tagged.join(', ') : none,
   String(r.mtu),
   r.description,
@@ -168,17 +206,20 @@ export const cableTablesCsv = (
   native: string,
   /** What is to be known of a port, such as that no server has it, and what that column is called. */
   status?: { title: string; of: (row: CableRow) => string },
+  /** The name of the column with the cable and its modules; '' = none. */
+  cable = '',
 ): string => {
   const rows = tables.flatMap((x) => x.rows.map((r) => ({ x, r, says: status?.of(r) ?? '' })));
   // Nothing to say of any: then there is no such column.
   const said = rows.some((r) => r.says !== '');
+  const cabled = cable !== '' && rows.some((x) => x.r.cable !== '');
   return csvFile(
-    said ? [...header, status!.title] : header,
+    [...header, ...(cabled ? [cable] : []), ...(said ? [status!.title] : [])],
     rows.map(({ x, r, says }) => {
       const cells = cableCells(r, native, '');
       // Numbers of VLANs without a comma, which would split the field.
       cells[7] = r.tagged.join(' ');
-      return [x.title, ...cells, ...(said ? [says] : [])];
+      return [x.title, ...cells, ...(cabled ? [r.cable] : []), ...(said ? [says] : [])];
     }),
   );
 };

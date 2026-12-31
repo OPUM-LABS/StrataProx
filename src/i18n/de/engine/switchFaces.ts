@@ -5,6 +5,11 @@ export const switchFaces: Translation<typeof en> = {
   other: 'Anderes Gerät',
   port: (n) => `Port ${n}`,
   cable: (n) => `Kabel ${n}`,
+  cableIn: {
+    both: (module) => `an jedem Ende ein Modul ${module}`,
+    there: (module) => `am Server ein Modul ${module}`,
+    here: (module) => `am Switch ein Modul ${module}`,
+  },
   own: 'Andere Geräte',
   free: 'frei',
   usage: (used, all) => `${used} von ${all} Ports belegt`,

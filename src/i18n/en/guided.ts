@@ -21,6 +21,7 @@ export const guided = {
     goOn: 'You can leave this page: it goes on.',
     again: 'Try again',
     do: {
+      off: (host: string) => `Switch ${host} off now`,
       lists: () => 'Look for updates now',
       server: (host: string) => `Update ${host} now`,
       order: (host: string) => `Set the order on ${host} now`,
@@ -47,6 +48,7 @@ export const guided = {
       save: () => 'Back it up now',
     },
     doing: {
+      off: (host: string) => `${host} gets the order to switch off …`,
       lists: () => 'Every server looks for updates …',
       server: (host: string) => `Updating ${host} …`,
       order: (host: string) => `Setting the order on ${host} …`,
@@ -80,6 +82,7 @@ export const guided = {
     readsLists: 'They have looked. Now the servers are read …',
     readsNow: 'Installed, and no restart is needed. Now the servers are read …',
     ok: {
+      off: 'It is switching off. StrataProx sees when it answers again.',
       lists: 'The servers have looked for updates.',
       server: 'It is updated and well.',
       order: 'The order is set.',
@@ -177,6 +180,8 @@ export const guided = {
       noMaintenance: 'The maintenance mode of HA could not be switched.',
       haMoves: 'HA still moves: %s',
       empty: 'Nothing runs on this server any more.',
+      noAnswer:
+        'The server does not say whether these run: %s. As long as it does not, nothing is restarted or switched off.',
       stillRuns: 'Still running here: %s',
       gone: '%s is not on this server any more.',
       haAway: 'HA has not brought these back: %s. Its rules may keep them where they are.',
@@ -207,6 +212,7 @@ export const guided = {
       otherNames:
         'This server has other new names already. Take those back first, then prepare it again.',
       noNicScript: 'The script for the names is not on this server, so there is nothing to do.',
+      switchesOff: 'The server switches off now.',
       restarts: 'The server restarts now.',
       restored: 'The copy is there, and its network is off.',
       numberTaken:
@@ -221,6 +227,11 @@ export const guided = {
     },
   },
   maintenance: {
+    nooutStill:
+      'Ceph is still told to leave its data where it is (noout), as of the last read. Until that is taken back, it makes no missing copies again. The button for it stands above.\n\nFinish all the same?',
+    isOff: (host: string, at: string) => `${host} is off since ${at}. Do your work.`,
+    isBack: (host: string, at: string) => `${host} answers again: read on ${at}.`,
+    toChange: 'Back to the change',
     title: (host: string) => `Take ${host} out for maintenance`,
     short: 'Take it out for maintenance',
     card: 'Take a server out for maintenance',
@@ -323,6 +334,9 @@ export const guided = {
       read: 'All servers were read in the last 24 hours.',
       well: 'The cluster is well.',
       backupsUnknown: 'Not everything about the backups is known: look at them before you go on.',
+      changeThis: (name: string, step: string) => `This belongs to the change “${name}”: ${step}.`,
+      changeOther: (name: string) =>
+        `The change “${name}” is open, and this maintenance is none of its steps. Look whether the two get into each other's way.`,
       change: 'A change to the cluster is open. Finish it first.',
       short: (host: string, gb: number) =>
         `Without ${host} there is too little RAM: about ${gb} GB are missing for its guests. Switch some off for the time.`,
@@ -657,7 +671,10 @@ export const guided = {
     start: 'Test the next one',
     goOn: 'Go on with the test',
     running: (name: string) => `A test is open: ${name}`,
-    count: (n: number, of: number) => `${n} of ${of} VMs and containers have come back in a test.`,
+    count: (n: number, of: number) =>
+      n === 0
+        ? `None of the ${of} VMs and containers has been tested yet.`
+        : `${n} of ${of} VMs and containers have come back in a test.`,
     noGuests: 'No guest with a backup is known. Read the servers first.',
     lastTests: 'The last tests',
     ok: 'came back',

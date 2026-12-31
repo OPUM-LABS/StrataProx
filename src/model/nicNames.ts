@@ -44,6 +44,7 @@ export function configForNode(config: ProjectConfig, node: number): ProjectConfi
     network: {
       ...config.network,
       ...{ nicGroups: own.nicGroups, portLayout: own.portLayout, cables: own.cables },
+      ...(own.jack && { jacks: { ...config.network.jacks, servers: own.jack } }),
     },
   };
 }

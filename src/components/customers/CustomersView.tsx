@@ -1,7 +1,13 @@
+import type { ProjectCard } from '../../lib/projectCard.ts';
 import { Building2, CircleCheck, CircleHelp, PencilRuler, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { customerNeeds, standingOf, type Standing } from '../../lib/customerOverview.ts';
+import {
+  customerNeeds,
+  needsSomebody,
+  standingOf,
+  type Standing,
+} from '../../lib/customerOverview.ts';
 import { countedCustomers } from '../../lib/landing.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { toHash, type Route } from '../../lib/routes.ts';
@@ -112,6 +118,20 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
     ).length,
   }));
   const standing = (x: (typeof all)[number]) => (x.ends > 0 ? 'needs' : standingOf(x.cards));
+  /** What it is, without opening the customer: how much is wrong or due, and how sure that is. */
+  const whyOf = (cards: readonly ProjectCard[]): string[] => {
+    const p = t.projects.page;
+    const mine = cards.filter(needsSomebody);
+    const sum = (of: (c: ProjectCard) => number) => mine.reduce((n, c) => n + of(c), 0);
+    const [wrong, due] = [sum((c) => c.problems), sum((c) => c.due)];
+    const old = cards.some((c) => c.inUse && c.stale);
+    return [
+      ...(wrong > 0 ? [(old ? p.problemsThen : p.problems)(wrong)] : []),
+      ...(due > 0 ? [p.due(due)] : []),
+      ...(mine.some((c) => c.rounds.length > 0) ? [c.begun] : []),
+      ...(old ? [c.oldRead] : []),
+    ];
+  };
   const count = (s: Standing) => all.filter((x) => standing(x) === s).length;
   const wanted = find.trim().toLowerCase();
   const shown = all.filter((x) =>
@@ -190,7 +210,7 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
                     <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
                     <span className={how === 'needs' ? 'font-medium' : ''}>
                       {how === 'needs'
-                        ? [needs > 0 && cs.needs(needs), x.ends > 0 && t.files.ends.due(x.ends)]
+                        ? [needs > 0 && cs.needs(needs), ...whyOf(cards), x.ends > 0 && t.files.ends.due(x.ends)] // prettier-ignore
                             .filter(Boolean)
                             .join(' · ')
                         : c.standing[how]}

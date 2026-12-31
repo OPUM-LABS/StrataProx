@@ -29,7 +29,8 @@ export function StepStatus({
   const s = t.wizard.guide.status;
   const confirm = useProject((x) => x.confirmDesign);
   const steps = STEP_META;
-  const all = useOpenItems().filter((i) => !(i.kind === 'confirm' && i.later));
+  const items = useOpenItems();
+  const all = items.filter((i) => !(i.kind === 'confirm' && i.later));
   const in_ = (i: OpenItem, id: WizardStep) =>
     i.step === id || (i.kind === 'finding' && isAbout(i.finding, id));
   const here = all.filter((i) => in_(i, step));
@@ -130,11 +131,13 @@ export function StepStatus({
   const at = steps.findIndex((x) => x.id === step);
   const order = [...steps.slice(at + 1), ...steps.slice(0, at)];
   const next = order.find((x) => openIn(x.id) > 0);
+  /** What somebody does not know yet is asked again before anything is set up. */
+  const later = items.some((i) => i.kind === 'confirm' && i.later && in_(i, step));
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 dark:border-emerald-500 print:hidden">
       <p className="flex min-w-0 flex-1 basis-72 items-center gap-2 text-sm" role="status">
         <Check aria-hidden className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        {next ? s.clear : s.complete}
+        {later ? s.later : next ? s.clear : s.complete}
       </p>
       <Button
         icon={<ArrowRight className="h-4 w-4" aria-hidden />}

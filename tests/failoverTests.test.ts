@@ -67,7 +67,7 @@ describe('failover tests', () => {
     expect(find(c, 'validate.fail-server').commands!.split('\n')[0]).toBe('# on pve2');
     // Management runs on nic1, a single port cabled to Switch B.
     expect(find(c, 'validate.fail-switch-b').commands!.split('\n')[0]).toBe(
-      '# on pve1, from its BMC console (management is down)',
+      '# on pve1, at its screen or its remote maintenance (management is down)',
     );
     expect(find(c, 'validate.fail-switch-a').commands!.split('\n')[0]).toBe('# on pve1');
   });

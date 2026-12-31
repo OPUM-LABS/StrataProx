@@ -64,12 +64,17 @@ export const home: Translation<typeof en> = {
     toDesign: 'Die ganze Prüfung der Planung',
     toOperation: 'Zum Betrieb',
     plan: 'Als Nächstes im Bereitstellungsplan',
+    left: (change, n) =>
+      `„${change}“ wurde abgebrochen, und ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht`,
+    leftText:
+      'Mach es von Hand rückgängig, oder lass es absichtlich so. Sag dann auf der Seite „Änderung“, dass es erledigt ist.',
     refile: (change) => `Leg die Dokumentation neu ab: „${change}“ hat den Cluster geändert`,
     refileText: 'Was abgelegt ist, beschreibt den Cluster davor, auch das Notfallblatt auf Papier.',
     once: 'Noch einmalig zu tun',
     waits: (name, until) => `Die Änderung „${name}“ wartet bis ${until}`,
   },
   facts: {
+    portsRead: (n) => `laut Planung; auf einem Server wurden ${n} gelesen`,
     title: 'Auf einen Blick',
     planned: 'So ist es geplant',
     read: (at) => `Gelesen am ${at}`,

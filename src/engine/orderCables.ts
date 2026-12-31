@@ -1,6 +1,7 @@
+import { routerCables } from './switchFailure.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableOf, cableRuns, type CableRun } from './cables.ts';
+import { deviceCables, cableOf, cableRuns, type CableRun } from './cables.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { switchFaces } from './switchFaces.ts';
 
@@ -19,45 +20,61 @@ export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRu
   // In a slower port it is as fast as that, and in an RJ45 port a copper one. Ports that are only
   // assumed count as well: the list has the cables of the picture.
   const faces = switchFaces(config, plan, {}, 'en', true);
-  const slow = faces.flatMap((f) =>
-    f.ports.flatMap((p) => {
-      const c = p.cable;
-      if (c?.of !== 'device' || !c.order) return [];
-      const other = config.order?.cables?.[c.order.key]?.kind === undefined && p.plug === 'rj45' && c.plug === 'rj45'; // prettier-ignore
+  const inPort = new Map(faces.flatMap((f) => f.ports.flatMap((p) => (p.cable?.of === 'device' ? [[p.cable.key, p] as const] : [])))); // prettier-ignore
+  const routers = routerCables(config).map((c) => c.key as string);
+  const out = new Map<string, BoughtRun>();
+  for (const { each = [], ...run } of deviceCables(config, plan)) {
+    const choice = config.order?.cables?.[run.key!];
+    each.forEach(({ cable, far }, k) => {
+      const p = inPort.get(run.device === 'router' ? routers[k]! : `${run.key}/${k + 1}`);
+      const c = p?.cable;
+      const jack = choice?.kind === undefined && p?.plug === 'rj45' && c?.plug === 'rj45';
       // Its cable follows the slot it is in, also where that is faster than the servers.
-      const planned = runs.find((r) => r.key === c.order!.key)?.cable.kind;
-      const slot = planned === 'copper' && c.kind === 'dac';
-      return p.slow || other || slot
-        ? [
-            {
-              key: c.key,
-              speed: p.slow ? p.speed : c.speed!,
-              ...(other && { kind: 'copper' as const }),
-              ...(slot && { kind: 'dac' as const }),
-            },
-          ]
-        : [];
-    }),
-  );
-  let left = slow;
-  return runs.flatMap((run): BoughtRun[] => {
-    const choice = config.order?.cables?.[run.key ?? ''];
-    if (run.use !== 'device' || choice?.speed) return [run];
-    // A device can have two runs: one cable that stays in the room, and one that leaves it.
-    const all = left.filter((s) => s.key.startsWith(`${run.key}/`));
-    const mine = all.slice(0, run.count);
-    left = left.filter((s) => !mine.includes(s));
-    if (mine.length === 0) return [run];
-    const speeds = [...new Set(mine.map((s) => s.speed))].sort((a, b) => NIC_SPEED_GBPS[b] - NIC_SPEED_GBPS[a]); // prettier-ignore
-    const kindAt = (speed: NicSpeed) => mine.find((s) => s.speed === speed && s.kind)?.kind;
-    const rest = run.count - mine.length;
-    return [
-      ...(rest > 0 ? [{ ...run, count: rest }] : []),
-      ...speeds.map((speed) => ({
-        ...{ ...run, speed, count: mine.filter((s) => s.speed === speed).length },
+      const slot = cable.kind === 'copper' && c?.kind === 'dac';
+      const other = !choice?.speed && p !== undefined && (p.slow || jack || slot);
+      const speed = other ? (p.slow ? p.speed : (c?.speed ?? run.speed)) : run.speed;
+      const kind = jack ? 'copper' : slot ? 'dac' : undefined;
+      const mine: BoughtRun = {
+        ...{ ...run, count: 1, speed, cable },
+        ...(run.far && { far }),
         // As long as before: only what it ends in is another.
-        ...{ cable: cableOf(config, speed, kindAt(speed) ? { ...choice, kind: kindAt(speed) } : choice, run.far === true), port: true as const }, // prettier-ignore
-      })),
-    ];
-  });
+        ...(other && { cable: cableOf(config, speed, kind ? { ...choice, kind } : choice, far), port: true as const }), // prettier-ignore
+      };
+      const id = [run.key, speed, mine.cable.kind, mine.cable.lengthM, mine.cable.module, mine.port].join('|'); // prettier-ignore
+      const known = out.get(id);
+      if (known) known.count++;
+      else out.set(id, mine);
+    });
+  }
+  // The fastest first, as the ports of a device are named.
+  const bought = [...out.values()].sort((a, b) => (a.key === b.key ? NIC_SPEED_GBPS[b.speed] - NIC_SPEED_GBPS[a.speed] : 0)); // prettier-ignore
+  // A server's cable in a slot of the next smaller kind has that one's ends.
+  const less = new Map<string, number>();
+  for (const p of faces.flatMap((f) => f.ports))
+    if (
+      p.slow &&
+      p.plug === 'sfp' &&
+      p.cable?.of === 'server' &&
+      p.cable.kind !== 'copper' &&
+      p.cable.speed !== '10G'
+    )
+      // prettier-ignore
+      less.set(`${p.cable.speed} ${p.speed}`, (less.get(`${p.cable.speed} ${p.speed}`) ?? 0) + 1);
+  const servers = runs
+    .filter((r) => r.use !== 'device')
+    .flatMap((run): BoughtRun[] => {
+      if (run.use !== 'server') return [run];
+      const out: BoughtRun[] = [];
+      let { count } = run;
+      for (const [key, n] of less) {
+        const [from, to] = key.split(' ') as [NicSpeed, NicSpeed];
+        const here = from === run.speed ? Math.min(n, count) : 0;
+        if (here === 0) continue;
+        less.set(key, n - here);
+        count -= here;
+        out.push({ ...run, count: here, speed: to, cable: cableOf(config, to, run.cable, false), port: true }); // prettier-ignore
+      }
+      return count > 0 ? [{ ...run, count }, ...out] : out;
+    });
+  return [...servers, ...bought];
 }

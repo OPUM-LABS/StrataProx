@@ -78,6 +78,7 @@ export const journal: Translation<typeof en> = {
     empty: 'die Gäste weg verschieben',
     update: 'Updates installieren',
     prepare: 'Namen der Netzwerkkarten vorbereiten',
+    off: 'Server ausschalten',
     restart: 'neu starten',
     undo: 'Namen der Netzwerkkarten zurücknehmen',
     back: 'die Gäste zurückholen',

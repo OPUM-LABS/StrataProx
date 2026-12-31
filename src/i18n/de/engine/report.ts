@@ -70,6 +70,8 @@ export const report: Translation<typeof en> = {
 
   state: {
     title: 'Wie es heute steht',
+    fewerRead: 'laut Planung; auf den Servern wurden weniger gelesen',
+    anAddress: 'eine der geplanten Adressen',
     broken: 'Defekt, oder bald anzuschauen',
     missing: 'In diesem Dokument, aber nicht auf den Servern',
     missingText:
@@ -94,7 +96,7 @@ export const report: Translation<typeof en> = {
   },
   history: {
     intro: 'Was am Cluster geändert wurde, wie in StrataProx festgehalten.',
-    head: ['Abgeschlossen', 'Änderung', 'Was'],
+    head: ['Beendet', 'Änderung', 'Was'],
   },
 
   services: {
@@ -119,8 +121,9 @@ export const report: Translation<typeof en> = {
       ha: 'keine Zeile mit „error“ oder „fence“',
       ceph: 'HEALTH_OK',
       zfs: '„all pools are healthy“',
+      zfsSick: (pools) => `nur, was vorher schon bekannt war: ${pools}`,
       storages: '„active“ hinter jedem Speicher',
-      dontTitle: 'Besser nicht',
+      dontTitle: 'Vorsicht',
       servers: (n) =>
         n === 0
           ? 'Keinen Server ausschalten: Der Cluster braucht alle.'
@@ -154,6 +157,8 @@ export const report: Translation<typeof en> = {
       head: ['Server', 'Weboberfläche', 'Fernwartung', 'Seriennummer'],
       othersHead: ['Weiteres Gerät', 'Adresse'],
       login: 'Anmelden als `root` mit dem Realm „Linux PAM“; über SSH mit `ssh root@<Adresse>`.',
+      loginKeys:
+        'Melde dich als `root` mit dem Realm „Linux PAM“ an. SSH nimmt kein Passwort, nur einen Schlüssel, der auf den Servern liegt: Ohne einen nimm „Shell“ in der Weboberfläche, oder Bildschirm und Tastatur des Servers.',
     },
     cases: {
       smoke:
@@ -221,6 +226,7 @@ export const report: Translation<typeof en> = {
         `Ohne ${host} kommen diese nicht zurück, weil ihre Disks oder Geräte darin sind: ${guests}. Stell sie auf einem anderen Server aus einem Backup wieder her, oder bring ${host} zurück.`,
       stuckBare: (host, guests) =>
         `Ohne ${host} kommen diese nicht zurück, und es gibt kein Backup von ihnen: ${guests}. Die Disks in ${host} sind alles, was es gibt: behalte sie.`,
+      offWith: (host, guests) => `Auf ${host}, und beim Lesen ausgeschaltet: ${guests}.`,
       startWithout: (host, guests) =>
         `Ohne ${host} muss jemand diese auf einem anderen Server starten: ${guests}.`,
       slowNot: (ceph) =>
@@ -234,6 +240,8 @@ export const report: Translation<typeof en> = {
       majorityForce:
         'Keine Mehrheit erzwingen, solange ein fehlender Server noch laufen könnte: Beide Hälften würden auf dieselben Disks schreiben.',
       powerUps: 'Die Server fahren von selbst herunter, bevor die Batterie leer ist. Sie lassen.',
+      powerUnsure:
+        'Eine Batterie (USV) ist da, doch kein bestandener Test zeigt, dass die Server von selbst herunterfahren. Fahr von Hand zuerst die Gäste und dann die Server herunter, solange sie reicht.',
       powerOff:
         'Ohne USV gehen alle Server sofort aus. Sie aus lassen, bis der Strom stabil ist, notfalls an der Steckdosenleiste ausschalten.',
       powerBack: (title) => `Danach weiter mit „${title}“.`,
@@ -317,6 +325,7 @@ export const report: Translation<typeof en> = {
     disks: 'Disks',
     disksHead: ['Server', 'Disk', 'Modell', 'Seriennummer', 'Grösse', 'Art', 'Wofür'],
     worn: 'Abgenutzt',
+    health: 'Zustand',
     nvme: 'NVMe-SSD',
     hdd: 'Festplatte',
     inUse: 'in Gebrauch',
@@ -388,8 +397,7 @@ export const report: Translation<typeof en> = {
     dataLost: 'Die Daten sind verloren, weil keine Backups gefunden wurden.',
     haSome: (on, all) =>
       `Fällt ein Server aus, starten seine virtuellen Maschinen und Container mit Hochverfügbarkeit (${on} von ${all}) von selbst auf den anderen Servern neu. Die übrigen werden von Hand gestartet.`,
-    failures:
-      'Was bei den häufigsten Ausfällen passiert, berechnet aus der Installation, wie sie gelesen wurde:',
+    failures: 'Was bei den häufigsten Ausfällen passiert, berechnet aus der Planung:',
     switchUnknown: 'Es ist nicht bestätigt, dass ein zweiter Switch übernimmt.',
     bootDiskUnknown: 'Es ist nicht bestätigt, ob eine zweite, gespiegelte Disk übernimmt.',
     upsUnknown: 'Es ist nicht bestätigt, dass die Server dank einer USV sauber herunterfahren.',
@@ -515,6 +523,10 @@ export const report: Translation<typeof en> = {
   failures: {
     power: 'Der Strom fällt länger aus',
     powerHard: (hosts) => `Diese hängen an keiner Batterie und gehen sofort hart aus: ${hosts}.`,
+    powerUntested:
+      'Eine Batterie (USV) ist da. Ob die Server sauber herunterfahren, bevor sie leer ist, hat niemand getestet. Alle Systeme stehen, bis der Strom zurück ist.',
+    powerFailed:
+      'Eine Batterie (USV) ist da, doch beim letzten Test fuhren die Server nicht herunter, wie sie sollten: Sie können hart ausgehen, wenn sie leer ist, und Daten können Schaden nehmen. Alle Systeme stehen, bis der Strom zurück ist.',
     powerText:
       'Dank der Batterie (USV) fahren die Server sauber herunter, und es werden keine Daten beschädigt. Alle Systeme stehen still, bis der Strom zurück ist.',
     intro: 'So verhält sich der geplante Aufbau bei den häufigsten Ausfällen:',
@@ -537,7 +549,12 @@ export const report: Translation<typeof en> = {
     serverLocal:
       'Die virtuellen Maschinen dieses Servers stehen still, bis er repariert ist, oder werden auf einem anderen Server aus dem Backup wiederhergestellt.',
     serverStop: 'Einige oder alle Systeme stehen still, bis der Server repariert ist.',
+    planned: (what) =>
+      `Das ist aus der Planung berechnet. Das letzte Lesen fand Unterschiede: ${what}. Was es nicht gibt, kann auch nicht ausfallen.`,
     replicaLoss: 'Änderungen seit der letzten Kopie, meist wenige Minuten, gehen verloren.',
+    ifAsOne: 'wenn die beiden Switches als einer arbeiten können',
+    switchAsOne:
+      'Dazu müssen die beiden Switches als einer arbeiten können (Stacking oder MLAG): Ob diese das tun, hat noch niemand gesagt.',
     localDisks: (names) =>
       `Virtuelle Maschinen auf dem eigenen Zusatzspeicher des Servers (${names}) bleiben aus, bis er zurück ist.`,
     failedOne: 'dem ausgefallenen Server',
@@ -550,7 +567,7 @@ export const report: Translation<typeof en> = {
     dataDiskCeph: (pools) =>
       `Eine Disk von Ceph: Es gehen keine Daten verloren, weil es weitere Kopien gibt, und sie wird im laufenden Betrieb ersetzt. Die Pools daneben (${pools}) haben nur, was auf ihrem eigenen Server liegt.`,
     dataDiskSick: (pool, spare) =>
-      `Beim letzten Lesen fehlte schon eine Disk in ${pool} oder hatte Fehler: ${spare > 0 ? `${spare === 1 ? 'Eine weitere darf' : `${spare} weitere dürfen`} dort ausfallen, danach ist alles darauf verloren` : 'Eine weitere kann dort alles kosten, was darauf liegt'}.`,
+      `Beim letzten Lesen fehlte schon eine Disk in ${pool} oder hatte Fehler: ${spare > 0 ? `${spare === 1 ? 'Eine weitere darf dort ausfallen; mit der zweiten' : `${spare} weitere dürfen dort ausfallen; mit der nächsten`} ist alles darauf verloren` : 'Eine weitere kann dort alles kosten, was darauf liegt'}.`,
     dataDiskText:
       'Es gehen keine Daten verloren, weil es weitere Kopien gibt. Die Disk wird im laufenden Betrieb ersetzt.',
     systemDisk: 'Eine Boot-Disk',
@@ -571,6 +588,8 @@ export const report: Translation<typeof en> = {
     wayOutOpen: 'Der Weg ins Internet',
     wayOutOpenText:
       'Noch hat niemand gesagt, was ins Internet und von einem Netz ins andere führt. Fällt es aus, laufen die virtuellen Maschinen weiter, aber von aussen erreicht sie niemand.',
+    switchNowhere: (bridge, names) =>
+      `Auf ${bridge} geplant, die kein Server hat: ${names}. Schau auf den Servern, welche Bridge sie brauchen.`,
     switchVms: (bridge, names) =>
       `An ${bridge}, also ohne Netzwerk, wenn dessen Switch ausfällt: ${names}.`,
     switchStop:
@@ -943,14 +962,34 @@ export const report: Translation<typeof en> = {
     checksHead: ['Prüfung', 'Bestanden', 'Datum', 'Bemerkungen'],
     passed: 'ja',
     failed: 'nein',
+    skipped: 'nicht gemacht',
+    notYet: 'noch nicht gemacht',
+    messagesTo: (who) => `Meldungen über Ausfälle gehen an: ${who}.`,
+    over: (server) => `über ${server}`,
     untested:
       'Nicht getestet, denn jedes davon endet in einem Ausfall: Die Planung hat dort nichts, was übernimmt.',
     openTitle: 'Offene Punkte',
     noOpen: 'Der Plan hat keine offenen Warnungen und keine akzeptierten Risiken.',
-    openPoint: 'offen',
-    toDo: 'noch zu tun',
-    unchecked: 'noch nicht geprüft',
-    accepted: 'akzeptiertes Risiko',
+    openHead: ['Offener Punkt', 'Stand', 'Wer', 'Bis wann'],
+    kinds: {
+      change: 'offen',
+      broken: 'offen',
+      missing: 'offen',
+      nobody: 'offen',
+      test: 'offen',
+      warning: 'offen',
+      accepted: 'akzeptiertes Risiko',
+      step: 'noch zu tun',
+      unchecked: 'noch nicht geprüft',
+    },
+    changeLeft: (name, day, n, steps) =>
+      `Die Änderung „${name}“ wurde am ${day} abgebrochen; ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht${steps ? `: ${steps}` : ''}`,
+    testSkipped: (title) => `Test nicht gemacht: ${title}`,
+    testFailed: (title) => `Test nicht bestanden: ${title}`,
+    elsewhere: (tips, open) =>
+      `Nicht in dieser Liste: ${[tips > 0 && (tips === 1 ? '1 Empfehlung' : `${tips} Empfehlungen`), open > 0 && (open === 1 ? '1 Punkt, den niemand bestätigt hat' : `${open} Punkte, die niemand bestätigt hat`)].filter(Boolean).join(' und ')}. Die vollständige Dokumentation nennt sie.`,
+    signedBefore: (day) =>
+      `Am ${day} wurde ein Protokoll unterschrieben. Dies ist nicht jenes: Es sagt, wie es heute ist, und niemand hat es unterschrieben.`,
     ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',
     ownHead: ['Punkt', 'Wer', 'Bis wann'],
     givenTitle: 'Übergeben',

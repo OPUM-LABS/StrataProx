@@ -75,6 +75,12 @@ export const change: Translation<typeof en> = {
     prepareDetail: (host) =>
       `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Einrichtungsskript anwenden: Es steht unten, zusammen mit den Antworten für eine automatische Installation. Kopier es auf den Server und führ es einmal ohne und einmal mit \`--apply\` aus. Er tritt dem Cluster leer bei: keine Gäste darauf.`,
     portsTitle: (host) => `Switch-Ports für ${host}`,
+    portsFree:
+      'Niemand hat eingetragen, welches Kabel in welchem Port des Switches steckt: Nimm für jedes einen freien Port der richtigen Art, schreib auf, welcher es ist, und lass die Kabel, die schon stecken, in Ruhe.',
+    portsAbsent: (host, ports) =>
+      `Die Planung hat mehr Ports, als auf ${host} gelesen wurden: ${ports}. Sie stehen nicht in der Tabelle. Hat der neue Server sie auch nicht, nimm sie zuerst aus der Planung, sonst bricht sein Skript bei ihnen ab; hat er sie, steck sie ein, wie die Planung es sagt.`,
+    portsBack:
+      'Niemand hat eingetragen, welches Kabel in welchem Port des Switches steckt: Steck jedes wieder dorthin, wo es war, und schau dir die Beschriftungen an, bevor du eines ziehst.',
     title: (host) => `${host} dem Cluster hinzufügen`,
     detail: (host, first) =>
       `Den Beitritt auf ${host} ausführen. Er fragt nach dem root-Passwort von ${first} und übernimmt die Cluster-Konfiguration; danach erscheint ${host} in der Weboberfläche jedes Servers.`,
@@ -172,7 +178,7 @@ export const change: Translation<typeof en> = {
     cephStays: '# Ceph selbst (OSDs, Monitore) bleibt',
     unmap: '# danach die LUN auf dem Array freigeben',
     unmounts: '# die Dateien bleiben auf der Disk',
-    freesDisks: '# auf jedem Server: gibt seine Disks frei',
+    freesDisks: '# gibt seine Disks frei',
     removeDetail: {
       ceph: 'Erst wenn nichts mehr darauf liegt. Pool und Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst.',
       local:
@@ -291,6 +297,11 @@ export const change: Translation<typeof en> = {
     monAdd:
       '# wenn weniger blieben: auf einem Server, der bleibt und keinen hat, vor allem anderen',
     monNew: '# ein Monitor anstelle des abgehenden',
+    localTitle: (host) => `Retten, was es nur auf ${host} gibt`,
+    localDetail: (host, what) =>
+      `Das liegt auf Disks von ${host} und sonst nirgends: ${what}. Geht der Server, geht es mit ihm, mit oder ohne Backup. Frag, wem es gehört, kopier auf einen anderen Speicher, was noch gebraucht wird, und schau die Kopie an, bevor hier etwas anderes geschieht. Hak das erst ab, wenn niemand mehr etwas davon braucht.`,
+    localPool: '# was im Pool liegt',
+    localStorage: '# was in diesem Speicher liegt',
     guestsTitle: (host) => `Jeden Gast von ${host} wegziehen`,
     guestsDetail: (host, ha, replication) =>
       `${ha ? `Der Wartungsmodus zieht die HA-Gäste von ${host} weg und hält neue fern; jeden anderen Gast von Hand migrieren.` : `Jeden Gast von ${host} migrieren.`}${replication ? ` Replikationsjobs von oder zu ${host} müssen auch weg: löschen und neue zu einem Server anlegen, der bleibt.` : ''} Erst weitermachen, wenn auf ${host} nichts mehr läuft.`,
@@ -390,6 +401,8 @@ export const change: Translation<typeof en> = {
         : `Die ${n} Server, die bleiben, sind online; ${dead} fehlt.`,
     online: (n) => (n === 1 ? 'Der Server ist online.' : `Alle ${n} Server sind online.`),
     linksUnknown: 'Die Corosync-Links liessen sich nicht lesen.',
+    linksFollow:
+      'Corosync-Links sind unten, wie die zum Server, der aus ist. Schau nochmals, sobald er zurück ist.',
     linksDown: 'Mindestens ein Corosync-Link ist unterbrochen.',
     linksOk: 'Jeder Corosync-Link steht.',
     cephUnknown: 'Der Zustand von Ceph liess sich nicht lesen.',
@@ -401,6 +414,13 @@ export const change: Translation<typeof en> = {
     cephDuring: (what) =>
       `Ceph ist im Moment nicht gesund. Das ist normal, solange es Daten verschiebt: ${what}`,
     cephBad: (what) => `Ceph ist nicht gesund: ${what}`,
+    outNow: (host) => `${host} ist aus, weil daran gearbeitet wird.`,
+    cephFollows: (what) =>
+      `Ceph fehlen die Disks des Servers, der aus ist: ${what}. Sobald er zurück ist, wird es wieder gesund.`,
+    readSays: (what) => `Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
+    osdsNext: (host, has, want) =>
+      `${has} von ${want} geplanten Disks von ${host} sind in Ceph: Ein Schritt dieses Plans setzt sie ein.`,
+    osdsMissing: (host, has, want) => `${host}: ${has} von ${want} geplanten Disks sind in Ceph`,
     haBad: (what) => `HA hat Probleme: ${what}`,
     haOk: 'Kein HA-Dienst ist in einem Fehlerzustand.',
     storageOff: (host, ids) => `${host}: Speicher nicht aktiv: ${ids}`,
@@ -435,19 +455,23 @@ export const change: Translation<typeof en> = {
       rooms: 'Räume',
       settings: 'Einstellungen',
     },
-    left: (n) =>
+    left: (n, settled) =>
       n === 0
-        ? 'Abgebrochen, bevor auf den Servern etwas geändert war'
-        : n === 1
-          ? 'Abgebrochen nach 1 Schritt, der auf den Servern gemacht ist'
-          : `Abgebrochen nach ${n} Schritten, die auf den Servern gemacht sind`,
+        ? 'Abgebrochen, bevor auf den Servern etwas geändert wurde'
+        : settled
+          ? `Abgebrochen nach ${n === 1 ? '1 Schritt' : `${n} Schritten`}`
+          : n === 1
+            ? 'Abgebrochen nach 1 Schritt, der auf den Servern noch gemacht ist'
+            : `Abgebrochen nach ${n} Schritten, die auf den Servern noch gemacht sind`,
+    settled: (who, day) =>
+      `Seither erledigt${day ? `: notiert am ${day}` : ''}${who ? `, darum gekümmert hat sich ${who}` : ''}`,
     open: (n) => (n === 1 ? '1 Schritt war nicht abgehakt' : `${n} Schritte waren nicht abgehakt`),
   },
   firewall: {
     oldTitle: 'Nicht mehr nötige Firewall-Regeln entfernen',
     title: 'Die Firewall-Regeln anpassen',
     detail:
-      'StrataProx hat die Firewall des Clusters nicht gelesen und nennt deshalb nur, was sich ändert: nie die ganze Datei durch eine aus einem Plan ersetzen. Gibt es die Datei nicht oder ist die Firewall aus, diesen Schritt überspringen. Bei eigenen Regeln dieselben Adressen überall dort ergänzen oder entfernen, wo die anderen Server stehen.',
+      'Hier steht nur, was sich ändert: nie die ganze Datei durch eine aus einem Plan ersetzen. Gibt es die Datei nicht oder ist die Firewall aus, diesen Schritt überspringen. Bei eigenen Regeln dieselben Adressen überall dort ergänzen oder entfernen, wo die anderen Server stehen.',
     status: '# „disabled“: diesen Schritt überspringen',
     now: '# was jetzt da ist',
     file: 'Was sich in /etc/pve/firewall/cluster.fw ändert',
@@ -612,9 +636,25 @@ export const change: Translation<typeof en> = {
     disksUnknownList: 'in Gebrauch, niemand weiss wofür:',
     disksGuests: (host) => `darauf können Gäste von ${host} liegen`,
     disksNoGuests: 'kein Gast darauf, wie gelesen',
+    zapStop: 'STOPP: Diese Disk muss bleiben',
     zapList: '# die Disks, die noch ein altes OSD tragen: nur diese',
     zapGuess: 'nach Grösse und Anzahl waren es diese, vergleich sie mit der Liste:',
-    zapNever: (pools) => `NIE diese, auf ihnen liegt ${pools}:`,
+    newBoot: (size) =>
+      `Neue Disk für das System${size ? `, mindestens ${size}` : ''}: Auf den alten Boot-Disks liegen Gäste, und die bleiben erhalten`,
+    needsBoot: (n) =>
+      `Leg ${n === 1 ? 'eine neue Disk' : `${n} neue Disks`} für das System bereit, bevor du beginnst: Auf den alten Boot-Disks liegen Gäste, und sie bleiben erhalten.`,
+    bootWere: (host) =>
+      `Die Boot-Disks von ${host}, wie zuletzt gelesen; ein neuer Server hat andere:`,
+    bootNew: (host) =>
+      `Neue Disks: Was auf den alten Boot-Disks von ${host} liegt, muss bleiben. Nimm die alten zuerst heraus.`,
+    bootNot: 'NIE diese, was darauf liegt, wäre weg:',
+    zapNever: 'NIE diese, was darauf liegt, wäre weg:',
+    keptMaybe: 'Boot-Disk, darauf können Gäste liegen',
+    keptUnknown: 'in Gebrauch, niemand weiss wofür',
+    systemNew: (never) =>
+      `Das System kommt auf neue Disks${never ? `, nie auf eine von diesen: ${never}` : ''}.`,
+    systemAsBefore: (boot, never) =>
+      `Das System kommt wie vorher auf die Boot-Disks${boot ? ` (${boot})` : ''}${never ? `, nie auf eine von diesen: ${never}` : ''}.`,
     zap: '# einmal für jede davon: löscht sie, die Kopien liegen auf den anderen Servern',
     backTitle: (host) => `Zurückholen, was es nur auf ${host} gab`,
     backDetail:
@@ -624,7 +664,8 @@ export const change: Translation<typeof en> = {
     importOther: (storage) =>
       `# ${storage}: Seine Disks sind wieder da; LVM erscheint von selbst, ein Verzeichnis braucht seinen Mount-Punkt`,
     importSystem: '# der Pool der alten Boot-Disks, unter einem anderen Namen',
-    exportSystem: '# sobald die Gäste laufen, können die alten Boot-Disks weg',
+    exportSystem:
+      '# nimm die alten Boot-Disks heraus und behalte sie, bis jeder Gast darauf ein Backup hat, das du angeschaut hast',
     storageActive: '# muss active sagen',
     homeTitle: (host) => `Die Gäste zurück auf ${host} verschieben`,
     homeDetail: (host) =>
@@ -850,6 +891,13 @@ export const change: Translation<typeof en> = {
       '# ersetzt alle Gruppen des Benutzers: andere, in denen er ist, mit Kommas dazuschreiben',
     userGone: '# nicht mehr geplant; ohne das Konto meldet sich damit niemand mehr an',
     jobGone: '# nicht mehr geplant; seine Backups bleiben',
+    whole: (detail) =>
+      `Andere haben diesen Cluster eingerichtet, und niemand hat gelesen, ob er das schon hat. Darum steht der Schritt ganz hier: Er legt an, was fehlt, und darf nochmals laufen, wo es schon da ist. Der Schritt wie geplant: ${detail}`,
+    haPick:
+      'niemand hat welche gewählt: Diese laufen jetzt und können umziehen. Welche die HA überwacht, wählst du auf der Seite jeder VM: „Bei einem Ausfall auf einem anderen Server neu starten (HA)“',
+    messages:
+      'Führ das auf einem beliebigen Server aus. Es legt an, was an Ziel und Regeln fehlt, setzt Vorhandenes auf deine Angaben und schickt eine Testmeldung. Passwort oder Token setzt du selbst ein; es bleibt nur auf den Servern. Schau danach, ob die Meldung angekommen ist.',
+    groupThere: '# meldet, dass es sie gibt, wo es sie gibt: dann weiter',
     keepKey: '# nur wenn die Backups verschlüsselt sind: Mit dem Eintrag geht auch der Schlüssel',
     storageStays: '# die Adresse eines Eintrags ist fest; die Backups bleiben auf dem Server',
     keyBack: '# nur wenn die Backups verschlüsselt sind',
@@ -872,6 +920,8 @@ export const change: Translation<typeof en> = {
       'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu. Was nur ein Server ausführen kann, steht solange still.',
     repair:
       'Was ausgefallen ist, fehlt schon. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
+    leaves:
+      'Der Server, der geht, ist danach weg, die anderen laufen weiter. VMs ziehen zuerst auf sie um und laufen dabei weiter; Container starten beim Umzug neu.',
     repairMore:
       'Was ausgefallen ist, fehlt schon. In diesem Plan steht mehr als die Reparatur: Die Planung wurde inzwischen bearbeitet, und diese Schritte betreffen auch andere Server.',
     slower:

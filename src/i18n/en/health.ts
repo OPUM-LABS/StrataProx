@@ -47,6 +47,8 @@ export const health = {
     buy: 'To buy',
     spare: 'No longer needed',
     more: (euro: string) => `${euro} more a year for Proxmox subscriptions`,
+    once: (from: string, to: string, missing: number) =>
+      `Paid once: ${from} → ${to}${missing > 0 ? `, ${missing} ${missing === 1 ? 'line has' : 'lines have'} no price yet` : ''}`,
     less: (euro: string) => `${euro} less a year for Proxmox subscriptions`,
     done: (what: string) => `Done: ${what}`,
     undo: 'Undo',
@@ -109,7 +111,10 @@ export const health = {
         'Leave out the second cable of the servers that find no port for it: they then hang on one switch',
       maintenanceHere: 'Use this switch for remote maintenance alone',
       countGuests: 'Count with the VMs in the list',
+      switchSockets: 'Order the switch with the sockets of the servers',
       serverModules: 'RJ45 modules (10GBASE-T) into the SFP+ slots',
+      modulesAndOut:
+        'RJ45 modules (10GBASE-T) into the SFP+ slots; leave out the second cable where no module fits: that server then hangs on one switch',
       cablesBack: 'Plug the cables in again that were left out',
       shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,
@@ -151,7 +156,7 @@ export const health = {
     intro: 'What the checks find in this project, the most important first.',
     introChange: (name: string) =>
       `The change “${name}” is open: this is about the cluster as it will be.`,
-    now: 'Broken on the cluster right now',
+    now: 'Broken on the cluster at the last read',
     nowText:
       'This page is about the design. What is broken, and what to do about it, stands under Operation:',
     first: 'Begin here',
@@ -201,16 +206,20 @@ export const health = {
     portList: {
       title: 'Ports of each server',
       titleOne: 'Ports of the server',
+      asList: 'The ports as a list',
       free: 'free',
       theSwitch: 'Switch',
       switches: (letters: string) => `Switch ${letters}`,
       server: 'to the other servers',
       router: 'internet router',
       oneSwitch: 'only on one switch',
-      noCable: (n: number) => (n === 1 ? 'one without a cable' : `${n} without a cable`),
+      noCable: (ports: string) => `${ports} without a cable`,
       open: 'Opens this port under “Server ports”',
       down: 'down',
       lost: 'down in the simulated failure',
+      part: (n: number, of: number) => `${n} of ${of} down in the simulated failure`,
+      modules: (n: number) =>
+        n === 1 ? 'one slot with an RJ45 module' : `${n} slots with an RJ45 module`,
       failure: (what: string) => `Simulated: ${what}`,
     },
   },

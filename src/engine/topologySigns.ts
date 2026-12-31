@@ -2,7 +2,7 @@ import { switchFaces } from './switchFaces.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/routes.ts';
-import { planStorages } from '../model/extraStorage.ts';
+import { isLocal, storageNodes, planStorages } from '../model/extraStorage.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import { nameableDevices } from '../model/naming.ts';
 import { switchIndex, switchKey } from '../model/switches.ts';
@@ -249,6 +249,7 @@ export function liveState(
   const signs: PlacedSign[] = [];
   const unread: string[] = [];
   let down = 0;
+  const away = new Set<number>();
   let links = 0;
   const inactive = new Map<string, string[]>();
   for (const n of allNodes(config)) {
@@ -260,6 +261,7 @@ export function liveState(
       .sort((a, b) => at(b) - at(a))[0];
     if (witness && !witness.live.online!.includes(host)) {
       down++;
+      away.add(n.index);
       signs.push({ kind: 'down', text: t.server(host), place: { on: 'server', node: n.index } });
       // Its links and storages went with it, and its own read is from before.
       continue;
@@ -294,13 +296,17 @@ export function liveState(
   }
   let storages = 0;
   for (const p of planStorages(config)) {
-    const on = inactive.get(p.id);
+    // What is on the disks of a server goes with it.
+    const gone = away.size > 0 && isLocal(p) && storageNodes(config, p).every((n) => away.has(n)); // prettier-ignore
+    const on = inactive.get(p.id) ?? (gone ? allNodes(config).filter((n) => away.has(n.index)).map((n) => n.hostname) : undefined); // prettier-ignore
     if (!on) continue;
     storages++;
     const id = p.kind === 'ceph' ? 'ceph' : p.main ? 'shared-storage' : `extra-${p.index}`;
     signs.push({ kind: 'down', text: t.storage(p.id, on.join(', ')), place: { on: 'box', id } });
   }
-  const oldest = facts.reduce((a, b) => (at(b) < at(a) ? b : a));
+  // The read of a server that is away is from before.
+  const alive = Object.entries(reads).flatMap(([n, f]) => (away.has(Number(n)) ? [] : [f]));
+  const oldest = (alive.length > 0 ? alive : facts).reduce((a, b) => (at(b) < at(a) ? b : a));
   return { signs, readAt: oldest.collectedAt, servers: down, links, storages, unread };
 }
 

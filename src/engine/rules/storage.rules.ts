@@ -1,3 +1,4 @@
+import { allNodes } from '../networkRenderer.ts';
 import { guestDataTb } from '../guestLoad.ts';
 import { withoutServers } from '../../model/serverEdit.ts';
 import { pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
@@ -14,6 +15,7 @@ import { namedNics, nodesWithOwnPorts } from '../../model/nicNames.ts';
 import { portCable } from '../cables.ts';
 import { misfitOf, plugName, plugOf } from '../plugs.ts';
 import {
+  planForNode,
   meshEnds,
   pathsApart,
   planNetwork,
@@ -1106,27 +1108,35 @@ export const storageRules: Rule[] = [
  * With the bandwidth of the link (all members of a bond).
  */
 function storagesPerLink(config: ProjectConfig): { link: string; gbps: number; ids: string[] }[] {
-  const plan = planNetwork(config);
+  const base = planNetwork(config);
   const storages = planStorages(config);
   const ethernet = storages.filter(onEthernet).map((p) => p.id);
   const ceph = storages.filter((p) => p.kind === 'ceph').map((p) => p.id);
-  const out = new Map<string, Set<string>>();
-  for (const a of plan.assignments) {
-    const ids =
-      a.role === 'storage'
-        ? ethernet
-        : a.role === 'cephPublic' || a.role === 'cephCluster'
-          ? ceph
-          : [];
-    if (!ids.length) continue;
-    const set = out.get(a.link) ?? new Set<string>();
-    for (const id of ids) set.add(id);
-    out.set(a.link, set);
+  const out = new Map<string, { ids: Set<string>; gbps: number; hosts: string[] }>();
+  const nodes = allNodes(config);
+  // A server with other ports has its storages on other links.
+  for (const { index, hostname } of nodes) {
+    const plan = planForNode(config, index, base);
+    for (const a of plan.assignments) {
+      const ids =
+        a.role === 'storage'
+          ? ethernet
+          : a.role === 'cephPublic' || a.role === 'cephCluster'
+            ? ceph
+            : [];
+      if (!ids.length) continue;
+      const l = plan.links.find((x) => x.name === a.link);
+      const gbps = l ? l.gbps * l.members.length : Infinity;
+      const at = out.get(a.link) ?? { ids: new Set<string>(), gbps, hosts: [] };
+      for (const id of ids) at.ids.add(id);
+      at.gbps = Math.min(at.gbps, gbps);
+      if (!at.hosts.includes(hostname)) at.hosts.push(hostname);
+      out.set(a.link, at);
+    }
   }
-  return [...out].map(([link, ids]) => {
-    const l = plan.links.find((x) => x.name === link);
-    return { link, gbps: l ? l.gbps * l.members.length : Infinity, ids: [...ids] };
-  });
+  return [...out].map(([link, { ids, gbps, hosts }]) => ({
+    ...{ link: hosts.length < nodes.length ? `${hosts.join(', ')}: ${link}` : link, gbps, ids: [...ids] }, // prettier-ignore
+  }));
 }
 
 /** Links that carry the shared storage: as their purpose, or as a role assigned onto them. */

@@ -159,7 +159,8 @@ describe('a socket that does not fit', () => {
     for (const f of switchFaces(c, planNetwork(c)).filter((x) => x.id === '1'))
       for (const k of f.cables.filter((x) => x.of === 'server' && x.speed === '10G'))
         c = withoutCable(c, k.row!.node, k.key.split('/')[1]!, true);
-    expect(found(c, 'spof.single-uplink')!.title).toContain('pve1');
+    // On all of them alike, so no server is named.
+    expect(found(c, 'spof.single-uplink')!.title).toContain('bond0 (VMs)');
     expect(evaluate(c).score).toBeLessThan(before);
     const back = solutions(c, 'spof.single-uplink').find((x) => x.id === 'cablesBack')!;
     expect(back.config.network.noCable).toBeUndefined();
@@ -278,7 +279,7 @@ describe('the ports beside the design check', () => {
     c = withoutCable(c, 1, vms.ref, true);
     const own = lines(c).find((g) => g.hosts.includes('pve1'))!;
     expect(own.hosts).toEqual(['pve1']);
-    expect(own.lines.find((l) => l.ref === vms.ref)!.warning).toBe('one without a cable');
+    expect(own.lines.find((l) => l.ref === vms.ref)!.warning).toBe('nic4 without a cable');
     const d = two(8);
     const plan = planNetwork(d);
     const { lost } = simulateFailure(d, plan, { kind: 'server', node: 1 });

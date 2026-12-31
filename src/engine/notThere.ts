@@ -1,4 +1,4 @@
-import { planStorages } from '../model/extraStorage.ts';
+import { planStorages, storageNodes } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -15,7 +15,15 @@ export function notThere(
 ): { bridges: ReadonlySet<string>; storages: ReadonlySet<string> } {
   const reads = Object.values(currentReads(servers));
   const none = { bridges: new Set<string>(), storages: new Set<string>() };
-  if (reads.length < allNodes(config).length || reads.length === 0) return none;
+  if (reads.length === 0) return none;
+  // One that belongs to the cluster and was not read may be the one that has it; a new server that
+  // nobody has read yet changes nothing of what the others say.
+  const members = new Set(reads.flatMap((f) => f.cluster?.nodes ?? []));
+  const unread = allNodes(config).filter((n) => !currentReads(servers)[String(n.index)]);
+  if (unread.some((n) => members.size === 0 || members.has(n.hostname))) return none;
+  const left = new Set(unread.map((n) => n.index));
+  /** It is meant for servers of which none was read. */
+  const onlyUnread = (on: readonly number[]) => on.length > 0 && on.every((n) => left.has(n));
   const ifaces = new Set(reads.flatMap((f) => f.live.ifaces.map((i) => i.name)));
   // Whatever one of them knows of a storage, in whichever part of the read.
   const known = new Set(
@@ -28,6 +36,6 @@ export function notThere(
   );
   return {
     bridges: ifaces.size === 0 ? none.bridges : new Set(plan.bridges.map((b) => b.name).filter((n) => !ifaces.has(n))), // prettier-ignore
-    storages: known.size === 0 ? none.storages : new Set(planStorages(config).filter((p) => p.kind !== 'ceph').map((p) => p.id).filter((id) => !known.has(id))), // prettier-ignore
+    storages: known.size === 0 ? none.storages : new Set(planStorages(config).filter((p) => p.kind !== 'ceph' && !onlyUnread(storageNodes(config, p))).map((p) => p.id).filter((id) => !known.has(id))), // prettier-ignore
   };
 }

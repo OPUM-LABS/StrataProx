@@ -31,8 +31,10 @@ export const serversHaveTen = (c: ProjectConfig): boolean =>
 
 /** What somebody said of the servers, there or at each of their ports. */
 export function serversJack(c: ProjectConfig): SwitchPlug | null {
-  const said = c.network.jacks?.servers;
-  if (said) return said;
+  return chosenJack(c) ?? c.network.jacks?.servers ?? null;
+}
+/** The cables chosen for all of these ports have the same plug: that says it as well. */
+function chosenJack(c: ProjectConfig): SwitchPlug | null {
   const refs = tenRefs(c.network.nicGroups);
   const choices = refs.map((r) => c.network.cables?.[r]);
   const plugs = new Set(choices.map((x) => x?.kind && plugOfChoice(x)));
@@ -58,27 +60,74 @@ export const plannedSwitchJack = (c: ProjectConfig, id: SwitchId): SwitchPlug =>
 export const jackOpen = (c: ProjectConfig): boolean =>
   c.meta.running !== true && serversHaveTen(c) && serversJack(c) === null && anySwitch(c) === null;
 
-/** What somebody says of the servers; what was chosen for single ports against it goes. */
+/** Without the cables that were chosen for single ports and do not go into this socket. */
+function withFitting<T extends Pick<ProjectConfig['network'], 'cables' | 'nicGroups'>>(
+  part: T,
+  plug: SwitchPlug | null,
+): T {
+  const refs = new Set(tenRefs(part.nicGroups));
+  const cables = Object.fromEntries(
+    Object.entries(part.cables ?? {}).flatMap(([ref, x]) => {
+      if (!refs.has(ref) || !x.kind || plugOfChoice(x) === plug) return [[ref, x]];
+      const rest = omit(x, 'kind', 'module');
+      return Object.keys(rest).length > 0 ? [[ref, rest]] : [];
+    }),
+  );
+  const next: T = { ...part, cables };
+  if (Object.keys(cables).length === 0) Reflect.deleteProperty(next, 'cables');
+  return next;
+}
+
+/** What somebody says of these servers, with ports of their own: the others keep what they have. */
+export function withOwnJack(
+  c: ProjectConfig,
+  nodes: readonly number[],
+  plug: SwitchPlug | null,
+): ProjectConfig {
+  const { nodePorts } = c.network;
+  if (!nodePorts) return c;
+  const next = Object.fromEntries(
+    Object.entries(nodePorts).map(([n, own]) => {
+      if (!nodes.includes(Number(n))) return [n, own];
+      const fit = withFitting(own, plug);
+      return [n, plug ? { ...fit, jack: plug } : omit(fit, 'jack')];
+    }),
+  );
+  return { ...c, network: { ...c.network, nodePorts: next } };
+}
+
+/** What somebody says of the servers that share their ports, and of those nobody said it of. */
 export function withServersJack(c: ProjectConfig, plug: SwitchPlug | null): ProjectConfig {
-  const fit = <T extends Pick<ProjectConfig['network'], 'cables' | 'nicGroups'>>(part: T): T => {
-    const refs = new Set(tenRefs(part.nicGroups));
-    const cables = Object.fromEntries(
-      Object.entries(part.cables ?? {}).flatMap(([ref, x]) => {
-        if (!refs.has(ref) || !x.kind || plugOfChoice(x) === plug) return [[ref, x]];
-        const rest = omit(x, 'kind', 'module');
-        return Object.keys(rest).length > 0 ? [[ref, rest]] : [];
-      }),
-    );
-    const next: T = { ...part, cables };
-    if (Object.keys(cables).length === 0) Reflect.deleteProperty(next, 'cables');
-    return next;
-  };
-  const network = fit(c.network);
-  if (network.nodePorts)
+  const network = withFitting(c.network, plug);
+  // Those with ports of their own stay as somebody has said it, there or here for all of them.
+  const said = c.network.jacks?.servers;
+  if (network.nodePorts && said)
     network.nodePorts = Object.fromEntries(
-      Object.entries(network.nodePorts).map(([n, own]) => [n, fit(own)]),
+      Object.entries(network.nodePorts).map(([n, own]) => [n, own.jack || tenRefs(own.nicGroups).length === 0 ? own : { ...own, jack: said }]), // prettier-ignore
     );
   return withJacks({ ...c, network }, { ...c.network.jacks, servers: plug ?? undefined });
+}
+
+type Cables = ProjectConfig['network']['cables'];
+const noModules = <T extends { cables?: Cables }>(part: T): T => {
+  if (!Object.values(part.cables ?? {}).some((x) => x.module)) return part;
+  const left = Object.fromEntries(
+    Object.entries(part.cables!).flatMap(([ref, x]) => {
+      const rest = x.module ? omit(x, 'kind', 'module') : x;
+      return Object.keys(rest).length > 0 ? [[ref, rest]] : [];
+    }),
+  );
+  const next: T = { ...part, cables: left };
+  if (Object.keys(left).length === 0) Reflect.deleteProperty(next, 'cables');
+  return next;
+};
+function withoutModules(c: ProjectConfig): ProjectConfig {
+  const network = noModules(c.network);
+  if (network.nodePorts)
+    network.nodePorts = Object.fromEntries(
+      Object.entries(network.nodePorts).map(([n, own]) => [n, noModules(own)]),
+    );
+  return { ...c, network: network === c.network ? { ...network } : network };
 }
 
 export function withSwitchJack(
@@ -90,7 +139,9 @@ export function withSwitchJack(
   for (const id of ids)
     if (plug) switches[id] = plug;
     else delete switches[id];
-  const next = withJacks(c, { ...c.network.jacks, switches });
+  // With slots at both ends the modules that turned them into RJ45 are of no use.
+  const slots = plug === 'sfp' && Object.keys(c.network.jacks?.switches ?? {}).every((id) => switches[id as SwitchId] === 'sfp'); // prettier-ignore
+  const next = withJacks(slots ? withoutModules(c) : c, { ...c.network.jacks, switches });
   const faces = { ...c.switchFaces?.faces };
   // What was said of single ports before goes with it.
   for (const id of ids) {

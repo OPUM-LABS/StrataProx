@@ -14,7 +14,7 @@ import { useReadOutcome } from '../../store/takeReads.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { Button } from '../ui/Button.tsx';
 import { StopRead } from './StopRead.tsx';
-import { useAway } from './useAway.ts';
+import { useAwayHost } from './useAway.ts';
 import { useReading } from './useReading.ts';
 import { useSettingUp } from './useSettingUp.ts';
 
@@ -46,9 +46,9 @@ export function ReadLine({
   const outcome = useReadOutcome(activeId);
   const reading = useReading(into);
   const settingUp = useSettingUp();
-  const away = useAway(reading);
   const nodes = useProject((s) => s.config.cluster.deployment === 'cluster' ? s.config.cluster.nodeCount : 1); // prettier-ignore
   const { cluster, backup, failed, busy } = reading;
+  const away = useAwayHost(cluster, failed);
   const at = useMemo(
     () =>
       Object.values(currentReads(servers))

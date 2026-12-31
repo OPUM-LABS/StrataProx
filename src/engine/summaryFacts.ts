@@ -1,3 +1,5 @@
+import { hearsFailures, targetsOf } from './notifications.ts';
+import { allNodes } from './networkRenderer.ts';
 import { backupJobsOf, jobGuests } from './backupJobs.ts';
 import { poolSize } from './poolSize.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -47,7 +49,12 @@ export interface FactGroup {
 }
 
 /** What the documents say elsewhere, and a comparison would miss. */
-export function addressFacts(config: ProjectConfig, locale: Locale = 'en'): FactGroup {
+export function addressFacts(
+  config: ProjectConfig,
+  locale: Locale = 'en',
+  /** What the servers say that they ask. */
+  read: readonly string[] = [],
+): FactGroup {
   const M = MESSAGES[locale];
   const { sheet } = M.engine.install;
   const { gateway, dnsServer } = config.network.addressing;
@@ -62,6 +69,7 @@ export function addressFacts(config: ProjectConfig, locale: Locale = 'en'): Fact
       [
         labels.timeServers,
         time.join(', ') ||
+          read.join(', ') ||
           (config.meta.running && !config.meta.built ? values.timeOpen : values.timeDebian),
       ],
     ],
@@ -84,6 +92,8 @@ export function summaryFacts(
   const d = plan.derived;
   const storageNet = storageNetwork(config, plan);
   const ways = storageWays(config, plan);
+  /** Servers with other ports, where the storage goes the way of the VMs. */
+  const sharedSomewhere = allNodes(config).filter((n) => storageNetwork(config, planForNode(config, n.index, plan)).shared !== null).map((n) => n.hostname).join(', '); // prettier-ignore
   const { cluster, network, storage, backup } = config;
   const ssd = ssdClasses(config);
   // Also those a switch gives a port, which the server does not know of.
@@ -101,6 +111,7 @@ export function summaryFacts(
     backup.features.vlanAwareBridges && v.vlanAwareBridges,
   ].filter(Boolean);
   const sec = config.security;
+  const heard = targetsOf(config).filter(hearsFailures).map((x) => (x.kind === 'smtp' ? x.to.join(', ') : x.kind === 'gotify' ? 'Gotify' : 'Webhook')).filter(Boolean); // prettier-ignore
   const security = [
     d.usesPbs && backup.encrypt && v.backupsEncrypted,
     sec.osdEncryption && hasCeph(config) && v.osdsEncrypted,
@@ -178,8 +189,14 @@ export function summaryFacts(
           L.storageNetwork,
           plan.mesh
             ? v.fullMesh(labels.meshMode[plan.mesh.mode])
-            : storageNet.links.length > 0 && storageNet.shared === null
-              ? v.dedicated
+            : storageNet.links.length > 0 &&
+                !(
+                  sharedSomewhere.split(', ').length === allNodes(config).length && sharedSomewhere
+                ) &&
+                ways.length === 0
+              ? sharedSomewhere
+                ? v.partly(sharedSomewhere)
+                : v.dedicated
               : ways.length > 0
                 ? ways.map((w) => `${w.roles.map((r) => labels.trafficRole[r]).join(', ')}: ${w.withVms ? v.withVms(w.link) : w.link}`).join('; ') // prettier-ignore
                 : v.shared,
@@ -259,6 +276,7 @@ export function summaryFacts(
         [L.features, features.join(', ') || v.none],
         // What is not switched on has a chapter of its own; “none” would only sound careless.
         ...(security.length > 0 ? [[L.security, security.join(', ')] as [string, string]] : []),
+        ...(heard.length > 0 ? [[L.messages, heard.join('; ')] as [string, string]] : []),
         ...(powerPlan(config) === null
           ? []
           : ([[L.ups, v.ups(powerPlan(config)!.count, leastRuntime(config))]] as [

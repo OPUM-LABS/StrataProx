@@ -137,7 +137,7 @@ export const storage: Translation<typeof en> = {
       `Lokaler Speicher bleibt auf seinem Server: Fällt der Server aus, kann HA die Gäste mit Disks darauf nicht auf einem anderen starten. Gäste unter HA auf gemeinsamen Speicher legen und lokalen Speicher für Gäste nutzen, die warten können${zfs ? ', oder den ZFS-Pool mit Replikationsjobs auf die anderen Server replizieren' : ''}.`,
   },
   'storage.shared-storage-link': {
-    label: 'Jeder Speicher hat einen eigenen Link',
+    label: 'Kein Link trägt mehrere Speicher',
     title: (links) => `Mehrere Speicher teilen sich einen Link: ${links}`,
     detail:
       'Ihr Verkehr konkurriert: Ein Backup auf ein NAS oder eine Ceph-Recovery bremst die VM-Disks des anderen Speichers. Jedem Speicher eigene NICs geben oder die Bandbreite von Backups und Migrationen begrenzen.',
@@ -210,7 +210,7 @@ export const storage: Translation<typeof en> = {
     label: 'ZFS für die VMs liegt nicht auf Festplatten',
     title: 'VMs mit ZFS auf Festplatten',
     detail:
-      'Festplatten schaffen wenige Zugriffe pro Sekunde, und mehrere VMs brauchen viele gleichzeitig. Ein Cache überdeckt das nur zum Teil. Die VMs auf SSDs legen und die Festplatten für grosse Dateien und Backups behalten. Müssen es Festplatten sein, eher Spiegel als RAIDZ verwenden; der Abschnitt „ZFS-Cache“ sagt, welche Ergänzungen helfen.',
+      'Festplatten schaffen wenige Zugriffe pro Sekunde, und mehrere VMs brauchen viele gleichzeitig. Ein Cache überdeckt das nur zum Teil. Die VMs auf SSDs legen und die Festplatten für grosse Dateien und Backups behalten. Müssen es Festplatten sein, eher Spiegel als RAIDZ verwenden; welche Ergänzungen helfen, steht in der Planung unter Speicher, „ZFS-Cache“.',
   },
   'storage.consumer-zfs': {
     label: 'ZFS für die VMs liegt auf Enterprise-SSDs',
@@ -237,7 +237,7 @@ export const storage: Translation<typeof en> = {
       'Fällt ein Server aus, sind die Disks seiner Gäste mit weg, und HA kann auf einem anderen nichts starten. ZFS mit Replikation oder einen gemeinsamen Speicher wählen oder HA ausschalten.',
   },
   'storage.local-single': {
-    label: 'Gäste hängen nicht an den Disks eines Servers',
+    label: 'Der Speicher für neue VMs liegt nicht nur auf den Disks eines Servers',
     title: 'Die Disks jedes Gastes liegen nur auf einem Server',
     detail:
       'Fällt ein Server aus, stehen seine Gäste, bis er zurück ist oder sie aus einem Backup kommen. Beim Verschieben eines Gastes werden seine Disks kopiert, das dauert länger. Für eine kleine Umgebung mit guten Backups reicht das; für mehr eignen sich ZFS mit Replikation oder ein gemeinsamer Speicher.',

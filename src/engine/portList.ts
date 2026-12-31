@@ -1,3 +1,4 @@
+import { portCable } from './cables.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -31,6 +32,10 @@ export interface PortLine {
   free: boolean;
   /** Down in the simulated failure. */
   lost: boolean;
+  /** So many of its ports are down in it, not all. */
+  part: number;
+  /** So many of its slots need a module for an RJ45 cable. */
+  modules: number;
   /** Lit together with the live topology. */
   lane: string | null;
 }
@@ -63,27 +68,37 @@ function linesOf(
   const alone = new Set(
     switchCount(config) < 2
       ? []
-      : [...singleSwitchLinks(config, own, node), ...bridgesOnOne(config, own)].map((l) => l.link),
+      : [...singleSwitchLinks(config, own, node), ...bridgesOnOne(config, own, node)].map(
+          (l) => l.link,
+        ),
   );
+  const { trafficRole } = MESSAGES[locale].common.labels;
+  /** One colour stands for the storage and for moving VMs: in words it is what really runs there. */
+  const storageOn = (link: string | null) =>
+    [...new Set(own.assignments.filter((a) => a.link === link && ['storage', 'storage2', 'migration'].includes(a.role)).map((a) => trafficRole[a.role]))].join(', '); // prettier-ignore
   const out: PortLine[] = [];
+  /** The link of each line: two bonds with the same use are two lines, each with its cables. */
+  const linkOf = new Map<PortLine, string | null>();
   for (const p of ports) {
     const nic = p.kind === 'nic' ? own.nics.find((n) => n.name === p.name) : undefined;
     const link = own.links.find((l) => l.name === p.link);
     const free = p.link === null;
     // Those of a bond, and free ones of one speed, are one line.
-    const last = out.find((l) => (free ? l.free && l.speed.endsWith(p.speedLabel) : p.link !== 'mesh' && p.kind === 'nic' && l.lane === (p.lane ?? p.link) && !l.free)); // prettier-ignore
+    const last = out.find((l) => (free ? l.free && l.speed.endsWith(p.speedLabel) : p.link !== 'mesh' && p.kind === 'nic' && linkOf.get(l) === p.link && !l.free)); // prettier-ignore
     if (last) {
       last.names.push(p.name);
       last.speed = `${last.names.length} × ${p.speedLabel}`;
-      last.lost &&= p.lost === true;
+      if (p.lost) last.part++;
+      last.lost = last.part === last.names.length;
       continue;
     }
     const cables = link?.members.map((m, i) => ({
+      name: own.nics.find((n) => n.ref === m.ref)?.name ?? m.name,
       there: !isWithoutCable(config, node, m.ref),
       at: cabling[link.name]?.[i],
     }));
     const at = cables?.flatMap((c) => (c.there && c.at !== undefined ? [c.at] : [])) ?? [];
-    const without = cables?.filter((c) => !c.there).length ?? 0;
+    const without = cables?.filter((c) => !c.there).map((c) => c.name) ?? [];
     const to =
       p.kind === 'hba'
         ? (p.storage ?? '')
@@ -92,25 +107,30 @@ function linesOf(
           : link?.to
             ? t.router
             : switchesIn(config, at, locale);
-    out.push({
+    const line: PortLine = {
       ref: nic?.ref ?? '',
       names: [p.name],
       speed: p.speedLabel,
       traffic: p.traffic,
-      use: free ? t.free : p.traffic.map((x) => legend[x]).join(', '),
+      use: free ? t.free : p.traffic.map((x) => (x === 'storage' && storageOn(p.link) ? storageOn(p.link) : legend[x])).join(', '), // prettier-ignore
       to: free ? '' : at.length === 0 && link && !link.to ? '' : to,
       warning: free
         ? ''
-        : without > 0
-          ? t.noCable(without)
+        : without.length > 0
+          ? t.noCable(without.join(', '))
           : link && alone.has(link.name)
             ? t.oneSwitch
             : '',
       free,
       lost: p.lost === true,
+      part: p.lost ? 1 : 0,
+      modules: link?.members.filter((m) => !isWithoutCable(config, node, m.ref) && portCable(config, m.ref, m.speed, node).module).length ?? 0, // prettier-ignore
       lane: p.lane ?? p.link,
-    });
+    };
+    linkOf.set(line, p.link);
+    out.push(line);
   }
+  for (const l of out) if (l.lost) l.part = 0;
   // What is free helps nobody who looks for something: last.
   return [...out.filter((l) => !l.free), ...out.filter((l) => l.free)];
 }

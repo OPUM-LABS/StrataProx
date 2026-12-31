@@ -29,7 +29,9 @@ export const service = {
       unread: (name: string) => `${name} could not be read`,
       unsent: (name: string) => `The last message did not get through: ${name}`,
       today: (n: number) =>
-        n === 1 ? 'The last read found something wrong' : `The last read found ${n} things wrong`,
+        n === 1
+          ? 'The last read found something to look at today'
+          : `The last read found ${n} things to look at today`,
       toToday: 'To “Today”',
       email: 'email',
       unsentText: 'StrataProx tries again after the next nightly read.',
@@ -475,7 +477,7 @@ export const service = {
   history: {
     title: 'History of the servers',
     intro:
-      'StrataProx reads the servers every night and keeps one read a day. This project takes the facts of its servers from the newest one; the plan itself stays as you made it.',
+      'Once a server is connected, StrataProx reads them every night and keeps one read a day. This project takes the facts of its servers from the newest one; the plan itself stays as you made it.',
     follows: 'Servers of this project',
     none: 'None (not updated at night)',
     others: 'Connected for other projects',
@@ -1118,6 +1120,9 @@ export const service = {
       disksTwo: 'Exactly two of them, for the ZFS mirror of the plan.',
       disksOne: 'Exactly one of them.',
       disksBundled: 'RAID bundle, not a single disk',
+      diskKept: (what: string) => `not this one, it holds: ${what}`,
+      disksKept: (disks: string) =>
+        `These disks of the old server must not be erased: ${disks}. Take them out before the installation starts.`,
       disksGone:
         'The boot disks you chose were not in it when it asked, so nothing was installed or erased. Take it back, choose its disks again and assign it.',
       asBefore: (host: string) =>

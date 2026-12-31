@@ -12,7 +12,7 @@ import { goToElement } from '../../lib/focusField.ts';
 import { openPage, toHash } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { projectCard } from '../../lib/projectCard.ts';
-import { homeFacts, homeOfProject } from '../../lib/projectHome.ts';
+import { halfDone, homeFacts, homeOfProject } from '../../lib/projectHome.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { isUnanswered } from '../../store/newProject.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
@@ -86,6 +86,7 @@ export function useHome() {
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
     loss: countReady(day.ready),
     refile: filedBefore(project),
+    half: halfDone(project),
   });
   /** Set up; what is left is done once in operation, such as the firewall. */
   const once = plan.at === 'operate' || isHandedOver(project);

@@ -146,6 +146,7 @@ export const network = {
   },
   /** oobPlan.ts: names of the out-of-band ports. */
   /** The IP plan: devices, the address list and its CSV. */
+  standby: 'standby pair, without LACP',
   ipPlan: {
     qdevice: 'QDevice (witness)',
     portal: (san: string, n: number | null) => `${san}, portal${n === null ? '' : ` ${n}`}`,
@@ -155,6 +156,7 @@ export const network = {
     elsewhere: 'Another site',
     outside: 'Not in this plan',
     suggested: 'suggested',
+    storageNotThere: 'at the last read not set up as a storage on the servers',
     notThere: 'not on the server at the last read',
     csvHeader: ['IP address', 'device', 'port', 'network', 'VLAN', 'subnet', 'status'],
   },

@@ -87,6 +87,15 @@ export function roundScript(
   const say = messages(locale);
   if (step === 'restart')
     return { host, script: restart(host, partsOf(config).length === 2, hasCeph(config), say) };
+  if (step === 'off') {
+    // Only the one that somebody has taken out, and once its guests are gone.
+    const r = project.updateRound;
+    if (r?.for !== 'maintenance' || r.part !== 'update' || currentServer(r) !== task.server) return null; // prettier-ignore
+    return {
+      host,
+      script: restart(host, partsOf(config).length === 2, hasCeph(config), say, true),
+    };
+  }
   const body = bodyOf(project, config, task, host, locale, say);
   const what = MESSAGES[locale].guided.run.do[step](host);
   return body === null ? null : { host, script: detached(host, body, say, what) };
@@ -292,20 +301,33 @@ const HELPERS = `conf() {
   return 1
 }
 node_of() { local f; f=$(conf "$1") || return 1; f=\${f#"$ROOT"/etc/pve/nodes/}; echo "\${f%%/*}"; }
-is_on() { "$1" status "$2" 2>/dev/null | grep -q 'status: running'; }
-watched() { grep -qE "^(vm|ct): $1[[:space:]]*$" "$ROOT/etc/pve/ha/resources.cfg" 2>/dev/null; }
-# What runs on this server, one per line.
-here() {
-  local f id
-  for f in "$ROOT/etc/pve/nodes/$HOST"/qemu-server/*.conf; do
-    id=$(basename "$f" .conf)
-    [ ! -f "$f" ] || ! is_on qm "$id" || echo "$id"
+# on, off, or silent: a server that gives no answer has not said that nothing runs.
+state() {
+  local i out
+  for i in 1 2 3; do
+    out=$("$1" status "$2" 2>/dev/null) && case "$out" in
+      *'status: running'*) echo on; return ;;
+      *status:*) echo off; return ;;
+    esac
+    sleep 2
   done
-  for f in "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
+  echo silent
+}
+is_on() { [ "$(state "$1" "$2")" = on ]; }
+watched() { grep -qE "^(vm|ct): $1[[:space:]]*$" "$ROOT/etc/pve/ha/resources.cfg" 2>/dev/null; }
+# What runs on this server, one per line, or those it says nothing about.
+those() {
+  local f id t
+  for f in "$ROOT/etc/pve/nodes/$HOST"/qemu-server/*.conf "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
+    [ -f "$f" ] || continue
     id=$(basename "$f" .conf)
-    [ ! -f "$f" ] || ! is_on pct "$id" || echo "$id"
+    case "$f" in */lxc/*) t=pct ;; *) t=qm ;; esac
+    [ "$(state "$t" "$id")" != "$1" ] || echo "$id"
   done
 }
+here() { those on; }
+# Without the folder of the cluster nobody knows which guests there are.
+silent() { [ -d "$ROOT/etc/pve/nodes/$HOST" ] || { echo '?'; return; }; those silent; }
 # The same for a reader: with their names.
 named() {
   local id name out=
@@ -345,6 +367,8 @@ while :; do
   if [ "$now" != "$last" ]; then ${say(m.haMoves, '"$(named "$now")"')}; last=$now; fi
   sleep 5; left=$((left - 5))
 done
+mute=$(silent | tr '\\n' ' ')
+if [ -n "$mute" ]; then ${bad(m.noAnswer, '"$(named "$mute")"')}; exit ${ROUND_BLOCKED}; fi
 now=$(here | tr '\\n' ' ')
 if [ -z "$now" ]; then ${say(m.empty)}; exit 0; fi
 ${say(m.stillRuns, '"$(named "$now")"')}
@@ -549,18 +573,17 @@ bash "$FILE" --apply && exit 0
 exit 1`;
 
 /** Not detached: it only says that the server shall restart, and which start this one was. */
-function restart(host: string, alone: boolean, ceph: boolean, s: Say): string {
-  const { m, say } = s;
+function restart(host: string, alone: boolean, ceph: boolean, s: Say, off = false): string {
+  const { m, say, bad } = s;
   return `#!/bin/bash
 ${HEAD}
 ${rightServer(host, s)}
 ${HELPERS}
 ${WHICH}
 ! systemctl is-active -q strataprox-round.service || { ${busy(s)}; exit ${ROUND_BLOCKED}; }
-${alone ? '' : `now=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}${ceph ? mayStop(s) : ''}systemd-run -q --collect --on-active=3 systemctl reboot || exit 1
-${say(m.restarts)}
-echo "strataprox-boot $(cat "$ROOT/proc/sys/kernel/random/boot_id")"
-`;
+${alone ? '' : `mute=$(silent | tr '\\n' ' ')\n[ -z "$mute" ] || { ${bad(m.noAnswer, '"$(named "$mute")"')}; exit ${ROUND_BLOCKED}; }\nnow=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}${ceph ? mayStop(s) : ''}systemd-run -q --collect --on-active=3 systemctl ${off ? 'poweroff' : 'reboot'} || exit 1
+${say(off ? m.switchesOff : m.restarts)}
+${off ? '' : 'echo "strataprox-boot $(cat "$ROOT/proc/sys/kernel/random/boot_id")"\n'}`;
 }
 
 /** For `backAgainScript` where nothing restarts: no start of a server is called so. */

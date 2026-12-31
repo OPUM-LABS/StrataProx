@@ -1,3 +1,4 @@
+import { NIC_SPEED_GBPS } from '../../model/derive.ts';
 import { useMemo } from 'react';
 import { planForNode } from '../../engine/networkGenerator.ts';
 import { routerLinks } from '../../engine/switchFailure.ts';
@@ -14,6 +15,8 @@ interface SwitchPort {
   long: string;
   /** `A · 17`, for a phone. */
   short: string;
+  /** The port over there is slower than the card: so fast it is then. */
+  gbps?: number;
 }
 
 /** Where the cable of each port ends, as in the pictures of the switches: server by server. */
@@ -38,15 +41,21 @@ export function useSwitchPorts(nodes: readonly number[]): ReadonlyMap<string, Sw
         // One with a name of its own is known by that; the room is for the port.
         const name = /^[A-Z]$/.test(word) ? f.title : word;
         const refs = new Map<string, string[]>();
+        const slow = new Map<string, number>();
         for (const n of list)
           for (const c of f.cables.filter((x) => x.key.startsWith(`server-${n}/`))) {
             const ref = c.key.slice(`server-${n}/`.length);
-            const at = f.ports.find((p) => p.cable?.key === c.key)?.label;
+            // On a cluster that runs, a number nobody has said would only mislead.
+            const made = f.guessed && config.meta.running;
+            const port = f.ports.find((p) => p.cable?.key === c.key);
+            if (port?.slow) slow.set(ref, NIC_SPEED_GBPS[port.speed]);
+            const at = made ? undefined : port?.label;
             refs.set(ref, [...(refs.get(ref) ?? []), ...(at ? [at] : [])]);
           }
         return [...refs].map(([ref, at]): [string, SwitchPort] => {
           const ending = (x: string) => (at.length > 0 ? `${x} · ${at.join(', ')}` : x);
-          return [ref, { long: ending(name), short: ending(word) }];
+          const gbps = slow.get(ref);
+          return [ref, { long: ending(name), short: ending(word), ...(gbps && { gbps }) }];
         });
       }),
     ]);

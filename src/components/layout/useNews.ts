@@ -6,12 +6,12 @@ import { useActivity, forgetMarks } from '../../store/activity.ts';
 import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
-import { useAwayHost } from '../service/useAway.ts';
+import { useAway } from '../service/useAway.ts';
+import { useReading } from '../service/useReading.ts';
 import { useActivityGroups } from './useActivityGroups.ts';
 
 /** What the bell says: the groups of the panel, what needs somebody, and what of it is news. */
 export function useNews(making: boolean) {
-  const groups = useActivityGroups(making);
   const { seen, read, unsent, backup: own, newer, known } = useActivity();
   const { state } = useConnections();
   const canEdit = useMayEdit();
@@ -19,7 +19,9 @@ export function useNews(making: boolean) {
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
   const through = state?.servers.find((s) => s.id === follows);
-  const away = useAwayHost(through, through) ? (follows ?? '') : '';
+  // Here, as the bell is on every page: it goes on asking whichever of them is open.
+  const away = useAway(useReading('state')) ? (follows ?? '') : '';
+  const groups = useActivityGroups(making, away);
   const today = useClusterState();
   const of = useProject((s) => s.config.meta.createdAt);
   const connected = through !== undefined;

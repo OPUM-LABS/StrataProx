@@ -48,6 +48,15 @@ export const markdown: Translation<typeof en> = {
     change: (name) =>
       `Die Änderung „${name}“ ist noch offen. Die Dokumente zeigen den Cluster, wie er davor lief.`,
     signed: 'Das Protokoll hier ist nicht unterschrieben. Leg das unterschriebene dazu.',
+    scan: 'das unterschriebene Protokoll, wie es eingescannt wurde',
+    signedHere: (day) =>
+      `Das Protokoll wurde am ${day} unterschrieben: Es liegt hier als Text und so, wie es unterschrieben wurde.`,
+    signedElsewhere: (day) =>
+      `Das Protokoll hier ist das, das am ${day} unterschrieben wurde, ohne die Unterschriften. Leg das unterschriebene Papier dazu.`,
+    signedUnknown: (day) =>
+      `Am ${day} wurde ein Protokoll unterschrieben. Was darin stand, hat StrataProx nicht behalten: Leg das unterschriebene Papier dazu. Das Protokoll hier sagt, wie es heute ist.`,
+    copyOfSigned: (day) =>
+      `Dies ist der Text, der am ${day} unterschrieben wurde. Die Unterschriften sind auf dem Papier.`,
     passwords: 'Hier sind keine Passwörter oder Schlüssel enthalten. Übergib sie getrennt.',
   },
   generated: (pve, app, date) =>

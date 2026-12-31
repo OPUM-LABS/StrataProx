@@ -52,8 +52,10 @@ export function ActivityButton({ making }: { making: boolean }) {
             ) : (
               <Bell className="h-4 w-4" />
             )}
-            {major === 0 && minor > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent-500 ring-2 ring-white dark:ring-slate-950" />
+            {minor > 0 && (
+              <span
+                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ${major > 0 ? 'bg-emerald-700 ring-amber-500' : 'bg-accent-500 ring-white dark:ring-slate-950'}`}
+              />
             )}
           </span>
         }
@@ -69,9 +71,16 @@ export function ActivityButton({ making }: { making: boolean }) {
             <span className="min-[1600px]:hidden">{n}</span>
           </span>
         )}
+        {/* The end of what somebody started a moment ago. */}
+        {minor > 0 && going === 0 && (
+          <span aria-hidden className="flex items-center gap-0.5 text-xs font-semibold">
+            <Check className="h-3.5 w-3.5" />
+            {minor}
+          </span>
+        )}
       </Button>
       <span role="status" className="sr-only">
-        {major > 0 ? t.needs(major) : ''}
+        {says}
       </span>
     </>
   );

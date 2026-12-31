@@ -1,3 +1,4 @@
+import { money } from '../../engine/budget.ts';
 import { isCounted, type Fix } from '../../engine/fixes.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useLocale, useT, type Messages } from '../../i18n/index.ts';
@@ -77,6 +78,7 @@ function Effect({ fix }: { fix: Fix }) {
   const facts = [
     expert ? '' : f.score(fix.score.from, fix.score.to),
     from === to ? '' : (to > from ? f.more : f.less)(formatEuro(Math.abs(to - from), locale)),
+    fix.once && fix.once.from !== fix.once.to ? f.once(money(fix.once.from, fix.once.currency, locale), money(fix.once.to, fix.once.currency, locale), fix.once.missing) : '', // prettier-ignore
   ].filter(Boolean);
   const parts = (list: Fix['buy']) => list.map((p) => `${p.count} × ${p.item}`).join('; ');
   const findings = (list: Finding[]) => (

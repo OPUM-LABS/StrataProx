@@ -61,6 +61,10 @@ export const home = {
     toDesign: 'All of the design check',
     toOperation: 'To Operation',
     plan: 'Next in the deployment plan',
+    left: (change: string, n: number) =>
+      `“${change}” was cancelled, and ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers`,
+    leftText:
+      'Take it back by hand, or leave it on purpose. Then say on the page “Change” that it is settled.',
     refile: (change: string) => `File the documentation again: “${change}” changed the cluster`,
     refileText:
       'What was filed describes the cluster before it, and so does the emergency sheet on paper.',
@@ -68,6 +72,7 @@ export const home = {
     waits: (name: string, until: string) => `The change “${name}” waits until ${until}`,
   },
   facts: {
+    portsRead: (n: number) => `as designed; ${n} were read on a server`,
     title: 'At a glance',
     planned: 'As it is designed',
     read: (at: string) => `Read on ${at}`,

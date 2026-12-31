@@ -160,6 +160,13 @@ type OnBridge = Pick<GuestNetwork, 'bridge' | 'tag'>;
 export const netName = ({ bridge, tag }: OnBridge) => (tag === null ? bridge || '–' : `${bridge}, VLAN ${tag}`); // prettier-ignore
 
 /** Its network cards that are on another bridge or in another VLAN there than in the project. */
+/** Guests that HA should watch and does not: planned is not switched on. */
+export function haMissing(guests: readonly Guest[], live: readonly LiveGuest[]): string[] {
+  return guests
+    .filter((g) => !g.draft && g.ha && findLive(g, live)?.check?.ha === false)
+    .map((g) => g.name || String(g.id));
+}
+
 export function netsApart(
   guest: Guest,
   live: LiveGuest,

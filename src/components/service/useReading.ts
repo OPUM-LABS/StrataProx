@@ -6,7 +6,7 @@ import { notStarted, startedRead, type Into } from '../../lib/pendingReads.ts';
 import { ServiceFailure, startRead } from '../../lib/serviceApi.ts';
 import type { ServiceServer } from '../../lib/serviceTypes.ts';
 import { knownActivity } from '../../store/activity.ts';
-import { refreshConnections, useConnections } from '../../store/connections.ts';
+import { knownConnections, refreshConnections, useConnections } from '../../store/connections.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { forgetOutcome } from '../../store/takeReads.ts';
@@ -30,6 +30,11 @@ export async function startReads(servers: readonly string[], into: Into): Promis
       try {
         await startRead(id, peers);
       } catch (e) {
+        // It is being read already, by the page itself: what somebody wanted is under way.
+        if (e instanceof ServiceFailure && e.code === 'busy') {
+          await refreshConnections();
+          if (knownConnections()?.servers.some((s) => s.id === id && s.reading)) continue;
+        }
         notStarted(id);
         throw e;
       }

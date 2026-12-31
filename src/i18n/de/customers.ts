@@ -28,6 +28,7 @@ export const customers: Translation<typeof en> = {
   },
   needsTitle: 'Was dich braucht',
   begun: 'etwas Begonnenes ist nicht fertig',
+  oldRead: 'zuletzt vor zu langer Zeit gelesen',
   projects: 'Projekte',
   events: 'Was zuletzt geschah',
   settings: 'Einstellungen',

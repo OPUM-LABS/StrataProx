@@ -138,6 +138,7 @@ export const checklist = {
       'MTU',
       'description',
     ],
+    cable: 'cable and module',
     statusTitle: 'status',
     notThere: 'not on the server at the last read',
     suggested:
@@ -657,7 +658,8 @@ export const checklist = {
     expect: 'Expect:',
     nothing: 'nothing changes, everything goes on running.',
     on: (host: string) => `# on ${host}`,
-    onConsole: (host: string) => `# on ${host}, from its BMC console (management is down)`,
+    onConsole: (host: string) =>
+      `# on ${host}, at its screen or its remote maintenance (management is down)`,
     switch: {
       title: (letter: string) => `Failover test: Switch ${letter} fails`,
       action: (letter: string) =>
@@ -917,6 +919,7 @@ export const checklist = {
       'the URL of your chat or ticket system, header Content-Type: application/json,',
       'body e.g. {"text": "{{ title }}: {{ message }}"}; then add the matchers below',
     ],
+    ifMissing: '# only if it is not there yet',
     testComment: '# sends a test message',
     appendSuffix: '(add to the end)',
   },
@@ -1183,8 +1186,8 @@ ${windows ? 'The Windows licences of the old hosts may be used on the new server
   },
   'operate.ceph-health': {
     title: 'Check Ceph',
-    detail: (safe: string) =>
-      `Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below ${safe} of the usable space, so a failed server or disk can still be recovered.`,
+    detail: (safe: string, more: boolean) =>
+      `Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below ${safe} of the usable space, so that Ceph can still make the copies of a failed disk elsewhere${more ? ', or those of a whole server' : ''}.`,
   },
   'operate.disk-health': {
     title: 'Check the disks',

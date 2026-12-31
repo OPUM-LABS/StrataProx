@@ -1,3 +1,6 @@
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useAccess } from '../../store/access.ts';
+import { customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
 import { useMemo, useSyncExternalStore } from 'react';
 import { buildReport, type ReportResult } from '../../engine/report/build.ts';
 import { builtConfig, describedProject } from '../../engine/asBuilt.ts';
@@ -13,7 +16,12 @@ type Inputs = readonly unknown[];
 /** The last document: the page, its chapter list and the print version show the same one. */
 let last: { inputs: Inputs; result: ReportResult } | null = null;
 
-function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): ReportResult {
+function reportOf(
+  project: ProjectData,
+  locale: Locale,
+  brand: Brand | null,
+  customer: string,
+): ReportResult {
   const inputs = [
     project.config,
     project.change,
@@ -30,9 +38,16 @@ function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): Re
     project.backupServer,
     locale,
     brand,
+    customer,
   ];
   if (!last || inputs.some((x, i) => x !== last!.inputs[i]))
-    last = { inputs, result: buildReport(describedProject(project), { locale, brand }) };
+    last = {
+      inputs,
+      result: buildReport(describedProject(withPaperCustomer(project, customer)), {
+        locale,
+        brand,
+      }),
+    };
   return last.result;
 }
 
@@ -53,7 +68,9 @@ export function useReport(): ReportResult {
   const ui = useLocale();
   const locale = useProject((s) => s.config.report.language) ?? ui;
   const brand = useBrand();
+  const { activeId } = useLibraryIndex();
+  const customer = customerOfProject(activeId, useAccess());
   return useSyncExternalStore(projectStore.subscribe, () =>
-    reportOf(projectStore.getState(), locale, brand),
+    reportOf(projectStore.getState(), locale, brand, customer),
   );
 }

@@ -1,3 +1,6 @@
+import { onServers } from './onServers.ts';
+import { planForNode } from './networkGenerator.ts';
+import { isWithoutCable } from '../model/noCable.ts';
 import { cableTables, cableTablesCsv } from './cableTable.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { installSheet } from './installSheet.ts';
@@ -53,7 +56,7 @@ export interface PlanFile {
 }
 
 /** A React view shown folded inside a step. */
-export type PlanEmbed = 'network-matrix' | 'qdevice-guide';
+export type PlanEmbed = 'network-matrix' | 'qdevice-guide' | 'guest-backups';
 
 export interface PlanStep extends ChecklistStep {
   /** Key of the tick in `checklistState`. */
@@ -189,7 +192,7 @@ export function buildDeploymentPlan(
   serviceIso = false,
 ): DeploymentPlan {
   const viaService = serviceIso && config.install.method === 'auto';
-  const steps = generateChecklist(config, plan, locale).filter(
+  const steps = generateChecklist(config, plan, locale, onServers(config, plan, servers)).filter(
     (s) =>
       (!viaService || (s.id !== 'install.machine' && s.id !== 'install.answers')) &&
       // The guide of the deployment has it, and shows by itself when it is done.
@@ -224,6 +227,7 @@ export function buildDeploymentPlan(
                 : '';
             },
           },
+          sw.cable,
         ),
         download: 'strataprox-switch-ports.csv',
       });
@@ -257,8 +261,12 @@ export function buildDeploymentPlan(
   const scripts = nodes.map((n) => renderSetupScript(config, plan, n, locale));
   const perNode = nodes.map((n, i) => {
     const peer = n.index === 1 ? nodes[1] : nodes[0];
+    // Its own bonds, as far as a cable is planned for them.
+    const bonds = planForNode(config, n.index, plan).links.filter((l) => l.kind === 'bond' && l.members.some((m) => !isWithoutCable(config, n.index, m.ref)) && l.purposes.some((p) => p !== 'unused')); // prettier-ignore
     const here = nodeSteps.filter(
-      (s) => s.id !== 'features.iommu' || passthroughServers(config).includes(n.index),
+      (s) =>
+        (s.id !== 'features.iommu' || passthroughServers(config).includes(n.index)) &&
+        (s.id !== 'network.bonds' || bonds.length > 0),
     );
     return here.map((s) => {
       const step = plain(s, nodeStepKey(s.id, n.index));
@@ -306,6 +314,9 @@ export function buildDeploymentPlan(
           break;
         case 'repos.time':
           step.detail = per.time;
+          break;
+        case 'network.bonds':
+          step.commands = bonds.map((l) => `cat /proc/net/bonding/${l.name}`).join('\n');
           break;
         case 'network.deploy':
           step.title = per.deployTitle;

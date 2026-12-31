@@ -1,3 +1,6 @@
+import { notThere } from '../notThere.ts';
+import { powerProof } from '../asRead.ts';
+import { plannedOnly } from './state.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { liveGuests } from '../guestCompare.ts';
 import { guestCover } from '../guestCover.ts';
@@ -59,11 +62,20 @@ export function first(c: Context): Block[] {
   const { config, plan } = c;
   const ceph = hasCeph(config);
   const zfs = hasZfs(config);
+  // One that has lost a disk already says so every time.
+  const sick = dataPools(Object.values(currentReads(c.project.servers ?? {}))).filter((p) => p.well === false).map((p) => `${p.name} (${p.host})`); // prettier-ignore
   const good: [string, string][] = [
     ...(isCluster(c) ? [['pvecm status', t.quorate] as [string, string]] : []),
     ...(withHa(c) ? [['ha-manager status', t.ha] as [string, string]] : []),
     ...(ceph ? [['ceph -s', t.ceph] as [string, string]] : []),
-    ...(zfs ? [['zpool status -x', t.zfs] as [string, string]] : []),
+    ...(zfs
+      ? [
+          ['zpool status -x', sick.length > 0 ? t.zfsSick(sick.join(', ')) : t.zfs] as [
+            string,
+            string,
+          ],
+        ]
+      : []),
     ['pvesm status', t.storages],
   ];
   return [
@@ -113,7 +125,7 @@ export const services = (c: Context): Block[] => serviceTable(c, true);
 
 export function addresses(c: Context): Block[] {
   const t = texts(c).addresses;
-  const { config, plan, project, imported, locale } = c;
+  const { config, plan, project, imported, locale, running } = c;
   // Of a running cluster nobody read where its remote maintenance is.
   const bmc = imported ? [] : oobPlan(config, locale).ports;
   const link = (address: string, port: number): Rich => [
@@ -121,6 +133,8 @@ export function addresses(c: Context): Block[] {
   ];
   const facts = (index: number) => (project.servers ?? {})[String(index)];
   const devices = planDevices(config, plan, locale).filter((d) => d.address);
+  /** Nobody looks for one in an emergency that no server uses. */
+  const gone = running ? [...notThere(config, plan, project.servers ?? {}).storages] : [];
   return [
     table(
       t.head,
@@ -141,15 +155,21 @@ export function addresses(c: Context): Block[] {
           table(
             t.othersHead,
             devices.map((d) => [
-              [{ text: d.label, bold: true }],
+              [{ text: d.label, bold: true }, ...(gone.some((id) => d.label.endsWith(` ${id}`)) ? [{ text: ` (${MESSAGES[locale].engine.network.ipPlan.storageNotThere})` }] : [])], // prettier-ignore
               d.ref.kind === 'pbs' ? link(d.address, 8007) : d.address,
             ]),
           ),
         ]
       : []),
-    text(t.login),
+    text(keysOnly(c) ? t.loginKeys : t.login),
   ];
 }
+
+/** Nobody gets in with the password from the safe: as read, else as designed. */
+const keysOnly = ({ config, project }: Context): boolean => {
+  const said = Object.values(currentReads(project.servers ?? {})).flatMap((f) => f.setup?.sshPasswords ?? []); // prettier-ignore
+  return said.length > 0 ? said.every((x) => !x) : config.security.sshKeysOnly;
+};
 
 /** Of each server, by name: who does not come back without it, and who of them has no backup. */
 function lostWith(c: Context): string[] {
@@ -161,7 +181,7 @@ function lostWith(c: Context): string[] {
   const name = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
   return allNodes(config).flatMap((n) => {
     const host = servers[String(n.index)]?.host || n.hostname;
-    const { stuck, byHand } = serverLoss(
+    const { stuck, byHand, off } = serverLoss(
       config,
       project.guests ?? [],
       livedOn(config, servers, n.index) ?? [],
@@ -172,6 +192,7 @@ function lostWith(c: Context): string[] {
       ...(saved.length > 0 ? [t.stuckWith(host, saved.map(name).join(', '))] : []),
       ...(bare.length > 0 ? [t.stuckBare(host, bare.map(name).join(', '))] : []),
       ...(byHand.length > 0 ? [t.startWithout(host, byHand.map(name).join(', '))] : []),
+      ...(off.length > 0 ? [t.offWith(host, off.map(name).join(', '))] : []),
     ];
   });
 }
@@ -190,11 +211,14 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
     (p) => `${p.name} (${p.host})`,
   );
   const out: Block[] = [];
+  const network = happens.has(f.switch) ? f.switch : f.onlySwitch;
   const add = (name: string, items: (string | false)[]) => {
     const text1 = happens.get(name);
     out.push(
       heading(2, name),
       ...(text1 ? [text(text1)] : []),
+      // Said from the design: whoever looks for the part on a server has to know it.
+      ...(name === network ? plannedOnly(c) : []),
       steps(items.filter((x): x is string => x !== false)),
     );
   };
@@ -244,7 +268,6 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
     );
   if (storage.bootDisk === 'zfs-mirror' && !c.open.has('bootDisk'))
     add(f.systemDisk, [t.bootFind, t.bootReplace]);
-  const network = happens.has(f.switch) ? f.switch : f.onlySwitch;
   add(network, [t.switchPower, t.switchCables, t.switchSwap]);
   if (happens.has(f.storage)) add(f.storage, [t.storageLook, t.storageGuests]);
   if (cluster) {
@@ -252,7 +275,7 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
     out.push(steps([t.majorityBack, t.majorityNetwork, t.majorityForce]));
   }
   add(f.power, [
-    c.open.has('ups') || config.power.ups === 'none' ? t.powerOff : t.powerUps,
+    c.open.has('ups') || config.power.ups === 'none' ? t.powerOff : c.running && powerProof(c.project) !== 'passed' ? t.powerUnsure : t.powerUps, // prettier-ignore
     t.powerBack(e.on.title),
   ]);
   if (plan.derived.hasBackup) add(f.data, [t.isolate, t.keepBackups, t.restoreNew, t.passwords]);
@@ -264,7 +287,11 @@ function starts(
   c: Context,
   not: ReadonlySet<number>,
 ): Record<'auto' | 'hand' | 'ha', string[]> | null {
-  const real = c.live?.guests.filter((g) => g.running);
+  // Of a server that is away as well, as it last lived: all of them are to run again.
+  const lived = allNodes(c.config).flatMap((n) => livedOn(c.config, c.project.servers ?? {}, n.index) ?? []); // prettier-ignore
+  const byId = new Map(lived.map((g) => [g.id, g]));
+  for (const g of c.live?.guests ?? []) if (g.running || !byId.has(g.id)) byId.set(g.id, { ...byId.get(g.id), ...g }); // prettier-ignore
+  const real = c.live ? [...byId.values()].filter((g) => g.running) : undefined;
   const list = real?.length
     ? real.map((g) => ({
         id: g.id,

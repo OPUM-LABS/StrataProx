@@ -17,13 +17,20 @@ export function groupActivity(
   project: { id: string; connections: ReadonlySet<string> } | null,
   /** What somebody has put away; only what has ended can be. */
   hidden: ReadonlySet<string> = new Set(),
+  /** The connection through the server that is out for maintenance: that it is silent is no news. */
+  away = '',
 ): ActivityGroups {
   // Neither: it is StrataProx's own, such as an ISO, or a server that is only being connected.
   const mine = (i: ActivityItem) =>
     i.project !== undefined
       ? i.project === project?.id
       : i.server === undefined || !!project?.connections.has(i.server);
-  const own = items.filter(mine);
+  const own = items.filter(mine).filter((i) => {
+    // Each try to read adds one: only how the last one went is of use to anybody.
+    if (i.state !== 'failed' || i.kind !== 'read') return true;
+    const later = items.some((x) => x.kind === 'read' && x.server === i.server && (x.end ?? '') > (i.end ?? '')); // prettier-ignore
+    return !later && i.server !== away;
+  });
   return {
     waiting: own.filter((i) => i.state === 'waiting'),
     running: own.filter((i) => i.state === 'running'),

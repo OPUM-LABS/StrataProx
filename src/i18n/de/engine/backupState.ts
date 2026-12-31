@@ -28,7 +28,7 @@ export const backupState: Translation<typeof en> = {
   checkComes: (guests) =>
     `Das erste Backup ist neu, der Backup-Server prüft es beim nächsten Lauf: ${guests}`,
   checked: (n, of) =>
-    `Der Backup-Server hat ein Backup ${n < of ? `von ${n} der ${of} Gäste` : n === 1 ? 'des Gastes' : `aller ${n} Gäste`} geprüft und für gut befunden.`,
+    `Der Backup-Server hat ein Backup ${n < of ? `von ${n} der ${of} Gäste` : n === 1 ? 'des Gastes' : `aller ${n} Gäste, die eines haben,`} geprüft und für gut befunden.`,
   unchecked: (guests) =>
     `Der Backup-Server hat in letzter Zeit kein Backup geprüft von: ${guests}. Gibt es einen Verify-Job?`,
   storeGone: (host, store) => `${host}: Der Datastore ${store} antwortet nicht.`,

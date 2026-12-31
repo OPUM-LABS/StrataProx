@@ -1,5 +1,17 @@
-import { CalendarClock, ChevronRight, CircleAlert, ListChecks, TerminalSquare } from 'lucide-react';
-import { useContext, type ReactNode } from 'react';
+import { offNow } from '../../engine/offNow.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { goToPart } from '../../lib/places.ts';
+import { useGuestCover } from '../operation/useGuestCover.ts';
+import {
+  Wrench,
+  ArrowRight,
+  CalendarClock,
+  ChevronRight,
+  CircleAlert,
+  ListChecks,
+  TerminalSquare,
+} from 'lucide-react';
+import { useMemo, useContext, type ReactNode } from 'react';
 import { FILED } from '../../lib/handover.ts';
 import { isHandedOver } from '../../lib/inUse.ts';
 import { StepsLocked } from './stepsLocked.ts';
@@ -35,6 +47,7 @@ export function PlanSteps({
   now,
   logged = false,
   none = true,
+  against = {},
 }: {
   steps: PlanStep[];
   level?: 2 | 3;
@@ -47,6 +60,8 @@ export function PlanSteps({
   logged?: boolean;
   /** Says so when there are none. */
   none?: boolean;
+  /** What the servers say against a step that is ticked, by its key. */
+  against?: Record<string, string>;
 }) {
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
@@ -73,6 +88,7 @@ export function PlanSteps({
           level={level}
           done={isDone(state, step.key)}
           turn={now === undefined ? undefined : step.key === now ? 'now' : 'later'}
+          against={against[step.key]}
           onToggle={(v) => toggle(step, v)}
         />
       ))}
@@ -86,6 +102,7 @@ function PlanStepItem({
   level,
   done,
   turn,
+  against,
   onToggle,
 }: {
   /** Position in the list; null for a step on its own. */
@@ -95,6 +112,7 @@ function PlanStepItem({
   done: boolean;
   /** Only where the steps keep their order. */
   turn: 'now' | 'later' | undefined;
+  against: string | undefined;
   onToggle: (done: boolean) => void;
 }) {
   const t = useT();
@@ -109,8 +127,8 @@ function PlanStepItem({
         id={id}
         title={n === null ? step.title : `${n}. ${step.title}`}
         level={level}
-        done={done}
-        startsFolded={done || later}
+        done={done && !against}
+        startsFolded={(done && !against) || later}
         description={<StepText text={step.detail} />}
         lead={
           <input
@@ -149,6 +167,9 @@ function PlanStepItem({
           )
         }
       >
+        {done && against && (
+          <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{against}</p>
+        )}
         <StepBody step={step} />
       </FormSection>
     </li>
@@ -177,9 +198,22 @@ export function StepBody({ step: given }: { step: PlanStep }) {
   const commandLines = step.commands?.split('\n').length ?? 0;
   return (
     <>
-      {blanks.length > 0 && <Blanks of={blanks} scope={scope} keep={given.keep ?? []} />}
+      {blanks.length > 0 && (
+        <Blanks of={blanks} scope={scope} keep={given.keep ?? []} listed={given.disks ?? []} />
+      )}
+      {step.maintenance !== undefined && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            icon={<Wrench className="h-4 w-4" aria-hidden />}
+            onClick={() => (window.location.hash = toHash({ view: 'maintenance', node: step.maintenance! }))} // prettier-ignore
+          >
+            {t.output.view.byRoundGo}
+          </Button>
+          <p className="min-w-0 flex-1 text-sm">{t.output.view.byRound}</p>
+        </div>
+      )}
       {step.commands &&
-        (step.listing || commandLines > MAX_INLINE_LINES ? (
+        (step.listing || step.maintenance !== undefined || commandLines > MAX_INLINE_LINES ? (
           <CodeBlock
             foldable
             title={step.listing?.title ?? t.output.view.commands}
@@ -193,7 +227,11 @@ export function StepBody({ step: given }: { step: PlanStep }) {
       {step.files.map((f) => (
         <CodeBlock key={f.name} foldable title={f.name} code={f.code} filename={f.download} />
       ))}
-      {step.embed && <EmbedFold embed={step.embed} />}
+      {step.embed === 'guest-backups' ? (
+        <WithoutBackup />
+      ) : (
+        step.embed && <EmbedFold embed={step.embed} />
+      )}
     </>
   );
 }
@@ -388,9 +426,38 @@ export function CheckedSteps({
   );
 }
 
+/** Who has no backup, with the way to the page that makes one. */
+function WithoutBackup() {
+  const t = useT().output.view.withoutBackup;
+  const cover = useGuestCover();
+  const servers = useProject((s) => s.servers);
+  const off = useMemo(() => offNow(servers), [servers]);
+  // The last run that failed leaves a guest with an old backup only.
+  const all = (cover ?? []).filter((c) => c.job === false || c.newest === null || c.missed);
+  // Nobody can save what is on a server that is off.
+  const [bare, gone] = [all.filter((c) => !off.has(c.guest.node)), all.filter((c) => off.has(c.guest.node) && c.newest === null)]; // prettier-ignore
+  const names = (list: typeof all) => list.map((c) => `${c.guest.name || c.guest.id} (${c.guest.id})`).join(', '); // prettier-ignore
+  if (bare.length + gone.length === 0) return null;
+  return (
+    <div className="flex flex-col items-start gap-2 text-sm">
+      {gone.length > 0 && <p>{t.gone(names(gone))}</p>}
+      {bare.length > 0 && <p>{t.who(names(bare))}</p>}
+      {bare.length > 0 && (
+        <Button
+          icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+          onClick={() => goToPart('guest-backups')}
+        >
+          {t.go}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 const EMBED: Record<PlanEmbed, () => ReactNode> = {
   'network-matrix': () => <NetworkMatrix />,
   'qdevice-guide': () => <QDeviceGuideView />,
+  'guest-backups': () => <WithoutBackup />,
 };
 
 function EmbedFold({ embed }: { embed: PlanEmbed }) {

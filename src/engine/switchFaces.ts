@@ -35,7 +35,7 @@ import { switchesInOrder } from './rackPlan.ts';
 import { networkOfDevice, planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceLink } from './devicePorts.ts';
-import { deviceSwitches } from './switchFailure.ts';
+import { routerCables, deviceSwitches } from './switchFailure.ts';
 import {
   goesInto,
   misfitOf,
@@ -236,6 +236,9 @@ function cablesOf(
   const nameOf = (key: string) => deviceName(config, key) ?? deviceLabel(config, key, locale);
 
   const router = deviceCables(config, plan).find((r) => r.device === 'router');
+  const routers = routerCables(config).map((c) => c.key as string);
+  /** One cable of a device: the switches can have other sockets. */
+  const one = (run: CableRun, k: number): CableRun => ({ ...run, cable: run.each?.[k]?.cable ?? run.cable }); // prettier-ignore
   const ofRun = ({
     key,
     cable: { kind },
@@ -259,7 +262,7 @@ function cablesOf(
       add(at(sw.index), {
         ...{ key: row.key, of: row.node === 0 ? 'device' : 'server', device: row.host },
         ...{ port: row.port, speed: row.speed, row, read: told?.port ?? '' },
-        ...(row.node > 0 ? plugOfRow(config, row) : router && ofRun(router)), // prettier-ignore
+        ...(row.node > 0 ? plugOfRow(config, row) : router && ofRun(one(router, Math.max(0, routers.indexOf(row.key))))), // prettier-ignore
       });
     }
 
@@ -291,7 +294,7 @@ function cablesOf(
       const network = first ? networkOf(run, n) : null;
       add(at(index), {
         ...{ key: `${run.key}/${i + 1}`, of: 'device', device, port, speed: run.speed },
-        ...ofRun(run),
+        ...ofRun(one(run, i)),
         ...(network && {
           row: {
             ...{
@@ -382,6 +385,14 @@ function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined 
   const same = fits.filter((p) => NIC_SPEED_GBPS[p.speed] === least);
   return c.of === 'peer' ? same.at(-1) : same[0];
 }
+
+/** The kind of slot before, which has the same form. */
+const SMALLER: Partial<Record<NicSpeed, NicSpeed>> = { '25G': '10G', '100G': '40G' };
+
+/** The cards that found no port are faster than its RJ45 ports, and would go into slots of that speed. */
+export const slowSlots = (f: SwitchFace): boolean =>
+  f.homeless.length > 0 &&
+  f.homeless.every((c) => c.of === 'server' && c.plug === 'sfp' && c.speed !== null && f.ports.some((p) => !p.cable && p.plug === 'rj45' && p.speed === SMALLER[c.speed!])); // prettier-ignore
 
 /** Two that act as one are bought as a pair: with room for the fuller one of them in both. */
 function suggestedFor(lists: readonly (readonly Plugged[])[]): SwitchPortGroup[] {
@@ -554,7 +565,15 @@ export function switchFaces(
       for (const p of ports)
         if (p.cable && isMissing(p.cable)) Object.assign(p, { cable: null, slow: false, misfit: null }); // prettier-ignore
       const waiting = homeless.splice(0).filter((c) => !isMissing(c));
-      homeless.push(...waiting.filter((c) => !put(freePort(ports, c), c)));
+      homeless.push(
+        ...waiting
+          .filter((c) => !put(freePort(ports, c), c))
+          // A slot of the next smaller kind takes it as well, only slower: SFP28 in SFP+.
+          .filter((c) => {
+            const less = c.of === 'server' && c.speed ? SMALLER[c.speed] : undefined;
+            return !less || !put(ports.find((p) => !p.cable && p.speed === less && p.plug === 'sfp'), c); // prettier-ignore
+          }),
+      );
       for (const p of ports) {
         const there = p.cable?.read && portCalled(ports, p.cable.read);
         if (there && there !== p)

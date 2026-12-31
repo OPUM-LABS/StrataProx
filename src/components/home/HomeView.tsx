@@ -1,3 +1,4 @@
+import { withoutBackups } from '../../engine/readiness.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { hasBackup } from '../../model/backupTargets.ts';
 import { goToElement } from '../../lib/focusField.ts';
@@ -193,6 +194,15 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         };
       case 'plan':
         return { tone: 'unknown', title: plan.title, text: plan.text, go: plan.go, label: next.goOn }; // prettier-ignore
+      case 'left':
+      case 'leaves':
+        return {
+          tone: 'warn',
+          title: item.kind === 'left' ? open.left(item.change, item.steps) : t.projects.change.swapNext(item.host), // prettier-ignore
+          text: item.kind === 'left' ? open.leftText : t.projects.change.swapNextText,
+          go: () => goToElement(toHash({ view: 'change' }), item.kind === 'left' ? ['[data-section="change-history"]'] : []), // prettier-ignore
+          label: next.show,
+        };
       case 'refile':
         return {
           ...{ tone: 'warn', title: open.refile(item.change), text: open.refileText },
@@ -414,10 +424,15 @@ function Facts({ data }: { data: HomeData }) {
       ...{ title: t.common.steps.storage.title, route: step('storage') },
       lines: [
         rail.storage,
+        ...(read ? day.state.health.filter((l) => l.state === 'fail' && l.help === 'zfs').map((l) => l.text) : []), // prettier-ignore
         read && !!fullest && f.fullest(fullest.id, Math.round(fullest.share * 100)),
       ],
     },
-    { title: t.common.steps.network.title, route: step('network'), lines: [rail.network] },
+    {
+      ...{ title: t.common.steps.network.title, route: step('network') },
+      // The line is of the design; what the servers have can be less.
+      lines: [rail.network, read && facts.ports !== null && f.portsRead(facts.ports)],
+    },
     {
       ...{ title: t.common.steps.backup.title, route: read ? { view: 'loss' } : step('backup') },
       lines: [
@@ -428,7 +443,7 @@ function Facts({ data }: { data: HomeData }) {
             : hasBackup(config) &&
               day.state.backups.some((l) => l.state === 'pass') &&
               day.state.backups.every((l) => l.state === 'pass') &&
-              f.backupWell),
+              (withoutBackups(day.ready) ? t.output.operation.glance.noBackups : f.backupWell)),
       ],
     },
     {

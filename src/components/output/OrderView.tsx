@@ -1,3 +1,6 @@
+import { Info } from '../ui/Info.tsx';
+import { repairNeeds } from '../../lib/repairNeeds.ts';
+import { withSwitchOwned } from '../../model/order.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { dataPools } from '../../engine/poolRepair.ts';
 import { currentReads } from '../../model/serverFacts.ts';
@@ -108,6 +111,7 @@ export function OrderView() {
       (g) =>
         of(g).length > 0 && (
           <FormSection key={g} id={`order-${g}`} title={b.groups[g]}>
+            {g === 'network' && <Words />}
             <Lines lines={of(g)} prices={prices} />
           </FormSection>
         ),
@@ -170,7 +174,10 @@ export function OrderView() {
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
             {open.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-1.5">
-                <span className="min-w-0 text-sm">{t.common.num(l.item)}</span>
+                <span className="min-w-0 flex-1 text-sm">
+                  {t.common.num(l.item)}
+                  {l.ask && <span className={`block ${muted}`}>{l.ask}</span>}
+                </span>
                 <GoTo line={l} />
               </li>
             ))}
@@ -188,6 +195,7 @@ export function OrderView() {
       {groups(['network'])}
       {of('cables').length > 0 && (
         <FormSection id="order-cables" title={b.groups.cables} description={o.cablesText}>
+          <Words />
           <Lines lines={of('cables')} prices={prices} />
           <DeviceCables />
         </FormSection>
@@ -196,7 +204,7 @@ export function OrderView() {
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
       {(wanted.length > 0 || change) && (
-        <OrderDocumentSection lines={lines} above={change !== undefined} />
+        <OrderDocumentSection lines={lines} above={change !== undefined && !change.repair} />
       )}
       <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
@@ -226,6 +234,7 @@ function OrderOfChange({ change }: { change: Change }) {
   const o = t.output.order;
   const target = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
   const of = (l: Locale, forSales = false) =>
     changeOrder(withBootRead(change.before, servers), withBootRead(target, servers), l, forSales);
   /** Of the pool with the failed disk: those that report trouble, to order the same. */
@@ -241,6 +250,7 @@ function OrderOfChange({ change }: { change: Change }) {
     const pool = facts && dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
     return facts?.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name)) ?? [];
   }, [change, servers]);
+  const needs = change.repair?.kind === 'server' ? repairNeeds({ config: target, servers, guests, change }, change.repair.node, locale) : []; // prettier-ignore
   // Lines of one's own stand below, where they are written.
   const lines = of(locale).filter((l) => l.group !== 'own');
   return (
@@ -252,6 +262,13 @@ function OrderOfChange({ change }: { change: Change }) {
       {change.repair ? (
         <>
           <p className="text-sm">{o.repair[change.repair.kind === 'server' ? 'server' : 'disk']}</p>
+          {needs.length > 0 && (
+            <ul className="list-disc pl-5 text-sm font-medium">
+              {needs.map((x) => (
+                <li key={x.item}>{`${x.count} × ${x.item}`}</li>
+              ))}
+            </ul>
+          )}
           {waitingChanges(change).map((w) => (
             <p key={w.change.name} className="text-sm">
               {t.projects.change.paused.order(w.change.name)}
@@ -375,6 +392,26 @@ function Costs({ lines }: { lines: BomLine[] }) {
   );
 }
 
+/** The words a dealer uses, for whoever orders and does not know them. */
+function Words() {
+  const o = useT().output.order;
+  return (
+    <p className={`flex items-center gap-1 ${muted}`}>
+      {o.words}
+      <Info of={o.words}>
+        <dl className="flex flex-col gap-1.5">
+          {o.wordList.map(([word, text]) => (
+            <div key={word}>
+              <dt className="font-medium">{word}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </Info>
+    </p>
+  );
+}
+
 /** Where something open is decided. */
 function GoTo({ line: { open, item } }: { line: BomLine }) {
   const o = useT().output.order;
@@ -424,6 +461,7 @@ function Line({
   const config = useProject((s) => s.config);
   const setModel = useProject((s) => s.setOrderModel);
   const setThere = useProject((s) => s.setOrderThere);
+  const setSwitches = useProject((s) => s.changeSwitches);
   const item = t.common.num(l.item);
   /** A part of each server, under the servers themselves. */
   const part = perServer && l.each !== undefined;
@@ -455,7 +493,9 @@ function Line({
               className="text-xs"
             />
           )}
-          {!l.there && prices && <Price line={l.id} item={item} yearly={isYearly(l)} />}
+          {!l.there && prices && (
+            <Price line={l.id} item={item} yearly={isYearly(l)} count={l.count} />
+          )}
           {l.model && l.group !== 'licences' && <Exact line={l.id} item={item} />}
         </div>
         <Button
@@ -467,7 +507,11 @@ function Line({
             )
           }
           className="col-start-2 w-fit text-xs! @lg:col-start-auto"
-          onClick={() => setThere(l.id, !l.there, isThereAlready(config, l.group))}
+          onClick={() =>
+            l.switch === undefined || config.meta.running
+              ? setThere(l.id, !l.there, isThereAlready(config, l.group))
+              : setSwitches((c) => withSwitchOwned(c, l.switch!, !l.there), true)
+          }
         >
           {l.there ? o.orderIt : o.have}
           <span className="sr-only">: {item}</span>
@@ -507,20 +551,37 @@ function ServersThere() {
 }
 
 /** What one costs, as the user was told. */
-function Price({ line, item, yearly = false }: { line: string; item: string; yearly?: boolean }) {
+function Price({
+  line,
+  item,
+  yearly = false,
+  count,
+}: {
+  line: string;
+  item: string;
+  yearly?: boolean;
+  count: number;
+}) {
+  const locale = useLocale();
+  const currency = useProject((s) => s.config.order?.currency ?? 'EUR');
   const o = useT().output.order;
   const price = useProject((s) => s.config.order?.prices?.[line]);
   const set = useProject((s) => s.setOrderPrice);
   return (
-    <ValidatedInput
-      value={price ?? null}
-      parse={parsePrice}
-      format={(n) => (n === null ? '' : String(n))}
-      onCommit={(n) => set(line, n)}
-      placeholder={yearly ? o.pricePerYear : o.price}
-      ariaLabel={o.priceAria(item)}
-      className="mt-1.5 text-xs"
-    />
+    <>
+      <ValidatedInput
+        value={price ?? null}
+        parse={parsePrice}
+        format={(n) => (n === null ? '' : String(n))}
+        onCommit={(n) => set(line, n)}
+        placeholder={yearly ? o.pricePerYear : o.price}
+        ariaLabel={o.priceAria(item)}
+        className="mt-1.5 text-xs"
+      />
+      {price !== undefined && count > 1 && (
+        <p className={`mt-0.5 ${muted}`}>{o.lineTotal(money(price * count, currency, locale))}</p>
+      )}
+    </>
   );
 }
 
@@ -684,7 +745,7 @@ function OwnParts({ prices }: { prices: boolean }) {
                     placeholder={o.reason}
                     ariaLabel={o.reasonAria(p.item || o.newItem)}
                   />
-                  {prices && <Price line={p.id} item={p.item || o.newItem} />}
+                  {prices && <Price line={p.id} item={p.item || o.newItem} count={p.count} />}
                   <Exact line={p.id} item={p.item || o.newItem} />
                 </div>
                 <Button

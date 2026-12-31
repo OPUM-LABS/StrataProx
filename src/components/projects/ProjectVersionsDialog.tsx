@@ -230,6 +230,7 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                   </span>
                   <a
                     href={toHash({ view: 'compare', a: { id, revision: r.revision }, b: { id } })}
+                    onClick={onClose}
                     className="px-2 py-1.5 text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
                   >
                     {t.compare}

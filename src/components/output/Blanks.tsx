@@ -1,7 +1,8 @@
+import { Button } from '../ui/Button.tsx';
 import { useId } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { KeptDisk } from '../../engine/checklistGenerator.ts';
-import { blankValue, keptDisk, type Blank } from '../../lib/blanks.ts';
+import { isUnclear, keptDisk, valuesOf, type Blank } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
 import { inputClass } from '../ui/Field.tsx';
 
@@ -10,11 +11,14 @@ export function Blanks({
   of,
   scope,
   keep,
+  listed,
 }: {
   of: readonly Blank[];
   scope: string;
   /** Disks with data on them: none of them may be erased. */
   keep: readonly KeptDisk[];
+  /** The disks the step names itself. */
+  listed: readonly string[];
 }) {
   const t = useT().output.view.blanks;
   const given = useBlanks((s) => s.given);
@@ -24,7 +28,7 @@ export function Blanks({
       <legend className="px-1 text-sm font-medium">{t.title}</legend>
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         {of.map((b) => (
-          <OneBlank key={b} blank={b} at={`${scope} ${b}`} keep={keep} />
+          <OneBlank key={b} blank={b} at={`${scope} ${b}`} keep={keep} listed={listed} />
         ))}
       </div>
       {old && old === neu && (
@@ -36,13 +40,24 @@ export function Blanks({
   );
 }
 
-function OneBlank({ blank, at, keep }: { blank: Blank; at: string; keep: readonly KeptDisk[] }) {
+function OneBlank({
+  blank,
+  at,
+  keep,
+  listed,
+}: {
+  blank: Blank;
+  at: string;
+  keep: readonly KeptDisk[];
+  listed: readonly string[];
+}) {
   const t = useT().output.view.blanks;
   const id = useId();
   const value = useBlanks((s) => s.given[at] ?? '');
   const set = useBlanks((s) => s.set);
-  const kept = blank === 'CEPH-DISK' ? keptDisk(value, keep) : undefined;
-  const wrong = kept !== undefined || (value.trim() !== '' && blankValue(value) === null);
+  const kept = blank === 'CEPH-DISK' ? value.split(/[\s,]+/).map((x) => (x ? keptDisk(x, keep) : undefined)).find(Boolean) : undefined; // prettier-ignore
+  const wrong =
+    kept !== undefined || (value.trim() !== '' && valuesOf(blank, value, keep) === null);
   return (
     <div className="min-w-0 text-sm">
       <label htmlFor={id}>{t.names[blank]}</label>
@@ -57,13 +72,22 @@ function OneBlank({ blank, at, keep }: { blank: Blank; at: string; keep: readonl
         onChange={(e) => set(at, e.target.value)}
         className={`${inputClass} mt-1 font-mono text-[13px]`}
       />
+      {blank === 'CEPH-DISK' && listed.length > 0 && value.trim() === '' && (
+        <Button className="mt-1.5 px-2! py-1! text-xs!" onClick={() => set(at, listed.join(' '))}>
+          {t.listed(listed.join(', '))}
+        </Button>
+      )}
       {wrong && (
         <p
           id={`${id}-wrong`}
           role={kept && 'alert'}
           className="mt-1 text-[13px] text-red-700 dark:text-red-400"
         >
-          {kept ? t.keep(kept.label) : t.wrong}
+          {kept
+            ? t.keep(kept.label)
+            : blank === 'CEPH-DISK' && isUnclear(value, keep)
+              ? t.unclear
+              : t.wrong}
         </p>
       )}
     </div>

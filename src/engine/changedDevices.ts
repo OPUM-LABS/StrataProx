@@ -1,3 +1,4 @@
+import { plugName } from './plugs.ts';
 import { guestVlans } from './guestVlans.ts';
 import { mainBridge } from './mainBridge.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
@@ -15,7 +16,14 @@ import { mostlyBy } from './perServer.ts';
 import { routerLinks } from './switchFailure.ts';
 import { linkVlans } from './switchPortPlan.ts';
 import { designDevices, rackDevices, rackPlan } from './rackPlan.ts';
-import { cableName, portList, speedsOf, switchFaces, type SwitchFace } from './switchFaces.ts';
+import {
+  portKinds,
+  cableName,
+  portList,
+  speedsOf,
+  switchFaces,
+  type SwitchFace,
+} from './switchFaces.ts';
 
 /**
  * What changed about switches, racks, UPSs, rooms and names, device by device: the design keeps
@@ -73,14 +81,19 @@ const facesOf = ({ config, locale }: Seen): SwitchFace[] =>
 
 /** `48 × 1 GbE, 4 × 10 GbE`; `which`: the ports themselves, where the numbers are the same. */
 const portsText = (t: Messages, face: SwitchFace, which: boolean): string =>
-  speedsOf(face)
-    .map(({ speed, count }) => {
-      const name = t.common.num(NIC_SPEED_LABEL[speed]);
-      return which
-        ? `${name}: ${portList(face.ports.filter((p) => p.speed === speed))}`
-        : `${count} × ${name}`;
-    })
-    .join(which ? '; ' : ', ');
+  !which
+    ? portKinds(face)
+        .map(
+          (k) =>
+            `${k.count} × ${t.common.num(NIC_SPEED_LABEL[k.speed])} ${plugName(k.plug, k.speed)}`,
+        ) // prettier-ignore
+        .join(', ')
+    : speedsOf(face)
+        .map(({ speed }) => {
+          const name = t.common.num(NIC_SPEED_LABEL[speed]);
+          return `${name}: ${portList(face.ports.filter((p) => p.speed === speed))}`;
+        })
+        .join('; ');
 
 function portChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
   const [before, after] = [facesOf(a), facesOf(b)];

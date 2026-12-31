@@ -68,7 +68,6 @@ describe('the state of the cluster before a change', () => {
     for (const part of [
       'not quorate',
       'Offline: pve3',
-      'link is down',
       'HEALTH_WARN: 1 osds down',
       'vm:100 (pve1, error)',
       'NAS_iso',
@@ -76,6 +75,10 @@ describe('the state of the cluster before a change', () => {
       // prettier-ignore
       expect(bad).toContain(part);
     expect(bad).not.toContain('vm:101');
+    // With a server off its links are down as well: said, and not counted as one more fault.
+    expect(texts(healthLines(base, sick, 'en'), 'unknown').join()).toContain(
+      'Corosync links are down',
+    );
     const missing = read();
     delete missing['2'];
     expect(texts(healthLines(base, missing, 'en'), 'unknown')).toEqual(['Not read: pve2']);

@@ -1,3 +1,4 @@
+import { paperName } from '../../lib/paperCustomer.ts';
 import { Check, CircleHelp, Clock, Download, Hourglass, X } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import {
@@ -119,7 +120,10 @@ function ReadyRows({
     setReady('file', new Date().toISOString());
     const data = pickProjectData(projectStore.getState());
     downloadText(
-      projectFileName(data.config.meta.name).replace('.strataprox.json', '-rescue.strataprox.json'),
+      projectFileName(paperName(data.config.meta.name)).replace(
+        '.strataprox.json',
+        '-rescue.strataprox.json',
+      ),
       serializeProject(data),
       'application/json',
     );

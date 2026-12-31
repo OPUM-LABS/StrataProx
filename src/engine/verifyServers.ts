@@ -1,3 +1,4 @@
+import { offNow } from './offNow.ts';
 import { netAddress } from './networkGenerator.ts';
 import { unplannedNets } from './serverNets.ts';
 import { timeServers } from './timeServers.ts';
@@ -38,6 +39,9 @@ import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRend
  * It asks what a server does, not what its interfaces are called: on a cluster that was built
  * without StrataProx an address can be on `vmbr1` where the plan says `eno1`, over the same port.
  */
+
+/** What Ceph says while it is told to leave its data where it is. */
+export const NOOUT_SET = 'noout flag(s) set';
 
 export type CheckState = 'pass' | 'fail' | 'unknown';
 export interface CheckLine {
@@ -155,10 +159,20 @@ export function verifyServers(
   const differ = diskDifferences(config, servers);
   const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
   const cabling = checkCabling(config, base, servers);
+  /** Off by now: one line says so, and the rest that follows from it is no difference. */
+  const offHosts = offNow(servers);
+  const offIps = new Set([
+    ...read.filter((f) => offHosts.has(f.host)).flatMap((f) => f.live.ifaces.flatMap((i) => i.addrs.map((a) => a.split('/')[0]!))), // prettier-ignore
+    ...nodes.filter((n) => offHosts.has(n.hostname)).flatMap((n) => base.assignments.flatMap((a) => roleIp(base, a.role, n)?.split('/')[0] ?? [])), // prettier-ignore
+  ]);
   const serverChecks = nodes.map((node): ServerCheck => {
     const f = servers[String(node.index)];
     const lines: CheckLine[] = [];
     if (!f) return { node, collectedAt: '', lines };
+    if (offHosts.has(node.hostname)) {
+      add(lines, null, 'unknown', t.serverOff);
+      return { node, collectedAt: f.collectedAt, lines };
+    }
     const key = (id: string) => nodeStepKey(id, node.index);
     const live = f.live;
     if (live.ifaces.length === 0) {
@@ -179,8 +193,9 @@ export function verifyServers(
     };
     const tagOf = (name: string) => /\.(\d+)$/.exec(name)?.[1] ?? null;
     // `nicN` is the plan's placeholder, but also what Proxmox VE 9 calls pinned ports.
-    const named = plan.links.every((l) =>
-      l.members.every((m) => m.name !== m.slot || iface(m.name)?.kind === 'nic'),
+    // One of them is enough: the others are ports the design has and this server has not.
+    const named = plan.links.some((l) =>
+      l.members.some((m) => m.name !== m.slot || iface(m.name)?.kind === 'nic'),
     );
 
     // Every server has at least the storage `local`: an empty list was not read.
@@ -260,6 +275,8 @@ export function verifyServers(
     // without a name.
     const wanted = configForNode(config, node.index).network.nicGroups;
     const speeds = f.nics.map((n) => n.maxMbps ?? n.speedMbps);
+    /** Told by their number: each port that is missing would only say it again. */
+    let fewer = false;
     if (config.meta.running && speeds.length > 0 && speeds.every((s) => s !== null && s > 0)) {
       const gbps = [...new Set([...wanted.map((g) => NIC_SPEED_GBPS[g.speed]), ...speeds.map((s) => s! / 1000)])].sort((a, b) => a - b); // prettier-ignore
       const say = (count: (g: number) => number) =>
@@ -268,7 +285,10 @@ export function verifyServers(
       const should = say((g) => wanted.filter((x) => NIC_SPEED_GBPS[x.speed] === g).reduce((n, x) => n + x.count, 0)); // prettier-ignore
       const at = { step: 'network', field: 'network.nicGroups' } as const;
       if (has === should) add(lines, null, 'pass', t.portCount(has));
-      else add(lines, null, 'fail', t.portCountOther(has, should), at);
+      else {
+        add(lines, null, 'fail', t.portCountOther(has, should), at);
+        fewer = speeds.length < wanted.reduce((n, x) => n + x.count, 0);
+      }
     }
     for (const d of config.meta.running ? differ.filter((x) => x.node === node.index) : []) {
       const { media, group } = MESSAGES[locale].storage.disks;
@@ -384,6 +404,11 @@ export function verifyServers(
       }
     }
 
+    // Ticked is not done: the server itself says who gets in.
+    const byPassword = f.setup?.sshPasswords;
+    if (config.security.sshKeysOnly && typeof byPassword === 'boolean')
+      add(lines, 'security.ssh', byPassword ? 'fail' : 'pass', byPassword ? t.sshPasswords : t.sshKeys); // prettier-ignore
+
     // Where the cables go, as far as the switches say who they are.
     const lldp = key('features.lldp');
     if (config.network.lldp && live.neighbours === null) add(lines, lldp, 'fail', t.lldpMissing);
@@ -433,6 +458,7 @@ export function verifyServers(
     if (!named) add(lines, null, 'unknown', t.portsUnnamed);
     for (const l of named ? plan.links : []) {
       if (l.purposes.length === 1 && l.purposes[0] === 'unused') continue;
+      if (fewer && l.members.every((m) => !iface(m.name))) continue;
       const step = key(l.kind === 'bond' ? 'network.bonds' : 'network.deploy');
       const isMeant = (m: (typeof l.members)[number]) =>
         iface(m.name)?.up === false && isWithoutCable(config, node.index, m.ref);
@@ -510,7 +536,7 @@ export function verifyServers(
     if (live.pings === null)
       add(lines, jumbo.length > 0 ? key('network.mtu') : null, 'unknown', t.noPings);
     else {
-      const failed = live.pings.filter((p) => !p.ok);
+      const failed = live.pings.filter((p) => !p.ok && !offIps.has(p.target));
       for (const p of failed) {
         add(lines, p.mtu > 1500 ? key('network.mtu') : null, 'fail', t.pingFailed(p.target, p.mtu));
         lines.at(-1)!.ping = true;
@@ -655,9 +681,12 @@ export function verifyServers(
     const name = config.cluster.clusterName;
     const all = read.length === nodes.length;
     if (!all) add(cluster, 'cluster.verify', 'unknown', t.notAllRead(read.length, nodes.length));
-    const wrong = read.filter(
-      (f) => f.cluster?.name !== name || f.cluster.nodes.length !== nodes.length,
-    );
+    const wrong = read
+      .filter((f) => !offHosts.has(f.host))
+      .filter(
+        // One that is off may be out of the cluster already, as while it is replaced.
+        (f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !offHosts.has(n.hostname) && !f.cluster!.nodes.includes(n.hostname)), // prettier-ignore
+      );
     if (wrong.length > 0)
       add(
         cluster,
@@ -677,13 +706,26 @@ export function verifyServers(
     else if (off.length === 0) add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
     else add(cluster, 'cluster.verify', 'fail', t.offline(off.map((n) => n.hostname).join(', ')));
     const broken = brokenLinks(read);
-    if (broken) add(cluster, 'cluster.verify', 'fail', t.corosyncDown(broken));
+    if (broken && offHosts.size > 0)
+      add(cluster, 'cluster.verify', 'unknown', t.followsOff(t.corosyncDown(broken))); // prettier-ignore
+    else if (broken) add(cluster, 'cluster.verify', 'fail', t.corosyncDown(broken));
     else if (broken === null) add(cluster, 'cluster.verify', 'unknown', t.corosyncUnknown);
     else add(cluster, 'cluster.verify', 'pass', t.corosyncOk);
   }
   if (hasCeph(config) && read.length > 0) {
     const health = worstHealth(read);
+    const problems = read.map((f) => f.cephCluster?.problems ?? []).find((p) => p.length > 0) ?? [];
     if (!health) add(cluster, null, 'unknown', t.cephUnknown);
+    else if (health !== 'HEALTH_OK' && offHosts.size > 0)
+      add(cluster, null, 'unknown', t.followsOff(t.ceph(health))); // prettier-ignore
+    // Somebody has asked for it while a server is out: that is no difference to put right.
+    else if (
+      health === 'HEALTH_WARN' &&
+      problems.length > 0 &&
+      problems.every((p) => p === NOOUT_SET)
+    )
+      // prettier-ignore
+      add(cluster, null, 'unknown', t.cephNoout);
     else add(cluster, null, health === 'HEALTH_OK' ? 'pass' : 'fail', t.ceph(health));
   }
 
@@ -703,7 +745,7 @@ export function verifyServers(
     'guests',
   ];
   // The oldest one says how old the result is.
-  const oldest = read.map((f) => f.collectedAt).sort()[0] ?? '';
+  const oldest = (read.some((f) => !offHosts.has(f.host)) ? read.filter((f) => !offHosts.has(f.host)) : read).map((f) => f.collectedAt).sort()[0] ?? ''; // prettier-ignore
   return { servers: serverChecks, cluster, passing, failing, reasons, notCompared, oldest };
 }
 

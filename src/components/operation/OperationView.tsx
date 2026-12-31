@@ -62,13 +62,16 @@ function Glance({ day }: { day: Day }) {
   }, [servers]);
   const wrong = problemsOf(day.state);
   const health = wrong.filter((l) => day.state.health.includes(l));
+  /** As the list below counts them: with what the design check says of the servers. */
+  const onServers = health.length + day.warnings.length;
+  const ofBackups = wrong.length - health.length;
   const { open, total } = countReady(day.ready);
   const read = new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const status: Level = day.doubt
     ? 'unknown'
     : health.some((l) => urgencyOf(l) === 'now')
       ? 'bad'
-      : health.length > 0
+      : onServers > 0
         ? 'warn'
         : 'good';
   const holes = n.security;
@@ -79,9 +82,7 @@ function Glance({ day }: { day: Day }) {
         title={t.servers.title}
         level={status}
         lines={[
-          health.length > 0
-            ? g.wrong(health.length)
-            : online !== null && g.online(online, n.servers),
+          onServers > 0 ? g.wrong(onServers) : online !== null && g.online(online, n.servers),
           readAt ? g.read(read) : g.neverRead,
         ]}
       />
@@ -89,7 +90,7 @@ function Glance({ day }: { day: Day }) {
         route={{ view: 'updates' }}
         title={t.guided.updates.section}
         level={day.doubt || n.updates === null ? 'unknown' : n.updates > 0 ? 'warn' : 'good'}
-        lines={[n.updates === null ? g.unknown : g.updates(n.updates, n.servers)]}
+        lines={[n.updates === null ? g.unknown : day.doubt && n.updates === 0 ? g.wereUpToDate : g.updates(n.updates, n.servers)]} // prettier-ignore
       />
       <Tile
         route={{ view: 'security' }}
@@ -128,7 +129,11 @@ function Glance({ day }: { day: Day }) {
               ? 'warn'
               : 'good'
         }
-        lines={[g.ready(open, total), withoutBackups(day.ready) && g.noBackups]}
+        lines={[
+          ofBackups > 0 && g.wrong(ofBackups),
+          g.ready(open, total),
+          withoutBackups(day.ready) && g.noBackups,
+        ]}
       />
     </ul>
   );

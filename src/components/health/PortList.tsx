@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { portGroups, type PortGroup, type PortLine } from '../../engine/portList.ts';
 import {
   failureOptions,
@@ -10,7 +10,8 @@ import {
 import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { goToField } from '../../lib/focusField.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { useFailure } from '../../store/failureStore.ts';
 import { useHighlight } from '../../store/highlightStore.ts';
 import { usePortToOpen } from '../../store/portToOpen.ts';
@@ -33,6 +34,7 @@ export function PortList() {
   const plan = useNetworkPlan();
   const locale = useLocale();
   const t = useT().health.sidebar.portList;
+  const title = useId();
   // The failure simulated in the live topology, when it fits this plan.
   const scenario = useFailure((s) => s.scenario);
   const failure = useMemo(() => {
@@ -45,8 +47,8 @@ export function PortList() {
     [config, locale, plan, failure],
   );
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="port-list">
-      <h3 id="port-list" className="text-sm font-semibold">
+    <section className="flex flex-col gap-2" aria-labelledby={title}>
+      <h3 id={title} className="text-sm font-semibold">
         {groups.length === 1 && groups[0]!.hosts.length === 1 ? t.titleOne : t.title}
       </h3>
       {failure?.label && (
@@ -115,10 +117,15 @@ function Line({ line: l, node }: { line: PortLine; node: number }) {
           {l.warning}
         </span>
       )}
-      {l.lost && <span className="font-medium text-red-700 dark:text-red-400">{t.lost}</span>}
+      {l.modules > 0 && <span className={muted}>{t.modules(l.modules)}</span>}
+      {(l.lost || l.part > 0) && (
+        <span className="font-medium text-red-700 dark:text-red-400">
+          {l.lost ? t.lost : t.part(l.part, l.names.length)}
+        </span>
+      )}
     </>
   );
-  const box = `flex w-full flex-col gap-0.5 px-2.5 py-1.5 text-left text-[13px] leading-5 ${l.lost ? 'bg-red-500/10' : lit ? 'bg-accent-500/10' : ''}`;
+  const box = `flex w-full flex-col gap-0.5 px-2.5 py-1.5 text-left text-[13px] leading-5 ${l.lost || l.part > 0 ? 'bg-red-500/10' : lit ? 'bg-accent-500/10' : ''}`;
   if (l.ref === '') return <div className={box}>{text}</div>;
   return (
     <button
@@ -128,7 +135,8 @@ function Line({ line: l, node }: { line: PortLine; node: number }) {
       onPointerLeave={() => point(null)}
       onClick={() => {
         ask({ node, ref: l.ref });
-        goToField('network', 'network.nicGroups');
+        // Its server can stand below others with other ports.
+        goToElement(toHash({ view: 'wizard', step: 'network' }), [`[data-servers~="${node}"]`]);
       }}
       className={`${box} cursor-pointer hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 dark:hover:bg-slate-800`}
     >

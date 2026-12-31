@@ -158,6 +158,7 @@ export const services: Translation<typeof en> = {
     byHand: 'steht still, bis ihn jemand woanders startet',
     noServices: 'Welche Dienste das trifft, ist noch nicht bekannt.',
     make: 'Sagen, welche VMs zusammengehören',
+    now: 'StrataProx weiss noch nicht, welche VMs zu einem Dienst gehören. Schau nach der VM, auf der das Programm läuft: auf dieser Seite unter „Eine VM oder ein Container funktioniert nicht“. Braucht es weitere, etwa eine Datenbank, schau dort genauso nach.',
   },
   trouble: {
     title: 'Ein Dienst geht nicht',

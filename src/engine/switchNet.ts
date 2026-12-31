@@ -13,7 +13,7 @@ import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { PortVlans, VlansAt } from './portVlans.ts';
 import type { SwitchFace } from './switchFaces.ts';
-import { qdeviceSwitches, switchCabling } from './switchFailure.ts';
+import { qdeviceSwitches, serverCablings, switchCabling } from './switchFailure.ts';
 import type { TrafficRole } from '../model/schema.ts';
 
 /**
@@ -133,14 +133,7 @@ export function cutOffServers(
   if (nodes.length < 2) return [];
   const islands = islandsOf(config, down);
   if (islands.length < 2) return [];
-  const { nodePorts, nodeSwitches } = config.network;
-  const shared = { plan, cabling: switchCabling(config, plan) };
-  const servers = nodes.map(({ index }) => {
-    const key = String(index);
-    if (!nodePorts?.[key] && !nodeSwitches?.[key]) return { index, ...shared };
-    const own = planForNode(config, index, plan);
-    return { index, plan: own, cabling: switchCabling(config, own, index) };
-  });
+  const servers = serverCablings(config, plan);
   type Server = (typeof servers)[number];
   /** The groups of switches it still reaches in this network. */
   const reached = (s: Server, role: TrafficRole): number[] => {

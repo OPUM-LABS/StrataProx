@@ -230,7 +230,8 @@ const QUESTIONS: Record<QuestionId, Question> = {
       ...c,
       network: {
         ...c.network,
-        oob: { ...c.network.oob, placement: a as ProjectConfig['network']['oob']['placement'] },
+        // On a cluster that runs, the number and the addresses of a new design are nobody's.
+        oob: { ...c.network.oob, placement: a as ProjectConfig['network']['oob']['placement'], ...(c.meta.running && !c.network.oob.addresses && { vlan: null }) }, // prettier-ignore
       },
     }),
     base: 'none',
@@ -302,6 +303,8 @@ export function unreadChecks(config: ProjectConfig): ReadonlySet<string> {
   return new Set(Object.keys(READ_FOR).filter((rule) => open.has(READ_FOR[rule]!)));
 }
 
+/** The check that asks this question while nobody has answered it. */
+export const ruleOfQuestion = (id: QuestionId): string | undefined => QUESTIONS[id].unread;
 export const questionTopic = (id: QuestionId): SecurityTopic => QUESTIONS[id].topic;
 export const questionOptions = (id: QuestionId) => QUESTIONS[id].options;
 export const questionSetting = (id: QuestionId) => QUESTIONS[id].setting;

@@ -1,7 +1,7 @@
 /** English texts — namespace "trouble" (components/operation/TroubleView.tsx, BringBackView.tsx). */
 export const trouble = {
   rail: 'Emergency',
-  title: 'Something is not working',
+  title: 'Emergency: something is not working',
   intro: 'What to look at first, step by step, for this very cluster.',
   notLive: {
     title: 'StrataProx is no live monitor',
@@ -46,6 +46,7 @@ export const trouble = {
     title: 'One VM or container does not work',
     which: 'Which one?',
     none: 'any of them',
+    theOne: 'the one that does not work',
     steps: {
       look: (guest: string, host: string) =>
         `Open the web interface${host && ` of ${host}`} and click ${guest}. Is it running? If not: Start. The line “Tasks” at the bottom says why if it does not.`,
@@ -57,7 +58,7 @@ export const trouble = {
         'The console shows an error or does not react: Reboot. If that does nothing: Stop, then Start. What was not saved in it is lost.',
       again:
         'It stops again and again: its memory is often too small. Its page here shows how much it needs, and what Linux killed.',
-      data: 'It starts, but its data is broken or deleted: bring it back from a backup.',
+      data: 'It starts, but its data is broken or deleted: bring it back from a backup, if there is one of it. Whether there is, stands above and on its page.',
     },
     /** Expert view: where the commands of the steps belong. */
     commandsOn: (host: string) =>
@@ -96,7 +97,7 @@ export const trouble = {
     noBackup: 'No storage has a backup of this guest, as far as it was read.',
     nothing: 'There is nothing to bring back from',
     nothingText:
-      'What may still help: a snapshot of the VM in Proxmox VE, a copy inside the VM (such as shadow copies in Windows), or the storage itself if it keeps snapshots. As long as nobody writes there, a deleted file can sometimes be recovered: so leave the VM alone until somebody has looked.',
+      'What may still help: a snapshot in Proxmox VE, a copy inside it (in a VM with Windows: shadow copies), or the storage itself if it keeps snapshots. As long as nobody writes there, a deleted file can sometimes be recovered: so leave it alone until somebody has looked.',
     unread:
       'Which backups there are was not read. The steps are the same; you see the list in Proxmox VE.',
     there: (n: number, newest: string, storage: string) =>
@@ -147,12 +148,12 @@ export const trouble = {
         'Before the first start: Hardware → Network Device → Edit → tick “Disconnect” (for a container: Network → Edit → tick “Disconnect”). Two machines with the same name and address would disturb each other.',
       after: 'When you have what you need, stop the copy and remove it: More → Remove.',
       saveFirst:
-        'Make a backup of its present state first (Backup → Backup now): whatever is in it now is gone afterwards.',
+        'Make a backup of its present state first (“Backup now” under Backup): what is in it at the moment is gone afterwards.',
       stop: 'Shut the guest down. If it does not react: Stop.',
       restore:
         'Click Restore. It asks before it replaces the guest. Then start it and look whether it works.',
       reallyGone:
-        'Look whether it is really gone: in the list on the left it stands under no server, not even under one that is off. If its server is down, do not restore it: it comes back with the server, and twice would destroy its data.',
+        'Look whether it is really gone: in the list on the left it stands under no server, not even under one that is off. If its server is only off, do not restore it: it comes back with the server, and twice would destroy its data. If its server is dead for good, see “A server” under Emergency first: the guest is taken off it before it is restored.',
       oldId: (id: string) =>
         `Enter its old VM ID: ${id}. Leave “Unique” off, so that it keeps its network address, and choose the storage its disks were on.`,
       startGone:
@@ -173,7 +174,9 @@ export const trouble = {
       byHand: 'Stand still until somebody starts them on another server',
       again: 'Start again on another server by themselves (HA), after about two minutes',
       unclear: 'Not known, as StrataProx does not know where their disks are',
+      off: 'Were switched off already',
     },
+    pools: 'Also on its own disks, without a VM: gone as long as it is away',
     startThem: (host: string, to: string) =>
       `Only when ${host} is off and unplugged, or a guest runs twice and destroys its disk. In the shell of ${to}:`,
     stuckBare: (guests: string) =>

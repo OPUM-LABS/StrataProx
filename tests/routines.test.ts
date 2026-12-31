@@ -190,9 +190,13 @@ describe('the list for the handover', () => {
     ]);
   });
 
-  it('has no steps and tests for a cluster that ran before', () => {
+  it('has no steps for a cluster that ran before; its tests are asked for and hold up nothing', () => {
+    expect(list({ running: true }).find((x) => x.id === 'record')!.after).toBeUndefined();
+    const tests = plan.verify.filter(isTest).map((x) => x.key);
+    expect(open({ running: true, tried: new Set(tests) }).join()).not.toContain('tests');
     expect(list({ running: true, deployment: 'ends' }).map((x) => x.id)).toEqual([
       'findings',
+      'tests',
       'routines',
       'record',
     ]);

@@ -4,7 +4,7 @@ import type { Translation } from '../types.ts';
 /** Deutsche Texte — Namensraum "trouble" (components/operation/TroubleView.tsx, BringBackView.tsx). */
 export const trouble: Translation<typeof en> = {
   rail: 'Notfall',
-  title: 'Etwas funktioniert nicht',
+  title: 'Notfall: Etwas funktioniert nicht',
   intro: 'Wonach du zuerst schaust, Schritt für Schritt, für genau diesen Cluster.',
   notLive: {
     title: 'StrataProx überwacht nicht laufend',
@@ -53,6 +53,7 @@ export const trouble: Translation<typeof en> = {
     title: 'Eine VM oder ein Container funktioniert nicht',
     which: 'Welcher Gast?',
     none: 'eine beliebige VM',
+    theOne: 'den Gast, der nicht funktioniert',
     steps: {
       look: (guest, host) =>
         `Öffne die Weboberfläche${host && ` von ${host}`} und klick auf ${guest}. Läuft der Gast? Wenn nicht: Start. Startet er nicht, sagt die Liste der Aufgaben (Tasks) unten warum.`,
@@ -64,7 +65,7 @@ export const trouble: Translation<typeof en> = {
         'Die Konsole zeigt einen Fehler oder reagiert nicht: Reboot. Hilft das nicht: Stop, dann Start. Was darin nicht gespeichert war, ist weg.',
       again:
         'Er stoppt immer wieder: Oft ist sein RAM zu knapp. Seine Seite hier zeigt, wie viel er braucht und was Linux beendet hat.',
-      data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück.',
+      data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück, wenn es eines von ihm gibt. Ob es das tut, steht oben und auf seiner Seite.',
     },
     commandsOn: (host) =>
       `Die Befehle gelten für die Shell von ${host}, wo er beim letzten Lesen war.`,
@@ -101,7 +102,7 @@ export const trouble: Translation<typeof en> = {
     noBackup: 'Kein Speicher hat ein Backup dieses Gastes, soweit er gelesen wurde.',
     nothing: 'Es gibt nichts, woraus etwas zurückkäme',
     nothingText:
-      'Was noch helfen kann: ein Snapshot der VM in Proxmox VE, eine Kopie in der VM selbst (etwa Schattenkopien in Windows) oder der Speicher, falls er Snapshots behält. Solange niemand dort schreibt, lässt sich eine gelöschte Datei manchmal retten: Lass die VM also in Ruhe, bis jemand nachgesehen hat.',
+      'Was noch helfen kann: ein Snapshot in Proxmox VE, eine Kopie in ihm selbst (in einer VM mit Windows: Schattenkopien) oder der Speicher, falls er Snapshots behält. Solange niemand dort schreibt, lässt sich eine gelöschte Datei manchmal retten: Lass ihn also in Ruhe, bis jemand nachgesehen hat.',
     unread:
       'Welche Backups es gibt, wurde nicht gelesen. Die Schritte sind dieselben; die Liste siehst du in Proxmox VE.',
     there: (n, newest, storage) =>
@@ -150,16 +151,16 @@ export const trouble: Translation<typeof en> = {
         'Vor dem ersten Start: Hardware → Netzwerkkarte (Network Device) → Bearbeiten (Edit) → „Trennen“ (Disconnect) ankreuzen (bei einem Container: Netzwerk → Bearbeiten → „Trennen“). Zwei Maschinen mit demselben Namen und derselben Adresse würden sich stören.',
       after: 'Hast du, was du brauchst, stopp die Kopie und entfern sie: More → Remove.',
       saveFirst:
-        'Mach zuerst ein Backup vom jetzigen Stand (Backup → Backup now): Was jetzt darin ist, ist danach weg.',
+        'Mach zuerst ein Backup vom jetzigen Stand („Backup jetzt erstellen (Backup now)“ unter Backup): Was im Moment darin ist, ist danach weg.',
       stop: 'Fahr den Gast herunter. Reagiert er nicht: Stop.',
       restore:
-        'Klick auf Restore. Es fragt nach, bevor es den Gast ersetzt. Starte ihn dann und schau, ob er funktioniert.',
+        'Klick auf „Wiederherstellen (Restore)“. Es fragt nach, bevor es den Gast ersetzt. Starte ihn dann und schau, ob er funktioniert.',
       reallyGone:
-        'Schau, ob er wirklich weg ist: In der Liste links steht er unter keinem Server, auch nicht unter einem, der aus ist. Ist sein Server ausgefallen, stell ihn nicht wieder her: Er kommt mit dem Server zurück, und zweimal würde er seine Daten zerstören.',
+        'Schau nach, ob er wirklich weg ist: Links in der Liste steht er unter keinem Server, auch nicht unter einem, der aus ist. Ist sein Server nur aus, stell ihn nicht wieder her: Er kommt mit dem Server zurück, und zweimal würde er seine Daten zerstören. Ist sein Server für immer tot, geh zuerst zu „Ein Server“ unter Notfall: Dort wird der Gast von ihm weggenommen, bevor er wiederhergestellt wird.',
       oldId: (id) =>
         `Gib seine alte VM ID ein: ${id}. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und wähl den Speicher, auf dem seine Disks waren.`,
       startGone:
-        'Klick auf Restore, warte auf TASK OK, starte dann den Gast und schau, ob er funktioniert.',
+        'Klick auf „Wiederherstellen (Restore)“, warte auf TASK OK, starte dann den Gast und schau, ob er funktioniert.',
       jobsGone:
         'Schau, ob er wieder in seinem Backup-Job und unter HA ist: Wer einen Gast löscht, kann ihn dabei aus beidem herausnehmen.',
     },
@@ -175,7 +176,9 @@ export const trouble: Translation<typeof en> = {
       byHand: 'Stehen still, bis sie jemand auf einem anderen Server startet',
       again: 'Starten nach etwa zwei Minuten von selbst auf einem anderen Server (HA)',
       unclear: 'Nicht bekannt, denn StrataProx weiss nicht, wo ihre Disks sind',
+      off: 'Waren schon ausgeschaltet',
     },
+    pools: 'Ebenfalls auf seinen eigenen Disks, ohne VM: weg, solange er weg ist',
     startThem: (host, to) =>
       `Nur wenn ${host} aus und ausgesteckt ist, sonst läuft ein Gast doppelt und zerstört seine Disk. In der Shell von ${to}:`,
     stuckBare: (guests) =>

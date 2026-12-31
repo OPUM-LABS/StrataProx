@@ -46,6 +46,7 @@ export const LINE_HELP = {
   noVerify: 'week',
   oldKey: 'week',
   osdsDown: 'now',
+  osdsMissing: 'today',
   serviceFailed: 'today',
   updatesLeft: 'week',
   attacked: 'today',

@@ -21,6 +21,10 @@ export const verify = {
   otherPorts: (roles: string, iface: string, ports: string, planned: string) =>
     `${roles}: ${iface} runs over ${ports}, planned over ${planned}`,
   bridge: (name: string) => `Bridge ${name} for the guests`,
+  sshKeys: 'SSH lets in keys only',
+  sshPasswords: 'SSH still lets in passwords, the design allows keys only',
+  haMissing: (names: string) =>
+    `High availability is on in the project and off on the servers for: ${names}`,
   lldp: 'The switches say who they are (LLDP)',
   lldpMissing: 'lldpd is not installed, so the cabling cannot be checked',
   lldpSilent: 'No switch says who it is. Is LLDP on there?',
@@ -110,6 +114,9 @@ export const verify = {
   quorumUnknown: 'Quorum not read',
   quorate: 'The cluster has quorum',
   notQuorate: 'The cluster has no quorum',
+  serverOff: 'It is off. What it said before is not compared until it is back',
+  followsOff: (what: string) => `${what}. That follows from the server that is off`,
+  cephNoout: 'Ceph leaves its data where it is (noout), as it was asked to',
   allOnline: (n: number) => `All ${n} servers online`,
   corosyncUnknown: 'Corosync links not read',
   corosyncOk: 'All Corosync links connected',

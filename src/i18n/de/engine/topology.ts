@@ -75,7 +75,7 @@ export const topology: Translation<typeof en> = {
   switchTitle: 'Switch',
   assumed: 'angenommen',
   switchTitleRedundant: (letter: string) => `Switch ${letter}`,
-  switchSubRedundant: (caps: string) => `${caps} · MLAG/Stack`,
+  switchSubRedundant: (caps: string) => `${caps} · MLAG`,
   serverGroup: (n) => `${n} Server`,
   ownPorts: 'eigene Ports',
   osdSum: (n) => `${n} OSDs, nicht überall gleich viele`,
@@ -90,7 +90,7 @@ export const topology: Translation<typeof en> = {
         ? `Ceph-Cluster · OSDs auf allen ${nodeCount} Servern, Monitore auf ${mons}`
         : `Ceph-Cluster · MON/MGR/OSDs auf allen ${nodeCount} Servern`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
-    `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, Failure Domain host`,
+    `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, jede Kopie auf einem anderen Server`,
   rooms: {
     c: 'Raum C',
     building: 'Anderer Raum im Gebäude',
@@ -194,6 +194,9 @@ export const topology: Translation<typeof en> = {
     verdictAll: 'Ausfall: Der ganze Cluster steht still, bis das ausgefallene Teil wieder läuft.',
     noSpareCable: (host, link) => `${host}: ${link} ist weg, denn der andere Port hat kein Kabel.`,
     allOnIt: (host, link) => `${host}: ${link} ist weg, denn alle seine Kabel gehen dorthin.`,
+    loses: (host, what) => `${host} verliert: ${what}.`,
+    haStays:
+      'Corosync läuft dort weiter, darum hält HA den Server für gesund und verschiebt keine seiner VMs: Verschieb sie von Hand.',
     ringsOnIt: (host) =>
       `${host}: Corosync hat keinen Link mehr, denn alle seine Kabel gehen dorthin. Der Server steht allein da.`,
     noRingCable: (host) =>
@@ -214,10 +217,12 @@ export const topology: Translation<typeof en> = {
       `Ohne ${link} fehlt das Speichernetz zu ${ids}: Was dort liegt, zum Beispiel ISO-Images oder Backups, ist nicht erreichbar, bis es wieder da ist. Die Gäste laufen weiter.`,
     corosyncDown: (ha) =>
       `Alle Corosync-Links sind ausgefallen: Die Server verlieren das Quorum${ha ? ' und HA startet sie neu' : ''}.`,
+    haFences:
+      'Die Hochverfügbarkeit startet ihn neu, und seine Gäste unter HA starten auf den anderen Servern.',
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,
     managementDown: (link) => `Ohne ${link} sind Weboberfläche, SSH und API nicht erreichbar.`,
     migrationDown: (link) => `Ohne ${link} steht die Live-Migration.`,
-    backupNetworkDown: (link) => `Ohne ${link} stehen die Backups.`,
+    backupNetworkDown: (link) => `Ohne ${link} stehen die Backups auf den Backup-Server.`,
     qdeviceNoWay:
       'Kein Server erreicht das QDevice mehr: Seine Stimme fehlt, bis der Switch zurück ist.',
     upsUnheard: (names) =>
@@ -247,7 +252,8 @@ export const topology: Translation<typeof en> = {
       `${link} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : 'so schnell wie vorher, aber '}keine weitere Redundanz.`,
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',
     failedNode: 'ausgefallen',
-    redLegend: 'Rot, gestrichelt: alles, was dieser Ausfall lahmlegt.',
+    redLegend:
+      'Rot, gestrichelt: was dieser Ausfall auf allen Servern lahmlegt. Was nur einer davon verliert, steht im Text.',
     cutOffNode: 'abgeschnitten',
     noQuorumNode: 'kein Quorum',
     server: {
@@ -270,8 +276,10 @@ export const topology: Translation<typeof en> = {
       haUnknown: (host) =>
         `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: RAM und geplante Last unter „Hardware & Lizenzen“ angeben.`,
       vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
+      noHaLocal: (host, ids) =>
+        `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet. Die mit Disks auf ${ids} können dort nicht starten: Sie kommen erst mit ${host} zurück oder, wenn es eines gibt, aus einem Backup.`,
       noHa: (host) =>
-        `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet oder ${host} zurück ist.`,
+        `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet oder er zurück ist.`,
       cephRecovers: (host) =>
         `Ceph erstellt die Kopien von ${host} auf den anderen neu. Geplante Datenmenge unter Speicher angeben, um den Füllstand zu sehen.`,
       cephFill: (host, fill) =>

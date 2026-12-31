@@ -39,7 +39,7 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   const news = useChangeNews();
   // Of this project only, and only until the next change is under way.
   const finished = news.finished?.of === of && (!change || change.name === news.finished.next?.name) ? news.finished : null; // prettier-ignore
-  const cancelled = news.cancelled?.of === of ? news.cancelled : null;
+  const cancelled = news.cancelled?.of === of && (!change || change.name === news.cancelled.next?.name) ? news.cancelled : null; // prettier-ignore
   /** The new server is in; the old one can leave. */
   const next = useProject((s) => lastFinished(s.history)?.then);
   // Only while something waits to be brought back: the whole project is compared.

@@ -1,3 +1,5 @@
+import { onlyThere } from '../../lib/onlyThere.ts';
+import { objections } from '../../engine/objections.ts';
 import { GuestsInChange } from './GuestsInChange.tsx';
 import { useGuestWork } from './useGuestWork.ts';
 import { ArrowUp, CircleCheck, ListPlus, Pencil, TriangleAlert, Undo2 } from 'lucide-react';
@@ -63,6 +65,14 @@ export function OpenChange({
   const plan = useMemo(
     () => buildChangePlan(config, change, locale, servers, backupServer, guests),
     [config, change, locale, servers, backupServer, guests],
+  );
+  /** The old one of a replacement while it runs: it goes in a second change. */
+  const leaves =
+    change.then && allNodes(change.before).find((n) => n.index === change.then!.remove);
+  const only = leaves ? onlyThere(change.before, leaves.index) : [];
+  const against = useMemo(
+    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale), // prettier-ignore
+    [plan, ticks, change, config, servers, locale],
   );
   // A step of these two stages is what StrataProx can look at itself.
   const [opened] = useState(() => Date.now());
@@ -217,7 +227,7 @@ export function OpenChange({
             ];
             if (!window.confirm(ask.filter(Boolean).join('\n\n'))) return;
             const project = structuredClone(pickProjectData(projectStore.getState()));
-            cancel();
+            cancel(plan.change.filter((s) => ticks[s.key] === true).map((s) => s.title));
             const now = pickProjectData(projectStore.getState());
             const { createdAt: of } = now.config.meta;
             news({ finished: null, cancelled: { of, project, after: lookOf(now), next: goesOnAfter(change, now, locale) } }); // prettier-ignore
@@ -268,6 +278,14 @@ export function OpenChange({
             away={next.at === 'target'}
           />
 
+          {leaves && (
+            <Banner tone="info" title={c.swapTwo(leaves.hostname)}>
+              <p>{c.swapTwoText(leaves.hostname)}</p>
+              {only.length > 0 && (
+                <p className="mt-1 font-medium">{c.swapOnly(leaves.hostname, only.join(', '))}</p>
+              )}
+            </Banner>
+          )}
           {riskier.length > 0 && (
             <Banner
               tone={riskier.some((f) => f.severity === 'critical') ? 'error' : 'warning'}
@@ -298,7 +316,9 @@ export function OpenChange({
 
           {plan.namesFrom && (
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              {c.namesFrom(date.format(new Date(plan.namesFrom)))}
+              {(change.repair?.kind === 'server' ? c.namesBefore : c.namesFrom)(
+                date.format(new Date(plan.namesFrom)),
+              )}
             </p>
           )}
 
@@ -331,7 +351,12 @@ export function OpenChange({
                     {t.projects.change.check.title}
                   </Button>
                 )}
-                <PlanSteps steps={s.steps} level={3} now={next.step?.key ?? null} />
+                <PlanSteps
+                  steps={s.steps}
+                  level={3}
+                  now={next.step?.key ?? null}
+                  against={against}
+                />
               </section>
             ),
           )}

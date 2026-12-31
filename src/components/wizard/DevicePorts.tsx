@@ -131,7 +131,7 @@ function Device({ device: d, faces }: { device: DeviceFace; faces: readonly Swit
                   {...lights(link.ports.map((x) => x.cable.key))}
                   aria-pressed={isChosen}
                   aria-haspopup="dialog"
-                  aria-label={p.portAria(`${d.title}, ${link.name}`, runs.map((r) => `${r.tag} ${r.name}`).join(', ') || p.nothing)} // prettier-ignore
+                  aria-label={p.portAria(`${d.title}, ${link.name}`, runs.map((r) => `${r.tag} ${r.name}`).join(', ') || p.noNetwork)} // prettier-ignore
                   ports={link.ports.map((x) => {
                     const at = switchWord(config, switchIndex(x.on));
                     const word = /^[A-Z]$/.test(at) ? deviceLabel(config, switchKey(switchIndex(x.on)), locale) : at; // prettier-ignore
@@ -144,7 +144,7 @@ function Device({ device: d, faces }: { device: DeviceFace; faces: readonly Swit
                   })}
                   band={mine.length > 1 ? l.lanes.pair(link.name, link.lacp ? l.together : l.spare, gbps) : ''} // prettier-ignore
                   runs={runs}
-                  nothing={runs.length === 0 ? p.nothing : ''}
+                  nothing={runs.length === 0 ? p.noNetwork : ''}
                   look={isChosen ? 'chosen' : runs.length === 0 ? 'free' : 'used'}
                   onClick={(e) => {
                     if (several || e.metaKey || e.ctrlKey || e.shiftKey) {

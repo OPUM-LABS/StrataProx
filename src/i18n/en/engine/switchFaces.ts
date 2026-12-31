@@ -3,6 +3,11 @@ export const switchFaces = {
   other: 'Other device',
   port: (n: number | string) => `Port ${n}`,
   cable: (n: number) => `cable ${n}`,
+  cableIn: {
+    both: (module: string) => `a ${module} module at each end`,
+    there: (module: string) => `a ${module} module at the server`,
+    here: (module: string) => `a ${module} module at the switch`,
+  },
   own: 'Other devices',
   free: 'free',
   usage: (used: number, all: number) => `${used} of ${all} ports in use`,

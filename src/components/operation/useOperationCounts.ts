@@ -53,7 +53,8 @@ export function useOperationCounts(page: string): OperationCounts {
   const count = found && found.key === key ? found.count : null;
   return {
     today: attention.due + attention.problems + (count?.on && count.attacked > 0 ? 1 : 0),
-    updates: told.length === 0 ? null : told.filter((s) => !isUpToDate(s)).length,
+    // Of one that is off nobody knows it: then not all are up to date.
+    updates: told.length === 0 || (told.length < list.length && told.every(isUpToDate)) ? null : told.filter((s) => !isUpToDate(s)).length, // prettier-ignore
     servers: list.length,
     security: count?.on ? count : null,
     devices: handDevices(devices).filter((d) => stateOf(d, [], today).due).length,

@@ -3,14 +3,14 @@ import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { FailureScenario, FailureSim } from './failures.ts';
-import { planForNode, type NetworkPlan } from './networkGenerator.ts';
+import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchCabling, uplinksOf, type FailureEffect } from './switchFailure.ts';
 
 /**
  * A port without a cable is no second way, nor is one that goes to the same switch on this server.
  * The simulation goes by the plan of all servers; this adds what else goes down with a switch or a
- * cable on a single one. Pure.
+ * cable on a single one, also where it has other ports than the rest. Pure.
  */
 
 const VITAL: readonly TrafficRole[] = ['vm', 'storage', 'cephPublic', 'cephCluster'];
@@ -33,16 +33,35 @@ export function withoutSpareCables(
   locale: Locale,
 ): FailureSim {
   const { scenario, lost } = sim;
-  const { noCable = {}, nodeSwitches = {} } = config.network;
-  if (Object.keys({ ...noCable, ...nodeSwitches }).length === 0) return sim;
+  const { noCable = {}, nodeSwitches = {}, nodePorts = {} } = config.network;
+  if (Object.keys({ ...noCable, ...nodeSwitches, ...nodePorts }).length === 0) return sim;
   if (!['switch', 'site', 'bond-cable'].includes(scenario.kind)) return sim;
   const t = MESSAGES[locale].engine.topology.failure;
   const more: FailureEffect[] = [];
+  /** With ports or cables of their own. */
+  const differing = new Set<string>();
   const cutOff = [...lost.cutOff];
+  const whole = scenario.kind !== 'bond-cable';
+  const linkDown = (link: string | undefined) => link !== undefined && sim.links[link] === 'down';
+  const roleOn = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
+  /** On a server with other ports: whether all it carries is said to be down already. */
+  const said = (own: NetworkPlan, l: Link): boolean => {
+    const roles = own.assignments.filter((a) => a.link === l.name);
+    const bridge = l.bridge && plan.links.find((x) => x.bridge === l.bridge)?.name;
+    return (
+      (roles.length > 0 || bridge !== undefined) &&
+      roles.every((a) => linkDown(roleOn(a.role))) &&
+      (!bridge || linkDown(bridge))
+    );
+  };
+  let ringsGone = false;
+  /** Of each link, the servers where it goes on with fewer ports. */
+  const thinner = new Map<string, string[]>();
   for (const { index: node, hostname } of allNodes(config)) {
     const key = String(node);
-    if ((!noCable[key] && !nodeSwitches[key]) || lost.servers.includes(node)) continue;
+    if ((!noCable[key] && !nodeSwitches[key] && !nodePorts[key]) || lost.servers.includes(node)) continue; // prettier-ignore
     const own = planForNode(config, node, plan);
+    differing.add(hostname);
     const cabling = switchCabling(config, own, node);
     /** As it is on the others: what the simulation went by. */
     const usual = switchCabling(config, own);
@@ -56,13 +75,20 @@ export function withoutSpareCables(
       return {
         name: l.name,
         /** In the plan it goes on; for real it does not. */
-        planned: ports.some((p) => p.planned),
+        planned: whole && nodePorts[key] ? !said(own, l) : ports.some((p) => p.planned),
         /** All of its cables are there: they only go to what fails. */
         whole: ports.every((p) => p.there),
         before: ports.some((p) => p.there),
         after: ports.some((p) => p.there && p.left),
+        /** Some of its ports are gone, though none of the others' under that name. */
+        fewer: whole && nodePorts[key] !== undefined && sim.links[l.name] !== 'degraded' && ports.some((p) => p.there && !p.left) ? ports.filter((p) => p.there && p.left).length : 0, // prettier-ignore
+        thin: ports.some((p) => p.there && p.left) && ports.some((p) => p.there && !p.left),
+        of: l.members.length,
+        both: l.bondMode !== 'active-backup',
       };
     });
+    for (const w of ways)
+      if (w.thin) thinner.set(w.name, [...(thinner.get(w.name) ?? []), hostname]);
     /** Corosync has another link, which is looked at below; without management the guests run on. */
     const carries = (link: string): FailureEffect['severity'] => {
       const roles = own.assignments.filter((a) => a.link === link).map((a) => a.role);
@@ -72,9 +98,16 @@ export function withoutSpareCables(
     for (const w of ways)
       if (w.planned && w.before && !w.after) {
         const severity = carries(w.name);
-        const text = (w.whole ? t.allOnIt : t.noSpareCable)(hostname, w.name);
+        const roles = own.assignments.filter((a) => a.link === w.name).map((a) => a.role);
+        const names = MESSAGES[locale].common.labels.trafficRole;
+        const vms = own.bridges.some((b) => b.port === w.name) && !roles.includes('vm');
+        const loses = [...(vms ? [names.vm] : []), ...roles.map((r) => names[r])];
+        // As long as Corosync goes on, HA sees a server that is well and moves nothing.
+        const stays = severity === 'critical' && config.cluster.haRequired && !roles.some((r) => /^corosync/.test(r)) && ways.some((x) => x.after && own.assignments.some((a) => a.link === x.name && /^corosync/.test(a.role))); // prettier-ignore
+        const text = [(w.whole ? t.allOnIt : t.noSpareCable)(hostname, w.name), loses.length > 0 && t.loses(hostname, loses.join(', ')), stays && t.haStays].filter(Boolean).join(' '); // prettier-ignore
         more.push({ severity, text, ...(severity === 'warning' && { cuts: true as const }) });
-      }
+      } else if (w.fewer > 0)
+        more.push({ severity: 'warning', text: t.degraded(`${hostname} ${w.name}`, w.fewer, w.of, w.both) }); // prettier-ignore
     const rings = (['corosync0', 'corosync1'] as const).flatMap((role) => {
       const link = own.assignments.find((a) => a.role === role)?.link;
       return ways.filter((w) => w.name === link);
@@ -85,21 +118,40 @@ export function withoutSpareCables(
       rings.some((w) => w.before) &&
       !rings.some((w) => w.after)
     ) {
-      more.push({ severity: 'critical', text: (rings.every((w) => w.whole) ? t.ringsOnIt : t.noRingCable)(hostname) }); // prettier-ignore
+      ringsGone = true;
+      // HA does not leave a server alone: it restarts it, and its guests start on the others.
+      const { expectedVotes, quorum } = plan.derived;
+      const ha = config.cluster.haRequired && expectedVotes - cutOff.length - 1 >= quorum;
+      more.push({ severity: ha ? 'warning' : 'critical', text: `${(rings.every((w) => w.whole) ? t.ringsOnIt : t.noRingCable)(hostname)}${ha ? ` ${t.haFences}` : ''}`, ...(ha && { restarts: true as const }) }); // prettier-ignore
       if (!known) cutOff.push({ node, why: 'quorum' });
     }
   }
-  if (more.length === 0) return sim;
+  // What the plan says of a pair of ports is not true of a server that has it otherwise.
+  const hosts = allNodes(config).filter((n) => !lost.servers.includes(n.index)).map((n) => n.hostname); // prettier-ignore
+  let changed = false;
+  const told = sim.effects.flatMap((e): FailureEffect[] => {
+    const l = uplinksOf(plan).find((x) => sim.links[x.name] === 'degraded' && e.text === t.degraded(x.name, sim.left[x.name]!, x.members.length, x.bondMode !== 'active-backup')); // prettier-ignore
+    if (!l) return [e];
+    const there = hosts.filter((h) => !differing.has(h) || thinner.get(l.name)?.includes(h));
+    if (there.length === hosts.length) return [e];
+    changed = true;
+    return there.length === 0 ? [] : [{ ...e, text: t.degraded(`${l.name} (${there.join(', ')})`, sim.left[l.name]!, l.members.length, l.bondMode !== 'active-backup') }]; // prettier-ignore
+  });
+  if (more.length === 0) return changed ? { ...sim, effects: told } : sim;
+  // Said of all servers, and not true for one of them.
+  const effects = ringsGone ? told.filter((e) => !e.text.startsWith(t.corosyncOneLeft('').split('.')[0]!.trimEnd())) : told; // prettier-ignore
   return {
     ...sim,
     verdict: more.some((e) => e.severity === 'critical')
       ? 'outage'
-      : more.some((e) => e.cuts) && ['ok', 'degraded'].includes(sim.verdict)
-        ? 'partly'
-        : sim.verdict === 'ok'
-          ? 'degraded'
-          : sim.verdict,
-    effects: [...more, ...sim.effects].sort((a, b) => RANK[a.severity] - RANK[b.severity]),
+      : more.some((e) => e.restarts) && ['ok', 'degraded', 'partly'].includes(sim.verdict)
+        ? 'restart'
+        : more.some((e) => e.cuts) && ['ok', 'degraded'].includes(sim.verdict)
+          ? 'partly'
+          : sim.verdict === 'ok'
+            ? 'degraded'
+            : sim.verdict,
+    effects: [...more, ...effects].sort((a, b) => RANK[a.severity] - RANK[b.severity]),
     lost: { ...lost, cutOff },
   };
 }

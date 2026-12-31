@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { addressesSaid, asOneAnswer, isLater, withAddressesOpen, withAsOne, withOwnNetworkAt, withTyped } from '../../engine/haveAnswers.ts'; // prettier-ignore
-import { plannedServersJack, serversJack, switchJack, withServersJack, withSwitchJack } from '../../model/jacks.ts'; // prettier-ignore
+import { plannedServersJack, serversJack, switchJack, withOwnJack, withServersJack, withSwitchJack } from '../../model/jacks.ts'; // prettier-ignore
 import { guestVlans } from '../../engine/guestVlans.ts';
 import { guestNetwork, planNetwork } from '../../engine/networkGenerator.ts';
 import { withWayKept } from '../../engine/networkWays.ts';
@@ -27,6 +27,7 @@ import { zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { configForNode, namedNics } from '../../model/nicNames.ts';
 import {
+  OrderModelSchema,
   GuestVlanSchema,
   MAX_GUEST_VLANS,
   MAX_VNETS,
@@ -52,12 +53,18 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { PortKinds, type PortKind } from './PortKinds.tsx';
 import { SwitchCount } from './SwitchCount.tsx';
-import { ownsSwitch, withSwitchOwned } from '../../model/order.ts';
+import {
+  modelOfSwitch,
+  ownsSwitch,
+  withModelOfSwitch,
+  withSwitchOwned,
+} from '../../model/order.ts';
 import { withAbility } from '../../model/switchEdit.ts';
 import { useParseGuestVlan, useParseVnetTag } from './vmNetworkParse.ts';
 
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
 const parseGateway = zodParser(NetworkSchema.shape.addressing.shape.gateway);
+const parseModel = zodParser(OrderModelSchema);
 const parseName = zodParser(GuestVlanSchema.shape.name);
 const parseAlias = zodParser(VnetSchema.shape.alias);
 
@@ -117,6 +124,7 @@ function OfServers() {
 function ServerKinds({ at, label }: { at: PortsOf; label: string }) {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeHardware);
+  const view = at.own ? configForNode(config, at.nodes[0]!) : config;
   const nicsOf = (c: ProjectConfig) => {
     const node = at.nodes[0]!;
     return namedNics(at.own ? configForNode(c, node) : c, at.own ? node : undefined);
@@ -141,9 +149,10 @@ function ServerKinds({ at, label }: { at: PortsOf; label: string }) {
       onSpeed={(from, speed) => edit((c) => withServerPorts(c, at, refs(c, from), { speed }))}
       onAdd={(speed) => edit((c) => withMoreServerPorts(c, at, speed, 2))}
       jack={{
-        said: serversJack(config),
-        planned: plannedServersJack(config),
-        onChange: (to) => change((c) => withServersJack(c, to)),
+        // Of a server with ports of its own only what somebody has said of that one.
+        said: at.own ? (config.network.nodePorts?.[String(at.nodes[0]!)]?.jack ?? serversJack({ ...view, network: { ...view.network, jacks: {} } })) : serversJack(view), // prettier-ignore
+        planned: plannedServersJack(view),
+        onChange: (to) => change((c) => (at.own ? withOwnJack(c, at.nodes, to) : withServersJack(c, to))), // prettier-ignore
       }}
     />
   );
@@ -393,19 +402,35 @@ function ThereSwitches({ ids }: { ids: readonly SwitchId[] }) {
   const t = useT().netStart.have;
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeOrder);
+  const mine = ids.map(switchIndex).filter((i) => ownsSwitch(config, i));
   return (
-    <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        className="h-4 w-4 accent-accent-500"
-        checked={ids.every((id) => ownsSwitch(config, switchIndex(id)))}
-        onChange={(e) => {
-          const on = e.target.checked;
-          change((c) => ids.reduce((x, id) => withSwitchOwned(x, switchIndex(id), on), c));
-        }}
-      />
-      {t.there}
-    </label>
+    <>
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-accent-500"
+          checked={ids.every((id) => ownsSwitch(config, switchIndex(id)))}
+          onChange={(e) => {
+            const on = e.target.checked;
+            change((c) => ids.reduce((x, id) => withSwitchOwned(x, switchIndex(id), on), c));
+          }}
+        />
+        {t.there}
+      </label>
+      {/* A dealer has to know what the new one is to go with. */}
+      {mine.length > 0 && (
+        <ValidatedInput
+          className="max-w-64 text-xs"
+          ariaLabel={t.model}
+          placeholder={t.model}
+          value={modelOfSwitch(config, mine[0]!)}
+          parse={parseModel}
+          onCommit={(model) =>
+            change((c) => mine.reduce((x, i) => withModelOfSwitch(x, i, model), c))
+          }
+        />
+      )}
+    </>
   );
 }
 

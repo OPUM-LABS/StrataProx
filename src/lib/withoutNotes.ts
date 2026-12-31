@@ -25,6 +25,8 @@ export function withoutNotes(project: ProjectData): ProjectData {
   const p = blank(project) as ProjectData;
   // Without the order nobody could see that it ended because of one.
   if (!validApproval(project)) delete p.approval;
+  // What nobody has signed yet is a draft of colleagues.
+  if (!p.recordSigned && p.handover) delete p.handover.kept;
   const waits = waitingChanges(p.change);
   if (p.change) delete p.change.prepared;
   for (const w of waits) delete (w.change as Change).prepared;

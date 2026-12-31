@@ -226,6 +226,6 @@ export const backup: Translation<typeof en> = {
     label: 'SSH nur mit Schlüsseln',
     title: 'SSH nimmt Passwörter an',
     detail:
-      'Proxmox VE lässt root per SSH mit Passwort anmelden, und das lässt sich erraten oder stehlen. Nur mit Schlüsseln geht das nicht mehr; der Cluster funktioniert weiter.',
+      'Bei Proxmox VE kann sich root per SSH mit Passwort anmelden, und das lässt sich erraten oder stehlen. Nur mit Schlüsseln geht das nicht mehr; der Cluster funktioniert weiter.',
   },
 };

@@ -80,7 +80,8 @@ export const guests: Translation<typeof en> = {
   guide: {
     vm: {
       title: 'Virtuelle Maschinen',
-      intro: 'Diese Einstellungen zählen bei jeder VM. Die Befehle oben enthalten sie schon.',
+      intro:
+        'Diese Einstellungen zählen bei jeder VM. Die Befehle auf der Seite eines Gastes enthalten sie schon.',
       agent: {
         title: 'Den QEMU Guest Agent installieren',
         text: 'Schalte ihn in den Optionen der VM ein und installiere `qemu-guest-agent` in der VM. Proxmox VE zeigt dann die IP-Adresse, fährt die VM sauber herunter und hält für ein konsistentes Backup kurz das Dateisystem an.',
@@ -197,7 +198,7 @@ export const guests: Translation<typeof en> = {
       },
       updates: {
         title: 'Um Updates kümmerst du dich',
-        text: 'Die Vorlage ist nur der Anfang. Aktualisiere jeden Container wie jedes Linux: `pct exec 200 -- apt-get update`, dann `apt-get full-upgrade`.',
+        text: 'Die Vorlage ist nur der Anfang. Aktualisiere jeden Container wie jedes Linux: `pct exec <CTID> -- apt-get update`, dann `apt-get full-upgrade`.',
       },
     },
     mistakes: {
@@ -412,7 +413,7 @@ export const guests: Translation<typeof en> = {
       folderNested: 'Darunter sind weitere Dateisysteme eingehängt (z. B. TrueNAS-Datasets)',
       draft: 'Entwurf',
       draftHint:
-        'Nur eine Idee oder für später geplant: nicht in der Summe, der Dokumentation und im Vergleich. ID, Name und IP-Adresse bleiben reserviert.',
+        'Nur eine Idee oder für später geplant: weder in der Summe noch in der Dokumentation oder im Vergleich. ID, Name und IP-Adresse bleiben reserviert.',
       networkPlanned: 'geplant, noch nicht auf den Servern',
       networkFirst: 'Das Netz dieses Gastes ist noch nicht auf den Servern',
       networkFirstText:
@@ -702,7 +703,7 @@ export const guests: Translation<typeof en> = {
       `Haben so, wie es jetzt ist, nirgends Platz: ${names}. Die Seite jeder VM sagt, was fehlt.`,
     realFull: (id, percent) => `${id} ist laut letztem Lesen zu ${percent} % voll`,
     realLimit: (percent) =>
-      `bis ${percent} % passt eine ausgefallene Disk oder ein Server noch hinein`,
+      `bis ${percent} % passen die Daten einer ausgefallenen Disk noch hinein`,
     vcpus: (n) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
     good: 'Passt',
     tight: 'Knapp',
@@ -774,7 +775,7 @@ export const guests: Translation<typeof en> = {
     was: { running: 'war an', off: 'war aus' },
     readAt: (at) => `Gelesen am ${at}`,
     doubt: (at) =>
-      `So war es am ${at}. Wie es jetzt ist, ist nicht bekannt: StrataProx konnte die Server seither nicht lesen.`,
+      `So war es am ${at}. Wie es jetzt ist, ist nicht bekannt: Die Server wurden seither nicht gelesen.`,
     running: 'ist an',
     off: 'ist aus',
     cpu: 'CPU',
@@ -982,7 +983,7 @@ export const guests: Translation<typeof en> = {
   check: {
     title: 'Server lesen',
     intro:
-      'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk, Pool und der Swap von Containern.',
+      'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk, Netzwerk, Pool, Starten beim Booten, Hochverfügbarkeit und der Swap von Containern.',
     readAt: (date) => `Stand: ${date}`,
     none: 'Alle Gäste auf den Servern sind im Projekt.',
     template: (host) => `Vorlage auf ${host}`,
@@ -1020,10 +1021,10 @@ export const guests: Translation<typeof en> = {
   change: {
     title: 'Auf den Servern ändern',
     intro:
-      'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Lesen. Du führst sie selbst aus.',
+      'Diesen Gast gibt es schon. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Lesen: Führ sie auf dem Server aus. StrataProx selbst ändert hier nichts.',
     nothing: 'Nichts auszuführen: Beim letzten Lesen entsprach der Gast dem Projekt.',
     notCompared:
-      'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
+      'Diese Befehle lassen weg: Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
     all: 'Alle Befehle, wie für einen neuen Gast',
     restart: 'wirkt nach dem Herunterfahren und Starten der VM',
     whichDisk: 'die Boot-Disk; ist es nicht scsi0, die nächste Zeile anpassen',

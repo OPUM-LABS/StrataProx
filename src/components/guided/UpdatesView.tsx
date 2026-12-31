@@ -1,6 +1,8 @@
 import { ArrowDown } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  goneSince,
+  changeStepFor,
   afterUpdate,
   guestsBackHome,
   beforeRound,
@@ -27,9 +29,9 @@ import {
   type RoundGuest,
 } from '../../engine/updateRound.ts';
 import { serverAddress } from '../../engine/roundScript.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useExpert } from '../../lib/expert.ts';
-import { openPage } from '../../lib/hashNav.ts';
+import { toHash, openPage } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
@@ -38,7 +40,7 @@ import { localDay } from '../../lib/routines.ts';
 import { goToGuide } from '../../lib/scroll.ts';
 import type { RoundJob, RoundStep } from '../../lib/serviceTypes.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { projectStore, useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
@@ -134,13 +136,17 @@ export function UpdatesView({ only }: { only?: number }) {
         const node = currentServer(after);
         return goToGuide(node === null ? 'updates-after' : `updates-${node}-${after.part}`);
       }
+      // Only its read is of use: that Ceph is as before.
+      if (job.step === 'noout-off') return;
+      // From now on it is off, and StrataProx asks until it is back.
+      if (job.step === 'off') return void (round && !round.away && setRound({ ...round, away: new Date().toISOString() })); // prettier-ignore
       if (!isPart(job)) return;
       if (job.step !== 'restart' && job.step !== 'update') return next();
       // What is read from its restart on is about the updated server.
       setFresh(job.read ? job.server : null);
       next(new Date(job.startedAt));
     },
-    (job) => (job.step === 'empty' || job.step === 'back') && isPart(job),
+    (job) => job.step === 'noout-off' || ((job.step === 'empty' || job.step === 'back') && isPart(job)), // prettier-ignore
     (job) => {
       const part = job.at && PART_OF[job.at];
       if (!round || job.kind !== 'updates' || job.server !== now || !part) return;
@@ -608,12 +614,31 @@ function Work({ round, config, server, onNext }: PartProps) {
   // A read made since then knows better than what was said on the way here.
   const now = seenRunning(round, server.host, config, servers);
   const still = now ?? round.still ?? [];
+  const dates = useDateLocale();
+  const time = (iso: string) => new Date(iso).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }); // prettier-ignore
+  const read = servers[String(server.node)]?.collectedAt ?? '';
+  const back = round.away !== undefined && read > goneSince(round);
   return (
     <>
+      <div role="status">
+        {round.away && (
+          <CheckLines
+            lines={[
+              back
+                ? { state: 'pass', text: m.isBack(server.host, time(read)) }
+                : { state: 'unknown', text: m.isOff(server.host, time(round.away)) },
+            ]}
+          />
+        )}
+      </div>
       {still.length > 0 && <Banner tone="error" title={m.stillText(still.join(', '))} />}
-      <Texts lines={still.length > 0 ? m.workText.slice(1) : [...m.workText]} />
-      <Blocks blocks={[{ on: server.host, commands: 'poweroff' }]} />
-      <Next label={m.done} onNext={onNext} quiet={false} />
+      <Texts lines={still.length > 0 || round.away ? m.workText.slice(1) : [...m.workText]} />
+      {!round.away && (
+        <RunStep kind="updates" step="off" node={server.node} host={server.host}>
+          <Blocks blocks={[{ on: server.host, commands: 'poweroff' }]} />
+        </RunStep>
+      )}
+      <Next label={m.done} onNext={onNext} quiet={round.away !== undefined && !back} />
     </>
   );
 }
@@ -741,7 +766,10 @@ function After({
   const count = Object.keys(round.done).length;
   const servers = useProject((s) => s.servers);
   const home = useMemo(() => guestsBackHome(round, config, servers), [round, config, servers]);
+  /** As last read: Ceph still leaves its data where it is. */
+  const still = out && nooutSet(servers);
   const finish = () => {
+    if (still && !window.confirm(m.nooutStill)) return;
     rememberRecordedBy(who.trim());
     if (count > 0 && !out)
       record('operate.updates', localDay(), {
@@ -755,6 +783,8 @@ function After({
       say(title);
     }
     setRound(undefined);
+    // It was a step of the change: there it goes on, and there the next server waits.
+    if (out && changeStepFor(projectStore.getState(), round.order[0]!, 'en')) return void (window.location.hash = toHash({ view: 'change' })); // prettier-ignore
     onDone();
   };
   return (

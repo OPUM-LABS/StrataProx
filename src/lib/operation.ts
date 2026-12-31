@@ -155,6 +155,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
             daily: true,
             replacing: project.change?.repair?.kind === 'server' ? project.change.repair.node : 0,
             round: !!(project.updateRound ?? project.nicRound),
+            out: outNow(project.updateRound ?? project.nicRound),
           }),
           // Taken down with a dead server and not back yet: no read names them any more.
           ...(project.change?.repair?.kind === 'server'
@@ -172,6 +173,12 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
         ]
       : [],
   };
+}
+
+/** The server whose turn it is in an open round, from when its guests have left it; 0 = none. */
+function outNow(r: ProjectData['updateRound'] | ProjectData['nicRound']): number {
+  if (!r || r.part === 'empty') return 0;
+  return r.order.find((n) => !r.done[String(n)] && !r.skipped.includes(n)) ?? 0;
 }
 
 /** What a read could not tell. */

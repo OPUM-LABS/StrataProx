@@ -1,6 +1,9 @@
 import { ArrowRight, CircleCheck, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import {
+  ruleOfQuestion,
+  openQuestions,
+  askedQuestions,
   answerOf,
   questionOfRule,
   questionOptions,
@@ -43,7 +46,9 @@ export function Questions({ evaluation }: { evaluation: Evaluation }) {
   const [chosen, setChosen] = useState<string | null>(null);
 
   const open = evaluation.unknown.flatMap((u) => asked(u.ruleId));
-  const answered = given.filter((r) => !open.some((o) => o.ruleId === r)).flatMap((r) => asked(r));
+  // Also those of another day: whoever finds a wrong one has to be able to change it.
+  const before = config.meta.running ? askedQuestions(config, () => true).filter((id) => !openQuestions(config).includes(id)).flatMap((id) => ruleOfQuestion(id) ?? []) : []; // prettier-ignore
+  const answered = [...new Set([...before, ...given])].filter((r) => !open.some((o) => o.ruleId === r)).flatMap((r) => asked(r)); // prettier-ignore
   if (open.length + answered.length === 0) return null;
   const left = open.filter((o) => !skipped.includes(o.ruleId));
   const now = open.find((o) => o.ruleId === chosen) ?? left[0];
@@ -66,6 +71,7 @@ export function Questions({ evaluation }: { evaluation: Evaluation }) {
       id="health-unknown"
       title={open.length > 0 ? t.health.withCount(p.unknown, open.length) : p.unknown}
       description={p.unknownText(!expert)}
+      startsFolded={open.length === 0 && given.length === 0}
     >
       <div aria-live="polite">
         {now ? (

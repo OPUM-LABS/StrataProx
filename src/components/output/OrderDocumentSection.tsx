@@ -1,3 +1,6 @@
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useAccess } from '../../store/access.ts';
+import { paperName, customerOfProject } from '../../lib/paperCustomer.ts';
 import { bomCsv, billOfMaterials, toOrder, type BomLine } from '../../engine/billOfMaterials.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -16,6 +19,7 @@ import { OrderDownloads } from './OrderDownloads.tsx';
 
 const parseCustomer = zodParser(ReportSchema.shape.customer);
 const parseCompany = zodParser(ReportSchema.shape.company);
+const parseTo = zodParser(OrderDeliverySchema.shape.to.unwrap());
 const parseContact = zodParser(OrderDeliverySchema.shape.contact.unwrap());
 
 /** What the sales department needs beyond the list, and the files for it. */
@@ -52,15 +56,18 @@ export function OrderDocumentSection({
       )}
     </Field>
   );
+  const { activeId } = useLibraryIndex();
+  const access = useAccess();
   return (
     <FormSection id="order-document" title={o.document} description={o.documentText}>
       <PanelRow bare note={o.sharedNote}>
-        <Field label={t.output.docs.customer}>
+        <Field label={o.orders}>
           {(id) => (
             <ValidatedInput
               id={id}
               value={report.customer}
               parse={parseCustomer}
+              placeholder={customerOfProject(activeId, access)}
               onCommit={(customer) => updateReport({ customer })}
             />
           )}
@@ -77,6 +84,16 @@ export function OrderDocumentSection({
         </Field>
       </PanelRow>
       <PanelRow bare>
+        <Field label={o.dealer}>
+          {(id) => (
+            <ValidatedInput
+              id={id}
+              value={delivery.to ?? ''}
+              parse={parseTo}
+              onCommit={(to) => set({ to })}
+            />
+          )}
+        </Field>
         <Field label={o.contact} hint={o.contactHint}>
           {(id, hint) => (
             <ValidatedInput
@@ -123,8 +140,9 @@ export function OrderDocumentSection({
             variant="ghost"
             onClick={() =>
               downloadText(
-                `${fileSlug(config.meta.name)}-${o.fileName}.csv`,
-                bomCsv(lines, ui),
+                `${fileSlug(paperName(config.meta.name))}-${o.fileName}.csv`,
+                // It goes to the same people as the other two: no word that needs StrataProx.
+                bomCsv(billOfMaterials(config, plan, ui, { prices: false, forSales: true }), ui),
                 'text/csv',
               )
             }

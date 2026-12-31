@@ -28,8 +28,8 @@ export const service: Translation<typeof en> = {
       unsent: (name) => `Die letzte Nachricht kam nicht an: ${name}`,
       today: (n) =>
         n === 1
-          ? 'Beim letzten Lesen stimmte etwas nicht'
-          : `Beim letzten Lesen stimmten ${n} Dinge nicht`,
+          ? 'Das letzte Lesen fand etwas, das heute zu tun ist'
+          : `Das letzte Lesen fand ${n} Dinge, die heute zu tun sind`,
       toToday: 'Zu „Heute“',
       email: 'E-Mail',
       unsentText: 'StrataProx versucht es nach dem nächsten nächtlichen Lesen wieder.',
@@ -472,7 +472,7 @@ export const service: Translation<typeof en> = {
   history: {
     title: 'Verlauf der Server',
     intro:
-      'StrataProx liest die Server jede Nacht aus und behält einen Stand pro Tag. Dieses Projekt übernimmt die Angaben seiner Server aus dem neusten; der Plan selbst bleibt, wie du ihn gemacht hast.',
+      'Ist ein Server verbunden, liest StrataProx sie jede Nacht aus und behält einen Stand pro Tag. Dieses Projekt übernimmt die Angaben seiner Server aus dem neusten; der Plan selbst bleibt, wie du ihn gemacht hast.',
     follows: 'Server dieses Projekts',
     none: 'Keine (nachts nicht aktualisiert)',
     others: 'Für andere Projekte verbunden',
@@ -1124,6 +1124,9 @@ export const service: Translation<typeof en> = {
       disksTwo: 'Genau zwei davon, für den ZFS-Spiegel der Planung.',
       disksOne: 'Genau eine davon.',
       disksBundled: 'RAID-Verbund, keine einzelne Disk',
+      diskKept: (what) => `nicht diese, darauf liegt: ${what}`,
+      disksKept: (disks) =>
+        `Diese Disks des alten Servers dürfen nicht gelöscht werden: ${disks}. Nimm sie heraus, bevor die Installation beginnt.`,
       disksGone:
         'Die gewählten Boot-Disks steckten nicht darin, als sie sich gemeldet hat, also wurde nichts installiert oder gelöscht. Nimm sie zurück, wähl ihre Disks neu und weise sie zu.',
       asBefore: (host) =>

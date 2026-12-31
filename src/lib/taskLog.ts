@@ -35,6 +35,8 @@ export function entryTexts(
   const M = MESSAGES[locale];
   const known = (M.engine.checklist as unknown as Record<string, { title?: unknown }>)[e.task]
     ?.title;
+  // A read shows that nothing waits, not that somebody has installed something.
+  if (e.task === 'operate.updates') return { title: M.output.operation.log.noUpdates, who: APP_NAME, note: M.output.operation.log.noUpdatesNote }; // prettier-ignore
   return {
     title: typeof known === 'string' ? known : e.task,
     who: APP_NAME,

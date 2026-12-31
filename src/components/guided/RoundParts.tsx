@@ -1,6 +1,7 @@
+import { currentReads } from '../../model/serverFacts.ts';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
-import { backBlocks, currentServer, emptyBlocks, giveUpBlocks, seenRunning, setNoout, unsetNoout, usesHa, withStill } from '../../engine/updateRound.ts'; // prettier-ignore
+import { nooutSet, backBlocks, currentServer, emptyBlocks, giveUpBlocks, seenRunning, setNoout, unsetNoout, usesHa, withStill } from '../../engine/updateRound.ts'; // prettier-ignore
 import type { RoundKind } from '../../lib/serviceTypes.ts';
 import { useT } from '../../i18n/index.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
@@ -71,9 +72,16 @@ export function Noout({
   host,
   off = false,
 }: Pick<PartProps, 'kind' | 'config' | 'node' | 'host'> & { off?: boolean }) {
-  const t = useT().guided.updates;
+  const T = useT().guided;
+  const t = T.updates;
+  const servers = useProject((s) => s.servers);
+  const since = useProject((s) => (s.updateRound ?? s.nicRound)?.startedAt);
   const commands = off ? unsetNoout(config) : setNoout(config);
   if (!commands) return null;
+  const read = Object.values(currentReads(servers)).map((f) => f.collectedAt).sort().at(-1); // prettier-ignore
+  // Read since the round began, and the flag is gone.
+  if (off && since && read && Date.parse(read) > Date.parse(since) && !nooutSet(servers))
+    return <p className="text-sm">{T.run.ok['noout-off']}</p>;
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm">{off ? t.finish.noout : t.noout}</p>

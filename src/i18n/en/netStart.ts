@@ -16,6 +16,7 @@ export const netStart = {
     jackOpen: (jack: string) => `Not known yet (${jack})`,
     jacks: { rj45: 'RJ45 (network cable)', sfp: 'SFP+ (slot)' },
     there: 'We have it already: not to be ordered',
+    model: 'Make and model (optional)',
     proposed: 'These numbers are only a suggestion. Change them to what the switch has.',
     asOne: 'Switches as one',
     asOneYes: 'They can',

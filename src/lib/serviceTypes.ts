@@ -645,7 +645,8 @@ export interface GuestScan {
  */
 export const ROUND_STEPS = {
   // `server`: all of it for one server, one after the other. `lists`: what is there to install.
-  updates: ['lists', 'server', 'noout', 'empty', 'update', 'restart', 'back', 'noout-off'],
+  // `off`: only while one server is out for maintenance.
+  updates: ['lists', 'server', 'noout', 'empty', 'update', 'restart', 'off', 'back', 'noout-off'],
   nics: ['noout', 'empty', 'update', 'prepare', 'restart', 'undo', 'back', 'done', 'noout-off'],
   restore: ['list', 'restore', 'start', 'ask', 'remove'],
   // In which order Proxmox VE starts the guests of the services; and which VMs StrataProx may look

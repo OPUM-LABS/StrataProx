@@ -683,6 +683,7 @@ export const wizard = {
       troubles: (n: number) =>
         `Nothing to enter here, but the servers report ${n === 1 ? 'a problem' : `${n} problems`}`,
       clear: 'Nothing is open in this step.',
+      later: 'Go on: what you do not know yet is asked again before anything is set up.',
       complete: 'The design is complete: nothing is open.',
       goOn: (step: string, n: number) => `Go on: ${step} (${n} open)`,
       missing: {
@@ -1004,8 +1005,8 @@ export const wizard = {
     byYouText: 'The cables stay where you put them.',
     byApp: 'Proposal',
     byAppText:
-      'StrataProx arranged the cables; nothing was read from the switch. Say so if they are plugged in like this, and they stay where they are.',
-    isSo: 'It is plugged in like this',
+      'StrataProx arranged the cables; nothing was read from the switch. Every edit can move them to other ports. Keep them, and they stay where they are: before a plan is printed, or once they are plugged in like this.',
+    isSo: 'Keep these ports',
     giveBack: 'Let StrataProx arrange it',
     usage: (used: number, all: number, free: number) =>
       `${used} of ${all} ports in use, ${free === 1 ? '1 is' : `${free} are`} free`,
@@ -1044,6 +1045,7 @@ export const wizard = {
     onSwitch: 'On switch',
     connector: 'Connector',
     itsCable: 'Its cable',
+    atServer: 'Show at the server',
     theirCables: 'Cable, for all between these switches',
     slotsOnly: 'From 25 GbE on, switches have slots only.',
     misfit: {
@@ -1105,7 +1107,7 @@ export const wizard = {
     removeCable: 'Remove this cable',
     slow: (port: string, cable: string) => `The port has ${port}, the cable ${cable}.`,
     noRoom:
-      'No free port is fast enough for these and has the right connector. Click one, or change the ports of the switch:',
+      'No free port is fast enough for these and has the right connector. The design check has ways to solve it, or change the ports of the switch:',
     differs: 'The switch says something else, as last read:',
     differsRow: (cable: string, there: string, here: string) =>
       `${cable} is in ${there}, not in ${here}`,
@@ -1388,6 +1390,7 @@ export const wizard = {
     several: 'Select several',
     portAria: (name: string, what: string) => `${name}: ${what}`,
     nothing: 'nothing runs here',
+    noNetwork: 'nothing is planned for this port: neither a VLAN nor a network',
     free: 'free',
     selected: (n: number) => (n === 1 ? '1 port selected' : `${n} ports selected`),
     createBond: 'Create a bond',
@@ -1413,6 +1416,10 @@ export const wizard = {
     },
     splitBond: 'Split the bond',
     splitText: 'Its networks stay on the first port.',
+    eachPort: 'Each port by itself',
+    cableOut: 'Leave its cable out',
+    cableIn: 'Plug it in again',
+    isOut: 'no cable, on purpose',
     made: (ports: string) => `${ports} are one bond now`,
     speed: 'Speed',
     connector: 'Connector and cable',
@@ -1727,8 +1734,11 @@ ${
           `They get into the job ${id}, which saves ${n === 1 ? '1 guest' : `${n} guests`} at ${schedule} to ${storage}. The others in it stay.`,
         make: (schedule: string, storage: string) =>
           `They get a job of their own, at ${schedule} to ${storage}, as the other jobs leave them out.`,
+        tooSmall: (free: string) => `It does not fit: ${free} are free there.`,
+        fits: (free: string) => `${free} are free there.`,
         room: (tb: string, storage: string) =>
-          `Their disks are ${tb} together. The first backup needs up to that much on ${storage}: look whether it is free there.`,
+          `Their disks are ${tb} together. The first backup needs up to that much on ${storage}.`,
+        look: 'Look whether it is free there.',
         none: 'StrataProx knows no storage for backups here. Add one in Proxmox VE and read the servers again.',
         byHand: 'Or run the command yourself, on any server',
         done: 'They are in the job. The first backup is made at its next run. Read the servers again, so that every page knows it.',

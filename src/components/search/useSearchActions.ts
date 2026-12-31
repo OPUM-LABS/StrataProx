@@ -1,3 +1,4 @@
+import { paperName } from '../../lib/paperCustomer.ts';
 import { useLocale, setLocale, useT, MESSAGES, type Messages } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { hasService, signOut } from '../../lib/service.ts';
@@ -19,7 +20,7 @@ import type { SearchAction } from './SearchDialog.tsx';
 const exportProject = () => {
   const state = projectStore.getState();
   downloadText(
-    projectFileName(state.config.meta.name),
+    projectFileName(paperName(state.config.meta.name)),
     serializeProject(pickProjectData(state)),
     'application/json',
   );

@@ -55,6 +55,7 @@ export const output: Translation<typeof en> = {
     stateWas: 'beim letzten Lesen bestanden',
     backupServer: (host) => `${host}: Was der Backup-Server über sich sagt, ist jetzt hier`,
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
+    replacing: (host) => `${host} wird ersetzt, deshalb wurde nichts von ihm gelesen.`,
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
     cluster: 'Cluster',
     readAt: (when) => `gelesen ${when}`,
@@ -159,6 +160,11 @@ export const output: Translation<typeof en> = {
       note: 'Notiz',
       noteHint: 'Freiwillig, zum Beispiel wie lange es dauerte.',
       pass: 'Bestanden',
+      skip: 'Nicht gemacht',
+      skipWhy:
+        'Einen Test, den hier niemand machen kann: Schreib oben den Grund, dann „Nicht gemacht“.',
+      notKept: 'Die Notiz wird behalten, sobald du eines davon wählst.',
+      skippedOn: (date) => `Nicht gemacht, notiert am ${date}`,
       fail: 'Nicht bestanden',
       passedOn: (date) => `Bestanden am ${date}`,
       failedOn: (date) => `Nicht bestanden am ${date}`,
@@ -254,12 +260,14 @@ export const output: Translation<typeof en> = {
       'Dieses Projekt wurde von Servern in Betrieb importiert. Die Schritte und Skripte hier richten neue Server ein: Auf deinen würden sie das Netzwerk überschreiben oder den Cluster neu bilden. Nutze sie zum Nachlesen oder für einen zweiten, gleich gebauten Cluster. Um den laufenden zu ändern, plane eine Änderung.',
     runningChange: 'Änderung planen',
     runningSecond: 'Den Plan für einen zweiten Cluster nutzen',
+    orderNot:
+      'Noch nicht bestellen: Die Prüfung der Planung hat etwas Kritisches, und die Liste ändert sich damit.',
     sections: 'Etappen des Bereitstellungsplans',
     stages: {
       overview: { title: 'Übersicht', intro: 'Was du aufbaust, auf einen Blick.' },
       order: {
         title: 'Was zu bestellen ist',
-        intro: 'Alles, was diese Planung braucht, bereit zum Einkaufen.',
+        intro: 'Was diese Planung braucht, als Liste zum Einkaufen.',
       },
       prepare: { title: 'Vorbereiten', intro: 'Bevor der erste Server installiert wird.' },
       node: {
@@ -311,12 +319,14 @@ export const output: Translation<typeof en> = {
     filedLater: 'Später: abgehakt mit der Übergabe, sobald das Protokoll unterschrieben ist',
     notYet: 'Nach den Schritten davor',
     blanks: {
+      unclear:
+        'Trag die kurzen Namen ein, etwa nvme0n1 oder sdc: Bei jedem anderen Namen lässt sich hier nicht sagen, ob es eine der Disks ist, die bleiben müssen.',
       title: 'Ausfüllen, dann sind die Befehle unten vollständig',
       sameDisk:
         'Die alte und die neue Disk haben denselben Namen: Schau sie noch einmal nach, sonst ersetzt der Pool die Disk durch sich selbst.',
       names: {
         'CEPH-DISK':
-          'Eine Disk, die schon in Ceph war, wie „ceph-volume lvm list“ sie nennt, zum Beispiel nvme0n1. Nie eine der Disks, die du behältst',
+          'Die Disks, die schon in Ceph waren, wie „ceph-volume lvm list“ sie nennt, mit einem Leerschlag dazwischen: nvme0n1 nvme1n1. Nie eine der Disks, die du behältst',
         'OLD-DISK': 'Die Disk, die herauskommt, wie zpool status sie nennt',
         'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
         'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
@@ -326,6 +336,7 @@ export const output: Translation<typeof en> = {
         POOL: 'Der Pool',
       },
       wrong: 'Nur ein Name: Buchstaben, Ziffern und . : - _ /',
+      listed: (disks) => `Die aus der Liste: ${disks}`,
       keep: (disk) =>
         `Nicht diese, sie wird nicht gelöscht: ${disk}. Beim letzten Lesen trug sie das System oder Daten, die bleiben. Heissen die Disks seit der Installation anders, gib den Namen aus /dev/disk/by-id an.`,
     },
@@ -376,9 +387,20 @@ export const output: Translation<typeof en> = {
       text: 'Von Hand ist nichts zu tun: StrataProx liest dies von den Servern und hakt es ab.',
       byHand: 'Von Hand prüfen',
     },
+    byRound:
+      'Leert ihn, schaltet ihn aus und holt alles zurück, mit Knöpfen. Von Hand geht es mit den Befehlen unten.',
+    byRoundGo: 'Ihn für die Wartung herausnehmen',
+    withoutBackup: {
+      gone: (names) =>
+        `${names}: kein Backup, und nicht erreichbar, solange der Server aus ist. Die alten Disks sind die einzige Kopie: Heb sie auf.`,
+      who: (names) =>
+        `Beim letzten Lesen hatten diese kein Backup, sind in keinem Job, oder ihr letztes Backup schlug fehl: ${names}. Sichere sie zuerst; was verloren gehen darf, braucht keines.`,
+      go: 'Sie sichern',
+    },
     embeds: {
       'network-matrix': 'Port- und VLAN-Plan',
       'qdevice-guide': 'QDevice-Anleitung',
+      'guest-backups': 'Ohne Backup',
     },
   },
   install: {
@@ -438,7 +460,7 @@ export const output: Translation<typeof en> = {
   network: {
     trafficTitle: 'Verkehrs- und VLAN-Zuordnung',
     trafficDescription:
-      'Welches Interface welchen Verkehr trägt, auf jedem Server gleich; Adressen werden pro Server hochgezählt.',
+      'Welches Interface welchen Verkehr trägt, nach Server, wo sie sich unterscheiden; Adressen werden pro Server hochgezählt.',
     colTraffic: 'Verkehr',
     colInterface: 'Interface',
     colCarrier: 'Physischer Träger',
@@ -515,7 +537,7 @@ export const output: Translation<typeof en> = {
     repair: {
       disk: 'Eine Disk derselben Art, mindestens so gross wie die ausgefallene.',
       server:
-        'Ein Server wie der ausgefallene, falls er sich nicht reparieren lässt. Seine Teile stehen unten bei „Schon da oder nicht nötig“.',
+        'Ein Server wie der ausgefallene, falls er sich nicht reparieren lässt. Seine Teile stehen unten bei „Schon vorhanden oder nicht nötig“.',
     },
     like: (model, size, disk) => `wie ${disk}: ${model}, ${size}`,
     show: 'Liste zeigen',
@@ -534,7 +556,7 @@ export const output: Translation<typeof en> = {
     priceAria: (item) => `Stückpreis: ${item}`,
     cost: {
       title: 'Was es kostet',
-      text: 'Die Preise, die du oben einträgst, für dich und die Zusammenfassung auf einer Seite. Sie stehen nicht auf dem Bestelldokument und nie in einem geteilten Link.',
+      text: 'Die Preise, die du oben einträgst, für dich und die Zusammenfassung auf einer Seite. Sie stehen nicht auf dem Bestelldokument und nie in einem geteilten Link. StrataProx rechnet keine Mehrwertsteuer dazu: Trag alle ohne ein, oder alle mit.',
       currency: 'Währung',
       once: 'Einmalig',
       perYear: 'Pro Jahr',
@@ -580,6 +602,37 @@ export const output: Translation<typeof en> = {
     documentText:
       'Für den Einkauf oder einen Lieferanten; zum Lesen braucht es kein StrataProx: keine Servernamen oder IP-Adressen, dafür leere Spalten für Artikelnummer und Preis. Alle Felder sind freiwillig.',
     sharedNote: 'Dieselben wie auf der Seite Dokumentation, wie auch die Sprache.',
+    dealer: 'An (Lieferant)',
+    words: 'Was die Wörter heissen',
+    wordList: [
+      [
+        'SFP+, SFP28',
+        'Schächte in einem Switch oder einer Netzwerkkarte, für 10 und 25 GbE. Hinein geht ein Kabel mit passendem Stecker oder ein Modul.',
+      ],
+      ['RJ45', 'Der übliche Netzwerkanschluss. Bei 10 GbE heisst er auch 10GBASE-T.'],
+      [
+        'DAC-Kabel',
+        'Ein kurzes Kupferkabel mit zwei festen Steckern, von Schacht zu Schacht. Es braucht keine Module.',
+      ],
+      [
+        'Transceiver',
+        'Das Modul, das in einen Schacht kommt, damit ein Glasfaser- oder RJ45-Kabel hineinpasst.',
+      ],
+      [
+        'Stacking, MLAG, MC-LAG',
+        'Zwei Switches arbeiten als einer: Ein Server steckt in beiden, nutzt beide Kabel zugleich und läuft weiter, wenn einer ausfällt. Beide müssen das miteinander können.',
+      ],
+      [
+        'HBA',
+        'Eine Karte, die Disks oder ein Speichersystem direkt anschliesst, ohne eigenes RAID.',
+      ],
+      [
+        'PDU',
+        'Die Steckdosenleiste im Rack. C13 und C19 sind ihre Buchsen für 10 und 16 A, C14 ist der Stecker, der hineinkommt.',
+      ],
+    ] as [string, string][],
+    orders: 'Kunde (wer bestellt)',
+    lineTotal: (sum) => `${sum} zusammen`,
     contact: 'Kontakt',
     contactHint: 'Für Fragen, mit Telefonnummer oder E-Mail.',
     deliverBy: 'Lieferung bis',
@@ -643,6 +696,7 @@ export const output: Translation<typeof en> = {
       nothing: 'Es ist keine Anleitung hinterlegt.',
       record: 'Anderer Tag, oder etwas stimmte nicht',
       firstGuest: 'mit der ersten VM oder dem ersten Container',
+      noneWaited: (day) => `am ${day} wartete kein Update, laut dem Lesen`,
       lastBy: (day, who) => `zuletzt am ${day} von ${who}`,
       first: (day) => `fällig am ${day}`,
       responsible: (who) => `Zuständig: ${who}`,
@@ -676,6 +730,9 @@ export const output: Translation<typeof en> = {
       offTitle: (n) => `Ausgeschaltet oder vorbei (${n})`,
     },
     log: {
+      noUpdates: 'Auf keinem Server wartet ein Update',
+      noUpdatesNote:
+        'Das Lesen der Server hat es gezeigt. Wer die letzten eingespielt hat, hat niemand notiert.',
       byRead: 'Das Lesen der Server hat es gezeigt.',
       title: 'Protokoll',
       text: 'Was erledigt wurde, von wem und mit welchem Ergebnis. Es kann ein Kapitel der Dokumentation sein.',
@@ -752,6 +809,7 @@ export const output: Translation<typeof en> = {
         n === 0
           ? 'alle Server sind aktuell'
           : `etwas zu installieren auf ${n} von ${all} ${all === 1 ? 'Server' : 'Servern'}`,
+      wereUpToDate: 'beim letzten Lesen aktuell',
       comparing: 'noch nicht verglichen',
       attacked: (n) =>
         n === 1 ? '1 Lücke wird für Angriffe benutzt' : `${n} Lücken werden für Angriffe benutzt`,
@@ -770,7 +828,7 @@ export const output: Translation<typeof en> = {
       'Ob die Server so eingerichtet sind, wie es die Planung sagt. Darauf baut alles auf, was StrataProx zeigt und plant.',
     result: 'Ergebnis',
     readText:
-      'Das Lesen ändert nichts. Die Server pingen sich auch gegenseitig an, das zeigt, ob grosse Pakete durchkommen.',
+      'Das Lesen ändert nichts. Die Server pingen sich auch gegenseitig an; das zeigt, ob grosse Pakete durchkommen.',
     readBefore: (change) => `Die Server wurden vor dem Abschluss von „${change}“ gelesen`,
     readBeforeText: 'Darum erscheint, was du geändert hast, als Unterschied. Lies sie zuerst neu.',
     duringChange: (name) => `Eine Änderung ist offen: ${name}`,
@@ -785,7 +843,7 @@ export const output: Translation<typeof en> = {
       'Was hier steht, beginnt, sobald er läuft. Bis dahin führt der Bereitstellungsplan Schritt für Schritt.',
     today: 'Heute',
     nothingDue: 'Keine Aufgabe ist fällig.',
-    brokenNow: 'Jetzt gestört',
+    brokenNow: 'Defekt',
     open: {
       title: 'Noch offen',
       unknown: (n) => (n === 1 ? '1 Sache ist nicht bekannt' : `${n} Dinge sind nicht bekannt`),
@@ -870,7 +928,7 @@ export const output: Translation<typeof en> = {
       introBuilt:
         'Dein Cluster als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es. Es beschreibt die Installation, wie sie eingerichtet wurde.',
       intro:
-        'Dein Cluster als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
+        'Dein Cluster als Dokument für andere: Wähl, wie ausführlich es ist, und exportiere es. Es beschreibt den Cluster nach der Planung, nennt zuerst, was auf den Servern anders gelesen wurde, und enthält, was du hier bestätigst.',
       levels: {
         page: 'Für alle, die entscheiden, auf einer Seite: was es ist, was geschieht, wenn etwas ausfällt, und was es kostet, sobald Preise eingetragen sind.',
         overview: 'Für Kunden oder die Geschäftsleitung: die Installation in einfachen Worten.',
@@ -1000,7 +1058,7 @@ export const output: Translation<typeof en> = {
         .filter(Boolean)
         .join(' und ')}`,
     openText:
-      'Die Übersicht erwähnt sie nicht. Löse oder akzeptiere sie, bevor du sie weitergibst.',
+      'Die Übersicht nennt nur, was kaputt oder nicht auf den Servern ist, die anderen Warnungen nicht. Beheb oder akzeptier sie, bevor du sie weitergibst.',
   },
   export: {
     handover: {
@@ -1023,6 +1081,20 @@ export const output: Translation<typeof en> = {
       tick: 'Ist abgelegt',
       untick: 'Zurücknehmen',
       getRecord: 'Protokoll herunterladen',
+      resolve: 'Beheben oder akzeptieren',
+      testsRest: (done, all) =>
+        `${done} von ${all} bestanden. Die anderen haben ein Ergebnis und sind oben offene Punkte.`,
+      getSigned: 'Unterschriebenen Text herunterladen',
+      getToday: 'Eines von heute herunterladen, ohne Unterschrift',
+      scanFile: '6-unterschriebenes-protokoll',
+      points: {
+        who: 'Wer',
+        until: 'Bis wann',
+        settled: 'Ist erledigt',
+        accepted: 'akzeptiert',
+        past: 'Dieser Tag ist vorbei: Trag einen ein, der noch kommt.',
+        forAll: (n) => `Bei den ${n} eintragen, denen es fehlt`,
+      },
       recordFile: 'uebergabeprotokoll',
       package: 'Paket für das neue Team',
       packageText:
@@ -1058,23 +1130,24 @@ export const output: Translation<typeof en> = {
         tests: {
           title: 'Tests',
           done: 'Alle bestanden.',
-          open: (done, total) => `${done} von ${total} bestanden.`,
+          open: (done, total, running) =>
+            running
+              ? `${done} von ${total} bestanden. Jeder hält absichtlich etwas an: Mach sie in einem Wartungsfenster. Das Protokoll sagt, welche nicht gemacht sind.`
+              : `${done} von ${total} bestanden.`,
         },
         broken: {
-          title: 'Gerade defekt',
-          done: 'Nichts.',
-          open: (n) =>
-            n === 1
-              ? 'Beim letzten Lesen stimmte 1 Ding nicht: repariere es, oder halte es im Protokoll fest.'
-              : `Beim letzten Lesen stimmten ${n} Dinge nicht: repariere sie, oder halte sie im Protokoll fest.`,
+          title: 'Was offen ist, und wer sich darum kümmert',
+          done: 'Jeder Punkt hat jemanden und einen Tag. Das Protokoll nennt sie.',
+          open: (done, total) =>
+            `${done} von ${total} haben jemanden und einen Tag. Was repariert ist, verschwindet mit dem nächsten Lesen von selbst.`,
         },
         findings: {
           title: 'Offene Warnungen',
-          done: 'Keine: Alle sind behoben oder akzeptiert.',
+          done: 'Jede ist behoben, akzeptiert, oder jemand kümmert sich bis zu einem Tag darum.',
           open: (n) =>
             n === 1
-              ? '1 ist offen: beheben oder akzeptieren.'
-              : `${n} sind offen: beheben oder akzeptieren.`,
+              ? '1 ist offen: Beheb sie, akzeptier sie, oder trag ein, wer sich bis wann darum kümmert.'
+              : `${n} sind offen: Beheb sie, akzeptier sie, oder trag ein, wer sich bis wann darum kümmert.`,
         },
         routines: {
           title: 'Routinen',

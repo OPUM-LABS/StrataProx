@@ -175,7 +175,8 @@ describe('what the twentieth round of testers found', () => {
     expect(fill('sdcc')).toContain('/dev/sdcc ');
     expect(fill('nvme1n10')).toContain('/dev/nvme1n10 ');
     expect(fill('/dev/nvme0n1')).toBe('ceph-volume lvm zap /dev/nvme0n1 --destroy');
-    expect(fill('/dev/disk/by-id/nvme-X_9')).toContain('/dev/disk/by-id/nvme-X_9 ');
+    // Whose name says nothing here could be one of them (round 22).
+    expect(fill('/dev/disk/by-id/nvme-X_9')).toBe(line);
   });
 
   it('nobody is told to switch on a server that is being replaced', () => {

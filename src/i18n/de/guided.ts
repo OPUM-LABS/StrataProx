@@ -21,6 +21,7 @@ export const guided: Translation<typeof en> = {
     goOn: 'Du kannst die Seite verlassen: Es läuft weiter.',
     again: 'Nochmals versuchen',
     do: {
+      off: (host) => `${host} jetzt ausschalten`,
       lists: () => 'Jetzt nach Updates sehen',
       server: (host) => `${host} jetzt aktualisieren`,
       order: (host) => `Reihenfolge auf ${host} jetzt setzen`,
@@ -47,6 +48,7 @@ export const guided: Translation<typeof en> = {
       save: () => 'Jetzt sichern',
     },
     doing: {
+      off: (host) => `${host} bekommt den Befehl zum Ausschalten …`,
       lists: () => 'Jeder Server sieht nach Updates …',
       server: (host) => `${host} wird aktualisiert …`,
       order: (host) => `Die Reihenfolge auf ${host} wird gesetzt …`,
@@ -80,6 +82,7 @@ export const guided: Translation<typeof en> = {
     readsLists: 'Sie haben nachgesehen. Jetzt werden die Server gelesen …',
     readsNow: 'Installiert, ein Neustart ist nicht nötig. Jetzt werden die Server gelesen …',
     ok: {
+      off: 'Er schaltet sich aus. StrataProx sieht, wann er wieder antwortet.',
       lists: 'Die Server haben nach Updates gesehen.',
       server: 'Er ist aktualisiert und gesund.',
       order: 'Die Reihenfolge ist gesetzt.',
@@ -175,6 +178,8 @@ export const guided: Translation<typeof en> = {
       noMaintenance: 'Der Wartungsmodus von HA liess sich nicht umschalten.',
       haMoves: 'HA verschiebt noch: %s',
       empty: 'Auf diesem Server läuft nichts mehr.',
+      noAnswer:
+        'Der Server sagt nicht, ob diese laufen: %s. Solange er das nicht tut, wird nichts neu gestartet oder ausgeschaltet.',
       stillRuns: 'Hier läuft noch: %s',
       gone: '%s ist nicht mehr auf diesem Server.',
       haAway:
@@ -207,6 +212,7 @@ export const guided: Translation<typeof en> = {
         'Dieser Server hat schon andere neue Namen. Nimm zuerst diese zurück, dann bereite ihn nochmals vor.',
       noNicScript:
         'Das Skript für die Namen ist nicht auf diesem Server, also gibt es nichts zu tun.',
+      switchesOff: 'Der Server schaltet sich jetzt aus.',
       restarts: 'Der Server startet jetzt neu.',
       restored: 'Die Kopie ist da, und ihr Netz ist aus.',
       numberTaken:
@@ -222,6 +228,11 @@ export const guided: Translation<typeof en> = {
     },
   },
   maintenance: {
+    nooutStill:
+      'Ceph soll seine Daten nach dem letzten Lesen noch lassen, wo sie sind (noout). Bis das zurückgenommen ist, legt es fehlende Kopien nicht neu an. Der Knopf dafür steht oben.\n\nTrotzdem abschliessen?',
+    isOff: (host, at) => `${host} ist seit ${at} aus. Mach deine Arbeit.`,
+    isBack: (host, at) => `${host} antwortet wieder: gelesen am ${at}.`,
+    toChange: 'Zurück zur Änderung',
     title: (host) => `${host} für eine Wartung herausnehmen`,
     short: 'Für eine Wartung herausnehmen',
     card: 'Einen Server für eine Wartung herausnehmen',
@@ -323,6 +334,9 @@ export const guided: Translation<typeof en> = {
       well: 'Dem Cluster geht es gut.',
       backupsUnknown:
         'Über die Backups ist nicht alles bekannt: Schau sie dir an, bevor du weitermachst.',
+      changeThis: (name, step) => `Das gehört zur Änderung „${name}“: ${step}.`,
+      changeOther: (name) =>
+        `Die Änderung „${name}“ ist offen, und diese Wartung ist keiner ihrer Schritte. Schau, ob sich die beiden in die Quere kommen.`,
       change: 'Eine Änderung am Cluster ist offen. Schliess sie zuerst ab.',
       short: (host, gb) =>
         `Ohne ${host} reicht der RAM nicht: Für seine Gäste fehlen etwa ${gb} GB. Schalte für diese Zeit einige aus.`,
@@ -663,7 +677,10 @@ export const guided: Translation<typeof en> = {
     start: 'Die nächste testen',
     goOn: 'Mit dem Test weitermachen',
     running: (name) => `Ein Test ist offen: ${name}`,
-    count: (n, of) => `${n} von ${of} VMs und Containern kamen in einem Test zurück.`,
+    count: (n, of) =>
+      n === 0
+        ? `Noch keiner der ${of} VMs und Container wurde getestet.`
+        : `${n} von ${of} VMs und Containern kamen in einem Test zurück.`,
     noGuests: 'Kein Gast mit einem Backup ist bekannt. Lies zuerst die Server.',
     lastTests: 'Die letzten Tests',
     ok: 'kam zurück',

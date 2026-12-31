@@ -227,7 +227,8 @@ export function securityConcept(
     },
     network: {
       planned: [
-        separate && p.vlans,
+        // The design can have them apart while the switch puts them together.
+        separate && !found('network.plain-together') && p.vlans,
         running
           ? has('firewall') && p.firewallOn
           : fw.adminSources.length > 0 && p.firewall(fw.adminSources.join(', ')),

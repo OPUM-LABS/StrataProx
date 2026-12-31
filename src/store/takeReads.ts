@@ -1,3 +1,4 @@
+import { currentServer } from '../engine/updateRound.ts';
 import { useSyncExternalStore } from 'react';
 import { provenSteps } from '../engine/changeChecks.ts';
 import { buildChangePlan } from '../engine/changePlan.ts';
@@ -59,6 +60,23 @@ export function storeReads(
       }
       if (!parse.ok) {
         const e = t.wizard.inventory.errors;
+        const dead = change?.repair?.kind === 'server' ? nodeInfo(change.before, change.repair.node).hostname : ''; // prettier-ignore
+        // Somebody works on it: that it does not answer is what they wanted.
+        const work = projectStore.getState().updateRound;
+        const out1 = work && work.part !== 'empty' ? currentServer(work) : null;
+        if (
+          parse.error === 'unreachable' &&
+          out1 !== null &&
+          host === nodeInfo(config, out1).hostname
+        ) {
+          out.push({ state: 'unknown', text: t.engine.change.checks.outNow(host) });
+          continue;
+        }
+        // It is unplugged, as its plan wants it.
+        if (parse.error === 'unreachable' && dead !== '' && host === dead) {
+          out.push({ state: 'unknown', text: c.replacing(dead) });
+          continue;
+        }
         const why =
           parse.error === 'unreachable' ? e.unreachable(parse.detail ?? '') : e[parse.error];
         out.push({ state: 'fail', text: `${host || source}: ${why}` });

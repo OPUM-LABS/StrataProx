@@ -1,7 +1,8 @@
+import { notThere } from './notThere.ts';
 import { poolsOf } from './topologyLive.ts';
 import { liveState, signSpots } from './topologySigns.ts';
 import type { PoolLook } from './topologyFront.ts';
-import { fit } from '../lib/fitText.ts';
+import { fit, fitList } from '../lib/fitText.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -199,7 +200,7 @@ function box(b: TopoBox): string {
         'text-anchor': 'middle',
         'font-size': 11,
         'font-weight': 500,
-        fill: b.tone === 'muted' ? SUBTEXT : COLOR[b.tone],
+        fill: b.failed ? RED_TEXT : b.tone === 'muted' ? SUBTEXT : COLOR[b.tone],
       },
       b.title,
     );
@@ -262,7 +263,7 @@ function box(b: TopoBox): string {
       b.sub
         ? text(
             { x: b.x + 12, y: b.y + 60, 'font-size': 11, fill: SUBTEXT },
-            fit(b.sub, b.w - 24, 5.7),
+            fitList(b.sub, b.w - 24, 5.7, ' · '),
           )
         : '',
     ].join('');
@@ -304,7 +305,7 @@ function box(b: TopoBox): string {
             'font-size': 10.5,
             fill: SUBTEXT,
           },
-          fit(b.sub, b.w - 12, 5.6),
+          fitList(b.sub, b.w - 12, 5.6, ' · '),
         )
       : '',
   ].join('');
@@ -334,7 +335,7 @@ function lane(l: TopoLane): string {
         'font-weight': 600,
         fill: TEXT,
       },
-      fit(l.label, l.x1 - 34, 6.6),
+      fitList(l.label, l.x1 - 34, 6.6),
     ),
     l.detail
       ? text(
@@ -345,13 +346,13 @@ function lane(l: TopoLane): string {
             'font-weight': l.failed ? 600 : undefined,
             fill: l.failed ? RED_TEXT : SUBTEXT,
           },
-          fit(l.detail, l.x1 - 34, 5.4),
+          fitList(l.detail, l.x1 - 34, 5.4),
         )
       : '',
     l.detail2
       ? text(
           { x: 28, y: l.y + 21, 'font-size': 10.5, fill: l.failed ? RED_TEXT : SUBTEXT },
-          fit(l.detail2, l.x1 - 34, 5.4),
+          fitList(l.detail2, l.x1 - 34, 5.4),
         )
       : '',
   ].join('');
@@ -453,7 +454,7 @@ function node(n: TopoNode): string {
     parts.push(
       text(
         { x: n.x + 10, y: cardLineY(n, i), 'font-size': 11, fill: SUBTEXT },
-        fit(f, n.w - 18, 5.6),
+        fitList(f, n.w - 18, 5.6, ' · '),
       ),
     ),
   );
@@ -469,7 +470,7 @@ function node(n: TopoNode): string {
       n.w - 30 - labelW >= 28
         ? text(
             { x: n.x + 22 + labelW, y, 'font-size': 10.5, fill: SUBTEXT },
-            fit(r.detail, n.w - 30 - labelW, 5.3),
+            fitList(r.detail, n.w - 30 - labelW, 5.3),
           )
         : '',
     );
@@ -508,9 +509,11 @@ export function topologySvg(
   heading = '',
   /** Ports without a cable on purpose, and what their mark means. */
   noCable: { at: readonly { x: number; y: number }[]; text: string } = { at: [], text: '' },
+  /** What is drawn and not on the servers. */
+  missing = '',
 ): string {
   const above = heading ? 30 : 0;
-  const line = noCable.at.length > 0 ? 16 : 0;
+  const line = (noCable.at.length > 0 ? 16 : 0) + (missing ? 16 : 0);
   const captionY = topo.height + 14;
   const legend = legendRows(topo, captionY + 20 + line);
   const height = Math.ceil(captionY + 8 + line + (topo.legend.length ? legend.height + 4 : 0));
@@ -568,7 +571,13 @@ export function topologySvg(
       fit(topo.caption, topo.width - 32, 5.2),
     ),
     ...noCable.at.map(({ x, y }) => noCableMark(x, y)),
-    line > 0
+    missing
+      ? text(
+          { x: 16, y: captionY + line, 'font-size': 10.5, 'font-weight': 600, fill: TEXT },
+          fit(missing, topo.width - 32, 5.6),
+        )
+      : '',
+    noCable.at.length > 0
       ? noCableMark(22, captionY + 12) +
         text({ x: 34, y: captionY + 16, 'font-size': 10.5, fill: SUBTEXT }, noCable.text)
       : '',
@@ -622,7 +631,27 @@ export function savedTopologySvg(
   const topo = tries.find((x) => x.nodes.every((n) => !n.tiles)) ?? tries[0]!;
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
   const none = noCableOn(topo, config, plan, locale, servers);
-  return topologySvg(topo, title, `${config.meta.name} · ${day}`, none);
+  return topologySvg(
+    topo,
+    title,
+    `${config.meta.name} · ${day}`,
+    none,
+    missingOf(config, plan, locale, servers),
+  );
+}
+
+/** `In the design, but not on the servers: vmbr1.`; '' = all of it is there, or nobody has read them. */
+function missingOf(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+  servers: Record<string, ServerFacts>,
+): string {
+  // prettier-ignore
+  if (!config.meta.running) return '';
+  const m = notThere(config, plan, servers);
+  const all = [...m.bridges, ...m.storages];
+  return all.length > 0 ? MESSAGES[locale].engine.topology.live.notThere(all.join(', ')) : '';
 }
 
 /** The project's topology as `topology.svg` (and the picture in the PDF). */
@@ -636,5 +665,11 @@ export function exportTopologySvg(
   const pools = drawnPools(config, plan, locale, servers);
   const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH, guests, pools });
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
-  return topologySvg(topo, title, '', noCableOn(topo, config, plan, locale, servers));
+  return topologySvg(
+    topo,
+    title,
+    '',
+    noCableOn(topo, config, plan, locale, servers),
+    missingOf(config, plan, locale, servers),
+  );
 }

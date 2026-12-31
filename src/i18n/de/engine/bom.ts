@@ -50,7 +50,8 @@ export const bom: Translation<typeof en> = {
   powerCableRoomReason:
     'eines pro Netzteil; liegt oft beim Gerät; über 2000 W braucht ein Server vielleicht C19',
   powerCable: 'Stromkabel C13 auf C14, etwa 1.5 m',
-  powerCableReason: 'eines pro Netzteil; über 2000 W braucht ein Server vielleicht C19',
+  powerCableReason:
+    'eines pro Netzteil, gezählt mit zwei je Server, Switch und Backup-Server; über 2000 W braucht ein Server vielleicht C19',
   cpu: (cores) => `CPU mit ${cores} Kernen`,
   ram: (gb) => `${gb} GB RAM`,
   ramMore: (more, from, to) => `${more} GB RAM mehr, von ${from} auf ${to} GB in einem Server`,
@@ -76,15 +77,19 @@ export const bom: Translation<typeof en> = {
     `${speed.replace(' ', '-')}-Netzwerkport, ${plug}, RDMA-fähig (RoCE v2)`,
   bootSsd: (size) => `Boot-SSD, ${size}`,
   bootKit: (size) => `Boot-Kit mit RAID 1 (z. B. BOSS-Karte), 2 × ${size}`,
+  askAsOne: 'Sollen die beiden Switches als einer arbeiten (Stacking oder MLAG)?',
+  askJack: 'Welche Anschlüsse haben die Netzwerkkarten, SFP+ oder RJ45?',
   switchPorts: (ports, switches) =>
-    `${switches === 1 ? '' : 'je '}${ports} für die Server (siehe Port-Plan)`,
+    `${switches === 1 ? '' : 'je '}${ports} für die Server (Port für Port auf der Seite „Switches & Kabel“ und im Dokument unter „Switch-Ports“)`,
   switchOthers: (n, switches) =>
     `${n} für Backup-Server, Speicher und Ähnliches${switches === 1 ? '' : ', auf beiden zusammen'}`,
   switchRouter: (n, switches) =>
     `${n} für die Firewall oder den Router${switches === 1 ? '' : ', auf beiden zusammen'}`,
   switchCopper: (n) =>
     `${n} davon sind Kupfer (RJ45): Nimm einen Switch, der auch solche Ports hat, ein Kupfermodul für jeden, oder plane sie auf einem anderen Switch, der sie hat`,
-  switchUplinks: 'dazu Uplinks',
+  switchBetween: (n, port) => `dazu ${n} × ${port} zum anderen Switch`,
+  switchUplinks:
+    'dazu freie Ports für den Weg zu weiteren Switches oder zum Provider, wo es ihn gibt',
   switchEntered: (letter, ports) =>
     `eingetragene Ports${letter ? ` von Switch ${letter}` : ''}: ${ports}`,
   copper: (cat) => `Patchkabel RJ45 Cat ${cat}`,
@@ -112,10 +117,10 @@ export const bom: Translation<typeof en> = {
   },
   transceiver: (name) => `Transceiver ${name}`,
   asItsPort: ', passend zum Port, in dem es steckt',
-  serverModuleReason:
-    'für ein RJ45-Kabel an einem SFP+-Schacht eines Servers; frag nach, ob die Netzwerkkarte es nimmt',
-  copperModuleReason:
-    'für ein RJ45-Kabel in einem SFP-Schacht eines Switches; freigegeben für diesen Switch',
+  serverModuleReason: (n) =>
+    `${n} in SFP+-Schächte der Server, für RJ45-Kabel; frag nach, ob die Netzwerkkarten sie nehmen`,
+  copperModuleReason: (n, name) =>
+    `${n} in ${name}, für RJ45-Kabel in seinen Schächten; freigegeben für diesen Switch`,
   transceiverReason:
     'einer an jedem Ende eines Glasfaserkabels; freigegeben für das Gerät, in dem er steckt',
   fcSwitch: (speed) => `Fibre-Channel-Switch, ${speed}`,
@@ -148,7 +153,11 @@ export const bom: Translation<typeof en> = {
   oobPorts: (n) => `dazu ${n} Port${n === 1 ? '' : 's'} für die Fernwartung (BMCs, Controller)`,
   oobSwitch: 'Switch für die Fernwartung, 1 GbE',
   oobSwitchReason: (ports) =>
-    `Fernwartung: ${ports} Port${ports === 1 ? '' : 's'} (BMCs, Speicher-Controller, Switch-Management), dazu ein Uplink`,
+    `Fernwartung: ${ports} Port${ports === 1 ? '' : 's'} (BMCs, Speicher-Controller, Switch-Management)`,
+  oobWayOut:
+    'dazu ein Port, um ihn von eurem Netz aus zu erreichen: Dessen Kabel steht nicht in dieser Liste, denn die Planung sagt noch nicht, wohin es geht',
+  alsoAt: (speeds) =>
+    `die Karte muss auch mit ${speeds} laufen, so schnell ist der Port des Switches: frag danach`,
   meshReason: (servers) => `Full Mesh: ein Kabel zwischen je zwei der ${servers} Server`,
   fcPorts: (speed) => `Fibre-Channel-HBA-Port, ${speed}`,
   nvmeFcPorts: (speed) => `Fibre-Channel-HBA-Port mit FC-NVMe, ${speed}`,
@@ -194,7 +203,8 @@ export const bom: Translation<typeof en> = {
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
   dualNics: 'zwei NICs, eine pro Switch',
   hostPorts: (ports) => `mit ${ports} für das Netzwerk`,
-  switchOther: 'der andere ist schon da',
+  switchOther: (there, asOne) =>
+    `der andere ist schon da (${there})${asOne ? '; beide müssen miteinander als einer arbeiten können: frag den Hersteller, ob dieses Modell das mit dem kann, der schon da ist' : ''}`,
   cableUnfit: (n) =>
     `noch nicht bestellen: ${n === 1 ? 'eines passt' : `${n} passen`} in keinen Port des Switches, er hat dort RJ45`,
   bothSwitches: 'Ports an beiden Switches',
@@ -252,14 +262,15 @@ export const bom: Translation<typeof en> = {
     qdeviceReason: 'für Linux; hat die entscheidende Stimme im Cluster',
     pbs: 'Server für Backups (Proxmox Backup Server)',
     datastore: (tb) => `${tb} TB nutzbar`,
-    oobSwitchReason: (ports) =>
-      `für die Fernwartung: ${ports} Port${ports === 1 ? '' : 's'}, dazu ein Uplink`,
+    oobSwitchReason: (ports) => `für die Fernwartung: ${ports} Port${ports === 1 ? '' : 's'}`,
     offsiteReason: 'ein zweiter Backup-Server oder Speicher an einem anderen Ort',
     forStorage: (_id, reason) => reason,
   },
   document: {
     title: 'Bestellung',
     project: 'Projekt',
+    to: 'An',
+    critical: (what) => `Noch nicht bestellen, die Planung wird noch geändert: ${what}`,
     customer: 'Kunde',
     company: 'Erstellt von',
     date: 'Datum',

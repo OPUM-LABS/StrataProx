@@ -78,6 +78,10 @@ export const projects = {
     reset: (name: string) => `Reset ${name} to the defaults`,
     score: (score: number) => `Design ${score} of 100`,
     steps: (done: number, total: number) => `${done} of ${total} steps done`,
+    problemsThen: (n: number) =>
+      n === 1 ? '1 thing was wrong at the last read' : `${n} things were wrong at the last read`,
+    neverDone: (n: number) =>
+      n === 1 ? '1 task has never been done' : `${n} tasks have never been done`,
     problems: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
     due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
     kept: (n: number) => (n === 1 ? '1 kept state' : `${n} kept states`),
@@ -214,6 +218,9 @@ export const projects = {
   openNamed: (name: string) => `Open the project “${name}”`,
   openCustomer: (name: string) => `To the customer “${name}”`,
   whatChanged: {
+    portsOf: (host: string) => `Ports of ${host}`,
+    withoutCable: (host: string) => `Without a cable on purpose, on ${host}`,
+    cableOf: (port: string) => `Cable of ${port}`,
     title: 'What changed',
     every: 'Every setting that differs',
     differs: 'differs',
@@ -226,7 +233,11 @@ export const projects = {
     parts: {
       ...{ riskAcceptances: 'Accepted risks', checklistState: 'Ticks in the plan' },
       ...{ testResults: 'Results of the tests', routinesDone: 'Tasks that are done' },
-      ...{ recordSigned: 'Handover record', taskLog: 'Log of the tasks' },
+      ...{
+        recordSigned: 'Handover record',
+        handover: 'Open points of the handover',
+        taskLog: 'Log of the tasks',
+      },
       approval: 'Approval of the documents',
       ...{ servers: 'What was read from the servers', guests: 'VMs and containers' },
       ...{
@@ -274,9 +285,12 @@ export const projects = {
       watts: (name: string) => `${name}: power`,
       room: (name: string) => `${name}: room`,
     },
+    withModule: ' with an RJ45 module',
+    switchOf: (port: string) => `Switch of ${port}`,
     areas: {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches between the servers',
+      'network.jacks': 'Sockets of the servers and switches (RJ45 or SFP+)',
       'network.portVlans': 'Default VLAN and tagged VLANs of ports',
       'network.vlanNames': 'What VLANs are for',
       'network.devicePorts': 'Ports of the backup server and the NAS',
@@ -595,8 +609,7 @@ export const projects = {
           'This project follows no server, so StrataProx keeps no nights. Choose one, and it reads the cluster every night.',
         byHand:
           'Read the servers now and then: a rebuild starts from the last read. A self-hosted StrataProx does it every night.',
-        old: (at: string) =>
-          `Last read on ${at}. Since then nothing was read: is the server reachable?`,
+        old: (at: string) => `Last read on ${at}, and not since.`,
       },
       guests: {
         title: 'A backup of every VM and container',
@@ -1000,7 +1013,7 @@ export const projects = {
       'Say what is to be different. StrataProx plans the way there for the cluster that runs, with checks before and after.',
     failedTitle: 'Something has failed',
     failedText:
-      'The design stays as it is. StrataProx plans how the broken part goes and the new one comes in.',
+      'The design stays as it is. StrataProx plans how the broken part comes out and the new one goes in.',
     quickTitle: 'Common changes',
     quickHint:
       'StrataProx makes the edit in the design, and you can adjust it before the first step.',
@@ -1016,8 +1029,13 @@ export const projects = {
     },
     onlyGuests:
       'Nothing in the design is work on the servers. There are guests to create or to change, though: they are named below.',
+    swapTwo: (host: string) => `The first of two changes: ${host} stays until the second one`,
+    swapTwoText: (host: string) =>
+      `This one brings the new server in. Once it is finished, StrataProx offers the change that moves the guests off ${host} and takes it out.`,
     swapOnly: (host: string, storages: string) =>
       `Only ${host} has ${storages}. Plan the same disks for the new server, or move what lies there to another storage first: when ${host} leaves, it goes with it.`,
+    swapSpace: (data: string, id: string, free: string, fits: boolean) =>
+      `On them lie ${data}. ${id === '' ? 'No other storage was read that could take them.' : fits ? `Of the others, ${id} has the most room: ${free} free. Leave a reserve there.` : `They fit nowhere else: ${id} has the most room, and only ${free} are free. So the new server needs these disks, or more has to be bought first.`}`,
     swapNext: (host: string) => `The new server is in. Now ${host} can leave`,
     swapNextText: 'Its guests move to the others first, then it leaves the cluster.',
     quick: {
@@ -1038,7 +1056,7 @@ export const projects = {
       'add-server':
         'Its switch ports, the installation and the join, then its disks. The guests keep running.',
       'swap-server':
-        'The new one joins first, then the old one leaves: two changes, one after the other. The guests keep running the whole time.',
+        'The new one joins first, then the old one leaves: two changes, one after the other. VMs keep running, containers restart when they move.',
       'remove-server':
         'Its guests and its data move to the other servers first, then it leaves the cluster.',
       upgrade:
@@ -1078,7 +1096,7 @@ export const projects = {
       runs: '“It runs like that already” only corrects the design, for example when something was entered wrong. No steps follow from it.',
     },
     inUse: {
-      title: 'The cluster is set up: the design shows how it runs',
+      title: 'The cluster is set up: this is its design',
       text: 'Look at everything as before. Whatever you edit becomes a change, with its own steps for the servers.',
       start: 'Plan a change',
     },
@@ -1121,7 +1139,7 @@ export const projects = {
       spare: (n: number) =>
         n === 1
           ? 'One more may fail; with a second one, everything on it is lost.'
-          : `${n} more may fail; then everything on it is lost.`,
+          : `${n} more may fail; with one beyond that, everything on it is lost.`,
       holds: 'What lies on it:',
       suspects: 'These disks of the pool report trouble themselves:',
       serial: (serial: string) => (serial ? `serial number ${serial}` : 'no serial number'),
@@ -1130,7 +1148,7 @@ export const projects = {
         findTitle: (pool: string) => `Find the failed disk of ${pool}`,
         find: 'The pool says which disk it is. Compare its serial number with the label before you pull anything.',
         findStatus:
-          '# FAULTED, UNAVAIL or DEGRADED, or numbers other than 0: the name in that line is <OLD-DISK>',
+          '# only the lines of the disks count, the ones furthest to the right: FAULTED, UNAVAIL, DEGRADED, or numbers other than 0. That name is <OLD-DISK>. The lines above them, such as the pool, mirror-0 or raidz2-0, can say DEGRADED too and are no disk',
         findSerial: (disk: string) => `# ${disk} reported trouble itself: its names`,
         swapTitle: 'Take the old disk out and put the new one in',
         swap: 'The new one is at least as large as the old one. In most servers that goes while it runs; if not, the server has to be off: move its guests away first, and shut down those that cannot move, such as the ones on this pool.',
@@ -1179,6 +1197,7 @@ export const projects = {
     noServer: 'Which server?',
     dead: {
       title: 'First: is it really dead?',
+      needs: 'Have this at hand before you begin:',
       steps: [
         'Look at its screen or its remote maintenance.',
         'Check its power supplies and cables, then the network cables and the switch.',
@@ -1274,6 +1293,8 @@ export const projects = {
       finishDetail:
         'The target becomes the cluster as it runs. The state before is kept as a project of its own, to look back at or compare.',
     },
+    namesBefore: (at: string) =>
+      `The steps name the guests and disks of the server as they were before it failed, read on ${at}. That stays so until the change is finished.`,
     namesFrom: (at: string) =>
       `The steps name the guests and disks as they were read on ${at}. If something has moved since, read the servers again.`,
     check: {
@@ -1297,6 +1318,8 @@ export const projects = {
       title: 'Finished changes',
       text: 'They also stand in the technical and the complete documentation.',
       note: 'Note',
+      settled: 'It is settled',
+      notSettled: 'It is not settled after all',
       notePlaceholder: 'e.g. who did it, a ticket number, what to watch',
     },
     picture: {

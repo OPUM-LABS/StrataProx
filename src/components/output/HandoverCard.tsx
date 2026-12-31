@@ -1,13 +1,16 @@
-import { liveWarnings, operationOf, problemsOf } from '../../lib/operation.ts';
+import { projectLibrary } from '../../store/projectLibrary.ts';
+import { paperName, customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
 import { filedBefore } from '../../lib/inUse.ts';
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { handoverPackage, handoverRecord, packageName } from '../../engine/handoverPackage.ts';
+import { handoverPackage, handoverRecord, packageName, packRecord, signedRecord } from '../../engine/handoverPackage.ts'; // prettier-ignore
+import { describedProject } from '../../engine/asBuilt.ts';
+import { contextOf } from '../../engine/report/build.ts';
+import { isSeenTo, NEEDS_SOMEBODY, openPoints } from '../../engine/report/openPoints.ts';
 import { openReady, readiness, toHandOver } from '../../engine/readiness.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
-import { isDone } from '../../engine/deploymentPlan.ts';
+import { isDone, isTest } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { showDay } from '../../lib/days.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
@@ -39,7 +42,10 @@ import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 import { DocumentLanguage } from './DocumentLanguage.tsx';
+import { OpenPoints } from './OpenPoints.tsx';
 import { OpenSteps } from './OpenSteps.tsx';
+import { TestRuns } from './TestRuns.tsx';
+import { signedScan } from '../../lib/signedScan.ts';
 import { PlanSteps } from './PlanSteps.tsx';
 import type { GoToPlan } from './usePlanTask.ts';
 
@@ -65,7 +71,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const fileAgain = useProject((s) => s.fileAgain);
   const setStep = useProject((s) => s.setChecklistStep);
   const setSigned = useProject((s) => s.setRecordSigned);
-  const { counts, findings } = useEvaluation();
+  const keepRecord = useProject((s) => s.keepRecord);
   const log = useProject((s) => s.taskLog);
   const fromApp = useDeployMode() === 'app';
   // Asked whichever way is chosen now: one that was begun still has its key on the servers.
@@ -91,17 +97,22 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     const own = toHandOver(readiness(pickProjectData(project), { now, service: hasService }));
     return [own.length - openReady(own).length, own.length];
   }, [project, now]);
-  /** As on Today and in the record. */
-  const broken = useMemo(
-    () => (running ? [...problemsOf(operationOf({ ...pickProjectData(project), change: undefined }, now, locale)).map((l) => l.text.replace(/ `[^`]+`$/, '')), ...liveWarnings(findings).map((f) => f.title)] : []), // prettier-ignore
-    [running, project, now, locale, findings],
+  /** Those of the record that need somebody and a day. */
+  const all = useMemo(
+    () => openPoints(contextOf(describedProject(pickProjectData(project)), locale), now),
+    [project, now, locale],
   );
+  const points = all.filter((p) => NEEDS_SOMEBODY.has(p.kind));
+  /** Of a warning somebody can see to it as well, instead of resolving or accepting it today. */
+  const warnings = all.filter((p) => p.kind === 'warning' || p.kind === 'accepted');
+  const results = useProject((s) => s.testResults);
   const list = handoverList({
     ...{ plan, ticks, routinesDone, running, change, deployment, ready },
     outdated: since !== undefined,
     signed: signed !== undefined,
-    findings: counts.critical + counts.warning,
-    broken: broken.length,
+    findings: warnings.filter((p) => p.kind === 'warning' && !isSeenTo(p, localDay())).length,
+    broken: [points.filter((p) => isSeenTo(p, localDay())).length, points.length],
+    tried: new Set(Object.keys(results ?? {})),
   });
   const left = list.filter((i) => !i.done).length;
   const next = list.find((i) => !i.done && !i.after)?.id;
@@ -118,14 +129,32 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
       .finally(() => setWorking(null));
   };
   const saveRecord = async () => {
-    const project = pickProjectData(projectStore.getState());
-    const name = `${fileSlug(project.config.meta.name)}-${t.recordFile}.docx`;
-    await saveWord(name, handoverRecord(project, { locale, brand }));
+    const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
+    const name = `${fileSlug(paperName(project.config.meta.name))}-${t.recordFile}.docx`;
+    const record = handoverRecord(project, { locale, brand });
+    keepRecord(packRecord(record));
+    await saveWord(name, record);
+  };
+  /** What was signed, whatever has changed since; the state of today has a name of its own. */
+  const kept = signedRecord(useProject((s) => s));
+  const saveSigned = async () => {
+    if (!kept || !signed) return;
+    await saveWord(
+      `${fileSlug(paperName(project.config.meta.name))}-${t.recordFile}-${signed}.docx`,
+      kept,
+    );
+  };
+  /** The one that was downloaded last is what lies on the table; without one, it is that of now. */
+  const sign = () => {
+    const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
+    setSigned(localDay(), packRecord(handoverRecord(project, { locale, brand })));
   };
   const savePackage = async () => {
-    const project = pickProjectData(projectStore.getState());
-    const files = await handoverPackage(project, { locale, brand, picture: wordPicture });
-    downloadBytes(packageName(project.config.meta.name, locale), createZip(files), 'application/zip'); // prettier-ignore
+    const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
+    const scan = signed ? await signedScan(projectLibrary().getIndex().activeId, t.scanFile) : null;
+    const files = await handoverPackage(project, { locale, brand, picture: wordPicture, scan });
+    if (!signed) keepRecord(packRecord(handoverRecord(project, { locale, brand })));
+    downloadBytes(packageName(paperName(project.config.meta.name), locale), createZip(files), 'application/zip'); // prettier-ignore
   };
   // Done just now they stay, to be undone where they were pressed.
   const today = localDay();
@@ -148,29 +177,30 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   /** What is left of an item, by name; what can be done right here is in it. */
   const parts: Partial<Record<HandoverId, ReactNode>> = {
     steps: <OpenSteps onGo={onGo} />,
-    tests: <OpenSteps onGo={onGo} tests />,
+    tests: running ? <TestRuns steps={plan.verify.filter(isTest)} inside /> : <OpenSteps onGo={onGo} tests />, // prettier-ignore
     once: <PlanSteps steps={onceSteps(plan)} level={3} logged />,
     ready: <HandoverReady onLeave={rememberTrip} />,
-    broken: (
-      <ul className="list-disc pl-4 text-sm">
-        {broken.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
-    ),
+    broken: <OpenPoints points={points} />,
     findings: (
-      <ul className="list-disc pl-4 text-sm">
-        {findings
-          .filter((f) => f.status === 'open' && f.severity !== 'info')
-          .map((f) => (
-            <li key={f.ruleId}>{f.title}</li>
-          ))}
-      </ul>
+      <div className="flex flex-col items-start gap-3">
+        <Button
+          icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+          onClick={() => {
+            rememberTrip();
+            goToElement(toHash({ view: 'health' }), []);
+          }}
+        >
+          {t.resolve}
+        </Button>
+        <div className="w-full">
+          <OpenPoints points={warnings} />
+        </div>
+      </div>
     ),
     routines: never.length > 0 && <TaskList routines={never} />,
   };
   /** Their parts hold all there is to do: no other page is needed. */
-  const HERE: readonly HandoverId[] = ['ready', 'once', 'routines'];
+  const HERE: readonly HandoverId[] = ['ready', 'once', 'routines', 'broken', 'findings', ...(running ? ['tests' as const] : [])]; // prettier-ignore
   const go: Record<HandoverId, () => void> = {
     change: () => goToElement(toHash({ view: 'change' }), []),
     steps: () => onGo('overview'),
@@ -187,7 +217,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
       if (through) onGo('node', 'deploy-end');
       else onGo('node');
     },
-    record: () => setSigned(localDay()),
+    record: sign,
     filed: () => (since === undefined ? setStep(FILED, true) : fileAgain()),
   };
   const undo: Partial<Record<HandoverId, () => void>> = {
@@ -212,8 +242,11 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     >
       <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
         {list.map((item, i) => {
-          const x: { title: string; done: string; open: (done: number, total: number) => string } =
-            t.items[item.id];
+          const x: {
+            title: string;
+            done: string;
+            open: (done: number, total: number, running?: boolean) => string;
+          } = t.items[item.id];
           const waits = !item.done && item.after !== undefined;
           const byHand = BY_HAND.includes(item.id);
           return (
@@ -238,10 +271,12 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                       : !item.done
                         ? item.id === 'filed' && since !== undefined
                           ? t.items.filed.outdated(since)
-                          : x.open(...item.count)
+                          : x.open(...item.count, running)
                         : item.id === 'record' && signed
                           ? t.signedOn(showDay(signed, dates))
-                          : x.done}
+                          : item.id === 'tests' && item.count[0] < item.count[1]
+                            ? t.testsRest(...item.count)
+                            : x.done}
                   </p>
                 </div>
               </div>
@@ -249,13 +284,22 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                 {/* Signed or not, it can be printed again. */}
                 {item.id === 'record' && !waits && (
                   <Button
-                    variant={item.done ? 'ghost' : 'secondary'}
+                    variant="secondary"
                     icon={<FileType className="h-4 w-4" aria-hidden />}
                     disabled={working !== null}
                     busy={working === 'record'}
+                    onClick={() => save('record', kept ? saveSigned : saveRecord)}
+                  >
+                    {kept ? t.getSigned : t.getRecord}
+                  </Button>
+                )}
+                {item.id === 'record' && kept && (
+                  <Button
+                    icon={<FileType className="h-4 w-4" aria-hidden />}
+                    disabled={working !== null}
                     onClick={() => save('record', saveRecord)}
                   >
-                    {t.getRecord}
+                    {t.getToday}
                   </Button>
                 )}
                 {!item.done && !waits && !HERE.includes(item.id) && (
@@ -285,7 +329,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                 )}
               </div>
               {item.id === 'record' && !waits && hasService && (
-                <SignedRecord onAdded={() => signed ?? setSigned(localDay())} />
+                <SignedRecord onAdded={() => signed ?? sign()} />
               )}
               {(!item.done || HERE.includes(item.id)) && !waits && parts[item.id] && (
                 <details

@@ -386,10 +386,12 @@ export function addressList(
       suggested: false,
     });
   const oob = oobPlan(config, locale);
+  const entered = new Set([...Object.values(config.network.oob.addresses ?? {}), ...(config.network.devices ?? []).map((d) => d.address)]); // prettier-ignore
   rows.push(
     ...oob.ports
       .flatMap((p): AddressRow[] =>
-        p.address
+        // Of a cluster that others have set up only what somebody entered: a number made up helps nobody.
+        p.address && !(config.meta.running && !config.meta.built && !entered.has(p.address))
           ? [
               {
                 address: p.address,
@@ -428,6 +430,19 @@ export function networkName(row: Pick<AddressRow, 'network'>, locale: Locale): s
   return M.common.labels.trafficRole[row.network];
 }
 
+/** Whether an address of the design belongs to a server that was read and does not have it. */
+export function addressMissing(config: ProjectConfig, servers: Record<string, ServerFacts>) {
+  const nodes = allNodes(config);
+  return (r: Pick<AddressRow, 'address' | 'device' | 'network'>): boolean => {
+    if (r.network === 'oob') return false;
+    const node = nodes.find((n) => n.hostname === r.device);
+    const f = node && currentReads(servers)[String(node.index)];
+    if (!f || !config.meta.running || f.live.ifaces.length === 0) return false;
+    const has = f.live.ifaces.flatMap((i) => i.addrs.map((a) => a.split('/')[0]));
+    return !has.includes(r.address.split('/')[0]!);
+  };
+}
+
 /** The list as CSV, to import into an IPAM. */
 export function addressCsv(
   config: ProjectConfig,
@@ -436,15 +451,7 @@ export function addressCsv(
   servers: Record<string, ServerFacts> = {},
 ): string {
   const t = MESSAGES[locale].engine.network.ipPlan;
-  const nodes = allNodes(config);
-  /** An address of a server that was read and does not have it. */
-  const isMissing = (r: { address: string; device: string }) => {
-    const node = nodes.find((n) => n.hostname === r.device);
-    const f = node && currentReads(servers)[String(node.index)];
-    if (!f || !config.meta.running || f.live.ifaces.length === 0) return false;
-    const has = f.live.ifaces.flatMap((i) => i.addrs.map((a) => a.split('/')[0]));
-    return !has.includes(r.address.split('/')[0]!);
-  };
+  const isMissing = addressMissing(config, servers);
   return csvFile(
     t.csvHeader,
     addressList(config, plan, locale).map((r) => [
@@ -454,7 +461,7 @@ export function addressCsv(
       networkName(r, locale),
       r.vlan ?? '',
       r.subnet ?? '',
-      r.suggested ? t.suggested : r.network !== 'oob' && isMissing(r) ? t.notThere : '',
+      r.suggested ? t.suggested : isMissing(r) ? t.notThere : '',
     ]),
   );
 }

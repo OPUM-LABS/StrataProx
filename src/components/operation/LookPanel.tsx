@@ -196,7 +196,10 @@ function Line({ line: l }: { line: LookLine }) {
 function OverAnother({ not }: { not: string }) {
   const t = useT().trouble.live;
   const { activeId } = useLibraryIndex();
-  const servers = useServerViews().filter((s) => s.address);
+  // One that was away at the last read will hardly answer now.
+  const all = useServerViews().filter((s) => s.address);
+  const up = all.filter((s) => s.online !== false);
+  const servers = up.length > 0 ? up : all;
   const first = useMemo(
     () => (servers.find((s) => s.address !== not.split(':')[0]) ?? servers[0])?.address ?? '',
     [servers, not],

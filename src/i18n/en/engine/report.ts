@@ -75,6 +75,8 @@ export const report = {
 
   state: {
     title: 'How it is today',
+    fewerRead: 'as designed; fewer were read on the servers',
+    anAddress: 'one of the planned addresses',
     broken: 'Broken, or to be looked at soon',
     missing: 'In this document, but not on the servers',
     missingText:
@@ -99,7 +101,7 @@ export const report = {
   },
   history: {
     intro: 'What was changed on the cluster, as noted in StrataProx.',
-    head: ['Finished', 'Change', 'What'],
+    head: ['Ended', 'Change', 'What'],
   },
 
   services: {
@@ -118,8 +120,9 @@ export const report = {
       ha: 'no line with “error” or “fence”',
       ceph: 'HEALTH_OK',
       zfs: '“all pools are healthy”',
+      zfsSick: (pools: string) => `only what was known before: ${pools}`,
       storages: '“active” behind every storage',
-      dontTitle: 'Better not',
+      dontTitle: 'Watch out',
       servers: (n: number) =>
         n === 0
           ? 'Do not switch any server off: the cluster needs all of them.'
@@ -152,6 +155,8 @@ export const report = {
       head: ['Server', 'Web interface', 'Remote maintenance', 'Serial number'],
       othersHead: ['Other device', 'Address'],
       login: 'Sign in as `root` with the realm “Linux PAM”; over SSH with `ssh root@<address>`.',
+      loginKeys:
+        'Sign in as `root` with the realm “Linux PAM”. SSH takes no password, only a key that is on the servers: without one, use “Shell” in the web interface, or the screen and keyboard of the server.',
     },
     cases: {
       smoke:
@@ -216,6 +221,8 @@ export const report = {
         `Without ${host}, these do not come back, as their disks or devices are in it: ${guests}. Restore them from a backup on another server, or bring ${host} back.`,
       stuckBare: (host: string, guests: string) =>
         `Without ${host}, these do not come back, and there is no backup of them: ${guests}. The disks in ${host} are all there is: keep them.`,
+      offWith: (host: string, guests: string) =>
+        `On ${host}, and switched off when it was read: ${guests}.`,
       startWithout: (host: string, guests: string) =>
         `Without ${host}, somebody has to start these on another server: ${guests}.`,
       slowNot: (ceph: boolean) =>
@@ -229,6 +236,8 @@ export const report = {
       majorityForce:
         'Do not force a majority while a missing server could still be running: both halves would write to the same disks.',
       powerUps: 'The servers shut down by themselves before the battery is empty. Let them.',
+      powerUnsure:
+        'There is a battery (UPS), but no passed test shows that the servers shut down by themselves. While it lasts, shut down the guests and then the servers by hand.',
       powerOff:
         'Without a UPS, all servers go off at once. Leave them off until the power is stable, or switch them off at the power strip.',
       powerBack: (title: string) => `Then follow “${title}”.`,
@@ -300,6 +309,7 @@ export const report = {
     disks: 'Disks',
     disksHead: ['Server', 'Disk', 'Model', 'Serial number', 'Size', 'Kind', 'Used for'],
     worn: 'Worn',
+    health: 'Health',
     nvme: 'NVMe SSD',
     hdd: 'Hard disk',
     inUse: 'in use',
@@ -373,7 +383,7 @@ export const report = {
     dataLost: 'The data is lost, because no backups were found.',
     haSome: (on: number, all: number) =>
       `If a server fails, those of its virtual machines and containers that are under high availability (${on} of ${all}) restart on the other servers on their own. The rest is started by hand.`,
-    failures: 'What happens in the most common failures, worked out from the installation as read:',
+    failures: 'What happens in the most common failures, worked out from the design:',
     switchUnknown: 'It is not confirmed that a second switch takes over.',
     bootDiskUnknown: 'It is not confirmed whether a second, mirrored disk takes over.',
     upsUnknown: 'It is not confirmed that a UPS lets the servers shut down cleanly.',
@@ -495,6 +505,10 @@ export const report = {
   failures: {
     power: 'A longer power failure',
     powerHard: (hosts: string) => `These hang on no battery and stop hard at once: ${hosts}.`,
+    powerUntested:
+      'There is a battery (UPS). Nobody has tested whether the servers shut down cleanly before it is empty. All systems stop until the power is back.',
+    powerFailed:
+      'There is a battery (UPS), but in the last test the servers did not shut down as they should: they can stop hard when it is empty, and data can be damaged. All systems stop until the power is back.',
     powerText:
       'The battery (UPS) lets the servers shut down cleanly, so no data is damaged. All systems stop until the power is back.',
     intro: 'What the planned design does in the most common failures:',
@@ -517,7 +531,12 @@ export const report = {
     serverLocal:
       'The virtual machines of this server stop until it is repaired, or are restored from the backup on another server.',
     serverStop: 'Some or all systems stop until the server is repaired.',
+    planned: (what: string) =>
+      `This is worked out from the design. The last read found differences: ${what}. What is not there cannot fail either.`,
     replicaLoss: 'Changes made since the last copy, usually a few minutes, are lost.',
+    ifAsOne: 'if the two switches can act as one',
+    switchAsOne:
+      'That takes two switches that can act as one (stacking or MLAG): nobody has said yet whether these do.',
     localDisks: (names: string) =>
       `Virtual machines on the server’s own extra storage (${names}) stay off until it is back.`,
     failedOne: 'the failed server',
@@ -531,7 +550,7 @@ export const report = {
     dataDiskCeph: (pools: string) =>
       `A disk of Ceph: no data is lost, because more copies exist, and it is replaced while everything keeps running. The pools beside it (${pools}) have only what is on their own server.`,
     dataDiskSick: (pool: string, spare: number) =>
-      `At the last read a disk was missing or had errors in ${pool}: ${spare > 0 ? `${spare === 1 ? 'one more' : `${spare} more`} may fail there, then everything on it is lost` : 'one more there can cost everything on it'}.`,
+      `At the last read a disk was missing or had errors in ${pool}: ${spare > 0 ? `${spare === 1 ? 'one more may fail there; with a second one' : `${spare} more may fail there; with one beyond that`} everything on it is lost` : 'one more there can cost everything on it'}.`,
     dataDiskText:
       'No data is lost, because more copies exist. The disk is replaced while everything keeps running.',
     systemDisk: 'One boot disk',
@@ -551,6 +570,8 @@ export const report = {
     wayOutOpen: 'The way to the internet',
     wayOutOpenText:
       'Nobody has said yet what leads to the internet and from one network to another. If it fails, the virtual machines run on, but nobody reaches them from outside.',
+    switchNowhere: (bridge: string, names: string) =>
+      `Planned on ${bridge}, which no server has: ${names}. Look on the servers which bridge they use.`,
     switchVms: (bridge: string, names: string) =>
       `On ${bridge}, so without a network if its switch fails: ${names}.`,
     switchStop: 'Connections are lost: some or all systems cannot be reached until it is replaced.',
@@ -908,14 +929,34 @@ export const report = {
     checksHead: ['Check', 'Passed', 'Date', 'Remarks'],
     passed: 'yes',
     failed: 'no',
+    skipped: 'not done',
+    notYet: 'not done yet',
+    messagesTo: (who: string) => `Messages about failures go to: ${who}.`,
+    over: (server: string) => `over ${server}`,
     untested:
       'Not tested, as each of these ends in an outage: the design has nothing that takes over there.',
     openTitle: 'Open points',
     noOpen: 'The plan has no open warnings and no accepted risks.',
-    openPoint: 'open',
-    toDo: 'still to do',
-    unchecked: 'not checked yet',
-    accepted: 'accepted risk',
+    openHead: ['Open point', 'State', 'Who', 'By when'],
+    kinds: {
+      change: 'open',
+      broken: 'open',
+      missing: 'open',
+      nobody: 'open',
+      test: 'open',
+      warning: 'open',
+      accepted: 'accepted risk',
+      step: 'still to do',
+      unchecked: 'not checked yet',
+    },
+    changeLeft: (name: string, day: string, n: number, steps: string) =>
+      `The change “${name}” was cancelled on ${day}; ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers${steps ? `: ${steps}` : ''}`,
+    testSkipped: (title: string) => `Test not done: ${title}`,
+    testFailed: (title: string) => `Test not passed: ${title}`,
+    elsewhere: (tips: number, open: number) =>
+      `Not in this list: ${[tips > 0 && (tips === 1 ? '1 recommendation' : `${tips} recommendations`), open > 0 && (open === 1 ? '1 thing nobody has confirmed' : `${open} things nobody has confirmed`)].filter(Boolean).join(' and ')}. The complete documentation names them.`,
+    signedBefore: (day: string) =>
+      `A record was signed on ${day}. This is not that one: it says how things are today, and nobody has signed it.`,
     ownPoints: 'Further open points, with who settles them and by when:',
     ownHead: ['Point', 'Who', 'By when'],
     givenTitle: 'Handed over',

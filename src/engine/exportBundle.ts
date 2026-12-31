@@ -48,14 +48,21 @@ export function exportFiles(
     locale = 'en',
     now = new Date(),
     brand = null,
-  }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
+    name = project.config.meta.name,
+  }: {
+    locale?: Locale;
+    now?: Date;
+    brand?: Brand | null;
+    /** With the customer in front, where there is one: two such folders soon lie side by side. */
+    name?: string;
+  } = {},
 ): ZipEntry[] {
   const documented = describedProject(project);
   // What is described: the design, or the cluster as it runs while a change is open.
   const { config } = documented;
   const plan = planNetwork(config, undefined, locale);
   const dp = buildDeploymentPlan(config, plan, locale, documented.servers);
-  const root = fileSlug(config.meta.name);
+  const root = fileSlug(name);
   const out: ZipEntry[] = [];
   const add = (path: string, data: string, executable = false) => {
     // Two steps can carry the same file; keep it once.
@@ -74,9 +81,9 @@ export function exportFiles(
     ).report;
   const inUse = isInUse(project);
 
-  if (inUse) add('README.md', readme(project, locale, now));
+  if (inUse) add('README.md', readme(project, locale, now, name));
   else add('README.md', exportMarkdown(documented, { now, locale, brand, includeFiles: true }));
-  add(projectFileName(config.meta.name), serializeProject(project, now));
+  add(projectFileName(name), serializeProject(project, now));
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
   // Needed when something is broken, also without the app.
   add('emergency.md', reportMarkdown(documentOf('emergency')));
@@ -125,10 +132,10 @@ export const isInUse = ({
   config.meta.kept !== undefined;
 
 /** What the files of a cluster in use are. */
-function readme({ config, change }: ProjectData, locale: Locale, now: Date): string {
+function readme({ change }: ProjectData, locale: Locale, now: Date, name: string): string {
   const t = MESSAGES[locale].engine.markdown.inUse;
   return [
-    `# ${config.meta.name}`,
+    `# ${name}`,
     t.generated(APP_NAME, localDay(now)),
     `> ${t.noSetup}`,
     ...(change ? [`> **${t.change(change.name)}** ${t.changeText}`] : []),
@@ -139,7 +146,7 @@ function readme({ config, change }: ProjectData, locale: Locale, now: Date): str
       '- `network/`: ' + t.files.network,
       ...(change ? ['- `change/`: ' + t.files.change] : []),
       `- \`${COLLECTOR_FILENAME}\`: ${t.files.collector}`,
-      `- \`${projectFileName(config.meta.name)}\`: ${t.files.project}`,
+      `- \`${projectFileName(name)}\`: ${t.files.project}`,
     ].join('\n'),
     '',
   ].join('\n\n');

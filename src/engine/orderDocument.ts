@@ -47,6 +47,8 @@ export function orderDocument(
   lines: readonly BomLine[],
   locale: Locale,
   now: Date = new Date(),
+  /** What the design check calls critical: with it nobody should order yet. */
+  critical: readonly string[] = [],
 ): OrderDocument {
   const M = MESSAGES[locale];
   const t = M.engine.bom.document;
@@ -111,7 +113,7 @@ export function orderDocument(
       wanted.filter((l) => l.group === g && !done.has(l.id)).map((line) => ({ line })),
     );
 
-  const { contact, address, date, note } = config.order?.delivery ?? {};
+  const { to, contact, address, date, note } = config.order?.delivery ?? {};
   const day = (d: Date, timeZone?: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
   return {
@@ -119,6 +121,7 @@ export function orderDocument(
     company: config.report.company.trim(),
     facts: (
       [
+        [t.to, to],
         [t.customer, config.report.customer.trim()],
         [t.company, config.report.company.trim()],
         [t.date, day(now)],
@@ -128,7 +131,10 @@ export function orderDocument(
         [t.note, note],
       ] as [string, string | undefined][]
     ).flatMap(([k, v]) => (v ? [[k, v]] : [])),
-    open: wanted.filter((l) => l.open).map((l) => M.common.num(l.item)),
+    open: [
+      ...critical.map((x) => t.critical(x)),
+      ...wanted.filter((l) => l.open).map((l) => `${M.common.num(l.item)}${l.ask ? `: ${l.ask}` : ''}`), // prettier-ignore
+    ],
   };
 }
 

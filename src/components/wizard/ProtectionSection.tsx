@@ -51,11 +51,17 @@ export function ProtectionSection() {
       {open === part ? t.admin.done : label}
     </Button>
   );
-  const toggle = (name: string, on: boolean, set: (on: boolean) => void) => (
-    <Button aria-label={`${on ? a.off : a.on}: ${name}`} onClick={() => set(!on)}>
-      {on ? a.off : a.on}
-    </Button>
-  );
+  /** The button says what comes, not only that something is switched on. */
+  const toggle = (
+    name: string,
+    on: boolean,
+    [yes, no]: [string, string],
+    set: (on: boolean) => void,
+  ) =>
+    // prettier-ignore
+    <Button aria-label={`${on ? no : yes}: ${name}`} onClick={() => set(!on)}>
+      {on ? no : yes}
+    </Button>;
   return (
     <FormSection id="security" title={t.wizard.guide.titles.security}>
       <ul className="divide-y divide-slate-200 rounded-sm border border-slate-300 bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
@@ -65,7 +71,9 @@ export function ProtectionSection() {
           why={b.sshDescription}
           state={s.sshKeysOnly ? 'on' : 'off'}
           text={s.sshKeysOnly ? a.sshKeys : a.sshPassword}
-          button={toggle(a.names.ssh, s.sshKeysOnly, (sshKeysOnly) => update({ sshKeysOnly }))}
+          button={toggle(a.names.ssh, s.sshKeysOnly, [a.keysOnly, a.keysNot], (sshKeysOnly) =>
+            update({ sshKeysOnly }),
+          )}
         />
         <Row
           field="security.certificate"
@@ -140,8 +148,11 @@ export function ProtectionSection() {
             why={b.osdEncryptDescription}
             state={s.osdEncryption ? 'on' : 'off'}
             text={s.osdEncryption ? a.encrypted : a.notEncrypted}
-            button={toggle(a.names.disks, s.osdEncryption, (osdEncryption) =>
-              update({ osdEncryption }),
+            button={toggle(
+              a.names.disks,
+              s.osdEncryption,
+              [a.encrypt, a.encryptNot],
+              (osdEncryption) => update({ osdEncryption }),
             )}
           />
         ) : (
@@ -209,9 +220,9 @@ function Row({ field, name, why, state, text, button, children }: RowProps) {
           {name}
           <Info of={name}>{why}</Info>
         </span>
-        <span className="flex min-w-40 flex-1 items-center gap-2">
+        <span className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-40 [&>svg]:shrink-0">
           {ICON[state]}
-          {text}
+          <span className="min-w-0">{text}</span>
           {/* No server tells it: then it is what StrataProx assumes. */}
           {field && <AssumedMark field={field} />}
         </span>

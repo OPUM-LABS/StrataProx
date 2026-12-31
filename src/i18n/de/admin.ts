@@ -81,6 +81,10 @@ export const admin: Translation<typeof en> = {
   },
   protect: {
     on: 'Einschalten',
+    keysOnly: 'Nur Schlüssel zulassen',
+    keysNot: 'Auch Passwörter zulassen',
+    encrypt: 'Verschlüsseln',
+    encryptNot: 'Nicht verschlüsseln',
     off: 'Ausschalten',
     names: {
       ssh: 'SSH',

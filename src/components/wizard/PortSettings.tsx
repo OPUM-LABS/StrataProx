@@ -3,13 +3,13 @@ import { portCable, serversApart } from '../../engine/cables.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { pairMode, type PortCard } from '../../engine/portPlan.ts';
 import { withPortTo } from '../../engine/serverPorts.ts';
-import { withServerPortOn } from '../../engine/serverCabling.ts';
+import { withCablesTo } from '../../engine/serverCabling.ts';
 import { switchesOf } from '../../engine/switchFailure.ts';
 import { switchWord } from '../../engine/switchNames.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { CableChoice, PortLink, ProjectConfig } from '../../model/schema.ts';
-import { withPortsOn, withThirdLikeOthers } from '../../model/switchEdit.ts';
+import { withThirdLikeOthers } from '../../model/switchEdit.ts';
 import { allSwitches, bondSwitches, canLacp, fitsMaintenance, lacpAcross, networkSwitches, onlyForMaintenance, pairFrom, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { useProject } from '../../store/projectStore.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -29,7 +29,7 @@ export function PortSettings({
   cabling,
   setLayout,
   setCables,
-  servers,
+  nodes,
 }: {
   card: PortCard;
   config: ProjectConfig;
@@ -38,11 +38,12 @@ export function PortSettings({
   cabling: Record<string, number[]>;
   setLayout: (layout: PortLink[] | undefined) => void;
   /** So many have these ports, each with a cable of its own. */
-  servers: number;
+  nodes: readonly number[];
   setCables: (refs: readonly string[], patch: CableChoice) => void;
 }) {
   const t = useT();
   const s = t.wizard.portLayout;
+  const servers = nodes.length;
   const { link, ports } = card;
   const change = useProject((x) => x.changeSwitches);
   // The way to the other room is entered once, for all cables: here it is the one within a room.
@@ -96,18 +97,15 @@ export function PortSettings({
   const apart = ports.some((p) => own?.[p.ref]);
   const goTo = (way: readonly number[] | null) =>
     change((c) => {
-      if (apart)
-        return ports.reduce(
-          (now, p, i) => withServerPortOn(now, node, p.ref, way && way[i % way.length]!),
-          c,
-        );
+      const own = c.network.nodePorts?.[String(node)] !== undefined;
+      if (apart || own) return withCablesTo(c, own ? nodes : [node], ports, way);
       const like =
         way?.includes(THIRD_SWITCH) &&
         onlyForMaintenance(c) &&
         !(only && fitsMaintenance(c, ports[0]!.speed))
           ? withThirdLikeOthers(c)
           : c;
-      return withPortsOn(like, ports, way);
+      return withCablesTo(like, null, ports, way);
     }, true);
   const now = reached.toSorted((a, b) => a - b).join();
   /** Only a bridge beside the main one can hang on the internet line, and nothing of the servers. */

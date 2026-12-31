@@ -1,5 +1,6 @@
+import { MESSAGES } from '../i18n/messages.ts';
 import { deviceName } from '../model/naming.ts';
-import { NIC_SPEED_GBPS } from '../model/derive.ts';
+import { switchesActAsOne, NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -217,12 +218,19 @@ function routerRows(config: ProjectConfig, plan: NetworkPlan, locale: Locale): S
     const device = both ? 'router' : key;
     const host = deviceName(config, device) ?? deviceLabel(config, device, locale);
     const port = both ? `LAN ${i + 1}` : 'LAN';
+    // Two ports with the same VLANs are one link, or they make a loop.
+    const bundle = both && config.network.switch.lacp8023ad && (switchesActAsOne(config) || new Set(all.map((c) => c.switch)).size === 1); // prettier-ignore
     return {
       key,
       ...{ switch: on, node: 0, host },
-      ...{ port, link: 'LAN', lag: null, speed: routerSpeed(config, plan) },
+      ...{
+        port,
+        link: 'LAN',
+        lag: bundle ? `${host}-LAN` : null,
+        speed: routerSpeed(config, plan),
+      },
       ...{ untagged: mine.some((n) => n.vlan === null) ? 'native' : null, tagged, mtu: 1500 },
-      description: `${host} ${port}`,
+      description: `${host} ${port}${both && !bundle ? ` (${MESSAGES[locale].engine.network.standby})` : ''}`,
     };
   });
 }
