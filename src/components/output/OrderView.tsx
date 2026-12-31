@@ -1,3 +1,7 @@
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { dataPools } from '../../engine/poolRepair.ts';
+import { currentReads } from '../../model/serverFacts.ts';
+import type { Locale } from '../../i18n/types.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { rackOpen } from '../../engine/openItems.ts';
 import { priceOf } from '../../lib/price.ts';
@@ -14,6 +18,8 @@ import {
 } from '../../engine/billOfMaterials.ts';
 import { cableRuns, fibreChannel, type Cable } from '../../engine/cables.ts';
 import { boughtCables } from '../../engine/orderCables.ts';
+import { changeOrder, withBootRead } from '../../engine/changePlan.ts';
+import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -21,8 +27,6 @@ import { integerParser, zodParser, type ParseResult } from '../../lib/parsers.ts
 import { openPage } from '../../lib/hashNav.ts';
 import { budget, isYearly, money } from '../../engine/budget.ts';
 import { Segmented } from '../ui/Segmented.tsx';
-import { goToElement } from '../../lib/focusField.ts';
-import { toHash } from '../../lib/hashNav.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
@@ -33,6 +37,7 @@ import {
   OrderItemSchema,
   OrderModelSchema,
   OwnPartSchema,
+  type Change,
   type CableChoice,
   type CableKind,
   type NicSpeed,
@@ -48,6 +53,7 @@ import { CableField } from '../wizard/CableField.tsx';
 import { ORDER_PLACE } from '../../lib/filePlace.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
+import { OrderDownloads } from './OrderDownloads.tsx';
 import { OrderDocumentSection } from './OrderDocumentSection.tsx';
 
 const parseModel = zodParser(OrderModelSchema);
@@ -62,8 +68,14 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 /** What to buy for this design: from it, and what the user adds or already has. */
 export function OrderView() {
   const locale = useLocale();
-  const config = useProject((s) => s.config);
-  const plan = useNetworkPlan();
+  const target = useProject((s) => s.config);
+  const change = useProject((s) => s.change);
+  // With a change open, what it needs has a list of its own; the rest is about the cluster that runs.
+  const config = useMemo(
+    () => (change ? { ...change.before, order: target.order } : target),
+    [change, target],
+  );
+  const plan = useMemo(() => planNetwork(config), [config]);
   const t = useT();
   const b = t.engine.bom;
   const o = t.output.order;
@@ -82,8 +94,6 @@ export function OrderView() {
     if (!yes && ticks[orderKey(wanted)]) setStep(orderKey(wanted), false);
   };
   const more = ordered ? [] : beyondOrder(wanted, config.order?.ordered);
-  /** The parts of a change are listed there; who gets them, and when, is entered here. */
-  const changing = useProject((s) => s.change !== undefined);
   const there = lines.filter((l) => l.there);
   const open = wanted.filter((l) => l.open);
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
@@ -104,17 +114,12 @@ export function OrderView() {
 
   return (
     <>
-      {changing && (
-        <Banner tone="info" title={o.inChange}>
-          <Button onClick={() => goToElement(toHash({ view: 'change' }), ['#change-order'])}>
-            {t.projects.change.order}
-          </Button>
-        </Banner>
-      )}
+      {change && <OrderOfChange change={change} />}
+      {change && <h2 className="text-lg font-semibold tracking-tight">{o.ofCluster}</h2>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm">
           {wanted.length > 0 && ordered ? o.isOrdered : o.count(wanted.length)}
-          {config.meta.running && ` ${o.running}`}
+          {config.meta.running && ` ${o.running}${change ? '' : ` ${o.runningChange}`}`}
         </p>
         {config.meta.mode === 'existing' && wanted.length > 0 && !ordered && (
           <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={() => say(true)}>
@@ -175,6 +180,7 @@ export function OrderView() {
       {servers.length > 0 && (
         <FormSection id="order-servers" title={b.groups.servers}>
           <ServersThere />
+          {prices && <p className={muted}>{o.wholeServer}</p>}
           <Lines lines={servers} perServer prices={prices} />
         </FormSection>
       )}
@@ -188,7 +194,7 @@ export function OrderView() {
       {groups(rest)}
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
-      {(wanted.length > 0 || changing) && <OrderDocumentSection lines={lines} />}
+      {(wanted.length > 0 || change) && <OrderDocumentSection lines={lines} />}
       <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
@@ -207,6 +213,66 @@ export function OrderView() {
         </Fold>
       )}
     </>
+  );
+}
+
+/** What the open change needs beyond the cluster that runs, ready to be sent. */
+function OrderOfChange({ change }: { change: Change }) {
+  const locale = useLocale();
+  const t = useT();
+  const o = t.output.order;
+  const target = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const of = (l: Locale, forSales = false) =>
+    changeOrder(withBootRead(change.before, servers), withBootRead(target, servers), l, forSales);
+  /** Of the pool with the failed disk: those that report trouble, to order the same. */
+  const failed = useMemo(() => {
+    const { repair } = change;
+    if (repair?.kind !== 'pool-disk') return [];
+    const facts = currentReads(servers)[String(repair.node)];
+    const pool = facts && dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
+    return facts?.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name)) ?? [];
+  }, [change, servers]);
+  // Lines of one's own stand below, where they are written.
+  const lines = of(locale).filter((l) => l.group !== 'own');
+  return (
+    <FormSection
+      id="order-change"
+      title={o.inChange(change.name)}
+      description={!change.repair && lines.length > 0 ? o.inChangeText : undefined}
+    >
+      {change.repair ? (
+        <>
+          <p className="text-sm">{o.repair[change.repair.kind === 'server' ? 'server' : 'disk']}</p>
+          {failed.length > 0 && (
+            <ul className="list-disc pl-5 text-sm">
+              {failed.map((d) => (
+                <li key={d.name}>{o.like(d.model, formatTb(d.sizeBytes / 1e12), d.name)}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : lines.length === 0 ? (
+        <p className="text-sm">{o.inChangeNone(change.name)}</p>
+      ) : (
+        <>
+          <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+            {lines.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span className="min-w-0 flex-1 basis-64 text-sm">
+                  <span className="font-medium">
+                    {l.count} × {t.common.num(l.item)}
+                  </span>
+                  {l.reason && <span className={`block ${muted}`}>{t.common.num(l.reason)}</span>}
+                </span>
+                {l.open && l.open !== 'cable' && <GoTo line={l} />}
+              </li>
+            ))}
+          </ul>
+          <OrderDownloads lines={(l) => of(l, true)} />
+        </>
+      )}
+    </FormSection>
   );
 }
 

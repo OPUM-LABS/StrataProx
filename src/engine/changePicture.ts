@@ -1,3 +1,6 @@
+import { planStorages } from '../model/extraStorage.ts';
+import { spaceOf } from './storageCapacity.ts';
+import { poolRead } from './storageFill.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
@@ -10,7 +13,7 @@ import { deviceList } from './deviceList.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { sameMain } from './storageChange.ts';
-import { addressFacts, summaryFacts } from './summaryFacts.ts';
+import { addressFacts, summaryFacts, withUsable } from './summaryFacts.ts';
 
 /** Before and after a change at a glance: its servers, and the facts that differ. Pure. */
 
@@ -31,6 +34,8 @@ export function changePicture(
   locale: Locale,
   /** The steps of the plan: only a server that has one of its own is worked on. */
   steps?: readonly { id: string }[],
+  /** As read: a pool is then as large as the servers say. */
+  reads: Record<string, ServerFacts> = {},
 ): ChangePicture {
   const was = allNodes(before);
   const is = allNodes(target);
@@ -67,6 +72,24 @@ export function changePicture(
   const a = facts(same.before);
   const b = facts(same.after);
   const t = MESSAGES[locale].engine.summary;
+  // What the servers say of a pool counts, not what is reckoned; other disks make it larger or
+  // smaller in the same measure.
+  for (const { id } of before.storage.extra) {
+    const read = poolRead(reads, id);
+    const spaces = [before, target].map((c) => {
+      const p = planStorages(c).find((x) => x.id === id);
+      return (p && spaceOf(c, p)?.usableTb) ?? 0;
+    });
+    if (!read || !spaces[0]) continue;
+    const key = `${t.groups.storage}|${t.labels.extra(id)}` as const;
+    for (const [m, tb] of [
+      [a, spaces[0]],
+      [b, spaces[1]!],
+    ] as const) {
+      const text = m.get(key);
+      if (text) m.set(key, withUsable(text, Math.round((read.sizeTb * tb) / spaces[0]), locale));
+    }
+  }
   const places = (c: ProjectConfig) =>
     new Map([
       ...allNodes(c).map((n) => [`server-${n.index}`, [n.hostname, siteRoom(siteOf(c, n.index))]] as const), // prettier-ignore

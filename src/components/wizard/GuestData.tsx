@@ -14,7 +14,10 @@ export function GuestData({ value, onTake }: { value: number; onTake: (tb: numbe
   return (
     <div>
       <Button onClick={() => onTake(dataTb)}>
-        {t.storage.ceph.fromGuests(t.common.num(formatTb(dataTb)))}
+        {t.storage.ceph.fromGuests(
+          t.common.num(formatTb(dataTb)),
+          t.common.num(String(Math.round((dataTb * 1e12) / 2 ** 30))),
+        )}
       </Button>
     </div>
   );

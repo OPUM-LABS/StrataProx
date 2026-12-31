@@ -273,7 +273,9 @@ describe('what is already there', () => {
       const plan = buildChangePlan(target, { name: 'x', startedAt: NOW.toISOString(), before });
       return plan.order.map((l) => `${l.count} × ${l.item}`);
     };
-    expect(order((c) => void (c.cluster.compute.ramPerNodeGb = 512))).toEqual(['3 × 512 GB RAM']);
+    expect(order((c) => void (c.cluster.compute.ramPerNodeGb = 512))).toEqual([
+      '3 × 256 GB RAM more, from 256 to 512 GB in a server',
+    ]);
     expect(order((c) => void (c.cluster.nodeCount = 4))).toEqual(
       expect.arrayContaining(['1 × Proxmox VE server', '1 × CPU with 16 cores', '2 × Boot SSD, 480 GB']), // prettier-ignore
     );

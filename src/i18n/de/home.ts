@@ -60,7 +60,7 @@ export const home: Translation<typeof en> = {
     asOf: (when) => `Stand des letzten Auslesens, ${when}. Seither kann es sich geändert haben.`,
     more: (n) => (n === 1 ? 'und 1 weiterer Punkt' : `und ${n} weitere Punkte`),
     toDesign: 'Die ganze Prüfung der Planung',
-    toOperation: 'Alles davon unter Betrieb',
+    toOperation: 'Zum Betrieb',
     plan: 'Als Nächstes im Bereitstellungsplan',
     refile: (change) => `Leg die Dokumentation neu ab: „${change}“ hat den Cluster geändert`,
     refileText: 'Was abgelegt ist, beschreibt den Cluster davor, auch das Notfallblatt auf Papier.',
@@ -75,7 +75,7 @@ export const home: Translation<typeof en> = {
     hardware: 'Jeder Server',
     guests: 'VMs und Container',
     guestsPlanned: (n, memory) =>
-      n === 0 ? 'noch keine geplant' : `${n} geplant, ${memory} GB Arbeitsspeicher`,
+      n === 0 ? 'noch keine eingetragen' : `${n} geplant, ${memory} GB Arbeitsspeicher`,
     guestsLive: (all, on) => `${all}, davon ${on === 1 ? 'läuft' : 'laufen'} ${on}`,
     fullest: (id, percent) => `${id} ist zu ${percent} % voll`,
     services: (on, all) => `${on} von ${all} laufen`,

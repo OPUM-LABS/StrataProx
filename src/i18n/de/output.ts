@@ -40,6 +40,7 @@ export const output: Translation<typeof en> = {
       sdn: 'die SDN-Zonen',
       firewall: 'die Firewall-Regeln',
       backupJob: 'die Backup-Jobs',
+      guests: 'die VMs und Container, deren Seiten selbst sagen, wo sie abweichen',
     },
     readAgain: 'Server erneut lesen',
     reading: 'Server werden gelesen …',
@@ -309,6 +310,18 @@ export const output: Translation<typeof en> = {
     turn: { now: 'Jetzt', later: 'Später' },
     filedLater: 'Später: abgehakt mit der Übergabe, sobald das Protokoll unterschrieben ist',
     notYet: 'Nach den Schritten davor',
+    blanks: {
+      title: 'Ausfüllen, dann sind die Befehle unten vollständig',
+      names: {
+        'OLD-DISK': 'Die ausgefallene Disk, wie zpool status sie nennt',
+        'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
+        'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
+        'OLD-PARTITION': 'Die ausgefallene Partition, wie zpool status sie nennt',
+        ID: 'Die Nummer der Ceph-Disk (OSD)',
+        POOL: 'Der Pool',
+      },
+      wrong: 'Nur ein Name: Buchstaben, Ziffern und . : - _ /',
+    },
     nothingToDo: 'In dieser Etappe ist für dein Design nichts zu tun.',
     lines: (n) => `${n} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
     show: 'Anzeigen',
@@ -427,7 +440,7 @@ export const output: Translation<typeof en> = {
     colAddresses: 'Serveradressen',
     colMtu: 'MTU',
     fullMesh: (ports) => `Full Mesh: ${ports}`,
-    untagged: 'untagged',
+    untagged: 'ungetaggt',
     perGuestNic: 'pro Gast-NIC',
     sharesAddress: (role) => `teilt Adresse mit ${role}`,
     addressesTitle: 'IP-Adressen',
@@ -490,8 +503,14 @@ export const output: Translation<typeof en> = {
         : n === 1
           ? '1 Zeile zu bestellen.'
           : `${n} Zeilen zu bestellen.`,
-    running:
-      'Dieser Cluster läuft, darum gelten seine Teile als schon vorhanden. Was eine Änderung braucht, steht auf der Seite „Änderung“.',
+    running: 'Dieser Cluster läuft, darum gelten seine Teile als schon vorhanden.',
+    runningChange: 'Was eine Änderung braucht, steht hier, sobald eine offen ist.',
+    repair: {
+      disk: 'Eine Disk derselben Art, mindestens so gross wie die ausgefallene.',
+      server:
+        'Ein Server wie der ausgefallene, falls er sich nicht reparieren lässt. Seine Teile stehen unten bei „Schon da oder nicht nötig“.',
+    },
+    like: (model, size, disk) => `wie ${disk}: ${model}, ${size}`,
     show: 'Liste zeigen',
     fileName: 'bestellung',
     open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
@@ -500,6 +519,8 @@ export const output: Translation<typeof en> = {
     inEach: (total) => `in jedem Server; ${total} insgesamt`,
     model: 'Modell (freiwillig)',
     modelAria: (item) => `Modell für: ${item}`,
+    wholeServer:
+      'Kaufst du die Server komplett? Dann reicht ein Preis bei „Proxmox-VE-Server“, und ihre Teile bleiben leer.',
     enterPrices: 'Preise eintragen',
     price: 'Preis pro Stück',
     pricePerYear: 'Pro Jahr und Stück',
@@ -516,7 +537,10 @@ export const output: Translation<typeof en> = {
       page: 'Zur Zusammenfassung auf einer Seite',
     },
     nothing: 'Nichts zu bestellen',
-    inChange: 'Was die offene Änderung braucht, steht in ihrem Plan',
+    inChange: (name) => `Was „${name}“ braucht`,
+    inChangeText: 'Was die Planung mehr hat als der Cluster, der läuft.',
+    inChangeNone: (name) => `„${name}“ braucht nichts, das gekauft werden muss.`,
+    ofCluster: 'Der Cluster, der läuft',
     isOrdered: 'Bestellt',
     more: (n) =>
       n === 1
@@ -683,9 +707,9 @@ export const output: Translation<typeof en> = {
           `Der ${alone ? 'Server' : 'Cluster'} läuft, und an ihm wurde kein Fehler gefunden`,
       },
       counts: {
-        now: (n) => `${n} jetzt`,
-        today: (n) => `${n} heute`,
-        week: (n) => `${n} diese Woche`,
+        now: (n) => `${n} jetzt anzusehen`,
+        today: (n) => `${n} heute anzusehen`,
+        week: (n) => `${n} diese Woche anzusehen`,
       },
       due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
       news: (n, since) =>
@@ -763,6 +787,8 @@ export const output: Translation<typeof en> = {
         ]
           .filter(Boolean)
           .join(' und ')}`,
+      against: (n) =>
+        `${n === 1 ? '1 Punkt' : `${n} Punkte`} der Planung ${n === 1 ? 'ist' : 'sind'} auf den Servern nicht so`,
       loss: (n, of) =>
         `Bereit für einen Verlust: ${n} von ${of} Punkten ${n === 1 ? 'ist' : 'sind'} offen`,
     },
@@ -787,7 +813,10 @@ export const output: Translation<typeof en> = {
         maintenance: (host) =>
           `${host}: Seine Gäste sind anderswo, und Ceph repariert vielleicht nicht.`,
         nicNames: (host) => `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo.`,
-        restore: (guest) => `Die Kopie von ${guest} ist noch da.`,
+        restore: (guest, begun) =>
+          begun === false
+            ? `${guest}: Der Test hat begonnen, noch ist nichts wiederhergestellt.`
+            : `Die Kopie von ${guest} ist noch da.`,
         change: (name) => name,
         moves: (n) => `${n.replace('/', ' von ')} VMs sind umgezogen und bestätigt.`,
       },

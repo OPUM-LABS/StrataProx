@@ -78,15 +78,17 @@ export function FindingLine({
         text: t.health.card.goToOperation,
         to: () => open({ view: 'operation' }),
       }
-    : f.live === 'guests'
-      ? {
-          text: t.health.card.goToGuests,
-          to: () => open({ view: 'guests' }),
-        }
-      : {
-          text: f.live ? t.health.card.goToDetails : t.health.card.goToSetting,
-          to: () => goToField(f.step, f.field),
-        };
+    : f.ruleId === 'live.guest-backup'
+      ? { text: t.health.card.goToBackups, to: () => open({ view: 'loss' }) }
+      : f.live === 'guests'
+        ? {
+            text: t.health.card.goToGuests,
+            to: () => open({ view: 'guests' }),
+          }
+        : {
+            text: f.live ? t.health.card.goToDetails : t.health.card.goToSetting,
+            to: () => goToField(f.step, f.field),
+          };
 
   return (
     <li>

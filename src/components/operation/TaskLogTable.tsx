@@ -5,6 +5,7 @@ import { entryTexts } from '../../lib/taskLog.ts';
 import type { TaskLog } from '../../model/schema.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
@@ -31,7 +32,7 @@ export function TaskLogTable() {
     new Date(`${d}T00:00:00Z`).toLocaleDateString(dates, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
     <FormSection id="op-log" title={t.log.title} description={t.log.text}>
-      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t.log.title}>
+      <PhoneTable tabIndex={0} role="region" aria-label={t.log.title}>
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-300 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
@@ -87,7 +88,7 @@ export function TaskLogTable() {
             ))}
           </tbody>
         </table>
-      </div>
+      </PhoneTable>
       {sorted.length > SHORT && (
         <div>
           <Button onClick={() => setAll(!all)}>

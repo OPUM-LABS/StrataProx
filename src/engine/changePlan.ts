@@ -52,7 +52,8 @@ import { configForNode } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout, cephRelease, formatTb } from './cephCapacity.ts';
-import { guestCover } from './guestCover.ts';
+import { guestCover, isUseless } from './guestCover.ts';
+import { dataPools, poolSteps, type DataPool } from './poolRepair.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
 import { namespaceCommands, pbsSpace } from '../model/pbsNamespace.ts';
@@ -84,7 +85,8 @@ import { pruneChange } from './pruneChange.ts';
 import { changedCommands } from './changeUpdate.ts';
 import { firewallChanges } from './firewallChange.ts';
 import { networkStages, type NetworkStages } from './networkStages.ts';
-import { switchFaces } from './switchFaces.ts';
+import { portsBeyond, switchFaces } from './switchFaces.ts';
+import { plugName } from './plugs.ts';
 import {
   diffNetwork,
   portVlansChanged,
@@ -395,7 +397,8 @@ export type QuickChange =
   | 'qdevice'
   | 'ceph-disks'
   | 'storage'
-  | 'hardware';
+  | 'hardware'
+  | 'ports';
 
 /** Where each quick change is edited: the wizard step and field it opens. */
 export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?: string }> = {
@@ -407,8 +410,9 @@ export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?:
   upgrade: { step: 'cluster' },
   qdevice: { step: 'cluster', field: 'cluster.qdevice' },
   'ceph-disks': { step: 'storage', field: 'storage.ceph.osdsPerNode' },
-  storage: { step: 'storage', field: 'storage.extra' },
+  storage: { step: 'storage', field: 'storage.add' },
   hardware: { step: 'cluster', field: 'cluster.compute.ramPerNodeGb' },
+  ports: { step: 'network', field: 'network.nicGroups' },
 };
 
 /** The quick changes that make sense for this project, in the order they are offered. */
@@ -429,6 +433,7 @@ export function quickChanges(c: ProjectConfig): QuickChange[] {
     ...(hasCeph(c) ? (['ceph-disks'] as const) : []),
     'storage',
     'hardware',
+    'ports',
   ];
 }
 
@@ -446,6 +451,8 @@ export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair |
   return c.storage.bootDisk === 'single' ? { kind: 'server', node: scenario.node } : null;
 }
 
+/** Where every disk has a name that stays. */
+const BY_ID = '/dev/disk/by-id/';
 const NETBACK_COPY = '/root/interfaces.strataprox-before';
 
 /**
@@ -780,7 +787,7 @@ export function buildChangePlan(
     const { health, failed: f } = t.before;
     const alone =
       isCluster(before) && allNodes(before).length === 2 && before.cluster.qdevice !== 'available';
-    if (kind === 'boot-disk') return health;
+    if (kind === 'boot-disk' || kind === 'pool-disk') return health;
     if (kind === 'osd') return { ...health, ceph: f.cephDisk };
     return {
       quorum: alone ? f.noMajority : f.quorum(failedHost),
@@ -788,12 +795,38 @@ export function buildChangePlan(
       ha: f.ha(failedHost),
     };
   };
+  /** The pool a failed disk belongs to; what was not read has only its name. */
+  function failedPool(): DataPool {
+    const pools = dataPools(Object.values(currentReads(reads)));
+    const its = pools.filter((p) => p.host === failedHost);
+    const found = failed?.pool ? its.find((p) => p.name === failed.pool) : its[0];
+    const name = failed?.pool || '<POOL>';
+    return found ?? { key: name, host: failedHost, name, well: null, alone: false, spare: null, storages: [], suspects: [] }; // prettier-ignore
+  }
+  /** What lies on it, and which of that has no backup: said before anything is pulled. */
+  function atRisk(): string {
+    if (failed?.kind !== 'pool-disk') return '';
+    const { name, storages } = failedPool();
+    const on = (change.guests ?? []).filter((g) =>
+      guestStorageIds(g).some((id) => storages.includes(id)),
+    );
+    if (on.length === 0) return '';
+    const cover = guestCover(before, reads, Date.now());
+    const x = MESSAGES[locale].projects.change.poolRepair;
+    const list = on.map((g) => {
+      const its = cover?.find((c) => c.guest.id === g.id);
+      return its && isUseless(its.worth) ? x.noBackup(named(g)) : named(g);
+    });
+    return `${x.atRisk(name, list.join('; '))} `;
+  }
   function backupStep(): PlanStep {
     return step(
       'change.before.backup',
       'validate',
       t.before.backup.title,
-      failed ? t.before.failed.backup(failed.kind === 'server') : t.before.backup.detail,
+      failed
+        ? `${atRisk()}${t.before.failed.backup(failed.kind === 'server')}`
+        : t.before.backup.detail,
       [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
     );
   }
@@ -2421,6 +2454,10 @@ export function buildChangePlan(
         ),
       ];
     }
+    if (r.kind === 'pool-disk')
+      return poolSteps(failedPool(), locale).map((s) =>
+        step(`change.repair.${h}.pool.${s.id}`, 'storage', s.title, s.detail, s.commands),
+      );
     if (r.kind === 'boot-disk')
       return [
         step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
@@ -2429,12 +2466,12 @@ export function buildChangePlan(
           `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
           ...known,
           x.swap,
-          `sgdisk <HEALTHY-DISK> -R <NEW-DISK>   ${x.bootCopy}`,
-          `sgdisk -G <NEW-DISK>   ${x.bootGuids}`,
-          `zpool replace -f rpool <OLD-PARTITION> <NEW-DISK>-part3   ${x.bootReplace}`,
+          `sgdisk ${BY_ID}<HEALTHY-DISK> -R ${BY_ID}<NEW-DISK>   ${x.bootCopy}`,
+          `sgdisk -G ${BY_ID}<NEW-DISK>   ${x.bootGuids}`,
+          `zpool replace -f rpool <OLD-PARTITION> ${BY_ID}<NEW-DISK>-part3   ${x.bootReplace}`,
           `zpool status rpool   ${x.bootResilver}`,
-          `proxmox-boot-tool format <NEW-DISK>-part2   ${x.bootEsp}`,
-          `proxmox-boot-tool init <NEW-DISK>-part2   ${x.bootInit}`,
+          `proxmox-boot-tool format ${BY_ID}<NEW-DISK>-part2   ${x.bootEsp}`,
+          `proxmox-boot-tool init ${BY_ID}<NEW-DISK>-part2   ${x.bootInit}`,
           `proxmox-boot-tool clean   ${x.bootClean}`,
           'proxmox-boot-tool status',
         ]),
@@ -3548,9 +3585,11 @@ export function buildChangePlan(
     resolved: was.filter((f) => !isKeys.has(key(f)) && !is.some((x) => x.ruleId === f.ruleId)),
   };
 
-  const order = changeOrder(before, target, locale).map(({ id, count, item }) => ({
-    ...{ id, count, item },
-  }));
+  const order = changeOrder(withBootRead(before, reads), withBootRead(target, reads), locale).map(
+    ({ id, count, item }) => ({
+      ...{ id, count, item },
+    }),
+  );
 
   return {
     ...diff,
@@ -3570,6 +3609,25 @@ export function buildChangePlan(
   };
 }
 
+/**
+ * With the size of the boot disks as read, where nobody has entered it: a server that is added gets
+ * the same.
+ */
+export function withBootRead(
+  config: ProjectConfig,
+  reads: Record<string, ServerFacts>,
+): ProjectConfig {
+  if (config.storage.bootDiskGb !== 0) return config;
+  const sizes = Object.values(currentReads(reads)).map((f) => {
+    const names = f.diskUse?.find((u) => u.kind === 'system')?.disks ?? [];
+    const sizes = f.disks.filter((d) => names.includes(d.name)).map((d) => d.sizeBytes);
+    return sizes.length > 0 ? Math.round(Math.min(...sizes) / 1e9) : 0;
+  });
+  const [gb] = sizes;
+  if (!gb || sizes.some((s) => s !== gb)) return config;
+  return { ...config, storage: { ...config.storage, bootDiskGb: gb } };
+}
+
 /** What the target needs more of than the cluster has. */
 export function changeOrder(
   before: ProjectConfig,
@@ -3578,9 +3636,44 @@ export function changeOrder(
   forSales = false,
 ): BomLine[] {
   const lines = (c: ProjectConfig) => billOfMaterials(c, planNetwork(c), locale, { forSales });
-  const had = new Map(lines(before).map((l) => [l.id, l.count]));
-  return lines(target).flatMap((l) => {
-    const count = l.count - (had.get(l.id) ?? 0);
+  const had = new Map(lines(before).map((l) => [l.id, l]));
+  const t = MESSAGES[locale].engine.bom;
+  const { num } = MESSAGES[locale].common;
+  // More RAM in a server that is there comes on top of what it has.
+  const there = new Set(allNodes(before).map((n) => n.index));
+  const more = new Map<string, { from: number; to: number; count: number }>();
+  const grown = new Set<number>();
+  for (const { index } of allNodes(target)) {
+    const [from, to] = [before, target].map((c) => nodeCompute(c, index).ramPerNodeGb) as [number, number]; // prettier-ignore
+    if (!there.has(index) || from === 0 || to <= from) continue;
+    grown.add(index);
+    const key = `${from}-${to}`;
+    more.set(key, { from, to, count: (more.get(key)?.count ?? 0) + 1 });
+  }
+  const order = allNodes(target).map((n) => n.index);
+  const extra = (group: BomLine['group'], id: string, count: number, item: string, reason: string): BomLine => ({ id, group, count, item, reason, there: false }); // prettier-ignore
+  const ram = [...more].map(
+    ([key, m]) =>
+    extra('servers', `ram-more-${key}`, m.count, t.ramMore(num(String(m.to - m.from)), num(String(m.from)), num(String(m.to))), t.ramMoreReason), // prettier-ignore
+  );
+  const known = new Map(portsBeyond(before, planNetwork(before), locale).map((s) => [s.id, s.ports])); // prettier-ignore
+  const switches = portsBeyond(target, planNetwork(target), locale).flatMap((s) =>
+    s.ports.flatMap(({ speed, plug, count }): BomLine[] => {
+      const had = known.get(s.id)?.find((p) => p.speed === speed && p.plug === plug)?.count ?? 0;
+      if (count <= had) return [];
+      const item = t.switchPort(NIC_SPEED_LABEL[speed], plugName(plug, speed), s.title);
+      return [{ ...extra('network', `switch-port-${s.id}-${speed}-${plug}`, count - had, item, t.switchPortReason), open: { step: 'network', field: 'network.switch.cables' } }]; // prettier-ignore
+    }),
+  );
+  const parts = lines(target).flatMap((l): BomLine[] => {
+    // A line of one's own is to be bought until somebody takes it out.
+    if (l.group === 'own') return l.there ? [] : [l];
+    const old = had.get(l.id);
+    // The same line with other disks in it: all of them are new.
+    const other = old?.is !== undefined && l.is !== undefined && old.is !== l.is;
+    // Their RAM stands in a line of its own.
+    const its = /^ram-\d+$/.test(l.id) ? order.filter((n, i) => grown.has(n) && l.perServer?.[i]).length : 0; // prettier-ignore
+    const count = l.count - its - (other ? 0 : (old?.count ?? 0));
     if (count <= 0) return [];
     // A reason that counts, or a number per server, is about all of them.
     const { id, group, item, model, reason, open } = l;
@@ -3592,4 +3685,5 @@ export function changeOrder(
       },
     ];
   });
+  return [...ram, ...parts, ...switches];
 }

@@ -1,3 +1,4 @@
+import { useNotThere } from '../wizard/useNotThere.ts';
 import { SideScroll } from '../ui/SideScroll.tsx';
 import { useShown } from '../../store/asItRuns.ts';
 import { deviceLabel } from '../../engine/deviceList.ts';
@@ -798,6 +799,8 @@ function SignLegend({
   );
   const l = t.live;
   const at = live && new Date(live.readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }); // prettier-ignore
+  const missing = useNotThere();
+  const away = [...missing.bridges, ...missing.storages];
   const wrong = live && [
     ...(live.servers ? [l.servers(live.servers)] : []),
     ...(live.links ? [l.links(live.links)] : []),
@@ -809,6 +812,12 @@ function SignLegend({
         <span>
           {wrong.length > 0 ? l.some(at, wrong.join(', ')) : l.allUp(at)}
           {live.unread.length > 0 && ` ${l.unread(live.unread.join(', '))}`}
+          {away.length > 0 && (
+            <span className="font-medium text-amber-800 dark:text-amber-300">
+              {' '}
+              {l.notThere(away.join(', '))}
+            </span>
+          )}
         </span>
       )}
       {lights.length > 0 && (

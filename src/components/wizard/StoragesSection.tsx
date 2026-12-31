@@ -14,6 +14,7 @@ import { InactiveNote } from '../ui/InactiveNote.tsx';
 import { KindPicker } from './KindPicker.tsx';
 import { OtherDisks } from './OtherDisks.tsx';
 import { StorageTable } from './StorageTable.tsx';
+import { useNotThere } from './useNotThere.ts';
 import { useReal } from './useReal.ts';
 import { StorageCard } from './StorageCard.tsx';
 import { SystemCard } from './StorageDisks.tsx';
@@ -31,8 +32,13 @@ export function StoragesSection() {
   const all = planStorages(config);
   const full = !canAddExtra(config);
   const { table } = useReal();
+  const missing = useNotThere().storages;
   const kindText = (p: PlanStorage) =>
-    [isLocal(p) ? t.storage.step.extra.kinds[p.kind] : l.kinds[kindOf(p)], storageHosts(config, p)]
+    [
+      isLocal(p) ? t.storage.step.extra.kinds[p.kind] : l.kinds[kindOf(p)],
+      storageHosts(config, p),
+      missing.has(p.id) && t.wizard.bridges.notThere,
+    ]
       .filter(Boolean)
       .join(' · ');
   const showSettings = (id: string) => {
@@ -105,7 +111,7 @@ export function StoragesSection() {
         </div>
       ) : (
         <div
-          {...(all.length > 1 ? {} : { 'data-field': 'storage.extra' })}
+          data-field={all.length > 1 ? 'storage.add' : 'storage.extra'}
           className="flex flex-wrap items-center gap-3"
         >
           <Button

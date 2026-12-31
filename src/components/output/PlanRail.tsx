@@ -1,4 +1,4 @@
-import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
+import { goesOn, useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { Check } from 'lucide-react';
 import { isDone, shownStage, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -39,7 +39,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
 
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
-      <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
+      <ol ref={listRef} className={`flex gap-1 overflow-x-auto lg:flex-col ${goesOn}`}>
         {/* A running cluster is handed over with its documents. */}
         {OUTPUT_TABS.filter((x) => !(over && (x === 'export' || x === 'order'))).map((tab) => {
           const active = tab === current;

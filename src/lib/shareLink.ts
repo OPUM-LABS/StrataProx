@@ -125,6 +125,9 @@ export function sharedProject(
             before: forOthers(change.before),
             guests: undefined,
             waitFor: undefined,
+            // A second design, and who prepared it.
+            paused: undefined,
+            prepared: undefined,
           },
         }
       : {}),

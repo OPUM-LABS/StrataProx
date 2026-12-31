@@ -1,3 +1,4 @@
+import { goesOn } from '../../lib/useScrollCurrentIntoView.ts';
 import { useEffect, useId } from 'react';
 import { jumpTo, tellJumps } from '../../lib/pageJumps.ts';
 
@@ -44,7 +45,7 @@ export function JumpRail({
       )}
       <ol
         lang={lang}
-        className={`flex gap-1 overflow-x-auto lg:flex-col ${heading ? 'lg:ml-3 lg:border-l lg:border-slate-300 lg:dark:border-slate-700' : ''}`}
+        className={`flex gap-1 overflow-x-auto lg:flex-col ${goesOn} ${heading ? 'lg:ml-3 lg:border-l lg:border-slate-300 lg:dark:border-slate-700' : ''}`}
       >
         {items.map((c) => (
           <li key={c.id} className="shrink-0">

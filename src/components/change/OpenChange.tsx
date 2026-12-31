@@ -1,6 +1,6 @@
 import { GuestsInChange } from './GuestsInChange.tsx';
-import { useGuestRows } from '../guests/useGuestRows.ts';
-import { ArrowUp, CircleCheck, ListPlus, Pencil, Undo2 } from 'lucide-react';
+import { useGuestWork } from './useGuestWork.ts';
+import { ArrowUp, CircleCheck, ListPlus, Pencil, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
@@ -9,8 +9,9 @@ import { buildChangePlan } from '../../engine/changePlan.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
+import { doneOf } from '../../lib/pausedChange.ts';
 import { goToSection } from '../../lib/sections.ts';
-import type { Change, ProjectData } from '../../model/schema.ts';
+import { MAX_PREPARED, type Change, type ProjectData } from '../../model/schema.ts';
 import { useAccess } from '../../store/access.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
@@ -70,11 +71,11 @@ export function OpenChange({
     (f) => Date.parse(f.collectedAt) > opened - FRESH_MS && !f.outdated,
   );
   const picture = useMemo(
-    () => changePicture(change.before, config, plan.items, change, locale, plan.change),
-    [change, config, plan, locale],
+    () => changePicture(change.before, config, plan.items, change, locale, plan.change, servers),
+    [change, config, plan, locale, servers],
   );
   /** Guests to create or to change have pages of their own. */
-  const guestWork = useGuestRows().some((r) => r.status === 'planned' || r.status === 'different');
+  const guestWork = useGuestWork().length > 0;
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const access = useAccess();
   const { activeId } = useLibraryIndex();
@@ -143,6 +144,12 @@ export function OpenChange({
   return (
     <>
       {replaced && <DeploymentReplaces host={replaced.hostname} />}
+      {change.paused && (
+        <Banner tone="info" title={c.paused.waits(change.paused.change.name)}>
+          <p>{c.paused.goesOn}</p>
+          {doneOf(change.paused) > 0 && <p>{c.paused.begun(doneOf(change.paused))}</p>}
+        </Banner>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-slate-600 dark:text-slate-400">
           {c.started(date.format(new Date(change.startedAt)), change.by ?? '')}
@@ -166,6 +173,8 @@ export function OpenChange({
               begun > 0 ? c.cancelStarted(begun) : c.cancelConfirm,
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),
+              change.prepared && prepared < MAX_PREPARED && c.cancelPrepared,
+              change.paused && c.paused.back(change.paused.change.name),
             ];
             if (!window.confirm(ask.filter(Boolean).join('\n\n'))) return;
             const project = structuredClone(pickProjectData(projectStore.getState()));
@@ -179,6 +188,15 @@ export function OpenChange({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <WaitUntil change={change} />
+        {!change.paused && (
+          <Button
+            variant="ghost"
+            icon={<TriangleAlert className="h-4 w-4" aria-hidden />}
+            onClick={() => goToSection('change-failed')}
+          >
+            {c.paused.open}
+          </Button>
+        )}
         <Button
           variant="ghost"
           icon={<ListPlus className="h-4 w-4" aria-hidden />}

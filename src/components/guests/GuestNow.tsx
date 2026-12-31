@@ -96,7 +96,12 @@ export function GuestNow({ live }: { live: LiveGuest }) {
           )}
         </>
       ) : storesRead ? (
-        <span className="font-medium text-red-700 dark:text-red-400">{t.none}</span>
+        <>
+          <span className="font-medium text-red-700 dark:text-red-400">{t.none}</span>{' '}
+          <a href={toHash({ view: 'loss' })} className={link}>
+            {t.toBackup}
+          </a>
+        </>
       ) : (
         unknown(live.check?.backup === true ? t.inJob : t.unknown)
       ),

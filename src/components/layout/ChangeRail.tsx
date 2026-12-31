@@ -1,3 +1,4 @@
+import { goesOn } from '../../lib/useScrollCurrentIntoView.ts';
 import { GitCompareArrows, Network, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
 import type { OutputTab } from '../../lib/hashNav.ts';
@@ -109,7 +110,7 @@ function Stages({ change }: { change: Change }) {
   };
   return (
     <nav aria-label={c.stagesLabel} className="print:hidden">
-      <ol className="flex gap-1 overflow-x-auto lg:flex-col">
+      <ol className={`flex gap-1 overflow-x-auto lg:flex-col ${goesOn}`}>
         {changeNext(plan, ticks).stages.map((s, i) => (
           <li key={s.id} className="shrink-0" aria-current={s.state === 'now' ? 'step' : undefined}>
             <button

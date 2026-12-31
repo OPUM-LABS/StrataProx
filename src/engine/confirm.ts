@@ -4,6 +4,7 @@ import { createDefaultConfig } from '../model/defaults.ts';
 import { derive, type Derived } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, ReportChapter } from '../model/schema.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { unreadRules } from './rules/unread.ts';
 import type { SecurityTopic } from './securityConcept.ts';
@@ -323,6 +324,30 @@ export function openQuestions(config: ProjectConfig): QuestionId[] {
   return QUESTION_IDS.filter(
     (id) => (QUESTIONS[id].applies?.(config, d) ?? true) && answerOf(config, id) === 'unknown',
   );
+}
+
+/**
+ * The config with the answers a read of the servers gives to questions nobody has answered: that
+ * every stored backup was checked, and whether the firewall is on. For what the documents say.
+ */
+export function withSeenAnswers(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): ProjectConfig {
+  const open = new Set(openQuestions(config));
+  const reads = Object.values(currentReads(servers));
+  const seen: Partial<Record<QuestionId, Answer>> = {};
+  const stored = reads.flatMap((f) => (f.stored ?? []).filter((s) => s.type === 'pbs').flatMap((s) => s.guests)); // prettier-ignore
+  if (open.has('backupChecked') && stored.length > 0 && stored.every((g) => g.verified === true))
+    seen.backupChecked = 'yes';
+  const walls = reads.map((f) => f.firewall);
+  if (open.has('firewall') && walls.length > 0 && walls.every((w) => w !== undefined)) {
+    if (walls.every((w) => w.on && w.running)) seen.firewall = 'yes';
+    else if (walls.every((w) => !w.on)) seen.firewall = 'no';
+  }
+  return Object.keys(seen).length === 0
+    ? config
+    : { ...config, meta: { ...config.meta, answers: { ...config.meta.answers, ...seen } } };
 }
 
 /** By setting: what nobody confirmed there yet, and the answer its present value stands for. */

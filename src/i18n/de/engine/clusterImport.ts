@@ -165,13 +165,13 @@ export const clusterImport: Translation<typeof en> = {
 
   main: (kind, id) => `Haupt-Storage: ${kind}, Name „${id}“`,
   otherPools: (list) =>
-    `ZFS-Pools, die in Proxmox VE kein Storage sind: ${list}. Sie stehen nicht im Plan, und was darauf liegt, ist nicht in den Backup-Jobs.`,
+    `ZFS-Pools, die in Proxmox VE kein Speicher sind: ${list}. Sie stehen nicht im Plan, und was darauf liegt, ist nicht in den Backup-Jobs.`,
   localSize: 'Wie viel Platz der lokale Speicher hat.',
   onlyOn: (id, hosts) => `„${id}“ gibt es nur auf ${hosts}`,
   noMain: (list) =>
     `Der Storage der Gäste (${list}) kann im Plan kein Haupt-Storage sein. Der Plan zeigt stattdessen ZFS auf den Boot-Disks, das es hier nicht gibt.`,
   noStorage:
-    'In der Datei wurde kein Storage für Gäste gefunden. Der Plan zeigt stattdessen ZFS auf den Boot-Disks.',
+    'In der Datei wurde kein Speicher für Gäste gefunden. Der Plan zeigt stattdessen ZFS auf den Boot-Disks.',
   san: (protocol) => `SAN über ${protocol}`,
   sanProtocol:
     'Das Protokoll des SAN liess sich nicht erkennen. Im Plan steht iSCSI; bitte prüfen.',

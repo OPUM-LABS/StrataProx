@@ -1,3 +1,4 @@
+import { planStorages } from '../model/extraStorage.ts';
 import { plannedJobs } from '../model/backupTargets.ts';
 import { UPS_TROUBLES } from './upsGuide.ts';
 import { guestGuide } from './guestGuide.ts';
@@ -455,6 +456,16 @@ export function searchEntries(
       ...(off ? { off: true } : {}),
     });
   }
+
+  for (const p of planStorages(config))
+    page(
+      `storage-${p.id}`,
+      'setting',
+      [p.id, 'storage pool datastore speicher disks'],
+      label('storage'),
+      toHash({ view: 'wizard', step: 'storage' }),
+      [`[id="storage-settings-${p.id}"]`, section('storage')],
+    );
 
   // The networks by the names somebody gave them.
   const named = networksUsed(config, locale).filter((n) => /^(?:vnet|vlan|net):/.test(n.key));

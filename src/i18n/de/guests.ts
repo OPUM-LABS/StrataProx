@@ -624,6 +624,8 @@ export const guests: Translation<typeof en> = {
     on: (node, running) => `${node}, ${running ? 'läuft' : 'aus'}`,
     changeServer: (host) => `Den Befehl zeigen (auf ${host})`,
     takeValues: 'Werte übernehmen',
+    inChange: (name) =>
+      `Geändert in „${name}“: Der Server hat es noch nicht. Die Befehle dafür stehen unten.`,
     goneTitle: (n) =>
       n === 1
         ? 'Dieser Gast ist nicht mehr auf den Servern'
@@ -785,6 +787,7 @@ export const guests: Translation<typeof en> = {
     unchecked: 'noch nicht geprüft',
     damaged: 'beschädigt',
     none: 'Es gibt kein Backup',
+    toBackup: 'Zu den Backups',
     inJob: 'in einem Job; seine Backups wurden nicht gelesen',
     onboot: 'Startet mit seinem Server',
     ha: 'Startet anderswo neu (HA)',
@@ -799,7 +802,7 @@ export const guests: Translation<typeof en> = {
         : `Leer, weil die Server noch nicht gelesen wurden: ${columns}.`,
     emptyRenew: 'Die Verbindung neu einrichten',
     emptyRead: 'Die Server lesen',
-    open: 'Alle Angaben als Tabelle',
+    open: 'Gäste vergleichen',
     title: 'Gäste vergleichen',
     intro:
       'Alles, was über jeden Gast bekannt ist, nebeneinander. Klick auf eine Spalte, um danach zu sortieren, und auf einen Namen, um den Gast zu öffnen: Dort änderst du ihn und siehst, was das für den Server heisst.',
@@ -818,7 +821,7 @@ export const guests: Translation<typeof en> = {
       off: 'Nur ausgeschaltete',
     },
     csv: 'Als CSV speichern',
-    legend: 'Gelb: einen Blick wert. Gepunktet: mehr beim Daraufzeigen.',
+    legend: 'Gelb: einen Blick wert. Gepunktet: mehr beim Daraufzeigen oder Antippen.',
     col: {
       id: 'ID',
       name: 'Name',

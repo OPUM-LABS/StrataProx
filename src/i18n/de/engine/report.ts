@@ -61,6 +61,8 @@ export const report: Translation<typeof en> = {
   approved: {
     label: 'Geprüft und freigegeben',
     not: 'noch nicht',
+    unbuilt: 'Noch nicht gebaut',
+    unbuiltText: 'Nur geplant: Davon läuft noch nichts.',
     by: (who, on) => `Geprüft und freigegeben von ${who}, am ${on}.`,
   },
   yes: 'Ja',
@@ -159,7 +161,7 @@ export const report: Translation<typeof en> = {
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
       poolBeside: (pools) =>
-        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie und kopier die Daten hinüber: \`zpool replace <POOL> <OLD> <NEW>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
+        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie und kopier die Daten hinüber: \`zpool replace <POOL> <ALT> <NEU>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
       zfsFind: 'Die Disk finden: `zpool status` nennt sie, ihre Seriennummer steht im Inventar.',
       zfsReplace:
         'Sie tauschen und die Daten kopieren lassen: `zpool replace <POOL> <ALT> <NEU>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
@@ -367,7 +369,7 @@ export const report: Translation<typeof en> = {
     switchPorts:
       'Berechnet aus den Netzwerkkarten der Server, nicht von den Switches gelesen. Vor der Verwendung dort zu prüfen.',
     parts:
-      'Gezählt nach dem, was auf den Servern gelesen wurde. Switches, Kabel und weitere Geräte sind Annahmen.',
+      'Gezählt nach der Planung, die von den Servern übernommen wurde. Was zuletzt auf ihnen gelesen wurde, steht im Inventar. Switches, Kabel und weitere Geräte sind Annahmen.',
     setup:
       'Um einen Server neu zu installieren oder einen hinzuzufügen. Die Server dieses Clusters sind schon eingerichtet.',
     security: (date) =>
@@ -661,6 +663,8 @@ export const report: Translation<typeof en> = {
       dataDisksEncrypted: 'Die Datendisks in den Servern sind verschlüsselt.',
       certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
       backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
+      backupSome: (without) =>
+        `Backups sind so eingerichtet, dass sie regelmässig laufen, aber nicht für alle: Keines, das sie zurückbringt, haben ${without}.`,
       offsite: 'Eine zweite Kopie liegt in einem anderen Gebäude.',
       remote: 'Die Backups liegen an einem anderen Ort.',
       backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
@@ -716,6 +720,8 @@ export const report: Translation<typeof en> = {
       noRestoreTest: 'Die Wiederherstellung wird nicht regelmässig getestet.',
       withoutUps: 'Es gibt keine USV: Ein Stromausfall stoppt alle Server hart.',
       noUpdates: 'Updates werden nicht regelmässig installiert.',
+      alertsToNobody:
+        'Meldungen über Ausfälle sind eingerichtet, aber niemand ist eingetragen, der sie bekommt.',
       noSyslog: 'Die Protokolle liegen nur auf den Servern selbst.',
     },
     people: {

@@ -73,7 +73,7 @@ export const markdown: Translation<typeof en> = {
   network: 'Netzwerk',
   traffic: 'Verkehr & VLANs',
   trafficHead: ['Verkehr', 'Interface', 'Träger', 'VLAN', 'Subnetz', 'Server-Adressen', 'MTU'],
-  untagged: 'untagged',
+  untagged: 'ungetaggt',
   bridges: 'Bridges',
   bridgesHead: ['Bridge', 'Port', 'VLANs', 'Wofür'],
   shares: (role) => `teilt ${role}`,

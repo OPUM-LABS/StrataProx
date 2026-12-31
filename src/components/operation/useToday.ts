@@ -1,3 +1,7 @@
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { verifyServers } from '../../engine/verifyServers.ts';
+import { runningState } from '../../lib/operation.ts';
+import { checkSummary } from '../output/checkSummary.ts';
 import { useMemo } from 'react';
 import { readiness } from '../../engine/readiness.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -40,6 +44,13 @@ export function useToday() {
   const t = useT();
   const counts = useOperationCounts('operation');
   const attacked = counts.security?.attacked ?? 0;
+  const { config, servers, change, asRuns } = project;
+  /** What of the design is not like that on the servers, each once, as “Servers vs. design” says. */
+  const differs = useMemo(() => {
+    const runs = runningState({ config, servers, change, asRuns });
+    const report = verifyServers(runs.config, planNetwork(runs.config), runs.servers, 'en');
+    return checkSummary(report, 0).differs.length;
+  }, [config, servers, change, asRuns]);
   return useMemo(() => {
     const today = localDay(new Date(now));
     const due = dueNow(routines);
@@ -60,6 +71,9 @@ export function useToday() {
     const unknown = unknownOf(state).length;
     const news = then && { day: then.day, count: problems.filter((l) => l.fresh).length };
     const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
+    const last = project.history?.at(-1);
+    /** The change that was finished after the servers were read: what they told is from before it. */
+    const before = last && state.readAt !== '' && Date.parse(last.finishedAt) > Date.parse(state.readAt) ? last.name : null; // prettier-ignore
     return {
       counts,
       ...{
@@ -74,6 +88,8 @@ export function useToday() {
         risks,
         unknown,
         doubt,
+        before,
+        differs: before === null ? differs : 0,
         /** What the newest read found that the one of the day before did not. */
         news: doubt ? null : news,
       },
@@ -98,6 +114,7 @@ export function useToday() {
     counts,
     then,
     t,
+    differs,
   ]);
 }
 export type Day = ReturnType<typeof useToday>;

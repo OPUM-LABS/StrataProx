@@ -39,6 +39,7 @@ export const servers = {
   cpuText: (model: string, sockets: number, cores: number) =>
     `${sockets > 1 ? `${sockets} × ` : ''}${model}, ${cores} cores`,
   ram: 'RAM',
+  ramOf: (built: string, usable: string) => `${built} GB, of which ${usable} GB can be used`,
   gb: (n: string) => `${n} GB`,
   bios: 'BIOS',
   readAt: 'Last read',

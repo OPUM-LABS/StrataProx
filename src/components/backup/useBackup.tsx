@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { unlock } from '../../lib/accessApi.ts';
 import { backupState } from '../../lib/backupApi.ts';
@@ -37,11 +37,19 @@ export function useBackup(may: boolean): {
     (e: unknown) => failures[e instanceof ServiceFailure ? e.code : 'offline'],
     [failures],
   );
+  /** As it is now, also for what follows a step in the same breath: nobody proves it twice. */
+  const open = useRef(false);
   const reload = useCallback(
     () =>
-      backupState().then(setState, (e: unknown) => {
-        setError(why(e));
-      }),
+      backupState().then(
+        (s) => {
+          open.current = s.unlocked > 5;
+          setState(s);
+        },
+        (e: unknown) => {
+          setError(why(e));
+        },
+      ),
     [why],
   );
   useEffect(() => {
@@ -73,9 +81,7 @@ export function useBackup(may: boolean): {
     }
   };
   const act: Act = (run, locks) =>
-    locks && !(state && state.unlocked > 5)
-      ? new Promise((done) => setWaiting({ run, done }))
-      : attempt(run);
+    locks && !open.current ? new Promise((done) => setWaiting({ run, done })) : attempt(run);
 
   const asks = waiting && (
     <FormWindow

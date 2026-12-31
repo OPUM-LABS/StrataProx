@@ -52,7 +52,7 @@ export const verify = {
   none: 'none',
   ifaceDown: (iface: string) => `${iface} has its address but is down`,
   portsUnnamed:
-    'The design has no port names, so ports and bonds are not checked. Read the servers (“Read from servers…” in the design) to take the names over.',
+    'The design has no port names, so ports and bonds are not checked. The names come with the next read of the servers: press “Read the servers again”, then take them over where it asks.',
   bondMissing: (bond: string) => `${bond} does not exist or is no bond`,
   portMissing: (port: string) => `${port} does not exist`,
   notInBond: (port: string, bond: string) => `${port} is not in ${bond}`,

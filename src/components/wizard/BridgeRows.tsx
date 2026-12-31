@@ -23,6 +23,7 @@ import { bridgeNumber } from '../../engine/plainVlans.ts';
 import { RemoveNetwork, RoutedField, RowNote, TextField, VlanField } from './NetworkFields.tsx';
 import { SubnetField } from './SubnetField.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
+import { useNotThere } from './useNotThere.ts';
 import { OpenRow } from './openRow.ts';
 import { BridgeSitsOn } from './SitsOn.tsx';
 
@@ -36,17 +37,21 @@ function useBridgeFacts(name: string) {
   const T = useT().wizard;
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
+  const missing = useNotThere().bridges.has(name);
   return useMemo(() => {
     const port = (node: number) =>
       planForNode(config, node, plan).bridges.find((b) => b.name === name)?.port;
     const vlans = bridgeVlans(config, plan, name);
     const plain = bridgeNumber(config, name);
     return {
-      on: { names: mostlyBy(config, (node) => port(node) || T.bridges.noPort) },
+      on: {
+        names: mostlyBy(config, (node) => port(node) || T.bridges.noPort),
+        ...(missing && { missing: T.bridges.notThere }),
+      },
       vlan:
         vlans?.map((v, i) => (v === 'native' ? T.network.untagged : i === 0 && plain?.vlan === v ? `${v} ${T.network.untagged}` : v)).join(', ') ?? '–', // prettier-ignore
     };
-  }, [config, plan, name, T]);
+  }, [config, plan, name, T, missing]);
 }
 
 /** `vmbr1.99` is no bridge: what it is, and a button that makes it. */

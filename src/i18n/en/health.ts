@@ -205,6 +205,7 @@ export const health = {
     mustFix: 'Correct it in the design: it cannot work like this',
     goToSetting: 'Go to setting',
     goToGuests: 'Show the guests',
+    goToBackups: 'Put them into a job',
     readAt: (date: string) => `As read from the servers on ${date}`,
     decideAgain: 'Decide again',
     hide: 'Hide',

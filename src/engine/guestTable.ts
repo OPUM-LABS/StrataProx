@@ -231,7 +231,8 @@ export function guestTable(
         check?.backup && check.noBackup.length > 0
           ? { text: t.partly, sort: 0.5, tone: 'warn', title: M.guests.list.gaps.disks(check.noBackup.join(', ')) } // prettier-ignore
           : // Its jobs are not in Proxmox VE.
-            yes(ownJobs ? null : check?.backup, live?.running),
+            // Also of one that is off: it is lost all the same.
+            yes(ownJobs ? null : check?.backup, live !== undefined),
       lastBackup: backup
         ? {
             text: day(backup.newest),
@@ -242,7 +243,7 @@ export function guestTable(
               : {}),
           }
         : backup === null && !ownJobs
-          ? { text: t.none, sort: 0, tone: live?.running ? 'warn' : 'muted' }
+          ? { text: t.none, sort: 0, tone: 'warn' }
           : NOTHING,
       backups: backup ? count(backup.count, t.inStorage(backup.storage)) : NOTHING,
       backupSize: backup?.bytes

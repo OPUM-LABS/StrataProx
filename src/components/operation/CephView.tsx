@@ -25,6 +25,7 @@ import { runningState } from '../../lib/operation.ts';
 import { hasCeph } from '../../model/extraStorage.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
@@ -275,7 +276,7 @@ function Disks({ c, trends }: { c: CephNumbers; trends: ReadonlyMap<number, OsdT
         />
       )}
       {/* `relative`: what is only for screen readers scrolls with the table. */}
-      <div className="relative overflow-x-auto">
+      <PhoneTable>
         <table className="w-full min-w-[40rem] text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -292,7 +293,7 @@ function Disks({ c, trends }: { c: CephNumbers; trends: ReadonlyMap<number, OsdT
             ))}
           </tbody>
         </table>
-      </div>
+      </PhoneTable>
       {slow && <p className={`max-w-prose text-sm ${muted}`}>{t.slowTodo}</p>}
       {c.osds.some((o) => o.marks.length > 0) && (
         <a href={toHash({ view: 'change' })} className={link}>
@@ -371,7 +372,7 @@ function Pools({ pools }: { pools: PoolNumbers[] }) {
   const f = useNumbers();
   return (
     <FormSection id="ceph-pools" title={t.pools}>
-      <div className="relative overflow-x-auto">
+      <PhoneTable>
         <table className="w-full min-w-[36rem] text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -410,7 +411,7 @@ function Pools({ pools }: { pools: PoolNumbers[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </PhoneTable>
     </FormSection>
   );
 }

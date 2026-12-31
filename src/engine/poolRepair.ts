@@ -63,14 +63,59 @@ export function dataPools(reads: readonly ServerFacts[]): DataPool[] {
     .sort((a, b) => Number(a.well !== false) - Number(b.well !== false) || a.key.localeCompare(b.key)); // prettier-ignore
 }
 
+/** A name that only the server knows, or the label of the disk: `<OLD-DISK>`, `<NEW-DISK>`. */
+export interface PoolStep {
+  id: 'find' | 'swap' | 'replace' | 'wait' | 'anew';
+  title: string;
+  detail: string;
+  commands: string[];
+}
+
 /** The steps for one of them, with its names in the commands. */
-export function poolSteps(pool: DataPool, locale: Locale): string[] {
+export function poolSteps(pool: DataPool, locale: Locale): PoolStep[] {
   const t = MESSAGES[locale].projects.change.poolRepair.steps;
   const { host, name } = pool;
+  const find: PoolStep = {
+    ...{ id: 'find', title: t.findTitle(name), detail: t.find },
+    commands: [
+      t.onHost(host),
+      `zpool status -v ${name}   ${t.findStatus}`,
+      ...pool.suspects
+        .filter((d) => /^[\w-]+$/.test(d.serial))
+        .map((d) => `ls -l /dev/disk/by-id/ | grep ${d.serial}   ${t.findSerial(d.name)}`),
+    ],
+  };
+  if (pool.alone)
+    return [
+      find,
+      { id: 'anew', title: t.anewTitle(name), detail: t.alone, commands: [t.onHost(host), `zpool status ${name}`] }, // prettier-ignore
+    ];
   return [
-    t.backup(name),
-    t.find(host, name),
-    ...(pool.alone ? [t.alone] : [t.offline(name), t.swap]),
-    ...(pool.alone ? [] : [t.id, t.replace(name), t.wait(name), t.clear(name)]),
+    find,
+    {
+      ...{ id: 'swap', title: t.swapTitle, detail: t.swap },
+      commands: [
+        t.onHost(host),
+        `zpool offline ${name} <OLD-DISK>   ${t.offline}`,
+        t.swapNow,
+        `ls -l /dev/disk/by-id/ | grep -v part   ${t.id}`,
+      ],
+    },
+    {
+      ...{ id: 'replace', title: t.replaceTitle(name), detail: t.replace },
+      commands: [
+        t.onHost(host),
+        `zpool replace ${name} <OLD-DISK> /dev/disk/by-id/<NEW-DISK>`,
+        `zpool status ${name}   ${t.replaceLook}`,
+      ],
+    },
+    {
+      ...{ id: 'wait', title: t.waitTitle, detail: t.wait },
+      commands: [
+        t.onHost(host),
+        `zpool status ${name}   ${t.waitLook}`,
+        `zpool clear ${name}   ${t.clear}`,
+      ],
+    },
   ];
 }

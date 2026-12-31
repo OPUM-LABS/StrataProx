@@ -68,7 +68,7 @@ export interface CheckLine {
 export type Taken =
   'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge' | 'moreBridges' | 'serverNets';
 /** What the design says and no read tells, or StrataProx does not look at. */
-export type NotCompared = 'bondMode' | 'ha' | 'sdn' | 'firewall' | 'backupJob' | 'mesh';
+export type NotCompared = 'bondMode' | 'ha' | 'sdn' | 'firewall' | 'backupJob' | 'mesh' | 'guests';
 export interface ServerCheck {
   node: NodeInfo;
   /** When the server was read; '' = not read. */
@@ -675,6 +675,7 @@ export function verifyServers(
     ...(config.network.stack === 'sdn' ? (['sdn'] as const) : []),
     'firewall',
     ...(hasBackup(config) ? (['backupJob'] as const) : []),
+    'guests',
   ];
   // The oldest one says how old the result is.
   const oldest = read.map((f) => f.collectedAt).sort()[0] ?? '';

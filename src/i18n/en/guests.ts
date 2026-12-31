@@ -617,6 +617,8 @@ export const guests = {
     on: (node: string, running: boolean) => `${node}, ${running ? 'running' : 'off'}`,
     changeServer: (host: string) => `Show the command (on ${host})`,
     takeValues: 'Take over its values',
+    inChange: (name: string) =>
+      `Changed in “${name}”: the server does not have it yet. The commands for it are below.`,
     goneTitle: (n: number) =>
       n === 1
         ? 'This guest is no longer on the servers'
@@ -778,6 +780,7 @@ export const guests = {
     unchecked: 'not checked yet',
     damaged: 'damaged',
     none: 'There is no backup',
+    toBackup: 'To the backups',
     inJob: 'in a job; its backups were not read',
     onboot: 'Starts with its server',
     ha: 'Restarts elsewhere (HA)',

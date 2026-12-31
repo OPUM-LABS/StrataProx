@@ -78,7 +78,7 @@ export const lineHelp: Translation<typeof en> = {
     zfs: {
       means:
         'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Die nächste könnte den Pool mitnehmen.',
-      todo: '`zpool status -x` nennt die Disk. Bestell dieselbe Grösse und ersetz sie. Prüf vorher, ob die Backups frisch sind.',
+      todo: 'Die Karte für eine Disk in einem ZFS-Pool, unter Änderung, sagt, welche Disk es ist, soweit das Lesen es verrät, und hat die Schritte. Bestell dieselbe Grösse und ersetz sie. Prüf vorher, ob die Backups frisch sind.',
     },
     firewallOff: {
       means: 'Die Regeln sind da, filtern aber nichts.',

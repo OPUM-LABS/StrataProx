@@ -1126,6 +1126,17 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **The points round 15 left open.** A failure comes first also while a change is open: the change waits with its target, guests
+  and ticks (`change.paused`, `lib/pausedChange.ts`), the repair is planned on the cluster as it was before it, and afterwards
+  the change goes on by itself; a server set up anew loses its ticks. A disk of a ZFS pool is such a repair now, with steps to
+  tick; names only a server knows are entered once and stand in every command (`lib/blanks.ts`). A prepared change that is
+  started and cancelled is prepared again. The order of a change names RAM as what comes on top, other disks of a pool and the
+  ports of the switches the new cables need, and stands on “What to order”; servers that are there are bought what the design
+  wants in them since. “Back it up now” is a step StrataProx runs (`engine/backupNow.ts`). Bridges and storages no server has
+  are marked (`engine/notThere.ts`), Today counts what differs from the design and says when a read is older than the last
+  change. During a change, planned backup jobs count and a planned value of a VM is no difference. The documents no longer
+  claim messages nobody gets or backups for all, and name the storage traffic by its ways. On the phone the rows of the main
+  tables are blocks (`ui/PhoneTable.tsx`). A step that still runs says which one it is, and since when.
 - ✅ **What test round 15 found.** Six testers, on the pages above. Changes: a dead server no longer promises that guests on its
   own disks start elsewhere, its guests come before the backup check, and what was off stays off; a storage that goes away is
   checked against the room where its disks go; cables are followed by the port and not by its name, and old names say how the

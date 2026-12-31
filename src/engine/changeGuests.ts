@@ -12,6 +12,15 @@ export interface GuestsBack {
 const nameOf = (g: Guest) => (g.name ? `${g.name} (${g.id})` : String(g.id));
 const plain = (g: Guest) => JSON.stringify({ ...g, seen: undefined });
 
+/** Guests that are planned or changed in the open change: what differs there is wanted. Pure. */
+export function changedSince(
+  now: readonly Guest[],
+  before: readonly Guest[] | undefined,
+): ReadonlySet<number> {
+  const was = new Map(before?.map((g) => [g.id, plain(g)]));
+  return new Set(now.filter((g) => was.get(g.id) !== plain(g)).map((g) => g.id));
+}
+
 /**
  * The guests as they were when the change began. What the servers have since then stays: a guest
  * that was created there is no plan any more. Pure.

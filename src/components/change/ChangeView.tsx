@@ -9,7 +9,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { OpenChange } from './OpenChange.tsx';
 import { PreparedView } from './PreparedView.tsx';
-import { MeanwhileChanges, StartChange } from './StartChange.tsx';
+import { FailedMeanwhile, MeanwhileChanges, StartChange } from './StartChange.tsx';
 
 interface ChangeViewProps {
   onEditTarget: () => void;
@@ -36,6 +36,8 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   const at = useProject((s) => s.config.meta.updatedAt);
   const load = useProject((s) => s.loadProject);
   const preparing = useProject((s) => s.preparing?.id);
+  // What a link names comes before the open change, unless that is its repair already.
+  const failed = change && repair && !(change.repair?.kind === repair.kind && change.repair.node === repair.node) ? repair : undefined; // prettier-ignore
   if (preparing) return <PreparedView key={preparing} onEditTarget={onEditTarget} />;
 
   return (
@@ -50,30 +52,38 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
         {!change && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>}
       </header>
       {finished && (
-        <Banner tone="success" title={c.finished(finished)} onDismiss={() => setFinished(null)} />
-      )}
-      {/* Only while nothing else was changed: it would be lost. */}
-      {cancelled && !change && cancelled.at === at && (
-        <Banner
-          tone="info"
-          title={c.cancelled(cancelled.project.change!.name)}
-          onDismiss={() => setCancelled(null)}
-        >
-          <Button
-            className="mt-1"
-            icon={<Redo2 className="h-4 w-4" aria-hidden />}
-            onClick={() => {
-              load(cancelled.project);
-              setCancelled(null);
-            }}
-          >
-            {c.bringBack}
-          </Button>
+        <Banner tone="success" title={c.finished(finished)} onDismiss={() => setFinished(null)}>
+          {change && c.paused.back(change.name)}
         </Banner>
       )}
+      {/* Only while nothing else was changed: it would be lost. */}
+      {cancelled &&
+        cancelled.at === at &&
+        change?.startedAt !== cancelled.project.change!.startedAt && (
+          <Banner
+            tone="info"
+            title={c.cancelled(cancelled.project.change!.name)}
+            onDismiss={() => setCancelled(null)}
+          >
+            <Button
+              className="mt-1"
+              icon={<Redo2 className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                load(cancelled.project);
+                setCancelled(null);
+              }}
+            >
+              {c.bringBack}
+            </Button>
+          </Banner>
+        )}
       {!change && next && <SwapNext node={next.remove} />}
+      {change && failed && (
+        <FailedMeanwhile key={`${failed.kind}-${failed.node}`} change={change} initial={failed} />
+      )}
       {change ? (
         <OpenChange
+          key={change.startedAt}
           change={change}
           onCancelled={(project) =>
             setCancelled({ project, at: projectStore.getState().config.meta.updatedAt })
@@ -92,6 +102,7 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
           onEditTarget={onEditTarget}
         />
       )}
+      {change && !failed && <FailedMeanwhile change={change} />}
       {change && <MeanwhileChanges name={change.name} />}
     </div>
   );

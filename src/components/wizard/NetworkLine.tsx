@@ -31,6 +31,8 @@ export interface OnServers {
   names: string;
   /** e.g. “Linux VLAN”; only where there is room. */
   kind?: string | undefined;
+  /** No server has it: said also where there is little room. */
+  missing?: string | undefined;
 }
 
 /** One network of the table, whatever kind it is: every one looks the same. A click opens it. */
@@ -85,7 +87,7 @@ export function NetworkLine({
     if (isNew) line.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }, [isNew]);
   const small = 'hidden truncate text-[13px] @min-[32rem]:block';
-  const facts = [on?.names, vlan && /^\d/.test(vlan) ? `VLAN ${vlan}` : vlan, subnet];
+  const facts = [on?.missing, on?.names, vlan && /^\d/.test(vlan) ? `VLAN ${vlan}` : vlan, subnet];
   return (
     <li ref={line} data-network={row} className="py-1">
       <div
@@ -117,7 +119,15 @@ export function NetworkLine({
           </span>
         ) : (
           <>
-            <span title={[on?.names, on?.kind].filter(Boolean).join(' · ')} className={small}>
+            <span
+              title={[on?.names, on?.kind, on?.missing].filter(Boolean).join(' · ')}
+              className={small}
+            >
+              {on?.missing && (
+                <span className="font-medium text-amber-800 dark:text-amber-300">
+                  {on.missing} ·{' '}
+                </span>
+              )}
               <span translate="no" className="font-mono">
                 {on?.names}
               </span>

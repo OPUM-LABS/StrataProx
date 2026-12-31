@@ -34,7 +34,7 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
                   )}
                 </span>
               )}
-              {r.name && <span className="block">{t.at[r.kind](r.name)}</span>}
+              {r.name && <span className="block">{t.at[r.kind](r.name, r.begun)}</span>}
               {r.waits && (
                 <span className="block">
                   {wait.until(

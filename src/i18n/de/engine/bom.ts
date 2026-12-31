@@ -50,6 +50,12 @@ export const bom: Translation<typeof en> = {
   powerCableReason: 'eines pro Netzteil; über 2000 W braucht ein Server vielleicht C19',
   cpu: (cores) => `CPU mit ${cores} Kernen`,
   ram: (gb) => `${gb} GB RAM`,
+  ramMore: (more, from, to) => `${more} GB RAM mehr, von ${from} auf ${to} GB in einem Server`,
+  ramMoreReason:
+    'zusätzlich zu dem, was drin ist, wenn Steckplätze frei sind; sonst grössere Module für alles. Von derselben Art wie die Module im Server',
+  switchPort: (speed, plug, title) => `${speed}-Port, ${plug}, an ${title}`,
+  switchPortReason:
+    'für die neuen Kabel: Schau, ob der Switch sie frei hat. Wenn nicht, braucht es eine Erweiterung oder einen anderen Switch',
   cpuOpen: 'CPU, Kerne offen',
   ramOpen: 'RAM, Grösse offen',
   notEntered: 'in der Planung nicht eingetragen',

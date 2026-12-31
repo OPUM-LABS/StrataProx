@@ -4,7 +4,7 @@ import { useReadingState } from '../reading/useReadingState.ts';
 import { useMemo, useRef, useState } from 'react';
 import { portKey } from '../../engine/portStates.ts';
 import { portSets } from '../../engine/serverPorts.ts';
-import { storageNetwork } from '../../engine/switchFailure.ts';
+import { storageNetwork, storageWays } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { besideStorage } from '../../engine/networkUse.ts';
@@ -41,6 +41,7 @@ export function PortsSection() {
   const given = nicNamesGiven(network);
   const plan = useNetworkPlan();
   const storageOn = storageNetwork(config, plan);
+  const ways = storageWays(config, plan);
   const locale = useLocale();
   const beside = besideStorage(config, plan, locale);
   const storage = [
@@ -48,11 +49,13 @@ export function PortsSection() {
       ? g.outcome.fullMesh
       : storageOn.links.length === 0
         ? g.summary.none
-        : storageOn.shared
-          ? g.summary.sharedNetwork
-          : beside.length > 0
-            ? g.summary.besideNetwork(beside.join(', '))
-            : g.summary.ownNetwork,
+        : ways.length > 0
+          ? ways.map((w) => `${w.roles.map((r) => t.common.labels.trafficRole[r]).join(', ')}: ${w.withVms ? t.engine.summary.values.withVms(w.link) : w.link}`).join('; ') // prettier-ignore
+          : storageOn.shared
+            ? g.summary.sharedNetwork
+            : beside.length > 0
+              ? g.summary.besideNetwork(beside.join(', '))
+              : g.summary.ownNetwork,
     ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
   ].join(' · ');
 

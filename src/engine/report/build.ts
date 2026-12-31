@@ -1,3 +1,4 @@
+import { withBootRead } from '../changePlan.ts';
 import { guestCover, isUseless, needsBackup } from '../guestCover.ts';
 import { keptApart, networkLabel } from '../router.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
@@ -52,7 +53,8 @@ import { addressList, networkName } from '../addressPlan.ts';
 import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { dedupOf, ownDatastore } from '../backupServerView.ts';
 import { retentionSpan } from '../backupSize.ts';
-import { BOM_GROUPS, billOfMaterials, lineText } from '../billOfMaterials.ts';
+import { BOM_GROUPS, billOfMaterials, lineText, toOrder } from '../billOfMaterials.ts';
+import { isOrdered } from '../../lib/ordered.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
 import { chosenDevice, realDevices, withRealGraphics } from '../deviceChoice.ts';
 import { sameKind } from '../guestCompare.ts';
@@ -98,7 +100,7 @@ import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
 import { planOfBuilt } from '../asBuilt.ts';
-import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
+import { answerOf, openQuestions, withSeenAnswers, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { CLUSTER_FW_PATH } from '../firewall.ts';
@@ -215,7 +217,7 @@ export function buildReport(
     brand = null,
   }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ReportResult {
-  const { config } = project;
+  const config = withSeenAnswers(project.config, project.servers ?? {});
   const { level, customer, company, intro } = config.report;
   const M = MESSAGES[locale];
   const t = M.engine.report;
@@ -279,6 +281,8 @@ export function buildReport(
           [t.date, on(now)],
           // Whoever files it has to see that nobody has checked it.
           [t.approved.label, approved ? approved.join(', ') : level === 'emergency' || config.meta.running ? '' : t.approved.not], // prettier-ignore
+          // Whoever takes it down from the wall must not look for a cluster.
+          [t.approved.unbuilt, level === 'emergency' && !config.meta.running ? t.approved.unbuiltText : ''], // prettier-ignore
           // As old as its oldest part.
           [t.running.readAt, serversRun(config, reads) ? readOn(config, reads, locale) : ''],
         ] as [string, string][]
@@ -351,12 +355,17 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   windows,
   guests,
   handover,
-  facts: ({ config, plan, locale, project }) =>
+  facts: ({ config, plan, locale, project, live }) => {
+    const vms = live?.guests.length || (project.guests ?? []).filter((g) => !g.draft).length || config.migration.vms; // prettier-ignore
     // Prices have a chapter of their own, so that one switch decides about them.
-    confirmedFacts(config, plan, locale, false, project.servers).flatMap((g) => [
+    return confirmedFacts(config, plan, locale, false, project.servers).flatMap((g, i) => [
       heading(2, g.title),
-      table(undefined, g.facts),
-    ]),
+      table(undefined, [
+        ...g.facts,
+        ...(i === 0 && vms > 0 ? [[MESSAGES[locale].guests.title, String(vms)] as [string, string]] : []), // prettier-ignore
+      ]),
+    ]);
+  },
 
   inventory,
   network,
@@ -643,13 +652,13 @@ function pageMove({ config, locale, running }: Context): Block[] {
 }
 
 /** What has to be decided or done before it stands there. */
-function pageNext({ config, plan, locale, running, evaluation }: Context): Block[] {
+function pageNext({ config, project, plan, locale, running, evaluation }: Context): Block[] {
   if (running) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.page;
-  const open = billOfMaterials(config, plan, locale, { prices: false }).filter(
-    (l) => l.open && !l.there,
-  ).length;
+  const wanted = toOrder(billOfMaterials(config, plan, locale, { prices: false }));
+  const open = wanted.filter((l) => l.open).length;
+  const ordered = isOrdered(wanted, project.checklistState ?? {}, config.order?.ordered);
   const { critical, warning } = evaluation.counts;
   const { vms, source } = config.migration;
   const date = config.order?.delivery?.date;
@@ -657,14 +666,18 @@ function pageNext({ config, plan, locale, running, evaluation }: Context): Block
     list([
       ...(critical + warning ? [t.findings(critical + warning)] : []),
       ...(open ? [t.open(open)] : []),
-      date
-        ? t.orderBy(
-            new Intl.DateTimeFormat(TEXT_DATES[locale], {
-              dateStyle: 'long',
-              timeZone: 'UTC',
-            }).format(new Date(date)),
-          )
-        : t.order,
+      ...(ordered
+        ? []
+        : [
+            date
+              ? t.orderBy(
+                  new Intl.DateTimeFormat(TEXT_DATES[locale], {
+                    dateStyle: 'long',
+                    timeZone: 'UTC',
+                  }).format(new Date(date)),
+                )
+              : t.order,
+          ]),
       t.build,
       ...(migrates(config) ? [t.move(vms, SOURCE_NAME[source])] : []),
       t.handOver,
@@ -994,13 +1007,15 @@ function security(c: Context): Block[] {
     heading(2, running ? r.securityTitle : t.planTitle),
     table(
       head(running ? r.securityHead.slice(0, imported ? 4 : 3) : t.planHead),
-      securityConcept(config, plan, evaluation, locale, someHa(c) !== null).map((row) => [
-        [{ text: t.topics[row.topic], bold: true }],
-        row.planned.join(' ') || t.nothing,
-        row.open.join(' ') || t.nothing,
-        ...(imported ? [row.unknown.join(', ') || t.nothing] : []),
-        ...(framework ? [reference(framework, row.topic, locale)] : []),
-      ]),
+      securityConcept(config, plan, evaluation, locale, someHa(c) !== null, withoutBackups(c)).map(
+        (row) => [
+          [{ text: t.topics[row.topic], bold: true }],
+          row.planned.join(' ') || t.nothing,
+          row.open.join(' ') || t.nothing,
+          ...(imported ? [row.unknown.join(', ') || t.nothing] : []),
+          ...(framework ? [reference(framework, row.topic, locale)] : []),
+        ],
+      ),
     ),
     ...accounts(c),
     heading(2, t.orgTitle),
@@ -1447,12 +1462,13 @@ function racks({ config, locale }: Context): Block[] {
   ];
 }
 
-function parts({ config, plan, locale, level, running, imported }: Context): Block[] {
+function parts({ config, project, plan, locale, level, running, imported }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.bom;
   const reasons = level !== 'overview';
   const lines: { group: string; count: number; item: string; reason: string }[] = [];
-  for (const l of billOfMaterials(config, plan, locale, { prices: false })) {
+  const known = running ? withBootRead(config, project.servers ?? {}) : config;
+  for (const l of billOfMaterials(known, plan, locale, { prices: false })) {
     const have = l.there && !running;
     const item = M.common.num(have && !reasons ? t.isThere(lineText(l)) : lineText(l));
     const reason = have ? t.isThere(l.reason) : l.reason;

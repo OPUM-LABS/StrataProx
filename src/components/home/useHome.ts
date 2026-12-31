@@ -80,6 +80,7 @@ export function useHome() {
     ...{ readAt: day.state.readAt, doubt: day.doubt, design },
     counts: day.evaluation.counts,
     failed: day.failedAt !== undefined,
+    before: day.before,
     due: day.due.length + day.risks.length + day.ends.length,
     planLeft:
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,

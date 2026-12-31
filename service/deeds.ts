@@ -75,7 +75,9 @@ function stepOf(was: ProjectData, is: ProjectData): Pick<Deed, 'event' | 'detail
   const [before, after] = [was.change, is.change];
   if (before?.startedAt === after?.startedAt) return null;
   const keys = changedKeys(was, is).filter((k) => !['change', 'history', 'asRuns'].includes(k));
-  if (after) return { event: 'changeBegun', detail: after.name, keys };
+  // One that waited for a repair goes on: nobody has begun it now.
+  if (after && before?.paused?.change.startedAt !== after.startedAt)
+    return { event: 'changeBegun', detail: after.name, keys };
   const done = (is.history?.length ?? 0) > (was.history?.length ?? 0);
   return { event: done ? 'changeDone' : 'changeDropped', detail: before!.name, keys };
 }

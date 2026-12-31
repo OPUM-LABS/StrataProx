@@ -1,3 +1,4 @@
+import { usesPbs } from '../../model/backupTargets.ts';
 import { ScriptLine } from './ScriptLine.tsx';
 import { Download, Plug, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -396,10 +397,13 @@ function Connect({
 }) {
   const { reading: t, failures: errors } = useT().service;
   const [error, setError] = useState<string | null>(null);
+  // The servers of the cluster tell of each other: what is missing then is the backup server.
+  const start = useProject((s) => s.follows && !s.followsBackup && usesPbs(s.config) ? s.config.backup.pbsAddress : ''); // prettier-ignore
   return (
     <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-4 dark:border-slate-800">
       <p className="text-sm text-slate-600 dark:text-slate-400">{t.connectText}</p>
       <ServerLogin
+        start={start}
         label={t.address}
         hint={t.addressHint}
         action={t.connectGo}

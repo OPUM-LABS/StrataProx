@@ -145,6 +145,12 @@ function ReadyRows({
       {t.takeBack}
     </Button>
   );
+  const answer = useProject((s) => s.answerQuestion);
+  const said = (back: 'unknown') => (
+    <Button variant="ghost" onClick={() => answer('offsite', back)}>
+      {t.takeBack}
+    </Button>
+  );
   const go = (label: string, run: () => void, id: ReadyItem['id']) => (
     <Button variant={next === id ? 'primary' : undefined} onClick={run}>
       {label}
@@ -166,7 +172,30 @@ function ReadyRows({
         // The list is only on the page when there is one.
         return listed ? go(t.act.look, () => goToPart('guest-backups'), i.id) : null;
       case 'offsite':
-        return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
+        if (ok) return project.config.meta.answers?.offsite === 'yes' ? said('unknown') : null;
+        // Nobody can read it: whoever knows says so right here.
+        return (
+          <>
+            {i.why === undefined && (
+              <Button
+                variant={next === 'offsite' ? 'primary' : undefined}
+                onClick={() => answer('offsite', 'yes')}
+              >
+                {t.act.offsite}
+              </Button>
+            )}
+            {i.state === 'unknown' && (
+              <Button onClick={() => answer('offsite', 'no')}>{t.act.noOffsite}</Button>
+            )}
+            <button
+              type="button"
+              className={`${link} cursor-pointer`}
+              onClick={() => goToField('backup', 'backup.offsiteCopy')}
+            >
+              {t.act.setting}
+            </button>
+          </>
+        );
       case 'self':
         return ok || i.state === 'later'
           ? null

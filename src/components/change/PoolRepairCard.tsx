@@ -2,35 +2,44 @@ import { HardDrive, TriangleAlert } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { isUseless } from '../../engine/guestCover.ts';
 import { guestStorageIds } from '../../engine/guestList.ts';
-import { dataPools, poolSteps } from '../../engine/poolRepair.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { dataPools } from '../../engine/poolRepair.ts';
+import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { commandsIn } from '../../lib/stepCommands.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useGuestCover } from '../operation/useGuestCover.ts';
-import { CommandStep } from '../operation/CommandStep.tsx';
-import { Fold } from '../ui/Fold.tsx';
+import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
 
-/** A disk of a ZFS pool beside the system: no change of the design, only the steps on its server. */
-export function PoolRepairCard() {
+/** A disk of a ZFS pool beside the system: what lies on it, and the way to its steps. */
+export function PoolRepairCard({
+  node,
+  onStart,
+}: {
+  /** The server a link names. */
+  node?: number;
+  /** Runs the start, and shows the page from its top. */
+  onStart: (start: () => void) => void;
+}) {
   const servers = useProject((s) => s.servers);
+  const start = useProject((s) => s.startRepair);
+  const nodes = useProject((s) => s.change?.before ?? s.config);
   const pools = useMemo(() => dataPools(Object.values(currentReads(servers))), [servers]);
-  const locale = useLocale();
   const T = useT();
-  const t = T.projects.change.poolRepair;
+  const { poolRepair: t, kinds, repairText, repairName } = T.projects.change;
   const { states } = T.storage.step.ssdWear;
   const [chosen, setChosen] = useState<string | null>(null);
   const heading = useId();
-  const pool = pools.find((p) => p.key === chosen) ?? pools[0];
+  const named = allNodes(nodes).find((n) => n.index === node)?.hostname;
+  const pool = pools.find((p) => p.key === chosen) ?? pools.find((p) => p.host === named) ?? pools[0]; // prettier-ignore
   const guests = useProject((s) => s.guests);
   const cover = useGuestCover();
   const on = guests.filter(
     (g) => pool && guestStorageIds(g).some((id) => pool.storages.includes(id)),
   );
-  if (!pool) return null;
+  const at = allNodes(nodes).find((n) => n.hostname === pool?.host)?.index;
+  if (!pool || at === undefined) return null;
   return (
     <li
       data-change-card="pool-disk"
@@ -45,9 +54,9 @@ export function PoolRepairCard() {
           />
           <div className="min-w-0">
             <h3 id={heading} className="text-sm font-semibold">
-              {t.title}
+              {kinds['pool-disk']}
             </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{t.text}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{repairText['pool-disk']}</p>
           </div>
         </div>
         <label className="max-w-full min-w-0 text-sm font-medium">
@@ -64,6 +73,18 @@ export function PoolRepairCard() {
             ))}
           </select>
         </label>
+        <Button
+          aria-describedby={heading}
+          onClick={() =>
+            onStart(() =>
+              start(repairName('pool-disk', pool.host, pool.name), {
+                ...{ kind: 'pool-disk', node: at, pool: pool.name },
+              }),
+            )
+          }
+        >
+          {repairName('pool-disk', pool.host, pool.name)}
+        </Button>
       </div>
       {pool.well === false && (
         <p className="flex items-start gap-1.5 text-sm font-medium text-red-700 dark:text-red-400">
@@ -111,17 +132,6 @@ export function PoolRepairCard() {
           </ul>
         </div>
       )}
-      <Fold key={pool.key} title={t.stepsTitle}>
-        <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
-          {poolSteps(pool, locale).map((x) => (
-            <li key={x}>
-              <CommandStep commands={commandsIn(x)}>
-                <InlineCode text={x} />
-              </CommandStep>
-            </li>
-          ))}
-        </ol>
-      </Fold>
     </li>
   );
 }

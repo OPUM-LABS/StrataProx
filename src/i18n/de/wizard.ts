@@ -1194,6 +1194,7 @@ export const wizard: Translation<typeof en> = {
     note: 'Wofür',
     notePlaceholder: 'z. B. WAN',
     noPort: 'intern',
+    notThere: 'nicht auf den Servern',
     subnetHint:
       'Subnetz: Mit einem bekommen die Server eine Adresse auf dieser Bridge. Für die VMs darauf braucht es keines.',
     noSubnet: 'Server ohne Adresse',
@@ -1632,6 +1633,8 @@ ${
 }
 5. Lies hier die Server noch einmal: Die rote Zeile ist weg, wenn alles gut ist.`,
         command: (host) => `Als Befehl, auf ${host}`,
+        to: (host, storage) => `Von ${host} auf ${storage}.`,
+        inPve: 'Oder in Proxmox VE, Schritt für Schritt',
       },
       title: 'Backups der VMs und Container',
       question: 'Welche davon kämen zurück?',

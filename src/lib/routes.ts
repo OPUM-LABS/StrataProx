@@ -154,7 +154,7 @@ export function parseHash(hash: string): Route {
   if (view === 'change') {
     const out = /^remove-(\d{1,2})$/.exec(sub ?? '');
     if (out) return { view, remove: Number(out[1]) };
-    const m = /^(osd|boot-disk|server)-(\d+)$/.exec(sub ?? '');
+    const m = /^(osd|boot-disk|pool-disk|server)-(\d+)$/.exec(sub ?? '');
     const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
     return r?.success ? { view, repair: r.data } : { view };
   }

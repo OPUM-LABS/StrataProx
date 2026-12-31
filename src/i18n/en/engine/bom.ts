@@ -45,6 +45,14 @@ export const bom = {
   powerCableReason: 'one per power supply; above 2000 W a server may need C19',
   cpu: (cores: number) => `CPU with ${cores} cores`,
   ram: (gb: string) => `${gb} GB RAM`,
+  ramMore: (more: string, from: string, to: string) =>
+    `${more} GB RAM more, from ${from} to ${to} GB in a server`,
+  ramMoreReason:
+    'on top of what is in there, if slots are free; otherwise larger modules for all of it. Of the same kind as the modules in the server',
+  /** Of a running cluster: what a change needs, and nobody knows whether it is free. */
+  switchPort: (speed: string, plug: string, title: string) => `${speed} port, ${plug}, on ${title}`,
+  switchPortReason:
+    'for the new cables: look whether the switch has them free. If not, it takes an expansion or another switch',
   cpuOpen: 'CPU, cores open',
   ramOpen: 'RAM, size open',
   notEntered: 'not entered in the design',

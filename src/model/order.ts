@@ -116,7 +116,19 @@ export function cablesWithoutRow(
 }
 
 /** This server is there already, or has to be bought after all. */
-export function withServerThere(c: ProjectConfig, node: number, there: boolean): ProjectConfig {
+export function withServerThere(
+  c: ProjectConfig,
+  node: number,
+  there: boolean,
+  /** What is in it, by line. */
+  holds?: Record<string, number>,
+): ProjectConfig {
   const others = (c.order?.serversThere ?? []).filter((n) => n !== node);
-  return withOrder(c, { serversThere: there ? [...others, node].sort((a, b) => a - b) : others });
+  const serversHold = { ...c.order?.serversHold };
+  delete serversHold[`server-${node}`];
+  if (there && holds) serversHold[`server-${node}`] = holds;
+  return withOrder(c, {
+    serversThere: there ? [...others, node].sort((a, b) => a - b) : others,
+    serversHold: Object.keys(serversHold).length > 0 ? serversHold : undefined,
+  });
 }

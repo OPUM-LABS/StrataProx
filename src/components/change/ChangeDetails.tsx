@@ -1,7 +1,12 @@
 import { DEFAULT_SAFETY_MINUTES } from '../../engine/netback.ts';
 import { CircleAlert } from 'lucide-react';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import { changeOrder, interruptionOf, type ChangePlan } from '../../engine/changePlan.ts';
+import {
+  changeOrder,
+  withBootRead,
+  interruptionOf,
+  type ChangePlan,
+} from '../../engine/changePlan.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import type { StorageClass } from '../../engine/storageChange.ts';
@@ -34,6 +39,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const locale = useLocale();
   const t = useT();
   const c = t.projects.change;
+  const servers = useProject((x) => x.servers);
   const e = MESSAGES[locale].engine.change;
   const network = plan.items.flatMap((i) => (i.kind === 'network' ? [i] : []));
   const storage = plan.items.flatMap((i) => (i.kind === 'storage' ? [i] : []));
@@ -149,7 +155,16 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
             ))}
           </ul>
           <div className="mt-2 flex flex-col gap-1.5">
-            <OrderDownloads lines={(l) => changeOrder(change.before, config, l, true)} />
+            <OrderDownloads
+              lines={(l) =>
+                changeOrder(
+                  withBootRead(change.before, servers),
+                  withBootRead(config, servers),
+                  l,
+                  true,
+                )
+              }
+            />
             {/* That page is about the cluster, not about what is only prepared. */}
             <p className="text-xs text-slate-600 dark:text-slate-400" hidden={preparing}>
               {t.output.order.changeNote}{' '}

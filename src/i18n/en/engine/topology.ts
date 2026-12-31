@@ -156,6 +156,7 @@ export const topology = {
     links: (n: number) => `${n} ${n === 1 ? 'link' : 'links'} not fully up`,
     storages: (n: number) => `${n} ${n === 1 ? 'storage' : 'storages'} not active everywhere`,
     unread: (hosts: string) => `Not read yet: ${hosts}.`,
+    notThere: (what: string) => `In the design, but not on the servers: ${what}.`,
   },
   signs: {
     label: 'Signs',

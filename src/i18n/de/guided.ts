@@ -44,6 +44,7 @@ export const guided: Translation<typeof en> = {
       'guest-reboot': () => 'Jetzt neu starten',
       'guest-force': () => 'Hart ausschalten und wieder starten',
       cover: () => 'Jetzt in den Job aufnehmen',
+      save: () => 'Jetzt sichern',
     },
     doing: {
       lists: () => 'Jeder Server sieht nach Updates …',
@@ -69,6 +70,7 @@ export const guided: Translation<typeof en> = {
       'guest-reboot': () => 'Er fährt herunter und startet wieder …',
       'guest-force': () => 'Er wird ausgeschaltet und startet wieder …',
       cover: () => 'Sie kommen in den Job …',
+      save: () => 'Das Backup wird gemacht …',
     },
     waits: (host) =>
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
@@ -100,6 +102,7 @@ export const guided: Translation<typeof en> = {
       'guest-reboot': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
       'guest-force': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
       cover: 'Sie sind im Job.',
+      save: 'Das Backup ist gemacht.',
     },
     result: {
       unwell:
@@ -113,6 +116,7 @@ export const guided: Translation<typeof en> = {
       notBack:
         'Er kam innert 20 Minuten nicht zurück. Schau auf seine Konsole. Läuft er wieder, mach weiter und lies ihn im nächsten Schritt ein.',
     },
+    notDone: (host, step) => `${host}: „${step}“ ging nicht durch`,
     nothingNew: 'Es wartete nichts: Es gab nichts zu installieren.',
     settles: (host) =>
       `${host} ist zurück. StrataProx wartet, bis alles auf ihm wieder gesund ist, höchstens 15 Minuten.`,
@@ -141,7 +145,11 @@ export const guided: Translation<typeof en> = {
         '  %s startet nicht von selbst: „Start at boot“ ist aus. Die Reihenfolge gilt, sobald es an ist.',
       otherHost: 'Das ist %s, nicht %s. Es wurde nichts gemacht.',
       root: 'Dafür braucht es root.',
-      busy: 'Auf diesem Server läuft noch ein anderer Schritt von StrataProx.',
+      busy: 'StrataProx arbeitet noch an diesem Server: „%s“, seit %s. Es endet von selbst. Warte darauf und versuch es dann noch einmal. Jetzt wurde nichts gemacht.',
+      saveNoStorage:
+        'Der Speicher %s antwortet von diesem Server aus nicht. Es wurde nichts gesichert.',
+      saved: '%s ist auf %s gesichert.',
+      notSaved: 'Das Backup von %s ging nicht durch.',
       stopped: 'Der Schritt endete, ohne zu sagen wie.',
       noout: 'Ceph lässt die Daten, wo sie sind, während ein Server neu startet.',
       stopping: '%s wird heruntergefahren',
@@ -207,6 +215,7 @@ export const guided: Translation<typeof en> = {
     intro:
       'Seine Gäste gehen auf die anderen Server und laufen weiter. Dann kannst du ihn ausschalten und daran arbeiten. Am Schluss prüft ihn StrataProx, und die Gäste kommen zurück.',
     guide: 'Der Weg durch die Wartung',
+    finished: (host) => `Die Wartung von ${host} ist abgeschlossen`,
     begin: 'Herausnehmen',
     beforeText: 'Solange dieser Server fehlt, tragen die anderen alles. Stand des letzten Lesens:',
     otherRound: 'Etwas anderes ist offen: Schliess das zuerst ab.',
@@ -241,7 +250,7 @@ export const guided: Translation<typeof en> = {
     introAlone:
       'Mit einem einzigen Server stehen die Gäste, während er neu startet. Wähle also eine Zeit, in der sie niemand braucht. StrataProx prüft das Ergebnis.',
     section: 'Updates',
-    sectionText: 'Was auf jedem Server wartet, Stand der letzten Auslesung.',
+    sectionText: 'Was auf jedem Server wartet, Stand des letzten Lesens.',
     server: 'Server',
     waiting: 'Wartet',
     lookedAt: 'Zuletzt gesucht',
@@ -251,7 +260,7 @@ export const guided: Translation<typeof en> = {
     security: (n) => `${n} für die Sicherheit`,
     restart: 'Ein Neustart steht noch aus',
     oldScript:
-      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
+      'Das letzte Lesen sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
     start: 'Server für Server vorgehen',
     goOn: 'Mit den Updates weitermachen',
     running: (n, of) => `Eine Update-Runde ist offen: ${n} von ${of} Servern sind fertig.`,
@@ -307,7 +316,7 @@ export const guided: Translation<typeof en> = {
         `Was wartet, ist nicht bekannt: ${hosts}. Die Runde funktioniert trotzdem.`,
     },
     beforeText:
-      'Aus der letzten Auslesung der Server. Was rot ist, solltest du zuerst in Ordnung bringen.',
+      'Aus dem letzten Lesen der Server. Was rot ist, solltest du zuerst in Ordnung bringen.',
     noout:
       'Ceph soll keine Daten verschieben, nur weil ein Server neu startet. Das sagst du ihm hiermit, und am Schluss nimmst du es zurück:',
     order: (hosts) => `In dieser Reihenfolge, der mit den wenigsten Gästen zuerst: ${hosts}`,
@@ -668,7 +677,7 @@ export const guided: Translation<typeof en> = {
       storageHint: (gb) => `Während des Tests braucht sie Platz für etwa ${gb} GB.`,
       volume: 'Name des Backups',
       volumeHint:
-        'Welche Backups es gibt, sagt die letzte Auslesung nicht. Such sie; die erste Spalte ist der Name:',
+        'Welche Backups es gibt, sagt das letzte Lesen nicht. Such sie; die erste Spalte ist der Name:',
       volumeKnown: 'Das neuste. Ein anderes geht auch.',
       volumeBad: 'Er sieht so aus: pbs1:backup/vm/100/2026-12-20T01:00:05Z',
       noRoom: (gb, host) =>
@@ -717,9 +726,9 @@ export const guided: Translation<typeof en> = {
   },
   access: {
     title: 'Firewall-Regeln und Rechte',
-    text: 'Wer in Proxmox VE was darf und was seine Firewall durchlässt, Stand der letzten Auslesung. StrataProx bewahrt beides auf, damit es nach einem Verlust zurückkommt. Passwörter, zweite Faktoren und die Werte von API-Tokens hat es nie.',
+    text: 'Wer in Proxmox VE was darf und was seine Firewall durchlässt, Stand des letzten Lesens. StrataProx bewahrt beides auf, damit es nach einem Verlust zurückkommt. Passwörter, zweite Faktoren und die Werte von API-Tokens hat es nie.',
     oldScript:
-      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
+      'Das letzte Lesen sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
     accounts: (n, admins) =>
       `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, ${admins === 1 ? 'eines davon darf' : `${admins} davon dürfen`} alles`,
     who: 'Konto',

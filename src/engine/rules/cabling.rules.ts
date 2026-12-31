@@ -12,7 +12,7 @@ import { networkRows } from '../networks.ts';
 import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
 import { routedNetworks } from '../router.ts';
-import { switchFaces } from '../switchFaces.ts';
+import { portsBeyond, switchFaces } from '../switchFaces.ts';
 import { peerCables, peerPairs, plainLinks, reach, tooLongCables } from '../cables.ts';
 import { routerLinks } from '../switchFailure.ts';
 import { switchLoop } from '../switchLoop.ts';
@@ -119,12 +119,12 @@ export const cablingRules: Rule[] = [
     evaluate: ({ config, t, locale }) => {
       const { drawn } = config.network.switch;
       if (!drawn) return undefined;
-      const more = switchFaces(config, planNetwork(config), {}, locale, true).flatMap((f) => {
-        const old = drawn[f.id];
-        if (!f.guessed || !old) return [];
-        const add = f.groups.slice(old.groups.length);
-        return add.length > 0 ? [{ title: f.title, speeds: add.map((g) => NIC_SPEED_LABEL[g.speed]).join(', ') }] : []; // prettier-ignore
-      });
+      const more = portsBeyond(config, planNetwork(config), locale)
+        .filter((s) => drawn[s.id])
+        .map((s) => ({
+          title: s.title,
+          speeds: [...new Set(s.ports.map((p) => NIC_SPEED_LABEL[p.speed]))].join(', '),
+        }));
       if (more.length === 0) return null;
       const r = t.network['network.switch-more-ports'];
       return {

@@ -51,7 +51,7 @@ export const verify: Translation<typeof en> = {
   none: 'keine',
   ifaceDown: (iface) => `${iface} hat seine Adresse, ist aber down`,
   portsUnnamed:
-    'Die Planung hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Server einlesen („Von Servern lesen …“ in der Planung), um die Namen zu übernehmen.',
+    'Die Planung hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Namen kommen mit dem nächsten Lesen der Server: Lies sie erneut und übernimm sie, wo danach gefragt wird.',
   bondMissing: (bond) => `${bond} gibt es nicht oder ist kein Bond`,
   portMissing: (port) => `${port} gibt es nicht`,
   notInBond: (port, bond) => `${port} ist nicht in ${bond}`,

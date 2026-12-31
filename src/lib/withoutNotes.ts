@@ -24,7 +24,17 @@ export function withoutNotes(project: ProjectData): ProjectData {
   const p = blank(project) as ProjectData;
   // Without the order nobody could see that it ended because of one.
   if (!validApproval(project)) delete p.approval;
-  for (const c of [p.config, p.asRuns, p.change?.before, p.approval?.config]) {
+  const waits = p.change?.paused;
+  if (p.change) delete p.change.prepared;
+  if (waits) delete waits.change.prepared;
+  for (const c of [
+    p.config,
+    p.asRuns,
+    p.change?.before,
+    waits?.config,
+    waits?.change.before,
+    p.approval?.config,
+  ]) {
     if (!c) continue;
     delete c.order;
     delete c.report.help;

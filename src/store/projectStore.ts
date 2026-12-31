@@ -79,6 +79,7 @@ import type {
 import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { changeLog } from '../engine/changeLog.ts';
+import { heldBy } from '../engine/billOfMaterials.ts';
 import { nextTaskId, withAdjustment, withoutOwnTask, withOwnTask } from '../engine/tasks.ts';
 import { completeTasks } from '../lib/nightly.ts';
 import { newestEntries } from '../lib/routines.ts';
@@ -90,6 +91,7 @@ import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
+import { pausedOf, resumed } from '../lib/pausedChange.ts';
 import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepKnown } from '../engine/measuredPower.ts';
@@ -418,6 +420,8 @@ export interface ProjectState extends ProjectData {
     name: string,
     options?: { repair?: Repair | undefined; fromEdits?: boolean; then?: Change['then'] },
   ) => void;
+  /** Replaces what failed. A change that is open waits meanwhile, and goes on by itself after it. */
+  startRepair: (name: string, repair: Repair) => void;
   /** Starts the change that takes server `node` out of the cluster. */
   startRemoval: (name: string, node: number) => void;
   /** The edits of the design are how the cluster runs already: no change comes of them. */
@@ -660,7 +664,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           const done = withUpsKept(base, fn(base));
           // What runs is not drawn anew; while its import is still being corrected, it is.
           const runs = !known && s.config.meta.running && (s.change || s.asRuns || isSettled(s));
-          const drawn = (c: Config) => (runs ? withSwitchesDrawn(base, c, s.servers) : c);
+          // In a change, against the switches as they stand: what it needs beyond them stays named.
+          const stood = s.change?.before ?? s.asRuns ?? base;
+          const drawn = (c: Config) => (runs ? withSwitchesDrawn(stood, c, s.servers) : c);
           const own =
             stable(done) === stable(base)
               ? fn(s.config)
@@ -1089,7 +1095,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => withThere(c, line, there, usual), true),
           setOrdered: (ordered) =>
             setConfig((c) => withOrder(c, { ordered: ordered ?? undefined }), true),
-          setServerThere: (node, there) => setConfig((c) => withServerThere(c, node, there), true),
+          setServerThere: (node, there) =>
+            setConfig(
+              (c) => withServerThere(c, node, there, there ? heldBy(c, planNetwork(c), node) : undefined), // prettier-ignore
+              true,
+            ),
           saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), true),
           removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), true),
           // What a switch is called changes nothing on the servers; a server's own name does.
@@ -1538,6 +1548,37 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                     asRuns: undefined,
                   },
             ),
+          startRepair: (name, repair) => {
+            const s = get();
+            // One waits already: this repair has to end before the next.
+            if (s.preparing || s.change?.paused) return;
+            const then = s.history?.at(-1)?.then;
+            if (!s.change) return s.startChange(name, { repair, then });
+            const waits = s.change;
+            const at = now().toISOString();
+            set((s) => {
+              const { before } = waits;
+              const config = { ...before, meta: { ...before.meta, updatedAt: at }, report: s.config.report }; // prettier-ignore
+              const { guests } = guestsBack(s.guests, waits.guests);
+              return {
+                config,
+                guests,
+                checklistState: withoutChangeTicks(s.checklistState),
+                change: {
+                  name: name.trim(),
+                  startedAt: at,
+                  ...(signedInAs() && { by: signedInAs().slice(0, 80) }),
+                  before: structuredClone(config),
+                  guests: structuredClone(guests),
+                  repair,
+                  ...(then ? { then } : {}),
+                  paused: structuredClone(pausedOf(s, waits)),
+                },
+                asRuns: undefined,
+              };
+            });
+            followGuests();
+          },
           startRemoval: (name, node) => {
             const { change, config } = get();
             const { deployment, nodeCount } = config.cluster;
@@ -1668,6 +1709,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 { ...fit.config!, meta: { ...fit.config!.meta, updatedAt: now().toISOString() } },
                 s.change!.before,
               ),
+              change: { ...s.change!, prepared: { id: p.id, at: p.at, by: p.by } },
             }));
             get().removePrepared(id);
             followGuests();
@@ -1686,10 +1728,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const { before } = s.change;
               const meta = { ...before.meta, updatedAt: now().toISOString() };
               const config = { ...before, meta, report: s.config.report };
-              return {
+              const back = {
                 ...asBefore({ ...pickProjectData(s), config }, s.change),
                 guests: guestsBack(s.guests, s.change.guests).guests,
+              };
+              const goesOn = resumed(back, s.change, false);
+              if (goesOn) return { ...back, ...goesOn };
+              // Prepared before it was started: so it is again, with what was edited since.
+              const { prepared: was, name } = s.change;
+              const others = (s.prepared ?? []).filter((p) => p.id !== was?.id);
+              return {
+                ...back,
                 change: undefined,
+                ...(was && others.length < MAX_PREPARED
+                  ? { prepared: [...others, { ...was, name, base: structuredClone(back.config), config: s.config }] } // prettier-ignore
+                  : {}),
               };
             });
             followGuests();
@@ -1772,6 +1825,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   }
                 : { change: undefined, checklistState: ticks },
             );
+            const goesOn = resumed(get(), s.change, true);
+            if (goesOn) set(goesOn);
             followGuests();
             return before;
           },

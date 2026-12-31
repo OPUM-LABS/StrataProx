@@ -374,9 +374,11 @@ export const change: Translation<typeof en> = {
     replaced: (kind, host) =>
       kind === 'server'
         ? `Ersetzt: ${host}`
-        : kind === 'osd'
-          ? `Ceph-Disk auf ${host} ersetzt`
-          : `Boot-Disk auf ${host} ersetzt`,
+        : kind === 'pool-disk'
+          ? `Disk eines ZFS-Pools auf ${host} ersetzt`
+          : kind === 'osd'
+            ? `Ceph-Disk auf ${host} ersetzt`
+            : `Boot-Disk auf ${host} ersetzt`,
     version: (from, to) => `Proxmox VE ${from} → ${to}`,
     also: (areas) => `Geändert: ${areas}`,
     areas: {

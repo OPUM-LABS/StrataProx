@@ -79,7 +79,7 @@ export const lineHelp = {
     },
     zfs: {
       means: 'A disk of the pool failed or reports errors. The next one could take the pool along.',
-      todo: '`zpool status -x` names the disk. Order the same size, then replace it. Check that the backups are fresh before you begin.',
+      todo: 'The card for a disk in a ZFS pool, under Change, says which disk it is as far as the read tells, and has the steps. Order the same size, then replace it. Check that the backups are fresh before you begin.',
     },
     firewallOff: {
       means: 'The rules are there but filter nothing.',

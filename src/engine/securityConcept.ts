@@ -167,6 +167,12 @@ const RULES: Record<SecurityTopic, readonly string[]> = {
   updates: ['operations.no-subscription'],
 };
 
+/** Somebody is entered who gets it. */
+const reaches = (t: ReturnType<typeof targetsOf>[number]) => t.kind !== 'smtp' || t.to.length > 0;
+const NAMED = 8;
+const shortList = (names: readonly string[]) =>
+  `${names.slice(0, NAMED).join(', ')}${names.length > NAMED ? ` … (${names.length})` : ''}`;
+
 export function securityConcept(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -174,6 +180,8 @@ export function securityConcept(
   locale: Locale = 'en',
   /** HA watches only some of the guests. */
   someHa = false,
+  /** Those of a running cluster no backup brings back, by name. */
+  without: readonly string[] = [],
 ): SecurityRow[] {
   const t = MESSAGES[locale].engine.report.security;
   const p = t.planned;
@@ -201,6 +209,7 @@ export function securityConcept(
   const told = (id: QuestionId) => !asked.has(id);
   const has = (id: QuestionId) => told(id) && answer(id) !== 'no';
   const lacks = (id: QuestionId) => told(id) && answer(id) === 'no';
+  const heard = targetsOf(config).filter(hearsFailures);
   const separate = new Set(plan.assignments.map((a) => a.vlan)).size > 1;
   const found = (id: string) => evaluation.findings.some((f) => f.ruleId === id);
   const remote = d.usesPbs && b.pbsPlacement === 'remote';
@@ -256,7 +265,7 @@ export function securityConcept(
     },
     backup: {
       planned: [
-        d.hasBackup && p.backup,
+        d.hasBackup && (without.length > 0 ? p.backupSome(shortList(without)) : p.backup),
         otherPlace && b.offsiteCopy && p.offsite,
         otherPlace && !b.offsiteCopy && remote && p.remote,
         d.usesPbs && has('backupRights') && p.backupRights,
@@ -295,10 +304,13 @@ export function securityConcept(
       planned: [
         hasAdmin(config) && p.taskLog,
         s.syslogServer !== '' && p.syslog(s.syslogServer),
-        told('alerts') && targetsOf(config).some(hearsFailures) && p.alerts,
+        told('alerts') && heard.some(reaches) && p.alerts,
         config.monitoring.system !== 'none' && p.monitoring,
       ],
-      open: [told('syslog') && s.syslogServer === '' && o.noSyslog],
+      open: [
+        told('alerts') && heard.length > 0 && !heard.some(reaches) && o.alertsToNobody,
+        told('syslog') && s.syslogServer === '' && o.noSyslog,
+      ],
     },
     updates: {
       planned: [

@@ -31,6 +31,7 @@ import { openPage } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
+import { useNotice } from '../../store/notice.ts';
 import { localDay } from '../../lib/routines.ts';
 import { goToGuide } from '../../lib/scroll.ts';
 import type { RoundJob, RoundStep } from '../../lib/serviceTypes.ts';
@@ -704,6 +705,7 @@ function After({
   const out = round.for === 'maintenance';
   const record = useProject((s) => s.recordRoutine);
   const setRound = useProject((s) => s.setUpdateRound);
+  const say = useNotice((s) => s.say);
   const [who, setWho] = useState(recordedBy);
   const others = config.backup.solution.includes('pbs') || config.cluster.qdevice === 'available';
   const count = Object.keys(round.done).length;
@@ -715,6 +717,11 @@ function After({
         who: who.trim(),
         note: t.finish.note(count, round.order.length),
       });
+    if (out) {
+      const title = m.finished(hostOf(round.order[0]!));
+      record('maintenance', localDay(), { title, who: who.trim() });
+      say(title);
+    }
     setRound(undefined);
     onDone();
   };

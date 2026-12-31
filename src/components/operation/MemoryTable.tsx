@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { currentReads, type MemoryPeaks } from '../../model/serverFacts.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -44,7 +45,7 @@ export function MemoryTable() {
     p ? cell(key, t.of(num(p.ram.freeGb), num(p.ram.totalGb)), p.ram.at) : cell(key, null);
   return (
     <FormSection id="op-memory" title={t.title} description={t.text}>
-      <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
+      <PhoneTable className="bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <tr>
@@ -83,7 +84,7 @@ export function MemoryTable() {
             ))}
           </tbody>
         </table>
-      </div>
+      </PhoneTable>
     </FormSection>
   );
 }

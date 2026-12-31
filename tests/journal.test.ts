@@ -281,6 +281,22 @@ describe('what a request leaves in the log', () => {
     const dropped = await save(3, running);
     expect(entryText(dropped, en)).toBe('Cancelled the change “Replace pve2” in Nord');
     expect(await save(4, (p) => { running(p); p.config.cluster.nodeCount = 5; })).toMatchObject({ event: 'projectChanged' }); // prettier-ignore
+    // Something fails while one is open: it waits, and nobody begins it a second time.
+    const other = (p: ProjectData) => ({ name: 'Add pve4', startedAt: '2026-12-25T13:00:00.000Z', before: p.config }); // prettier-ignore
+    await save(5, (p) => {
+      running(p);
+      p.change = other(p) as never;
+    });
+    const repair = await save(6, (p) => {
+      change(p);
+      p.change!.paused = { change: other(p) as never, config: p.config, guests: [], ticks: {} };
+    });
+    expect(repair).toMatchObject({ event: 'changeBegun', detail: 'Replace pve2' });
+    const back = await save(7, (p) => {
+      running(p);
+      p.change = other(p) as never;
+    });
+    expect(back).toMatchObject({ event: 'changeDropped', detail: 'Replace pve2' });
   });
 
   it('has nothing when nobody changed anything, or it did not go through', async () => {

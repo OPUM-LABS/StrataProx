@@ -156,8 +156,8 @@ export const network = {
       `${devices}: it stands at another site, but its address is one of a network of this cluster. The servers look for it here and do not find it. Enter the address it has over there.`,
     device: (device: string, address: string, subnet: string) =>
       `${device} (${address}) is not in ${subnet}`,
-    detail: (devices: string) =>
-      `${devices}. Its traffic then goes through the gateway instead of directly: slower, and dependent on the router.`,
+    detail: (devices: string, free: string) =>
+      `${devices}. Its traffic then goes through the gateway instead of directly: slower, and dependent on the router.${free && ` Free in its network: ${free}. Enter it here, and give the device the same address.`}`,
   },
   'network.storage-beside': {
     label: 'Storages are in the storage network',

@@ -375,12 +375,14 @@ export const change = {
   log: {
     added: (hosts: string) => `Added: ${hosts}`,
     removed: (hosts: string) => `Removed: ${hosts}`,
-    replaced: (kind: 'osd' | 'boot-disk' | 'server', host: string): string =>
+    replaced: (kind: 'osd' | 'boot-disk' | 'pool-disk' | 'server', host: string): string =>
       kind === 'server'
         ? `Replaced: ${host}`
-        : kind === 'osd'
-          ? `Ceph disk replaced on ${host}`
-          : `Boot disk replaced on ${host}`,
+        : kind === 'pool-disk'
+          ? `Disk of a ZFS pool replaced on ${host}`
+          : kind === 'osd'
+            ? `Ceph disk replaced on ${host}`
+            : `Boot disk replaced on ${host}`,
     version: (from: number, to: number) => `Proxmox VE ${from} → ${to}`,
     also: (areas: string) => `Changed: ${areas}`,
     areas: {

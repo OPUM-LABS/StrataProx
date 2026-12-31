@@ -479,7 +479,8 @@ export const storage: Translation<typeof en> = {
     plannedLabel: 'Zu speichernde Daten (TB, optional)',
     plannedHint:
       'Summe aller Gast-Disks inklusive erwartetem Wachstum. Leer lassen, um die Prüfung zu überspringen.',
-    fromGuests: (size) => `Disks der Gäste übernehmen: ${size}`,
+    fromGuests: (size, gb) =>
+      `Disks der Gäste übernehmen: ${size} (${gb} GB, wie Proxmox VE zählt)`,
     plannedPlaceholder: 'z. B. 8',
     raw: 'Brutto',
     rawUniform: (osds, size) => `${osds} OSDs × ${size}`,

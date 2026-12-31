@@ -429,7 +429,7 @@ export const projects: Translation<typeof en> = {
     sectionText:
       'Der ganze Cluster ist verloren? Fang bei einer Nacht an, in der alles gut war. Ist nur ein Server oder eine Disk ausgefallen, nimm die Seite „Änderung“.',
     intro:
-      'Wenn der Cluster verloren ist, zum Beispiel nach einem Angriff oder Brand: StrataProx macht aus diesem Entwurf und dem Stand einer Nacht, die du wählst, ein neues Projekt. Dieses Projekt und deine Backups bleiben, wie sie sind.',
+      'Wenn der Cluster verloren ist, zum Beispiel nach einem Angriff oder Brand: StrataProx macht aus dieser Planung und dem Stand einer Nacht, die du wählst, ein neues Projekt. Dieses Projekt und deine Backups bleiben, wie sie sind.',
     back: 'Zurück',
     name: (lost) => `${lost} neu`,
     guide: 'In drei Schritten',
@@ -463,9 +463,9 @@ export const projects: Translation<typeof en> = {
     onlyLast:
       'Hier gibt es keine Nächte zur Auswahl. Das Projekt hat aber noch das letzte Auslesen seiner Server.',
     onlyDesign:
-      'Die Server dieses Projekts wurden nie ausgelesen. Das neue Projekt hat dann nur, was im Entwurf steht.',
+      'Die Server dieses Projekts wurden nie ausgelesen. Das neue Projekt hat dann nur, was in der Planung steht.',
     last: (at) => `Zuletzt ausgelesen: ${at}`,
-    design: 'Nur der Entwurf',
+    design: 'Nur die Planung',
     suggested: 'Vorschlag',
     had: (servers, guests) => `${servers} Server, ${guests === 1 ? '1 Gast' : `${guests} Gäste`}`,
     serversGone: (hosts) => `Antwortete nicht mehr: ${hosts}`,
@@ -477,7 +477,7 @@ export const projects: Translation<typeof en> = {
     returns: {
       title: 'Das kommt zurück',
       design: (servers) =>
-        `Der Entwurf ${servers === 1 ? 'des Servers' : `der ${servers} Server`}: Netzwerk, Speicher, Backup und Einstellungen`,
+        `Die Planung ${servers === 1 ? 'des Servers' : `der ${servers} Server`}: Netzwerk, Speicher, Backup und Einstellungen`,
       guests: (n) =>
         n === 1
           ? '1 VM oder Container in der Liste. Die Daten kommen aus den Backups.'
@@ -491,10 +491,10 @@ export const projects: Translation<typeof en> = {
     },
     look: {
       title: 'Schau dir das im neuen Projekt an',
-      text: 'Hier war es in jener Nacht anders als im Entwurf, oder der Entwurf kann es nicht zeigen.',
+      text: 'Hier war es in jener Nacht anders als in der Planung, oder die Planung kann es nicht zeigen.',
     },
     unread: (hosts) =>
-      `In jener Nacht nicht ausgelesen: ${hosts}. Für sie hat das neue Projekt nur, was im Entwurf steht.`,
+      `In jener Nacht nicht ausgelesen: ${hosts}. Für sie hat das neue Projekt nur, was in der Planung steht.`,
     never: {
       title: 'Das hatte StrataProx nie',
       text: 'Es muss von anderswo kommen oder von Hand eingerichtet werden:',
@@ -523,7 +523,7 @@ export const projects: Translation<typeof en> = {
       toServers: 'Zu den Servern',
       toList: 'Zur Liste der Gäste',
       noScript:
-        'Dafür hat StrataProx kein Skript, weil dieser Entwurf keinen Proxmox Backup Server hat. Hol sie von Hand aus deinen Backups zurück.',
+        'Dafür hat StrataProx kein Skript, weil diese Planung keinen Proxmox Backup Server hat. Hol sie von Hand aus deinen Backups zurück.',
       byHand: (host) =>
         `Führ dieses Skript auf ${host} aus: zuerst so, um zu sehen, welches Backup jeder Gast bekommt, dann mit --apply. Es startet keinen Gast und fasst keinen an, der da ist.`,
     },
@@ -535,7 +535,7 @@ export const projects: Translation<typeof en> = {
         'Nach einem Angriff: Finde heraus, wie er begann, und halte die neuen Server bis dahin vom alten Netz fern.',
         'Ebenfalls dann: neue Installationsdateien von Proxmox und überall neue Passwörter und Schlüssel, auch für StrataProx. Lass die alten Disks in Ruhe, wenn noch jemand den Vorfall untersuchen muss.',
         'Halte den Schlüssel der verschlüsselten Backups bereit. Ohne ihn sind sie nicht lesbar.',
-        'Andere Hardware? Ändere zuerst Server, Netzwerkkarten und Disks im Entwurf.',
+        'Andere Hardware? Ändere zuerst Server, Netzwerkkarten und Disks in der Planung.',
       ],
     },
   },
@@ -572,6 +572,8 @@ export const projects: Translation<typeof en> = {
       guide: 'So geht das Üben',
       sheet: 'Es hängt dort',
       self: 'Backup einrichten',
+      offsite: 'Es gibt eine',
+      noOffsite: 'Es gibt keine',
       sheetGo: 'Zum Blatt',
       rehearsal: 'Heute geübt',
     },
@@ -597,7 +599,7 @@ export const projects: Translation<typeof en> = {
           `Kein Backup, das sich wiederherstellen liesse, weil es fehlt, zu alt oder beschädigt ist: ${names}`,
         without: (names) => `Ohne Backup, und nach einem Verlust weg: ${names}`,
         failed: (names) => `Das letzte Backup schlug fehl auf ${names}.`,
-        none: 'Dieser Entwurf hat keine Backups. Nach einem Verlust wären alle Daten weg.',
+        none: 'Diese Planung hat keine Backups. Nach einem Verlust wären alle Daten weg.',
         accepted: (at) =>
           `Bewusst ohne Backup: Das Risiko wurde am ${at} akzeptiert. Nach einem Verlust wären alle Daten weg.`,
         looked: (at) =>
@@ -612,7 +614,7 @@ export const projects: Translation<typeof en> = {
         missing:
           'Alle Backups sind dort, wo der Cluster ist. Ein Brand oder Angriff kann beides treffen. Eine Kopie an einem anderen Ort, die vom Cluster aus niemand löschen kann, übersteht das.',
         unknown:
-          'Kein Auslesen sagt, ob eine Kopie der Backups an einem anderen Ort ist. Gibt es eine, trag sie im Entwurf ein.',
+          'Kein Lesen der Server sagt, ob eine Kopie der Backups an einem anderen Ort ist. Gibt es eine?',
         sameBuilding:
           'Die Kopie ist im selben Gebäude: Feuer oder Wasser können beide treffen. Eine Kopie in einem anderen Gebäude überlebt.',
         copyFailed:
@@ -635,16 +637,17 @@ export const projects: Translation<typeof en> = {
         missing:
           'Geht auch StrataProx verloren, sind alle Projekte und alle behaltenen Nächte weg. Es kann sich jede Nacht selbst sichern, mit einer Kopie auf einem anderen Computer.',
         old: 'Das letzte Backup von StrataProx oder seine Kopie hat nicht geklappt.',
-        later: 'Das erste folgt heute Nacht.',
+        later:
+          'StrataProx ist so eingerichtet, dass es sich jede Nacht sichert. Die erste Nacht steht noch aus.',
       },
       file: {
         title: 'Eine Rettungsdatei ausserhalb des Clusters',
         ok: (at) =>
           `Heruntergeladen am ${at}. Liegt sie auf einem anderen Computer, weg vom Cluster?`,
         missing:
-          'Der Entwurf, das letzte Auslesen und die Liste der Gäste in einer Datei. Damit kann jedes StrataProx den Neuaufbau beginnen, auch ein neues. Namen und Adressen stehen darin, aber keine Passwörter.',
+          'Die Planung, das letzte Auslesen und die Liste der Gäste in einer Datei. Damit kann jedes StrataProx den Neuaufbau beginnen, auch ein neues. Namen und Adressen stehen darin, aber keine Passwörter.',
         old: (at) => `Die letzte ist vom ${at}. Lade eine neue herunter.`,
-        changed: 'Der Entwurf wurde seit der letzten geändert. Lade eine neue herunter.',
+        changed: 'Die Planung wurde seit der letzten geändert. Lade eine neue herunter.',
       },
       notes: {
         title: 'Passwörter, Zertifikate und zweite Faktoren',
@@ -784,13 +787,13 @@ export const projects: Translation<typeof en> = {
   share: {
     withoutNames: 'Namen weglassen',
     withoutNamesText:
-      'Für ein Forum oder jemanden ausserhalb. Ohne Kunde, Firma und Einleitung, Personen, Mailadressen, deine Namen für Projekt, Server, Geräte, Räume und Speicher, eigene Texte und akzeptierte Risiken. IP-Adressen bleiben: Ohne sie sagt der Entwurf nichts aus.',
+      'Für ein Forum oder jemanden ausserhalb. Ohne Kunde, Firma und Einleitung, Personen, Mailadressen, deine Namen für Projekt, Server, Geräte, Räume und Speicher, eigene Texte und akzeptierte Risiken. IP-Adressen bleiben: Ohne sie sagt die Planung nichts aus.',
     holds: 'Was im Link steckt',
     never:
       'Nie darin: Preise, wer hilft, die Freigabe, die Lieferadresse, wer welche Aufgabe macht, Notizen zu Aufgaben und Tests, das Protokoll und wer ein Risiko akzeptiert hat.',
     contents: {
       design: (n) =>
-        `Der Entwurf mit ${n} Server${n === 1 ? '' : 'n'}, samt IP-Adressen und Netzwerken`,
+        `Die Planung mit ${n} Server${n === 1 ? '' : 'n'}, samt IP-Adressen und Netzwerken`,
       called: (names) => `Deine Namen, etwa ${names}`,
       parties: (names) => `Kunde und Firma: ${names}`,
       people: (names) => `Admins und Mailadressen: ${names}`,
@@ -1000,6 +1003,8 @@ export const projects: Translation<typeof en> = {
     },
     onlyGuests:
       'Nichts an der Planung ist Arbeit an den Servern. Es gibt aber Gäste zu erstellen oder zu ändern: Sie stehen unten.',
+    swapOnly: (host, storages) =>
+      `Nur ${host} hat ${storages}. Plane dieselben Disks für den neuen Server, oder verschieb zuerst auf einen anderen Speicher, was dort liegt: Geht ${host}, geht es mit.`,
     swapNext: (host) => `Der neue Server ist drin. Jetzt kann ${host} gehen`,
     swapNextText: 'Seine Gäste ziehen zuerst auf die anderen, dann verlässt er den Cluster.',
     quick: {
@@ -1011,7 +1016,8 @@ export const projects: Translation<typeof en> = {
       qdevice: 'Ein QDevice einrichten',
       'ceph-disks': 'Die Ceph-Disks ändern',
       storage: 'Einen Speicher hinzufügen',
-      hardware: 'Mehr RAM, CPU oder Netzwerk-Ports',
+      hardware: 'Mehr RAM oder CPU',
+      ports: 'Mehr oder schnellere Netzwerk-Ports',
     },
     quickText: {
       'guest-network':
@@ -1030,6 +1036,8 @@ export const projects: Translation<typeof en> = {
       storage: 'Ein NAS, ein SAN oder lokale Disks neben dem Speicher, den die Gäste jetzt nutzen.',
       hardware:
         'Ein Server nach dem anderen wird dafür ausgeschaltet; seine Gäste ziehen zuerst um.',
+      ports:
+        'Welche Ports jeder Server bekommt und was sie tragen. StrataProx nennt die Switch-Ports und Kabel dafür.',
     },
     quickName: {
       'guest-network': () => 'Ein Netz für VMs hinzufügen',
@@ -1041,6 +1049,7 @@ export const projects: Translation<typeof en> = {
       'ceph-disks': () => 'Ceph-Disks ändern',
       storage: () => 'Speicher hinzufügen',
       hardware: () => 'Neue Hardware',
+      ports: () => 'Neue Netzwerk-Ports',
     },
     ownTitle: 'Eine andere Änderung',
     ownText:
@@ -1081,11 +1090,10 @@ export const projects: Translation<typeof en> = {
     kinds: {
       osd: 'Eine Ceph-Disk',
       'boot-disk': 'Eine Boot-Disk',
+      'pool-disk': 'Eine Disk in einem ZFS-Pool',
       server: 'Ein ganzer Server',
     },
     poolRepair: {
-      title: 'Eine Disk in einem ZFS-Pool',
-      text: 'Sie wird auf ihrem Server getauscht, während der Pool weiterläuft. Die Planung bleibt, wie sie ist.',
       which: 'Welcher Pool?',
       option: (pool, host, bad) =>
         `${pool} auf ${host}${bad ? ' · eine Disk fehlt oder hat Fehler' : ''}`,
@@ -1098,25 +1106,44 @@ export const projects: Translation<typeof en> = {
       holds: 'Was darauf liegt:',
       suspects: 'Diese Disks des Pools melden selbst Probleme:',
       serial: (serial) => (serial ? `Seriennummer ${serial}` : 'keine Seriennummer'),
-      stepsTitle: 'Die Schritte',
       steps: {
-        backup: (pool) =>
-          `Schau, ob es von dem, was auf ${pool} liegt, ein frisches Backup gibt. Wenn nicht, mach zuerst eines: Die Reparatur liest jede Disk von Anfang bis Ende.`,
-        find: (host, pool) =>
-          `Auf ${host} nennt \`zpool status -v ${pool}\` die Disk: Bei ihr steht FAULTED, UNAVAIL oder DEGRADED, oder andere Zahlen als 0. Dieser Name ist unten <OLD>. Vergleich ihre Seriennummer mit dem Etikett, bevor du etwas herausziehst.`,
-        offline: (pool) =>
-          `Steckt sie noch, nimm sie aus dem Pool: \`zpool offline ${pool} <OLD>\``,
-        swap: 'Setz eine neue ein, mindestens so gross wie die alte. Bei den meisten Servern geht das im Betrieb; wenn nicht, verschieb zuerst die Gäste und schalte ihn aus.',
-        id: 'Such den Namen der neuen: `ls -l /dev/disk/by-id/ | grep -v part`. Der Name mit ihrer Seriennummer ist <NEW>.',
-        replace: (pool) =>
-          `Kopier die Daten hinüber: \`zpool replace ${pool} <OLD> /dev/disk/by-id/<NEW>\``,
-        wait: (pool) =>
-          `Warte, bis \`zpool status ${pool}\` kein „resilver“ mehr zeigt. Bei grossen Disks dauert das Stunden, sogar Tage. Zieh in dieser Zeit keine andere Disk.`,
-        clear: (pool) =>
-          `Zeigt er noch alte Fehler? \`zpool clear ${pool}\`. Lass StrataProx dann die Server erneut lesen.`,
+        onHost: (host) => `# auf ${host}:`,
+        findTitle: (pool) => `Die ausgefallene Disk von ${pool} finden`,
+        find: 'Der Pool sagt, welche Disk es ist. Vergleich ihre Seriennummer mit dem Etikett, bevor du etwas herausziehst.',
+        findStatus:
+          '# FAULTED, UNAVAIL oder DEGRADED, oder andere Zahlen als 0: der Name in dieser Zeile ist <OLD-DISK>',
+        findSerial: (disk) => `# ${disk} meldete selbst Probleme: ihre Namen`,
+        swapTitle: 'Die alte Disk herausnehmen und die neue einsetzen',
+        swap: 'Die neue ist mindestens so gross wie die alte. Bei den meisten Servern geht das im Betrieb; wenn nicht, verschieb zuerst die Gäste und schalte den Server aus.',
+        offline: '# falls sie noch steckt',
+        swapNow: '# die Disk tauschen, dann:',
+        id: '# der Name mit der Seriennummer der neuen ist <NEW-DISK>',
+        replaceTitle: (pool) => `Die neue Disk in ${pool} aufnehmen`,
+        replace: 'ZFS kopiert die Daten von selbst darauf. Alles auf dem Pool läuft weiter.',
+        replaceLook: '# jetzt steht „resilver“ da',
+        waitTitle: 'Warten, bis alles kopiert ist',
+        wait: 'Bei grossen Disks dauert das Stunden, sogar Tage. Zieh in dieser Zeit keine andere Disk.',
+        waitLook: '# fertig, sobald kein laufender „resilver“ mehr dasteht',
+        clear: '# nur wenn er noch alte Fehler zeigt',
+        anewTitle: (pool) => `${pool} neu erstellen und die Daten wiederherstellen`,
         alone:
-          'Dieser Pool hat keine zweite Kopie: Was auf der ausgefallenen Disk war, ist weg. Setz eine neue Disk ein, erstell den Pool neu und stell die Daten aus dem Backup wieder her.',
+          'Dieser Pool hat keine zweite Kopie: Was auf der ausgefallenen Disk war, ist weg. Setz eine neue Disk ein, erstell den Pool unter demselben Namen neu und stell die Daten aus dem Backup wieder her.',
       },
+      atRisk: (pool, guests) => `Auf ${pool} liegen: ${guests}.`,
+      noBackup: (guest) => `${guest}, ohne Backup`,
+    },
+    paused: {
+      while: (name) =>
+        `„${name}“ wartet so lange und geht dort weiter, wo sie steht, sobald die Reparatur abgeschlossen oder abgebrochen ist.`,
+      waits: (name) => `„${name}“ wartet`,
+      goesOn:
+        'Sie geht von selbst dort weiter, wo sie steht, sobald diese Reparatur abgeschlossen oder abgebrochen ist.',
+      begun: (steps) =>
+        `${steps === 1 ? 'Einer ihrer Schritte ist' : `${steps} ihrer Schritte sind`} schon erledigt, die Server können also von den Namen und Adressen hier abweichen: Dieser Plan richtet sich nach dem Cluster, wie er vor jener Änderung war.`,
+      one: (name) =>
+        `„${name}“ wartet schon. Schliess zuerst diese Reparatur ab oder brich sie ab, dann kommt die nächste.`,
+      back: (name) => `„${name}“ geht dort weiter, wo sie stand.`,
+      open: 'Ist etwas ausgefallen?',
     },
     serverLabel: 'Welcher Server?',
     noServer: 'Welcher Server?',
@@ -1134,15 +1161,19 @@ export const projects: Translation<typeof en> = {
       osd: 'Die ausgefallene Disk verlässt Ceph, sobald das sicher ist, dann kommt die neue hinein.',
       'boot-disk':
         'Eine Disk eines ZFS-Boot-Spiegels wird getauscht und die neue bootfähig gemacht. Der Server läuft weiter.',
+      'pool-disk':
+        'Sie wird auf ihrem Server getauscht, während der Pool weiterläuft. Die Planung bleibt, wie sie ist.',
       server:
         'Der tote Server wird ohne seine Mithilfe entfernt, dann unter seinem Namen neu installiert. Seine Gäste starten zuerst anderswo.',
     },
-    repairName: (kind, host) =>
+    repairName: (kind, host, pool = '') =>
       kind === 'osd'
         ? `Ein OSD auf ${host} ersetzen`
-        : kind === 'boot-disk'
-          ? `Eine Boot-Disk von ${host} ersetzen`
-          : `${host} ersetzen`,
+        : kind === 'pool-disk'
+          ? `Eine Disk von ${pool ? `${pool} auf ` : ''}${host} ersetzen`
+          : kind === 'boot-disk'
+            ? `Eine Boot-Disk von ${host} ersetzen`
+            : `${host} ersetzen`,
     nameLabel: 'Was ist die Änderung?',
     namePlaceholder: 'z. B. Einen vierten Server hinzufügen',
     nameHint: 'Ein kurzer Name; der Stand vorher wird später darunter aufbewahrt.',
@@ -1161,6 +1192,8 @@ export const projects: Translation<typeof en> = {
     cancel: 'Änderung abbrechen',
     cancelConfirm:
       'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
+    cancelPrepared:
+      'Sie steht wieder bei den vorbereiteten Änderungen, mit allem, was seither bearbeitet wurde.',
     cancelDropped: (guests) => `Seither geplant, das entfällt: ${guests}`,
     cancelRestored: (guests) => `Seither geändert, das geht zurück: ${guests}`,
     cancelled: (name) => `Die Änderung „${name}“ ist abgebrochen`,

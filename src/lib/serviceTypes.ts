@@ -652,7 +652,8 @@ export const ROUND_STEPS = {
   // One guest that does not work (Emergency); `guest` says which.
   guest: ['guest-start', 'guest-reboot', 'guest-force'],
   // Guests without a backup get into a job (engine/coverGuests.ts); `guests` says which.
-  backups: ['cover'],
+  // One guest is backed up right now (engine/backupNow.ts); `guest` says which.
+  backups: ['cover', 'save'],
 } as const;
 export type RoundKind = keyof typeof ROUND_STEPS;
 export type RoundStep = (typeof ROUND_STEPS)[RoundKind][number];

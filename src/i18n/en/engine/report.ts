@@ -66,6 +66,8 @@ export const report = {
   approved: {
     label: 'Checked and approved',
     not: 'not yet',
+    unbuilt: 'Not built yet',
+    unbuiltText: 'Planned only: nothing of this runs yet.',
     by: (who: string, on: string) => `Checked and approved by ${who}, on ${on}.`,
   },
   yes: 'Yes',
@@ -351,7 +353,7 @@ export const report = {
     switchPorts:
       'Worked out from the network cards of the servers, not read from the switches. To be checked there before use.',
     parts:
-      'Counted from what was read on the servers. Switches, cables and other machines are assumptions.',
+      'Counted from the design, which was taken from the servers. What was read on them last stands in the inventory. Switches, cables and other machines are assumptions.',
     setup:
       'For installing a server again or adding one. The servers of this cluster are set up already.',
     security: (date: string) =>
@@ -632,6 +634,8 @@ export const report = {
       dataDisksEncrypted: 'The data disks in the servers are encrypted.',
       certificate: 'The web interface has a trusted certificate.',
       backup: 'Backups are set up to run regularly.',
+      backupSome: (without: string) =>
+        `Backups are set up to run regularly, but not for all: these have none that brings them back: ${without}.`,
       offsite: 'A second copy is kept in another building.',
       remote: 'The backups are kept in another place.',
       backupRights: 'The servers can write backups, but not delete them.',
@@ -681,6 +685,7 @@ export const report = {
       noRestoreTest: 'Restoring is not tested regularly.',
       withoutUps: 'There is no UPS: a power failure stops all servers hard.',
       noUpdates: 'Updates are not installed regularly.',
+      alertsToNobody: 'Messages about failures are set up, but nobody is entered who gets them.',
       noSyslog: 'The logs are only on the servers themselves.',
     },
     people: {

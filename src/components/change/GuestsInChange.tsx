@@ -1,13 +1,12 @@
 import { ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { useGuestRows } from '../guests/useGuestRows.ts';
+import { useGuestWork } from './useGuestWork.ts';
 
 /** Guests that are planned or changed too: they have their own way, and must not be forgotten. */
 export function GuestsInChange() {
   const c = useT().projects.change.guests;
-  const rows = useGuestRows();
-  const open = rows.filter((r) => r.status === 'planned' || r.status === 'different');
+  const open = useGuestWork();
   if (open.length === 0) return null;
   const create = open.filter((r) => r.status === 'planned').length;
   return (

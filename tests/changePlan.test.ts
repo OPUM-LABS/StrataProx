@@ -399,9 +399,13 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     const step = repair(c, { kind: 'boot-disk', node: 1 }).change[0]!;
     expect(step.id).toBe('change.repair.pve1.boot');
     const at = lineOrder(step.commands!);
-    expect(at(/^sgdisk <HEALTHY-DISK> -R <NEW-DISK>/)).toBeLessThan(at(/^sgdisk -G/));
+    expect(
+      at(/^sgdisk \/dev\/disk\/by-id\/<HEALTHY-DISK> -R \/dev\/disk\/by-id\/<NEW-DISK>/),
+    ).toBeLessThan(at(/^sgdisk -G/));
     expect(at(/^sgdisk -G/)).toBeLessThan(at(/^zpool replace -f rpool/));
-    expect(at(/^zpool replace/)).toBeLessThan(at(/^proxmox-boot-tool format <NEW-DISK>-part2/));
+    expect(at(/^zpool replace/)).toBeLessThan(
+      at(/^proxmox-boot-tool format \/dev\/disk\/by-id\/<NEW-DISK>-part2/),
+    );
     expect(at(/proxmox-boot-tool format/)).toBeLessThan(at(/proxmox-boot-tool init/));
   });
 
@@ -494,6 +498,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
       'ceph-disks',
       'storage',
       'hardware',
+      'ports',
     ]);
     const two = sample('homelab-2-node');
     two.cluster.qdevice = 'none';

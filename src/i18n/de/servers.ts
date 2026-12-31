@@ -38,6 +38,7 @@ export const servers: Translation<typeof en> = {
   cpuText: (model, sockets, cores) =>
     `${sockets > 1 ? `${sockets} × ` : ''}${model}, ${cores} Kerne`,
   ram: 'RAM',
+  ramOf: (built, usable) => `${built} GB, davon ${usable} GB nutzbar`,
   gb: (n) => `${n} GB`,
   bios: 'BIOS',
   readAt: 'Zuletzt gelesen',

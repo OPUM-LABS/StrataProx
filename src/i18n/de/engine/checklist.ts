@@ -1126,7 +1126,7 @@ Danach:
 ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern genutzt werden, wenn es keine OEM-Lizenzen sind und sie in den letzten 90 Tagen nicht umgezogen sind.\n' : ''}Die alte Backup-Software behalten, falls alte Backups noch gelesen werden müssen.`,
   },
   'operate.firewall-check': {
-    title: 'Nachsehen, ob die Firewall an ist',
+    title: 'Nachlesen, was die Firewall durchlässt',
     detail:
       'Betrieb → Heute zeigt aus dem letzten Lesen, ob sie an ist; die Befehle zeigen es auf einem Server. Ist sie an, prüfen, ob die Regeln noch passen, dann diesen Schritt abhaken. Ist sie aus, sie nicht einfach einschalten: Proxmox VE sperrt dann alles, was bei den Servern hereinkommt, ausser ein paar Diensten aus ihrem eigenen lokalen Netz. Zuerst Regeln für jeden Dienst und jedes Admin-Netz schreiben, und sie nur mit offener Konsole auf einem Server (IPMI/iDRAC oder Bildschirm) einschalten.',
     statusComment: '# „enabled/running“ = sie ist an',

@@ -1218,6 +1218,7 @@ export const wizard = {
     note: 'What for',
     notePlaceholder: 'e.g. WAN',
     noPort: 'internal',
+    notThere: 'not on the servers',
     subnetHint:
       'Subnet: with one, the servers get an address on this bridge. For the VMs on it, none is needed.',
     noSubnet: 'servers have no address',
@@ -1654,6 +1655,8 @@ ${
 }
 5. Read the servers here once more: the red line is gone when all is well.`,
         command: (host: string) => `As a command, on ${host}`,
+        to: (host: string, storage: string) => `From ${host} to ${storage}.`,
+        inPve: 'Or in Proxmox VE, step by step',
       },
       title: 'Backups of the VMs and containers',
       question: 'Which of them would come back?',

@@ -359,10 +359,12 @@ function Item({
           ? t.fromDisk(i.name)
           : i.kind === 'deploy'
             ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
-            : i.kind === 'round' && i.does && i.state !== 'failed'
-              ? i.state === 'done' || i.state === 'stopped'
-                ? `${i.name}: ${run.ok[i.does]}`
-                : run.doing[i.does](i.name)
+            : i.kind === 'round' && i.does
+              ? i.state === 'failed'
+                ? run.notDone(i.name, run.do[i.does](i.name))
+                : i.state === 'done' || i.state === 'stopped'
+                  ? `${i.name}: ${run.ok[i.does]}`
+                  : run.doing[i.does](i.name)
               : i.kind === 'guest' && i.phase === 'preview'
                 ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
                 : i.state === 'stopped'

@@ -1128,7 +1128,7 @@ Then:
 ${windows ? 'The Windows licences of the old hosts may be used on the new servers if they are not OEM licences and were not moved within the last 90 days.\n' : ''}Keep the old backup software if you still need to read old backups.`,
   },
   'operate.firewall-check': {
-    title: 'Look whether the firewall is on',
+    title: 'Read what the firewall lets through',
     detail:
       'Operation → Today shows from the last read whether it is on; the commands show it on a server. If it is on, read whether the rules still fit, then tick this step. If it is off, do not just switch it on: from then on Proxmox VE blocks everything that comes in to the servers, apart from a few services from their own local network. Write rules for every service and every admin network first, and switch it on only with a console on a server open (IPMI/iDRAC or the screen).',
     statusComment: '# “enabled/running” = it is on',

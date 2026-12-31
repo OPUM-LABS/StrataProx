@@ -577,6 +577,8 @@ export const projects = {
       guide: 'How to rehearse',
       sheet: 'It hangs there',
       self: 'Set up the backup',
+      offsite: 'There is one',
+      noOffsite: 'There is none',
       sheetGo: 'To the sheet',
       rehearsal: 'Rehearsed today',
     },
@@ -616,8 +618,7 @@ export const projects = {
         ok: 'A copy of the backups is at another place.',
         missing:
           'All backups are where the cluster is. A fire or an attack can take both. A copy at another place, which nobody can delete from the cluster, survives.',
-        unknown:
-          'No read tells whether a copy of the backups is at another place. If there is one, say so in the design.',
+        unknown: 'No read tells whether a copy of the backups is at another place. Is there one?',
         sameBuilding:
           'The copy is in the same building: a fire or water can take both. A copy in another building survives.',
         copyFailed:
@@ -640,7 +641,8 @@ export const projects = {
         missing:
           'If StrataProx is lost too, every project and every kept night is gone. It can back itself up every night, with a copy on another computer.',
         old: 'The last backup of StrataProx, or its copy, did not work.',
-        later: 'The first one is made tonight.',
+        later:
+          'StrataProx is set up to back itself up every night. The first night is still to come.',
       },
       file: {
         title: 'A rescue file outside the cluster',
@@ -1003,6 +1005,8 @@ export const projects = {
     },
     onlyGuests:
       'Nothing in the design is work on the servers. There are guests to create or to change, though: they are named below.',
+    swapOnly: (host: string, storages: string) =>
+      `Only ${host} has ${storages}. Plan the same disks for the new server, or move what lies there to another storage first: when ${host} leaves, it goes with it.`,
     swapNext: (host: string) => `The new server is in. Now ${host} can leave`,
     swapNextText: 'Its guests move to the others first, then it leaves the cluster.',
     quick: {
@@ -1014,7 +1018,8 @@ export const projects = {
       qdevice: 'Set up a QDevice',
       'ceph-disks': 'Change the Ceph disks',
       storage: 'Add a storage',
-      hardware: 'More RAM, CPU or network ports',
+      hardware: 'More RAM or CPU',
+      ports: 'More or faster network ports',
     },
     quickText: {
       'guest-network':
@@ -1032,6 +1037,8 @@ export const projects = {
       'ceph-disks': 'More, fewer or other disks, without stopping the guests.',
       storage: 'A NAS, a SAN or local disks next to the storage the guests use now.',
       hardware: 'One server after the other is switched off for it; its guests move away first.',
+      ports:
+        'Which ports each server gets, and what they carry. StrataProx names the switch ports and cables for them.',
     },
     quickName: {
       'guest-network': () => 'Add a network for VMs',
@@ -1043,6 +1050,7 @@ export const projects = {
       'ceph-disks': () => 'Change the Ceph disks',
       storage: () => 'Add a storage',
       hardware: () => 'New hardware',
+      ports: () => 'New network ports',
     },
     ownTitle: 'Another change',
     ownText: 'Give it a name, then edit the design into what the cluster should look like.',
@@ -1083,12 +1091,11 @@ export const projects = {
     kinds: {
       osd: 'A Ceph disk',
       'boot-disk': 'A boot disk',
+      'pool-disk': 'A disk in a ZFS pool',
       server: 'A whole server',
     },
     /** A disk of a ZFS pool beside the system (engine/poolRepair.ts). */
     poolRepair: {
-      title: 'A disk in a ZFS pool',
-      text: 'It is swapped on its server while the pool goes on. The design stays as it is.',
       which: 'Which pool?',
       option: (pool: string, host: string, bad: boolean) =>
         `${pool} on ${host}${bad ? ' · a disk is missing or has errors' : ''}`,
@@ -1101,25 +1108,45 @@ export const projects = {
       holds: 'What lies on it:',
       suspects: 'These disks of the pool report trouble themselves:',
       serial: (serial: string) => (serial ? `serial number ${serial}` : 'no serial number'),
-      stepsTitle: 'The steps',
       steps: {
-        backup: (pool: string) =>
-          `Look whether what lies on ${pool} has a fresh backup. If not, make one first: the repair reads every disk from end to end.`,
-        find: (host: string, pool: string) =>
-          `On ${host}, \`zpool status -v ${pool}\` names the disk: it says FAULTED, UNAVAIL or DEGRADED, or has numbers other than 0 beside it. That name is <OLD> below. Compare its serial number with the label before you pull anything.`,
-        offline: (pool: string) =>
-          `If it is still in there, take it out of the pool: \`zpool offline ${pool} <OLD>\``,
-        swap: 'Put in a new one, at least as large as the old one. In most servers that goes while it runs; if not, move the guests away and switch it off first.',
-        id: 'Find the name of the new one: `ls -l /dev/disk/by-id/ | grep -v part`. The name with its serial number is <NEW>.',
-        replace: (pool: string) =>
-          `Copy the data over: \`zpool replace ${pool} <OLD> /dev/disk/by-id/<NEW>\``,
-        wait: (pool: string) =>
-          `Wait until \`zpool status ${pool}\` shows no “resilver” any more. With large disks that takes hours, even days. Do not pull another disk meanwhile.`,
-        clear: (pool: string) =>
-          `Does it still show old errors? \`zpool clear ${pool}\`. Then let StrataProx read the servers again.`,
+        onHost: (host: string) => `# on ${host}:`,
+        findTitle: (pool: string) => `Find the failed disk of ${pool}`,
+        find: 'The pool says which disk it is. Compare its serial number with the label before you pull anything.',
+        findStatus:
+          '# FAULTED, UNAVAIL or DEGRADED, or numbers other than 0: the name in that line is <OLD-DISK>',
+        findSerial: (disk: string) => `# ${disk} reported trouble itself: its names`,
+        swapTitle: 'Take the old disk out and put the new one in',
+        swap: 'The new one is at least as large as the old one. In most servers that goes while it runs; if not, move the guests away and switch the server off first.',
+        offline: '# if it is still in there',
+        swapNow: '# swap the disk, then:',
+        id: '# the name with the serial number of the new one is <NEW-DISK>',
+        replaceTitle: (pool: string) => `Take the new disk into ${pool}`,
+        replace: 'ZFS copies the data onto it by itself. Everything on the pool keeps running.',
+        replaceLook: '# now it says “resilver”',
+        waitTitle: 'Wait until everything is copied',
+        wait: 'With large disks that takes hours, even days. Do not pull another disk meanwhile.',
+        waitLook: '# finished once it no longer shows a “resilver” in progress',
+        clear: '# only if it still shows old errors',
+        anewTitle: (pool: string) => `Create ${pool} again and restore its data`,
         alone:
-          'This pool has no second copy: what was on the failed disk is gone. Put in a new disk, create the pool again, and restore its data from the backup.',
+          'This pool has no second copy: what was on the failed disk is gone. Put in a new disk, create the pool again under the same name, and restore its data from the backup.',
       },
+      /** In the step about backups: what is at risk. */
+      atRisk: (pool: string, guests: string) => `On ${pool} lie: ${guests}.`,
+      noBackup: (guest: string) => `${guest}, without a backup`,
+    },
+    /** Something fails while a change is open. */
+    paused: {
+      while: (name: string) =>
+        `“${name}” waits meanwhile and goes on where it stands, once the repair is finished or cancelled.`,
+      waits: (name: string) => `“${name}” waits`,
+      goesOn: 'It goes on by itself where it stands, once this repair is finished or cancelled.',
+      begun: (steps: number) =>
+        `${steps === 1 ? 'One of its steps is' : `${steps} of its steps are`} done already, so the servers may differ from the names and addresses here: this plan goes by the cluster as it was before that change.`,
+      one: (name: string) =>
+        `“${name}” waits already. Finish or cancel this repair first, then the next one.`,
+      back: (name: string) => `“${name}” goes on where it stood.`,
+      open: 'Has something failed?',
     },
     serverLabel: 'Which server?',
     noServer: 'Which server?',
@@ -1138,15 +1165,22 @@ export const projects = {
       osd: 'The failed disk leaves Ceph as soon as that is safe, then the new one comes in.',
       'boot-disk':
         'One disk of a ZFS boot mirror is swapped, and the new one is made bootable. The server keeps running.',
+      'pool-disk': 'It is swapped on its server while the pool goes on. The design stays as it is.',
       server:
         'The dead server is removed without its help, then installed again under its name. Its guests start elsewhere first.',
     },
-    repairName: (kind: 'osd' | 'boot-disk' | 'server', host: string) =>
+    repairName: (
+      kind: 'osd' | 'boot-disk' | 'pool-disk' | 'server',
+      host: string,
+      pool: string = '',
+    ) =>
       kind === 'osd'
         ? `Replace an OSD on ${host}`
-        : kind === 'boot-disk'
-          ? `Replace a boot disk of ${host}`
-          : `Replace ${host}`,
+        : kind === 'pool-disk'
+          ? `Replace a disk of ${pool ? `${pool} on ` : ''}${host}`
+          : kind === 'boot-disk'
+            ? `Replace a boot disk of ${host}`
+            : `Replace ${host}`,
     nameLabel: 'What is the change?',
     namePlaceholder: 'e.g. Add a fourth server',
     nameHint: 'A short name; the state before is later kept under it.',
@@ -1165,6 +1199,7 @@ export const projects = {
     cancel: 'Cancel the change',
     cancelConfirm:
       'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
+    cancelPrepared: 'It stands under the prepared changes again, with what was edited since.',
     cancelDropped: (guests: string) => `Planned since then, and dropped: ${guests}`,
     cancelRestored: (guests: string) => `Changed since then, and put back: ${guests}`,
     cancelled: (name: string) => `The change “${name}” is cancelled`,

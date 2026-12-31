@@ -6,7 +6,9 @@ import { diffProjects } from '../changePlan.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
 import { orderBefore, renumberRecord, renumberServers } from '../../model/serverOrder.ts';
 
-const orderOf = (change: Change) => orderBefore(change.before.cluster.nodeCount, change.moved);
+// During a repair, the one that waits may have moved a server to the end.
+const orderOf = (change: Change) =>
+  orderBefore(change.before.cluster.nodeCount, change.moved ?? change.paused?.change.moved);
 
 /**
  * The config the documents describe. While a change is open the project holds the target, which

@@ -201,7 +201,11 @@ export function healthLines(
           ? { state: 'pass', text: t.cephNoout }
           : { state: 'fail', help: 'noout', text: t.cephNooutLeft },
       );
-    else if (failed && failed.kind !== 'boot-disk' && health === 'HEALTH_WARN')
+    else if (
+      failed &&
+      (failed.kind === 'osd' || failed.kind === 'server') &&
+      health === 'HEALTH_WARN'
+    )
       // Whether it is only the failed part is for a person to tell.
       lines.push({ state: 'unknown', text: t.cephExpected(`${health}${what}`) });
     else if (during && health === 'HEALTH_WARN')

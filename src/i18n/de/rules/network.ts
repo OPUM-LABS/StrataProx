@@ -134,8 +134,8 @@ export const network: Translation<typeof en> = {
     detailFar: (devices) =>
       `${devices}: Das Gerät steht an einem anderen Standort, seine Adresse gehört aber zu einem Netz dieses Clusters. Die Server suchen es hier und finden es nicht. Trag die Adresse ein, die es dort hat.`,
     device: (device, address, subnet) => `${device} (${address}) liegt nicht in ${subnet}`,
-    detail: (devices) =>
-      `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.`,
+    detail: (devices, free) =>
+      `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.${free && ` Frei in seinem Netz: ${free}. Trag sie hier ein, und gib dem Gerät dieselbe Adresse.`}`,
   },
   'network.storage-beside': {
     label: 'Speicher liegen im Speichernetz',

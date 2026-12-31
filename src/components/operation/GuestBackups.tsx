@@ -7,6 +7,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -63,7 +64,7 @@ export function GuestBackups() {
       )}
       {!known && list.length > 0 && <p className="text-sm">{s.notTold}</p>}
       {list.length > 0 && (
-        <div className="relative overflow-x-auto">
+        <PhoneTable>
           <table className="w-full text-left text-sm">
             <thead className={muted}>
               <tr className={row}>
@@ -80,7 +81,7 @@ export function GuestBackups() {
               ))}
             </tbody>
           </table>
-        </div>
+        </PhoneTable>
       )}
       {list.length > first && (
         <Button className="w-fit" aria-expanded={all} onClick={() => setAll(!all)}>

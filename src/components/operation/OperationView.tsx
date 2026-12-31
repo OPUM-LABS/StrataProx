@@ -1,3 +1,4 @@
+import { Banner } from '../ui/Banner.tsx';
 import { countReady, withoutBackups } from '../../engine/readiness.ts';
 import { ArrowRight, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
@@ -19,6 +20,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { LineBox, LineGroup } from '../ui/Lines.tsx';
 import { DoubtNote } from './DoubtNote.tsx';
 import { LastRead } from './LastRead.tsx';
+import { Notice } from './Notice.tsx';
 import { OpenRounds } from './OpenRounds.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskList } from './TaskList.tsx';
@@ -32,6 +34,7 @@ export function OperationView() {
   const alone = useProject((s) => s.config.cluster.deployment === 'standalone');
   return (
     <OperationPage title={o.today} intro={o.todayText}>
+      <Notice />
       <Verdict verdict={day.verdict} alone={alone} news={day.news} />
       <OpenRounds rounds={day.rounds} />
       <Glance day={day} />
@@ -85,7 +88,7 @@ function Glance({ day }: { day: Day }) {
       <Tile
         route={{ view: 'updates' }}
         title={t.guided.updates.section}
-        level={n.updates === null ? 'unknown' : n.updates > 0 ? 'warn' : 'good'}
+        level={day.doubt || n.updates === null ? 'unknown' : n.updates > 0 ? 'warn' : 'good'}
         lines={[n.updates === null ? g.unknown : g.updates(n.updates, n.servers)]}
       />
       <Tile
@@ -207,6 +210,8 @@ function Today({ day }: { day: Day }) {
     risks,
     unknown,
     doubt,
+    differs,
+    before,
   } = day;
   const { card, dialog } = useRisks();
   const unread = state.readAt === '';
@@ -221,6 +226,7 @@ function Today({ day }: { day: Day }) {
     ...(counts.critical + counts.warning > 0
       ? [{ text: o.open.design(counts.critical, counts.warning), route: { view: 'health' } as const }] // prettier-ignore
       : []),
+    ...(differs > 0 ? [{ text: o.open.against(differs), route: { view: 'check' } as const }] : []),
     ...(loss.open > 0
       ? [{ text: o.open.loss(loss.open, loss.total), route: { view: 'loss' } as const }]
       : []),
@@ -229,6 +235,11 @@ function Today({ day }: { day: Day }) {
   return (
     <FormSection id="op-today" terms={['osd', 'garbageCollection']} title={o.now}>
       <DoubtNote readAt={state.readAt} failedAt={failedAt} />
+      {before && (
+        <Banner tone="warning" title={o.readBefore(before)}>
+          <p>{o.readBeforeText}</p>
+        </Banner>
+      )}
       {quiet && <p className="text-sm">{o.nothingDue}</p>}
       {(unread || (state.stale && !failedAt)) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">

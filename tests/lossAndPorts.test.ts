@@ -148,12 +148,17 @@ describe('disks that were read', () => {
     expect(pool).toMatchObject({ name: 'archive', well: false, alone: false });
     expect(pool!.suspects.map((d) => d.serial)).toEqual(['S-OLD']);
     for (const l of ['en', 'de'] as const) {
-      const steps = poolSteps(pool!, l).join('\n');
-      expect(steps).toContain('`zpool replace archive <OLD> /dev/disk/by-id/<NEW>`');
-      expect(steps).toContain('`zpool status -v archive`');
+      const steps = poolSteps(pool!, l)
+        .flatMap((s) => s.commands)
+        .join('\n');
+      expect(steps).toContain('zpool replace archive <OLD-DISK> /dev/disk/by-id/<NEW-DISK>');
+      expect(steps).toContain('zpool status -v archive   #');
+      expect(steps).toContain('grep S-OLD');
     }
     // Without a second copy there is nothing to copy over.
-    expect(poolSteps({ ...pool!, alone: true }, 'en').join()).not.toContain('zpool replace');
+    expect(JSON.stringify(poolSteps({ ...pool!, alone: true }, 'en'))).not.toContain(
+      'zpool replace',
+    );
   });
 
   it('say that Proxmox VE is there, whatever was said when the project began', () => {

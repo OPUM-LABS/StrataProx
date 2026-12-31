@@ -6,6 +6,9 @@ import { StepsLocked } from './stepsLocked.ts';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useExpert } from '../../lib/expert.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
+import { blanksIn, fillBlanks } from '../../lib/blanks.ts';
+import { useBlanks } from '../../store/blanks.ts';
+import { Blanks } from './Blanks.tsx';
 import { EraseCommands } from './EraseCommands.tsx';
 import { useT } from '../../i18n/index.ts';
 import { keepInView, setFolded } from '../../lib/sections.ts';
@@ -153,11 +156,27 @@ function PlanStepItem({
 }
 
 /** Commands, files and views of a step. */
-export function StepBody({ step }: { step: PlanStep }) {
+export function StepBody({ step: given }: { step: PlanStep }) {
   const t = useT();
+  const change = useProject((s) => s.change?.startedAt ?? '');
+  const values = useBlanks((s) => s.given);
+  // The steps of a repair are about one and the same disk.
+  const scope = `${change} ${given.id.startsWith('change.repair.') ? 'repair' : given.id}`;
+  const blanks = given.id.startsWith('change.') && given.commands ? blanksIn(given.commands) : [];
+  const step =
+    blanks.length === 0
+      ? given
+      : {
+          ...given,
+          commands: fillBlanks(
+            given.commands!,
+            Object.fromEntries(blanks.map((b) => [b, values[`${scope} ${b}`] ?? ''])),
+          ),
+        };
   const commandLines = step.commands?.split('\n').length ?? 0;
   return (
     <>
+      {blanks.length > 0 && <Blanks of={blanks} scope={scope} />}
       {step.commands &&
         (step.listing || commandLines > MAX_INLINE_LINES ? (
           <CodeBlock

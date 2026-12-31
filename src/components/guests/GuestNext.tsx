@@ -1,5 +1,6 @@
 import { type GuestStatus, planAgain, takeLiveValues } from '../../engine/guestStatus.ts';
 import type { GuestCheck } from '../../engine/guestCompare.ts';
+import { changedSince } from '../../engine/changeGuests.ts';
 import { sameKind } from '../../engine/guestCompare.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToElement } from '../../lib/focusField.ts';
@@ -31,6 +32,11 @@ export function GuestNext({
   const removeGuest = useProject((p) => p.removeGuest);
   const { open } = useGuestActions();
   const way = useGuestWay();
+  const name = useProject((p) => p.change?.name);
+  const guests = useProject((p) => p.guests);
+  const before = useProject((p) => p.change?.guests);
+  /** What differs is what the open change is to make of it. */
+  const wanted = status === 'different' && before !== undefined && changedSince(guests, before).has(guest.id); // prettier-ignore
   if (status === 'gone')
     return (
       <Banner tone="warning" title={s.goneTitle(1)}>
@@ -62,9 +68,13 @@ export function GuestNext({
     <div className="flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 px-4 py-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <GuestStatusTag status={status} />
+          <GuestStatusTag status={wanted ? 'planned' : status} />
           <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-            {status === 'planned' ? s.planned[way] : s.text[status]}
+            {status === 'planned'
+              ? s.planned[way]
+              : wanted && name
+                ? s.inChange(name)
+                : s.text[status]}
           </p>
         </div>
         <span className="flex flex-wrap gap-2">
@@ -73,7 +83,7 @@ export function GuestNext({
               <Button onClick={() => goToSection('guest-commands')}>
                 {s.changeServer(live.node)}
               </Button>
-              {sameKind(guest, live) && (
+              {!wanted && sameKind(guest, live) && (
                 <Button onClick={() => onSave(takeLiveValues(guest, live))}>{s.takeValues}</Button>
               )}
             </>

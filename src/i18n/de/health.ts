@@ -202,6 +202,7 @@ export const health: Translation<typeof en> = {
     mustFix: 'In der Planung korrigieren: So kann es nicht funktionieren',
     goToSetting: 'Zur Einstellung',
     goToGuests: 'Gäste zeigen',
+    goToBackups: 'In einen Job aufnehmen',
     readAt: (date) => `Am ${date} von den Servern gelesen`,
     decideAgain: 'Neu entscheiden',
     hide: 'Ausblenden',

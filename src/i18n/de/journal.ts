@@ -64,6 +64,7 @@ export const journal: Translation<typeof en> = {
   noRights: 'nichts',
   steps: {
     cover: 'Gäste in einen Backup-Job aufnehmen',
+    save: 'einen Gast sichern',
     order: 'die Reihenfolge setzen, in der die Gäste starten',
     look: 'den Blick in VMs erlauben',
     'look-off': 'den Blick in VMs beenden',

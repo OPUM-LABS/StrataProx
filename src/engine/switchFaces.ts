@@ -413,6 +413,38 @@ function withRoomFor(
 }
 
 /**
+ * Ports the cables need that the switches of a running cluster had no use for until now: nobody
+ * has said yet whether they have them. With their real ports entered: what finds none there.
+ */
+export function portsBeyond(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): {
+  id: SwitchId;
+  title: string;
+  ports: { speed: NicSpeed; plug: SwitchPlug; count: number }[];
+}[] {
+  const { drawn } = config.network.switch;
+  return switchFaces(config, plan, {}, locale, true).flatMap((f) => {
+    const had = drawn?.[f.id]?.groups.length;
+    if (f.guessed && had === undefined) return [];
+    // Those of the groups that were added for them.
+    const cables = f.guessed
+      ? f.ports.flatMap((p) => (p.cable && p.group >= had! ? [p.cable] : []))
+      : f.homeless;
+    const ports = new Map<string, { speed: NicSpeed; plug: SwitchPlug; count: number }>();
+    for (const c of cables) {
+      const speed = c.speed ?? '1G';
+      const plug = c.plug ?? usualPlug(speed);
+      const at = ports.get(`${speed} ${plug}`) ?? { speed, plug, count: 0 };
+      ports.set(`${speed} ${plug}`, { ...at, count: at.count + 1 });
+    }
+    return ports.size > 0 ? [{ id: f.id, title: f.title, ports: [...ports.values()] }] : [];
+  });
+}
+
+/**
  * Every switch of the design as they stand in the rack, with its cables and, once somebody said
  * which it has, its ports. `suggest`: with ports that would do, until then.
  */

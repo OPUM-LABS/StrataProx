@@ -1,3 +1,4 @@
+import { freeAddressIn } from '../addressPlan.ts';
 import { networkLabel, routedNetworks } from '../router.ts';
 import { mtuDiffers } from '../perServer.ts';
 import type { Locale } from '../../i18n/types.ts';
@@ -777,6 +778,7 @@ export const networkRules: Rule[] = [
         title: r.title,
         detail: r.detail(
           devices.map((d) => r.device(d.label, d.address, d.network!.subnet)).join('; '),
+          freeAddressIn(config, plan, devices[0]!.network!.subnet) ?? '',
         ),
         inputs: { addresses: devices.map((d) => `${d.key}=${d.address}`).join('|') },
         field: deviceField(devices[0]!.key),

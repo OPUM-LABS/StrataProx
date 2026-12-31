@@ -39,7 +39,7 @@ export const live: Translation<typeof en> = {
     label: 'Keine Daten ausserhalb der Backups von Proxmox VE',
     title: 'Daten ohne bekanntes Backup',
     folder: 'in einen Container eingebundener Ordner',
-    pool: 'ZFS-Pool, der kein Storage in Proxmox VE ist',
+    pool: 'ZFS-Pool, der kein Speicher in Proxmox VE ist',
     detail:
       'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern; geschieht das schon, akzeptieren.',
   },

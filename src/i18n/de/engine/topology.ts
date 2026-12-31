@@ -157,6 +157,7 @@ export const topology: Translation<typeof en> = {
     links: (n) => `${n} ${n === 1 ? 'Link' : 'Links'} nicht ganz aktiv`,
     storages: (n) => `${n} Speicher nicht überall aktiv`,
     unread: (hosts) => `Noch nicht eingelesen: ${hosts}.`,
+    notThere: (what) => `In der Planung, aber nicht auf den Servern: ${what}.`,
   },
   signs: {
     label: 'Zeichen',

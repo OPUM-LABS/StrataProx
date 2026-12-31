@@ -1,4 +1,5 @@
 import { jobCommand } from './backupJobs.ts';
+import { backupNowCommand, backupNowWay, type NowWay } from './backupNow.ts';
 import { coverWay, idsOfJob, uncoveredGuests, type CoverWay } from './coverGuests.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -86,7 +87,8 @@ export function roundScript(
   if (step === 'restart')
     return { host, script: restart(host, partsOf(config).length === 2, hasCeph(config), say) };
   const body = bodyOf(project, config, task, host, locale, say);
-  return body === null ? null : { host, script: detached(host, body, say) };
+  const what = MESSAGES[locale].guided.run.do[step](host);
+  return body === null ? null : { host, script: detached(host, body, say, what) };
 }
 
 type Say = ReturnType<typeof messages>;
@@ -120,6 +122,10 @@ function bodyOf(
   if (kind === 'services') {
     const lines = startupLines({ ...project, config }).filter((l) => l.node === host && !l.ha);
     return lines.length > 0 ? order(lines, s) : null;
+  }
+  if (step === 'save') {
+    const way = backupNowWay(config, project.servers, guest);
+    return way && way.guest.node === host ? save(way, s) : null;
   }
   if (kind === 'backups') {
     const way = coverWay({ config, servers: project.servers });
@@ -216,11 +222,23 @@ echo "== $HOST"
 [ "$(hostname -s)" = "$HOST" ] || { ${say(m.otherHost, '"$(hostname -s)"', '"$HOST"')}; exit ${ROUND_BLOCKED}; }
 [ "$(id -u)" = 0 ] || [ -n "$ROOT" ] || { ${say(m.root)}; exit ${ROUND_BLOCKED}; }`;
 
+/** Where the step that runs stands, and which one it is. */
+const WHICH = `DIR=$ROOT/run/strataprox-round
+which_one() { cat "$DIR/what" 2>/dev/null || echo '?'; }
+since() { date -r "$DIR/step" +%H:%M 2>/dev/null || echo '?'; }`;
+const busy = ({ m, say }: Say) => say(m.busy, '"$(which_one)"', '"$(since)"');
+
 /**
  * Starts the step as a unit of systemd and shows what it prints. With \`--follow\` it starts
  * nothing: it goes on showing the one that runs, or how it ended.
  */
-function detached(host: string, body: string, s: Say): string {
+function detached(
+  host: string,
+  body: string,
+  s: Say,
+  /** What it is called, for whoever finds it still running. */
+  what: string,
+): string {
   const { m, say } = s;
   const step = `#!/bin/bash
 ${HEAD}
@@ -232,7 +250,7 @@ ${body}
   return `#!/bin/bash
 ${HEAD}
 ${rightServer(host, s)}
-DIR=$ROOT/run/strataprox-round
+${WHICH}
 UNIT=strataprox-round
 runs() { systemctl is-active -q "$UNIT.service"; }
 NEW=$(mktemp) || exit 1
@@ -241,12 +259,12 @@ cat > "$NEW" <<'STRATAPROX_STEP'
 ${step}STRATAPROX_STEP
 same() { cmp -s "$NEW" "$DIR/step"; }
 if runs; then
-  same || { ${say(m.busy)}; exit ${ROUND_BLOCKED}; }
+  same || { ${busy(s)}; exit ${ROUND_BLOCKED}; }
 elif [ "\${1:-}" = --follow ]; then
   { same && [ -f "$DIR/code" ]; } || exit ${ROUND_GONE}
 else
   rm -rf "$DIR"
-  (umask 077; mkdir -p "$DIR") && cp "$NEW" "$DIR/step" && : > "$DIR/log" || exit 1
+  (umask 077; mkdir -p "$DIR") && cp "$NEW" "$DIR/step" && printf '%s' ${sq(what)} > "$DIR/what" && : > "$DIR/log" || exit 1
   systemd-run -q --collect --unit="$UNIT" /bin/bash -c 'bash "$1/step" > "$1/log" 2>&1 < /dev/null; echo $? > "$1/new"; mv "$1/new" "$1/code"' strataprox "$DIR" || exit 1
 fi
 n=0
@@ -414,6 +432,16 @@ done
 [ "$BAD" -eq 0 ] || exit 1`;
 }
 
+/** A backup of one guest right now. It is looked where it is, as it can have moved since the read. */
+function save(way: NowWay, { m, say }: Say): string {
+  const { id } = way.guest;
+  return `AT=$(node_of ${id}) || { ${say(m.guestGone, String(id))}; exit ${ROUND_BLOCKED}; }
+[ "$AT" = "$HOST" ] || { ${say(m.guestElsewhere, String(id), '"$AT"')}; exit ${ROUND_BLOCKED}; }
+pvesm status --storage ${way.storage} 2>/dev/null | awk 'NR > 1 && $3 == "active" { ok = 1 } END { exit !ok }' || { ${say(m.saveNoStorage, way.storage)}; exit ${ROUND_BLOCKED}; }
+${backupNowCommand(way)} || { ${say(m.notSaved, '"$(named ' + id + ')"')}; exit 1; }
+${say(m.saved, '"$(named ' + id + ')"', way.storage)}`;
+}
+
 /** Puts the tag on these VMs that lets StrataProx look into them, or takes it away again. */
 function look(mine: Pick<LiveGuest, 'id'>[], on: boolean, { m, say, bad }: Say): string {
   return `mark() {
@@ -524,7 +552,8 @@ function restart(host: string, alone: boolean, ceph: boolean, s: Say): string {
 ${HEAD}
 ${rightServer(host, s)}
 ${HELPERS}
-! systemctl is-active -q strataprox-round.service || { ${say(m.busy)}; exit ${ROUND_BLOCKED}; }
+${WHICH}
+! systemctl is-active -q strataprox-round.service || { ${busy(s)}; exit ${ROUND_BLOCKED}; }
 ${alone ? '' : `now=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}${ceph ? mayStop(s) : ''}systemd-run -q --collect --on-active=3 systemctl reboot || exit 1
 ${say(m.restarts)}
 echo "strataprox-boot $(cat "$ROOT/proc/sys/kernel/random/boot_id")"

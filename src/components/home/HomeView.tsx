@@ -158,7 +158,9 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
             : o.rounds.titles[round.kind] + (round.kind === 'change' ? `: ${round.name}` : ''),
           text: round.waits
             ? round.waits.what
-            : round.kind !== 'change' && round.name && o.rounds.at[round.kind](round.name),
+            : round.kind !== 'change' &&
+              round.name &&
+              o.rounds.at[round.kind](round.name, round.begun),
           ...{ go: to(round.route), label: next.goOn },
         };
       }
@@ -166,7 +168,13 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         return {
           tone: 'unknown',
           title: item.never ? next.read.never : next.read.again,
-          text: item.never ? o.neverRead : item.failed ? next.read.failed : o.oldRead,
+          text: item.never
+            ? o.neverRead
+            : item.before
+              ? `${o.readBefore(item.before)}.`
+              : item.failed
+                ? next.read.failed
+                : o.oldRead,
           ...{ go: to({ view: 'connections' }), label: next.show },
         };
       case 'due':

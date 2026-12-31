@@ -1,3 +1,4 @@
+import { goesOn } from '../../lib/useScrollCurrentIntoView.ts';
 import {
   ArrowRightLeft,
   BookOpen,
@@ -232,7 +233,7 @@ export function GuestsRail() {
         <ul
           ref={list}
           onScroll={count}
-          className="flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto"
+          className={`flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto ${goesOn}`}
         >
           <li className="shrink-0">
             <a {...link(undefined)}>{r.all}</a>

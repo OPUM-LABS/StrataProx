@@ -199,6 +199,7 @@ export function projectWithoutNames(project: ProjectData): ProjectData {
       ? {
           change: {
             ...{ ...change, name: NAMELESS_CHANGE, guests: undefined, by: undefined },
+            ...{ paused: undefined, prepared: undefined },
             before: configWithoutNames(change.before),
           },
         }

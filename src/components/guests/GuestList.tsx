@@ -18,6 +18,7 @@ import { goToElement } from '../../lib/focusField.ts';
 import { toHash, useRoute } from '../../lib/hashNav.ts';
 import { GUEST_TAG } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -187,7 +188,7 @@ export function GuestList() {
             )}
           </p>
           {rows.length > 0 && (
-            <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
+            <PhoneTable className="bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
               <table className="w-full text-sm">
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
@@ -213,7 +214,7 @@ export function GuestList() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </PhoneTable>
           )}
           <p className="text-sm font-medium">
             {l.total(total.count)}: {l.size(total.cores, num(total.memoryGb), num(total.diskGb))}

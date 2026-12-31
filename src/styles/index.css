@@ -750,3 +750,72 @@
     }
   }
 }
+
+/* On a phone the rows of a table are blocks (ui/PhoneTable.tsx): each fact under its heading. */
+@media screen and (width < 40rem) {
+  .phone-table > table {
+    display: block;
+    min-width: 0;
+  }
+  .phone-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* What sorts the table stays in reach. */
+  .phone-table thead:has(button) {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .phone-table thead:has(button) tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+  .phone-table thead:has(button) th {
+    width: auto;
+    min-width: 0;
+  }
+  .phone-table tbody,
+  .phone-table tbody tr {
+    display: block;
+  }
+  .phone-table tbody tr {
+    padding-block: 0.5rem;
+  }
+  .phone-table tbody :is(td, th) {
+    display: flow-root;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0.125rem 0.5rem;
+    text-align: right;
+    white-space: normal;
+  }
+  .phone-table tbody :is(td, th):first-child {
+    font-weight: 600;
+    text-align: left;
+  }
+  /* A dash tells nothing where no column has to be kept. */
+  .phone-table tbody :is(td, th):is(:empty, [data-none]) {
+    display: none;
+  }
+  .phone-table tbody :is(td, th)[data-label]:not([data-label=''])::before {
+    float: left;
+    margin-right: 1rem;
+    color: var(--color-slate-600);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    text-align: left;
+    content: attr(data-label);
+  }
+  .dark .phone-table tbody :is(td, th)[data-label]:not([data-label=''])::before {
+    color: var(--color-slate-400);
+  }
+}

@@ -216,7 +216,8 @@ describe('the steps on a server', SCRIPT_TEST, () => {
     expect([again.status, again.out]).toEqual([0, first.out]);
     expect(box.log()).toEqual([]);
     writeFileSync(box.at('pid'), String(process.pid));
-    expect(run({ step: 'empty' })).toMatchObject({ status: 3, out: expect.stringContaining('Another step') }); // prettier-ignore
+    // It says which one, and since when.
+    expect(run({ step: 'empty' })).toMatchObject({ status: 3, out: expect.stringMatching(/still at work on this server: “Install the updates on pve1 now”, since \d\d:\d\d/) }); // prettier-ignore
     expect(run({ step: 'restart' }).status).toBe(3);
   });
 

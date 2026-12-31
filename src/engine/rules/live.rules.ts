@@ -1,3 +1,5 @@
+import { plannedJobs } from '../../model/backupTargets.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { formatTb } from '../cephCapacity.ts';
@@ -48,6 +50,18 @@ function guestRule(
   };
 }
 
+/** A job of the open change has this guest that no job of today's design has. */
+function inPlannedJob({ config, before }: RuleContext, g: LiveGuest): boolean {
+  if (!before) return false;
+  const has = (c: ProjectConfig) =>
+    plannedJobs(c).some(
+      (j) =>
+        (!j.node || j.node === g.node) &&
+        (j.all ? !j.guests.includes(g.id) : !j.pool && j.guests.includes(g.id)),
+    );
+  return has(config) && !has(before);
+}
+
 export const liveRules: Rule[] = [
   {
     id: 'live.guest-backup',
@@ -66,6 +80,8 @@ export const liveRules: Rule[] = [
             (hit) => (hit.some((g) => g.running) ? 'warning' : 'info'),
             (g) => {
               const backup = g.check?.backup;
+              // In the open change it gets into a job: then it is planned, and no gap of the design.
+              if (backup === false && inPlannedJob(ctx, g)) return false;
               return typeof backup === 'boolean' ? !backup : null;
             },
             (g) => (g.running ? '' : ctx.t.live.off),

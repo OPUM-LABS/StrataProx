@@ -43,6 +43,7 @@ export const guided = {
       'guest-reboot': () => 'Restart it now',
       'guest-force': () => 'Switch it off hard and start it again',
       cover: () => 'Put them into the job now',
+      save: () => 'Back it up now',
     },
     doing: {
       lists: () => 'Every server looks for updates …',
@@ -68,6 +69,7 @@ export const guided = {
       'guest-reboot': () => 'It shuts down and starts again …',
       'guest-force': () => 'It is switched off and starts again …',
       cover: () => 'They get into the job …',
+      save: () => 'The backup is being made …',
     },
     waits: (host: string) =>
       `${host} restarts. StrataProx waits until it is back, 20 minutes at most.`,
@@ -99,6 +101,7 @@ export const guided = {
       'guest-reboot': 'It started again. Look whether its login shows.',
       'guest-force': 'It started again. Look whether its login shows.',
       cover: 'They are in the job.',
+      save: 'The backup is made.',
     },
     result: {
       unwell:
@@ -112,6 +115,8 @@ export const guided = {
       notBack:
         'It did not come back within 20 minutes. Look at its console. When it runs again, go on and read it in the next step.',
     },
+    /** In the list of activities: the step by its button, and that it failed. */
+    notDone: (host: string, step: string) => `${host}: “${step}” did not go through`,
     nothingNew: 'Nothing was waiting: there was nothing to install.',
     settles: (host: string) =>
       `${host} is back. StrataProx waits until everything on it is well again, 15 minutes at most.`,
@@ -139,7 +144,10 @@ export const guided = {
         '  %s does not start by itself: “Start at boot” is off. The order counts once it is on.',
       otherHost: 'This is %s, not %s. Nothing was done.',
       root: 'This needs root.',
-      busy: 'Another step of StrataProx still runs on this server.',
+      busy: 'StrataProx is still at work on this server: “%s”, since %s. It ends by itself. Wait for it, then try again. Nothing was done now.',
+      saveNoStorage: 'The storage %s does not answer from this server. Nothing was saved.',
+      saved: '%s is backed up on %s.',
+      notSaved: 'The backup of %s did not go through.',
       stopped: 'The step ended without saying how.',
       noout: 'Ceph leaves the data where it is while a server restarts.',
       stopping: 'Shutting down %s',
@@ -201,6 +209,7 @@ export const guided = {
     intro:
       'Its guests go to the other servers and keep running. Then you can switch it off and work on it. At the end StrataProx checks it, and the guests come back.',
     guide: 'The way through the maintenance',
+    finished: (host: string) => `The maintenance of ${host} is finished`,
     begin: 'Take it out',
     beforeText: 'While this server is away, the others carry everything. As of the last read:',
     otherRound: 'Something else is open: finish it first.',

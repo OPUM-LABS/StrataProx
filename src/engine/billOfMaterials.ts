@@ -93,6 +93,8 @@ export interface BomLine {
   model?: string;
   /** Not to be ordered: it is there, or it is not needed. */
   there: boolean;
+  /** What it is without words: another one under the same id is another part (changePlan.ts). */
+  is?: string;
   /** Something about it is not decided: the setting, or a cable on the page of the list. */
   open?: { step: WizardStep; field: string } | 'cable';
 }
@@ -107,6 +109,25 @@ export const toOrder = (lines: readonly BomLine[]): BomLine[] => lines.filter((l
 /** What is there already unless the user says otherwise: nobody buys a cluster that runs. */
 export const isThereAlready = ({ meta }: ProjectConfig, group: BomGroup): boolean =>
   meta.running === true ? group !== 'own' : meta.mode === 'existing' && (group === 'servers' || group === 'disks'); // prettier-ignore
+
+/** A part as a server holds it: other disks under the same line are other parts. */
+const partKey = ({ id, is }: { id: string; is?: string | undefined }) => (is ? `${id}|${is}` : id);
+/** What the design puts into a server now, by part. */
+export function heldBy(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: number,
+): Record<string, number> {
+  const order = { ...config.order };
+  delete order.serversThere;
+  const at = allNodes(config).findIndex((n) => n.index === node);
+  return Object.fromEntries(
+    billOfMaterials({ ...config, order }, plan).flatMap((l) => {
+      const count = l.perServer?.[at] ?? 0;
+      return count > 0 ? [[partKey(l), count] as const] : [];
+    }),
+  );
+}
 
 const bySpeed = (a: NicSpeed, b: NicSpeed) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b];
 export function billOfMaterials(
@@ -129,7 +150,7 @@ export function billOfMaterials(
   const nodes = allNodes(config);
   const n = nodes.length;
   const lines: BomLine[] = [];
-  const { models, there, serversThere } = config.order ?? {};
+  const { models, there, serversThere, serversHold } = config.order ?? {};
   const here = new Set(config.meta.running ? [] : serversThere);
   /** Its power cables are in it already. */
   const isHere = (key: string) => here.has(Number(/^server-(\d+)$/.exec(key)?.[1]));
@@ -139,12 +160,18 @@ export function billOfMaterials(
     count: number,
     item: string,
     reason: string,
-    more: Pick<BomLine, 'perServer' | 'open'> = {},
+    more: Pick<BomLine, 'perServer' | 'open' | 'is'> = {},
   ) => {
     if (count <= 0) return;
     const model = models?.[id];
     // In servers that are there already nothing has to be bought; with all of them there it all is.
-    const left = more.perServer?.map((c, i) => (here.has(nodes[i]!.index) ? 0 : c));
+    // What the design wants in them since then is bought: they do not have it.
+    const left = more.perServer?.map((c, i) => {
+      const { index } = nodes[i]!;
+      if (!here.has(index)) return c;
+      const holds = serversHold?.[`server-${index}`];
+      return holds ? Math.max(0, c - (holds[partKey({ id, is: more.is })] ?? 0)) : 0;
+    });
     const some = left?.some((c) => c > 0) === true && left.some((c, i) => c !== more.perServer![i]);
     const none = left !== undefined && !left.some((c) => c > 0);
     const per = some ? left : more.perServer;
@@ -252,15 +279,21 @@ export function billOfMaterials(
     bootGb > 0
       ? {}
       : { open: { step: 'storage', field: onBoot?.main ? 'storage.zfs.systemDiskTb' : 'storage.bootDiskGb' } }; // prettier-ignore
+  const bootIs = bootGb > 0 ? { is: `${bootGb}` } : {};
   const bootSsd = classed(t.bootSsd(bootSize), ssd.boot);
   if (bootDisk === 'zfs-mirror')
-    add('boot', 'servers', 2 * n, bootSsd, t.bootMirror, { ...inServers(2), ...bootOpen });
+    add('boot', 'servers', 2 * n, bootSsd, t.bootMirror, {
+      ...inServers(2),
+      ...bootOpen,
+      ...bootIs,
+    });
   else if (bootDisk === 'single')
-    add('boot', 'servers', n, bootSsd, t.bootSingle, { ...inServers(1), ...bootOpen });
+    add('boot', 'servers', n, bootSsd, t.bootSingle, { ...inServers(1), ...bootOpen, ...bootIs });
   else
     add('boot', 'servers', n, t.bootKit(bootSize), t.bootKitReason, {
       ...inServers(1),
       ...bootOpen,
+      ...bootIs,
     });
 
   if (racks) add('rails', 'servers', n, t.rails, t.railsReason, inServers(1));
@@ -320,7 +353,11 @@ export function billOfMaterials(
       const base = p.main ? (isLocal(p) ? 'local' : 'zfs') : `local-${p.id}`;
       const some = perServer.filter((c) => c > 0);
       const even = some.every((c) => c === some[0]);
-      const reason = even ? t.osdEven(some[0]!) : t.osdServers(some.length);
+      const reason = [
+        ...(even ? [t.osdEven(some[0]!)] : []),
+        // “8 per server” is not on all of them.
+        ...(even && (some.length === n || forSales) ? [] : [t.osdServers(some.length)]),
+      ].join(', ');
       const size = num(set.sizeTb);
       add(
         key === usual ? base : `${base}-${key}`,
@@ -333,7 +370,7 @@ export function billOfMaterials(
           set.media === 'hdd' ? undefined : grade,
         ),
         p.main ? reason : t.forStorage(p.id, reason),
-        { perServer },
+        { perServer, is: key },
       );
     }
   }

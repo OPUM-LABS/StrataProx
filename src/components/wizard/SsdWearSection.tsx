@@ -103,7 +103,7 @@ export function SsdWearSection() {
                           >
                             {t.states[state]}
                           </span>
-                          {years !== null && state !== 'failing' && state !== 'worn' && (
+                          {years !== null && state !== 'failing' && (
                             <span className={`mt-1 ${small}`}>{left(years)}</span>
                           )}
                         </td>

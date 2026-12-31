@@ -1,3 +1,5 @@
+import { useProject } from '../../store/projectStore.ts';
+import { nodeCompute } from '../../model/derive.ts';
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +16,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { serverPlace } from '../../lib/filePlace.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
+import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { LineBox } from '../ui/Lines.tsx';
 import { problemsOf } from '../../lib/operation.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
@@ -124,7 +127,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
   ) : (
     <OperationPage title={t.title} intro={t.intro}>
       <FormSection id="op-servers" title={t.title}>
-        <div className="relative overflow-x-auto">
+        <PhoneTable>
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -172,7 +175,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </PhoneTable>
         <ReadLine />
       </FormSection>
       <MemoryTable />
@@ -204,6 +207,9 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
       ? `${T.common.num(String(Math.round(n / 1e10) / 100))} TB`
       : `${Math.round(n / 1e9)} GB`;
   const gbps = (mbps: number | null) => (mbps ? num(mbps / 1000) : null);
+  // The hardware keeps a little for itself: what is in the design is what was bought.
+  const planned = useProject((x) => nodeCompute(x.config, s.node).ramPerNodeGb);
+  const installed = f?.memGib && planned > f.memGib && f.memGib >= planned * 0.92 ? planned : null;
   const facts: [string, ReactNode][] = [
     [
       t.address,
@@ -229,7 +235,10 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
       ),
     ],
     [t.cpu, f?.cpu && t.cpuText(f.cpu.model, f.cpu.sockets, f.cpu.sockets * f.cpu.coresPerSocket)],
-    [t.ram, f?.memGib && t.gb(num(f.memGib))],
+    [
+      t.ram,
+      f?.memGib && (installed ? t.ramOf(num(installed), num(f.memGib)) : t.gb(num(f.memGib))),
+    ],
     [t.bios, f?.hardware.bios],
     [
       t.readAt,
@@ -421,7 +430,7 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
 
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="relative overflow-x-auto">
+    <PhoneTable>
       <table className="w-full min-w-[520px] text-sm">
         <thead>
           <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -444,6 +453,6 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </PhoneTable>
   );
 }

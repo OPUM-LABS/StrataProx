@@ -57,7 +57,7 @@ export const home = {
     asOf: (when: string) => `As of the last read, ${when}. It may have changed since.`,
     more: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
     toDesign: 'All of the design check',
-    toOperation: 'All of it under Operation',
+    toOperation: 'To Operation',
     plan: 'Next in the deployment plan',
     refile: (change: string) => `File the documentation again: “${change}” changed the cluster`,
     refileText:
@@ -73,7 +73,7 @@ export const home = {
     hardware: 'Each server',
     guests: 'VMs and containers',
     guestsPlanned: (n: number, memory: string) =>
-      n === 0 ? 'none planned yet' : `${n} planned, ${memory} GB of memory`,
+      n === 0 ? 'none entered yet' : `${n} planned, ${memory} GB of memory`,
     guestsLive: (all: number, on: number) => `${all}, of which ${on} ${on === 1 ? 'runs' : 'run'}`,
     fullest: (id: string, percent: number) => `${id} is ${percent} % full`,
     services: (on: number, all: number) => `${on} of ${all} run`,

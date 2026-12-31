@@ -171,6 +171,12 @@ do there touches the cluster, its design or the change that runs.
   which value is to count. If the other change was cancelled, only what you prepared is left.
 - **Several can wait,** up to 20, and you start them in any order.
 
+**Does something fail while a change is open?** Press **Has something failed?** in the open change, or choose it under **Something
+has failed**. The open change then waits, and the steps of the repair come first. Once the repair is finished or cancelled, the
+change goes on where it stood. A server that was set up anew gets its steps of the change once more.
+
+A prepared change that you started and then cancel is among the prepared ones again.
+
 **Does the open change wait for something,** such as a delivery? Enter it at the change under **It waits for something**. Then
 the nightly report does not remind you of it until that day.
 

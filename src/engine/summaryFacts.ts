@@ -1,3 +1,4 @@
+import { backupJobsOf, jobGuests } from './backupJobs.ts';
 import { poolRead } from './storageFill.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { planVlans } from './portVlans.ts';
@@ -36,7 +37,7 @@ import {
 } from '../model/extraStorage.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { routingFact } from './router.ts';
-import { storageNetwork } from './switchFailure.ts';
+import { storageNetwork, storageWays } from './switchFailure.ts';
 import { backupLabel } from '../model/labels.ts';
 import { timeServers } from './timeServers.ts';
 
@@ -82,6 +83,7 @@ export function summaryFacts(
   const labels = m.common.labels;
   const d = plan.derived;
   const storageNet = storageNetwork(config, plan);
+  const ways = storageWays(config, plan);
   const { cluster, network, storage, backup } = config;
   const ssd = ssdClasses(config);
   // Also those a switch gives a port, which the server does not know of.
@@ -178,7 +180,9 @@ export function summaryFacts(
             ? v.fullMesh(labels.meshMode[plan.mesh.mode])
             : storageNet.links.length > 0 && storageNet.shared === null
               ? v.dedicated
-              : v.shared,
+              : ways.length > 0
+                ? ways.map((w) => `${w.roles.map((r) => labels.trafficRole[r]).join(', ')}: ${w.withVms ? v.withVms(w.link) : w.link}`).join('; ') // prettier-ignore
+                : v.shared,
         ],
       ],
     },
@@ -238,6 +242,7 @@ export function summaryFacts(
       title: t.groups.backup,
       facts: [
         [L.backup, backupLabel(config, labels.backupSolution)],
+        ...backupJobsOf(config).map((j): [string, string] => [L.job(j.id || j.storage), `${j.schedule}, ${jobGuests(j, [], locale)}`]), // prettier-ignore
         ...(d.usesPbs
           ? ([[L.pbsPlacement, labels.pbsPlacement[backup.pbsPlacement]]] as [string, string][])
           : []),
@@ -290,11 +295,10 @@ export function confirmedFacts(
     [L.plannedLoad, M.report.running.load],
   ]);
   // Pools of one server, by the name of their storage.
-  const num = MESSAGES[locale].common.num;
   const sizes = new Map(
     config.storage.extra.flatMap((e) => {
       const read = poolRead(servers, e.id);
-      return read ? [[L.extra(e.id), num(String(Math.round(read.sizeTb)))] as const] : [];
+      return read ? [[L.extra(e.id), Math.round(read.sizeTb)] as const] : [];
     }),
   );
   const asked = new Map<string, QuestionId>([
@@ -307,10 +311,17 @@ export function confirmedFacts(
     facts: g.facts.map(([k, v]): [string, string] => {
       const id = asked.get(k);
       const read = sizes.get(k);
-      if (read) return [k, v.replace(new RegExp(M.bom.usable('#').replace('#', '[\\d.,]+')), M.bom.usable(read))]; // prettier-ignore
+      if (read !== undefined) return [k, withUsable(v, read, locale)];
       return [label.get(k) ?? k, id && open.has(id) ? M.confirm.unknown : v];
     }),
   }));
+}
+
+/** `… 96 TB usable …` with another size. */
+export function withUsable(text: string, tb: number, locale: Locale): string {
+  const { usable } = MESSAGES[locale].engine.bom;
+  const said = usable(MESSAGES[locale].common.num(String(tb)));
+  return text.replace(new RegExp(usable('#').replace('#', '[\\d.,]+')), said);
 }
 
 /** Disks and space of ZFS, or the capacity of a SAN or NAS when it is given. */

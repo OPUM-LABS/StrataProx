@@ -29,7 +29,7 @@ export type HomeItem =
   /** Somebody began it on the servers: one of them may be empty meanwhile. */
   | { kind: 'round'; round: OpenRound }
   /** Nobody knows how the cluster is: never read, long ago, or the last attempt failed. */
-  | { kind: 'read'; never: boolean; failed: boolean }
+  | { kind: 'read'; never: boolean; failed: boolean; before?: string | null }
   /** Tasks, and accepted risks to look at again. */
   | { kind: 'due'; count: number }
   /** What wears out or ends, on the running servers. */
@@ -58,6 +58,8 @@ export interface HomeInput {
   rounds: readonly OpenRound[];
   readAt: string;
   doubt: boolean;
+  /** The change that was finished after the last read. */
+  before?: string | null;
   /** The last attempt to read did not work. */
   failed?: boolean;
   due: number;
@@ -117,8 +119,15 @@ function homeItems(p: HomeInput): HomeItem[] {
   return [
     ...(p.doubt ? [] : lines('now')),
     ...begun.map(round),
-    ...(p.doubt
-      ? [{ kind: 'read', never: p.readAt === '', failed: p.failed === true } as const]
+    ...(p.doubt || p.before
+      ? [
+          {
+            kind: 'read',
+            never: p.readAt === '',
+            failed: p.failed === true,
+            ...(p.before && { before: p.before }),
+          } as const,
+        ]
       : []),
     ...(p.doubt ? lines('now') : []),
     ...lines('today'),

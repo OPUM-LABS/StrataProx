@@ -1,5 +1,6 @@
 import {
   ArrowRightLeft,
+  Cable,
   ArrowUpCircle,
   Ban,
   ChevronRight,
@@ -39,8 +40,9 @@ import { sayInUse } from '../../store/endSetup.ts';
 import { useDeployment } from '../service/useDeployment.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { goToElement, goToField } from '../../lib/focusField.ts';
+import { isLocal, planStorages, storageNodes } from '../../model/extraStorage.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
-import { ChangeSchema, type Repair } from '../../model/schema.ts';
+import { ChangeSchema, type Change, type Repair } from '../../model/schema.ts';
 import { useProjectSync } from '../../store/serviceProjects.ts';
 import { PoolRepairCard } from './PoolRepairCard.tsx';
 import { PreparedList } from './PreparedList.tsx';
@@ -57,6 +59,7 @@ const parseName = ChangeSchema.shape.name;
 const REPAIR_ICON: Record<Repair['kind'], LucideIcon> = {
   osd: HardDrive,
   'boot-disk': HardDrive,
+  'pool-disk': HardDrive,
   server: ServerCrash,
 };
 const QUICK_ICON: Record<QuickChange, LucideIcon> = {
@@ -69,6 +72,7 @@ const QUICK_ICON: Record<QuickChange, LucideIcon> = {
   'ceph-disks': HardDrive,
   storage: Database,
   hardware: Cpu,
+  ports: Cable,
 };
 
 /** No change is open: what has failed first, then the common changes, then any other. */
@@ -156,6 +160,26 @@ function NotInUse({ formed, onEditTarget }: { formed: boolean; onEditTarget: () 
         )}
       </span>
     </Banner>
+  );
+}
+
+/** What fails does not wait for the open change: that one waits. `initial`: what a link names. */
+export function FailedMeanwhile({
+  change,
+  initial,
+}: {
+  change: Change;
+  initial?: Repair | undefined;
+}) {
+  const c = useT().projects.change.paused;
+  const waits = change.paused?.change.name;
+  return (
+    <Repairs
+      initial={initial}
+      locked={waits === undefined ? undefined : c.one(waits)}
+      folded={!initial}
+      note={c.while(change.name)}
+    />
   );
 }
 
@@ -279,7 +303,7 @@ function ServerSelect({
   /** The servers to choose from; missing = all. */
   only?: number[];
 }) {
-  const config = useProject((s) => s.config);
+  const config = useProject((s) => s.change?.before ?? s.config);
   const servers = useProject((s) => s.servers);
   const c = useT().projects.change;
   const nodes = allNodes(config).filter((n) => !only || only.includes(n.index));
@@ -316,8 +340,17 @@ interface SectionProps {
   folded: boolean;
 }
 
-function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair | undefined }) {
-  const config = useProject((s) => s.config);
+function Repairs({
+  initial,
+  locked,
+  folded,
+  note,
+}: SectionProps & {
+  initial?: Repair | undefined;
+  /** What happens to the change that is open. */
+  note?: string;
+}) {
+  const config = useProject((s) => s.change?.before ?? s.config);
   const c = useT().projects.change;
   const { rebuild } = useT().projects;
   return (
@@ -328,6 +361,7 @@ function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair 
       locked={locked}
       startsFolded={folded}
     >
+      {note && !locked && <p className="text-sm font-medium">{note}</p>}
       <Cards>
         {repairKinds(config).map((kind) => (
           <RepairCard
@@ -336,7 +370,10 @@ function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair 
             initial={initial?.kind === kind ? initial.node : undefined}
           />
         ))}
-        <PoolRepairCard />
+        <PoolRepairCard
+          onStart={begin}
+          {...(initial?.kind === 'pool-disk' ? { node: initial.node } : {})}
+        />
       </Cards>
       <p className="text-sm">
         {rebuild.all}{' '}
@@ -352,8 +389,9 @@ function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair 
 }
 
 function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number | undefined }) {
-  const config = useProject((s) => s.config);
-  const start = useProject((s) => s.startChange);
+  // While a change is open, what failed is part of the cluster as it runs, not of the target.
+  const config = useProject((s) => s.change?.before ?? s.config);
+  const start = useProject((s) => s.startRepair);
   const c = useT().projects.change;
   const nodes = allNodes(config);
   // Never a server by itself: the plan begins with taking it out for good.
@@ -383,9 +421,7 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
           </div>
         )
       }
-      onStart={() =>
-        node !== null && begin(() => start(c.repairName(kind, host), { repair: { kind, node } }))
-      }
+      onStart={() => node !== null && begin(() => start(c.repairName(kind, host), { kind, node }))}
     >
       {nodes.length > 1 && <ServerSelect value={node} onChange={setNode} />}
     </Card>
@@ -422,6 +458,8 @@ function CommonChanges({
   const { nics, maintenance } = useT().guided;
   /** The one that is replaced while it still runs. */
   const [old, setOld] = useState<number | null>(null);
+  /** Storages only that one has: the new server needs disks for them as well. */
+  const only = old === null ? [] : planStorages(config).filter((p) => isLocal(p) || p.kind === 'local-zfs').filter((p) => storageNodes(config, p).join() === String(old)).map((p) => p.id); // prettier-ignore
   /** The server that goes into maintenance. */
   const [away, setAway] = useState<number | null>(null);
   const servers = useProject((s) => s.servers);
@@ -468,7 +506,7 @@ function CommonChanges({
         q === 'guest-network' && config.network.stack === 'sdn' ? 'network.sdn' : at.field;
       const { step } = at;
       // Servers that differ have their hardware in a list of its own.
-      goToField(step, field, ['cluster.compute.nodes']);
+      goToField(step, field, ['cluster.compute.nodes', 'storage.extra']);
     });
   return (
     <FormSection
@@ -492,6 +530,15 @@ function CommonChanges({
               action={c.quickName[q](hostOf(q))}
               ready={q !== 'swap-server' || old !== null}
               blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
+              before={
+                q === 'swap-server' &&
+                old !== null &&
+                only.length > 0 && (
+                  <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                    {c.swapOnly(nodeInfo(config, old).hostname, only.join(', '))}
+                  </p>
+                )
+              }
               onStart={() => run(q)}
             >
               {q === 'swap-server' && <ServerSelect value={old} onChange={setOld} />}

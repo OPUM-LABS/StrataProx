@@ -51,7 +51,7 @@ export const trouble: Translation<typeof en> = {
   guest: {
     title: 'Eine VM oder ein Container funktioniert nicht',
     which: 'Welcher Gast?',
-    none: 'irgendeiner',
+    none: 'eine beliebige VM',
     steps: {
       look: (guest, host) =>
         `Öffne die Weboberfläche${host && ` von ${host}`} und klick auf ${guest}. Läuft der Gast? Wenn nicht: Start. Startet er nicht, sagt die Zeile „Tasks“ unten warum.`,

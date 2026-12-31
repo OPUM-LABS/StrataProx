@@ -47,6 +47,7 @@ export const output = {
       sdn: 'the SDN zones',
       firewall: 'the firewall rules',
       backupJob: 'the backup jobs',
+      guests: 'the VMs and containers, which say on their own pages where they differ',
     },
     readAgain: 'Read the servers again',
     reading: 'Reading the servers …',
@@ -299,6 +300,19 @@ export const output = {
     turn: { now: 'Now', later: 'Later' },
     filedLater: 'Later: ticked with the handover, once the record is signed',
     notYet: 'After the steps before it',
+    /** Names in the commands that only a server tells (lib/blanks.ts). */
+    blanks: {
+      title: 'Fill in, and the commands below are complete',
+      names: {
+        'OLD-DISK': 'The failed disk, as zpool status calls it',
+        'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
+        'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
+        'OLD-PARTITION': 'The failed partition, as zpool status calls it',
+        ID: 'The number of the Ceph disk (OSD)',
+        POOL: 'The pool',
+      },
+      wrong: 'Only a name: letters, digits and . : - _ /',
+    },
     nothingToDo: 'Nothing to do in this stage for your design.',
     lines: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
     show: 'Show',
@@ -476,8 +490,15 @@ export const output = {
   order: {
     count: (n: number) =>
       n === 0 ? 'Nothing to order.' : n === 1 ? '1 line to order.' : `${n} lines to order.`,
-    running:
-      'This cluster is running, so its parts count as already there. What a change needs is on the Change page.',
+    running: 'This cluster is running, so its parts count as already there.',
+    runningChange: 'What a change needs stands here as soon as one is open.',
+    /** Something has failed: the design stays, so nothing in it says what to buy. */
+    repair: {
+      disk: 'One disk of the same kind, at least as large as the one that failed.',
+      server:
+        'A server like the one that failed, if it cannot be repaired. Its parts stand below, under “Already there or not needed”.',
+    },
+    like: (model: string, size: string, disk: string) => `like ${disk}: ${model}, ${size}`,
     show: 'Show the list',
     fileName: 'order',
     open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
@@ -487,6 +508,8 @@ export const output = {
     model: 'Model (optional)',
     modelAria: (item: string) => `Model for: ${item}`,
     enterPrices: 'Enter prices',
+    wholeServer:
+      'Do you buy the servers complete? Then one price at “Proxmox VE server” is enough, and its parts stay empty.',
     price: 'Price each',
     pricePerYear: 'Per year, each',
     priceAria: (item: string) => `Price of one: ${item}`,
@@ -502,7 +525,10 @@ export const output = {
       page: 'To the summary on one page',
     },
     nothing: 'Nothing to order',
-    inChange: 'What the open change needs stands in its plan',
+    inChange: (name: string) => `What “${name}” needs`,
+    inChangeText: 'What the design has more of than the cluster that runs.',
+    inChangeNone: (name: string) => `“${name}” needs nothing that has to be bought.`,
+    ofCluster: 'The cluster that runs',
     isOrdered: 'Ordered',
     more: (n: number) =>
       n === 1
@@ -672,9 +698,9 @@ export const output = {
           `The ${alone ? 'server' : 'cluster'} runs, and no fault was found on it`,
       },
       counts: {
-        now: (n: number) => `${n} now`,
-        today: (n: number) => `${n} today`,
-        week: (n: number) => `${n} this week`,
+        now: (n: number) => `${n} to look at now`,
+        today: (n: number) => `${n} to look at today`,
+        week: (n: number) => `${n} to look at this week`,
       },
       due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
       /** `since`: a day; null = yesterday. */
@@ -737,6 +763,8 @@ export const output = {
         ]
           .filter(Boolean)
           .join(' and ')}`,
+      against: (n: number) =>
+        `${n === 1 ? '1 thing' : `${n} things`} of the design ${n === 1 ? 'is' : 'are'} not like that on the servers`,
       loss: (n: number, of: number) =>
         `Ready for a loss: ${n} of ${of} points ${n === 1 ? 'is' : 'are'} open`,
     },
@@ -763,7 +791,10 @@ export const output = {
         maintenance: (host: string) =>
           `${host}: its guests are elsewhere, and Ceph may be told not to repair.`,
         nicNames: (host: string) => `It is the turn of ${host}. Its guests may be elsewhere.`,
-        restore: (guest: string) => `The copy of ${guest} is still there.`,
+        restore: (guest: string, begun?: false) =>
+          begun === false
+            ? `${guest}: the test has begun, nothing is restored yet.`
+            : `The copy of ${guest} is still there.`,
         change: (name: string) => name,
         moves: (n: string) => `${n.replace('/', ' of ')} VMs have moved and are confirmed.`,
       },

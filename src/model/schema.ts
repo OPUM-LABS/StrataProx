@@ -708,6 +708,13 @@ export const OrderSchema = z.object({
   there: z.record(z.string().max(80), z.boolean()).optional(),
   /** Servers that are there already, by number: nothing in them is ordered. */
   serversThere: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES).optional(),
+  /** What was in each of them when that was said, by line: more than that is ordered. */
+  serversHold: z
+    .record(
+      z.string().regex(/^server-\d{1,3}$/),
+      z.record(z.string().max(120), z.number().int().min(0).max(100_000)),
+    )
+    .optional(),
   /** How many of each line somebody has said to be ordered. */
   ordered: z.record(z.string().max(80), z.number().int().min(0).max(1_000_000)).optional(),
   own: z
@@ -2260,14 +2267,16 @@ export type RiskAcceptance = z.infer<typeof RiskAcceptanceSchema>;
  * i.e. the cluster as it runs. Ticks of the change plan live in `checklistState` under keys
  * starting with `change.`.
  */
-/** What failed and is replaced (v1.8 item 8): one OSD, a boot disk or a whole server. */
+/** What failed and is replaced (v1.8 item 8): one OSD, a boot disk, a disk of a pool or a server. */
 export const RepairSchema = z.object({
-  kind: z.enum(['osd', 'boot-disk', 'server']),
+  kind: z.enum(['osd', 'boot-disk', 'pool-disk', 'server']),
   node: z.int().min(1).max(64),
+  /** The ZFS pool beside the system whose disk it is. */
+  pool: z.string().max(64).optional(),
 });
 export type Repair = z.infer<typeof RepairSchema>;
 
-export const ChangeSchema = z.object({
+const PlainChangeSchema = z.object({
   name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
   startedAt: isoDate,
   /** Who began it; missing = without a login. */
@@ -2290,8 +2299,27 @@ export const ChangeSchema = z.object({
   waitFor: z.string().trim().max(200).optional(),
   /** Minutes until the network safety net puts the old file back (v1.9; default 5). */
   safetyMinutes: z.int().min(1).max(60).optional(),
+  /** It was prepared before: cancelled, it is prepared again. */
+  prepared: z
+    .object({ id: z.string().regex(/^[\w-]{1,64}$/), at: isoDate, by: z.string().max(120) })
+    .optional(),
+});
+export const ChangeSchema = PlainChangeSchema.extend({
+  /**
+   * Something failed while a change was open: that one waits, with its target, its guests and its
+   * ticks, until the repair is finished or cancelled (lib/pausedChange.ts).
+   */
+  paused: z
+    .object({
+      change: PlainChangeSchema,
+      config: ProjectConfigSchema,
+      guests: GuestsSchema,
+      ticks: z.record(z.string(), z.boolean()),
+    })
+    .optional(),
 });
 export type Change = z.infer<typeof ChangeSchema>;
+export type PausedChange = NonNullable<Change['paused']>;
 
 /** A change that is thought through while another one runs (lib/prepared.ts). */
 export const PreparedSchema = z.object({
@@ -2419,10 +2447,25 @@ const upgradeConfig = (config: unknown) =>
 const upgradeProject = (data: unknown): unknown => {
   if (!isObject(data)) return data;
   const { change } = data;
+  const paused = isObject(change) && isObject(change.paused) ? change.paused : null;
   return {
     ...data,
     config: upgradeConfig(data.config),
-    ...(isObject(change) && { change: { ...change, before: upgradeConfig(change.before) } }),
+    ...(isObject(change) && {
+      change: {
+        ...change,
+        before: upgradeConfig(change.before),
+        ...(paused && {
+          paused: {
+            ...paused,
+            config: upgradeConfig(paused.config),
+            ...(isObject(paused.change) && {
+              change: { ...paused.change, before: upgradeConfig(paused.change.before) },
+            }),
+          },
+        }),
+      },
+    }),
     ...(isObject(data.asRuns) && { asRuns: upgradeBootDisk(data.asRuns) }),
     ...(isObject(data.approval) && {
       approval: { ...data.approval, config: upgradeConfig(data.approval.config) },

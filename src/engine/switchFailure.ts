@@ -196,6 +196,23 @@ export function storageNetwork(
   };
 }
 
+/**
+ * The storage traffic by the ways it takes, when it takes more than one: e.g. Ceph with the VMs, and
+ * a NAS with the management. Empty = it has one way, and `storageNetwork` says all of it. Pure.
+ */
+export function storageWays(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): { roles: TrafficRole[]; link: string; withVms: boolean }[] {
+  const { links, roles, shared } = storageNetwork(config, plan);
+  if (links.length < 2 || plan.mesh) return [];
+  return links.map((link) => ({
+    link,
+    withVms: link === shared,
+    roles: roles.filter((r) => plan.assignments.some((a) => a.role === r && a.link === link)),
+  }));
+}
+
 /** The first switch standing in a room, if any (v1.14 rooms). */
 function switchIn(config: ProjectConfig, room: Room | null): number | null {
   // Every switch in one room: keep the fixed ones.
