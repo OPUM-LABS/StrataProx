@@ -641,7 +641,7 @@ export const wizard: Translation<typeof en> = {
       noLacp: 'Bonds als Active-Backup (kein LACP)',
       space: (plan, all) => `${plan} planbar (von ${all})`,
       cephCopies: (n) => `${n} Kopien jedes Blocks`,
-      replicationLoss: 'HA kann die letzten Minuten Schreibzugriffe verlieren',
+      replicationLoss: 'Fällt ein Server aus, können die letzten Minuten an Änderungen fehlen',
       replicationCopies: 'Kopiert alle paar Minuten auf einen anderen Server',
       localDown: 'VMs eines ausgefallenen Servers stehen, bis er zurück ist',
       sharedSpof: 'Braucht ein SAN/NAS mit redundanten Controllern',
@@ -699,10 +699,18 @@ export const wizard: Translation<typeof en> = {
         },
       },
       confirm: {
+        jacks: {
+          title: 'RJ45 oder SFP+: Welche Buchsen haben die 10-GbE-Ports?',
+          text: 'Bis es jemand sagt, ist mit SFP+ geplant. Ein Kabel für die eine passt nicht in die andere.',
+        },
+        asOne: {
+          title: 'Können deine Switches als einer arbeiten?',
+          text: 'Geplant ist, als könnten sie es. Schau im Datenblatt nach MLAG, MC-LAG oder Stacking; „Nein“ geht mit jedem Paar von Switches.',
+        },
         addresses: {
-          title: 'Prüf die Adressen',
-          text: 'Das Netz der Server ist noch das Beispiel. Es muss zu deinem eigenen passen, bevor etwas installiert wird.',
-          right: 'Sie stimmen',
+          title: 'Welche Adressen hat dein Netzwerk?',
+          text: 'Die Server haben noch die des Beispiels, 10.10.10.0/24. Trag die Adresse deines Routers ein: Dann bekommen sie ihre daneben.',
+          right: 'Das Beispiel nehmen',
         },
         dns: {
           title: 'Prüf den DNS-Server',
@@ -1335,6 +1343,7 @@ export const wizard: Translation<typeof en> = {
     },
   },
   serverPorts: {
+    portsInOrder: (hosts) => `Switch-Ports in dieser Reihenfolge: ${hosts}.`,
     ports: 'Ports',
     countAria: (hosts) => `Anzahl Ports von ${hosts}`,
     alike: (n) => (n === 1 ? '' : `${n} Server mit gleichen Ports`),
@@ -1404,7 +1413,10 @@ export const wizard: Translation<typeof en> = {
   },
   portLayout: {
     meshTitle: 'Kabel zwischen den Servern',
-    meshCables: (n) => `Ein Port für jeden der ${n} anderen Server, ohne Switch`,
+    meshCables: (n) =>
+      n === 1
+        ? 'Ein Port zum anderen Server, ohne Switch'
+        : `Ein Port für jeden der ${n} anderen Server, ohne Switch`,
     switchAuto: 'Wie StrataProx es anordnet',
     switchLikeOthers: 'Wie auf den anderen Servern',
     switchTo: (letters, n) => (n === 1 ? `Switch ${letters}` : `Switches ${letters}`),

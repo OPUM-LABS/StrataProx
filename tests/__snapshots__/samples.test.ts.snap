@@ -7622,6 +7622,8 @@ _Before any server is installed._
   #   nic1: the 2nd 1 GbE port (of 4)
   #   nic2: the 3rd 1 GbE port (of 4)
   #   nic3: the 4th 1 GbE port (of 4)
+  #   nic4: the 1st 25 GbE port (of 2)
+  #   nic5: the 2nd 25 GbE port (of 2)
   \`\`\`
 
   \`switch-ports.csv\`

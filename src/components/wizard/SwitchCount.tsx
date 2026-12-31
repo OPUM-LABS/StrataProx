@@ -24,6 +24,7 @@ export function SwitchCount({
   const plan = useNetworkPlan();
   /** How many are to go, while it is asked which ones. */
   const [going, setGoing] = useState(0);
+  const [asked, setAsked] = useState(0);
   const inUse = useMemo(
     () =>
       going === 0
@@ -41,6 +42,8 @@ export function SwitchCount({
   return (
     <>
       <NumberStepper
+        // None went after all: then the field has the old number again.
+        key={asked}
         late
         {...(id && { id })}
         {...(describedBy && { describedBy })}
@@ -50,7 +53,16 @@ export function SwitchCount({
         max={MAX_SWITCHES}
         onChange={set}
       />
-      {going > 0 && <RemoveSwitches count={going} inUse={inUse} onClose={() => setGoing(0)} />}
+      {going > 0 && (
+        <RemoveSwitches
+          count={going}
+          inUse={inUse}
+          onClose={() => {
+            setGoing(0);
+            setAsked(asked + 1);
+          }}
+        />
+      )}
     </>
   );
 }

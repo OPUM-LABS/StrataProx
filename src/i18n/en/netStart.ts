@@ -12,6 +12,28 @@ export const netStart = {
     speedOf: (what: string, speed: string) => `${what}: speed of the ports with ${speed}`,
     remove: (what: string, speed: string) => `${what}: remove the ports with ${speed}`,
     more: 'Other ports',
+    jackOf: (what: string) => `${what}: sockets of the 10 GbE ports`,
+    jackOpen: 'RJ45 or SFP+?',
+    jacks: { rj45: 'RJ45 (network cable)', sfp: 'SFP+ (slot)' },
+    jackPlanned: (jack: string) => `Planned with ${jack} until then.`,
+    there: 'We have it already: not to be ordered',
+    proposed: 'These numbers are only a suggestion. Change them to what the switch has.',
+    asOne: 'Switches as one',
+    asOneYes: 'They can',
+    asOneNo: 'No',
+    asOneText: {
+      unknown:
+        'Look for MLAG, MC-LAG or stacking on the data sheet. It is planned as if they can, until you say no.',
+      yes: 'Both cables of a server work at the same time (MLAG or stacking).',
+      no: 'One cable of a server works, the other takes over when its switch fails. This goes with any two switches.',
+    },
+    addresses: 'Your network',
+    enterRouter: 'Enter the router',
+    routerAddress: 'Address of your router',
+    whereRouter:
+      'On a Windows PC: open the command prompt and type ipconfig. It is the “Default Gateway”.',
+    addressesOpen: 'Until then with the example 10.10.10.0/24. It is asked again before the setup.',
+    addressesThen: (net: string) => `The servers get addresses in ${net}.`,
     switches: 'Switches',
     switchCount: 'How many switches',
     maintenance: (letter: string) => `Switch ${letter} is only for remote maintenance.`,
@@ -46,8 +68,8 @@ export const netStart = {
     },
     directText: (others: number) =>
       others === 1
-        ? 'One cable from server to server, only for the storage.'
-        : `Each server has a cable to each of the ${others} others, only for the storage.`,
+        ? 'One cable from server to server, only for the storage. A third server needs more of them.'
+        : `Each server has a cable to each of the ${others} others, only for the storage. Every further server needs more of them.`,
     apart: 'The storage has ports of its own. Easy to grow.',
     together: 'Storage and VMs share their ports.',
     plain: 'Servers and VMs reach everything over the switches.',
@@ -59,6 +81,16 @@ export const netStart = {
       `${used} of ${of} switch ports from ${speed} up in use`,
     needs: (ports: string, switches: number) =>
       switches === 1 ? `The switch needs ${ports}` : `Each switch needs up to ${ports}`,
+    better: (n: number, speed: string, who: string) =>
+      `Better: ${n === 1 ? 'one' : n} more with ${speed}, for ${who}`,
+    portsServers: (n: number) => `${n} for the servers`,
+    portsOf: (n: number, who: string) => `${n} for ${who}`,
+    between: 'the cables between the switches',
+    vms: (ports: string) => `VMs of a server: ${ports}`,
+    asOne: 'The switches have to act as one (MLAG or stacking)',
+    full: (name: string) => `${name}: no port is free any more`,
+    theSwitch: 'Switch',
+    mixed: 'SFP+ at the servers, RJ45 at the switch: no cable fits both',
     suggested: 'Suggested',
     chosen: 'Chosen',
     byHand:

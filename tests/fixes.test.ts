@@ -486,7 +486,7 @@ describe('every finding with a solution', () => {
       fixableRules().sort(),
     );
     const seen = new Set(Object.values(CASES).flatMap(([, ids]) => ids));
-    expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual(['managementBoth']);
+    expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual(['managementBoth', 'oneCable']); // tests/networkHave.test.ts
   });
 
   it.each(Object.entries(CASES))('%s is solved', (ruleId, [change, ids]) => {

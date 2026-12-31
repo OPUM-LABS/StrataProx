@@ -260,7 +260,7 @@ export const topology: Translation<typeof en> = {
       quorumHolds: (votes, total, quorum) =>
         `${votes} von ${total} Stimmen bleiben (Quorum braucht ${quorum}): Der Cluster behält das Quorum.`,
       quorumLost: (votes, quorum, ha) =>
-        `Nur ${votes} Stimme${votes === 1 ? '' : 'n'} bleiben, das Quorum braucht ${quorum}: Der Cluster verliert das Quorum, Gäste lassen sich nicht starten oder ändern${ha ? ' und HA fenct die übrigen Server' : ''}.`,
+        `Nur ${votes} Stimme${votes === 1 ? '' : 'n'} bleiben, das Quorum braucht ${quorum}: Der Cluster verliert das Quorum, Gäste lassen sich nicht starten oder ändern${ha ? ' und HA startet die übrigen Server neu' : ''}.`,
       haRestarts: (host, use) =>
         `HA startet die Gäste von ${host} auf den anderen neu; deren RAM ist dann zu ${use} belegt.`,
       haTight: (host, use) =>

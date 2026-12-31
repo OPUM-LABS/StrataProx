@@ -189,7 +189,7 @@ export const network = {
     label: 'The internet router can keep the networks apart',
     title: (n: number) => `The internet router has to connect ${n} networks`,
     detail: (nets: string) =>
-      `${nets}: look first whether yours knows VLANs, and rules between them. The box of an internet line often knows one network only. A firewall does both; choose it under “Routed by”.`,
+      `${nets}. Can yours keep several networks apart (VLANs, with rules between them)? The box of an internet line often knows one network only. A firewall can do it.`,
   },
   'network.plain-together': {
     label: 'Networks without a VLAN number do not meet on a switch',
@@ -578,6 +578,6 @@ export const network = {
     detail: (needed: number, available: number, letters: string[], switches: number) =>
       `The servers need ${needed} port${needed === 1 ? '' : 's'} on ${switches === 1 ? 'the switch' : `Switch ${letters.join(' and ')}`}, but only ${available} ${available === 1 ? 'is' : 'are'} free. Use a larger switch, fewer cables per server, or more switches; the peer link and uplinks need ports of their own.`,
     noPort: (what: string) =>
-      `No free port on the switch is fast enough and has the right connector for: ${what}. Enter more ports, or other ones, under Switches & cables, or use fewer cables.`,
+      `No free port on the switch is fast enough and has the right connector for: ${what}. Enter more ports, or other ones, under Switches & cables, or leave out the second cable of a server.`,
   },
 };

@@ -33,7 +33,8 @@ const items = (c: ProjectConfig, read = 0) =>
 /** Everything a new design is asked for. */
 const answered = (): ProjectConfig => {
   const c = createDefaultConfig();
-  c.meta.confirmed = ['subscription', 'disks', 'ports', 'rack', 'vms'];
+  c.meta.confirmed = ['subscription', 'disks', 'ports', 'rack', 'vms', 'asOne'];
+  c.network.jacks = { servers: 'sfp' };
   Object.assign(c.cluster.compute, { coresPerSocket: 32, ramPerNodeGb: 256 });
   c.notifications.mailto = 'it@example.com';
   c.backup.pbsAddress = '192.0.2.60';

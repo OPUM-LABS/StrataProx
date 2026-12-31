@@ -22,6 +22,7 @@ import {
 import { boughtCables } from './orderCables.ts';
 import { csvFile } from '../lib/csv.ts';
 import { isHomelab } from '../model/derive.ts';
+import { jackOpen } from '../model/jacks.ts';
 import {
   NIC_SPEED_GBPS,
   NIC_SPEED_LABEL,
@@ -204,6 +205,11 @@ export function billOfMaterials(
   /** Ceph and ZFS need the disks themselves: without a word a supplier puts a RAID controller in. */
   const raw = (reason: string) => (forSales ? reason : `${reason}; ${t.hba}`);
 
+  /** Nobody has said which sockets those with 10 GbE have: what is ordered for them can be wrong. */
+  const openJack: Pick<BomLine, 'open'> = jackOpen(config)
+    ? { open: { step: 'network', field: 'network.have' } }
+    : {};
+
   // ---- Servers: the hosts, their network ports and boot devices
   const racks = rackPlan(config, locale);
   const inRacks = racks ? [...racks.racks.flatMap((r) => r.devices), ...racks.homeless] : [];
@@ -275,8 +281,8 @@ export function billOfMaterials(
       'servers',
       sum(perServer),
       rdma ? t.rdmaNicPorts(speed(s), plug) : t.nicPorts(speed(s), plug),
-      spread(perServer),
-      { perServer: perServer },
+      jackOpen(config) && s === '10G' ? [spread(perServer), t.jackOpen].filter(Boolean).join('; ') : spread(perServer), // prettier-ignore
+      { perServer: perServer, ...(s === '10G' && openJack) },
     );
   const { bootDisk, local } = config.storage;
   /** LVM-thin or a directory on disks nobody has described: one line says that they are needed. */
@@ -489,12 +495,13 @@ export function billOfMaterials(
     );
 
   // Cables of one kind are one line, whatever they are for; so are the transceivers.
-  const cables = new Map<string, { item: string; open: boolean; uses: [number, string][] }>();
+  const cables = new Map<string, { item: string; open: boolean; jack: boolean; uses: [number, string][] }>(); // prettier-ignore
   const modules = new Map<string, { count: number; reason: string }>();
   const cable = (count: number, c: Cable, name: string, key: string, use: string) => {
     const length = c.lengthM > 0 ? `${num(c.lengthM)} m` : t.lengthOpen;
     const id = `cable-${key}-${c.lengthM}`;
-    const known = cables.get(id) ?? { item: `${name}, ${length}`, open: c.lengthM === 0, uses: [] };
+    const jack = Boolean(openJack.open) && /10G$/.test(key) && c.kind === 'dac';
+    const known = cables.get(id) ?? { item: `${name}, ${length}`, open: c.lengthM === 0, jack, uses: [] }; // prettier-ignore
     const same = known.uses.find(([, u]) => u === use);
     if (same) same[0] += count;
     else known.uses.push([count, use]);
@@ -581,14 +588,14 @@ export function billOfMaterials(
     between?.lines.length && !config.rooms.distanceM
       ? { step: 'rooms', field: 'rooms.distanceM' }
       : 'cable';
-  for (const [id, { item, open, uses }] of cables)
+  for (const [id, { item, open, jack, uses }] of cables)
     add(
       id,
       'cables',
       sum(uses.map(([c]) => c)),
       item,
-      uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)).join('; '),
-      open ? { open: openAt } : {},
+      [...uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)), ...(jack ? [t.jackOpen] : [])].join('; '), // prettier-ignore
+      jack ? openJack : open ? { open: openAt } : {},
     );
   for (const [name, { count, reason }] of modules)
     add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason); // prettier-ignore

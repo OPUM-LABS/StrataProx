@@ -1,7 +1,9 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { addressesSaid, asOneAnswer, withAddressesOpen, withAsOne, withOwnNetworkAt, withTyped } from '../../engine/haveAnswers.ts'; // prettier-ignore
+import { plannedServersJack, serversJack, switchJack, withServersJack, withSwitchJack } from '../../model/jacks.ts'; // prettier-ignore
 import { guestVlans } from '../../engine/guestVlans.ts';
-import { guestNetwork } from '../../engine/networkGenerator.ts';
+import { guestNetwork, planNetwork } from '../../engine/networkGenerator.ts';
 import { withWayKept } from '../../engine/networkWays.ts';
 import { answeredRouter, ROUTER_ANSWERS, routerAnswer, routerSpeed, type RouterAnswer } from '../../engine/router.ts'; // prettier-ignore
 import {
@@ -12,7 +14,12 @@ import {
   withServerPorts,
   type PortsOf,
 } from '../../engine/serverPorts.ts';
-import { switchFaces, withPortKinds, type SwitchFace } from '../../engine/switchFaces.ts';
+import {
+  switchFaces,
+  withPortKinds,
+  withPortsLike,
+  type SwitchFace,
+} from '../../engine/switchFaces.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -23,14 +30,17 @@ import {
   GuestVlanSchema,
   MAX_GUEST_VLANS,
   MAX_VNETS,
+  NetworkSchema,
   NIC_SPEEDS,
   VnetSchema,
   type GuestVlan,
   type NicSpeed,
   type ProjectConfig,
+  type SwitchFacesConfig,
+  type SwitchId,
   type Vnet,
 } from '../../model/schema.ts';
-import { letterOf, networkSwitches, onlyForMaintenance, switchId, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
+import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { wasEdited } from '../../store/askForVms.ts';
 import { useProject } from '../../store/projectStore.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
@@ -44,6 +54,7 @@ import { SwitchCount } from './SwitchCount.tsx';
 import { useParseGuestVlan, useParseVnetTag } from './vmNetworkParse.ts';
 
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
+const parseGateway = zodParser(NetworkSchema.shape.addressing.shape.gateway);
 const parseName = zodParser(GuestVlanSchema.shape.name);
 const parseAlias = zodParser(VnetSchema.shape.alias);
 
@@ -65,6 +76,7 @@ export function NetworkHaveSection() {
         <OfServers />
         <OfSwitches />
         <OfRouter />
+        <OfAddresses />
         <OfVms />
       </div>
     </FormSection>
@@ -108,7 +120,8 @@ function ServerKinds({ at, label }: { at: PortsOf; label: string }) {
   };
   const refs = (c: ProjectConfig, speed: NicSpeed) =>
     nicsOf(c).flatMap((n) => (n.speed === speed ? [`${n.group}.${n.position}`] : []));
-  const edit = (how: (c: ProjectConfig) => ProjectConfig) => change((c) => withWayKept(c, how));
+  const edit = (how: (c: ProjectConfig) => ProjectConfig) =>
+    change((c) => withTyped(withWayKept(c, how), 'ports'));
   return (
     <PortKinds
       of={label}
@@ -124,6 +137,11 @@ function ServerKinds({ at, label }: { at: PortsOf; label: string }) {
       }
       onSpeed={(from, speed) => edit((c) => withServerPorts(c, at, refs(c, from), { speed }))}
       onAdd={(speed) => edit((c) => withMoreServerPorts(c, at, speed, 2))}
+      jack={{
+        said: serversJack(config),
+        planned: plannedServersJack(config),
+        onChange: (to) => change((c) => withServersJack(c, to)),
+      }}
     />
   );
 }
@@ -157,22 +175,115 @@ function OfSwitches() {
           </Row>
         );
       })}
+      {networkSwitches(config).length > 1 && <AsOneRow />}
     </>
   );
 }
 
+/** Whether two switches can work as one: hardly anybody knows it by heart, and much hangs on it. */
+function AsOneRow() {
+  const t = useT().netStart.have;
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.changeSwitches);
+  const answer = asOneAnswer(config);
+  return (
+    <Row label={t.asOne} field="network.have.asOne">
+      <Segmented
+        label={t.asOne}
+        hideLabel
+        value={answer ?? 'unknown'}
+        options={[
+          { value: 'unknown', label: t.unknown },
+          { value: 'yes', label: t.asOneYes },
+          { value: 'no', label: t.asOneNo },
+        ]}
+        onChange={(to) => change((c) => withAsOne(c, to === 'unknown' ? null : to))}
+      />
+      <p className={muted}>{t.asOneText[answer ?? 'unknown']}</p>
+    </Row>
+  );
+}
+
+/** The router of the network the servers come into: one number everybody can look up. */
+function OfAddresses() {
+  const t = useT().netStart.have;
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.changeHardware);
+  const said = addressesSaid(config);
+  /** Chosen, but nothing typed yet. */
+  const [asked, setAsked] = useState(false);
+  const { gateway, vlans } = config.network.addressing;
+  const known = said || asked;
+  return (
+    <Row label={t.addresses} field="network.have.addresses">
+      <Segmented
+        label={t.addresses}
+        hideLabel
+        value={known ? 'known' : 'unknown'}
+        options={[
+          { value: 'unknown', label: t.unknown },
+          { value: 'known', label: t.enterRouter },
+        ]}
+        onChange={(to) => {
+          setAsked(to === 'known');
+          if (to === 'unknown' && said) change(withAddressesOpen);
+        }}
+      />
+      {known && (
+        <span className="w-44">
+          <ValidatedInput
+            mono
+            ariaLabel={t.routerAddress}
+            value={said ? gateway : ''}
+            placeholder="192.168.1.1"
+            parse={parseGateway}
+            onCommit={(ip) => change((c) => withOwnNetworkAt(c, ip))}
+          />
+        </span>
+      )}
+      <p className={muted}>
+        {said ? t.addressesThen(vlans.management.subnet) : known ? t.whereRouter : t.addressesOpen}
+      </p>
+    </Row>
+  );
+}
+
+/** What was entered for a switch before somebody said that they do not know it, by project and switch. */
+const BEFORE = new Map<string, SwitchFacesConfig['faces'][SwitchId]>();
+
 function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: string }) {
   const t = useT().netStart.have;
-  const all = useProject((s) => s.config.switchFaces);
+  const config = useProject((s) => s.config);
+  const all = config.switchFaces;
   const set = useProject((s) => s.setSwitchFaces);
+  const change = useProject((s) => s.changeSwitches);
+  const locale = useLocale();
   const [face] = faces;
+  const ids = faces.map((f) => f.id);
+  const keyOf = (id: SwitchId) => `${config.meta.createdAt} ${id}`;
+  /** The ports are what StrataProx suggested, until somebody touches them. */
+  const [proposed, setProposed] = useState(false);
   const known = !face!.guessed;
   const kinds = kindsOf(face!.ports.map((p) => p.speed));
-  const put = (next: readonly PortKind[]) =>
+  const put = (next: readonly PortKind[]) => {
+    setProposed(false);
     set(faces.reduce((x, f) => withPortKinds(x, f, next), all));
+  };
+  /** As it was entered before, else like another switch, else what would do. */
+  const enter = () => {
+    const mine = Object.fromEntries(ids.flatMap((id) => (BEFORE.has(keyOf(id)) ? [[id, BEFORE.get(keyOf(id))]] : []))); // prettier-ignore
+    if (Object.keys(mine).length > 0) return set({ ...all, faces: { ...all?.faces, ...mine } });
+    const like = switchFaces(config, planNetwork(config), {}, locale).find((f) => all?.faces[f.id] && !ids.includes(f.id)); // prettier-ignore
+    if (like) return set(faces.reduce((x, f) => withPortsLike(x, f, like), all));
+    put(kinds);
+    setProposed(true);
+  };
   const forget = () => {
     const left = { ...all?.faces };
-    for (const f of faces) delete left[f.id];
+    for (const f of faces) {
+      if (left[f.id]) BEFORE.set(keyOf(f.id), left[f.id]);
+      delete left[f.id];
+    }
     set(Object.keys(left).length > 0 || all?.own ? { ...all, faces: left } : undefined);
   };
   return (
@@ -185,7 +296,7 @@ function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: st
           { value: 'unknown', label: t.unknown },
           { value: 'known', label: t.enter },
         ]}
-        onChange={(to) => (to === 'known' ? put(kinds) : forget())}
+        onChange={(to) => (to === 'known' ? enter() : forget())}
       />
       {known ? (
         <PortKinds
@@ -198,11 +309,44 @@ function SwitchKinds({ faces, label }: { faces: readonly SwitchFace[]; label: st
           }
           onSpeed={(from, speed) => put(kinds.map((k) => (k.speed === from ? { ...k, speed } : k)))}
           onAdd={(speed) => put([...kinds, { speed, count: 4 }])}
+          jack={{
+            said: switchJack(config, face!.id),
+            planned: face!.ten,
+            onChange: (to) => change((c) => withSwitchJack(c, ids, to)),
+          }}
         />
       ) : (
         <p className={muted}>{t.unknownPorts}</p>
       )}
+      {known && proposed && <p className={muted}>{t.proposed}</p>}
+      {known && <There lines={linesOfSwitches(ids)} />}
     </>
+  );
+}
+
+/** The lines of the order list these switches are on: the first two are one. */
+const linesOfSwitches = (ids: readonly SwitchId[]): string[] => [
+  ...new Set(ids.map((id) => (switchIndex(id) < 2 ? 'switches' : `switch-${switchIndex(id)}`))),
+];
+
+/** What somebody has is not to be bought: asked here, where they say what there is. */
+function There({ lines }: { lines: readonly string[] }) {
+  const t = useT().netStart.have;
+  const there = useProject((s) => s.config.order?.there);
+  const set = useProject((s) => s.setOrderThere);
+  return (
+    <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="h-4 w-4 accent-accent-500"
+        checked={lines.every((l) => there?.[l] === true)}
+        onChange={(e) => {
+          const on = e.target.checked;
+          for (const l of lines) set(l, on, false);
+        }}
+      />
+      {t.there}
+    </label>
   );
 }
 
@@ -255,6 +399,7 @@ function OfRouter() {
           </label>
         )}
       </div>
+      {(answer === 'firewall' || answer === 'pair') && <There lines={['firewall']} />}
       {device && !speed && <p className={muted}>{t.planned(label(routerSpeed(config, plan)))}</p>}
     </Row>
   );

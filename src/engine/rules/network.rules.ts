@@ -1052,8 +1052,9 @@ export const networkRules: Rule[] = [
     evaluate: ({ config, t, locale }) => {
       const router = routerOf(config);
       if (router?.kind !== 'router') return undefined;
-      const nets = routedNetworks(config, planNetwork(config)).filter((n) => n.by === 'router' && n.key !== 'oob'); // prettier-ignore
-      if (nets.length < 2) return null;
+      // All it connects, as the drawing counts them; remote maintenance alone would ask nothing of it.
+      const nets = routedNetworks(config, planNetwork(config)).filter((n) => n.by === 'router');
+      if (nets.filter((n) => n.key !== 'oob').length < 2) return null;
       const r = t.network['network.router-many'];
       return {
         severity: config.meta.running ? 'info' : 'warning',

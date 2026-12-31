@@ -167,7 +167,7 @@ export const network: Translation<typeof en> = {
     label: 'Der Internet-Router kann die Netze auseinanderhalten',
     title: (n) => `Der Internet-Router muss ${n} Netze verbinden`,
     detail: (nets) =>
-      `${nets}: Schau zuerst, ob deiner VLANs kennt, und Regeln zwischen ihnen. Das Gerät eines Internetanschlusses kennt oft nur ein Netz. Eine Firewall kann beides; wähl sie unter „Geroutet von“.`,
+      `${nets}. Kann deiner mehrere Netze getrennt halten (VLANs, mit Regeln dazwischen)? Das Gerät eines Internetanschlusses kennt oft nur ein Netz. Eine Firewall kann es.`,
   },
   'network.plain-together': {
     label: 'Netze ohne VLAN-Nummer treffen sich nicht auf einem Switch',
@@ -358,11 +358,11 @@ export const network: Translation<typeof en> = {
   },
   'spof.single-switch': {
     label: 'Switches sind redundant',
-    title: 'Ein einzelner Switch ist ein Single Point of Failure',
+    title: 'Alles hängt an einem einzigen Switch',
     detailNoHa:
-      'Fällt der einzige Switch aus, verlieren die Server einander und ihre VMs das Netz, bis er ersetzt ist. Zwei Switches (MLAG/Stacking) verwenden, oder einen Ersatz bereithalten.',
+      'Fällt der einzige Switch aus, verlieren die Server einander und ihre VMs das Netz, bis er ersetzt ist. Nimm zwei Switches, oder halt einen Ersatz bereit.',
     detail:
-      'Fällt der einzige Switch aus, verlieren alle Server gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
+      'Fällt der einzige Switch aus, verlieren alle Server gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Nimm zwei Switches, oder leg zumindest Corosync link1 auf einen zweiten, unabhängigen Switch.',
   },
   'spof.single-uplink': {
     label: 'VMs, Speicher und Corosync überstehen den Ausfall eines Switches',
@@ -441,7 +441,7 @@ export const network: Translation<typeof en> = {
     label: 'Jumbo Frames',
     title: 'MTU 9000 durchgängig prüfen',
     detail:
-      'Ein einziger Port mit MTU 1500 verursacht schwer zu findende Hänger (kleine Pakete kommen an, grosse werden verworfen). Nach der Einrichtung jeden Speicherpfad mit `ping -M do -s 8972 <peer>` testen.',
+      'Ein einziger Port mit MTU 1500 verursacht schwer zu findende Hänger (kleine Pakete kommen an, grosse werden verworfen). Das Speichernetz ist mit grossen Paketen (MTU 9000) geplant. Teste nach der Einrichtung jeden Speicherpfad mit `ping -M do -s 8972 <peer>`.',
   },
   'network.sdn': {
     label: 'SDN-Voraussetzungen',
@@ -473,7 +473,7 @@ export const network: Translation<typeof en> = {
   },
   'sdn.vlan-switch': {
     label: 'VLAN-Zone hat VLAN-Unterstützung am Switch',
-    title: 'SDN-VLAN-Zone ohne VLAN-Unterstützung am Switch',
+    title: 'Die Netze der VMs brauchen VLANs, und der Switch kann keine',
     detail:
       'VNets einer VLAN-Zone senden 802.1Q-getaggte Frames, die ein Switch ohne VLAN-Unterstützung verwirft. VLANs am Switch aktivieren oder eine VXLAN-/EVPN-Zone verwenden, die über das bestehende Netz tunnelt.',
   },
@@ -554,6 +554,6 @@ export const network: Translation<typeof en> = {
     detail: (needed, available, letters, switches) =>
       `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen grösseren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
     noPort: (what) =>
-      `Kein freier Port am Switch ist schnell genug und hat den richtigen Anschluss für: ${what}. Trag unter Switches & Kabel mehr oder andere Ports ein, oder nimm weniger Kabel.`,
+      `Kein freier Port am Switch ist schnell genug und hat den richtigen Anschluss für: ${what}. Trag unter Switches & Kabel mehr oder andere Ports ein, oder lass das zweite Kabel eines Servers weg.`,
   },
 };

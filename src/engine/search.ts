@@ -585,7 +585,8 @@ export function searchEntries(
       `${bar.deploymentPlan} · ${t.output.view.stages[tab].title}`,
       toHash({ view: 'output', tab }),
       [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
-      firstWords(s.commands),
+      // Whoever looks for the list of the cables finds it there.
+      `${firstWords(s.commands)} ${s.id === 'prep.switches' ? 'cable list cables connections kabel kabelliste verkabelung verbindungen' : ''}`,
     );
   // Nobody may run them on a cluster that is in use, so they are no answer there.
   if (!config.meta.running) {

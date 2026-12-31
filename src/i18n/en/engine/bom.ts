@@ -133,6 +133,7 @@ export const bom = {
   osd: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (Ceph OSD)`,
   zfsDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (ZFS pool)`,
   localDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (local storage)`,
+  jackOpen: 'RJ45 or SFP+: nobody has said yet which the devices have',
   hba: 'connected directly (HBA), not through a RAID controller',
   osdEven: (perNode: number) => `${perNode} per server`,
   osdServers: (servers: number) => `on ${servers} server${servers === 1 ? '' : 's'}`,

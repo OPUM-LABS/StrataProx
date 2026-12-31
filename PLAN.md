@@ -1126,6 +1126,20 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What two testers met on the start of Networking** (round 18: one knows IP addresses, one is a teacher).
+  - RJ45 or SFP+ is asked once, beside the speed (`network.jacks`, `model/jacks.ts`): servers, switches, cables and the
+    order list follow. Until somebody says it, the order list marks these lines as open.
+  - Two more answers can stay open: whether two switches can act as one, and the address of the router, from which the
+    servers get their network (`engine/haveAnswers.ts`). “I do not know yet” leaves the step in peace; the deployment plan
+    asks again (`later` of an open item).
+  - The cards say how many ports of each speed are enough, for whom one more would be good, who has the fast ones, when a
+    switch is full, what the VMs of a server get, and that SFP+ and RJ45 do not go together.
+  - A cable somebody moved keeps its port; the others find theirs again when the servers are cabled another way
+    (`moved` beside `place`). With too few ports each server gets one before any gets its second; new solution “Leave
+    out the second cable”. Entered ports come back after “I do not know yet”, a second switch starts like the first.
+  - A click right after typing a number is not lost any more (`lib/afterClick.ts`). Networks have the names somebody gave
+    them, server ports name the switch port of every server, the port plan counts all ports at the back.
+  `tests/networkHave.test.ts`.
 - ✅ **What round 17 of testers found** (36 points). The worst first:
   - A dead server: what was known when the repair began is kept with the change (`KnownDeadSchema`, `knownDead`), so
     the plan stays the same whatever is read while it is worked through: which VMs ran, the pools and serial numbers of

@@ -799,6 +799,10 @@ export const SocketSchema = z
     error: 'Up to 32 letters and digits, such as 1, Gb2 or PCIe 3 / port B',
   });
 
+/** A jack for copper, or a slot for a DAC or a module: SFP, SFP+, SFP28, QSFP. */
+export const SwitchPlugSchema = z.enum(['rj45', 'sfp']);
+export type SwitchPlug = z.infer<typeof SwitchPlugSchema>;
+
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
   /**
@@ -806,6 +810,13 @@ export const NetworkSchema = z.object({
    * in a bond, as in projects from before; the IDs count for the ports of a bond, too.
    */
   portSwitch: z.record(PortRefSchema, z.enum(['a', 'b', ...SWITCH_IDS])).optional(),
+  /** Which sockets the ports with 10 GbE have, as somebody said (model/jacks.ts); missing = nobody. */
+  jacks: z
+    .object({
+      servers: SwitchPlugSchema.optional(),
+      switches: z.partialRecord(SwitchIdSchema, SwitchPlugSchema).optional(),
+    })
+    .optional(),
   switch: z.object({
     vlan8021q: z.boolean(),
     lacp8023ad: z.boolean(),
@@ -1962,9 +1973,6 @@ export const SwitchItemSchema = z.object({
   note: z.string().trim().max(120, { error: 'At most 120 characters' }).default(''),
 });
 export type SwitchItem = z.infer<typeof SwitchItemSchema>;
-/** A jack for copper, or a slot for a DAC or a module: SFP, SFP+, SFP28, QSFP. */
-export const SwitchPlugSchema = z.enum(['rj45', 'sfp']);
-export type SwitchPlug = z.infer<typeof SwitchPlugSchema>;
 /** What is plugged in where (engine/switchFaces.ts); missing = no switch is drawn. */
 export const SwitchFacesSchema = z.object({
   faces: z.partialRecord(
@@ -1981,6 +1989,11 @@ export const SwitchFacesSchema = z.object({
       fromBelow: z.literal(true).optional(),
       /** The port of each cable, counted from 1 over all groups; missing = StrataProx arranges them. */
       place: z.record(z.string().max(100), z.int().min(1).max(1024)).optional(),
+      /**
+       * Of these, the cables somebody put there; the others only kept the port they were drawn in, and
+       * find a better one when the servers are cabled another way. Missing = all of them.
+       */
+      moved: z.array(z.string().max(100)).max(1024).optional(),
     }),
   ),
   own: z.array(SwitchItemSchema).max(MAX_SWITCH_ITEMS).optional(),

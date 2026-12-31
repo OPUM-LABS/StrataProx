@@ -5,11 +5,15 @@ import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { openItemText, type OpenItem } from '../../engine/openItems.ts';
+import { laterId } from '../../engine/haveAnswers.ts';
+import { openItemText, type ConfirmId, type OpenItem } from '../../engine/openItems.ts';
 import { isAbout } from '../../lib/fieldMarks.ts';
 import { goToOpenItem } from './goToOpenItem.ts';
 import { STEP_META } from './steps.ts';
 import { useOpenItems } from './useOpenItems.ts';
+
+/** Nobody has to know these yet; the deployment plan asks again. */
+const ASKED_LATER: ReadonlySet<ConfirmId> = new Set(['addresses', 'jacks', 'asOne']);
 
 /** What this step still needs, one thing at a time, and where to go once it has it all. */
 export function StepStatus({
@@ -25,7 +29,7 @@ export function StepStatus({
   const s = t.wizard.guide.status;
   const confirm = useProject((x) => x.confirmDesign);
   const steps = STEP_META;
-  const all = useOpenItems();
+  const all = useOpenItems().filter((i) => !(i.kind === 'confirm' && i.later));
   const in_ = (i: OpenItem, id: WizardStep) =>
     i.step === id || (i.kind === 'finding' && isAbout(i.finding, id));
   const here = all.filter((i) => in_(i, step));
@@ -43,6 +47,9 @@ export function StepStatus({
 
   if (first) {
     const { title, text } = openItemText(first, t);
+    const said = first.kind === 'confirm' ? s.confirm[first.id] : undefined;
+    /** What is asked with a choice of answers is answered where it stands. */
+    const right = said && 'right' in said ? String(said.right) : '';
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3 print:hidden">
         <div className="min-w-0 flex-1 basis-72" role="status">
@@ -53,8 +60,11 @@ export function StepStatus({
           {text && <p className="mt-0.5 text-sm">{text}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {first.kind === 'confirm' && (
-            <Button onClick={() => confirm(first.id)}>{s.confirm[first.id].right}</Button>
+          {first.kind === 'confirm' && right !== '' && (
+            <Button onClick={() => confirm(first.id)}>{right}</Button>
+          )}
+          {first.kind === 'confirm' && ASKED_LATER.has(first.id) && (
+            <Button onClick={() => confirm(laterId(first.id))}>{t.netStart.have.unknown}</Button>
           )}
           <Button
             icon={<ArrowDown className="h-4 w-4" aria-hidden />}

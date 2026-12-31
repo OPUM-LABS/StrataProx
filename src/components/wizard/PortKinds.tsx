@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { NIC_SPEEDS, type NicSpeed } from '../../model/schema.ts';
+import { NIC_SPEEDS, type NicSpeed, type SwitchPlug } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
@@ -20,6 +20,7 @@ export function PortKinds({
   onCount,
   onSpeed,
   onAdd,
+  jack,
 }: {
   /** What has them, for who only hears the page. */
   of: string;
@@ -32,6 +33,12 @@ export function PortKinds({
   onCount: (speed: NicSpeed, count: number) => void;
   onSpeed: (from: NicSpeed, to: NicSpeed) => void;
   onAdd: (speed: NicSpeed) => void;
+  /** Which sockets those with 10 GbE have: at that speed there are both. */
+  jack?: {
+    said: SwitchPlug | null;
+    planned: SwitchPlug;
+    onChange: (to: SwitchPlug | null) => void;
+  };
 }) {
   const T = useT();
   const t = T.netStart.have;
@@ -43,7 +50,7 @@ export function PortKinds({
   return (
     <div role="group" aria-label={t.portsOf(of)} className="flex flex-col gap-2">
       {kinds.map((k) => (
-        <div key={k.speed} className="flex items-center gap-2">
+        <div key={k.speed} className="flex flex-wrap items-center gap-2">
           <NumberStepper
             late
             value={k.count}
@@ -67,6 +74,20 @@ export function PortKinds({
               ))}
             </select>
           </span>
+          {jack && k.speed === '10G' && (
+            <span className="w-52 min-w-0">
+              <select
+                aria-label={t.jackOf(of)}
+                className={inputClass}
+                value={jack.said ?? ''}
+                onChange={(e) => jack.onChange((e.target.value || null) as SwitchPlug | null)}
+              >
+                <option value="">{t.jackOpen}</option>
+                <option value="rj45">{t.jacks.rj45}</option>
+                <option value="sfp">{t.jacks.sfp}</option>
+              </select>
+            </span>
+          )}
           {kinds.length > 1 && (
             <Button
               variant="ghost"
@@ -79,6 +100,11 @@ export function PortKinds({
           )}
         </div>
       ))}
+      {jack && !jack.said && kinds.some((k) => k.speed === '10G') && (
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">
+          {t.jackPlanned(t.jacks[jack.planned])}
+        </p>
+      )}
       {next && kinds.length < 4 && all + 2 <= max && (
         <Button
           className="w-fit px-2! py-1! text-xs!"

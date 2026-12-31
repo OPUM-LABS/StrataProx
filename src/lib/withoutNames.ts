@@ -173,6 +173,12 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     );
   if (c.network.jackKept)
     c.network.jackKept = c.network.jackKept.filter((key) => /^oob\/bmc-/.test(key));
+  // The port of a cable is kept by the key of its device: that of a storage has its name in it.
+  for (const f of Object.values(c.switchFaces?.faces ?? {})) {
+    const named = (key: string) => /^(?:nas|san|fc)-/.test(key);
+    if (f?.place) f.place = Object.fromEntries(Object.entries(f.place).filter(([k]) => !named(k)));
+    if (f?.moved) f.moved = f.moved.filter((k) => !named(k));
+  }
   if (c.switchFaces?.own)
     c.switchFaces.own = c.switchFaces.own.map(({ device, ...x }, i) => ({
       ...x,

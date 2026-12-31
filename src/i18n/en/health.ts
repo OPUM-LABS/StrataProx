@@ -37,7 +37,7 @@ export const health = {
     planText:
       'The cluster runs, so this is work on it. StrataProx starts a change with every step; nothing happens on the servers by itself.',
     score: (from: number, to: number) =>
-      from === to ? `The design stays at ${to}` : `Design ${from} → ${to}`,
+      from === to ? `Solves this point; the score stays at ${to}` : `Design ${from} → ${to}`,
     left: {
       warning: 'A warning about it stays.',
       info: 'A recommendation about it stays.',
@@ -105,6 +105,7 @@ export const health = {
       fastManagement: 'Put management and backups on the fastest ports',
       autoPorts: 'Let StrataProx arrange the ports',
       directStorage: 'Cable the servers directly to each other for the storage',
+      oneCable: 'Leave out the second cable of the servers that find no port for it',
       shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,
     counted: {

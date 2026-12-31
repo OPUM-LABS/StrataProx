@@ -34,7 +34,8 @@ export const health: Translation<typeof en> = {
     toPending: 'Zur Seite „Ändern“',
     planText:
       'Der Cluster läuft, das ist also Arbeit an ihm. StrataProx beginnt eine Änderung mit jedem Schritt; auf den Servern passiert nichts von selbst.',
-    score: (from, to) => (from === to ? `Die Planung bleibt bei ${to}` : `Planung ${from} → ${to}`),
+    score: (from, to) =>
+      from === to ? `Löst diesen Punkt; die Wertung bleibt bei ${to}` : `Planung ${from} → ${to}`,
     left: {
       warning: 'Eine Warnung dazu bleibt.',
       info: 'Eine Empfehlung dazu bleibt.',
@@ -102,6 +103,7 @@ export const health: Translation<typeof en> = {
       fastManagement: 'Management und Backups auf die schnellsten Ports legen',
       autoPorts: 'StrataProx die Ports verteilen lassen',
       directStorage: 'Die Server für den Speicher direkt miteinander verkabeln',
+      oneCable: 'Das zweite Kabel der Server weglassen, die dafür keinen Port finden',
       shareNetworks: 'Ein Netz für beide nutzen',
     },
     counted: {

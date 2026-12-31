@@ -73,6 +73,7 @@ const STAYS = [
   ...['switchFaces.own[].device', 'switchFaces.own[].far'],
   // What the maker calls the ports: sfp-sfpplus.
   'switchFaces.faces{}.groups[].name',
+  'switchFaces.faces{}.moved[]',
 ];
 
 /** Names, and texts of the user: gone or replaced. */
@@ -207,7 +208,13 @@ function named(): ProjectConfig {
     delivery: { contact: 'Zebra', address: 'Zebra street', note: 'Zebra' },
   };
   c.switchFaces = {
-    faces: { '0': { groups: [{ count: 24, speed: '10G', name: '' }] } },
+    faces: {
+      '0': {
+        groups: [{ count: 24, speed: '10G', name: '' }],
+        place: { 'nas-Zebra/1': 3 },
+        moved: ['nas-Zebra/1'],
+      },
+    },
     own: [{ id: 'port.1', on: '0', name: 'Zebra printer', note: 'Zebra room' }],
   };
   c.racks = {

@@ -9,7 +9,9 @@ import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { explicitLayout, ROLE_OF, sameOutcome, withAutoPorts, withLayout } from './portPlan.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import { serverPorts } from './cables.ts';
-import { switchFaces } from './switchFaces.ts';
+import { plannedServersJack } from '../model/jacks.ts';
+import { asOneOpen } from './haveAnswers.ts';
+import { loosened, switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
 
 /**
  * The start of the Networking page: whole ways to cable the servers, each worked out with what is
@@ -27,7 +29,8 @@ const STORAGE: readonly TrafficRole[] = [
 ];
 
 /** Nothing arranged by hand any more, on no server. */
-function arrangedAnew(c: ProjectConfig): ProjectConfig {
+function arrangedAnew(before: ProjectConfig): ProjectConfig {
+  const c = loosened(before);
   const next = withAutoPorts(c);
   if (!c.network.nodePorts) return next;
   const nodePorts = Object.fromEntries(
@@ -110,7 +113,7 @@ export function withWayKept(
   c: ProjectConfig,
   edit: (c: ProjectConfig) => ProjectConfig,
 ): ProjectConfig {
-  const next = edit(c);
+  const next = loosened(edit(c));
   // What StrataProx arranges follows by itself.
   if (!c.network.portLayout) return next;
   const id = wayNow(c);
@@ -129,6 +132,18 @@ export interface NetworkWay {
   ports: { speed: NicSpeed; used: number; of: number | null };
   /** So many cables of each speed go to the switch that has the most of them. */
   needs: { speed: NicSpeed; count: number }[];
+  /** Ports this fast for what would do with a slower one, such as the backup server. */
+  better: { speed: NicSpeed; count: number; names: string[] } | null;
+  /** Who has the fast ports, beside the servers. */
+  others: { name: string; count: number }[];
+  /** Switches with every port in use, by their title. */
+  full: string[];
+  /** What the VMs of a server have to the switches. */
+  vms: { count: number; speed: NicSpeed } | null;
+  /** The servers have slots and a switch has jacks: no cable fits both. */
+  mixed: boolean;
+  /** It needs switches that act as one, and nobody has said that they can. */
+  asOne: boolean;
   /** Cables that find no port, by speed. */
   missing: { speed: NicSpeed; count: number }[];
   /** What speaks against it and not against each of the ways. */
@@ -156,7 +171,8 @@ export function networkWays(
 ): NetworkWay[] {
   const made = WAY_IDS.flatMap((id) => {
     const config = withNetworkWay(c, id);
-    return config ? [{ id, config }] : [];
+    // As it is cabled now, with every cable where it is.
+    return config ? [{ id, config: isSame(c, config) ? c : config }] : [];
   });
   // Two that come to the same are one.
   const all = made.filter((w, i) => !made.slice(0, i).some((x) => isSame(x.config, w.config)));
@@ -185,10 +201,24 @@ export function networkWays(
     const inFast = faces.map((f) => f.ports.filter((p) => gbps(p.speed) >= gbps(speed)));
     const used = inFast.map((ports) => ports.filter((p) => p.cable).length);
     const against = open.filter((f) => !everywhere(f) && !(missing.size > 0 && f.ruleId === 'network.switch-ports')); // prettier-ignore
+    const mixed =
+      plannedServersJack(config) === 'sfp' &&
+      faces.some((f) => f.ten === 'rj45' && f.cables.some((k) => k.of === 'server' && k.speed === '10G')); // prettier-ignore
+    const full = faces.filter((f) => !f.guessed && f.ports.every((p) => p.cable)).map((f) => f.title); // prettier-ignore
+    /** Of a device nobody has said the ports of: a slower port does it as well. */
+    const flexible = (k: Plugged) =>
+      k.of === 'device' && k.speed !== null && gbps(k.speed) >= 10 && /^(?:router|pbs|veeam)/.test(k.key) && config.order?.cables?.[k.order?.key ?? '']?.speed === undefined; // prettier-ignore
+    const most = (count: (f: SwitchFace) => number) => Math.max(0, ...faces.map(count));
+    const extra = most((f) => f.cables.filter(flexible).length);
+    const others = new Map<string, number>();
+    for (const p of inFast.flat())
+      if (p.cable && p.cable.of !== 'server')
+        others.set(p.cable.of === 'peer' ? '' : p.cable.device, (others.get(p.cable.of === 'peer' ? '' : p.cable.device) ?? 0) + 1); // prettier-ignore
+    const home = plan.links.find((l) => l.name === plan.bridges[0]?.port);
     const tone: NetworkWay['tone'] =
-      missing.size > 0 || against.some((f) => f.severity === 'critical')
+      mixed || missing.size > 0 || against.some((f) => f.severity === 'critical')
         ? 'no'
-        : against.length > 0
+        : against.length > 0 || full.length > 0
           ? 'warn'
           : 'yes';
     return {
@@ -200,10 +230,19 @@ export function networkWays(
           used: used.reduce((a, b) => a + b, 0),
           of: told ? inFast.reduce((n, p) => n + p.length, 0) : null,
         },
-        needs: NIC_SPEEDS.filter((s) => gbps(s) >= gbps(speed)).flatMap((s) => {
-          const count = Math.max(
-            0,
-            ...faces.map((f) => f.cables.filter((k) => k.speed === s).length),
+        ...{ mixed, full, asOne: asOneOpen(config) },
+        others: [...others].map(([name, count]) => ({ name, count })),
+        vms: home ? { count: home.members.length, speed: home.members[0]!.speed } : null,
+        better:
+          extra > 0
+            ? {
+                ...{ speed: '10G' as const, count: extra },
+                names: [...new Set(faces.flatMap((f) => f.cables.filter(flexible).map((k) => k.device)))], // prettier-ignore
+              }
+            : null,
+        needs: NIC_SPEEDS.flatMap((s) => {
+          const count = most(
+            (f) => f.cables.filter((k) => (flexible(k) ? '1G' : (k.speed ?? '1G')) === s).length,
           );
           return count > 0 ? [{ speed: s, count }] : [];
         }),

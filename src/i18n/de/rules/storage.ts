@@ -291,12 +291,12 @@ export const storage: Translation<typeof en> = {
       'Eine gemeinsame (Thick-)LVM-Volume-Group auf dem Multipath-Gerät anlegen – LVM-thin ist nicht clustersicher. Shared LVM unterstützt unter PVE 8 keine VM-Snapshots.',
   },
   'spof.nas': {
-    label: 'Gemeinsamer Speicher ist kein Single Point of Failure',
-    titleOther: (ids) => `${ids}: ein Single Point of Failure`,
+    label: 'Der Speicher hängt nicht an einem einzigen Gerät',
+    titleOther: (ids) => `${ids}: Fällt es aus, steht alles darauf`,
     detailOther: (ids) =>
       `HA schützt vor Serverausfällen, aber die Gast-Disks auf ${ids} liegen auf einem einzigen externen System. Sicherstellen, dass es redundante Controller, Stromversorgung und Netzwerkpfade hat – sonst stehen bei seinem Ausfall alle Gäste darauf still.`,
-    titleNas: 'Das NAS ist ein Single Point of Failure',
-    titleSan: 'Das SAN ist ein Single Point of Failure',
+    titleNas: 'Alles hängt an einem einzigen NAS',
+    titleSan: 'Alles hängt an einem einzigen SAN',
     detail:
       'HA schützt vor Serverausfällen, aber jede Gast-Disk liegt auf einem einzigen externen System. Sicherstellen, dass es redundante Controller, Stromversorgung und Netzwerkpfade hat – sonst legt sein Ausfall den ganzen Cluster still.',
   },
@@ -341,8 +341,8 @@ export const storage: Translation<typeof en> = {
 
   'mesh.corosync': {
     label: 'Betriebshinweise zum Mesh',
-    title: 'Full Mesh: Wachstum einplanen und Corosync getrennt halten',
+    title: 'Speicher direkt per Kabel: Ein weiterer Server braucht mehr Kabel',
     detail:
-      'Einen Server später hinzuzufügen bedeutet, auf Switches umzuverkabeln. Corosync nicht ausschliesslich über das Mesh betreiben – höchstens als zusätzlichen Link neben einem geswitchten Corosync-Netzwerk.',
+      'Kommt später ein Server dazu, braucht jeder einen Port mehr, oder der Speicher zieht auf Switches um. Corosync darf nicht nur über diese Kabel laufen, höchstens zusätzlich zu einem Netz über die Switches.',
   },
 };

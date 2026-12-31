@@ -1,3 +1,5 @@
+import { withoutCable } from '../model/noCable.ts';
+import { switchFaces } from './switchFaces.ts';
 import { withUsualPorts } from './devicePorts.ts';
 import { reachesBoth } from './switchFailure.ts';
 import { isTwoSites } from '../model/derive.ts';
@@ -80,6 +82,7 @@ export const FIX_IDS = [
     'fibre',
     'oneNetwork',
     'directStorage',
+    'oneCable',
   ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
@@ -345,6 +348,15 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     c.storage.storageTopology === 'full-mesh' || (c.network.portLayout && !wayNow(c))
       ? null
       : withNetworkWay(c, 'direct'),
+  /** Each server has a cable of the pair on a switch already: its second one stays away. */
+  oneCable: (c) => {
+    const faces = switchFaces(c, planNetwork(c));
+    const seated = faces.flatMap((f) => f.ports.flatMap((p) => p.cable?.row ?? []));
+    const left = faces.flatMap((f) => f.homeless);
+    const spare = left.every((k) => k.of === 'server' && k.row && seated.some((r) => r.node === k.row!.node && r.link === k.row!.link)); // prettier-ignore
+    if (left.length === 0 || !spare) return null;
+    return left.reduce((x, k) => withoutCable(x, k.row!.node, k.key.split('/')[1]!, true), c);
+  },
   pairCables: (c) => {
     const rest = { ...c.network.switch };
     delete rest.pairCables;
@@ -388,7 +400,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'corosync.busy-link': ['autoPorts'],
   'network.collision': ['freeVlans', 'shareNetworks'],
   'network.dedicated-storage-ports': ['storagePorts', 'directStorage'],
-  'network.switch-ports': ['directStorage'],
+  'network.switch-ports': ['directStorage', 'oneCable'],
   'network.slow-links': ['fasterPorts', 'storagePorts'],
   'network.lacp-unsupported': ['lacp'],
   'network.mlag-without-lacp': ['lacp'],

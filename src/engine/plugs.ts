@@ -17,9 +17,14 @@ export const plugName = (plug: SwitchPlug, speed: NicSpeed): string =>
 export const onlySlots = (speed: NicSpeed): boolean => NIC_SPEED_GBPS[speed] >= 25;
 
 /** As switches come, by speed and by what the port is called: `ether1`, `sfp-sfpplus1`. */
-export function usualPlug(speed: NicSpeed, name = ''): SwitchPlug {
+export function usualPlug(
+  speed: NicSpeed,
+  name = '',
+  /** Of 10 GbE, which comes with both. */
+  ten: SwitchPlug = 'sfp',
+): SwitchPlug {
   if (onlySlots(speed) || /sfp/i.test(name)) return 'sfp';
-  return NIC_SPEED_GBPS[speed] <= 2.5 || /^(?:ether|combo)/i.test(name) ? 'rj45' : 'sfp';
+  return NIC_SPEED_GBPS[speed] <= 2.5 || /^(?:ether|combo)/i.test(name) ? 'rj45' : ten;
 }
 
 /** Four lanes in one plug, twice as wide: neither goes into the slot of the other. */

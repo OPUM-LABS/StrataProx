@@ -1,5 +1,6 @@
 import { Minus, Plus } from 'lucide-react';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { afterClick } from '../../lib/afterClick.ts';
 import { LateEdits } from '../../lib/lateEdits.ts';
 import { onUndone } from '../../lib/undone.ts';
 import { useT } from '../../i18n/index.ts';
@@ -19,7 +20,7 @@ interface NumberStepperProps {
 }
 
 const btn =
-  'flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800';
+  'flex h-8 w-8 max-sm:h-11 max-sm:w-11 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800';
 
 export function NumberStepper({
   id,
@@ -59,8 +60,18 @@ export function NumberStepper({
     }
   };
 
+  // What was clicked on must still be there when the button is let go: the number counts after it.
+  const box = useRef<HTMLDivElement>(null);
+  const last = useRef(settle);
+  useEffect(() => {
+    last.current = settle;
+  });
+
   const field = (
-    <div className="inline-flex w-fit items-stretch overflow-hidden rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
+    <div
+      ref={box}
+      className="inline-flex w-fit items-stretch overflow-hidden rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950"
+    >
       <button
         type="button"
         className={btn}
@@ -86,11 +97,11 @@ export function NumberStepper({
             onChange(n);
         }}
         onFocus={() => setRefused('')}
-        onBlur={settle}
+        onBlur={() => afterClick(box.current, () => last.current())}
         onKeyDown={(e) => {
           if (e.key === 'Enter') settle();
         }}
-        className="h-8 w-12 border-x border-slate-300 bg-transparent text-center font-mono text-sm [appearance:textfield] focus:outline-none dark:border-slate-700 [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-8 w-12 max-sm:h-11 border-x border-slate-300 bg-transparent text-center font-mono text-sm [appearance:textfield] focus:outline-none dark:border-slate-700 [&::-webkit-inner-spin-button]:appearance-none"
       />
       <button
         type="button"

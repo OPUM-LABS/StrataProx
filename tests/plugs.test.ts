@@ -84,6 +84,8 @@ describe('the ports of a switch', () => {
 
   it('with 10 GbE RJ45 in SFP+ need a module each: a warning, and on the order list', () => {
     const c = design('copper', USUAL);
+    // The switch has slots, as somebody said; else it is taken to have what the servers have.
+    c.network.jacks = { switches: { a: 'sfp', b: 'sfp', '0': 'sfp', '1': 'sfp' } as never };
     const odd = facesOf(c).flatMap((f) => f.ports.filter((p) => p.misfit));
     expect(odd).toHaveLength(6);
     expect(found(c)).toMatchObject({ severity: 'warning', title: '6 cables need a module at the switch' }); // prettier-ignore
@@ -98,9 +100,9 @@ describe('the ports of a switch', () => {
     // Somebody said that they are plugged in like this.
     for (const f of facesOf(c))
       c = { ...c, switchFaces: withPortPlug(c.switchFaces, { ...f, byUser: true }, f.ports.slice(8), 'rj45') }; // prettier-ignore
-    expect(found(c)).toMatchObject({ severity: 'critical', title: '8 cables do not fit their switch ports' }); // prettier-ignore
-    // Those between the switches are DACs, too.
-    const order = { cables: { peer: { kind: 'copper' as const } } };
+    expect(found(c)).toMatchObject({ severity: 'critical', title: '6 cables do not fit their switch ports' }); // prettier-ignore
+    // Those between the switches have the plug of the ports, until somebody chooses another one.
+    const order = { cables: {} };
     // The other cable is all it takes.
     expect(
       found({ ...withPortCables(c, ['1.0', '1.1'], { kind: 'copper' }), order }),

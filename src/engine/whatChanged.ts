@@ -114,6 +114,8 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     }
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
+    // That somebody pressed “They are right” changes nothing in the design.
+    if (path.slice(0, 3).join('.') === 'config.meta.confirmed') continue;
     const { label: plain, field } = pathLabel(path, t);
     // Which of the further storages, and in what a disk is counted.
     const of = path.slice(0, 3).join('.') === 'config.storage.extra' && typeof path[3] !== 'undefined' ? [after, before].map((p) => p.config.storage.extra[Number(path[3])]?.id).find(Boolean) : undefined; // prettier-ignore

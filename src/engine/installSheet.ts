@@ -26,7 +26,8 @@ export function portInWords(
 ): string {
   const M = MESSAGES[locale];
   const p = planForNode(config, node, plan);
-  const ports = p.links.flatMap((l) => l.members);
+  // All it has at the back, also those that lead straight to another server or to nothing.
+  const ports = p.nics;
   const mine = ports.find((m) => m.slot === slot);
   if (!mine) return slot;
   // The slots count from the slowest port to the fastest, each speed in its order at the back.

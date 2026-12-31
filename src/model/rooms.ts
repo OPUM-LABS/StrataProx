@@ -27,7 +27,10 @@ export const roomsUsed = (config: ProjectConfig): number =>
       ...Array.from({ length: config.cluster.nodeCount }, (_, i) =>
         siteRoom(siteOf(config, i + 1)),
       ),
-      ...nameableDevices(config).map((d) => d.room),
+      // Where the QDevice stands is only suggested, until somebody says it.
+      ...nameableDevices(config)
+        .filter((d) => d.key !== 'qdevice' || config.rooms.qdevice !== undefined)
+        .map((d) => d.room),
     ].filter((r) => r !== 'offsite'),
   ).size;
 

@@ -50,6 +50,8 @@ function sample(
       config.notifications.mailto = 'admin@example.com';
       // A finished sample asks nothing: its addresses are meant to be so.
       config.meta.confirmed = ['addresses', 'rack'];
+      config.network.jacks = { servers: 'sfp' };
+      config.meta.confirmed.push('asOne');
       config.backup.pbsAddress = '10.10.10.9';
       patch(config);
       if (config.backup.repository === 'no-subscription')

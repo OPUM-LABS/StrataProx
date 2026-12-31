@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../engine/deviceList.ts';
 import { Link2, SquareMousePointer, Unlink2, WandSparkles } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { cableKinds } from '../../engine/cables.ts';
@@ -14,7 +15,7 @@ import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { planStorages } from '../../model/extraStorage.ts';
 import { MAX_DEVICE_PORTS, NIC_SPEEDS, type CableKind, type NicSpeed } from '../../model/schema.ts';
 import { withUplink } from '../../model/storageEdit.ts';
-import { pickedIndex, switchIndex } from '../../model/switches.ts';
+import { pickedIndex, switchIndex, switchKey } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -133,7 +134,7 @@ function Device({ device: d, faces }: { device: DeviceFace; faces: readonly Swit
                   aria-label={p.portAria(`${d.title}, ${link.name}`, runs.map((r) => `${r.tag} ${r.name}`).join(', ') || p.nothing)} // prettier-ignore
                   ports={link.ports.map((x) => {
                     const at = switchWord(config, switchIndex(x.on));
-                    const word = /^[A-Z]$/.test(at) ? l.switchTo(at, 1) : at;
+                    const word = /^[A-Z]$/.test(at) ? deviceLabel(config, switchKey(switchIndex(x.on)), locale) : at; // prettier-ignore
                     return {
                       id: String(x.n),
                       name: x.cable.port || s.port(x.n),

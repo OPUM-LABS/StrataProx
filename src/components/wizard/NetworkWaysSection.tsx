@@ -4,7 +4,9 @@ import { networkWays, withNetworkWay, type NetworkWay } from '../../engine/netwo
 import { useLocale, useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { NicSpeed } from '../../model/schema.ts';
-import { networkSwitches } from '../../model/switches.ts';
+import { networkSwitches, switchId } from '../../model/switches.ts';
+import { plannedSwitchJack } from '../../model/jacks.ts';
+import { plugName } from '../../engine/plugs.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Picture } from '../ui/Picture.tsx';
@@ -86,13 +88,30 @@ function Way({
         : w.apart
           ? t.apart
           : t.together;
-  const says =
-    w.missing.length > 0
+  const says = w.mixed
+    ? [t.mixed]
+    : w.missing.length > 0
       ? w.missing.map((m) => t.missing(m.count, label(m.speed)))
-      : w.tone === 'yes'
-        ? [w.ports.of === null ? t.works : t.fits]
-        : [];
+      : [
+          ...(w.tone === 'yes' ? [w.ports.of === null ? t.works : t.fits] : []),
+          ...w.full.map((name) => t.full(switches === 1 ? t.theSwitch : name)),
+        ];
+  /** With its socket, as it is bought. */
+  const kind = (s: NicSpeed) => (s === '10G' ? `${label(s)} ${plugName(jack, s)}` : label(s));
   const { used, of, speed } = w.ports;
+  const config = useProject((s) => s.config);
+  const jack = plannedSwitchJack(config, switchId(networkSwitches(config)[0] ?? 0));
+  const others = w.others.map((o) => t.portsOf(o.count, o.name || t.between));
+  const servers10 = used - w.others.reduce((n, o) => n + o.count, 0);
+  const lines = [
+    used > 0 &&
+      (of === null
+        ? t.needs(w.needs.map((n) => `${n.count} × ${kind(n.speed)}`).join(' + '), switches)
+        : `${t.ports(used, of, label(speed))}${others.length > 0 ? ` (${[t.portsServers(servers10), ...others].join(', ')})` : ''}`),
+    of === null && w.better && t.better(w.better.count, label(w.better.speed), w.better.names.join(', ')), // prettier-ignore
+    w.vms && t.vms(`${w.vms.count} × ${label(w.vms.speed)}`),
+    w.asOne && t.asOne,
+  ].filter((x): x is string => typeof x === 'string');
   return (
     <button
       type="button"
@@ -104,20 +123,19 @@ function Way({
           : 'cursor-pointer border-slate-300 hover:border-accent-500 dark:border-slate-700'
       }`}
     >
-      <Picture of={`cabling-${w.id}`} />
+      <Picture of={servers === 2 ? `cabling-${w.id}-2` : `cabling-${w.id}`} />
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
           {t.names[w.id]}
-          {w.now ? (
+          {w.now && (
             <span className={`${BADGE} bg-accent-500/20 text-accent-800 dark:text-accent-300`}>
               {t.chosen}
             </span>
-          ) : (
-            suggested && (
-              <span className={`${BADGE} bg-emerald-500/15 text-emerald-800 dark:text-emerald-300`}>
-                {t.suggested}
-              </span>
-            )
+          )}
+          {suggested && (
+            <span className={`${BADGE} bg-emerald-500/15 text-emerald-800 dark:text-emerald-300`}>
+              {t.suggested}
+            </span>
           )}
         </span>
         <span className={muted}>{text}</span>
@@ -129,13 +147,11 @@ function Way({
             </span>
           ))}
         </span>
-        {used > 0 && (
-          <span className={muted}>
-            {of === null
-              ? t.needs(w.needs.map((n) => `${n.count} × ${label(n.speed)}`).join(' + '), switches)
-              : t.ports(used, of, label(speed))}
+        {lines.map((x) => (
+          <span key={x} className={muted}>
+            {x}
           </span>
-        )}
+        ))}
       </span>
     </button>
   );

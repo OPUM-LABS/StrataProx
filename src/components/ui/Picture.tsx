@@ -244,6 +244,29 @@ const DRAWN = {
       <Switch />
     </>
   ),
+  'cabling-direct-2': (
+    <>
+      <path d="M66 15h28" className={CABLE.storage} strokeWidth={2} />
+      <path d="M41 24v28M119 24v28" className={CABLE.vm} />
+      <Two>{() => null}</Two>
+      <Switch />
+    </>
+  ),
+  'cabling-switched-2': (
+    <>
+      <path d="M33 24v28M111 24v28" className={CABLE.storage} strokeWidth={2} />
+      <path d="M49 24v28M127 24v28" className={CABLE.vm} />
+      <Two>{() => null}</Two>
+      <Switch />
+    </>
+  ),
+  'cabling-few-2': (
+    <>
+      <path d="M41 24v28M119 24v28" className={CABLE.vm} />
+      <Two>{() => null}</Two>
+      <Switch />
+    </>
+  ),
   'racks-none': (
     <>
       <Server x={38} y={14} />

@@ -29,7 +29,7 @@ interface StepRailProps {
 
 /** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
 export function StepRail({ current, page, connections = false, onSelect }: StepRailProps) {
-  const open = useOpenItems();
+  const open = useOpenItems().filter((i) => !(i.kind === 'confirm' && i.later));
   const { findings } = useEvaluation();
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current ?? page);
   const t = useT();

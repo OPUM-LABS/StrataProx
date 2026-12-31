@@ -15,6 +15,29 @@ export const netStart: Translation<typeof en> = {
     speedOf: (what, speed) => `${what}: Geschwindigkeit der Ports mit ${speed}`,
     remove: (what, speed) => `${what}: die Ports mit ${speed} entfernen`,
     more: 'Andere Ports',
+    jackOf: (what) => `${what}: Buchsen der 10-GbE-Ports`,
+    jackOpen: 'RJ45 oder SFP+?',
+    jacks: { rj45: 'RJ45 (Netzwerkkabel)', sfp: 'SFP+ (Einschub)' },
+    jackPlanned: (jack) => `Bis dahin mit ${jack} geplant.`,
+    there: 'Haben wir schon: nicht bestellen',
+    proposed: 'Diese Zahlen sind nur ein Vorschlag. Ändere sie auf das, was der Switch hat.',
+    asOne: 'Switches als einer',
+    asOneYes: 'Können sie',
+    asOneNo: 'Nein',
+    asOneText: {
+      unknown:
+        'Schau im Datenblatt nach MLAG, MC-LAG oder Stacking. Geplant ist, als könnten sie es, bis du Nein sagst.',
+      yes: 'Beide Kabel eines Servers arbeiten gleichzeitig (MLAG oder Stacking).',
+      no: 'Ein Kabel eines Servers arbeitet, das andere übernimmt, wenn sein Switch ausfällt. Das geht mit jedem Paar von Switches.',
+    },
+    addresses: 'Dein Netzwerk',
+    enterRouter: 'Router eintragen',
+    routerAddress: 'Adresse deines Routers',
+    whereRouter:
+      'Auf einem Windows-PC: Öffne die Eingabeaufforderung und tipp ipconfig ein. Es ist das „Standardgateway“.',
+    addressesOpen:
+      'Bis dahin mit dem Beispiel 10.10.10.0/24. Vor dem Einrichten wird noch einmal gefragt.',
+    addressesThen: (net) => `Die Server bekommen Adressen in ${net}.`,
     switches: 'Switches',
     switchCount: 'Wie viele Switches',
     maintenance: (letter) => `Switch ${letter} ist nur für die Fernwartung.`,
@@ -49,8 +72,8 @@ export const netStart: Translation<typeof en> = {
     },
     directText: (others) =>
       others === 1
-        ? 'Ein Kabel von Server zu Server, nur für den Speicher.'
-        : `Jeder Server hat ein Kabel zu jedem der ${others} anderen, nur für den Speicher.`,
+        ? 'Ein Kabel von Server zu Server, nur für den Speicher. Ein dritter Server braucht mehr davon.'
+        : `Jeder Server hat ein Kabel zu jedem der ${others} anderen, nur für den Speicher. Jeder weitere Server braucht mehr davon.`,
     apart: 'Der Speicher hat eigene Ports. Lässt sich leicht erweitern.',
     together: 'Speicher und VMs teilen sich die Ports.',
     plain: 'Server und VMs erreichen alles über die Switches.',
@@ -61,6 +84,15 @@ export const netStart: Translation<typeof en> = {
     ports: (used, of, speed) => `${used} von ${of} Switch-Ports ab ${speed} belegt`,
     needs: (ports, switches) =>
       switches === 1 ? `Der Switch braucht ${ports}` : `Jeder Switch braucht bis zu ${ports}`,
+    better: (n, speed, who) => `Besser: ${n === 1 ? 'einer' : n} mehr mit ${speed}, für ${who}`,
+    portsServers: (n) => `${n} für die Server`,
+    portsOf: (n, who) => `${n} für ${who}`,
+    between: 'die Kabel zwischen den Switches',
+    vms: (ports) => `VMs eines Servers: ${ports}`,
+    asOne: 'Die Switches müssen als einer arbeiten können (MLAG oder Stacking)',
+    full: (name) => `${name}: kein Port ist mehr frei`,
+    theSwitch: 'Switch',
+    mixed: 'SFP+ an den Servern, RJ45 am Switch: Kein Kabel passt in beide',
     suggested: 'Vorschlag',
     chosen: 'Gewählt',
     byHand:

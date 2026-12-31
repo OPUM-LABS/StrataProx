@@ -163,7 +163,11 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
   const vnets =
     stack === 'sdn'
       ? sdn.vnets.map((v): RoutedNetwork => ({
-          ...{ key: `vnet:${v.id}`, vnet: v.id, vlan: sdn.zoneType === 'vlan' ? v.tag : null },
+          ...{
+            key: `vnet:${v.id}`,
+            vnet: v.alias || v.id,
+            vlan: sdn.zoneType === 'vlan' ? v.tag : null,
+          },
           ...{ subnet: v.subnet, onSwitch: sdn.zoneType === 'vlan' },
           by: routesOnNode(sdn.zoneType) ? 'servers' : way(`vnet:${v.id}`),
         }))

@@ -7,7 +7,7 @@ export const qdevice: Translation<typeof en> = {
     notApplicable:
       'Ein einzelner Server hat kein Quorum, das geschützt werden muss – diese Anleitung gilt nur für Cluster.',
     discouraged: (nodes) =>
-      `Mit ${nodes} Servern hat der Cluster bereits eine klare Mehrheit. Ein QDevice erhielte ${nodes - 1} Stimmen (LMS-Algorithmus) und würde zum Single Point of Failure – die Proxmox-Dokumentation rät davon ab.`,
+      `Mit ${nodes} Servern hat der Cluster bereits eine klare Mehrheit. Ein QDevice erhielte ${nodes - 1} Stimmen (LMS-Algorithmus) und wäre dann wichtiger als jeder Server; die Proxmox-Dokumentation rät davon ab.`,
     stretched: (nodes) =>
       `Mit ${nodes} Servern in zwei Räumen hält der grössere Raum allein die Mehrheit: Fällt er aus, steht der Cluster. Ein QDevice in einem dritten Raum hält ${nodes - 1} Stimmen (LMS-Algorithmus) und hält den anderen Raum beschlussfähig. Das Setup braucht bei ungerader Anzahl --force, und der Witness muss von beiden Räumen über einen eigenen Weg erreichbar sein.`,
     required: (ha) =>
@@ -94,7 +94,7 @@ export const qdevice: Translation<typeof en> = {
     oneDown: (other, remaining, total, ha) =>
       `${other} hart ausgeschaltet (über BMC): Die anderen behalten das Quorum mit ${remaining} von ${total} Stimmen${ha ? '; nach der Fencing-Verzögerung (~2–3 min) starten seine HA-Gäste auf ihnen' : ''}.`,
     nodeAndWitnessDown: (other, first, ha) =>
-      `${other} und der Witness gleichzeitig ausgefallen: ${first} verliert das Quorum${ha ? ' und fenct sich selbst (Neustart), falls HA-Gäste darauf laufen' : ''}. Das ist erwartet – keine geplanten Arbeiten am Witness, solange ein Server ausgefallen ist.`,
+      `${other} und der Witness gleichzeitig ausgefallen: ${first} verliert das Quorum${ha ? ' und startet sich selbst neu, falls HA-Gäste darauf laufen' : ''}. Das ist erwartet – keine geplanten Arbeiten am Witness, solange ein Server ausgefallen ist.`,
   },
   maintenance: {
     title: 'Wartung und Änderungen',

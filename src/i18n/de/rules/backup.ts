@@ -46,11 +46,11 @@ export const backup: Translation<typeof en> = {
     label: 'Externe Kopie (3-2-1)',
     title: 'Keine externe Backup-Kopie',
     detail:
-      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: einen PBS-Sync-Job zu einem entfernten PBS (oder einen Veeam-Backup-Copy-Job) an einem anderen Standort einrichten.',
+      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Halt eine zweite Kopie an einem anderen Ort: mit einem Sync-Job zu einem zweiten Backup-Server, oder mit einem Copy-Job von Veeam (3-2-1-Regel).',
     detailOther:
-      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: Die Backup-Lösung hält eine zweite Kopie an einem anderen Standort.',
+      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Die Backup-Lösung kann eine zweite Kopie an einem anderen Standort halten (3-2-1-Regel).',
     detailStorage:
-      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: Das NAS kopiert sie auf ein zweites Gerät an einem anderen Standort.',
+      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Das NAS kann sie auf ein zweites Gerät an einem anderen Standort kopieren (3-2-1-Regel).',
   },
   'backup.single-uplink': {
     label: 'Backup-Server an beiden Switches',

@@ -1,4 +1,6 @@
+import { jackOpen } from '../model/jacks.ts';
 import { cableRuns } from './cables.ts';
+import { asOneOpen, isExampleNetwork, laterId } from './haveAnswers.ts';
 import { channelsOf, targetsOf } from './notifications.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { Finding } from './rules/types.ts';
@@ -15,8 +17,16 @@ export type OpenItem =
   | { kind: 'finding'; step: WizardStep; severity: 'critical' | 'warning'; finding: Finding }
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
-  | { kind: 'confirm'; step: WizardStep; id: ConfirmId; field: string };
-export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports' | 'rack' | 'vms';
+  | {
+      kind: 'confirm';
+      step: WizardStep;
+      id: ConfirmId;
+      field: string;
+      /** Somebody does not know it yet: the step is left in peace, the deployment plan still asks. */
+      later?: true;
+    };
+export type ConfirmId =
+  'jacks' | 'asOne' | 'addresses' | 'dns' | 'disks' | 'ports' | 'rack' | 'vms';
 export type MissingId =
   | 'inventory'
   | 'hardware'
@@ -120,16 +130,11 @@ export function openItems(
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
   if (channels.includes('gotify') && !notifications.gotifyUrl && !meta.running)
     out.push({ kind: 'missing', step: 'operations', id: 'gotify', field: 'notifications.gotifyUrl' }); // prettier-ignore
-  const { gateway, dnsServer, vlans } = network.addressing;
-  if (
-    !meta.running &&
-    !meta.confirmed?.includes('addresses') &&
-    gateway === EXAMPLE.gateway &&
-    vlans.management.subnet === EXAMPLE.vlans.management.subnet
-  )
+  const { dnsServer, vlans } = network.addressing;
+  if (!meta.running && !meta.confirmed?.includes('addresses') && isExampleNetwork(config))
     out.push({
-      ...{ kind: 'confirm', step: 'network', id: 'addresses' },
-      field: 'network.addressing.networks',
+      ...{ kind: 'confirm', step: 'network', id: 'addresses', field: 'network.have.addresses' },
+      ...(meta.confirmed?.includes(laterId('addresses')) && { later: true as const }),
     });
   // The addresses were changed, and this one was left behind.
   else if (
@@ -141,6 +146,17 @@ export function openItems(
     out.push({
       ...{ kind: 'confirm', step: 'network', id: 'dns' },
       field: 'network.addressing.dnsServer',
+    });
+  // A cable for the wrong socket is bought for nothing, and so is a switch that cannot do it.
+  if (read === 0 && jackOpen(config))
+    out.push({
+      ...{ kind: 'confirm', step: 'network', id: 'jacks', field: 'network.have' },
+      ...(meta.confirmed?.includes(laterId('jacks')) && { later: true as const }),
+    });
+  if (read === 0 && asOneOpen(config))
+    out.push({
+      ...{ kind: 'confirm', step: 'network', id: 'asOne', field: 'network.have.asOne' },
+      ...(meta.confirmed?.includes(laterId('asOne')) && { later: true as const }),
     });
   // What nobody has looked at is no answer; servers that were read have told it.
   if (!meta.running && read === 0) {

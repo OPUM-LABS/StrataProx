@@ -1004,7 +1004,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               }
               let id = `vnet${tag}`.slice(0, 8);
               for (let n = 1; ids.has(id); n++) id = `vnet${n}`;
-              const vnet: Vnet = { id, alias: '', tag, subnet: '', gateway: '', snat: false };
+              // 10.10.110.0/24 for VLAN 110, where the others are like that.
+              const like = sdn.vnets.map((v) => /^(\d+\.\d+)\.(\d+)\.0\/24$/.exec(v.subnet) ?? []).find((m, i) => Number(m[2]) === sdn.vnets[i]!.tag); // prettier-ignore
+              const subnet = like && tag < 256 ? `${like[1]}.${tag}.0/24` : '';
+              const vnet: Vnet = { id, alias: '', tag, subnet, gateway: '', snat: false };
               return {
                 ...c,
                 network: { ...c.network, sdn: { ...sdn, vnets: [...sdn.vnets, vnet] } },

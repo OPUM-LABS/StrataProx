@@ -136,6 +136,7 @@ export const bom: Translation<typeof en> = {
   osd: (media, sizeTb) => `${media}, ${sizeTb} TB (Ceph-OSD)`,
   zfsDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (ZFS-Pool)`,
   localDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (lokaler Speicher)`,
+  jackOpen: 'RJ45 oder SFP+: Noch hat niemand gesagt, was die Geräte haben',
   hba: 'direkt angeschlossen (HBA), nicht über einen RAID-Controller',
   osdEven: (perNode) => `${perNode} pro Server`,
   osdServers: (servers) => `auf ${servers} Server${servers === 1 ? '' : 'n'}`,

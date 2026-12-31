@@ -31,6 +31,7 @@ import { meshEnds, planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan, type OobPlan } from './oobPlan.ts';
 import { upsRooms } from '../model/ups.ts';
+import { plannedServersJack, plannedSwitchJack } from '../model/jacks.ts';
 import { onlySlots, usualPlug } from './plugs.ts';
 import { usualRouterSpeed } from './router.ts';
 import {
@@ -107,10 +108,13 @@ export function suggestedCable(
   speed: NicSpeed,
   /** From one room to the other; of the servers and between the switches when nothing is said. */
   rooms = serversApart(config),
+  /** What a port with 10 GbE takes. */
+  ten: SwitchPlug = plannedServersJack(config),
 ): Cable {
+  const jack = speed === '10G' && ten === 'rj45';
   const slow = NIC_SPEED_GBPS[speed] <= 2.5;
   const lengthM = rooms ? (config.rooms.distanceM ?? 0) : LENGTH_M;
-  return { kind: slow ? 'copper' : rooms ? 'multimode' : 'dac', lengthM };
+  return { kind: slow || jack ? 'copper' : rooms ? 'multimode' : 'dac', lengthM };
 }
 
 /** What was chosen, as far as it fits the port, else what is suggested. */
@@ -119,8 +123,9 @@ export function cableOf(
   speed: NicSpeed,
   choice: CableChoice | undefined,
   rooms?: boolean,
+  ten?: SwitchPlug,
 ): Cable {
-  const base = suggestedCable(config, speed, rooms);
+  const base = suggestedCable(config, speed, rooms, ten);
   const kind = choice?.kind && cableKinds(speed).includes(choice.kind) ? choice.kind : base.kind;
   return { kind, lengthM: choice?.lengthM ?? base.lengthM };
 }
@@ -249,7 +254,12 @@ export function peerCable(
   const speed = choice?.speed ?? peerSpeed(config, plan, link);
   const [x, y] = link.pair;
   const apart = isBetweenRooms(switchRoom(config, x), switchRoom(config, y));
-  return { speed, cable: cableOf(config, speed, choice, apart) };
+  // Both ends are ports of a switch.
+  const jack = link.pair.every((i) => {
+    const ten = portLooks(config, switchId(i))?.filter((p) => p.speed === '10G') ?? [];
+    return ten.length > 0 ? ten.every((p) => p.plug === 'rj45') : plannedSwitchJack(config, switchId(i)) === 'rj45'; // prettier-ignore
+  });
+  return { speed, cable: cableOf(config, speed, choice, apart, jack ? 'rj45' : 'sfp') };
 }
 
 export type CableUse = 'server' | 'direct' | 'mesh' | 'oob' | 'peer' | 'link' | 'own' | 'device';
@@ -389,12 +399,14 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
     const near = crosses.filter((x) => !x).length;
     // Alone in a third room: nobody has said how far that is.
     const alone = device === 'qdevice' && rooms[0] === 'c' && choice?.lengthM === undefined;
-    const cable = cableOf(config, s, choice, far);
+    const jack = plannedSwitchJack(config, switchId(at[0] ?? 0));
+    const cable = cableOf(config, s, choice, far, jack);
     return {
       ...{ use: 'device', device, key, count, speed: s },
       cable: alone ? { ...cable, lengthM: 0 } : cable,
       ...(far && { far }),
-      ...(far && near > 0 && { near: { count: near, cable: cableOf(config, s, choice, false) } }),
+      ...(far &&
+        near > 0 && { near: { count: near, cable: cableOf(config, s, choice, false, jack) } }),
       ...(storage ? { storage } : {}),
     };
   };
@@ -493,7 +505,9 @@ function portLooks(config: ProjectConfig, id: SwitchId): PortLook[] | null {
   const names = face.groups.flatMap((g) => Array.from({ length: g.count }, () => g.name));
   return portSpeeds(config, switchIndex(id))!.map((speed, i) => ({
     speed,
-    plug: onlySlots(speed) ? 'sfp' : (face.plugs?.[String(i + 1)] ?? usualPlug(speed, names[i])),
+    plug: onlySlots(speed)
+      ? 'sfp'
+      : (face.plugs?.[String(i + 1)] ?? usualPlug(speed, names[i], plannedSwitchJack(config, id))),
   }));
 }
 

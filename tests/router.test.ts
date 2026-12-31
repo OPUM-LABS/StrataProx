@@ -51,7 +51,7 @@ describe('what connects the networks', () => {
     const c = withRouter({ ...FIREWALL, routes: { oob: 'none', 'vnet:vnet100': 'switch' } });
     const ways = Object.fromEntries(routedNetworks(c, planNetwork(c)).map((n) => [n.key, n.by]));
     expect(ways).toEqual({ management: 'router', 'vnet:vnet100': 'switch', oob: 'none' });
-    expect(routingFact(c, planNetwork(c), 'en')).toBe('Firewall, one device (except vnet100: switch, Remote maintenance: nowhere)'); // prettier-ignore
+    expect(routingFact(c, planNetwork(c), 'en')).toBe('Firewall, one device (except VMs: switch, Remote maintenance: nowhere)'); // prettier-ignore
     const facts = summaryFacts(c, planNetwork(c)).flatMap((g) => g.facts);
     expect(facts.map(([k]) => k)).toContain('Connects the networks');
     // The servers of an EVPN zone route by themselves, whatever stands beside them.
@@ -123,7 +123,7 @@ describe('when it fails', () => {
     c.network.addressing.dnsServer = c.network.addressing.gateway;
     expect(fail(c).verdict).toBe('outage');
     expect(say(c)).toMatch(
-      /critical: The firewall is down: no internet, and nothing passes between Management, vnet100/,
+      /critical: The firewall is down: no internet, and nothing passes between Management, VMs/,
     );
     expect(say(c)).toMatch(/warning: The servers ask it for names too/);
     expect(say(c)).toMatch(/info: The cluster itself goes on/);

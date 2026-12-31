@@ -130,7 +130,7 @@ const sanPaths = (c: ProjectConfig): number =>
 const portNamesText = (c: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
   portSets(c)
     .flatMap(({ nodes }) => {
-      const slots = planForNode(c, nodes[0]!, plan).links.flatMap((l) => l.members.map((m) => m.slot)); // prettier-ignore
+      const slots = planForNode(c, nodes[0]!, plan).nics.map((m) => m.slot);
       const hosts = nodes.map((n) => nodeInfo(c, n).hostname).join(', ');
       return [
         `# ${hosts}:`,

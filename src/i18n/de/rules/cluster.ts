@@ -53,7 +53,7 @@ export const cluster: Translation<typeof en> = {
     label: 'QDevice nur dort, wo es hilft',
     title: 'QDevice bei ungerader Serverzahl',
     detail:
-      'Proxmox rät bei ungerader Serverzahl von einem QDevice ab: Der Cluster hat bereits eine klare Mehrheit, und das QDevice erhält dann (N−1) Stimmen – damit wird es zum Single Point of Failure für das Quorum. Entfernen oder einen Server hinzufügen bzw. entfernen.',
+      'Proxmox rät bei ungerader Serverzahl von einem QDevice ab: Der Cluster hat bereits eine klare Mehrheit, und das QDevice erhält dann (N−1) Stimmen. Fällt es aus, hängt die Mehrheit an jedem einzelnen Server. Entfernen oder einen Server hinzufügen bzw. entfernen.',
   },
   'quorum.qdevice-room': {
     label: 'Das QDevice hat einen eigenen Raum',

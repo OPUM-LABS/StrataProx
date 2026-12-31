@@ -51,7 +51,7 @@ export const VLAN_COLOR: Record<TrafficRole | 'oob' | 'native', string> = {
   migration: '#5dacba',
   backup: '#7a5c00',
   vm: '#e57000',
-  oob: '#a0853a',
+  oob: '#6b4a2f',
   native: '#94a3b8',
 };
 /** Of the further networks for VMs, by turns. */

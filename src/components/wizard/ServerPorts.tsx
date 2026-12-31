@@ -288,7 +288,7 @@ function Front({
   states: ReadonlyMap<string, PortState> | null;
   children: React.ReactNode;
 }) {
-  const { config, plan, node } = view;
+  const { config, plan } = view;
   const T = useT();
   const s = T.wizard.serverPorts;
   const l = T.wizard.portLayout;
@@ -296,7 +296,7 @@ function Front({
   const drawn = useMemo(() => portLanes(config, plan), [config, plan]);
   const { cards } = drawn;
   const runsOn = useRuns(view, drawn);
-  const goesTo = useSwitchPorts(node);
+  const goesTo = useSwitchPorts(at.nodes);
   const [{ places, many }, setChosen] = useState<Chosen>(NONE);
   const [several, setSeveral] = useState(false);
   const close = useCallback(() => setChosen(NONE), []);
@@ -391,6 +391,9 @@ function Front({
         />
         {pulling ? l.lanes.pullHow : s.how}
       </p>
+      {!pulling && at.nodes.length > 1 && (
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">{s.portsInOrder(names)}</p>
+      )}
       <div className="relative">
         <SideScroll data-front more={l.lanes.morePorts}>
           <div

@@ -717,10 +717,18 @@ export const wizard = {
         },
       },
       confirm: {
+        jacks: {
+          title: 'RJ45 or SFP+: which sockets do the 10 GbE ports have?',
+          text: 'Planned with SFP+ until somebody says it. A cable for the one does not go into the other.',
+        },
+        asOne: {
+          title: 'Can your switches act as one?',
+          text: 'It is planned as if they can. Look for MLAG, MC-LAG or stacking on the data sheet; “No” works with any two switches.',
+        },
         addresses: {
-          title: 'Check the addresses',
-          text: 'The network of the servers is still the example. It must fit your own before anything is installed.',
-          right: 'They are right',
+          title: 'Which addresses does your network use?',
+          text: 'The servers still have those of the example, 10.10.10.0/24. Enter the address of your router: they get theirs beside it.',
+          right: 'Take the example',
         },
         dns: {
           title: 'Check the DNS server',
@@ -1361,6 +1369,7 @@ export const wizard = {
     },
   },
   serverPorts: {
+    portsInOrder: (hosts: string) => `Switch ports in this order: ${hosts}.`,
     ports: 'Ports',
     countAria: (hosts: string) => `Number of ports of ${hosts}`,
     alike: (n: number) => (n === 1 ? '' : `${n} servers with the same ports`),
@@ -1429,7 +1438,10 @@ export const wizard = {
   },
   portLayout: {
     meshTitle: 'Cables between the servers',
-    meshCables: (n: number) => `One port for each of the other ${n} servers, no switch`,
+    meshCables: (n: number) =>
+      n === 1
+        ? 'One port to the other server, no switch'
+        : `One port for each of the other ${n} servers, no switch`,
     switchAuto: 'As StrataProx arranges it',
     switchLikeOthers: 'As on the other servers',
     switchTo: (letters: string, n: number) =>
