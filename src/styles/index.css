@@ -501,8 +501,18 @@
 .section-flash {
   animation: section-flash 1.4s ease-in-out;
 }
+/* The warning a framed setting is about: marked while the pointer is on the setting, lit by a click. */
+[data-finding-line][data-about] {
+  box-shadow:
+    inset 4px 0 0 var(--color-accent-500),
+    inset 0 0 0 100vmax color-mix(in oklab, var(--color-accent-500) 14%, transparent);
+}
+.finding-flash {
+  animation: section-flash 1.4s ease-in-out;
+}
 /* Without movement: lit for a moment, no blinking. */
 @media (prefers-reduced-motion: reduce) {
+  .finding-flash,
   .section-flash {
     animation: section-hold 1.5s linear;
   }

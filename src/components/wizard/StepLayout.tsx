@@ -18,6 +18,7 @@ import { DesignInUse } from '../change/DesignInUse.tsx';
 import { DeploymentDrift } from './DeploymentDrift.tsx';
 import { DesignSummary } from './DesignSummary.tsx';
 import { StepStatus } from './StepStatus.tsx';
+import { FrameBadges } from './FrameBadges.tsx';
 import { STEP_META } from './steps.ts';
 import { useFieldMarks } from './useFieldMarks.ts';
 
@@ -56,7 +57,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const asks = useProject(isSettled);
   return (
     <LateEdits value={asks}>
-      <div ref={root} className="flex flex-col gap-5">
+      <div ref={root} className="relative flex flex-col gap-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
@@ -78,6 +79,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         <DeploymentDrift />
         {!settled && <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />}
         <TopologyPanel step={step} />
+        <FrameBadges root={root} />
 
         <div className="flex flex-col gap-4">
           <SectionInfoContext value={infos}>

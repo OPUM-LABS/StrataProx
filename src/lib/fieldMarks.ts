@@ -1,4 +1,17 @@
+import type { Finding } from '../engine/rulesEngine.ts';
+
 export type FieldMark = 'critical' | 'warning';
+
+/** What the frame of each field is about, the worst first. */
+export function framedFindings(findings: readonly Finding[]): Map<string, Finding[]> {
+  const out = new Map<string, Finding[]>();
+  for (const f of findings)
+    if (f.status === 'open' && f.field && f.severity !== 'info')
+      out.set(f.field, [...(out.get(f.field) ?? []), f]);
+  for (const list of out.values())
+    list.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'));
+  return out;
+}
 
 /**
  * Sets `data-finding` on the elements under `root` that are the place of a field with a finding, and

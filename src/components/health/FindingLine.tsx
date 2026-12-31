@@ -91,7 +91,7 @@ export function FindingLine({
           };
 
   return (
-    <li>
+    <li data-finding-line={f.ruleId}>
       <details className="group/finding" open={startsOpen}>
         <summary className="grid cursor-pointer list-none grid-cols-[1rem_minmax(0,1fr)_1rem] items-start gap-x-2.5 px-3 py-2 hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 dark:hover:bg-slate-800/60">
           <Icon className={`mt-0.5 h-4 w-4 ${style.text}`} aria-label={label} />
@@ -165,7 +165,7 @@ export function FindingLine({
               </button>
             )}
             {!(runs && onOperation) && (
-              <button type="button" className={action} onClick={go.to}>
+              <button type="button" data-go className={action} onClick={go.to}>
                 <ArrowRight className="h-3 w-3" aria-hidden />
                 {go.text}
               </button>

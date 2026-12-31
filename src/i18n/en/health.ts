@@ -171,6 +171,9 @@ export const health = {
     unchecked: 'Not checked yet',
     uncheckedText: 'A value is missing for these. Nobody knows yet whether they are fine.',
   },
+  /** The sign at the frame of a setting. */
+  showWarning: (titles: string) => `Show the warning: ${titles}`,
+  aboutSetting: 'About this setting',
   sidebar: {
     allClear: 'No critical findings and no warnings.',
     concerns: {

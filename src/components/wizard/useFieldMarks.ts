@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { markFields, type FieldMark } from '../../lib/fieldMarks.ts';
+import { framedFindings, markFields, type FieldMark } from '../../lib/fieldMarks.ts';
 import { updateSectionMarks } from '../../lib/sections.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 
@@ -11,9 +11,8 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
  */
 export function useFieldMarks(root: RefObject<HTMLElement | null>): void {
   const { findings } = useEvaluation();
-  const key = findings
-    .filter((f) => f.status === 'open' && f.field && f.severity !== 'info')
-    .map((f) => `${f.field}=${f.severity}`)
+  const key = [...framedFindings(findings)]
+    .map(([field, list]) => `${field}=${list[0]!.severity}`)
     .join('|');
 
   useEffect(() => {
@@ -22,7 +21,7 @@ export function useFieldMarks(root: RefObject<HTMLElement | null>): void {
     const marks = new Map<string, FieldMark>();
     for (const pair of key ? key.split('|') : []) {
       const [field, severity] = pair.split('=') as [string, FieldMark];
-      if (marks.get(field) !== 'critical') marks.set(field, severity);
+      marks.set(field, severity);
     }
     const apply = () => {
       markFields(el, marks);

@@ -169,6 +169,8 @@ export const health: Translation<typeof en> = {
     unchecked: 'Noch nicht geprüft',
     uncheckedText: 'Dafür fehlt ein Wert. Ob hier alles stimmt, weiss noch niemand.',
   },
+  showWarning: (titles) => `Die Warnung zeigen: ${titles}`,
+  aboutSetting: 'Zu dieser Einstellung',
   sidebar: {
     allClear: 'Nichts Kritisches und keine Warnungen.',
     concerns: {
