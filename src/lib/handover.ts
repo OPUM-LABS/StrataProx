@@ -151,10 +151,11 @@ export function handoverList({
     ...(running ? [] : ofTests),
     ...(broken[1] > 0 ? [all('broken', broken)] : []),
     { id: 'findings', done: findings === 0, count: [findings, findings] },
-    ...(ready[1] === 0 ? [] : [all('ready', ready)]),
     ...(running ? ofTests : []),
     // Known to someone: done once, or ticked as one was before it kept a date.
     ...(routines.length === 0 ? [] : [all('routines', of(routines, known))]),
+    // Last before the signature: what came before it still changes the file and the sheet.
+    ...(ready[1] === 0 ? [] : [all('ready', ready)]),
   ];
   // The record holds the results of the tests, and what is filed is the signed record.
   const first = list.find((i) => !i.done && (running ? ['change'] : ['change', 'steps', 'tests']).includes(i.id))?.id; // prettier-ignore

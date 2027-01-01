@@ -1,4 +1,6 @@
-import { allNodes } from '../engine/networkRenderer.ts';
+import { moveTicks } from '../engine/moves.ts';
+import { undoOf } from '../engine/repairProof.ts';
+import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
 import { nodeCompute } from '../model/derive.ts';
 import { serialsOf } from '../engine/diskSwap.ts';
 import { diskRoles, swapOf } from '../engine/diskRoles.ts';
@@ -121,6 +123,7 @@ import {
   addGuestVlan,
   changeGuestVlan,
   subnetAlong,
+  gatewayAlong,
   guestVlanId,
   guestsInNewVlan,
   removeGuestVlan,
@@ -388,6 +391,8 @@ export interface ProjectState extends ProjectData {
   setChecklistStep: (stepId: string, done: boolean) => void;
   /** Ticks steps shown to be done; one that was unticked by hand stays so. */
   tickSteps: (stepIds: string[]) => void;
+  /** The servers say that these are not done: the ticks go, as if nobody had set them. */
+  untickSteps: (stepIds: string[]) => void;
   /** The server was installed anew: its facts and the ticks of its steps are of before. */
   forgetSetup: (node: number) => void;
   /**
@@ -612,7 +617,32 @@ function knownOf(s: Pick<ProjectState, 'servers'>, repair: Repair, before: Confi
   const known = repair.kind === 'server' ? knownDead(before, s.servers, repair.node) : null;
   const had = repair.kind === 'server' ? [] : serialsOf(s.servers[String(repair.node)]);
   const disksWere = had.length > 0 ? diskRoles(s.servers[String(repair.node)]).slice(0, 512) : [];
-  return { ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had, disksWere }) }; // prettier-ignore
+  const host = nodeInfo(before, repair.node).hostname;
+  const ceph = repair.kind === 'osd' ? Object.values(currentReads(s.servers)).find((f) => f.cephCluster)?.cephCluster : undefined; // prettier-ignore
+  const osdsWere = ceph?.osds.flatMap((o) => (o.host === host ? [o.id] : []));
+  return { ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had, disksWere }), ...(osdsWere && { osdsWere }) }; // prettier-ignore
+}
+
+/**
+ * Prices, models and the currency are of the parts, not of the change somebody looked at with them:
+ * cancelled, it takes along only its own lines (round 29).
+ */
+function orderKept(before: Config, now: Config): Pick<Config, 'order'> | object {
+  const was = before.order ?? {};
+  const is = omit(now.order ?? {}, 'own', 'sent', 'ordered');
+  const order = {
+    ...is,
+    ...was,
+    // By the part: what was there before stays as it was.
+    ...((is.prices || was.prices) && { prices: { ...is.prices, ...was.prices } }),
+    ...((is.models || was.models) && { models: { ...is.models, ...was.models } }),
+  };
+  return Object.keys(order).length > 0 ? { order } : {};
+}
+/** Ordered for the change that was cancelled last: the next one begins with it. */
+function onItsWay(history: ProjectState['history']): Pick<Change, 'sent'> {
+  const last = history?.at(-1);
+  return last?.left !== undefined && last.sent ? { sent: last.sent } : {};
 }
 
 /** Which disk went out and which came in, for the history. */
@@ -727,9 +757,11 @@ export function createProjectStore(
           subnet: string | undefined,
           was: number | undefined,
           now: number | undefined,
+          gateway?: string,
         ) => {
           const next = was === undefined || now === undefined || was === now || isInUse(get()) ? null : subnetAlong(subnet, was, now); // prettier-ignore
-          return next ? { subnet: next } : {};
+          const router = next && gatewayAlong(gateway, was!, now!);
+          return next ? { subnet: next, ...(router && { gateway: router }) } : {};
         };
         const setConfig = (
           fn: (c: Config) => Config,
@@ -841,6 +873,7 @@ export function createProjectStore(
          * After new reads or another config: remembers the guests that are there, and updates
          * their load when the design follows it.
          */
+        let shownAs = place.key;
         const followGuests = () =>
           set((s) => {
             const guests = markSeen(s.guests, s.config, s.servers);
@@ -1161,7 +1194,7 @@ export function createProjectStore(
               JSON.stringify([config, guests]).split(`"${old.id}"`).length === 2 &&
               !config.network.sdn.vnets.some((v) => v.id === `vnet${patch.tag}`);
             const named = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
-            const all = { ...along(old?.subnet, old?.tag, patch.tag), ...named };
+            const all = { ...along(old?.subnet, old?.tag, patch.tag, old?.gateway), ...named };
             const withPatch = (c: Config): Config => ({
               ...c,
               network: {
@@ -1393,6 +1426,8 @@ export function createProjectStore(
                     ),
               ...(stepId.startsWith('change.') ? touched(s) : {}),
             })),
+          untickSteps: (stepIds) =>
+            set((s) => ({ checklistState: omit(s.checklistState, ...stepIds) })),
           tickSteps: (stepIds) => {
             stepIds.forEach((id) => proven.add(id));
             const { checklistState } = get();
@@ -1716,6 +1751,7 @@ export function createProjectStore(
                       guests: structuredClone(s.guests),
                       ...(repair ? { repair, ...knownOf(s, repair, s.config) } : {}),
                       ...(then ? { then } : {}),
+                      ...(!repair && onItsWay(s.history)),
                     },
                     config: sameCeph(s.config, cephStays((fromEdits && s.asRuns) || s.config)),
                     asRuns: undefined,
@@ -1912,20 +1948,28 @@ export function createProjectStore(
               // The documents' settings are not part of the change.
               const { before } = s.change;
               const meta = { ...before.meta, updatedAt: now().toISOString() };
-              const config = { ...before, meta, report: s.config.report };
+              const config = {
+                ...before,
+                meta,
+                report: s.config.report,
+                ...orderKept(before, s.config),
+              };
               const back = {
                 ...asBefore({ ...pickProjectData(s), config }, s.change),
                 guests: guestsBack(s.guests, s.change.guests).guests,
               };
               const done = doneSteps(s.checklistState);
+              const undo = undoOf(s.change, done, s.servers);
               // What was done on the servers is not undone with it: that must not get lost.
               const history =
                 // Also where nothing was done, if it was the change of somebody else: they look for it.
-                tickedSteps(s.checklistState) > 0 || isOfOther(s.change)
+                tickedSteps(s.checklistState) > 0 ||
+                isOfOther(s.change) ||
+                s.change.sent !== undefined
                   ? {
                       history: [
                         ...(s.history ?? []),
-                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...(signedInAs() && { by: signedInAs().slice(0, 80) }), ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
+                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...(s.change.osdsWere && { osdsWere: s.change.osdsWere }), ...(undo.length > 0 && { undo }), ...(s.change.sent && { sent: s.change.sent }), ...(signedInAs() && { by: signedInAs().slice(0, 80) }), ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
                       ].slice(-MAX_HISTORY),
                     }
                   : {};
@@ -2054,8 +2098,9 @@ export function createProjectStore(
             opening = true;
             // The same project, saved by somebody else: what is being prepared here goes on.
             const { preparing, config } = get();
+            // Two made from one file have the same day: where it is stored tells them apart.
             const again =
-              preparing && config.meta.createdAt === project.config.meta.createdAt
+              preparing && shownAs === place.key && config.meta.createdAt === project.config.meta.createdAt // prettier-ignore
                 ? shownWith(project, preparing.id)
                 : null;
             set({
@@ -2092,6 +2137,7 @@ export function createProjectStore(
             });
             followGuests();
             opening = false;
+            shownAs = place.key;
           },
           resetProject: (start, keep) => {
             useFailure.getState().setScenario(null);
@@ -2252,7 +2298,18 @@ export function createProjectStore(
                 : s.config.cluster;
               const meta = { ...s.config.meta, updatedAt: now().toISOString() };
               const config = { ...s.config, meta, migration, cluster };
-              return { moves, config: withGuestLoad(config, s.guests, s.servers, moves) };
+              const ticks = moveTicks(moves);
+              return {
+                moves,
+                config: withGuestLoad(config, s.guests, s.servers, moves),
+                // The tasks of the move say what the list says, and go with it.
+                ...((ticks ?? moveTicks(had)) && {
+                  checklistState: {
+                    ...omit(s.checklistState, ...Object.keys(ticks ?? moveTicks(had)!)),
+                    ...(ticks && Object.fromEntries(Object.entries(ticks).filter(([, on]) => on))),
+                  },
+                }),
+              };
             }),
           storeBackupServer: (backupServer) => set({ backupServer }),
           takeServerSettings: (settings) => setConfig((c) => withServerSettings(c, settings), true),

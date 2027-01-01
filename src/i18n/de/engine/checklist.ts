@@ -156,6 +156,10 @@ export const checklist: Translation<typeof en> = {
       'Steht in der ersten Spalte keine Nummer, ist noch nicht bekannt, welche Ports der Switch hat: Trag sie unter Netzwerk → Switches & Kabel ein.',
     spares:
       '„keine (Reserve)“: Das Gerät hat zwei Kabel, und eines wartet, bis das andere ausfällt. Dafür keine LAG am Switch; im Gerät kommen beide Ports in einen Bond „active-backup“.',
+    sparesFirst:
+      'Lass es den Port an dem Switch bevorzugen, den die Server zuerst benutzen: Dann bleibt es erreichbar, wenn das Kabel zwischen den Switches ausfällt.',
+    controllers:
+      'Das NAS hat zwei Controller: je ein Bond für die beiden Ports eines Controllers, nie einer über beide. Bei den Ports steht, zu welchem Controller sie gehören.',
     noWayOut: (letter) =>
       `Von Switch ${letter} führt kein Kabel zu den anderen oder zum Router: Ohne eines erreicht niemand die Fernwartung von aussen. Plan es unter Netzwerk → Switches & Kabel.`,
     listingTitle: 'Port-Plan',
@@ -715,6 +719,18 @@ export const checklist: Translation<typeof en> = {
       recoverRaid:
         'Die Disk wieder einsetzen und warten, bis der Controller den Mirror neu aufgebaut hat.',
     },
+    peer: {
+      title: (a, b) => `Ausfalltest: Ein Kabel zwischen Switch ${a} und ${b} fällt aus`,
+      action: (a, b) =>
+        `In einem Wartungsfenster ein Kabel zwischen Switch ${a} und ${b} ziehen. Kein Server meldet es, darum selbst schauen, was noch antwortet.`,
+      recover: 'Wieder einstecken und an beiden Switches schauen, ob die Verbindung wieder steht.',
+    },
+    controller: {
+      title: (id) => `Ausfalltest: Ein Controller von ${id} fällt aus`,
+      action:
+        'In einem Wartungsfenster den aktiven Controller in der Weboberfläche des Speichers übergeben lassen, oder seine Kabel ziehen. Dabei soll eine VM darauf schreiben.',
+      recover: 'In der Weboberfläche zurückgeben; beide Controller müssen gesund sein.',
+    },
     bond: {
       title: (link, host) => `Failover-Test: Ein ${link}-Kabel an ${host} fällt aus`,
       action: (link, host) =>
@@ -882,6 +898,7 @@ export const checklist: Translation<typeof en> = {
     title: 'SSH nur mit Schlüsseln erlauben (jeder Server)',
     detail: (cluster) =>
       `Zuerst den SSH-Schlüssel jedes Admins auf die Server bringen und testen; erst dann die Passwörter abschalten, mit einer zweiten offenen Sitzung. root bleibt mit Schlüssel erlaubt${cluster ? ', weil sich die Server so untereinander erreichen (Migration, Replikation, Konsolen); die Schlüssel gelten im ganzen Cluster, ein Server genügt also zum Kopieren' : ''}. Klappt eine Anmeldung nicht, nimmt die Konsole des Servers weiterhin das Passwort. Die Knöpfe von StrataProx, die nach dem root-Passwort fragen, gehen dann nicht mehr: Es zeigt stattdessen die Befehle, die du selbst ausführst. Was über eine Verbindung gelesen wird, läuft weiter.`,
+    copyWindows: 'Unter Windows tun diese zwei Zeilen in PowerShell dasselbe:',
     copy: '# vom Computer jedes Admins, mit dem eigenen Schlüssel',
     tryKey: '# muss den Hostnamen zeigen, ohne nach dem root-Passwort zu fragen',
     apply: '# auf jedem Server',

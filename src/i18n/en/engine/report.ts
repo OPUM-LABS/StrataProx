@@ -64,6 +64,8 @@ export const report = {
   disclaimer: 'This plan comes without warranty.',
   /** Instead of it, once somebody stands for the plan. */
   approved: {
+    /** The sum on that page is of the change. */
+    without: (change: string) => `(the cluster as it runs, without the open change “${change}”)`,
     label: 'Checked and approved',
     not: 'not yet',
     unbuilt: 'Not built yet',
@@ -210,6 +212,15 @@ export const report = {
         'Find the disk: `zpool status rpool` names it, the inventory has its serial number.',
       bootReplace:
         'Replace it with the steps in StrataProx under “Change”: the new disk also has to be made bootable. Without StrataProx, with the names from /dev/disk/by-id/: `sgdisk <GOOD-DISK> -R <NEW-DISK>`, `sgdisk -G <NEW-DISK>`, `zpool replace -f rpool <OLD-PARTITION> <NEW-DISK>-part3`. Once `zpool status rpool` says it is through: `proxmox-boot-tool format <NEW-DISK>-part2`, `proxmox-boot-tool init <NEW-DISK>-part2`.',
+      peerFind:
+        'Nothing reports it. Some servers or the storage do not answer, though every switch and every server is on: look whether the port between the switches is lit at both ends.',
+      peerSwap: 'Plug in another cable, into the same ports.',
+      routerLook:
+        'Check its power supply and lights, and restart it once. Ask the provider whether the line is down.',
+      routerSwap:
+        'If it is broken, replace it and load its saved configuration. The VMs run on meanwhile.',
+      storageController:
+        'It has two controllers: if only one has failed, the other takes over after some seconds, and the repair can wait until evening.',
       switchPower: 'Check its power supply and lights, and switch it off and on again once.',
       switchCables: 'Check the cables between the switches and to the servers.',
       switchSwap: 'If it is broken, replace it and load its saved configuration.',
@@ -404,6 +415,8 @@ export const report = {
     noBackup: 'No backups were found on the servers.',
     noBackupText:
       'No backups were found on the servers. Deleted or damaged data cannot be restored.',
+    dataNotYet:
+      'The data is lost today: the backups are planned, but at the last read no server had the storage for them.',
     dataLost: 'The data is lost, because no backups were found.',
     haSome: (on: number, all: number) =>
       `If a server fails, those of its virtual machines and containers that are under high availability (${on} of ${all}) restart on the other servers on their own. The rest is started by hand.`,
@@ -925,12 +938,13 @@ export const report = {
     memory: 'Memory',
     disk: 'Disk',
     storage: 'Storage',
-    movesTitle: 'Still to move here',
-    movesText: (n: number) =>
-      `${n === 1 ? 'One VM' : `${n} VMs`} of the old platform. They count in the sums of this document.`,
+    movesTitle: 'From the old platform',
+    movesText: (n: number, cores: number, memory: string, disk: string, here: number) =>
+      `${n === 1 ? 'One VM moves' : `${n} VMs move`} here, with ${cores} virtual cores, ${memory} of memory and ${disk} of disk space. The sum above is without them; the check of the design counts them.${here > 0 ? ` ${here === 1 ? 'One of them is' : `${here} of them are`} here already, since the last read.` : ''}`,
     evening: 'Evening',
     state: 'State',
     moveState: {
+      halfway: 'switched off there, not running here yet',
       planned: 'planned',
       moved: 'moved',
       confirmed: 'moved and confirmed',
@@ -1041,6 +1055,8 @@ export const report = {
       notes: 'the passwords and notes',
       key: 'the key of the backups',
     },
+    self: 'StrataProx itself has no backup on another computer yet: without one, its projects are lost with it.',
+    rehearsal: 'Nobody has rehearsed yet how the guests come back from their backups after a loss.',
     notAway: (what: string) => `Not confirmed yet as kept outside the cluster: ${what}.`,
     neverDone: (what: string) => `Nobody has done this routine yet: ${what}.`,
     signedBefore: (day: string) =>

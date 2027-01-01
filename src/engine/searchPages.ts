@@ -136,6 +136,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'compare differences drift check against vergleichen unterschiede abweichung',
   },
   {
+    // Whoever has a cluster already looks for the words, not for the name of the page (round 29).
+    ...{ id: 'import', title: (t) => t.projects.importCluster.title, route: { view: 'import' } },
+    words: 'runs already running existing cluster take over import läuft schon läuft bereits bestehend vorhanden übernehmen importieren', // prettier-ignore
+  },
+  {
     ...{ id: 'connections', title: (t) => t.service.reads.connections, route: { view: 'connections' } }, // prettier-ignore
     needs: 'service',
     words: 'connect connection connected ssh verbinden verbindung verbunden',

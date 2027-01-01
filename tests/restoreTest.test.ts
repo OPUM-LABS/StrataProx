@@ -96,7 +96,7 @@ describe('the copy', () => {
     p.servers['1']!.memGib = 64;
     p.servers['2']!.memGib = 256;
     p.servers['3']!.memGib = 64;
-    expect(roomiest(p.config, p.servers, 8)).toEqual({ host: 'pve2', fits: true });
+    expect(roomiest(p.config, p.servers, 8)).toMatchObject({ host: 'pve2', fits: true });
     expect(roomiest(p.config, p.servers, 999).fits).toBe(false);
     const g = p.servers['1']!.guests.list!.find((x) => x.id === 100)!;
     expect(targetStorages(p.config, p.guests, g).length).toBeGreaterThan(0);

@@ -286,7 +286,8 @@ function LinkSettings({
           {(id) => (
             <select
               id={id}
-              value={d.run.cable.kind}
+              // As it is at the switch: there it became one that goes into the port.
+              value={link.ports[0]?.cable.kind ?? d.run.cable.kind}
               className={inputClass}
               onChange={(e) => setCable(d.key, { kind: e.target.value as CableKind })}
             >

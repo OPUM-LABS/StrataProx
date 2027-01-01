@@ -202,6 +202,7 @@ export const moves = {
   note: 'Note',
   states: {
     planned: 'to do',
+    halfway: 'off on the old platform, not running here yet',
     moved: 'moved, not confirmed',
     confirmed: 'confirmed',
     back: 'back on the old platform',
@@ -300,6 +301,7 @@ export const moves = {
     },
     size: { short: 'size not known', text: 'Without its size there is no time.' },
   },
+  room: (host: string, free: string) => `Take ${host}: it has the most memory free, ${free}.`,
   how: {
     where: 'Where do I type this?',
     whereText: (host: string) =>
@@ -380,14 +382,17 @@ ${driversEn(o)}${bitlockerEn(o)}`,
       windows: boolean;
       /** An old Windows, whose drivers may be missing. */
       old: boolean;
+      tpm: boolean;
+      /** Which server to take, as a sentence. */
+      on: string;
       mac: boolean;
     }) =>
-      `1. On the left, below a server, click the storage \`esxi1\`. Its VMs appear.
+      `1. On the left, below a server, click the storage \`esxi1\`. Its VMs appear.${o.on ? ` ${o.on}` : ''}
 2. Click \`${o.name}\`, then “Import” at the top.
 3. On the tab “General” enter: VM \`${o.id}\`, Default Storage \`${o.storage}\`, Default Bridge \`${o.bridge}\`. Leave “Live Import” off.
 ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter \`${o.vlan}\` as “VLAN Tag”.\n` : ''}${o.windows ? '5. On the tab “Advanced”, tick “Prepare for VirtIO-SCSI”. Then Windows starts for sure.\n' : ''}${o.old ? '- On the same tab, under “Network Interfaces”, choose the model “E1000”: this old Windows has a driver for it.\n' : ''}${o.mac ? '6. On the tab “Advanced”, “Unique MAC addresses” must not be ticked: this VM keeps its own.\n' : ''}7. Is there a warning that the VM is running? Then stop, and shut it down first.
 8. Click “Import”, and wait for “TASK OK” in the window that opens.
-9. Click the new VM \`${o.id}\` on the left, then “Start”.`,
+${o.tpm ? '- Before the start, give it an empty TPM: “Hardware” → Add → TPM State, version 2.0.\n' : ''}9. Click the new VM \`${o.id}\` on the left, then “Start”.`,
     paste: {
       vmware: 'Paste the line you got here',
       vmwareHint: 'Then the next command is complete.',
@@ -439,6 +444,8 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
       'From now on it starts by itself after a restart of the server and tells its state to Proxmox VE. With high availability, it moves to another server when one fails.',
     finishCopy:
       '**Here every server has its own disks.** So the commands also set up a copy on another server, new every 15 minutes, and high availability starts the VM from it. What was written since the last copy is lost then. Run the commands on the server where the VM is. At the end, `pvesr status` has to show “OK” for it; the first copy takes a while.',
+    finishTpm:
+      '**BitLocker:** in Windows, as administrator, switch the protection on again: `Resume-BitLocker -MountPoint C:`. It stores the key in the new TPM. `Get-BitLockerVolume` has to show “Protection Status: On”. Until then the disk lies open.',
     finishAgent: (windows: boolean): string =>
       windows
         ? 'The guest agent it needs came with the drivers.'

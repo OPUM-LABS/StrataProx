@@ -1,7 +1,8 @@
 import { storageOfJob } from '../model/backupTargets.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import type { Guest } from '../model/guests.ts';
-import type { BackupJob, ProjectConfig } from '../model/schema.ts';
+import type { BackupJob, Move, ProjectConfig } from '../model/schema.ts';
+import { sizeGb, stillToCome } from './moves.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { backupJobsOf } from './backupJobs.ts';
 import { ownDatastore } from './backupServerView.ts';
@@ -41,6 +42,8 @@ type Project = {
   config: ProjectConfig;
   guests: readonly Guest[];
   servers: Record<string, ServerFacts>;
+  /** VMs that are still to move here: once they are, the jobs for all guests take them. */
+  moves?: readonly Move[] | undefined;
 };
 
 const newestFirst = (servers: Record<string, ServerFacts>) =>
@@ -51,13 +54,14 @@ const newestFirst = (servers: Record<string, ServerFacts>) =>
  * it what this one job saves.
  */
 export function backupGuests(
-  { config, guests, servers }: Project,
+  { config, guests, servers, moves = [] }: Project,
   only?: BackupJob,
 ): BackupGuests | null {
   const live = readGuests(config, servers);
   const at = new Map(live?.guests.map((g) => [g.id, g.node]));
   const mine = guests.filter((g) => !g.draft && !isGone(g, live, at.has(g.id)));
-  if (mine.length === 0) return null;
+  const coming = stillToCome(moves, new Set([...at.keys(), ...guests.map((g) => g.id)]));
+  if (mine.length + coming.length === 0) return null;
   const reads = newestFirst(servers);
   const types = new Map(
     reads.flatMap((f) =>
@@ -96,15 +100,18 @@ export function backupGuests(
     return gb === undefined || !of ? null : Math.min(1, gb / of);
   };
 
+  /** Whoever is in no list of a job yet will be in one for all. */
+  const taken = jobs.some((j) => j.all && !j.node) || (!only && all.length === 0) ? coming : [];
+  const comingGb = taken.reduce((n, m) => n + sizeGb(m), 0);
   const saved = mine.filter(inJob);
   const disks = saved.flatMap(disksOf).filter((d) => d.backup);
   // Proxmox VE counts disks in GiB, the plan in TB.
   const tb = (gb: number) => Math.round((gb * 2 ** 30) / 1e9) / 1000;
   return {
-    count: saved.length,
-    left: mine.length - saved.length,
-    diskTb: tb(disks.reduce((n, d) => n + d.sizeGb, 0)),
-    dataTb: tb(disks.reduce((n, d) => n + d.sizeGb * (fill(d.place) ?? 1), 0)),
+    count: saved.length + taken.length,
+    left: mine.length - saved.length + coming.length - taken.length,
+    diskTb: tb(disks.reduce((n, d) => n + d.sizeGb, comingGb)),
+    dataTb: tb(disks.reduce((n, d) => n + d.sizeGb * (fill(d.place) ?? 1), comingGb)),
     measured: disks.some((d) => d.sizeGb > 0 && fill(d.place) !== null),
   };
 }

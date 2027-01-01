@@ -292,6 +292,9 @@ async function deployApi(
       return json(200, { block: await d.witnessBlock() });
     case 'witness/prepare':
       return json(200, await d.prepareWitness(textIn(given, 'password')));
+    case 'backup/later':
+      d.backupLater(given.later === true);
+      return json(200, {});
     case 'witness/ready':
       d.witnessReady();
       return json(200, {});

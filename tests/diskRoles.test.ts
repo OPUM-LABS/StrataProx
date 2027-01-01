@@ -32,7 +32,7 @@ const p = (() => {
 })();
 
 const begun = (repair: Repair) =>
-  ChangeSchema.parse({ name: 'Disk', startedAt: START, before: p.config, guests: p.guests, repair, had: p.servers[String(repair.node)]!.disks.map((d) => d.serial), disksWere: diskRoles(p.servers[String(repair.node)]) }); // prettier-ignore
+  ChangeSchema.parse({ name: 'Disk', startedAt: START, before: p.config, guests: p.guests, repair, had: p.servers[String(repair.node)]!.disks.map((d) => d.serial), disksWere: diskRoles(p.servers[String(repair.node)]), osdsWere: p.servers['1']!.cephCluster!.osds.filter((o) => o.host === `pve${repair.node}`).map((o) => o.id) }); // prettier-ignore
 /** A disk goes out, another one comes into its slot; `use` = it carries what the old one did. */
 const swapped = (node: number, name: string, serial: string, use = false) => {
   const servers = structuredClone(p.servers);

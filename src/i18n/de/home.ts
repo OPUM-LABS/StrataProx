@@ -107,7 +107,7 @@ export const home: Translation<typeof en> = {
     yesterday: 'Gestern',
     created: 'Das Projekt wurde in StrataProx begonnen',
     handedOver: 'Die Installation wurde übergeben: Das Protokoll ist unterschrieben',
-    deployed: 'StrataProx hat die Server eingerichtet',
+    deployed: 'Die Server wurden wie geplant eingerichtet',
     approved: 'Der Plan wurde geprüft und freigegeben',
     changeBegun: (name) => `Änderung begonnen: ${name}`,
     changeHalf: (name) =>

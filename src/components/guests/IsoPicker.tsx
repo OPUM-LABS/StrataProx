@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { driversOf, isDrivers, isoChoices } from '../../engine/guestImages.ts';
 import { useT } from '../../i18n/index.ts';
-import type { Guest } from '../../model/guests.ts';
+import { ISO_VOLUME, type Guest } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
@@ -18,9 +19,10 @@ export function IsoPicker({
   const choices = isoChoices(servers);
   if (!choices && !guest.iso)
     return (
-      <p className="text-xs text-slate-600 dark:text-slate-400">
-        {Object.keys(servers).length > 0 ? t.unread : t.noServers}
-      </p>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm">{Object.keys(servers).length > 0 ? t.unread : t.noServers}</p>
+        {Object.keys(servers).length > 0 && <TypedIso onIso={(iso) => onChange({ iso })} />}
+      </div>
     );
   const pick = (
     label: string,
@@ -65,5 +67,28 @@ export function IsoPicker({
           onChange({ driverIso }),
         )}
     </PanelRow>
+  );
+}
+
+/** Where the file is, for whoever has put it there and does not want to wait for a read. */
+function TypedIso({ onIso }: { onIso: (iso: string) => void }) {
+  const t = useT().guests.create.iso;
+  const [text, setText] = useState('');
+  const good = ISO_VOLUME.test(text.trim());
+  return (
+    <Field label={t.byHand} hint={t.byHandHint} className="max-w-xl">
+      {(id, describedBy) => (
+        <input
+          id={id}
+          aria-describedby={describedBy}
+          value={text}
+          spellCheck={false}
+          autoCapitalize="off"
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => good && onIso(text.trim())}
+          className={`${inputClass} font-mono`}
+        />
+      )}
+    </Field>
   );
 }

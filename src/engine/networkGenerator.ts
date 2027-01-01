@@ -17,7 +17,7 @@ import type {
 } from '../model/schema.ts';
 import { dedicatedStorageInEffect, jumboInEffect, twoStorageNetworks } from '../model/inactive.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
-import { bondSwitches, lacpAcross, pickedFor } from '../model/switches.ts';
+import { bondSwitches, canLacp, lacpAcross, pickedFor } from '../model/switches.ts';
 
 /**
  * Network planner: turns the NIC inventory and constraints into a concrete layout of
@@ -566,7 +566,7 @@ export type PortLayoutProblem =
   | { code: 'noFrontend' }
   | { code: 'mixedSpeeds'; link: string }
   | { code: 'meshPorts'; expected: number; got: number }
-  | { code: 'lacpUnsupported'; links: string[] };
+  | { code: 'lacpUnsupported'; links: string[]; apart: boolean };
 
 /** Problems of the manual port layout; empty when the layout is automatic or consistent. */
 export function portLayoutProblems(
@@ -596,10 +596,11 @@ export function portLayoutProblems(
     if (got !== d.nodeCount - 1)
       problems.push({ code: 'meshPorts', expected: d.nodeCount - 1, got });
   }
-  if (!config.network.switch.lacp8023ad) {
-    const lacp = plan.links.filter((l) => l.bondMode === '802.3ad').map((l) => l.name);
-    if (lacp.length) problems.push({ code: 'lacpUnsupported', links: lacp });
-  }
+  // A bundle needs switches that can do LACP, and over two of them such that act as one.
+  const on = (l: Link) => [...new Set(bondSwitches(config, l.members.map((m) => ({ ref: m.ref, speed: m.speed })), config.cluster.nodeCount === 1 ? 1 : undefined))]; // prettier-ignore
+  const lacp = plan.links.filter((l) => l.bondMode === '802.3ad' && !lacpAcross(config, on(l)));
+  if (lacp.length > 0)
+    problems.push({ code: 'lacpUnsupported', links: lacp.map((l) => l.name), apart: lacp.every((l) => on(l).every((i) => canLacp(config, i))) }); // prettier-ignore
   return problems;
 }
 

@@ -1,3 +1,4 @@
+import { hiddenIds } from '../../engine/testCopy.ts';
 import { useMemo } from 'react';
 import { liveGuests, wasThere } from '../../engine/guestCompare.ts';
 import { copyGuest, newGuest, placeGuest } from '../../engine/guestList.ts';
@@ -22,6 +23,8 @@ export function useGuestActions() {
   const liveIds = [
     ...(live?.guests.map((g) => g.id) ?? []),
     ...(moves ?? []).flatMap((m) => m.vmid ?? []),
+    // A template has one as well, and no list of guests shows it.
+    ...hiddenIds(servers),
   ];
 
   const open = (guest?: number) => navigate({ view: 'guests', guest });

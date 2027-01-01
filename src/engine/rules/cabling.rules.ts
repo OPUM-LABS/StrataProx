@@ -1,3 +1,4 @@
+import { canLacp } from '../../model/switches.ts';
 import { linkedPairs } from '../peerFailure.ts';
 import { plainTogether } from '../plainVlans.ts';
 import { DEFAULT_BRIDGE } from '../../model/schema.ts';
@@ -89,7 +90,7 @@ export const cablingRules: Rule[] = [
       const r = t.network['network.pair-one-cable'];
       const plain = !pairs.some((p) => peerPairs(config).some((q) => q.toSorted().join() === p.toSorted().join())); // prettier-ignore
       return {
-        ...{ severity: 'warning', title: plain ? r.titlePlain : r.title, detail: plain ? r.detailPlain : r.detail }, // prettier-ignore
+        ...{ severity: 'warning', title: plain ? r.titlePlain : r.title, detail: plain ? r.detailPlain(pairs.flat().every((i) => canLacp(config, i))) : r.detail }, // prettier-ignore
         inputs: { pairs: pairs.map((p) => p.join('-')).join('|') },
       };
     },

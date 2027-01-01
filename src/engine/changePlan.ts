@@ -1,7 +1,10 @@
+import { plainLinks } from './cables.ts';
+import { switchId } from '../model/switches.ts';
+import { diskToPull } from './repairProof.ts';
 import { isHomelab } from '../model/derive.ts';
 import { ssdClasses } from './ssdWear.ts';
 import { isMachine } from './billOfMaterials.ts';
-import { diskRulesOf } from './diskRoles.ts';
+import { diskRulesOf, swapOf } from './diskRoles.ts';
 import { otherPorts } from './designOnly.ts';
 import { notThere } from './notThere.ts';
 import { stepsFor } from './scriptFor.ts';
@@ -694,9 +697,11 @@ export type Interruption =
 export function interruptionOf({
   change,
   unplanned = [],
+  items,
+  vms,
   guestEdits = false,
 }: Pick<ChangePlan, 'change'> &
-  Partial<Pick<ChangePlan, 'unplanned'>> & {
+  Partial<Pick<ChangePlan, 'unplanned' | 'items' | 'vms'>> & {
     /** VMs were edited too: many a setting counts only after a restart. */
     guestEdits?: boolean;
   }): Interruption {
@@ -708,7 +713,9 @@ export function interruptionOf({
   if (has(/^change\.remove\./) && !has(/^change\.((upgrade|hardware|sites\.move)\.|prep\.power$)/) && !has(/^change\.net(-last)?\./)) return 'leaves'; // prettier-ignore
   if (has(/^change\.((upgrade|hardware|remove|sites\.move)\.|prep\.power$)/)) return 'servers';
   if (has(/^change\.net(-last)?\./)) return 'reload';
-  if (has(/^change\.(vnets|vlans\.(taken|switched|guests))$/)) return 'guestNetwork';
+  // A network that is only added is in nobody's way: no guest is in it yet.
+  const added = vms?.length === 0 && items?.every((i) => i.kind !== 'network' || i.risk === 'none') === true; // prettier-ignore
+  if (has(added ? /^change\.vlans\.(taken|switched|guests)$/ : /^change\.(vnets|vlans\.(taken|switched|guests))$/)) return 'guestNetwork'; // prettier-ignore
   if (has(swaps)) return 'slower';
   if (unplanned.length > 0) return 'byHand';
   return guestEdits ? 'guestEdits' : 'none';
@@ -1029,7 +1036,7 @@ export function buildChangePlan(
       failed ? t.before.failed.title : t.before.health.title,
       failed
         ? [t.before.failed.detail, waitingRepairs().length > 0 && t.before.failed.waits(waitingRepairs().join(', '))].filter(Boolean).join(' ') // prettier-ignore
-        : t.before.health.detail,
+        : t.before.health.detail(hasCeph(before), isCluster(before) && before.cluster.haRequired),
       [
         ...(failed ? healthCommands(before, t, expectFailed(failed.kind)) : healthCommands(before, t)), // prettier-ignore
         ...poolCheck(failed?.kind === 'pool-disk' || failed?.kind === 'boot-disk'),
@@ -2090,14 +2097,36 @@ export function buildChangePlan(
           const k = trunk(letter, r);
           m.set(k, new Set([...(m.get(k) ?? []), ...r.tagged]));
         }
-      // The switches among themselves carry them as well.
+      // The switches among themselves carry them as well, also where they do not act as one.
+      const links = new Set(plainLinks(c).flatMap((l) => l.ends));
       for (const table of cableTables(c, p2, {}, locale))
-        for (const r of table.rows.filter((x) => x.key.startsWith('peer/'))) {
+        for (const r of table.rows.filter((x) => x.key.startsWith('peer/') || links.has(x.key))) {
           const k = trunk(letterOf(c, table.index), r);
+          number(k, switchId(table.index), r.key);
           m.set(k, new Set([...(m.get(k) ?? []), ...r.tagged]));
         }
       return m;
     };
+    /** Which numbers these ports have on the switch: whoever does it there knows no servers. */
+    const numbers = new Map<string, string[]>();
+    const seat = new Map<string, string>(
+      [...switchFaces(before, planNetwork(before), reads, locale), ...switchFaces(target, plan, reads, locale)].flatMap((f) => f.ports.flatMap((p) => (p.cable ? [[`${f.id}|${p.cable.key}`, p.label] as const] : []))), // prettier-ignore
+    );
+    const number = (k: string, on: string, key: string) => {
+      const label = seat.get(`${on}|${key}`);
+      if (label && !numbers.get(k)?.includes(label)) numbers.set(k, [...(numbers.get(k) ?? []), label]); // prettier-ignore
+    };
+    for (const p of [was, now])
+      for (const { letter, id, rows } of [
+        ...p.switches.map((sw) => ({
+          letter: sw.letter,
+          id: switchId(sw.index),
+          rows: allRows(sw),
+        })),
+        { letter: 'M', id: 'oob', rows: p.management },
+      ])
+        // prettier-ignore
+        for (const r of rows) number(trunk(letter, r), id, r.key);
     const old = tagged(was, before, planNetwork(before));
     const neu = tagged(now, target, plan);
     /** One that is untagged on the other side only changes its tag: `switchSide` says it whole. */
@@ -2123,7 +2152,7 @@ export function buildChangePlan(
         );
         if (!more.length || !from.has(k)) return [];
         const [sw, host, port, bond] = k.split('|') as [string, string, string, string];
-        return [x.trunkLine(sw, host, port, bond, more.join(', '))];
+        return [x.trunkLine(sw, host, port, bond, more.join(', '), (numbers.get(k) ?? []).join(', '))]; // prettier-ignore
       });
     /** Where the router is plugged in, if the design knows it. */
     const routerAt = (): string => {
@@ -2689,11 +2718,26 @@ export function buildChangePlan(
     const rules = diskRulesOf(change, h, reads);
     const ruled = rules ? { diskRules: rules } : {};
     const known = disks.length > 0 ? [x.disksRead(h), ...disks.map((d) => `#   ${d}`)] : [];
+    const its = reads[String(n.index)];
+    const since = its && Date.parse(its.collectedAt) > Date.parse(change.startedAt) ? its : undefined; // prettier-ignore
+    const was = rules?.was ?? [];
+    const pulls = diskToPull(change, since, was);
+    const swap = swapOf(change, since);
+    /** By its serial number, as it is called on this server: nobody has to look it up. */
+    const byId = (name: string, d: { serial: string; label: string } | undefined) =>
+      d && d.serial.length > 3 && /^[\w-]+$/.test(d.serial) ? [`${name}=$(ls -d /dev/disk/by-id/* | grep -v -- -part | grep -m1 ${d.serial})   # ${d.label}`] : []; // prettier-ignore
+    const came = swap?.in.length === 1 && swap.lost.length === 0 ? swap.in[0] : undefined;
+    const [stayed, second] = was.filter((d) => d.what === 'system' && !swap?.out.some((o) => o.serial === d.serial)); // prettier-ignore
+    const newLine = byId('NEW', came);
+    const healthyLine = came && !second ? byId('HEALTHY', stayed) : [];
+    const NEW = newLine.length > 0 ? '${NEW:?}' : `${BY_ID}<NEW-DISK>`;
+    const HEALTHY = healthyLine.length > 0 ? '${HEALTHY:?}' : `${BY_ID}<HEALTHY-DISK>`;
     if (r.kind === 'osd') {
       // The only disk of its server, and no other server without a copy: nowhere to go.
       const heals = cephHosts.length > copies || osdLayout(before, n.index).osdsPerNode > 1;
       // Only when it is certain which one.
-      const down = real.osdsOf(h)?.filter((o) => !o.up) ?? [];
+      const out = Object.values(reads).find((f) => f.cephCluster)?.cephCluster?.osds.filter((o) => o.host === h && !o.in) ?? []; // prettier-ignore
+      const down = out.length === 1 ? out : (real.osdsOf(h)?.filter((o) => !o.up) ?? []);
       const id = down.length === 1 ? String(down[0]!.id) : '<ID>';
       // `<ID>` stands for one that has to be looked up: the read does not say which failed.
       // By the serial number only: the new one can get the short name of the old.
@@ -2727,12 +2771,18 @@ export function buildChangePlan(
           ...ruled,
         },
         {
-          ...step(at('swap'), 'storage', x.swapTitle(h), x.swapDetail, [
-            x.onHost(h),
-            ...known,
-            x.swap,
-            `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
-          ]),
+          ...step(
+            at('swap'),
+            'storage',
+            x.swapTitle(h),
+            `${pulls.length === 1 ? x.pullThis(pulls[0]!.label) : x.pullOneOf} ${x.swapDetail}`,
+            [
+              x.onHost(h),
+              ...(pulls.length > 0 ? [pulls.length === 1 ? x.pull : x.pullList, ...pulls.map((d) => `#   ${d.label}`)] : known), // prettier-ignore
+              x.swap,
+              `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
+            ],
+          ),
           ...ruled,
         },
         {
@@ -2772,9 +2822,11 @@ export function buildChangePlan(
         {
           ...step(at('copy'), 'install', x.bootCopyTitle, x.bootCopyDetail, [
             x.onHost(h),
-            `sgdisk ${BY_ID}<HEALTHY-DISK> -R ${BY_ID}<NEW-DISK>   ${x.bootCopy}`,
-            `sgdisk -G ${BY_ID}<NEW-DISK>   ${x.bootGuids}`,
-            `zpool replace -f rpool <OLD-PARTITION> ${BY_ID}<NEW-DISK>-part3   ${x.bootReplace}`,
+            ...healthyLine,
+            ...newLine,
+            `sgdisk ${HEALTHY} -R ${NEW}   ${x.bootCopy}`,
+            `sgdisk -G ${NEW}   ${x.bootGuids}`,
+            `zpool replace -f rpool <OLD-PARTITION> ${NEW}-part3   ${x.bootReplace}`,
             `zpool status rpool   ${x.bootResilver}`,
           ]),
           ...ruled,
@@ -2783,8 +2835,9 @@ export function buildChangePlan(
           // No read tells whether a server starts from a disk: this one is ticked by hand.
           ...step(at(''), 'install', x.bootEspTitle, x.bootEspDetail(h), [
             x.onHost(h),
-            `proxmox-boot-tool format ${BY_ID}<NEW-DISK>-part2   ${x.bootEsp}`,
-            `proxmox-boot-tool init ${BY_ID}<NEW-DISK>-part2   ${x.bootInit}`,
+            ...newLine,
+            `proxmox-boot-tool format ${NEW}-part2   ${x.bootEsp}`,
+            `proxmox-boot-tool init ${NEW}-part2   ${x.bootInit}`,
             `proxmox-boot-tool clean   ${x.bootClean}`,
             `proxmox-boot-tool status   ${x.bootStatus}`,
           ]),
@@ -4438,8 +4491,12 @@ export function changeOrder(
     // A reason that counts is about all of them; what it has to be is true of each.
     const about = machine ? [isHomelab(target) ? '' : t.serverNeeds] : [count === l.count && !l.perServer ? l.reason : '', /^boot$/.test(id) ? l.reason : '', needs ?? '']; // prettier-ignore
     const noClass = group === 'disks' && /^osd-(?!hdd)/.test(id) && !model && !ssdClasses(target).data; // prettier-ignore
-    const ask = [l.ask, machine && like.ports !== '' && t.askLikeOthers(like.ports), noClass && t.askClass].filter(Boolean).join(' '); // prettier-ignore
-    const at = open ?? (machine && like.ports !== '' ? ({ step: 'network', field: 'network.have' } as const) : undefined); // prettier-ignore
+    // Somebody has given the new one ports of its own: then it is said what it is to have. Who sells it
+    // does not know what the others have.
+    const fresh = allNodes(target).filter((n) => !there.has(n.index));
+    const openPorts = machine && !forSales && like.ports !== '' && !fresh.every((n) => target.network.nodePorts?.[String(n.index)]); // prettier-ignore
+    const ask = [l.ask, openPorts && t.askLikeOthers(like.ports), noClass && t.askClass].filter(Boolean).join(' '); // prettier-ignore
+    const at = open ?? (openPorts ? ({ step: 'network', field: 'network.nicGroups', server: fresh[0]?.index } as const) : undefined); // prettier-ignore
     return [
       {
         ...{ id, group, count, item, there: false },

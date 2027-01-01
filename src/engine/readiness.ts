@@ -204,9 +204,12 @@ export const withoutBackups = (items: readonly ReadyItem[]): boolean =>
   items.some((i) => i.id === 'guests' && i.why === 'accepted');
 
 /** What is handed over with the installation: it exists on paper or on another computer. */
-const TO_HAND_OVER = new Set<ReadyId>(['key', 'file', 'notes', 'sheet']);
+const TO_HAND_OVER = new Set<ReadyId>(['key', 'self', 'notes', 'sheet', 'file']);
 export const toHandOver = (items: readonly ReadyItem[]): ReadyItem[] =>
-  items.filter((i) => TO_HAND_OVER.has(i.id));
+  items
+    .filter((i) => TO_HAND_OVER.has(i.id))
+    // Every edit makes the file old again: it comes last.
+    .toSorted((a, b) => Number(a.id === 'file') - Number(b.id === 'file'));
 
 /** A rehearsal brings guests back from their backups: without either there is none. */
 function rehearsalItem(project: ProjectData, now: number): ReadyItem[] {

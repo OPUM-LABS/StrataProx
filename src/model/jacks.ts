@@ -47,12 +47,16 @@ export const switchJack = (c: ProjectConfig, id: SwitchId): SwitchPlug | null =>
 const anySwitch = (c: ProjectConfig): SwitchPlug | null =>
   networkSwitches(c).flatMap((i) => switchJack(c, switchId(i)) ?? [])[0] ?? null;
 
-/** Of a cluster that runs, its cables are known: nothing is guessed from one to the other. */
-const follows = (c: ProjectConfig): boolean => c.meta.running !== true;
+/**
+ * Of a cluster that was imported nothing is guessed from one to the other. One that was built by its
+ * own plan has the sockets of that plan: nothing changes in it on the day it runs (round 29).
+ */
+const follows = (c: ProjectConfig): boolean => c.meta.running !== true || c.meta.built === true;
 
 /** As it is planned. */
 export const plannedServersJack = (c: ProjectConfig): SwitchPlug =>
-  (follows(c) ? (serversJack(c) ?? anySwitch(c)) : null) ?? 'sfp';
+  // What somebody has said counts, whether it runs or not.
+  serversJack(c) ?? (follows(c) ? anySwitch(c) : null) ?? 'sfp';
 export const plannedSwitchJack = (c: ProjectConfig, id: SwitchId): SwitchPlug =>
   switchJack(c, id) ?? (follows(c) ? (serversJack(c) ?? anySwitch(c)) : null) ?? 'sfp';
 

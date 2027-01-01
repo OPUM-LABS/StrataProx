@@ -28,7 +28,8 @@ export const designHistory = createDesignHistory(
       }
     },
   },
-  () => projectLibrary().getIndex().activeId,
+  // Where it is stored: that changes before the next project is shown, the list only afterwards.
+  () => projectStore.place.key ?? '',
 );
 let open = projectLibrary().getIndex().activeId;
 foldsOf(open);

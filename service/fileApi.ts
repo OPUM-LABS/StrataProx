@@ -54,11 +54,15 @@ function rightOf({ customers, scope }: FileContext, f: KeptFile): Right | null {
 const colleague = ({ scope }: FileContext, f: KeptFile) =>
   f.project ? scope.notes(f.project) : scope.team(f.customer);
 
+/** Offers and prices are for the own team, as on the order list; the page of the people says so (round 29). */
+const isPrivate = (x: FileContext, f: KeptFile): boolean =>
+  f.kind === 'contract' && !colleague(x, f);
+
 /** The file, when they may do that with it. */
 function mine(x: FileContext, id: string, needed: Right): KeptFile {
   const f = x.files.get(id);
   const right = rightOf(x, f);
-  if (!right) throw new ServiceError('notFound');
+  if (!right || isPrivate(x, f)) throw new ServiceError('notFound');
   if (needed === 'edit' && right !== 'edit') throw new ServiceError('denied');
   // What was removed is only for whoever may bring it back.
   if (f.removed && right !== 'edit') throw new ServiceError('notFound');
@@ -82,11 +86,11 @@ function place(x: FileContext, customer: string, project: string) {
 /** As they may see it; empty = not at all. */
 function shown(x: FileContext, f: KeptFile): ListedFile[] {
   const right = rightOf(x, f);
-  if (!right || (f.removed && right !== 'edit')) return [];
+  if (!right || isPrivate(x, f) || (f.removed && right !== 'edit')) return [];
   const { by, removed, ...rest } = f;
   const who = colleague(x, f);
   const info: FileInfo & { sha256?: string } = {
-    ...{ ...rest, ...(by && who && { by }) },
+    ...{ ...rest, ...(!who && { note: '' }), ...(by && who && { by }) },
     ...(removed && {
       removed: { at: removed.at, ...(removed.by && who && { by: removed.by }) },
     }),

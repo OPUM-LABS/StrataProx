@@ -570,7 +570,8 @@ export const service = {
     inUse: 'Another project still uses this connection. Reload the page to see which one.',
     address: 'This is not a name or an IPv4 address.',
     stopped: 'The read was stopped. Nothing was changed.',
-    noAnswer: 'No SSH server answers there.',
+    noAnswer:
+      'No SSH server answers at that address. Is the machine switched on and installed, and is the address in the design its own?',
     otherHostKey:
       'The server shows another fingerprint than the one you confirmed. If it was installed again, connect it once more with “Connect a server”.',
     known:
@@ -861,7 +862,7 @@ export const service = {
         },
         backup: {
           title: (host: string) => `set up the backup server ${host}`,
-          text: 'The storage step needs it.',
+          text: 'The storage step connects it. Is it not there yet? Press “Later, go on without it” above its card.',
         },
         witness: {
           title: (host: string) => `prepare the QDevice witness ${host}`,
@@ -1320,6 +1321,12 @@ export const service = {
         backup: 'Run the backup server script',
         restore: 'Restore the guests',
       },
+      backupWait:
+        'Is the backup server not there yet? The storage and the services can be set up without it. Nothing is backed up until it is connected.',
+      backupLater: 'Later, go on without it',
+      backupPut:
+        'The backup server comes later. Until it is connected, nothing is backed up. Once its script is through, the storage script runs once more and connects it.',
+      backupNow: 'Wait for it after all',
       backupServer: 'Backup server',
       backup: 'Dry run: backup server script',
       restore: 'Dry run: restore the guests',
@@ -1751,7 +1758,7 @@ export const service = {
         text: 'If you lose phone and recovery codes, only another administrator can invite you again without a command on the server.',
       },
       askInviteFirst: (name: string) =>
-        `${name} is the account from the start. Until the new code is used, it cannot sign in.`,
+        `${name} is the account from the start. Until the new code is used, it cannot sign in. If that person leaves: whoever takes over uses the code, and enters their own name under “People” afterwards. This account always stays.`,
       onlyLook: 'Reading the servers again is for editors and administrators.',
     },
     records: {
@@ -1769,6 +1776,7 @@ export const service = {
         codes: 'New recovery codes made',
         ended: 'Other browsers signed out',
         unlocked: 'Unlocked for changes',
+        notUnlocked: 'Wrong password or code while signed in',
         userAdded: 'Someone was added',
         userRole: 'Rights changed',
         userInvited: 'Invited again',
@@ -1818,6 +1826,7 @@ export const service = {
     hadBackup:
       'StrataProx was lost, and you have a backup? Set up this login first; the page after it leads to the backup.',
     invited: 'I was invited and sign in for the first time',
+    joined: 'I have signed in before',
     lost: 'Password or authenticator lost?',
     lostText:
       'Run this where StrataProx runs. It signs everyone out and shows a new setup code to set the login up again. Your projects stay.',

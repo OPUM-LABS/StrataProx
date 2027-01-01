@@ -1,3 +1,4 @@
+import { backupGuests } from './backupGuests.ts';
 import type { Guest } from '../model/guests.ts';
 import type { Move, ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
@@ -82,6 +83,19 @@ export function guestDataTb(
   return Math.round((gb * 2 ** 30) / 1e9) / 1000;
 }
 
+/** The same on all storages together. */
+export function allGuestsTb(
+  guests: readonly Guest[],
+  live: (Pick<LiveGuests, 'guests' | 'complete'> & { readAt?: string }) | null,
+  moves: readonly Move[] = [],
+): number {
+  const found = new Set(live?.guests.map((g) => g.id));
+  const coming = stillToCome(moves, new Set([...found, ...guests.map((g) => g.id)]));
+  const own = guests.filter((g) => !g.draft && !isGone(g, live, found.has(g.id)));
+  const gb = own.reduce((n, g) => n + g.diskGb + g.disks.reduce((m, d) => m + d.sizeGb, 0), 0) + coming.reduce((n, m) => n + sizeGb(m), 0); // prettier-ignore
+  return Math.round((gb * 2 ** 30) / 1e9) / 1000;
+}
+
 /** The guests as last read, without what was read before a server is installed anew. */
 export const readGuests = (config: ProjectConfig, servers: Record<string, ServerFacts>) =>
   liveGuests(currentReads(servers), config.cluster.nodeCount);
@@ -95,6 +109,32 @@ export function withGuestLoad(
   guests: readonly Guest[],
   servers: Record<string, ServerFacts>,
   moves: readonly Move[] = [],
+): ProjectConfig {
+  return withRamAndCpu(withCounted(config, guests, servers, moves), guests, servers, moves);
+}
+
+/** How much data they are, for everything that has to hold or save it. */
+function withCounted(
+  config: ProjectConfig,
+  guests: readonly Guest[],
+  servers: Record<string, ServerFacts>,
+  moves: readonly Move[],
+): ProjectConfig {
+  const { compute } = config.cluster;
+  const live = readGuests(config, servers);
+  const allTb = allGuestsTb(guests, live, moves);
+  const counted = allTb > 0 ? { mainTb: guestDataTb(guests, config, live, moves), allTb, backupTb: backupGuests({ config, guests, servers, moves })?.dataTb ?? 0 } : undefined; // prettier-ignore
+  if (JSON.stringify(counted) === JSON.stringify(compute.counted)) return config;
+  const rest = { ...compute };
+  delete rest.counted;
+  return { ...config, cluster: { ...config.cluster, compute: { ...rest, ...(counted && { counted }) } } }; // prettier-ignore
+}
+
+function withRamAndCpu(
+  config: ProjectConfig,
+  guests: readonly Guest[],
+  servers: Record<string, ServerFacts>,
+  moves: readonly Move[],
 ): ProjectConfig {
   const { compute } = config.cluster;
   if (compute.loadFrom !== 'guests') return config;

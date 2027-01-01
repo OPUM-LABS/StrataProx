@@ -1,3 +1,4 @@
+import { disproved } from '../engine/repairProof.ts';
 import { believed } from '../lib/changeNext.ts';
 import { objections } from '../engine/objections.ts';
 import { currentServer } from '../engine/updateRound.ts';
@@ -8,6 +9,7 @@ import { readCollectorFile } from '../engine/collector.ts';
 import { isDone } from '../engine/deploymentPlan.ts';
 import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
 import { isOtherCluster } from '../engine/otherCluster.ts';
+import { liveGuests, sameKind } from '../engine/guestCompare.ts';
 import { matchNode } from '../engine/serverImport.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
@@ -95,14 +97,43 @@ export function storeReads(
       const planned = nodeInfo(before && change ? change.before : config, node).hostname;
       out.push({ state: 'pass', text: c.loaded(parse.value.host, planned) });
     }
-  if (out.some((l) => l.state === 'pass')) completeByRead();
+  if (out.some((l) => l.state === 'pass')) {
+    completeByRead();
+    haFollows(change);
+  }
   return out;
 }
 
+/**
+ * A change that switches high availability on or off does it guest by guest on the servers. The
+ * project follows what they say, or the page of each guest would want it undone (round 29).
+ */
+function haFollows(change: Change | undefined): void {
+  const { config, servers, guests } = projectStore.getState();
+  if (!change || change.before.cluster.haRequired === config.cluster.haRequired) return;
+  const live = liveGuests(servers, config.cluster.nodeCount);
+  const next = guests.map((g) => {
+    const ha = live?.guests.find((l) => l.id === g.id && sameKind(g, l))?.check?.ha;
+    return ha === undefined || g.draft || ha === g.ha ? g : { ...g, ha };
+  });
+  if (next.some((g, i) => g !== guests[i])) projectStore.setState({ guests: next });
+}
+
+/** So fresh is a read that has just come. */
+const JUST_NOW_MS = 3 * 60_000;
 /** Ticks the steps of an open change that the servers show as done; their titles. */
 function tickChange(change: Change, at: number, locale: Locale): string[] {
-  const { config, servers, backupServer, checklistState, tickSteps, guests } = projectStore.getState(); // prettier-ignore
+  const { config, servers, backupServer, tickSteps, untickSteps, guests } = projectStore.getState(); // prettier-ignore
+  let { checklistState } = projectStore.getState();
   const plan = buildChangePlan(config, change, locale, servers, backupServer, guests);
+  // A step of a disk that was ticked and is not done: the tick goes, or it would count again once the
+  // steps before it are done, although nobody has done this one.
+  const own = change.repair && servers[String(change.repair.node)];
+  if (own && at - Date.parse(own.collectedAt) < JUST_NOW_MS) {
+    const not = disproved(plan.change, (k) => isDone(checklistState, k), change, config, currentReads(servers)); // prettier-ignore
+    if (not.length > 0) untickSteps(not.map((s) => s.key));
+    ({ checklistState } = projectStore.getState());
+  }
   // A tick the servers speak against is no step that is done: what comes after it waits.
   const against = objections([...plan.change, ...plan.after], (k) => isDone(checklistState, k), change, config, servers, locale, guests); // prettier-ignore
   const ticks = believed(checklistState, against);

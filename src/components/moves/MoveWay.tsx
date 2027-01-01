@@ -1,3 +1,5 @@
+import { roomiest } from '../../engine/restoreTest.ts';
+import { formatGb } from '../../engine/computeSizing.ts';
 import { ArrowRight, Check, CheckCheck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { foundIn, goesAlong, isOldWindows, isWindows, moveCommands, moveHints, stepNow, stepsDone, stepsOf, type CommandPart } from '../../engine/moves.ts'; // prettier-ignore
@@ -36,17 +38,21 @@ export function MoveWay({
   onStep: (step: MoveStep, done: boolean) => void;
   onConfirm: (who: string) => void;
 }) {
-  const m = useT().moves;
+  const t = useT();
+  const m = t.moves;
   const h = m.how;
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
+  const room = useMemo(() => roomiest(config, servers, v.memoryGb), [config, servers, v.memoryGb]);
+  /** With one server there is nothing to choose, and without a read nobody knows. */
+  const on = room.freeGb !== null && room.freeGb > 0 && config.cluster.nodeCount > 1 ? m.room(room.host, t.common.num(formatGb(room.freeGb))) : ''; // prettier-ignore
   const source = config.migration.source === 'hyperv' ? 'hyperv' : 'vmware';
   const windows = isWindows(v);
   const old = isOldWindows(v);
   const moves = useProject((s) => s.moves) ?? [];
   const along = goesAlong(v, moves).map((x) => x.name);
-  const special = moveHints(v);
+  const special = moveHints(v, config);
   const disks = Math.max(1, v.disks.length);
   const [pasted, setPasted] = useState<readonly string[]>([]);
   const found = pasted.map((x) => foundIn(source, x));
@@ -156,6 +162,10 @@ export function MoveWay({
           <StepText
             text={h.clicks({
               ...{ id: String(v.vmid ?? ''), name: v.name, storage: c.storage, bridge: c.bridge },
+              ...{
+                tpm: v.tpm,
+                on,
+              },
               ...{ vlan: c.vlan === null ? '' : String(c.vlan), windows, old, mac: v.keepMac },
             })}
             className="text-sm"
@@ -166,6 +176,7 @@ export function MoveWay({
               <p className="max-w-3xl border-l-4 border-amber-500 pl-3 text-sm">{h.ways.windows}</p>
             )}
             <Where />
+            {on && <p className="text-sm">{on}</p>}
             <ol className="flex flex-col gap-4">{c.make.map(part)}</ol>
           </>
         )}
@@ -191,6 +202,7 @@ export function MoveWay({
         {c.replicated && <StepText text={h.finishCopy} className="text-sm" />}
         <Commands text={c.finish} className="" />
         <StepText text={h.finishAgent(windows)} className="text-sm" />
+        {v.tpm && windows && <StepText text={h.finishTpm} className="text-sm" />}
       </>
     ),
     virtio: c.virtio && (

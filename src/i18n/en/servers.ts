@@ -52,6 +52,13 @@ export const servers = {
     'What its running guests may take at most. The rest is for Proxmox VE and for guests that move here.',
   leastRam: (free: string, at: string) => `Least free RAM of the last month: ${free} GB, on ${at}`,
   guestsOn: (n: number) => `Guests on it (${n})`,
+  were: {
+    title: (at: string) => `Were on it at the last read before it failed, ${at}`,
+    runsOn: (host: string) => `runs on ${host} now`,
+    still: 'stands still',
+    nowhere: 'in no read any more',
+    wasOff: 'was off already',
+  },
   noGuests: 'No guest is on this server.',
   guestsUnknown: 'No read tells which guests are on it.',
   running: 'runs',

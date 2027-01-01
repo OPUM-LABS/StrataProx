@@ -74,6 +74,16 @@ export function subnetAlong(subnet: string | undefined, was: number, now: number
   return m && Number(m[2]) === was && now <= 255 ? `${m[1]}.${now}.${m[3]}` : null;
 }
 
+/** Its gateway goes with it, or the network would have a router outside of itself. */
+export const gatewayAlong = (
+  gateway: string | undefined,
+  was: number,
+  now: number,
+): string | null => {
+  const m = /^(\d+\.\d+)\.(\d+)\.(\d+)$/.exec(gateway ?? '');
+  return m && Number(m[2]) === was ? `${m[1]}.${now}.${m[3]}` : null;
+};
+
 export const changeGuestVlan = (
   c: ProjectConfig,
   vlan: number,

@@ -2,6 +2,8 @@
 export const switchFaces = {
   other: 'Other device',
   port: (n: number | string) => `Port ${n}`,
+  /** Of a NAS with two controllers. */
+  portAt: (controller: 1 | 2, n: number) => `Port ${n}, controller ${controller}`,
   cable: (n: number) => `cable ${n}`,
   /** A device with two cables of which one is a spare. */
   spare: 'none (spare)',

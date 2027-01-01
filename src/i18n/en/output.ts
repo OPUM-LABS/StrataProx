@@ -328,7 +328,7 @@ export const output = {
         'The old and the new disk have the same name: look them up again, else the pool replaces the disk with itself.',
       names: {
         'CEPH-DISK':
-          'The disks that were in Ceph before, as “ceph-volume lvm list” names them, with a space between: nvme0n1 nvme1n1. Never one of the disks to keep',
+          'The disks that were in Ceph before, as “ceph-volume lvm list” names them, with a space between, such as nvmeXn1 nvmeYn1. Never one of the disks to keep',
         'OLD-DISK': 'The disk that goes out, as zpool status calls it',
         'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
         'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
@@ -672,7 +672,7 @@ export const output = {
     suggestions: [
       {
         item: 'Warranty and support',
-        reason: 'for all servers',
+        reason: 'as long as you plan to use it',
       },
       { item: 'Spare disk', reason: 'the same as those in the servers, in reserve' },
       { item: 'Installation on site', reason: 'mounting and cabling' },
@@ -805,6 +805,7 @@ export const output = {
     notKnown: (n: number) => (n === 1 ? '1 thing is not known' : `${n} things are not known`),
     inOrder: (n: number) => (n === 1 ? '1 thing is in order' : `${n} things are in order`),
     verdict: {
+      asOf: (at: string) => `As read on ${at}`,
       says: {
         unknown: (alone: boolean) => `How the ${alone ? 'server' : 'cluster'} is now is not known`,
         stands: (alone: boolean): string =>
@@ -880,8 +881,9 @@ export const output = {
     open: {
       title: 'Still open',
       unknown: (n: number) => (n === 1 ? '1 thing is not known' : `${n} things are not known`),
-      design: (critical: number, warnings: number) =>
-        `The design check has ${[
+      /** `before`: a change is open, and the page of the design rates what comes after it. */
+      design: (critical: number, warnings: number, before = false) =>
+        `${before ? 'The cluster as it runs, without the open change,' : 'The design check'} has ${[
           critical > 0 ? `${critical} critical ${critical === 1 ? 'finding' : 'findings'}` : '',
           warnings > 0 ? `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}` : '',
         ]
@@ -924,6 +926,8 @@ export const output = {
         waits: (name: string) => name,
         moves: (n: string) => `${n.replace('/', ' of ')} VMs have moved and are confirmed.`,
       },
+      halfway: (names: string) =>
+        `Off on the old platform, and not running here yet: ${names}. Finish it, or switch the old one on again.`,
       go: 'Go on',
       after: (name: string) => `Its turn comes after “${name}”.`,
       toOpen: 'Show the order',
@@ -1119,6 +1123,7 @@ export const output = {
       getToday: 'Download one of today, unsigned',
       scanFile: '6-signed-record',
       points: {
+        show: 'Show',
         more: 'Another open point, which StrataProx does not know',
         add: 'Add it',
         who: 'Who',

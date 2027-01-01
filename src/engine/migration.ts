@@ -26,7 +26,9 @@ export const fromHyperv = (config: ProjectConfig): boolean => config.migration.s
 
 /** The data that move: of the VMs on the list, else what the design reckons with. */
 export const migrationTb = (config: ProjectConfig): number | null =>
-  config.migration.gb ? config.migration.gb / 1000 : guestsDataTb(config);
+  config.migration.gb
+    ? Math.round((config.migration.gb * 2 ** 30) / 1e9) / 1000
+    : guestsDataTb(config);
 
 /**
  * What to reckon with: disks, the old hosts and the import itself leave a quarter to a half of the

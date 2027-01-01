@@ -335,7 +335,7 @@ export function deployGuide(i: GuideInput): Guide {
   const { deployment: d, machines } = i;
   const { servers, runs, backup, witness, cluster } = d;
   const progress = deployProgress(d);
-  const backupDone = !backup || backupProgress(backup, runs).stage === 'done';
+  const backupDone = !backup || backup.later === true || backupProgress(backup, runs).stage === 'done'; // prettier-ignore
   const witnessDone = !witness || witness.prepared;
   const name = (index: number) => servers.find((s) => s.index === index)?.hostname ?? '';
 
@@ -397,7 +397,11 @@ export function deployGuide(i: GuideInput): Guide {
   const backupLeft = backup ? backupProgress(backup, runs).left?.backup : undefined;
   const open: Partial<Record<GuideStepId, boolean>> = {
     setup: missing('setup'),
-    storage: missing('services') || Boolean(backupLeft) || (i.later ?? 0) > 0,
+    storage:
+      missing('services') ||
+      Boolean(backupLeft) ||
+      (backup?.later === true && backupProgress(backup, runs).stage !== 'done') ||
+      (i.later ?? 0) > 0,
   };
   const steps = inOrder(ids, (id) => done[id]).map((s) => ({
     ...s,

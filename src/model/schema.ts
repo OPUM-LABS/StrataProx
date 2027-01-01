@@ -283,6 +283,19 @@ export const ComputeSchema = z.object({
   /** RAM of all guests together, in GB. */
   plannedRamGb: z.number().int().min(0).max(10_000_000),
   /**
+   * The disks of all guests, with those that are still to move here, in TB (engine/guestLoad.ts):
+   * counted once, for the page, the order list, the checks and the papers alike. Nobody types it in.
+   */
+  counted: z
+    .object({
+      /** On the main storage, and on all of them. */
+      mainTb: z.number().min(0),
+      allTb: z.number().min(0),
+      /** What the jobs send to the backup server; of it in use, as far as the storages tell. */
+      backupTb: z.number().min(0),
+    })
+    .optional(),
+  /**
    * Servers with other hardware than the fields above, keyed by node number: what an imported
    * cluster really has. Nodes beyond the node count are ignored. Added in v1.35.
    */
@@ -2384,6 +2397,8 @@ const PlainChangeSchema = z.object({
     )
     .max(512)
     .optional(),
+  /** The numbers of the Ceph disks of that server then: a disk of another Ceph is none of them. */
+  osdsWere: z.array(z.int().min(0)).max(10_000).optional(),
   /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the
    * target. Cancelling puts it back in its place.
@@ -2481,6 +2496,12 @@ export const ChangeLogSchema = z.object({
   open: z.int().min(0),
   /** It was cancelled after so many steps: the servers are not as before it. */
   left: z.int().min(0).optional(),
+  /** Ordered for a change that was cancelled, or that waits: it is on its way all the same. */
+  sent: SentSchema.optional(),
+  /** What takes back what was done on the servers, where StrataProx knows it. */
+  undo: z.array(z.string().max(300)).max(20).optional(),
+  /** The Ceph disks its server had when it began: once all are back, nothing of it is left. */
+  osdsWere: z.array(z.int().min(0)).max(10_000).optional(),
   /** Who cancelled it; missing = without a login. */
   by: z.string().max(80).optional(),
   /** The titles of those steps, in the language of that day. */

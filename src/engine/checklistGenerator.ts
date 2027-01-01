@@ -1,3 +1,5 @@
+import { networkSwitches } from '../model/switches.ts';
+import { hasTwoControllers } from '../model/nasControllers.ts';
 import type { DiskRules } from './diskRoles.ts';
 import { wayOutOfMaintenance } from './billOfMaterials.ts';
 import { plannedServersJack } from '../model/jacks.ts';
@@ -401,7 +403,7 @@ const STEPS: StepDef[] = [
       ].filter((i): i is string => typeof i === 'string');
       return {
         title: t.title,
-        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${x.c.meta.running ? t.assumed : t.suggested}` : ''}${tables.some((s) => s.rows.some((r) => r.spare)) ? ` ${t.spares}` : ''}${onlyForMaintenance(x.c) && !wayOutOfMaintenance(x.c) ? ` ${t.noWayOut(letterOf(x.c, THIRD_SWITCH))}` : ''}`,
+        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${x.c.meta.running ? t.assumed : t.suggested}` : ''}${tables.some((s) => s.rows.some((r) => r.spare)) ? ` ${t.spares}${networkSwitches(x.c).length > 1 && !switchesActAsOne(x.c) ? ` ${t.sparesFirst}` : ''}${hasTwoControllers(x.c) ? ` ${t.controllers}` : ''}` : ''}${onlyForMaintenance(x.c) && !wayOutOfMaintenance(x.c) ? ` ${t.noWayOut(letterOf(x.c, THIRD_SWITCH))}` : ''}`,
         commands: `${cableTablesText(tables, { ...t.ports, cable: t.cable })}\n\n${portNamesText(x.c, x.plan, x.locale)}`,
         listing: { title: t.listingTitle, download: 'strataprox-switch-ports.txt' },
       };
@@ -1523,6 +1525,10 @@ const STEPS: StepDef[] = [
         detail: t.detail(x.d.isCluster),
         commands: [
           `ssh-copy-id root@${ip}   ${t.copy}`,
+          // Windows has ssh and no ssh-copy-id.
+          `# ${t.copyWindows}`,
+          `#   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }`,
+          `#   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@${ip} "cat >> /root/.ssh/authorized_keys"`,
           `ssh -o BatchMode=yes root@${ip} hostname   ${t.tryKey}`,
           ...sshLines(t),
         ].join('\n'),

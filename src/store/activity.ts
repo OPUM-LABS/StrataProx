@@ -1,3 +1,4 @@
+import { noteSelfBackup } from '../engine/selfBackup.ts';
 import type { PublishedVersion } from '../lib/versionTypes.ts';
 import { useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
@@ -80,6 +81,7 @@ async function look() {
   window.clearTimeout(timer);
   try {
     const { items, unsent = [], backup = null, self = null, newer = null } = await activityNow();
+    noteSelfBackup(self);
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     if (
       !view.known ||

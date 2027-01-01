@@ -7,7 +7,8 @@ import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { adoptGuest, liveGuests, sameKind, unknownGuests, wasThere } from './guestCompare.ts';
 import { planAgain, takeLiveValues } from './guestStatus.ts';
-import { planNetwork } from './networkGenerator.ts';
+import { planNetwork, sharedNetworks } from './networkGenerator.ts';
+import { derive } from '../model/derive.ts';
 import { changesBetween, type DayChanges, type DaySummary } from './readHistory.ts';
 import { takeFromServer } from './serverImport.ts';
 import { verifyServers, type CheckLine } from './verifyServers.ts';
@@ -167,6 +168,16 @@ export function rebuildFrom(
 
   // New servers: nothing is installed, and their cards have other names. On Proxmox VE 9 the
   // script gives the cards the names of the plan.
+  // Kinds of traffic that use the network of another one do so by themselves as long as the cluster
+  // runs. A plan for new servers has to be told, or it lays a second network over the first.
+  const shared = sharedNetworks(config, derive(config), ['storage', 'storage2', 'cephPublic', 'cephCluster', 'migration']); // prettier-ignore
+  if (shared.size > 0)
+    config.network.addressing.uses = {
+      ...config.network.addressing.uses,
+      ...Object.fromEntries(shared),
+    };
+  // Nobody asks again what ran: the switches acted as one, and the addresses are real ones.
+  config.meta.confirmed = [...new Set([...(config.meta.confirmed ?? []).filter((x) => !['asOne-later', 'addresses-later'].includes(x)), 'asOne', 'addresses'])]; // prettier-ignore
   Object.assign(config.meta, {
     name: name.slice(0, NAME_MAX),
     mode: 'new',

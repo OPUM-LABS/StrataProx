@@ -43,7 +43,7 @@ describe('the text of a step', () => {
           h.goBackText.vmware,
           h.goBackText.hyperv,
         ],
-        h.clicks({ id: '100', name: 'a', storage: 's', bridge: 'b', vlan: '4', windows: true, old: true, mac: true }), // prettier-ignore
+        h.clicks({ id: '100', name: 'a', storage: 's', bridge: 'b', vlan: '4', windows: true, old: true, mac: true, tpm: true, on: 'Take pve2.' }), // prettier-ignore
       ];
       for (const text of all) {
         const blocks = textBlocks(text);

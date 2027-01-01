@@ -10,6 +10,7 @@ export const netStart: Translation<typeof en> = {
         : `${n} Kabel gehen jetzt an andere Switch-Ports`,
     movedText: (names) =>
       `Durch diese Eingabe: ${names}. Die Ports sind bisher nur ein Vorschlag. Stecken die Kabel schon, oder hast du den Portplan gedruckt, mach die Eingabe rückgängig, klick unter Switches & Kabel auf „Diese Ports behalten“ und gib sie nochmals ein.`,
+    portsRight: 'Diese Ports haben sie',
     keepNow: 'Die Ports so behalten, wie sie jetzt sind',
     title: 'Was hast du?',
     question:

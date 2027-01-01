@@ -13,6 +13,12 @@ export function testCopies(servers: Record<string, ServerFacts>): LiveGuest[] {
   return (newest?.guests.list ?? []).filter(isTestCopy);
 }
 
+/** Numbers on the servers that no list of guests shows: copies of a test, and templates. */
+export const hiddenIds = (servers: Record<string, ServerFacts>): number[] => [
+  ...testCopies(servers).map((g) => g.id),
+  ...Object.values(currentReads(servers)).flatMap((f) => (f.templates ?? []).map((x) => x.id)),
+];
+
 /** Deletes one, and nothing else of that number. */
 export const deleteCopy = (g: Pick<LiveGuest, 'id' | 'type' | 'name'>): string => {
   const tool = g.type === 'vm' ? 'qm' : 'pct';

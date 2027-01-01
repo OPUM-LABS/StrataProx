@@ -1,3 +1,5 @@
+import { hasService } from '../../lib/service.ts';
+import { openReadWindow } from '../../store/readWindow.ts';
 import { signedInAs } from '../../lib/recordedBy.ts';
 import { straysOf } from '../../lib/strays.ts';
 import { currentServer } from '../../engine/updateRound.ts';
@@ -10,7 +12,15 @@ import { onlyThere } from '../../lib/onlyThere.ts';
 import { objections } from '../../engine/objections.ts';
 import { GuestsInChange } from './GuestsInChange.tsx';
 import { useGuestWork } from './useGuestWork.ts';
-import { ArrowUp, CircleCheck, ListPlus, Pencil, TriangleAlert, Undo2 } from 'lucide-react';
+import {
+  ArrowUp,
+  RefreshCw,
+  CircleCheck,
+  ListPlus,
+  Pencil,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { changedSince, guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
@@ -253,6 +263,7 @@ export function OpenChange({
                 change.by !== signedInAs().slice(0, 80) &&
                 c.cancelOther(change.by),
               begun > 0 ? (replaced ? c.cancelDead(tickedSteps(ticks), replaced.hostname) : c.cancelStarted(tickedSteps(ticks), begun)) : c.cancelConfirm, // prettier-ignore
+              change.sent && Object.keys(change.sent).length > 0 && c.cancelSent(Object.keys(change.sent).length), // prettier-ignore
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),
               change.repair && picture.facts.length > 0 && c.cancelEdits(picture.facts.slice(0, NAMED).map((f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`).join('; ')), // prettier-ignore
@@ -379,8 +390,12 @@ export function OpenChange({
                 {s.id === 'after' && (
                   <Button
                     className="mb-3"
-                    icon={<ArrowUp className="h-4 w-4" aria-hidden />}
-                    onClick={() => goToSection('change-check')}
+                    icon={hasService ? <RefreshCw className="h-4 w-4" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />} // prettier-ignore
+                    onClick={() => {
+                      // It says “check”, so it reads; what came of it stands in the box above.
+                      goToSection('change-check');
+                      if (hasService) openReadWindow('state');
+                    }}
                   >
                     {t.projects.change.check.title}
                   </Button>

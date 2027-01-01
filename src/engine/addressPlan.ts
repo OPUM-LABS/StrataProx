@@ -148,7 +148,8 @@ export function networkOfDevice(
   if (!d.network || !d.address || containsIp(d.network.subnet, d.address)) return d.network;
   // A further network in which the servers have a leg of their own: a second NAS in its own VLAN.
   const own = config && serverNetOf(config, d.address);
-  if (own) return { ...d.network, vlan: own.vlan, subnet: own.subnet };
+  // The servers have it with frames of 1500 (networkRenderer.ts), so the other end does too.
+  if (own) return { ...d.network, vlan: own.vlan, subnet: own.subnet, mtu: 1500 };
   // One that stands in a network of its own on purpose is in none of the plan.
   return ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? null;
 }

@@ -12,6 +12,8 @@ export interface OpenRound {
   name: string;
   /** Something has failed and is replaced. */
   repair?: true;
+  /** VMs that are off on the old platform and do not run here either. */
+  halfway?: string;
   /** Nothing of it is on a server yet. */
   begun?: false;
   /** Of a change that waits: the one that comes before it. */
@@ -53,9 +55,12 @@ export function openRounds(p: Rounds): OpenRound[] {
   if (test)
     out.push({ kind: 'restore', name: `${test.name} (${test.guest})`, ...(test.part === 'restore' && !test.there && { begun: false as const }), route: { view: 'restore-test' } }); // prettier-ignore
   // Once the first one is over, until somebody has confirmed the last.
-  const { over, back, confirmed, all } = moveProgress(p.moves ?? []);
-  if (over + back > 0 && confirmed < all)
-    out.push({ kind: 'moves', name: `${confirmed}/${all}`, route: { view: 'moves' } });
+  const { over, back, confirmed, all, halfway } = moveProgress(p.moves ?? []);
+  if (over + back + halfway.length > 0 && confirmed < all)
+    out.push({
+      ...{ kind: 'moves', name: `${confirmed}/${all}`, route: { view: 'moves' } },
+      ...(halfway.length > 0 && { halfway: halfway.join(', ') }),
+    });
   if (change)
     out.push({
       ...{ kind: 'change', since: change.startedAt, name: change.name },

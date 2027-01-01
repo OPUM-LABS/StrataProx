@@ -1,3 +1,5 @@
+import { omit } from '../lib/omit.ts';
+import { bothHavePorts } from './nasControllers.ts';
 import { overlaps } from '../lib/ipv4.ts';
 import { DEFAULT_VLANS } from './defaults.ts';
 import { pbsStorageId, usesPbs, withoutLostJobs } from './backupTargets.ts';
@@ -572,8 +574,21 @@ export function withFileProtocol(
 }
 
 /** One controller of the NAS takes over when the other fails. */
-export const withNasControllers = (c: Config, two: boolean): Config =>
-  withStorage(c, { nasControllers: two ? 2 : undefined } as Partial<Config['storage']>);
+export const withNasControllers = (c: Config, two: boolean): Config => {
+  const next = withStorage(c, { nasControllers: two ? 2 : undefined } as Partial<
+    Config['storage']
+  >);
+  const key = `nas-${planStorages(next).find((p) => p.main)?.id}`;
+  const own = next.network.devicePorts?.[key];
+  // Ports somebody arranged for one controller are none for two, and the other way round.
+  if (!own || (two && bothHavePorts(own))) return next;
+  const rest = omit(next.network.devicePorts!, key);
+  const network = { ...next.network, devicePorts: rest };
+  return {
+    ...next,
+    network: Object.keys(rest).length > 0 ? network : omit(network, 'devicePorts'),
+  };
+};
 
 /** A new SAN protocol; on HBAs, with a port speed it offers. */
 export function withBlockProtocol(c: Config, p: PlanStorage, protocol: SanProtocol): Config {

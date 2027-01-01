@@ -270,3 +270,44 @@ export function livedOn(
     return newest.guests.list!.filter((g) => g.node === host);
   return knownDead(config, servers, node)?.guests ?? [];
 }
+
+/** A guest that was on a server when it last lived, and where the newest read has it. */
+export interface WasThere {
+  id: number;
+  name: string;
+  /** The server it is on now; null = it is in no read any more. */
+  on: string | null;
+  running: boolean;
+  /** It ran there then. */
+  ran: boolean;
+}
+
+/**
+ * Everybody who was on a server that is off now, also those that high availability has started
+ * elsewhere since: “what ran on it?” is the first question of the night (round 29). Null = the
+ * server lives, or was never read.
+ */
+export function wereOn(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  node: number,
+): { readAt: string; guests: WasThere[] } | null {
+  const own = servers[String(node)];
+  const host = own?.host || allNodes(config).find((n) => n.index === node)?.hostname;
+  if (!host || powers(servers).of(host).is !== 'off') return null;
+  const at = (f: ServerFacts) => Date.parse(f.collectedAt) || 0;
+  const reads = Object.values(currentReads(servers)).filter((f) => f.guests.list !== null).sort((a, b) => at(b) - at(a)); // prettier-ignore
+  const lived = reads.find((f) => f.host === host || f.live.online?.includes(host) === true);
+  const newest = reads[0];
+  if (!lived || !newest || lived === newest) return null;
+  const now = new Map(newest.guests.list!.map((g) => [g.id, g]));
+  return {
+    readAt: lived.collectedAt,
+    guests: lived.guests
+      .list!.filter((g) => g.node === host)
+      .map((g) => {
+        const x = now.get(g.id);
+        return { id: g.id, name: g.name, on: x?.node ?? null, running: x?.running === true, ran: g.running }; // prettier-ignore
+      }),
+  };
+}

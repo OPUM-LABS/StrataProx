@@ -29,8 +29,10 @@ import { RightsPicker } from './RightsPicker.tsx';
 import { UnlockedForm, type Unlocking } from './Unlock.tsx';
 
 /** What is shown only once has to be seen: the code of an invitation. */
-const intoView = (el: HTMLElement | null) =>
-  el?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+const intoView = (el: HTMLElement | null) => {
+  // Once the form below has closed: until then the page moves by itself.
+  if (el) window.setTimeout(() => el.scrollIntoView({ block: 'center', behavior: scrollBehavior() }), 120); // prettier-ignore
+};
 
 type Doing = { what: 'add' } | { what: 'role' | 'invite' | 'remove'; user: UserInfo };
 

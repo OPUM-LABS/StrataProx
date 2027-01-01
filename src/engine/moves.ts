@@ -159,7 +159,7 @@ export function parseMoves(text: string, config: ProjectConfig, plan: NetworkPla
         : undefined) ??
       '';
     const mib = number(cell('diskMib'));
-    const disks = counted ? [] : cell('disks').replace(/\s+(?=[tgm]i?b)/gi, '').split(/[\s,;+/]+/).map((x) => inGb(x, 'GB')).filter((n) => n > 0); // prettier-ignore
+    const disks = counted ? [] : cell('disks').replace(/\s+(?=[tgm]i?b)/gi, '').split(/[\s,;+/|]+/).map((x) => inGb(x, 'GB')).filter((n) => n > 0); // prettier-ignore
     const parsed = MoveSchema.safeParse({
       ...{ id: `m${moves.length + 1}`, name, os: cell('os').slice(0, 160) },
       firmware: /uefi|efi|^2$/.test(firmware) ? 'uefi' : /bios|^1$/.test(firmware) ? 'bios' : '',
@@ -229,7 +229,8 @@ export function mergeMoves(had: readonly Move[], read: readonly Move[]): Move[] 
 export function movesCsv(moves: readonly Move[], locale: Locale): string {
   const t = MESSAGES[locale].moves;
   return csvFile(
-    ['Name', 'OS', 'Firmware', 'CPUs', 'RAM (GB)', 'Disks (GB)', 'Network', 'VLAN', 'IP', 'MAC', 'Depends on', 'Evening', 'ID', t.state, t.day, t.who, t.note], // prettier-ignore
+    // In one language, each of them known to `HEADINGS`.
+    [...(locale === 'de' ? ['Name', 'System', 'Firmware', 'CPUs', 'RAM (GB)', 'Disks (GB)', 'Netz', 'VLAN', 'IP', 'MAC', 'Hängt ab von', 'Abend', 'ID'] : ['Name', 'OS', 'Firmware', 'CPUs', 'RAM (GB)', 'Disks (GB)', 'Network', 'VLAN', 'IP', 'MAC', 'Depends on', 'Evening', 'ID']), t.state, t.day, t.who, t.note], // prettier-ignore
     moves.map((m) => [
       ...[m.name, m.os, m.firmware, m.cores || '', m.memoryGb || '', m.disks.join(' ')],
       ...[
@@ -241,7 +242,7 @@ export function movesCsv(moves: readonly Move[], locale: Locale): string {
         m.evening || '',
         m.vmid ?? '',
       ],
-      ...[t.states[m.state], m.day ?? '', m.who, m.note],
+      ...[t.states[standOf(m)], m.day ?? '', m.who, m.note],
     ]),
   );
 }
@@ -262,7 +263,10 @@ const LARGE_GB = 1000;
 export const sizeGb = (m: Pick<Move, 'disks'>): number => m.disks.reduce((a, b) => a + b, 0);
 
 /** What to think of with this VM, the most important first. */
-export function moveHints(m: Move): HintId[] {
+export function moveHints(m: Move, config?: ProjectConfig): HintId[] {
+  // A large disk over a fast line is over in an evening: then nobody needs a weekend for it.
+  const time = config && downtime(m, config);
+  const long = time ? time[1] > (config.migration.hours ?? HOURS_DEFAULT) * 60 : sizeGb(m) >= LARGE_GB; // prettier-ignore
   const text = `${m.name} ${m.os}`;
   const exchange = /exch|(^|[^a-z])ex\d/i.test(text);
   const sql = /sql|oracle|postgres|datenbank|database|(^|[^a-z])db/i.test(text);
@@ -277,7 +281,7 @@ export function moveHints(m: Move): HintId[] {
     ...(exchange ? (['exchange'] as const) : []),
     ...(sql ? (['sql'] as const) : []),
     // The files of a running database cannot be copied beforehand. A domain controller is built anew.
-    ...(sizeGb(m) >= LARGE_GB && !m.dc ? ([exchange || sql ? 'largeDb' : 'large'] as const) : []),
+    ...(long && !m.dc ? ([exchange || sql ? 'largeDb' : 'large'] as const) : []),
     ...(!m.network && m.oldNetwork ? (['network'] as const) : []),
     ...(!m.os ? (['system'] as const) : []),
     ...(sizeGb(m) === 0 ? (['size'] as const) : []),
@@ -509,6 +513,8 @@ export function moveCommands(
           `[ -n "$V" ] && qm set ${id} --delete ${bus}0 && qm set ${id} --scsi0 "$V",discard=on,iothread=1,ssd=1 --boot order=scsi0 && qm start ${id}`,
         ].join('\n'),
       ];
+  // What was in the old one does not come along, and without one Windows cannot seal its key again.
+  const tpm = m.tpm && !m.dc ? `--tpmstate0 ${store}:1,version=v2.0` : '';
   const folder = exportFolder(config);
   const common = { finish, replicated: replicate.length > 0, back, virtio, storage: store, network: net.label, bridge: net.bridge, vlan: net.tag }; // prettier-ignore
   if (hyperv) {
@@ -535,6 +541,7 @@ export function moveCommands(
             `--cores ${m.cores || "'<CORES>'"} --memory ${m.memoryGb ? Math.round(m.memoryGb * 1024) : "'<MB>'"} --cpu ${cpuAdvice(config, servers).type}`,
             `--scsihw virtio-scsi-single ${nic}`,
             ...(uefi ? [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`] : []), // prettier-ignore
+            ...(tpm ? [tpm] : []),
           ].join(' \\\n  '),
         },
         {
@@ -554,7 +561,7 @@ export function moveCommands(
         id: 'import',
         text: `qm import ${id} ${quoted(found[0] || `${ESXI_STORAGE}:<PATH>.vmx`)} --storage ${store} ${nic}`,
       },
-      { id: 'start', text: `qm start ${id}` },
+      { id: 'start', text: `${tpm ? `qm set ${id} ${tpm} && ` : ''}qm start ${id}` },
     ],
   };
 }
@@ -611,6 +618,39 @@ export function goesAlong(m: Move, moves: readonly Move[]): Move[] {
 
 // ------------------------------------------------------------------- how far
 
+/**
+ * The ticks of the plan that the list of the VMs answers itself: two lists of one move told two
+ * stories (round 29). `connect` and `finish` only a person knows. Null without a list.
+ */
+export function moveTicks(moves: readonly Move[]): Record<string, boolean> | null {
+  if (moves.length === 0) return null;
+  const own = moves.filter((m) => !m.dc);
+  const every = (step: MoveStep) => own.length > 0 && own.every((m) => stepsDone(m).has(step));
+  const over = moveProgress(moves).over === moves.length;
+  return {
+    'migrate.inventory': moves.every((m) => m.evening > 0),
+    'migrate.prepare': every('prepare'),
+    'migrate.hyperv-prepare': every('prepare'),
+    'migrate.pilot': moves.some((m) => m.state === 'confirmed'),
+    'migrate.waves': over,
+    'migrate.hyperv-waves': over,
+    'migrate.after': over && every('finish'),
+    'migrate.hyperv-after': over && every('finish'),
+  };
+}
+
+/**
+ * Switched off on the old platform, and not running here: an evening that stopped halfway. Whoever
+ * comes in the next morning has to learn it from every page (round 29).
+ */
+export const isHalfway = (m: Pick<Move, 'state' | 'done'>): boolean =>
+  (m.state === 'planned' || m.state === 'back') &&
+  (m.done ?? []).includes('off') &&
+  !(m.done ?? []).includes('make');
+/** How a move stands, in the word everybody shows. */
+export const standOf = (m: Pick<Move, 'state' | 'done'>): Move['state'] | 'halfway' =>
+  isHalfway(m) ? 'halfway' : m.state;
+
 export interface MoveProgress {
   all: number;
   /** Runs here, whether or not somebody has said that it works. */
@@ -618,12 +658,15 @@ export interface MoveProgress {
   confirmed: number;
   /** Back on the old platform. */
   back: number;
+  /** Off there and not here yet, by name. */
+  halfway: string[];
 }
 export const moveProgress = (moves: readonly Move[]): MoveProgress => ({
   all: moves.length,
   over: moves.filter((m) => m.state === 'moved' || m.state === 'confirmed').length,
   confirmed: moves.filter((m) => m.state === 'confirmed').length,
   back: moves.filter((m) => m.state === 'back').length,
+  halfway: moves.filter(isHalfway).map((m) => m.name),
 });
 
 /** The steps one VM has. A domain controller has none: it is built anew. */

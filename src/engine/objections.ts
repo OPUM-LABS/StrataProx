@@ -1,3 +1,4 @@
+import { repairProof } from './repairProof.ts';
 import { dataPools } from './poolRepair.ts';
 import { wasSwapped } from './diskSwap.ts';
 import { swapNews } from './diskRoles.ts';
@@ -63,6 +64,9 @@ export function objections(
   };
   /** The disk is in once its last step is done; the ones before only look and prepare. */
   const lastOfRepair = steps.filter((s) => s.id.startsWith('change.repair.')).at(-1)?.id;
+  // Said of the first one that is not done: whoever follows it to a later one finds nothing there.
+  const last1 = done.some((s) => s.id === lastOfRepair);
+  const blamed = last1 ? (done.find((s) => repairProof(change, target, reads, s.id) === false)?.id ?? lastOfRepair) : undefined; // prettier-ignore
   for (const s of done) {
     if (s.maintenance !== undefined)
       say(
@@ -77,7 +81,7 @@ export function objections(
             wrong(n.index, (l) => l.step?.includes('ceph-osd') === true),
           );
     const part = change.repair && change.repair.kind !== 'server' && /^change\.repair\.(.+)\.(?:osd|boot|pool)(?:\.|$)/.exec(s.id)?.[1]; // prettier-ignore
-    if (part && s.id === lastOfRepair) {
+    if (part && s.id === blamed) {
       const f = reads[String(change.repair!.node)];
       const ill = change.repair!.kind === 'pool-disk' && f ? dataPools([f]).find((p) => (!change.repair!.pool || p.name === change.repair!.pool) && !p.well) : undefined; // prettier-ignore
       say(s, [...(ill ? [t.poolStillIll(ill.name)] : []), ...(wasSwapped(change, f) === false ? [t.sameDisks(part)] : swapNews(change, f, locale).wrong)]); // prettier-ignore

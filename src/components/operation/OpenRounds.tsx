@@ -35,6 +35,11 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
                 </span>
               )}
               {r.name && <span className="block">{t.at[r.kind](r.name, r.begun)}</span>}
+              {r.halfway && (
+                <span className="block font-medium text-red-700 dark:text-red-400">
+                  {t.halfway(r.halfway)}
+                </span>
+              )}
               {r.after && <span className="block">{t.after(r.after)}</span>}
               {r.waits && (
                 <span className="block">

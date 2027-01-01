@@ -125,8 +125,9 @@ const READ = new Set(['servers', 'backupServer', 'asRuns', 'leftRound', 'updateR
 
 /** The sum of the guests as they run at the moment: it goes along, and nobody has set it. */
 const isGuestSum = (path: Path, p: ProjectData): boolean =>
-  /^config\.cluster\.compute\.planned(?:Vcpu|RamGb)$/.test(path.join('.')) &&
-  p.config?.cluster?.compute?.loadFrom === 'guests';
+  /^config\.cluster\.compute\.counted/.test(path.join('.')) ||
+  (/^config\.cluster\.compute\.planned(?:Vcpu|RamGb)$/.test(path.join('.')) &&
+    p.config?.cluster?.compute?.loadFrom === 'guests');
 
 /** What somebody changed, as the names of settings (`config.storage.primary`) and parts. */
 export function changedKeys(before: ProjectData, after: ProjectData): string[] {

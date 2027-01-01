@@ -274,7 +274,9 @@ describe('the way back in the design', () => {
   });
   it('takes back what the switches said, and leaves the name of the project', () => {
     const { store, h } = history();
-    store.setState({ servers: { '1': { live: { ifaces: [], neighbours: null } } } } as never);
+    store.setState({
+      servers: { '1': { live: { ifaces: [], neighbours: null }, guests: { list: null } } },
+    } as never);
     store.getState().hearSwitches(1, [{ nic: 'nic0', name: 'sw-office', port: '12' }]);
     store.getState().updateMeta({ name: 'New name' });
     expect(h.view().count).toBe(1);
@@ -426,7 +428,8 @@ describe('room for the VMs', () => {
     expect(found([vm(100, { diskGb: 1000 })])).toBeUndefined();
     expect(found([vm(100, { diskGb: 5000 })])?.title).toContain('counts with 2 TB');
     // One small VM does not make the backups small.
-    expect(backupDataTb(config, 0.04)).toBe(2);
+    config.cluster.compute.counted = { mainTb: 0.04, allTb: 0.04, backupTb: 0.04 };
+    expect(backupDataTb(config)).toBe(2);
   });
 });
 

@@ -570,7 +570,8 @@ export const service: Translation<typeof en> = {
     otherHostKey:
       'Der Server zeigt einen anderen Fingerabdruck als den bestätigten. Wurde er neu installiert, verbinde ihn über „Server verbinden“ noch einmal.',
     stopped: 'Das Lesen wurde angehalten. Geändert wurde nichts.',
-    noAnswer: 'Dort antwortet kein SSH-Server.',
+    noAnswer:
+      'Unter dieser Adresse antwortet kein SSH-Server. Ist die Maschine eingeschaltet und installiert, und ist die Adresse in der Planung ihre eigene?',
     known:
       'Dieser Server ist schon verbunden. Ist er nicht in der Liste, schau unter „Für andere Projekte verbunden“.',
     numberKnown: 'Diese Nummer ist schon vergeben.',
@@ -865,7 +866,7 @@ export const service: Translation<typeof en> = {
         },
         backup: {
           title: (host) => `den Backup-Server ${host} einrichten`,
-          text: 'Der Speicher-Schritt braucht ihn.',
+          text: 'Der Speicher-Schritt verbindet ihn. Ist er noch nicht da? Drück über seiner Karte auf „Später, ohne ihn weiter“.',
         },
         witness: {
           title: (host) => `den QDevice-Host ${host} vorbereiten`,
@@ -1328,6 +1329,12 @@ export const service: Translation<typeof en> = {
         backup: 'Skript des Backup-Servers ausführen',
         restore: 'Gäste zurückholen',
       },
+      backupWait:
+        'Ist der Backup-Server noch nicht da? Speicher und Dienste lassen sich auch ohne ihn einrichten. Bis er verbunden ist, wird nichts gesichert.',
+      backupLater: 'Später, ohne ihn weiter',
+      backupPut:
+        'Der Backup-Server kommt später. Bis er verbunden ist, wird nichts gesichert. Ist sein Skript durch, läuft das Speicher-Skript noch einmal und verbindet ihn.',
+      backupNow: 'Doch auf ihn warten',
       backupServer: 'Backup-Server',
       backup: 'Probelauf: Skript des Backup-Servers',
       restore: 'Probelauf: Gäste zurückholen',
@@ -1773,7 +1780,7 @@ export const service: Translation<typeof en> = {
         text: 'Verlierst du Telefon und Wiederherstellungscodes, kann dich nur eine andere Person mit Administrationsrecht ohne Befehl auf dem Server neu einladen.',
       },
       askInviteFirst: (name) =>
-        `${name} ist das Konto vom Anfang. Bis der neue Code verwendet wird, kann es sich nicht anmelden.`,
+        `${name} ist das Konto vom Anfang. Bis der neue Code verwendet wird, kann es sich nicht anmelden. Geht diese Person: Wer übernimmt, benutzt den Code und trägt danach unter „Personen“ den eigenen Namen ein. Dieses Konto bleibt immer.`,
       onlyLook:
         'Die Server neu lesen können nur Personen, die bearbeiten oder administrieren dürfen.',
     },
@@ -1792,6 +1799,7 @@ export const service: Translation<typeof en> = {
         codes: 'Neue Wiederherstellungscodes erstellt',
         ended: 'Andere Browser abgemeldet',
         unlocked: 'Für Änderungen entsperrt',
+        notUnlocked: 'Falsches Passwort oder falscher Code, schon angemeldet',
         userAdded: 'Jemand wurde hinzugefügt',
         userRole: 'Rechte geändert',
         userInvited: 'Neu eingeladen',
@@ -1841,6 +1849,7 @@ export const service: Translation<typeof en> = {
     hadBackup:
       'StrataProx ging verloren, und du hast ein Backup? Richte zuerst diese Anmeldung ein; die Seite danach führt zum Backup.',
     invited: 'Ich wurde eingeladen und melde mich zum ersten Mal an',
+    joined: 'Ich habe mich schon einmal angemeldet',
     lost: 'Passwort oder Authenticator verloren?',
     lostText:
       'Führ das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',

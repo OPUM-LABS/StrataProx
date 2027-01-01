@@ -1,4 +1,4 @@
-import { testCopies } from '../../engine/testCopy.ts';
+import { hiddenIds } from '../../engine/testCopy.ts';
 import { Check, Download, Eraser, Plus, Undo2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
@@ -69,7 +69,7 @@ export function MovesView() {
   /** StrataProx gets the list itself, where it can. */
   const [fetching, setFetching] = useState(hasService && isAdmin);
   const onServers = useMemo(
-    () => [...(readGuests(config, servers)?.guests ?? []), ...testCopies(servers)].map((g) => g.id),
+    () => [...(readGuests(config, servers)?.guests ?? []).map((g) => g.id), ...hiddenIds(servers)],
     [config, servers],
   );
   const keep = (next: Move[], whole = false) =>
@@ -144,12 +144,14 @@ export function MovesView() {
     (s) =>
     ['migrate.prepare', 'migrate.connect', 'migrate.hyperv-prepare', 'migrate.hyperv-connect'].includes(s.id), // prettier-ignore
   );
+  /** Whether every VM is prepared, the list says itself. */
+  const open1 = once.filter((s) => s.id.endsWith('connect'));
   const last = steps.filter((s) => ['migrate.finish', 'migrate.hyperv-finish'].includes(s.id));
   const open = moves.filter((x) => x.state !== 'confirmed').length;
   const ticks = useProject((s) => s.checklistState);
   const tick = useProject((s) => s.setChecklistStep);
   const ticked = (list: typeof steps) => list.length > 0 && list.every((s) => isDone(ticks, s.key));
-  const stages = moveStages(moves, { connected: ticked(once), over: ticked(last) });
+  const stages = moveStages(moves, { connected: ticked(open1), over: ticked(last) });
   const stage = stages.find((x) => x.state === 'now')?.id ?? null;
   /** Everything is planned, and there is nothing to move to yet. */
   const waits = stage === 'connect' && !run;

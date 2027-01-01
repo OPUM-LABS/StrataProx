@@ -86,12 +86,20 @@ describe('the backups of the guests', () => {
   });
 
   it('count once though every server lists them, and the newest wins', () => {
-    const at = (host: string, newest: number, storage = 'pbs1') =>
-      ({ host, stored: [{ storage, type: 'pbs', guests: [guest(100, { newest })] }] }) as never;
+    const at = (host: string, newest: number, storage = 'pbs1', day = '2027-01-02', type = 'dir') =>
+      ({
+        host,
+        collectedAt: day,
+        stored: [{ storage, type, guests: [guest(100, { newest })] }],
+      }) as never;
     const all = storedBackups([at('pve1', 5), at('pve2', 9), at('pve3', 7, 'nas')])!;
     expect(all.map((s) => s.guests.length)).toEqual([1, 1]);
     expect(newestBackup(all, 100)).toMatchObject({ newest: 9, storage: 'pbs1' });
     expect(newestBackup(all, 1)).toBeNull();
+    // A shared one is told by the newest read: that of a server that died since knows backups that
+    // are gone, and hid that the last night's is missing (round 29).
+    const shared = storedBackups([at('pve2', 9, 'pbs1', '2027-01-01', 'pbs'), at('pve1', 5, 'pbs1', '2027-01-02', 'pbs')])!; // prettier-ignore
+    expect(newestBackup(shared, 100)).toMatchObject({ newest: 5 });
   });
 });
 

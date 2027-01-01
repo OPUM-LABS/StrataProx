@@ -42,6 +42,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['ceph.dedicated-network', 'ceph.capacity', 'ceph.osd-count', 'mesh.routing-mode'],
     ...[
       'storage.guest-data',
+      'storage.moves-room',
       'storage.capacity',
       'storage.local-ha',
       'storage.local-single',

@@ -35,6 +35,9 @@ export const verify = {
     `All ports of ${link} go to ${name}. If that switch fails, the whole link is gone`,
   ringsTogether: (name: string) =>
     `Both Corosync links go to ${name}. If that switch fails, the server loses the cluster`,
+  vnets: 'Every VNet is there',
+  vnetsMissing: (ids: string) =>
+    `VNet not there: ${ids}. Create it, then press “Apply” (Datacenter → SDN), or its VMs have no network`,
   bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,
   serverNets: (names: string) => `Not in the design: the Linux VLANs ${names}`,
   moreBridges: (names: string) => `Not in the design: the bridges ${names}`,

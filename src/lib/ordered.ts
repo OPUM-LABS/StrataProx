@@ -1,3 +1,4 @@
+import { omit } from './omit.ts';
 import type { BomLine } from '../engine/billOfMaterials.ts';
 import type { Sent } from '../model/schema.ts';
 
@@ -38,6 +39,13 @@ export interface OrderState {
   /** Ordered, and the design needs fewer of it or none. */
   less: { count: number; item: string }[];
 }
+
+/** Of these lines, as many as are missing in the order; how many go into each server is no longer said. */
+export const onlyMissing = (lines: readonly BomLine[], more: readonly BomLine[]): BomLine[] =>
+  lines.flatMap((x) => {
+    const m = more.find((y) => y.id === x.id);
+    return m ? [{ ...omit(x, 'perServer', 'each'), count: m.count }] : [];
+  });
 
 export function orderState(
   lines: readonly BomLine[],

@@ -579,8 +579,12 @@ export const guests = {
       on: (nodes: string) => `on ${nodes}`,
       hint: 'Missing? In Proxmox VE: storage → ISO Images → Download from URL, then read the servers again.',
       noServers: 'The ISO is chosen once the servers run and have been read.',
+      byHand: 'Or type where it is',
+      byHandHint:
+        'Storage, `:iso/` and the name of the file, e.g. local:iso/windows-server-2025.iso',
       driversHint: 'The file virtio-win.iso from the Fedora project.',
-      unread: 'Read the servers again with the current collector to choose the ISO here.',
+      unread:
+        'No server has told yet which ISO files there are. Put the file on one: in Proxmox VE click a server, then its storage “local” → ISO Images → Upload or Download from URL. Then read the servers again, and choose it here.',
     },
     key: {
       title: 'Your public SSH key',

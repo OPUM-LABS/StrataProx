@@ -8,6 +8,7 @@ export const netStart = {
         : `${n} cables go to other switch ports now`,
     movedText: (names: string) =>
       `By this edit: ${names}. The ports are only proposed so far. If they are plugged in already, or you have printed the port plan, undo the edit, press “Keep these ports” under Switches & cables, and do it again.`,
+    portsRight: 'These are the ports they have',
     keepNow: 'Keep the ports as they are now',
     title: 'What do you have?',
     question: 'Look at the devices or their data sheets. What you do not know yet can wait.',

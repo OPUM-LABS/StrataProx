@@ -1,3 +1,5 @@
+import { SIGNED_OUT } from '../../lib/service.ts';
+import { projectStore } from '../../store/projectStore.ts';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { LateEdits } from '../../lib/lateEdits.ts';
 import { onUndone } from '../../lib/undone.ts';
@@ -22,6 +24,13 @@ interface ValidatedInputProps<T> {
   /** What to do instead of a value that cannot be; it gets the value from before. */
   offer?: (text: string) => { label: string; run: (before: T) => void } | null;
 }
+
+/**
+ * What was typed and is no value yet, by project, page and field: somebody looks at another project
+ * while the telephone rings, and it is still there afterwards (round 29). Until the page is loaded.
+ */
+const HALF = new Map<string, string>();
+if (typeof window !== 'undefined') window.addEventListener(SIGNED_OUT, () => HALF.clear());
 
 /**
  * Text input that only commits valid values to the store. Invalid drafts stay local and
@@ -71,6 +80,20 @@ export function ValidatedInput<T>({
   const errorId = id ? `${id}-error` : undefined;
   const instead = error ? offer?.(draft) : null;
   const box = useRef<HTMLDivElement>(null);
+  /** What the field is called, as nothing else of it stays the same when the page is drawn anew. */
+  const nameOf = () => {
+    const input = box.current?.querySelector('input');
+    const label = ariaLabel ?? input?.labels?.[0]?.textContent ?? '';
+    return label && `${projectStore.place.key} ${window.location.hash} ${label}`;
+  };
+  useEffect(() => {
+    const kept = HALF.get(nameOf());
+    if (kept === undefined) return;
+    const later = window.setTimeout(() => setDraft(kept));
+    return () => window.clearTimeout(later);
+    // Only once, when it comes back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** What was typed and could not be: without a word, the old value would just be back. */
   const [refused, setRefused] = useState<{ text: string; is: string } | null>(null);
   /** What stood there before, unless the way out below the field is what comes next. */
@@ -117,6 +140,8 @@ export function ValidatedInput<T>({
         onChange={(e) => {
           setDraft(e.target.value);
           const r = parse(e.target.value);
+          if (!r.ok && e.target.value !== '') HALF.set(nameOf(), e.target.value);
+          else HALF.delete(nameOf());
           if (!late && r.ok && format(r.value) !== formatted) onCommit(r.value);
         }}
         className={`${inputClass} ${mono ? 'font-mono' : ''} ${

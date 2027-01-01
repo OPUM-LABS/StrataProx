@@ -526,23 +526,28 @@ export function createListener({
             })
           : send(res, 404);
       }
-      if (path === '/login' || path === '/join' || path.startsWith('/setup'))
+      // Somebody else signs in at the same computer, in a tab that did not know of the one before: who
+      // is meant is who proves it, never who was there (round 29).
+      const another = !read && login.exists && (path === '/login' || path === '/join');
+      if (!another && (path === '/login' || path === '/join' || path.startsWith('/setup')))
         return go(res, to('/'));
-      const file = read ? app.files.get(path) : undefined;
-      if (!file) return send(res, 404);
-      if (path === '/' || path === '/index.html')
-        return send(res, 200, indexFor(app, user), {
+      if (!another) {
+        const file = read ? app.files.get(path) : undefined;
+        if (!file) return send(res, 404);
+        if (path === '/' || path === '/index.html')
+          return send(res, 200, indexFor(app, user), {
+            'Content-Type': file.type,
+            'Content-Security-Policy': app.csp,
+          });
+        const gzip = file.gzip && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+        return send(res, 200, gzip ? file.gzip! : file.body, {
           'Content-Type': file.type,
           'Content-Security-Policy': app.csp,
+          Vary: 'Accept-Encoding',
+          ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
+          ...(file.hashed ? { 'Cache-Control': 'private, max-age=31536000, immutable' } : {}),
         });
-      const gzip = file.gzip && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
-      return send(res, 200, gzip ? file.gzip! : file.body, {
-        'Content-Type': file.type,
-        'Content-Security-Policy': app.csp,
-        Vary: 'Accept-Encoding',
-        ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
-        ...(file.hashed ? { 'Cache-Control': 'private, max-age=31536000, immutable' } : {}),
-      });
+      }
     }
 
     const start = login.exists ? '/login' : '/setup';
@@ -566,6 +571,11 @@ export function createListener({
     const form = new URLSearchParams(body);
     const field = (name: string) => form.get(name) ?? '';
     const enter = (token: string, what: string, page = '') => {
+      // The one before has left with it: their session does not stay open unseen.
+      if (session && user) {
+        login.end(session);
+        presence.leave(session);
+      }
       log(`${what}: ${address}`);
       return go(res, `${to('/')}${page}`, cookie(token));
     };

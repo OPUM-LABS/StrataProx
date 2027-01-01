@@ -49,6 +49,9 @@ function asPlanned(config: ProjectConfig, node: number): ServerFacts {
       put(m.name, 'nic', { mtu: l.mtu, master: l.kind === 'bond' ? l.name : (l.bridge ?? '') });
   }
   for (const b of plan.bridges) put(b.name, 'bridge', { mtu: b.mtu });
+  // SDN makes a bridge for each network of the VMs.
+  if (config.network.stack === 'sdn')
+    for (const v of config.network.sdn.vnets) put(v.id, 'bridge', { mtu: 1500 });
   for (const a of plan.assignments) {
     if (!a.hostAddressed || a.sharesAddressWith) continue;
     if (a.link === 'mesh' && plan.mesh) {

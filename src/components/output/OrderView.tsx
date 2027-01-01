@@ -47,8 +47,7 @@ import {
   type CableKind,
   type NicSpeed,
 } from '../../model/schema.ts';
-import { orderKey, orderState, sentNow, type OrderState } from '../../lib/ordered.ts';
-import { omit } from '../../lib/omit.ts';
+import { onlyMissing, orderKey, orderState, sentNow, type OrderState } from '../../lib/ordered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -191,12 +190,9 @@ function OrderBody({
     if (!yes) onUnsay?.();
   };
   /** Only what the order lacks, in the words for a dealer. */
-  const missingFor = (l: Locale) =>
-    linesFor(l).flatMap((x) => {
-      const m = more.find((y) => y.id === x.id);
-      return m ? [{ ...omit(x, 'perServer', 'each'), count: m.count }] : [];
-    });
-  const open = wanted.filter((l) => l.open || l.ask);
+  const missingFor = (l: Locale) => onlyMissing(linesFor(l), more);
+  // Of what is ordered nothing is to be decided any more.
+  const open = (state.begun ? more : wanted).filter((l) => l.open || l.ask);
   /** Of no single line; the rack has a banner of its own. */
   const gaps = about ? [] : orderGaps(config, locale).filter((x) => x !== t.engine.bom.document.gaps.rack); // prettier-ignore
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
@@ -220,7 +216,9 @@ function OrderBody({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm">
-          {wanted.length > 0 && ordered ? o.isOrdered : o.count(wanted.length)}
+          {wanted.length > 0 && ordered
+            ? o.isOrdered
+            : o.count(state.begun ? more.length : wanted.length)}
           {say && ` ${say}`}
         </p>
         {config.meta.mode === 'existing' && !about && wanted.length > 0 && !ordered && (

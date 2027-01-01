@@ -340,8 +340,12 @@ describe('how far it is', () => {
     expect(kinds([move({ state: 'back' })])).toEqual(['moves']);
     expect(kinds([move({ state: 'confirmed' })])).toEqual([]);
     expect(moveProgress([move({ state: 'moved' }), move({ state: 'back' })])).toEqual({
-      ...{ all: 2, over: 1, confirmed: 0, back: 1 },
+      ...{ all: 2, over: 1, confirmed: 0, back: 1, halfway: [] },
     });
+    // Switched off over there and not made here: nobody may have to find that out at seven.
+    const half = openRounds({ config: vmware, moves: [move({ done: ['prepare', 'off'] }), move({ id: 'm2', name: 'db1' })] }); // prettier-ignore
+    expect(half).toMatchObject([{ kind: 'moves', halfway: 'web1' }]);
+    expect(openRounds({ config: vmware, moves: [move({ done: ['prepare'] })] })).toEqual([]);
   });
 
   it('is never in a shared link', () => {
@@ -402,7 +406,9 @@ describe('how far it is', () => {
     store.getState().setMoves(() => [move({ disks: [4500, 500] })]);
     const { config: with5Tb } = store.getState();
     expect(with5Tb.migration).toMatchObject({ vms: 1, gb: 5000 });
-    expect(likelyHours(with5Tb)).toEqual([2, 4]);
+    // 5000 GB in the words of Proxmox VE are 5.4 TB.
+    expect(migrationTb(with5Tb)).toBe(5.369);
+    expect(likelyHours(with5Tb)).toEqual([2, 5]);
     store.getState().setMoves(() => []);
     expect(store.getState().config.migration.gb).toBeUndefined();
   });

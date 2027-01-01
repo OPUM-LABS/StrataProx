@@ -227,6 +227,7 @@ function Today({ day }: { day: Day }) {
   /** Each tile above counts its own; this number is all of them. */
   const ofBackups = problemsOf({ ...state, health: [] }).length;
   const loss = countReady(ready);
+  const changing = useProject((s) => s.change !== undefined);
   const { counts } = evaluation;
   /** Nothing of it is urgent, but it is not finished either. */
   const open: Open[] = [
@@ -236,7 +237,7 @@ function Today({ day }: { day: Day }) {
       ? [{ text: o.open.unknown(unknown), part: 'op-health' as const }]
       : []),
     ...(counts.critical + counts.warning > 0
-      ? [{ text: o.open.design(counts.critical, counts.warning), route: { view: 'health' } as const }] // prettier-ignore
+      ? [{ text: o.open.design(counts.critical, counts.warning, changing), route: { view: 'health' } as const }] // prettier-ignore
       : []),
     ...(differs > 0 ? [{ text: o.open.against(differs), route: { view: 'check' } as const }] : []),
     ...(loss.open > 0

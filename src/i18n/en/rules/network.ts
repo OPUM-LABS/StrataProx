@@ -128,8 +128,8 @@ export const network = {
     label: 'Switches that act as one have two cables between them',
     title: 'One cable holds two switches together',
     titlePlain: 'Only one cable between the two switches',
-    detailPlain:
-      'They cannot act as one, so each server uses one of them and changes over only when its own cable goes down. If the cable between the switches breaks, all cables of the servers stay up: nothing changes over, and whatever is used on the other switch is out of reach. Nothing reports a fault either. Plug in a second cable, and make both of them one bundle (LAG).',
+    detailPlain: (lacp: boolean) =>
+      `They cannot act as one, so each server uses one of them and changes over only when its own cable goes down. If the cable between the switches breaks, all cables of the servers stay up: nothing changes over, and whatever is used on the other switch is out of reach. Nothing reports a fault either. ${lacp ? 'Plug in a second cable of the same speed, and make both of them one bundle (LAG).' : 'A second cable would be a loop here, as a bundle needs LACP and these switches have none: keep a spare cable beside them, or take switches with LACP.'}`,
     detail:
       'If it fails, each of the two believes that it is alone. Depending on the maker, one of them then switches its ports off, or both go on and the bonds of the servers no longer work. Two cables avoid that.',
   },
@@ -556,7 +556,7 @@ export const network = {
             case 'meshPorts':
               return `The full mesh needs ${p.expected} mesh port${p.expected === 1 ? '' : 's'} per server, ${p.got} ${p.got === 1 ? 'is' : 'are'} assigned; mesh traffic falls back to the switched network.`;
             case 'lacpUnsupported':
-              return `${p.links.join(', ')} ${p.links.length === 1 ? 'uses' : 'use'} LACP, but the switch has no LACP; use active-backup or enable LACP on the switch.`;
+              return `${p.links.join(', ')} ${p.links.length === 1 ? 'uses' : 'use'} LACP, ${p.apart ? 'but the two switches cannot act as one: a bundle over both does not come up. Use active-backup, or switches with MLAG or stacking.' : 'but the switch has no LACP; use active-backup or enable LACP on the switch.'}`;
           }
         })
         .join(' '),

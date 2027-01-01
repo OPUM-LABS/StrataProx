@@ -1,3 +1,5 @@
+import { firewallPlan } from '../firewall.ts';
+import { hasTwoControllers } from '../../model/nasControllers.ts';
 import { answerOf } from '../confirm.ts';
 import { formatTb } from '../cephCapacity.ts';
 import { notThere } from '../notThere.ts';
@@ -76,7 +78,8 @@ export function first(c: Context): Block[] {
   const zfs = hasZfs(config);
   // One that has lost a disk already says so every time.
   const sick = dataPools(Object.values(currentReads(c.project.servers ?? {}))).filter((p) => p.well === false).map((p) => `${p.name} (${p.host})`); // prettier-ignore
-  const from = answerOf(config, 'firewall') === 'yes' ? config.security.adminSources : [];
+  // Nobody said which networks: then Proxmox VE lets in the one the servers are in.
+  const from = answerOf(config, 'firewall') === 'yes' ? firewallPlan(config, plan, c.locale).adminSources : []; // prettier-ignore
   const good: [string, string][] = [
     ...(isCluster(c) ? [['pvecm status', t.quorate] as [string, string]] : []),
     ...(withHa(c) ? [['ha-manager status', t.ha] as [string, string]] : []),
@@ -307,7 +310,10 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   if (storage.bootDisk === 'zfs-mirror' && !c.open.has('bootDisk'))
     add(f.systemDisk, [t.bootFind, t.bootReplace]);
   add(network, [t.switchPower, t.switchCables, t.switchSwap]);
-  if (happens.has(f.storage)) add(f.storage, [t.storageLook, t.storageGuests]);
+  // Nothing reports it, so it stands here with how to find it (round 29).
+  if (happens.has(f.peer)) add(f.peer, [t.peerFind, t.peerSwap]);
+  for (const way of Object.values(f.wayOut)) if (happens.has(way)) add(way, [t.routerLook, t.routerSwap]); // prettier-ignore
+  if (happens.has(f.storage)) add(f.storage, [hasTwoControllers(config) && t.storageController, t.storageLook, t.storageGuests]); // prettier-ignore
   if (cluster) {
     out.push(heading(2, t.majority), text(t.majorityText(plan.derived.quorum, plan.derived.expectedVotes))); // prettier-ignore
     out.push(steps([t.majorityBack, t.majorityNetwork, t.majorityForce]));

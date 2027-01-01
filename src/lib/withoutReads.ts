@@ -17,8 +17,9 @@ export const workOf = (p: ProjectData): string =>
   stable(work(p, new Set((p.taskLog ?? []).flatMap((e) => (e.by === 'read' ? [e.task] : [])))));
 
 function load(config: ProjectConfig): ProjectConfig {
-  const { compute } = config.cluster;
-  if (compute.loadFrom !== 'guests') return config;
+  const compute = { ...config.cluster.compute };
+  delete compute.counted;
+  if (compute.loadFrom !== 'guests') return { ...config, cluster: { ...config.cluster, compute } };
   return {
     ...config,
     cluster: { ...config.cluster, compute: { ...compute, plannedVcpu: 0, plannedRamGb: 0 } },

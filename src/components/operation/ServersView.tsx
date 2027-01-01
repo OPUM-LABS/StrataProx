@@ -1,3 +1,5 @@
+import { WereOn } from './WereOn.tsx';
+import { wereOn } from '../../engine/deadServer.ts';
 import { StraysNote } from './StraysNote.tsx';
 import { urgencyOf } from '../../lib/verdict.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -14,7 +16,7 @@ import {
   ExternalLink,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { diskState } from '../../engine/measuredWear.ts';
 import { purposeOf } from '../../engine/realStorage.ts';
 import type { ServerView } from '../../engine/serverView.ts';
@@ -226,6 +228,13 @@ function ServerFiles({ s }: { s: ServerView }) {
 function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckLine[] }) {
   const T = useT();
   const running = (s.guests ?? []).filter((g) => g.running);
+  const allServers = useProject((x) => x.servers);
+  const design = useProject((x) => x.config);
+  /** It is off: who was on it, and where they are now, instead of who is. */
+  const was = useMemo(
+    () => !!wereOn(design, allServers, s.node)?.guests.length,
+    [design, allServers, s.node],
+  );
   const t = T.servers;
   const dates = useDateLocale();
   const f = s.facts;
@@ -352,21 +361,27 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
           ))}
         </dl>
       </FormSection>
-      <FormSection id="server-guests" title={s.guests ? t.guestsOn(s.guests.length) : t.guests}>
-        <div className="max-w-md text-sm">
-          <p className="mb-1 font-medium">{t.load}</p>
-          <Load s={s} />
-          <p className={`mt-1 text-xs ${muted}`}>{t.loadText}</p>
-          {least && (
-            <p className={`mt-1 text-xs ${muted}`}>
-              {t.leastRam(
-                num(least.freeGb),
-                new Date(least.at).toLocaleDateString(dates, { dateStyle: 'medium' }),
-              )}
-            </p>
-          )}
-        </div>
-        {!s.guests ? (
+      <FormSection
+        id="server-guests"
+        title={was ? t.guests : s.guests ? t.guestsOn(s.guests.length) : t.guests}
+      >
+        {!was && (
+          <div className="max-w-md text-sm">
+            <p className="mb-1 font-medium">{t.load}</p>
+            <Load s={s} />
+            <p className={`mt-1 text-xs ${muted}`}>{t.loadText}</p>
+            {least && (
+              <p className={`mt-1 text-xs ${muted}`}>
+                {t.leastRam(
+                  num(least.freeGb),
+                  new Date(least.at).toLocaleDateString(dates, { dateStyle: 'medium' }),
+                )}
+              </p>
+            )}
+          </div>
+        )}
+        <WereOn node={s.node} />
+        {was ? null : !s.guests ? (
           <p className="text-sm">{t.guestsUnknown}</p>
         ) : s.guests.length === 0 ? (
           <p className="text-sm">{t.noGuests}</p>

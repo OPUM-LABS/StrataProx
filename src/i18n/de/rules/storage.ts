@@ -248,6 +248,15 @@ export const storage: Translation<typeof en> = {
     detail:
       'Mit einem ZFS-Spiegel auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähl stattdessen ZFS, oder gib LVM-thin eigene Disks.',
   },
+  'storage.moves-room': {
+    label: 'Platz für die VMs, die noch hierher umziehen',
+    title: (vms) =>
+      vms === 1
+        ? 'Die VM, die noch hierher umzieht, hat keinen Platz'
+        : `Die ${vms} VMs, die noch hierher umziehen, haben keinen Platz`,
+    detail: (need, own, good, all) =>
+      `Ihre Disks sind ${need} gross, die der Gäste, die schon da sind, ${own}. Der Speicher soll höchstens ${good} halten und hat ${all}. Disks, die nicht voll sind, brauchen weniger, können sich aber füllen. Setz mehr Disks ein, lass einige VMs weg, oder gib ihnen kleinere Disks.`,
+  },
   'storage.guest-data': {
     label: 'Die geplante Datenmenge folgt den VMs',
     title: (need, planned) => `Die VMs bringen ${need} mit, die Planung rechnet mit ${planned}`,

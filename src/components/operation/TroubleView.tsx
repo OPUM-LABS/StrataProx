@@ -1,3 +1,4 @@
+import { WereOn } from './WereOn.tsx';
 import { ArrowRight, ChevronRight, ExternalLink, Printer } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { troubleCommands, type TroubleStep } from '../../engine/guestTrouble.ts';
@@ -197,6 +198,11 @@ export function TroubleView({
           ) : (
             <Fold key={c.title} title={c.title} startsOpen={c.title === lost && node !== undefined}>
               {c.title === lost && <LostServer node={node} />}
+              {c.title === lost &&
+                (node !== undefined ? [node] : off.map((x) => x.node)).map((n) => (
+                  <WereOn key={n} node={n} />
+                ))}{' '}
+              {/* prettier-ignore */}
               {c.title === t.engine.report.failures.dataDisk && <BrokenPools />}
               <SheetBlocks blocks={c.blocks} />
             </Fold>

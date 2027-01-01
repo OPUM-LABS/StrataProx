@@ -1,3 +1,7 @@
+import { bothHavePorts, hasTwoControllers } from '../../model/nasControllers.ts';
+import { portsOfDevice } from '../devicePorts.ts';
+import { sizeGb, stillToCome } from '../moves.ts';
+import { mainSpace } from '../storageCapacity.ts';
 import { guestStorageIds } from '../guestList.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { guestDataTb } from '../guestLoad.ts';
@@ -580,6 +584,35 @@ export const storageRules: Rule[] = [
     },
   },
   {
+    // The VMs of the old platform come evening by evening: nobody wants to learn in the third one that
+    // there is no room (round 29).
+    id: 'storage.moves-room',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.plannedDataTb',
+    docs: DOCS.storage,
+    evaluate: ({ config, guests, moves, live, t }) => {
+      const known = new Set([...guests.map((g) => g.id), ...(live?.guests ?? []).map((g) => g.id)]);
+      const coming = stillToCome(moves, known);
+      const space = mainSpace(config);
+      if (coming.length === 0 || !space || space.usableTb <= 0) return undefined;
+      const tb = (gb: number) => (gb * 2 ** 30) / 1e12;
+      const need = tb(coming.reduce((n, m) => n + sizeGb(m), 0));
+      // The disks can fill up: what is used today is not what has to fit.
+      const own = Math.max(0, guestDataTb(guests, config, live, moves) - need);
+      const all = own + need;
+      if (all <= space.recommendedTb) return null;
+      const r = t.storage['storage.moves-room'];
+      return {
+        severity: all > space.usableTb ? 'critical' : 'warning',
+        title: r.title(coming.length),
+        detail: r.detail(formatTb(need), formatTb(own), formatTb(space.recommendedTb), formatTb(space.usableTb)), // prettier-ignore
+        ...(hasCeph(config) && { field: 'storage.ceph.plannedDataTb' }),
+        inputs: { vms: coming.length, all: Math.round(all * 10) / 10 },
+      };
+    },
+  },
+  {
     id: 'storage.multipath',
     category: 'storage',
     step: 'storage',
@@ -672,7 +705,12 @@ export const storageRules: Rule[] = [
           holdsDisks(p) &&
           !(p.main && isMetro(config.storage)) &&
           // Somebody has said that it goes on without one of its controllers.
-          !(p.main && p.kind === 'shared-file' && config.storage.nasControllers === 2),
+          !(
+            p.main &&
+            p.kind === 'shared-file' &&
+            hasTwoControllers(config) &&
+            bothHavePorts(portsOfDevice(config, `nas-${p.id}`, 4))
+          ),
       );
       const [first] = alone;
       if (!first) return null;

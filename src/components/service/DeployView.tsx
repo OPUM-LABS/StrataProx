@@ -35,6 +35,7 @@ import {
   stopStep,
   witnessBlock,
   witnessReady,
+  backupLater,
 } from '../../lib/serviceApi.ts';
 import {
   backupProgress,
@@ -151,7 +152,12 @@ export function DeployView({
   const deployed = useProject((s) => s.deployed);
   return (
     <>
-      {error && <Banner tone="error" title={error} onDismiss={link.dismiss} />}
+      {/* It stays in sight: the button that was pressed can be far down the page. */}
+      {error && (
+        <div className="sticky top-[calc(var(--header-h,4rem)+var(--guide-room,0px)+0.5rem)] z-20 shadow-lg">
+          <Banner tone="error" title={error} onDismiss={link.dismiss} />
+        </div>
+      )}
       {state === null &&
         (deployed ? (
           <Finished>
@@ -643,6 +649,16 @@ function Started({
             act={act}
           />
         ))}
+        {backup && backupStage && backupStage.stage !== 'done' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900">
+            <p className="min-w-0 flex-1 basis-72">
+              {backup.later ? t.servers.backupPut : t.servers.backupWait}
+            </p>
+            <Button onClick={() => void act(() => backupLater(!backup.later))}>
+              {backup.later ? t.servers.backupNow : t.servers.backupLater}
+            </Button>
+          </div>
+        )}
         {backup && backupStage && (
           <ServerCard
             server={backup}

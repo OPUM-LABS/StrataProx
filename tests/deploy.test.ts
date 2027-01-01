@@ -208,6 +208,13 @@ describe('the order of the page', () => {
       waits: { for: 'backup', host: 'pbs1' },
     });
     expect(backupProgress(backup, ready)).toMatchObject({ stage: 'connect', next: true });
+    // Nobody has it at hand: the storage goes on, and runs once more when it is there.
+    const later = { ...single, backup: { ...backup, later: true as const } };
+    expect(deployProgress(later)[0]).toMatchObject({ stage: 'services', next: true });
+    const without = runs([[1, 'check', false], [1, 'setup', true], [1, 'cluster', false], [1, 'cluster', true]]); // prettier-ignore
+    expect(deployProgress({ ...later, runs: without })[0]!.stage).toBe('done');
+    const there = runs([[1, 'check', false], [1, 'setup', true], [1, 'cluster', false], [1, 'cluster', true], [BACKUP_SERVER, 'check', false], [BACKUP_SERVER, 'backup', false], [BACKUP_SERVER, 'backup', true]]); // prettier-ignore
+    expect(deployProgress({ ...later, runs: there })[0]).toMatchObject({ stage: 'services', next: true }); // prettier-ignore
     const done = runs([
       [1, 'check', false],
       [1, 'setup', true],

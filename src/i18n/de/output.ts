@@ -335,7 +335,7 @@ export const output: Translation<typeof en> = {
         'Die alte und die neue Disk haben denselben Namen: Schau sie noch einmal nach, sonst ersetzt der Pool die Disk durch sich selbst.',
       names: {
         'CEPH-DISK':
-          'Die Disks, die schon in Ceph waren, wie „ceph-volume lvm list“ sie nennt, mit einem Leerschlag dazwischen: nvme0n1 nvme1n1. Nie eine der Disks, die du behältst',
+          'Die Disks, die schon in Ceph waren, wie „ceph-volume lvm list“ sie nennt, mit einem Leerschlag dazwischen, etwa nvmeXn1 nvmeYn1. Nie eine der Disks, die du behältst',
         'OLD-DISK': 'Die Disk, die herauskommt, wie zpool status sie nennt',
         'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
         'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
@@ -679,7 +679,7 @@ export const output: Translation<typeof en> = {
     suggestions: [
       {
         item: 'Garantie und Support',
-        reason: 'für alle Server',
+        reason: 'so lange, wie du es benutzen willst',
       },
       { item: 'Ersatz-Disk', reason: 'dieselbe wie in den Servern, als Reserve' },
       { item: 'Installation vor Ort', reason: 'Einbau und Verkabelung' },
@@ -807,6 +807,7 @@ export const output: Translation<typeof en> = {
     notKnown: (n) => (n === 1 ? '1 Punkt ist nicht bekannt' : `${n} Punkte sind nicht bekannt`),
     inOrder: (n) => (n === 1 ? '1 Punkt ist in Ordnung' : `${n} Punkte sind in Ordnung`),
     verdict: {
+      asOf: (at) => `Stand vom ${at}`,
       says: {
         unknown: (alone) =>
           `Wie es ${alone ? 'dem Server' : 'dem Cluster'} jetzt geht, ist nicht bekannt`,
@@ -897,8 +898,8 @@ export const output: Translation<typeof en> = {
     open: {
       title: 'Noch offen',
       unknown: (n) => (n === 1 ? '1 Sache ist nicht bekannt' : `${n} Dinge sind nicht bekannt`),
-      design: (critical, warnings) =>
-        `Die Prüfung der Planung meldet ${[
+      design: (critical, warnings, before = false) =>
+        `${before ? 'Der Cluster, wie er ohne die offene Änderung läuft, hat' : 'Die Prüfung der Planung meldet'} ${[
           critical > 0
             ? `${critical} ${critical === 1 ? 'kritischen Befund' : 'kritische Befunde'}`
             : '',
@@ -941,6 +942,8 @@ export const output: Translation<typeof en> = {
         waits: (name) => name,
         moves: (n) => `${n.replace('/', ' von ')} VMs sind umgezogen und bestätigt.`,
       },
+      halfway: (names) =>
+        `Auf der alten Plattform aus, und läuft hier noch nicht: ${names}. Mach den Umzug fertig, oder schalte die alte wieder ein.`,
       go: 'Weitermachen',
       after: (name) => `Kommt nach „${name}“ an die Reihe.`,
       toOpen: 'Reihenfolge zeigen',
@@ -1140,6 +1143,7 @@ export const output: Translation<typeof en> = {
       getToday: 'Eines von heute herunterladen, ohne Unterschrift',
       scanFile: '6-unterschriebenes-protokoll',
       points: {
+        show: 'Zeigen',
         more: 'Ein weiterer offener Punkt, den StrataProx nicht kennt',
         add: 'Aufnehmen',
         who: 'Wer',

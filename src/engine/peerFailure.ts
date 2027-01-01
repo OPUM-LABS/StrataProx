@@ -1,10 +1,11 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { switchesActAsOne } from '../model/derive.ts';
+import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, switchesActAsOne } from '../model/derive.ts';
 import { holdsDisks } from '../model/extraStorage.ts';
 import { isRouterDevice, routerOf } from '../model/router.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
-import { networkSwitches } from '../model/switches.ts';
+import { networkSwitches, switchId, switchIndex } from '../model/switches.ts';
+import { cableName, switchFaces } from './switchFaces.ts';
 import { peerCables, peerPairs, plainLinks } from './cables.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -41,6 +42,34 @@ export function linkedPairs(config: ProjectConfig): { pair: SwitchPair; cables: 
   for (const l of plainLinks(config)) add(l.pair, 1);
   const real = networkSwitches(config);
   return out.filter((x) => x.pair.every((i) => real.includes(i)));
+}
+
+/**
+ * What changes when a server uses its other cable from now on (the one in use has failed): then it is
+ * on another switch than the rest, and everything goes over the cable between the two. Null = nothing
+ * does: one switch, a bundle over both, or a cable as fast as its own.
+ */
+export function otherSwitch(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: number,
+  name: string,
+): { to: string; from: string; line: string | null } | null {
+  const server = serverCablings(config, plan).find((s) => s.index === node);
+  const link = server?.plan.links.find((l) => l.name === name);
+  const [at, next] = server?.cabling[name] ?? [];
+  if (!link || at === undefined || next === undefined || at === next) return null;
+  if (link.bondMode !== 'active-backup') return null;
+  if (peerPairs(config).some((p) => same(p, [at, next]))) return null;
+  const words = { from: switchWord(config, at), to: switchWord(config, next) };
+  if (!reachedFrom(switchPairs(config), next).has(at)) return { ...words, line: null };
+  const cables = switchFaces(config, plan, {}, 'en', true)
+    .find((f) => f.id === switchId(next))
+    ?.cables.filter((c) => c.far?.on === switchId(at) && c.speed);
+  const slow = cables?.length ? cables.reduce((n, c) => n + NIC_SPEED_GBPS[c.speed!], 0) : Infinity;
+  if (slow >= NIC_SPEED_GBPS[link.members[0]!.speed]) return null;
+  const { length: n } = cables!;
+  return { ...words, line: `${n > 1 ? `${n} × ` : ''}${NIC_SPEED_LABEL[cables![0]!.speed!]}` };
 }
 
 export function peerEffects(
@@ -121,13 +150,27 @@ export function peerEffects(
     if (w === 'either') add('warning', t.either(p.id, word(s), word(s === 0 ? 1 : 0), disks), true);
   }
   const m = from('management');
-  if (backupHosts(config).some((h) => way(backupSwitches(config, h), from('backup', 'management')) === 'cut')) add('warning', t.backup, true); // prettier-ignore
+  const sends = from('backup', 'management');
+  const saves = backupHosts(config).map((h) => way(backupSwitches(config, h), sends));
+  if (saves.includes('cut')) add('warning', t.backup, true);
+  // As with a NAS: active on the other side, nobody reaches it, and nothing says so.
+  else if (saves.includes('either')) add('warning', t.backupEither(word(sends), word(sends === 0 ? 1 : 0)), true); // prettier-ignore
   if (config.cluster.qdevice === 'available' && way(qdeviceSwitches(config), from('corosync0', 'management')) === 'cut') add('warning', t.qdevice); // prettier-ignore
   const router = routerOf(config);
   if (router && isRouterDevice(router)) {
     const at = routerSwitches(config);
     if (way(at, from('vm')) === 'cut') add('critical', t.routerVms(word(from('vm'))));
-    else if (way(at, m) === 'cut') add('warning', t.routerManagement, true);
+    else if (way(at, m) === 'cut') add('warning', t.routerManagement(word(m)), true);
+    // What else is plugged in on the side without the router: cameras, an access point, the remote
+    // maintenance of some servers.
+    const far = new Set(at.map(side)).size === 1 ? ((1 - side(at[0]!)) as 0 | 1) : null;
+    if (far !== null) {
+      const there = switchFaces(config, plan, {}, locale).filter((f) => side(switchIndex(f.id)) === far).flatMap((f) => f.cables); // prettier-ignore
+      const own = there.filter((c) => c.of === 'own' && !c.far).map(cableName);
+      const mgmt = there.filter((c) => c.of === 'mgmt').map((c) => c.device);
+      const list = [...new Set([...own, ...(mgmt.length > 0 ? [t.maintenance([...new Set(mgmt)].join(', '))] : [])])]; // prettier-ignore
+      if (list.length > 0) add('warning', t.others(word(far), list.join('; ')), true);
+    }
   }
   if (effects.length === 1) add('info', t.nothing);
   add('warning', t.second);

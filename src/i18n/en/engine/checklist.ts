@@ -162,6 +162,10 @@ export const checklist = {
       'Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.',
     spares:
       '“none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”.',
+    sparesFirst:
+      'Let it prefer the port at the switch the servers use first: then it stays within reach when the cable between the switches breaks.',
+    controllers:
+      'The NAS has two controllers: a bond for the two ports of each, never one over both. The ports say which controller they belong to.',
     noWayOut: (letter: string) =>
       `No cable leads from Switch ${letter} to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.`,
     listingTitle: 'Port plan',
@@ -717,6 +721,18 @@ export const checklist = {
       recover: 'Afterwards `zpool online rpool <DISK>` and wait until the resilver has finished.',
       recoverRaid: 'Put the disk back and wait until the controller has rebuilt the mirror.',
     },
+    peer: {
+      title: (a: string, b: string) => `Failover test: a cable between Switch ${a} and ${b} breaks`,
+      action: (a: string, b: string) =>
+        `In a maintenance window, pull one cable between Switch ${a} and ${b}. No server reports it, so look at what still answers.`,
+      recover: 'Plug it back in, and look at both switches whether the link is up again.',
+    },
+    controller: {
+      title: (id: string) => `Failover test: a controller of ${id} fails`,
+      action:
+        'In a maintenance window, let the active controller hand over in the web interface of the storage, or pull its cables. Keep a VM on it writing.',
+      recover: 'Give it back in the web interface; both controllers must be healthy.',
+    },
     bond: {
       title: (link: string, host: string) => `Failover test: a ${link} cable on ${host} fails`,
       action: (link: string, host: string) =>
@@ -889,6 +905,7 @@ export const checklist = {
     title: 'Allow SSH with keys only (every server)',
     detail: (cluster: boolean) =>
       `First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key${cluster ? ', because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough' : ''}. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.`,
+    copyWindows: 'On Windows, in PowerShell, these two lines do the same:',
     copy: '# from the computer of each admin, with their own key',
     tryKey: '# must show the host name without asking for the root password',
     apply: '# on every server',

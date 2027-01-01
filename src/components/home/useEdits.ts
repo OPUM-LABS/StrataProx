@@ -45,7 +45,15 @@ async function load(id: string): Promise<HomeEvent[]> {
       return [];
     }),
   );
-  return days.flat();
+  // Of one person on one day, what they did in several turns is one line.
+  const out: HomeEvent[] = [];
+  for (const e of days.flat()) {
+    const known = out.find((x) => x.kind === 'edited' && x.who === e.who && x.at.slice(0, 10) === e.at.slice(0, 10)); // prettier-ignore
+    if (known?.kind === 'edited' && e.kind === 'edited')
+      known.keys = [...new Set([...known.keys, ...e.keys])]; // prettier-ignore
+    else out.push({ ...e });
+  }
+  return out;
 }
 
 /** Only the self-hosted StrataProx keeps versions; without them the project tells what it knows. */

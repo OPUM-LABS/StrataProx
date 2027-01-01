@@ -704,7 +704,7 @@ export interface Deployment {
   open: boolean;
   servers: DeployServer[];
   /** The Proxmox Backup Server, when the plan has one of its own with an address. */
-  backup?: DeployServer | null;
+  backup?: (DeployServer & { later?: true }) | null;
   /**
    * The QDevice witness, when the plan has one with an address. `prepared`: it takes the first
    * server's key, so the cluster script sets it up without a password.
@@ -886,7 +886,9 @@ function withLeft(p: ServerProgress, runs: DeployRun[], server: number): ServerP
 
 function stagesOf({ runs, servers, cluster, backup, witness }: Deployment): ServerProgress[] {
   // The storage step connects the backup server, with the token its script made.
-  const backupLeft = backup && !scriptDone(runs, BACKUP_SERVER, 'backup') ? backup.hostname : '';
+  const saved = backup ? runs.find((r) => r.server === BACKUP_SERVER && r.step === 'backup' && r.apply && r.result === 'ok') : undefined; // prettier-ignore
+  // Ceph, the jobs and the firewall need no backup server: somebody may say that it comes later.
+  const backupLeft = backup && !backup.later && !scriptDone(runs, BACKUP_SERVER, 'backup') ? backup.hostname : ''; // prettier-ignore
   const first = servers[0]!;
   const ready = servers.map((s) => letsIn(s, runs) && scriptDone(runs, s.index, 'setup'));
   const allReady = ready.every(Boolean);
@@ -904,13 +906,17 @@ function stagesOf({ runs, servers, cluster, backup, witness }: Deployment): Serv
       : isMember(runs, servers[i]!.index) === true;
   const notJoined = servers.findIndex((_, i) => i > 0 && !member(i));
   const joins = runs.filter((r) => r.step === 'join' && r.result === 'ok').map((r) => r.n);
-  const after = Math.max(created?.n ?? 0, ...joins);
+  // It was left for later and is there now: the storage script runs once more, to connect it.
+  const after = Math.max(created?.n ?? 0, backup?.later && saved ? saved.n : 0, ...joins);
   return servers.map((s, i) => {
     if (!letsIn(s, runs)) return done('connect', true);
     if (!ready[i]) return done('setup', true);
     if (i === 0) {
       if (!member(0)) return done('create', allReady, { for: 'setup', host: '' });
-      if (scriptDone(runs, s.index, 'cluster', cluster ? after : 0)) return done('done', false);
+      if (
+        scriptDone(runs, s.index, 'cluster', cluster ? after : backup?.later && saved ? saved.n : 0)
+      )
+        return done('done', false);
       if (notJoined < 0 && backupLeft)
         return done('services', false, { for: 'backup', host: backupLeft });
       if (notJoined < 0 && witness && !witness.prepared)
@@ -984,6 +990,8 @@ export type AccessEvent =
   | 'recovery'
   | 'setup'
   | 'failed'
+  /** Somebody who was signed in, with a wrong password or code. */
+  | 'notUnlocked'
   | 'password'
   | 'authenticator'
   | 'codes'

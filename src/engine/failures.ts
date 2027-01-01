@@ -1,4 +1,7 @@
-import { linkedPairs, peerEffects } from './peerFailure.ts';
+import { storageDualHomed } from './switchFailure.ts';
+import { bothHavePorts, hasTwoControllers } from '../model/nasControllers.ts';
+import { portsOfDevice } from './devicePorts.ts';
+import { linkedPairs, otherSwitch, peerEffects } from './peerFailure.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import {
   contentOf,
@@ -395,6 +398,7 @@ function bondCableEffects(
   const link = planForNode(config, s.node, plan).links.find((l) => l.name === s.link);
   if (!link) return [];
   const total = link.members.length;
+  const other = otherSwitch(config, plan, s.node, s.link);
   return [
     {
       severity: 'warning',
@@ -408,8 +412,20 @@ function bondCableEffects(
     },
     {
       severity: 'info',
-      text: link.bondMode === '802.3ad' ? t.cable.lacp : t.cable.activeBackup,
+      text:
+        link.bondMode === '802.3ad'
+          ? t.cable.lacp
+          : other
+            ? t.cable.changesOver
+            : t.cable.activeBackup,
     },
+    ...(other
+      ? [
+          other.line === null
+            ? { severity: 'critical' as const, text: t.cable.alone(host, other.from, other.to) }
+            : { severity: 'warning' as const, text: t.cable.slowWay(host, other.from, other.line) }, // prettier-ignore
+        ]
+      : []),
   ];
 }
 
@@ -629,10 +645,17 @@ const twoControllers = (config: ProjectConfig): boolean =>
 function storageEffects(config: ProjectConfig, one: boolean, locale: Locale): FailureEffect[] {
   const t = MESSAGES[locale].engine.topology.failure.central;
   const id = centralStorage(config) ?? '';
+  // The plan knows the cables of a NAS. Of a SAN each path ends at a controller of its own.
+  const key = `nas-${id}`;
+  const cabled = hasTwoControllers(config, key) ? bothHavePorts(portsOfDevice(config, key, storageDualHomed(config, planStorages(config).find((p) => p.main)!) ? 4 : 2)) : null; // prettier-ignore
+  if (one && cabled === false) return [{ severity: 'critical', text: t.noPorts(id), all: true }];
   return one
     ? [
-        { severity: 'warning', text: t.takesOver(id) },
-        { severity: 'info', text: t.itsPorts },
+        {
+          severity: 'warning',
+          text: config.storage.primary === 'shared-block' ? t.pathsLeft(id) : t.takesOver(id),
+        },
+        { severity: 'info', text: cabled ? t.hasPorts : t.itsPorts },
       ]
     : [
         { severity: 'critical', text: t.stops(id), all: true },

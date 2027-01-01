@@ -796,6 +796,18 @@ export function verifyServers(
   ];
   // The oldest one says how old the result is.
   const oldest = (read.some((f) => !offHosts.has(f.host)) ? read.filter((f) => !offHosts.has(f.host)) : read).map((f) => f.collectedAt).sort()[0] ?? ''; // prettier-ignore
+  // The networks of the VMs are bridges of their own on the servers once SDN is applied. Without this,
+  // one that was only ticked counted as there (round 29). A zone can leave servers out, so it is
+  // missing when no server has it.
+  if (config.network.stack === 'sdn' && config.network.sdn.vnets.length > 0) {
+    const seen = read.filter((f) => f.live.ifaces.some((i) => i.kind === 'bridge'));
+    const has = new Set(seen.flatMap((f) => f.live.ifaces.map((i) => i.name)));
+    const gone = config.network.sdn.vnets.map((v) => v.id).filter((id) => !has.has(id));
+    const at = { step: 'network', field: 'network.sdn.vnets' } as const;
+    if (seen.length > 0 && gone.length > 0)
+      add(cluster, null, 'fail', t.vnetsMissing(gone.join(', ')), at);
+    else if (seen.length > 0) add(cluster, null, 'pass', t.vnets);
+  }
   return { servers: serverChecks, cluster, passing, failing, reasons, notCompared, oldest };
 }
 

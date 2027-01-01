@@ -4,7 +4,7 @@ import { budget } from '../src/engine/budget.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { orderDocument } from '../src/engine/orderDocument.ts';
-import { orderOfChange } from '../src/lib/orderOfChange.ts';
+import { leftToOrder, orderOfChange } from '../src/lib/orderOfChange.ts';
 import { orderState, sentNow } from '../src/lib/ordered.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
@@ -44,7 +44,8 @@ describe('the order of a change', () => {
     // With one price for the whole server its parts need none.
     expect(b.missing.filter((l) => l.perServer)).toEqual([]);
     s.getState().cancelChange();
-    expect(s.getState().config.order?.prices).toBeUndefined();
+    // What a part costs stays true without the change: nobody types it in twice (round 29).
+    expect(Object.values(s.getState().config.order?.prices ?? {})).toEqual([24680.35]);
   });
 
   it('tells the dealer all that a server has to be, with what goes into it', () => {
@@ -111,5 +112,49 @@ describe('a price and an order', () => {
     c.order = { ...c.order, sent: sentNow(lines(c)) };
     c.cluster.nodeCount--;
     expect(orderState(lines(c), c.order).less.some((l) => l.item.includes('server'))).toBe(true);
+  });
+});
+
+describe('an order that has gone out', () => {
+  const begin = () => {
+    const r = importCluster(fakeCluster() as never, createDefaultProject());
+    if (!r.ok) throw new Error(r.error);
+    const p = structuredClone(r.project);
+    p.config.meta.running = true;
+    const store = createProjectStore();
+    store.getState().loadProject(p);
+    const s = () => store.getState();
+    s().startChange('Add pve4');
+    s().updateCluster({ nodeCount: 4 });
+    const all = () => toOrder(orderOfChange(s().change!, s(), 'en'));
+    return { s, all, left: () => toOrder(leftToOrder(s().change!, s(), 'en')) };
+  };
+  it('is not asked for a second time, wherever a list is given out', () => {
+    const t = begin();
+    expect(t.left()).toEqual(t.all());
+    t.s().setOrdered(sentNow(t.all()));
+    expect(t.left()).toEqual([]);
+    t.s().updateCluster({ nodeCount: 5 });
+    // One server more, and not the one that is on its way.
+    const [server] = t.left().filter((l) => l.group === 'servers' && /^server/.test(l.id));
+    expect(server!.count).toBe(1);
+    expect(t.all().find((l) => l.id === server!.id)!.count).toBe(2);
+  });
+  it('outlives a cancelled change, with the prices', () => {
+    const t = begin();
+    t.s().setCurrency('CHF');
+    t.s().setOrderPrice('server', 2890.5);
+    t.s().setOrdered(sentNow(t.all()));
+    t.s().cancelChange([]);
+    expect(t.s().history!.at(-1)!.sent).toBeDefined();
+    expect(t.s().config.order).toMatchObject({ currency: 'CHF', prices: { server: 2890.5 } });
+    t.s().startChange('Add pve4');
+    t.s().updateCluster({ nodeCount: 4 });
+    expect(t.left()).toEqual([]);
+  });
+  it('asks a dealer nothing only the own people can know', () => {
+    const t = begin();
+    const ask = (forSales: boolean) => orderOfChange(t.s().change!, t.s(), 'en', forSales).map((l) => l.ask ?? '').join(); // prettier-ignore
+    expect(ask(true)).not.toMatch(/to have the same/);
   });
 });

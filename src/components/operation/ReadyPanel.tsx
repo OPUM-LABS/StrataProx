@@ -1,6 +1,6 @@
 import { paperName } from '../../lib/paperCustomer.ts';
 import { Check, CircleHelp, Clock, Download, Hourglass, X } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   countReady,
   openReady,
@@ -115,9 +115,10 @@ function ReadyRows({
   const listed = useGuestCover() !== null;
 
   const day = (at: string) => new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' });
+  const [made, setMade] = useState<string | null>(null);
   const download = () => {
-    // With the date in it, so the file itself is no reason to call it old.
-    setReady('file', new Date().toISOString());
+    // It counts once somebody says that it is somewhere else; until then only that it was made.
+    setMade(new Date().toISOString());
     const data = pickProjectData(projectStore.getState());
     downloadText(
       projectFileName(paperName(data.config.meta.name)).replace(
@@ -215,13 +216,25 @@ function ReadyRows({
         return (
           <>
             <Button
-              variant={next === 'file' ? 'primary' : undefined}
+              variant={next === 'file' && !made ? 'primary' : undefined}
               icon={<Download className="h-4 w-4" aria-hidden />}
               onClick={download}
             >
               {t.act.file}
             </Button>
-            {ok && takeBack('file')}
+            {made && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  // Of the moment it was made: what was edited since is not in it.
+                  setReady('file', made);
+                  setMade(null);
+                }}
+              >
+                {t.act.fileThere}
+              </Button>
+            )}
+            {ok && !made && takeBack('file')}
           </>
         );
       case 'key':

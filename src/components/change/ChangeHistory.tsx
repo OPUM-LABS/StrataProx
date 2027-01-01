@@ -1,3 +1,5 @@
+import { putBack } from '../../engine/putBack.ts';
+import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { isUndone, leftKey, logLines } from '../../engine/changeLog.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeLog } from '../../model/schema.ts';
@@ -13,6 +15,7 @@ const NONE: ChangeLog[] = [];
 
 /** The finished changes of this cluster, the newest first, each with room for a note. */
 export function ChangeHistory() {
+  const servers = useProject((s) => s.servers);
   const history = useProject((s) => s.history ?? NONE);
   const setNote = useProject((s) => s.setHistoryNote);
   const points = useProject((s) => s.handover?.points);
@@ -38,10 +41,27 @@ export function ChangeHistory() {
                 <span className="font-semibold">{h.name}</span>
               </p>
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {logLines(h, locale, points?.[leftKey(h)]).join(' · ')}
+                {logLines(
+                  h,
+                  locale,
+                  putBack(h, servers) === true
+                    ? { who: '', until: null, ...points?.[leftKey(h)], settled: true }
+                    : points?.[leftKey(h)],
+                ).join(' · ')}
               </p>
+              {putBack(h, servers) === true && <p className="text-sm">{c.putBack}</p>}
+              {putBack(h, servers) === false && points?.[leftKey(h)]?.settled && (
+                <p className="text-sm font-medium">{c.notBack}</p>
+              )}{' '}
+              {/* prettier-ignore */}
+              {!!h.left &&
+                h.undo &&
+                putBack(h, servers) !== true &&
+                !points?.[leftKey(h)]?.settled && (
+                  <CodeBlock title={c.undo} code={h.undo.join('\n')} />
+                )}
               {/* What is still done on the servers, or was said to be settled by mistake. */}
-              {(!!h.left || isUndone(h)) && (
+              {(!!h.left || isUndone(h)) && putBack(h, servers) === null && (
                 <Button
                   className="w-fit"
                   onClick={

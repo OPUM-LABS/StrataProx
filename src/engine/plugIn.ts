@@ -1,3 +1,4 @@
+import type { NicSpeed } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, switchRoom } from '../model/derive.ts';
 import { upsRooms } from '../model/ups.ts';
@@ -201,6 +202,40 @@ export function withSecondLink(c: ProjectConfig, [a, b]: readonly [number, numbe
   if (x.guessed || y.guessed || !port || !y.ports.some((p) => !p.cable))
     return withPlannedLink(c, x.id, y.id);
   return { ...c, switchFaces: withLinkAt(withDrawn(c.switchFaces, x), x, port, y) };
+}
+
+/**
+ * Two cables of one speed between two switches, where a second one of the speed of the first finds no
+ * port: a slow one beside a fast one would be a loop, and no bundle. Null = nowhere are two free.
+ */
+export function withEvenLink(
+  c: ProjectConfig,
+  pair: readonly [number, number],
+): ProjectConfig | null {
+  const first = plainLinks(c).find((l) => l.pair.toSorted().join() === pair.toSorted().join());
+  if (!first || !c.switchFaces) return null;
+  const clean = { ...c, switchFaces: withoutItems(c.switchFaces, first.ends) };
+  const facesOf = (x: ProjectConfig) => {
+    const faces = switchFaces(x, planNetwork(x), {}, 'en', true);
+    return pair.map((i) => faces.find((f) => f.id === switchId(i))) as [SwitchFace | undefined, SwitchFace | undefined]; // prettier-ignore
+  };
+  const [a, b] = facesOf(clean);
+  if (!a || !b || a.guessed || b.guessed) return null;
+  const free = (f: SwitchFace, s: NicSpeed) => f.ports.filter((p) => !p.cable && p.speed === s);
+  const speeds = [...new Set(a.ports.map((p) => p.speed))]
+    .filter((s) => free(a, s).length > 1 && free(b, s).length > 1)
+    .sort((x, y) => NIC_SPEED_GBPS[y] - NIC_SPEED_GBPS[x]);
+  for (const s of speeds) {
+    let next: ProjectConfig = clean;
+    for (let k = 0; k < 2; k++) {
+      const [x, y] = facesOf(next);
+      const port = x && free(x, s).at(-1);
+      if (!x || !y || !port) return null;
+      next = { ...next, switchFaces: withLinkAt(withDrawn(next.switchFaces, x), x, port, y) };
+    }
+    return next;
+  }
+  return null;
 }
 
 /** For a list: `core-1 enp1s0 (2)`. */

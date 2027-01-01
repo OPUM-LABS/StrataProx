@@ -1,6 +1,9 @@
+import { openPage } from '../../lib/hashNav.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { rememberTrip } from '../../lib/wayBack.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import { localDay } from '../../lib/routines.ts';
-import { Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useState } from 'react';
 import { isSeenTo, type OpenPoint } from '../../engine/report/openPoints.ts';
 import { useT } from '../../i18n/index.ts';
@@ -111,6 +114,19 @@ export function OpenPoints({
                 <p role="alert" className="text-[13px] text-red-700 dark:text-red-400">
                   {t.past}
                 </p>
+              )}
+              {p.at && (
+                <Button
+                  icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+                  onClick={() => {
+                    rememberTrip();
+                    if ('view' in p.at!) openPage(p.at);
+                    else goToField(p.at!.step, p.at!.field);
+                  }}
+                >
+                  {t.show}
+                  <span className="sr-only">: {p.text}</span>
+                </Button>
               )}
               {p.kind === 'change' && (
                 <Button

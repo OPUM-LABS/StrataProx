@@ -83,6 +83,13 @@ export class Journal {
         this.recent.delete(k);
       }
     const { event, project, customer, about, detail } = deed;
+    // Whoever signs in or out begins anew: one line never covers the time somebody else worked.
+    if (event === 'in' || event === 'out')
+      for (const [k, r] of this.recent)
+        if (r.entry.user === user) {
+          this.settle(r);
+          this.recent.delete(k);
+        }
     const key = JSON.stringify([event, user, who, project, customer, about, detail, refused]);
     const known = this.recent.get(key);
     if (known) {

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { lineText, toOrder } from '../../engine/billOfMaterials.ts';
-import { orderOfChange } from '../../lib/orderOfChange.ts';
+import { leftToOrder } from '../../lib/orderOfChange.ts';
 import { restartedSince } from '../../engine/changeGuests.ts';
 import { DEFAULT_SAFETY_MINUTES } from '../../engine/netback.ts';
 import { CircleAlert } from 'lucide-react';
@@ -48,9 +48,10 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const perServer = plan.change.some((s) => /^change\.net(-last)?\./.test(s.id));
   /** With the disks as they were read and the models somebody has entered: the same as in its files. */
   const wanted = useMemo(
-    () => toOrder(orderOfChange(change, { config, servers, guests }, locale)),
+    () => toOrder(leftToOrder(change, { config, servers, guests }, locale)),
     [change, config, servers, guests, locale],
   );
+  const begun = change.sent !== undefined;
   return (
     <div>
       <p className="mt-3 text-sm">
@@ -148,10 +149,15 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
           ))}
         </>
       )}
+      {begun && wanted.length === 0 && (
+        <p id="change-order" className="mt-3 text-sm">
+          {t.output.order.isOrdered}
+        </p>
+      )}
       {wanted.length > 0 && (
         <>
           <h3 id="change-order" className="mt-3 text-sm font-semibold">
-            {c.order}
+            {begun ? c.orderRest : c.order}
           </h3>
           <ul className="mt-1 list-disc pl-5 text-sm">
             {wanted.map((l) => (
@@ -162,7 +168,8 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
           </ul>
           <div className="mt-2 flex flex-col gap-1.5">
             <OrderDownloads
-              lines={(l) => orderOfChange(change, { config, servers, guests }, l, true)}
+              lines={(l) => leftToOrder(change, { config, servers, guests }, l, true)}
+              rest={begun}
             />
             {/* That page is about the cluster, not about what is only prepared. */}
             <p className="text-xs text-slate-600 dark:text-slate-400" hidden={preparing}>

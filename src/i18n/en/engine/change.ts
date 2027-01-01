@@ -19,8 +19,8 @@ export const change = {
     },
     health: {
       title: 'Check the cluster is healthy before you start',
-      detail:
-        'Start only from a healthy cluster: every server in the quorum, Ceph without warnings, no HA service in an error state. Fix what is not, first.',
+      detail: (ceph: boolean, ha: boolean) =>
+        `Start only from a healthy cluster: every server in the quorum${ceph ? ', Ceph without warnings' : ''}${ha ? ', no HA service in an error state' : ''}. Fix what is not, first.`,
       quorum: '# Quorate: Yes, and every server listed',
       ceph: '# HEALTH_OK',
       ha: '# no service in “error”',
@@ -612,6 +612,11 @@ export const change = {
     swapTitle: (host: string) => `Swap the disk in ${host}`,
     swapDetail:
       'Compare the serial number with the label before you pull it. In most servers that goes while it runs; if not, move its guests away first. Then read the servers again: StrataProx sees the new disk and fills it in below.',
+    pullThis: (disk: string) => `Pull this one: ${disk}.`,
+    pullOneOf:
+      'The servers were not read since its OSD was destroyed: read them now, and StrataProx names the disk here.',
+    pull: '# pull this one and no other (name, size, model, serial number):',
+    pullList: '# it is one of these (name, size, model, serial number):',
     osdCreateTitle: 'Take the new disk into Ceph',
     osdCreateDetail: 'Ceph fills it in the background, and everything keeps running.',
     osdFind: '# one that has failed, with its ID; empty = all of them run',
@@ -1306,8 +1311,8 @@ export const change = {
     bridgesDetail:
       'The servers stay as they are: their bridges carry every VLAN already. Move the network device of each guest from its VNet to the bridge, one guest at a time; its network is gone for a moment. Then the VNets and the zone go.',
     onVnet: (id: string) => `# guests on VNet ${id}`,
-    trunkLine: (sw: string, host: string, port: string, bond: string, vlans: string) =>
-      `# switch ${sw}, ${port}${bond ? ` (${bond})` : ''} to ${host}: VLAN ${vlans}`,
+    trunkLine: (sw: string, host: string, port: string, bond: string, vlans: string, at = '') =>
+      `# switch ${sw}, ${at ? `port ${at}: ` : ''}${port}${bond ? ` (${bond})` : ''} to ${host}: VLAN ${vlans}`,
     switchAddTitle: 'Add the new VLANs on the switch trunks',
     switchAddDetail:
       'Before any server or guest uses a new VLAN, allow it as tagged on every trunk to the servers and between the switches. For an LACP bond, on its port-channel, not on the member ports. The port plan of the target lists every port with its VLANs.',

@@ -130,6 +130,8 @@ interface Stored extends Omit<Deployment, 'open' | 'servers' | 'backup' | 'witne
   backup?: StoredServer | null;
   /** The QDevice witness; missing in deployments from before. */
   witness?: StoredWitness | null;
+  /** The storage is set up without the backup server; it follows when there is one. */
+  backupLater?: boolean;
 }
 interface StoredWitness extends StoredServer {
   prepared?: boolean;
@@ -404,7 +406,7 @@ export class ProjectDeployment {
       ),
       open: this.agent !== null,
       servers: servers.map(shown),
-      backup: backup ? shown(backup) : null,
+      backup: backup ? { ...shown(backup), ...(this.stored.backupLater && { later: true as const }) } : null, // prettier-ignore
       witness: witness ? { ...shown(witness), prepared: witness.prepared === true } : null,
     };
   }
@@ -614,6 +616,13 @@ export class ProjectDeployment {
     } finally {
       this.installing.delete(QDEVICE_SERVER);
     }
+  }
+
+  /** Nobody has the backup server at hand today: the rest goes on, and it is connected afterwards. */
+  backupLater(later: boolean) {
+    if (!this.current.backup) throw new ServiceError('notFound');
+    this.current.backupLater = later;
+    this.save();
   }
 
   /** The witness was prepared by hand; the cluster script tells if it was not. */
@@ -1029,6 +1038,7 @@ export class ProjectDeployment {
 
   /** An answer the service has itself: what the backup server handed over. */
   private knownAnswer(q: DeployQuestion): string | undefined {
+    if (q.tag === PBS_SECRET_TAG && !this.carried.secret && this.current.backupLater) return '';
     if (q.tag === PBS_SECRET_TAG) return this.carried.secret;
     if (q.tag === PBS_FINGERPRINT_TAG) return this.carried.fingerprint;
     return undefined;

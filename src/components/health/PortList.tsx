@@ -63,10 +63,14 @@ export function PortList() {
   );
 }
 
+/** `pve9` → `pve10`. */
+const next = (host: string): string => host.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(n.length, '0')); // prettier-ignore
+
 function Servers({ group: g }: { group: PortGroup }) {
   const t = useT().health.sidebar.portList;
   const { hosts } = g;
-  const row = hosts.length > 2 && g.nodes.every((n, i) => i === 0 || n === g.nodes[i - 1]! + 1);
+  // By their names: where pve3 has left, “pve1 – pve4” would name one that is gone.
+  const row = hosts.length > 2 && hosts.every((h, i) => i === 0 || h === next(hosts[i - 1]!));
   return (
     <div className="rounded-sm border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <p

@@ -1,3 +1,5 @@
+import { selfBackup } from '../selfBackup.ts';
+import type { Route, WizardStep } from '../../lib/routes.ts';
 import { unfinished } from '../../lib/unfinished.ts';
 import { neverDone, tasksOf } from '../../lib/routines.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
@@ -22,6 +24,8 @@ export interface OpenPoint {
   who: string;
   until: string | null;
   finding?: Finding;
+  /** Where it is settled: a field of the design, or a page. */
+  at?: { step: WizardStep; field?: string } | Route;
 }
 
 /** Those that need somebody and a day; a warning is resolved or accepted, a step is done. */
@@ -45,24 +49,41 @@ function notAway({
   config,
   plan,
   running,
-}: Context): ('sheet' | 'file' | 'oldFile' | 'notes' | 'key')[] {
+}: Context): ('sheet' | 'file' | 'oldFile' | 'notes' | 'key' | 'self' | 'rehearsal')[] {
   // prettier-ignore
   const ready = project.ready ?? {};
   if (!running) return [];
   const all = ['sheet', 'file', 'notes', ...(plan.derived.usesPbs && config.backup.encrypt ? ['key' as const] : [])] as const; // prettier-ignore
   const old = ready.file !== undefined && Date.parse(config.meta.updatedAt) > Date.parse(ready.file); // prettier-ignore
-  return all.flatMap((x) => (!ready[x] ? [x] : x === 'file' && old ? ['oldFile' as const] : []));
+  const self = selfBackup();
+  return [
+    ...all.flatMap((x) => (!ready[x] ? [x] : x === 'file' && old ? ['oldFile' as const] : [])),
+    // Without it, whoever has lost StrataProx finds on the sheet a backup to restore that is none.
+    ...(self && self !== 'ok' && self !== 'later' ? ['self' as const] : []),
+    ...(plan.derived.hasBackup && !ready.rehearsal ? ['rehearsal' as const] : []),
+  ];
 }
 /** Routines whose turn has come and that nobody has done once. */
 const waiting = (c: Context) =>
   !c.running
     ? []
-    : neverDone(tasksOf(c.project, c.deployment().operate), c.project.checklistState).map(
-        (x) => x.step,
-      );
+    : // In the order of the plan, not by their day: a row must not go away while somebody fills it in.
+      inPlan(c, neverDone(tasksOf(c.project, c.deployment().operate), c.project.checklistState).map((x) => x.step)); // prettier-ignore
+const inPlan = <T extends { key: string }>(c: Context, steps: T[]): T[] => {
+  const at = new Map(c.deployment().operate.map((s, i) => [s.key, i]));
+  return steps.toSorted((a, b) => (at.get(a.key) ?? Infinity) - (at.get(b.key) ?? Infinity));
+};
 
 /** What stood behind the line about the DNS server until January 2027, also where no script is. */
 const WITH_SCRIPT = ['. The setup script changes it', '. Das Einrichtungsskript ändert es'];
+
+/** Where these are looked at, when a point says nothing of its own. */
+const PAGE: Partial<Record<OpenPoint['kind'], OpenPoint['at']>> = {
+  broken: { view: 'operation' },
+  missing: { view: 'operation' },
+  change: { view: 'change' },
+  own: { view: 'tasks' },
+};
 
 export function openPoints(c: Context, now: number): OpenPoint[] {
   const { project, evaluation, locale } = c;
@@ -73,13 +94,19 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
     kind: OpenPoint['kind'],
     text: string,
     /** `full`: the text that says which point it is, where a short paper words it in another way. */
-    own: Partial<OpenPointNote> & { id?: string; finding?: Finding; full?: string } = {},
+    own: Partial<OpenPointNote> & {
+      id?: string;
+      at?: OpenPoint['at'];
+      finding?: Finding;
+      full?: string;
+    } = {},
   ) => {
     // prettier-ignore
     const key = own.id ? `${kind}:${own.id}`.slice(0, 200) : pointKey(kind, own.full ?? text);
     const note = notes[key] ?? (own.id ? undefined : (notes[oldKey(kind, text)] ?? WITH_SCRIPT.map((x) => notes[`${key}${x}`]).find(Boolean))); // prettier-ignore
     if (note?.settled || out.some((o) => o.key === key)) return;
-    out.push({ key, kind, text, who: note?.who || own.who || '', until: note?.until ?? own.until ?? null, ...(own.finding && { finding: own.finding }) }); // prettier-ignore
+    const at = own.at ?? (own.finding ? { step: own.finding.step, ...(own.finding.field && { field: own.finding.field }) } : PAGE[kind]); // prettier-ignore
+    out.push({ ...(at && { at }), key, kind, text, who: note?.who || own.who || '', until: note?.until ?? own.until ?? null, ...(own.finding && { finding: own.finding }) }); // prettier-ignore
   };
   const day = (at: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(at));
@@ -115,10 +142,13 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
         until: before?.[1].until ?? null,
       });
     }
-  if (nobodyHears(c)) add('nobody', s.nobodyHears);
-  if (c.running && !c.config.network.router) add('missing', t.router, { id: 'router' });
-  for (const x of notAway(c)) add('missing', x === 'oldFile' ? t.oldFile : t.notAway(t.away[x]), { id: `away:${x === 'oldFile' ? 'file' : x}` }); // prettier-ignore
-  for (const x of waiting(c)) add('missing', t.neverDone(x.title), { id: `never:${x.key}` });
+  if (nobodyHears(c))
+    add('nobody', s.nobodyHears, { at: { step: 'operations', field: 'notifications.channel' } });
+  if (c.running && !c.config.network.router)
+    add('missing', t.router, { id: 'router', at: { step: 'network', field: 'network.router' } });
+  for (const x of notAway(c)) add('missing', x === 'oldFile' ? t.oldFile : x === 'self' || x === 'rehearsal' ? t[x] : t.notAway(t.away[x]), { id: `away:${x === 'oldFile' ? 'file' : x}`, at: x === 'self' ? { view: 'backups' } : { view: 'loss' } }); // prettier-ignore
+  for (const x of waiting(c))
+    add('missing', t.neverDone(x.title), { id: `never:${x.key}`, at: { view: 'tasks' } });
   const tests = c.deployment().verify.filter(isTest);
   for (const x of tests)
     if (
@@ -145,7 +175,8 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   if (!c.imported)
     for (const x of onceSteps(c.deployment()))
       if (!isDone(project.checklistState, x.key)) add('step', x.title, { id: x.key });
-  for (const u of evaluation.unchecked) add('unchecked', u.title);
+  for (const u of evaluation.unchecked)
+    add('unchecked', u.title, { at: { step: u.step, ...(u.field && { field: u.field }) } });
   // What somebody has written down as a task of its own, once: it has a name and a day already.
   for (const o of c.config.operations.own ?? [])
     if (o.every === null && !isDone(project.checklistState, o.id) && !project.routinesDone?.[o.id])

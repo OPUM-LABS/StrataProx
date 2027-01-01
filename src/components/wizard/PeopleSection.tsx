@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { roleSubnet } from '../../engine/networkRenderer.ts';
@@ -118,7 +119,7 @@ export function PeopleSection() {
 function AddPerson() {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeAdmin);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft('people');
   const [error, setError] = useState('');
   const a = useT().admin.people;
   const add = () => {
@@ -251,8 +252,8 @@ function Sources() {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeAdmin);
   const management = roleSubnet(useNetworkPlan(), 'management') ?? '';
-  const [cidr, setCidr] = useState('');
-  const [name, setName] = useState('');
+  const [cidr, setCidr] = useDraft('people from');
+  const [name, setName] = useDraft('people from, name');
   const [error, setError] = useState('');
   const t = useT();
   const a = t.admin.sources;

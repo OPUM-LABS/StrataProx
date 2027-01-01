@@ -1,4 +1,5 @@
 import { StartValuesSchema, type StartValues } from '../src/model/startValues.ts';
+import { approvedBy } from '../src/engine/approval.ts';
 import { fileDeed } from './fileApi.ts';
 import { changedKeys } from '../src/engine/whatChanged.ts';
 import { readLicence } from '../src/lib/licence.ts';
@@ -72,6 +73,14 @@ function stepOf(was: ProjectData, is: ProjectData): Pick<Deed, 'event' | 'detail
   // All of the design comes from the servers then: nobody has typed the settings in.
   if (is.config.meta.running && !was.config.meta.running && read(is) && !read(was))
     return { event: 'clusterTaken', keys: [] };
+  const without = (k: string) => changedKeys(was, is).filter((x) => x !== k);
+  if (!was.recordSigned !== !is.recordSigned)
+    return {
+      event: is.recordSigned ? 'recordSigned' : 'recordBack',
+      keys: without('recordSigned'),
+    };
+  if (was.approval?.at !== is.approval?.at)
+    return { event: is.approval ? 'planApproved' : 'approvalBack', detail: is.approval ? approvedBy(is.approval) : '', keys: without('approval') }; // prettier-ignore
   const [before, after] = [was.change, is.change];
   if (before?.startedAt === after?.startedAt) return null;
   const keys = changedKeys(was, is).filter((k) => !['change', 'history', 'asRuns'].includes(k));
@@ -135,6 +144,8 @@ function deployDeed(asked: Asked, id: string, path: string, given: Given, readin
       return of('dhcpOff');
     case 'witness/prepare':
       return of('witnessPrepared', host(-1));
+    case 'backup/later':
+      return of('backupLater', host(0));
     case 'witness/ready':
       return of('witnessReady', host(-1));
     case 'run': {

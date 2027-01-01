@@ -107,7 +107,7 @@ export const home = {
     yesterday: 'Yesterday',
     created: 'The project was begun in StrataProx',
     handedOver: 'The installation was handed over: the record is signed',
-    deployed: 'StrataProx set the servers up',
+    deployed: 'The servers were set up as planned',
     approved: 'The plan was checked and approved',
     changeBegun: (name: string) => `Change begun: ${name}`,
     changeHalf: (name: string) =>

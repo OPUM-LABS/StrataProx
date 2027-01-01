@@ -385,6 +385,7 @@ export class Restore {
           ...{ ...(c && { customers: c }), ...(p && { projects: p }) },
         };
       };
+      login.nameAsIn(session, dir);
       if (Object.keys(choice.people).length > 0) {
         const r = login.takeBack(who, session, dir, choice.people, rightsHere);
         // It locked itself while the backup before was made: what is done stays, and this is said.

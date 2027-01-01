@@ -1,3 +1,4 @@
+import { sizeGb, stillToCome } from '../../engine/moves.ts';
 import { offNow } from '../../engine/serverState.ts';
 import {
   computeSizing,
@@ -41,6 +42,7 @@ export function GuestUsage() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
+  const moves = useProject((s) => s.moves);
   const there = new Set(liveCluster(servers, config.cluster.nodeCount)?.guests.map((g) => g.id));
   const updateCompute = useProject((s) => s.updateCompute);
   const { load, dataTb, run, readAt } = useGuestLoad();
@@ -60,7 +62,8 @@ export function GuestUsage() {
   const real = run && limit !== null ? cephFill(servers) : null;
   const noRoom = guestsWithoutRoom(guests, config, liveCluster(servers, config.cluster.nodeCount));
   /** The planned disks on it, as a share of the whole. */
-  const comes = real ? guests.filter((g) => !g.draft && !g.seen && !there.has(g.id)).flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks]).filter((d) => (d.storage || real.id) === real.id).reduce((n, d) => n + d.sizeGb * 2 ** 30, 0) / real.totalBytes : 0; // prettier-ignore
+  const coming = stillToCome(moves ?? [], new Set([...there, ...guests.map((g) => g.id)]));
+  const comes = real ? (coming.reduce((n, m) => n + sizeGb(m) * 2 ** 30, 0) + guests.filter((g) => !g.draft && !g.seen && !there.has(g.id)).flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks]).filter((d) => (d.storage || real.id) === real.id).reduce((n, d) => n + d.sizeGb * 2 ** 30, 0)) / real.totalBytes : 0; // prettier-ignore
   const follows = compute.loadFrom === 'guests';
   const own = compute.plannedRamGb > 0 || compute.plannedVcpu > 0;
   const differs =

@@ -1,3 +1,4 @@
+import { useActivity } from '../../store/activity.ts';
 import { useTasksOf } from '../operation/useOperation.ts';
 import { useAccess } from '../../store/access.ts';
 import { omit } from '../../lib/omit.ts';
@@ -98,10 +99,11 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const brand = useBrand();
   const now = useNow();
   // The same points as on Home and under Operation, so that all three say the same.
+  const { self } = useActivity();
   const ready = useMemo<[number, number]>(() => {
-    const own = toHandOver(readiness(pickProjectData(project), { now, service: hasService }));
+    const own = toHandOver(readiness(pickProjectData(project), { now, service: hasService, self }));
     return [own.length - openReady(own).length, own.length];
-  }, [project, now]);
+  }, [project, now, self]);
   /** Those of the record that need somebody and a day. */
   const all = useMemo(
     () => openPoints(contextOf(describedProject(pickProjectData(project)), locale), now),

@@ -166,7 +166,9 @@ describe('the design follows the guests', () => {
   });
 
   it('returns the same config when nothing changes', () => {
-    const c = design();
+    // What their disks add up to is always counted.
+    const c = withGuestLoad(design(), [guest(100)], {});
+    expect(c.cluster.compute.counted!.allTb).toBeGreaterThan(0);
     expect(withGuestLoad(c, [guest(100)], {})).toBe(c);
     c.cluster.compute.loadFrom = 'guests';
     const next = withGuestLoad(c, [guest(100)], {});

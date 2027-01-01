@@ -644,6 +644,7 @@ export const projects: Translation<typeof en> = {
       look: 'Ansehen',
       setting: 'Zur Einstellung',
       key: 'Ausgedruckt und weggelegt',
+      fileThere: 'Sie liegt auf einem anderen Computer',
       file: 'Rettungsdatei herunterladen',
       guests: 'Jeder Gast ist in einem Job',
       notes: 'Ist aufgeschrieben',
@@ -722,8 +723,7 @@ export const projects: Translation<typeof en> = {
       },
       file: {
         title: 'Eine Rettungsdatei ausserhalb des Clusters',
-        ok: (at) =>
-          `Heruntergeladen am ${at}. Liegt sie auf einem anderen Computer, weg vom Cluster?`,
+        ok: (at) => `Seit ${at} ausserhalb des Clusters.`,
         missing:
           'Die Planung, das letzte Lesen und die Liste der Gäste in einer Datei. Damit kann jedes StrataProx den Neuaufbau beginnen, auch ein neues. Namen und Adressen stehen darin, aber keine Passwörter.',
         old: (at) => `Die letzte ist vom ${at}. Lade eine neue herunter.`,
@@ -1307,6 +1307,8 @@ export const projects: Translation<typeof en> = {
     cancelEdits: (edits) => `Seither bearbeitet, und fällt weg: ${edits}`,
     cancelOther: (who) =>
       `${who} hat diese Änderung begonnen. Sie lässt sich unter Projekte → „Versionen dieses Projekts“ zurückholen.`,
+    cancelSent: (n) =>
+      `${n === 1 ? '1 Zeile ist' : `${n} Zeilen sind`} dafür bestellt, und das Abbrechen storniert keine Bestellung. StrataProx behält sie im Verlauf, und die nächste Änderung beginnt damit.`,
     cancelConfirm:
       'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
     cancelPrepared:
@@ -1332,6 +1334,7 @@ export const projects: Translation<typeof en> = {
       'Die Prüfung findet dies im Ziel, aber nicht im laufenden Cluster. Vor dem Start klären oder bewusst in Kauf nehmen.',
     network: 'Netzwerkänderungen',
     storage: 'Speicheränderungen',
+    orderRest: 'Noch zu bestellen: der Rest ist bestellt',
     order: 'Für das Ziel zu bestellen',
     rules: 'Was die Prüfung zum Ziel sagt',
     rulesNew: 'Neu',
@@ -1388,7 +1391,10 @@ export const projects: Translation<typeof en> = {
       title: 'Abgeschlossene Änderungen',
       text: 'Sie stehen auch in der technischen und der vollständigen Dokumentation.',
       note: 'Notiz',
+      undo: 'Das nimmt es auf den Servern zurück:',
       settled: 'Ist erledigt',
+      putBack: 'Das letzte Lesen zeigt jede Disk wieder in Ceph: Davon ist nichts mehr offen.',
+      notBack: 'Das letzte Lesen zeigt, dass noch eine Disk draussen ist.',
       notSettled: 'Doch nicht erledigt',
       notePlaceholder: 'z. B. wer es gemacht hat, eine Ticketnummer, worauf zu achten ist',
     },

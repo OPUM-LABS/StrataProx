@@ -316,6 +316,8 @@ export const prepareWitness = async (password: string) =>
     output: string;
   };
 /** The block was run on the witness by hand. */
+/** Goes on without the backup server, or waits for it again. */
+export const backupLater = (later: boolean) => ask('deploy/backup/later', { later });
 export const witnessReady = () => ask('deploy/witness/ready', {});
 /** Installing by itself (v2.0 item 6). */
 export const autoInstall = async () => (await (await ask('deploy/auto')).json()) as InstallState;

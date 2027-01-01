@@ -200,6 +200,7 @@ export const moves: Translation<typeof en> = {
   note: 'Notiz',
   states: {
     planned: 'noch zu tun',
+    halfway: 'auf der alten Plattform aus, läuft hier noch nicht',
     moved: 'umgezogen, nicht bestätigt',
     confirmed: 'bestätigt',
     back: 'zurück auf der alten Plattform',
@@ -297,6 +298,7 @@ export const moves: Translation<typeof en> = {
     },
     size: { short: 'Grösse nicht bekannt', text: 'Ohne ihre Grösse gibt es keine Zeit.' },
   },
+  room: (host, free) => `Nimm ${host}: Dort ist am meisten RAM frei, ${free}.`,
   how: {
     where: 'Wo tippe ich das ein?',
     whereText: (host) =>
@@ -368,12 +370,12 @@ ${driversDe(o)}${bitlockerDe(o)}`,
         'Nimm mit Windows „Mit Klicken“: Dort kannst du anhaken, was dafür sorgt, dass es sicher startet. Mit den Befehlen kann es mit einem blauen Bildschirm stehen bleiben.',
     },
     clicks: (o) =>
-      `1. Klick links unter einem Server den Speicher \`esxi1\` an. Seine VMs erscheinen.
+      `1. Klick links unter einem Server den Speicher \`esxi1\` an. Seine VMs erscheinen.${o.on ? ` ${o.on}` : ''}
 2. Klick \`${o.name}\` an, dann oben „Import“.
 3. Trag im Reiter „Allgemein“ (General) ein: VM \`${o.id}\`, Standard-Speicher (Default Storage) \`${o.storage}\`, Standard-Bridge (Default Bridge) \`${o.bridge}\`. Lass „Live Import“ aus.
 ${o.vlan ? `4. Trag im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten \`${o.vlan}\` als „VLAN Tag“ ein.\n` : ''}${o.windows ? '5. Hake im Reiter „Erweitert“ (Advanced) „Prepare for VirtIO-SCSI“ an. Dann startet Windows sicher.\n' : ''}${o.old ? '- Wähl im selben Reiter bei den Netzwerkkarten das Modell „E1000“: Dafür hat dieses alte Windows einen Treiber.\n' : ''}${o.mac ? '6. Im Reiter „Erweitert“ (Advanced) darf „Unique MAC addresses“ nicht angehakt sein: Diese VM behält ihre eigene.\n' : ''}7. Warnt das Fenster, dass die VM läuft? Dann brich ab und fahr sie zuerst herunter.
 8. Klick auf „Import“ und warte im Fenster, das aufgeht, auf „TASK OK“.
-9. Klick links die neue VM \`${o.id}\` an, dann „Start“.`,
+${o.tpm ? '- Gib ihr vor dem Start ein leeres TPM: „Hardware“ → Hinzufügen (Add) → TPM-Status (TPM State), Version 2.0.\n' : ''}9. Klick links die neue VM \`${o.id}\` an, dann „Start“.`,
     paste: {
       vmware: 'Füge hier die Zeile ein, die du bekommen hast',
       vmwareHint: 'Dann ist der nächste Befehl vollständig.',
@@ -428,6 +430,8 @@ ${o.vlan ? `4. Trag im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten 
       'Sie startet ab jetzt nach einem Neustart des Servers von selbst und meldet Proxmox VE ihren Zustand. Mit Hochverfügbarkeit wechselt sie den Server, wenn einer ausfällt.',
     finishCopy:
       '**Hier hat jeder Server seine eigenen Disks.** Darum richten die Befehle auch eine Kopie auf einem anderen Server ein, alle 15 Minuten neu, und die Hochverfügbarkeit startet die VM von dort. Was seit der letzten Kopie geschrieben wurde, geht dann verloren. Führ die Befehle auf dem Server aus, auf dem die VM ist. Am Schluss muss `pvesr status` für sie „OK“ zeigen; die erste Kopie dauert eine Weile.',
+    finishTpm:
+      '**BitLocker:** Schalte in Windows den Schutz als Administrator wieder ein: `Resume-BitLocker -MountPoint C:`. Damit liegt der Schlüssel im neuen TPM. `Get-BitLockerVolume` muss „Protection Status: On“ zeigen. Bis dahin ist die Disk ungeschützt.',
     finishAgent: (windows) =>
       windows
         ? 'Der Guest Agent, den es dafür braucht, kam mit den Treibern.'

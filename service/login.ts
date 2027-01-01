@@ -396,14 +396,18 @@ export class Login {
    * being asked again, in this session only. The own login still asks every time.
    */
   unlock(who: Who, token: string, proof: Proof): Promise<{ ok: true } | LoginError> {
-    return this.attempt(who, async () => {
-      const by = this.bySession(token);
-      if (by?.role !== 'admin') return { error: 'role' };
-      if (!(await this.prove(by, proof))) return { error: 'login' };
-      this.stayUnlocked(token);
-      this.signIns.add('unlocked', who, by.name);
-      return { ok: true };
-    });
+    return this.attempt(
+      who,
+      async () => {
+        const by = this.bySession(token);
+        if (by?.role !== 'admin') return { error: 'role' };
+        if (!(await this.prove(by, proof))) return { error: 'login' };
+        this.stayUnlocked(token);
+        this.signIns.add('unlocked', who, by.name);
+        return { ok: true };
+      },
+      this.bySession(token)?.name,
+    );
   }
 
   lock(token: string) {
@@ -442,6 +446,13 @@ export class Login {
   private names(): string[] {
     const first = this.first()?.shown;
     return [FIRST_USER, ...(first ? [first] : []), ...this.invited().map((u) => u.name)];
+  }
+
+  /** After a restore into an empty StrataProx: the first account is called as it was, unless it has a name. */
+  nameAsIn(token: string, dir: string): void {
+    const name = Login.firstIn(dir);
+    if (name && this.bySession(token)?.name === FIRST_USER && !this.first()?.shown)
+      this.setShown(token, name);
   }
 
   /** What the first account is called from now on; it can sign in with both. */
@@ -706,40 +717,52 @@ export class Login {
     next: string,
     repeat: string,
   ): Promise<{ ok: true } | LoginError> {
-    return this.attempt(who, async () => {
-      const wrong = notAllowed(next, repeat);
-      if (wrong) return wrong;
-      const proven = await this.prove(this.bySession(token), proof);
-      if (!proven) return { error: 'login' };
-      const salt = randomBytes(16).toString('base64url');
-      this.renew({ ...proven.stored, salt, hash: await derive(next, salt) }, token);
-      this.signIns.add('password', who, proven.stored.name);
-      return { ok: true };
-    });
+    return this.attempt(
+      who,
+      async () => {
+        const wrong = notAllowed(next, repeat);
+        if (wrong) return wrong;
+        const proven = await this.prove(this.bySession(token), proof);
+        if (!proven) return { error: 'login' };
+        const salt = randomBytes(16).toString('base64url');
+        this.renew({ ...proven.stored, salt, hash: await derive(next, salt) }, token);
+        this.signIns.add('password', who, proven.stored.name);
+        return { ok: true };
+      },
+      this.bySession(token)?.name,
+    );
   }
 
   /** The secret for another authenticator; the old one stays until the new one is proven. */
   beginMove(who: Who, token: string, proof: Proof): Promise<{ secret: string } | LoginError> {
-    return this.attempt(who, async () => {
-      if (!(await this.prove(this.bySession(token), proof))) return { error: 'login' };
-      const secret = newSecret();
-      this.moves.set(key(token), { secret, until: this.now() + PENDING_MS });
-      return { secret };
-    });
+    return this.attempt(
+      who,
+      async () => {
+        if (!(await this.prove(this.bySession(token), proof))) return { error: 'login' };
+        const secret = newSecret();
+        this.moves.set(key(token), { secret, until: this.now() + PENDING_MS });
+        return { secret };
+      },
+      this.bySession(token)?.name,
+    );
   }
 
   finishMove(who: Who, token: string, code: string): Promise<{ ok: true } | LoginError> {
-    return this.attempt(who, async () => {
-      const stored = this.bySession(token);
-      const move = this.moves.get(key(token));
-      if (!stored || !move || move.until <= this.now()) return { error: 'expired' };
-      const step = matchCode(move.secret, code, this.now());
-      if (step === null) return { error: 'code' };
-      this.renew({ ...stored, secret: move.secret }, token);
-      this.usedStep.set(stored.name, step);
-      this.signIns.add('authenticator', who, stored.name);
-      return { ok: true };
-    });
+    return this.attempt(
+      who,
+      async () => {
+        const stored = this.bySession(token);
+        const move = this.moves.get(key(token));
+        if (!stored || !move || move.until <= this.now()) return { error: 'expired' };
+        const step = matchCode(move.secret, code, this.now());
+        if (step === null) return { error: 'code' };
+        this.renew({ ...stored, secret: move.secret }, token);
+        this.usedStep.set(stored.name, step);
+        this.signIns.add('authenticator', who, stored.name);
+        return { ok: true };
+      },
+      this.bySession(token)?.name,
+    );
   }
 
   /** New recovery codes; those of before no longer count. They are shown only this once. */
@@ -748,18 +771,22 @@ export class Login {
     token: string,
     proof: Proof,
   ): Promise<{ codes: string[] } | LoginError> {
-    return this.attempt(who, async () => {
-      const proven = await this.prove(this.bySession(token), proof);
-      if (!proven) return { error: 'login' };
-      const codes = Array.from({ length: RECOVERY_CODES }, newCode);
-      const madeAt = new Date(this.now()).toISOString();
-      this.save({
-        ...proven.stored,
-        recovery: { madeAt, codes: codes.map((c) => key(letters(c))) },
-      });
-      this.signIns.add('codes', who, proven.stored.name);
-      return { codes };
-    });
+    return this.attempt(
+      who,
+      async () => {
+        const proven = await this.prove(this.bySession(token), proof);
+        if (!proven) return { error: 'login' };
+        const codes = Array.from({ length: RECOVERY_CODES }, newCode);
+        const madeAt = new Date(this.now()).toISOString();
+        this.save({
+          ...proven.stored,
+          recovery: { madeAt, codes: codes.map((c) => key(letters(c))) },
+        });
+        this.signIns.add('codes', who, proven.stored.name);
+        return { codes };
+      },
+      this.bySession(token)?.name,
+    );
   }
 
   /**
@@ -918,6 +945,8 @@ export class Login {
   private async attempt<T extends object>(
     who: Who,
     run: () => Promise<T | LoginError>,
+    /** Signed in already, they prove once more who they are: no stranger at the door. */
+    by = '',
   ): Promise<T | LoginError> {
     if (this.waiting >= MAX_WAITING) return { error: 'busy' };
     this.waiting++;
@@ -932,7 +961,7 @@ export class Login {
         'error' in result &&
         ['login', 'setupCode', 'invitation', 'code'].includes((result as LoginError).error);
       if (wrong) {
-        this.signIns.add('failed', who);
+        this.signIns.add(by ? 'notUnlocked' : 'failed', who, by);
         const count = (before?.count ?? 0) + 1;
         const minutes = count < FREE_ATTEMPTS ? 0 : Math.min(15, 2 ** (count - FREE_ATTEMPTS));
         this.failed.delete(address);

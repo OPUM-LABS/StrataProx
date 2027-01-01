@@ -1,3 +1,5 @@
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
+import { createProjectLibrary } from '../src/store/projectLibrary.ts';
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { checkOf } from '../src/engine/designCheck.ts';
@@ -7,7 +9,7 @@ import { approvalNow, validApproval } from '../src/engine/approval.ts';
 import { stepsFor } from '../src/engine/scriptFor.ts';
 import { whatChanged } from '../src/engine/whatChanged.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
-import { editFacts, nameOfEdits } from '../src/lib/editFacts.ts';
+import { nameOfEdits } from '../src/lib/editFacts.ts';
 import { withPaperCustomer } from '../src/lib/paperCustomer.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { createDesignHistory } from '../src/store/designHistory.ts';
@@ -60,9 +62,14 @@ describe('two customers in one browser', () => {
     expect(s().change!.named).toBeUndefined();
     const [a, b] = [sample().config, sample().config];
     b.cluster.nodeCount = 4;
-    expect(nameOfEdits(editFacts(a, b, t, 'en'), t)).toMatch(/4/);
+    expect(nameOfEdits(a, b, t)).toMatch(/: 4$/);
     b.storage.primary = 'zfs-replication';
-    expect(nameOfEdits(editFacts(a, b, t, 'en'), t)).toMatch(/and \d+ more$/);
+    // What was changed, not what follows from it (round 29).
+    b.cluster.nodeCount = a.cluster.nodeCount;
+    b.cluster.compute.ramPerNodeGb = 512;
+    b.cluster.haRequired = !a.cluster.haRequired;
+    expect(nameOfEdits(a, b, t)).not.toMatch(/Room for guests|vCPU/);
+    expect(nameOfEdits(a, b, t)).toMatch(/RAM/);
   });
 
   it('calls the firewall files of a change after the customer', () => {
@@ -101,3 +108,61 @@ describe('a server that leaves', () => {
     expect(during).toEqual([check().score, names()]);
   });
 });
+
+describe('Undo after a look at the other customer', () => {
+  it('is there again, with the service behind it and a cluster that was read', () => {
+    const data: Record<string, string> = {};
+    const storage = { getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v), removeItem: (k: string) => void delete data[k], keys: () => Object.keys(data) }; // prettier-ignore
+    let tick = Date.parse('2027-01-01T12:00:00Z');
+    const now = () => new Date((tick += 1000));
+    const store = createProjectStore(storage, now);
+    const lib = createProjectLibrary(store, storage, () => crypto.randomUUID(), now);
+    const history = createDesignHistory(
+      store,
+      () => 'network',
+      now,
+      undefined,
+      () => store.place.key ?? '',
+    );
+    let open = lib.getIndex().activeId;
+    lib.subscribe(() => {
+      if (lib.getIndex().activeId === open) return;
+      open = lib.getIndex().activeId;
+      history.opened();
+    });
+    const add = (name: string, at: string) => {
+      const r = importCluster(fakeCluster() as never, createDefaultProject(new Date(at)));
+      if (!r.ok) throw new Error(r.error);
+      const p = structuredClone(r.project);
+      Object.assign(p.config.meta, { name, running: true });
+      p.config.cluster.compute.loadFrom = 'guests';
+      expect(lib.add(p).ok).toBe(true);
+      return lib.getIndex().activeId;
+    };
+    const first = add('Aebi', '2026-12-01T08:00:00Z');
+    // Made from the same file: of the same day, to the second.
+    const second = add('Brunner', '2026-12-01T08:00:00Z');
+    const s = () => store.getState();
+    s().startChange('Edits', { named: 'edits' });
+    tick += 5000;
+    s().updateCompute({ ramPerNodeGb: 512 });
+    tick += 5000;
+    s().updateSwitch({ vlan8021q: !s().config.network.switch.vlan8021q });
+    expect(history.view().count).toBe(2);
+    lib.switchTo(first);
+    expect(history.view().count).toBe(0);
+    lib.switchTo(second);
+    expect(history.view().count).toBe(2);
+    // The service hands out its copy of what was saved.
+    lib.put(second, parseProjectFileOk(serializeProject(lib.read(second)!, new Date(tick))));
+    expect(history.view().count).toBe(2);
+    history.undo();
+    history.undo();
+    expect(history.view().count).toBe(0);
+  });
+});
+const parseProjectFileOk = (text: string) => {
+  const r = parseProjectFile(text);
+  if (!r.ok) throw new Error(r.errors.join());
+  return r.project;
+};

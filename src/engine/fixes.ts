@@ -1,11 +1,19 @@
+import { switchLoop } from './switchLoop.ts';
 import { checkOf } from './designCheck.ts';
 import { linkedPairs } from './peerFailure.ts';
-import { peerPairs } from './cables.ts';
-import { withSecondLink } from './plugIn.ts';
+import { peerPairs, plainLinks } from './cables.ts';
+import { NIC_SPEED_GBPS } from '../model/derive.ts';
+import { withEvenLink, withSecondLink } from './plugIn.ts';
 import { budget } from './budget.ts';
 import { withSwitchJack } from '../model/jacks.ts';
 import { withoutCable } from '../model/noCable.ts';
-import { type SwitchFace, slowSlots, type Plugged, switchFaces } from './switchFaces.ts';
+import {
+  type SwitchFace,
+  slowSlots,
+  type Plugged,
+  switchFaces,
+  withoutItems,
+} from './switchFaces.ts';
 import { withUsualPorts } from './devicePorts.ts';
 import { reachesBoth } from './switchFailure.ts';
 import { isTwoSites } from '../model/derive.ts';
@@ -91,6 +99,7 @@ export const FIX_IDS = [
     'fastStorage',
     'twoNetworks',
     'pairCables',
+    'oneWay',
     'rackLengths',
     'fibre',
     'oneNetwork',
@@ -473,10 +482,30 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   pairCables: (c) => {
     // Two that cannot act as one have a plain cable: they get another one.
     const plain = linkedPairs(c).find((x) => x.cables === 1 && x.pair.every((i) => i < 2) && !peerPairs(c).some((p) => p.toSorted().join() === x.pair.toSorted().join())); // prettier-ignore
-    if (plain) return withSecondLink(c, plain.pair);
+    if (plain) {
+      const loops = (x: ProjectConfig) => switchLoop(x, planNetwork(x)) !== null;
+      const second = withSecondLink(c, plain.pair);
+      if (!loops(second)) return second;
+      // No port of that speed is left: two slower ones are a bundle, one of each is a loop.
+      const even = withEvenLink(c, plain.pair);
+      return even && !loops(even) ? even : null;
+    }
     const rest = { ...c.network.switch };
     delete rest.pairCables;
     return withNetwork(c, { switch: rest });
+  },
+  /** Takes out cables between two switches until there is one way, the slowest and the last ones first. */
+  oneWay: (c) => {
+    const isLoop = (x: ProjectConfig) => switchLoop(x, planNetwork(x)) !== null;
+    let next = c;
+    while (isLoop(next)) {
+      const faces = switchFaces(next, planNetwork(next), {}, 'en', true);
+      const speed = (id: string) => NIC_SPEED_GBPS[faces.flatMap((f) => f.cables).find((k) => k.key === id)?.speed ?? '1G']; // prettier-ignore
+      const link = plainLinks(next).toReversed().sort((a, b) => speed(a.ends[0]) - speed(b.ends[0]))[0]; // prettier-ignore
+      if (!link || !next.switchFaces) return null;
+      next = { ...next, switchFaces: withoutItems(next.switchFaces, link.ends) };
+    }
+    return next === c ? null : next;
   },
   rackLengths: withRackLengths,
   fibre: withFibreForLong,
@@ -489,6 +518,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'storage.san-one-network': ['twoNetworks'],
   'storage.paths-one-bond': ['oneNetwork'],
   'network.pair-one-cable': ['pairCables'],
+  'network.switch-loop': ['oneWay'],
   'network.cable-too-long': ['fibre', 'rackLengths'],
   'cluster.pve-eol': ['pve9'],
   'quorum.site-loss': ['qdevice', 'qdeviceRoomC', 'managementBoth'],

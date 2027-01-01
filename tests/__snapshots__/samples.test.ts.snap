@@ -3042,6 +3042,9 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -7183,6 +7186,9 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -11475,6 +11481,9 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -15407,6 +15416,9 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -19256,6 +19268,9 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -24125,6 +24140,9 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -24384,7 +24402,7 @@ exports[`sample projects > 4-server cluster with iSCSI SAN > exports to Markdown
 
 Proxmox VE 9 deployment plan · generated by StrataProx on 2026-12-17
 
-**Health:** 92/100 · **HA ready** — Survives 2 server failures with quorum. · **Progress:** 0 of 74 steps done
+**Health:** 92/100 · **HA ready** — Survives 2 server failures with quorum. · **Progress:** 0 of 75 steps done
 
 ## 1. Overview
 
@@ -29005,6 +29023,9 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password
@@ -29096,7 +29117,15 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 4 of 5 votes remain (quorum needs 3): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 47 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
+- [ ] **3. Failover test: a controller of san-lvm fails** — In a maintenance window, let the active controller hand over in the web interface of the storage, or pull its cables. Keep a VM on it writing. Expect: The VM disks on san-lvm go on over the paths to its other controller. Until multipath has changed over, for some seconds, they wait. It works only if the other controller has cables of its own to the switches the servers use. Give it back in the web interface; both controllers must be healthy.
+
+  \`\`\`sh
+  # on pve1
+  pvesm status
+  multipath -ll
+  \`\`\`
+
+- [ ] **4. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 4 of 5 votes remain (quorum needs 3): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 47 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -29105,7 +29134,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ha-manager status
   \`\`\`
 
-- [ ] **4. Failover test: a boot disk on pve1 fails** — On pve1, take one disk of the boot mirror offline (or pull it, if it is hot-swap). Expect: pve1's boot mirror runs on one disk: replace it soon, the next failure stops the server. Afterwards \`zpool online rpool <DISK>\` and wait until the resilver has finished.
+- [ ] **5. Failover test: a boot disk on pve1 fails** — On pve1, take one disk of the boot mirror offline (or pull it, if it is hot-swap). Expect: pve1's boot mirror runs on one disk: replace it soon, the next failure stops the server. Afterwards \`zpool online rpool <DISK>\` and wait until the resilver has finished.
 
   \`\`\`sh
   # on pve1
@@ -29114,7 +29143,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   zpool status rpool
   \`\`\`
 
-- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -29122,7 +29151,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **7. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -29130,9 +29159,9 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond1
   \`\`\`
 
-- [ ] **7. Test a restore** — Restore one VM (and one file via file-level restore) to prove backups are usable. Document how long it took.
+- [ ] **8. Test a restore** — Restore one VM (and one file via file-level restore) to prove backups are usable. Document how long it took.
 
-- [ ] **8. Export and file the documentation** — Export this plan as Markdown/PDF, include accepted risks, and store credentials, subscription keys and encryption keys in your password vault.
+- [ ] **9. Export and file the documentation** — Export this plan as Markdown/PDF, include accepted risks, and store credentials, subscription keys and encryption keys in your password vault.
 
 ## 6. Operation
 
@@ -30959,6 +30988,9 @@ msg 'Still by hand (see the plan): the second factor (page “Operation”).'
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
+  # On Windows, in PowerShell, these two lines do the same:
+  #   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }
+  #   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@10.10.10.11 "cat >> /root/.ssh/authorized_keys"
   ssh -o BatchMode=yes root@10.10.10.11 hostname   # must show the host name without asking for the root password
   printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/10-strataprox.conf && sshd -t && systemctl reload ssh   # on every server
   sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # passwordauthentication no; permitrootlogin without-password or prohibit-password

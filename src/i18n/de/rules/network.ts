@@ -106,8 +106,8 @@ export const network: Translation<typeof en> = {
     label: 'Switches, die als einer arbeiten, haben zwei Kabel dazwischen',
     title: 'Ein Kabel hält zwei Switches zusammen',
     titlePlain: 'Nur ein Kabel zwischen den beiden Switches',
-    detailPlain:
-      'Sie können nicht als einer arbeiten, darum benutzt jeder Server einen davon und wechselt nur, wenn sein eigenes Kabel ausfällt. Bricht das Kabel zwischen den Switches, bleiben alle Kabel der Server verbunden: Nichts wechselt, und was am anderen Switch benutzt wird, ist unerreichbar. Auch meldet nichts einen Fehler. Steck ein zweites Kabel ein und mach aus beiden ein Bündel (LAG).',
+    detailPlain: (lacp) =>
+      `Sie können nicht als einer arbeiten, darum benutzt jeder Server einen davon und wechselt nur, wenn sein eigenes Kabel ausfällt. Bricht das Kabel zwischen den Switches, bleiben alle Kabel der Server verbunden: Nichts wechselt, und was am anderen Switch benutzt wird, ist unerreichbar. Auch meldet nichts einen Fehler. ${lacp ? 'Steck ein zweites Kabel gleicher Geschwindigkeit ein und mach aus beiden ein Bündel (LAG).' : 'Ein zweites Kabel wäre hier eine Schleife, denn ein Bündel braucht LACP, und diese Switches können es nicht: Leg ein Ersatzkabel daneben, oder nimm Switches mit LACP.'}`,
     detail:
       'Fällt es aus, glaubt jeder der beiden, er sei allein. Je nach Hersteller schaltet dann einer seine Ports ab, oder beide machen weiter, und die Bonds der Server gehen nicht mehr. Zwei Kabel verhindern das.',
   },
@@ -527,7 +527,7 @@ export const network: Translation<typeof en> = {
             case 'meshPorts':
               return `Das Full Mesh braucht ${p.expected} Mesh-Ports pro Server, zugewiesen ${p.got === 1 ? 'ist' : 'sind'} ${p.got}; Mesh-Verkehr läuft stattdessen über das geswitchte Netz.`;
             case 'lacpUnsupported':
-              return `${p.links.join(', ')} ${p.links.length === 1 ? 'nutzt' : 'nutzen'} LACP, der Switch kann aber kein LACP; active-backup wählen oder LACP am Switch aktivieren.`;
+              return `${p.links.join(', ')} ${p.links.length === 1 ? 'nutzt' : 'nutzen'} LACP, ${p.apart ? 'aber die beiden Switches können nicht als einer arbeiten: Ein Bündel über beide kommt nicht zustande. Nimm active-backup, oder Switches mit MLAG oder Stacking.' : 'der Switch kann aber kein LACP; active-backup wählen oder LACP am Switch aktivieren.'}`;
           }
         })
         .join(' '),

@@ -997,6 +997,9 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - Stops as today when a guest cannot move, a server does not answer, or Ceph is not well; never goes on by itself past the work somebody does by hand.
   - Where: `guided/UpdatesView.tsx` (`wholeNow`), `engine/roundScript.ts` (the `server` step of the updates).
 
+- _Left from round twenty-nine:_ carrying out a change from the app instead of copying its commands; setting up again when the
+  cluster is formed already; a new host key of a server StrataProx installed itself; the addresses of containers in the address list (the plan does not get the guests);
+  cabling of a firewall that is only assumed; `pve@home.arpa` as the sender.
 - _Left from round twenty-eight:_ HA, and backups of several guests, in one go; the SDN zone in the papers of an
   imported cluster whose VMs do not use it (a read does not keep it, the collector would have to); telling
   whoever lost after “Use mine”, and who deleted a project.
@@ -1134,6 +1137,14 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What round twenty-nine found** (asked 2027-01-01). Eight testers, 70 findings; what several of them met in different words had one cause each, and that was fixed:
+  - **Proof instead of ticks** (`repairProof.ts`): each step of a disk is done, not done or not known, by what the reads say. A tick the read disproves is taken back. `putBack.ts` settles a cancelled one.
+  - **Counted once** (`guestLoad.ts`, `compute.counted`): disks of all guests and of the VMs still to move, in the design itself like RAM and vCPU. `backupDataTb` has no second source any more. Nobody edits it, so undo, “What changed” and the compare leave it out.
+  - **By place, not by date**: two projects from one file have the same `createdAt`; undo and prepared changes ask where a project is stored.
+  - **Two controllers are two devices** (`model/nasControllers.ts`): four cables, a bond for each, and both carry the network.
+  - **What a cable takes along** (`peerFailure.ts`): `otherSwitch` says what a server loses on its other port; the cable between two switches is in the simulation, the tests and on the sheet. A second cable is only offered where it makes a bundle.
+  - **The newest read wins** for storages all servers share; the one of a dead server knew backups that were gone.
+  - **Where it is settled**: every open point of the handover has its place (`OpenPoint.at`).
 - ✅ **What was left before round twenty-nine** (asked 2027-01-01). The repair of a Ceph disk has four steps
   (out, destroy, swap, take in) and that of a boot disk three (swap, copy, make it bootable); a read proves each
   one (`changeChecks.ts`) but the last of the boot disk, which no read can see. Text that was typed and not saved

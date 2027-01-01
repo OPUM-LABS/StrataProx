@@ -35,6 +35,9 @@ export const verify: Translation<typeof en> = {
     `Alle Ports von ${link} gehen zu ${name}. Fällt dieser Switch aus, ist der ganze Link weg`,
   ringsTogether: (name) =>
     `Beide Corosync-Links gehen zu ${name}. Fällt dieser Switch aus, verliert der Server den Cluster`,
+  vnets: 'Jedes VNet ist da',
+  vnetsMissing: (ids) =>
+    `VNet nicht da: ${ids}. Leg es an und klick auf „Anwenden“ (Rechenzentrum → SDN), sonst haben seine VMs kein Netz`,
   bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,
   serverNets: (names) => `Nicht in der Planung: die Linux VLANs ${names}`,
   moreBridges: (names) => `Nicht in der Planung: die Bridges ${names}`,

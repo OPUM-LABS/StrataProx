@@ -583,9 +583,12 @@ export const guests: Translation<typeof en> = {
       on: (nodes) => `auf ${nodes}`,
       hint: 'Fehlt es? In Proxmox VE: Speicher → ISO-Images → Von URL herunterladen, dann die Server neu lesen.',
       noServers: 'Das ISO wählst du, sobald die Server laufen und gelesen sind.',
+      byHand: 'Oder schreib, wo sie liegt',
+      byHandHint:
+        'Speicher, `:iso/` und der Name der Datei, z. B. local:iso/windows-server-2025.iso',
       driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt.',
       unread:
-        'Lies die Server mit dem aktuellen Sammelskript neu, dann kannst du das ISO hier wählen.',
+        'Noch kein Server hat gesagt, welche ISO-Dateien es gibt. Leg die Datei auf einen: Klick in Proxmox VE auf einen Server, dann auf seinen Speicher „local“ → ISO-Images → Hochladen oder Von URL herunterladen. Dann lies die Server neu und wähl sie hier.',
     },
     key: {
       title: 'Dein öffentlicher SSH-Schlüssel',

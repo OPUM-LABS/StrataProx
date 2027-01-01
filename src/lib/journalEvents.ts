@@ -3,15 +3,15 @@ import type { UserRole } from './serviceTypes.ts';
 
 /** The log of who did what (service/journal.ts): what there is to be written in it, by kind. */
 export const JOURNAL = {
-  signIns: ['in', 'recovery', 'out', 'setup', 'failed', 'password', 'authenticator', 'codes', 'ended', 'unlocked'], // prettier-ignore
+  signIns: ['in', 'recovery', 'out', 'setup', 'failed', 'password', 'authenticator', 'codes', 'ended', 'unlocked', 'notUnlocked'], // prettier-ignore
   people: ['userAdded', 'userRole', 'userInvited', 'userRemoved', 'ownName'],
   customers: ['customerAdded', 'customerRemoved', 'customerRenamed', 'customerNumbered', 'customerMail', 'customerLogo', 'customerStart', 'projectMoved', 'connectionMoved', 'fitChanged', 'fitAccepted', 'fitTakenBack'], // prettier-ignore
-  projects: ['projectAdded', 'projectChanged', 'clusterTaken', 'changeBegun', 'changeDone', 'changeDropped', 'projectNumbered', 'projectDeleted', 'versionRestored', 'versionNamed', 'projectBack', 'projectPurged'], // prettier-ignore
+  projects: ['projectAdded', 'projectChanged', 'clusterTaken', 'changeBegun', 'changeDone', 'changeDropped', 'recordSigned', 'recordBack', 'planApproved', 'approvalBack', 'projectNumbered', 'projectDeleted', 'versionRestored', 'versionNamed', 'projectBack', 'projectPurged'], // prettier-ignore
   files: ['fileAdded', 'fileChanged', 'fileRemoved', 'fileBack', 'filePurged', 'filesFolder'],
   snippets: ['snippetAdded', 'snippetChanged', 'snippetRemoved'],
   connections: ['connectionAdded', 'connectionRenewed', 'connectionEnded', 'connectionRemoved', 'deviceEntered', 'serverRead', 'readStopped', 'serverLooked', 'clusterRead', 'oldVmsRead'], // prettier-ignore
   servers: ['script', 'scriptAnswered', 'scriptStopped', 'guestCreated', 'guestTried', 'roundStep'],
-  staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady', 'readingStarted', 'readingEnded'], // prettier-ignore
+  staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady', 'backupLater', 'readingStarted', 'readingEnded'], // prettier-ignore
   security: ['holesOn', 'holesOff', 'holeAccepted', 'holeTakenBack'],
   backups: ['backupMade', 'backupFetched', 'backupUploaded', 'backupOpened', 'backupRestored', 'backupDeleted', 'backupOn', 'backupOff', 'backupPassphrase', 'backupTarget', 'backupTargetOff'], // prettier-ignore
   settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'licenceAdded', 'licenceRemoved', 'brandChanged', 'startChanged', 'schedule', 'zone', 'certificate', 'certificateOwn', 'newerOn', 'newerOff'], // prettier-ignore

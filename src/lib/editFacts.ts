@@ -13,6 +13,8 @@ export interface EditFact {
   to: string | null;
 }
 
+/** More settings than these are a list, which the page has below. */
+const FEW = 3;
 /** What differs between two designs, the most telling first: for the question and for a name. Pure. */
 export function editFacts(
   before: ProjectConfig,
@@ -29,22 +31,41 @@ export function editFacts(
     ...moves,
     ...changePicture(before, after, [], {}, locale, undefined, servers).facts,
   ];
-  if (known.length > 0) return known;
-  // What does not show in the numbers of the cluster: the settings themselves.
+  // The settings themselves: “high availability: on” says more than the room for guests it takes.
   const as = (config: ProjectConfig) => ({ config }) as ProjectData;
-  return whatChanged(as(before), as(after), t).map((c, i) => ({
-    ...{ group: String(i), label: c.label, from: c.from || null, to: c.to || null },
+  const set = whatChanged(as(before), as(after), t).map((c, i) => ({
+    ...{ group: `set ${i}`, label: c.label, from: c.from || null, to: c.to || null },
   }));
+  if (known.length === 0) return set;
+  const few = set.length <= FEW ? set.filter((s) => !known.some((k) => k.label === s.label || (k.from === s.from && k.to === s.to))) : []; // prettier-ignore
+  return [...few, ...known];
 }
 
 const MAX = 80;
-/** A change nobody has named: the first thing it does, and how many more. */
-export function nameOfEdits(facts: readonly EditFact[], t: Messages): string {
-  const [first] = facts;
+/** So many settings are named before it says how many more. */
+const NAMED = 3;
+/**
+ * A change nobody has named is called after the settings somebody changed, in the words of their
+ * fields: what follows from them, such as the room for the guests, says nothing (round 29).
+ */
+export function nameOfEdits(before: ProjectConfig, after: ProjectConfig, t: Messages): string {
+  const as = (config: ProjectConfig) => ({ config, guests: [] }) as unknown as ProjectData;
+  const rows = whatChanged(as(before), as(after), t);
+  const [first] = rows;
   if (!first) return t.projects.change.editsName;
-  const more = facts.length > 1 ? `, ${t.projects.whatChanged.more(facts.length - 1)}` : '';
-  const full = first.to ? `${first.label}: ${first.to}` : first.label;
-  // Rather the setting alone than half of its value.
-  const said = full.length > 60 ? first.label : full;
-  return said.slice(0, MAX - more.length) + more;
+  // The unit in a label, `RAM per server (GB)`, belongs behind the number.
+  const plain = (label: string) => label.replace(/ \([^()]*\)$/, '');
+  const unit = /\((GB|TB|VLAN)\)$/.exec(first.label)?.[1] ?? '';
+  if (rows.length === 1 && first.to && first.to !== '–' && first.to.length <= 30)
+    return `${plain(first.label)}: ${first.to}${unit && /^[\d.,]+$/.test(first.to) ? ` ${unit}` : ''}`.slice(
+      0,
+      MAX,
+    );
+  const labels = [...new Set(rows.map((r) => plain(r.label)))];
+  for (let n = Math.min(NAMED, labels.length); n > 0; n--) {
+    const more = labels.length > n ? `, ${t.projects.whatChanged.more(labels.length - n)}` : '';
+    const name = labels.slice(0, n).join(', ') + more;
+    if (name.length <= MAX || n === 1) return name.slice(0, MAX);
+  }
+  return t.projects.change.editsName;
 }

@@ -292,6 +292,8 @@ export interface EditDay {
   after: Version;
 }
 const EDIT_DAYS = 3;
+/** So often two can take turns on one day before it is told as one, without a name. */
+const MOST_TURNS = 12;
 
 /** The last days somebody changed the project, from its versions, the newest first. */
 export function editDays(all: readonly Version[]): EditDay[] {
@@ -307,8 +309,19 @@ export function editDays(all: readonly Version[]): EditDay[] {
       const earlier = list.find((x) => x.day < day)?.v;
       const before = [...(earlier ? [earlier] : []), ...own.slice(1).reverse()];
       if (before.length === 0) return [];
-      const people = own.flatMap((v) => (!v.byRead && v.by ? [v.by] : []));
-      return [{ at: after.savedAt, who: [...new Set(people)].join(', '), before, after }];
+      const saved = own.filter((v) => !v.byRead);
+      const people = new Set(saved.flatMap((v) => (v.by ? [v.by] : [])));
+      if (people.size <= 1) return [{ at: after.savedAt, who: [...people].join(), before, after }];
+      // Several worked on it: each is named beside what they did themselves, never beside the rest.
+      const out: EditDay[] = [];
+      own.forEach((v, i) => {
+        if (v.byRead || own[i - 1]?.by === v.by) return;
+        let end = i;
+        while (own[end + 1] && own[end + 1]!.by === v.by) end++;
+        const was = own[end + 1] ?? earlier;
+        if (was) out.push({ at: v.savedAt, who: v.by ?? '', before: [was], after: v });
+      });
+      return out.length <= MOST_TURNS ? out : [{ at: after.savedAt, who: '', before, after }];
     });
 }
 

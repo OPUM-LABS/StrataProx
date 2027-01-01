@@ -1,3 +1,4 @@
+import { hasTwoControllers } from '../model/nasControllers.ts';
 import { shortHash } from '../lib/shortHash.ts';
 import { islandsOf } from './switchNet.ts';
 import { asOneOpen } from './haveAnswers.ts';
@@ -971,7 +972,7 @@ export function billOfMaterials(
       add('san', 'other', 1, `${t.san}, ${usable}`, cabled(mainId, t.sharedReason), { ...usableOpen, as: `${sharedCapacityTb || 'open'}` }); // prettier-ignore
   }
   if (config.storage.primary === 'shared-file')
-    add('nas', 'other', 1, `${t.nas}, ${usable}`, cabled(mainId, t.sharedReason), { ...usableOpen, as: `${sharedCapacityTb || 'open'}` }); // prettier-ignore
+    add('nas', 'other', 1, `${t.nas}${hasTwoControllers(config) ? `, ${t.twoControllers}` : ''}, ${usable}`, cabled(mainId, t.sharedReason), { ...usableOpen, as: `${sharedCapacityTb || 'open'}` }); // prettier-ignore
   if (unknownLocal)
     add(
       'local',
@@ -1089,11 +1090,16 @@ export function bomCsv(
   locale: Locale = 'en',
   /** What stands above the table: whom it is for, and what is open (orderDocument.ts). */
   head: readonly string[][] = [],
+  /** What somebody entered on the order list: which ones have to be exactly these. */
+  order: ProjectConfig['order'] = undefined,
 ): string {
   const t = MESSAGES[locale].engine.bom;
   const above = head.length > 0 ? `${head.map((r) => csvFile(r, [])).join('')}\r\n` : '';
+  // Without prices of one's own there is nothing to say of the tax; the empty columns are the dealer's.
+  const columns: string[] = [...t.csvHeader];
+  if (order) columns.splice(5, 0, t.document.exactHead);
   return `${above}${csvFile(
-    t.csvHeader,
+    columns,
     toOrder(lines).map((l) => [
       ...[
         // “Own lines” says nothing to a dealer.
@@ -1102,6 +1108,7 @@ export function bomCsv(
         l.each ?? l.perServer?.join(', ') ?? '',
         l.item,
         l.model ?? '',
+        ...(order ? [order.exact?.[l.key ?? l.id] ? t.document.exactly : ''] : []),
         l.reason,
         // To fill in, as the page says.
         ...['', ''],

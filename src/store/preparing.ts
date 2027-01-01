@@ -8,16 +8,16 @@ import { projectStore } from './projectStore.ts';
 const KEY = `${STORAGE_PREFIX}:preparing`;
 
 export function keepPreparing(): void {
-  const { config, openPrepared } = projectStore.getState();
+  const { openPrepared } = projectStore.getState();
   try {
     const [made, id] = (sessionStorage.getItem(KEY) ?? '').split('|');
-    if (id && made === config.meta.createdAt) openPrepared(id);
+    if (id && made === projectStore.place.key) openPrepared(id);
   } catch {
     // Without a storage for the tab it begins with the project itself.
   }
   projectStore.subscribe((s) => {
     try {
-      if (s.preparing) sessionStorage.setItem(KEY, `${s.config.meta.createdAt}|${s.preparing.id}`);
+      if (s.preparing) sessionStorage.setItem(KEY, `${projectStore.place.key}|${s.preparing.id}`);
       else sessionStorage.removeItem(KEY);
     } catch {
       // As above.

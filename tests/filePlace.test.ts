@@ -147,8 +147,8 @@ describe('the service', () => {
   });
 
   it('says what ends only to whoever may see it', async () => {
-    const a = await add({ project: NORD });
-    const b = await add({ customer: sued });
+    const a = await add({ project: NORD, kind: 'other' });
+    const b = await add({ customer: sued, kind: 'other' });
     for (const { id } of [a, b]) files.change({ id, until: '2027-03-31' });
     await add({});
     const seen = async (rights: Rights | 'admin') =>

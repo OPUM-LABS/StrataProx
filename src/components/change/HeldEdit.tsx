@@ -48,7 +48,7 @@ export function HeldEdit() {
   }, [held, config, guests, servers, locale]);
   if (!held) return null;
   // What it changes says more than that something was edited.
-  const name = nameOfEdits(facts, T);
+  const name = nameOfEdits(config, held.edit(config), T);
   return (
     <FormWindow title={repair ? t.held.repairTitle : t.held.title} onClose={() => answer('leave')}>
       <div className="flex flex-col gap-4 text-sm">

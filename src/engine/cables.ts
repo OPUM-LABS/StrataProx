@@ -1,3 +1,4 @@
+import { hasTwoControllers } from '../model/nasControllers.ts';
 import { routerCablesOf } from './routerCables.ts';
 import {
   backupRoom,
@@ -441,7 +442,7 @@ function devicesBeside(config: ProjectConfig, plan: NetworkPlan): Beside[] {
   };
   for (const p of planStorages(config).filter(onEthernet)) {
     const both = storageDualHomed(config, p) ? 2 : 1;
-    if (p.kind === 'shared-file') add('nas', `nas-${p.id}`, both, speedAt(p.addresses[0]), p.id); // prettier-ignore
+    if (p.kind === 'shared-file') add('nas', `nas-${p.id}`, hasTwoControllers(config, `nas-${p.id}`) ? both * 2 : both, speedAt(p.addresses[0]), p.id); // prettier-ignore
     if (p.kind === 'shared-block') {
       const arrays = p.main && isMetro(config.storage) ? 2 : 1;
       add('san', `san-${p.id}`, arrays * Math.max(p.paths, both), speedAt(p.addresses[0]), p.id); // prettier-ignore

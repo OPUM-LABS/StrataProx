@@ -9,6 +9,7 @@ import { withSwitchesLinked } from '../src/engine/plugIn.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
+import { withAbility } from '../src/model/switchEdit.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
 
 /** What Ulrike needed in round 28: two switches that cannot act as one, and a NAS with two controllers. */
@@ -16,7 +17,7 @@ import { createProjectStore } from '../src/store/projectStore.ts';
 const nas = (): ProjectConfig => {
   const c = SAMPLES.map((x) => x.build().config).find((x) => x.storage.primary === 'shared-file')!;
   c.network.switch.redundantSwitches = true;
-  c.network.switch.lacp8023ad = false;
+  c.network.switch = withAbility(c, 0, { with: null }).network.switch;
   c.cluster.haRequired = true;
   return withSwitchesLinked(c);
 };
@@ -48,6 +49,12 @@ describe('the cable between two switches that cannot act as one', () => {
     expect(linkedPairs(solved)[0]!.cables).toBe(2);
     expect(ids(solved)).not.toContain('network.pair-one-cable');
     expect(fails(solved, 'peer')[0]!.verdict).toBe('degraded');
+  });
+  it('gets no second one where the switches know no LACP: that would be a loop', () => {
+    const c = nas();
+    c.network.switch = withAbility(c, 0, { lacp: false }).network.switch;
+    const finding = evaluate(c, {}).findings.find((f) => f.ruleId === 'network.pair-one-cable')!;
+    expect(fixesFor({ ...SAMPLES[0]!.build(), config: c }, finding)).toEqual([]);
   });
   it('leaves no switch out of the tests', () => {
     const c = nas();

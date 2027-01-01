@@ -162,8 +162,9 @@ describe('what happened last', () => {
     ];
     const days = editDays(versions);
     expect(days.map((d) => [d.after.revision, d.before.map((v) => v.revision), d.who])).toEqual([
-      // The day before first; else the first ones of that day.
-      [null, [6, 7, 8], 'Kim, Alex'],
+      // Each beside what they did themselves (round 29).
+      [null, [8], 'Kim'],
+      [8, [7], 'Alex'],
       [5, [4], 'Kim'],
     ]);
     // A single version has nothing to be compared with.

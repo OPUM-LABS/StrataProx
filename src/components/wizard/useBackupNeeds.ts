@@ -10,16 +10,17 @@ export function useBackupNeeds() {
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const servers = useProject((s) => s.servers);
+  const moves = useProject((s) => s.moves);
   const facts = useProject((s) => s.backupServer);
   const t = useT();
   return useMemo(() => {
-    const project = { config, guests, servers };
+    const project = { config, guests, servers, moves };
     const counted = backupGuests(project);
     return {
       counted,
       /** Data that goes to the backup server; null = nobody knows. */
-      dataTb: backupDataTb(config, counted?.dataTb),
-      size: backupSize(config, counted?.dataTb),
+      dataTb: backupDataTb(config),
+      size: backupSize(config),
       now: datastoreNow(project, facts),
       storage: (id: string) => ({
         need: storageBackups(config, id, (job) => backupGuests(project, job)?.dataTb || null),
@@ -30,5 +31,5 @@ export function useBackupNeeds() {
         return t.common.num(String(Math.round(n * digits) / digits));
       },
     };
-  }, [config, guests, servers, facts, t]);
+  }, [config, guests, servers, moves, facts, t]);
 }

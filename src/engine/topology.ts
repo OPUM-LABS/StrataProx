@@ -1,3 +1,4 @@
+import { linkedPairs } from './peerFailure.ts';
 import { simulateReal } from './onServers.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import { portLost } from './lostParts.ts';
@@ -2477,6 +2478,16 @@ export function buildTopology(
         for (const l of lanes) if (l.link && links.has(l.link)) Object.assign(l, { failed: true, detail: t.failure.laneDown }); // prettier-ignore
       }
     }
+  }
+  if (sc?.kind === 'peer') {
+    const gone = isl.find((l) => l.pair.every((i) => sc.pair.includes(i)));
+    const line = edges.find((e) => e.id === gone?.id);
+    if (
+      line &&
+      linkedPairs(config).some((x) => x.cables === 1 && x.pair.every((i) => sc.pair.includes(i)))
+    )
+      // prettier-ignore
+      Object.assign(line, { failed: true });
   }
   // Everything else the failure takes down (lostParts): servers, ports, storage, paths.
   if (failure) {

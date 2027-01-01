@@ -201,7 +201,7 @@ export const topology = {
       `${host}: ${link} is down, as all of its cables go there.`,
     loses: (host: string, what: string) => `${host} loses: ${what}.`,
     haStays:
-      'Its Corosync goes on, so HA takes the server for well and moves none of its VMs. They cannot be moved either, as it reaches nobody. Switch it off at its remote maintenance or its button: then HA starts them on the others.',
+      'Its Corosync goes on, so HA takes the server for well and moves none of its VMs. They cannot be moved either, as it reaches nobody. Switch it off at its button, or at its remote maintenance if that still answers: then HA starts them on the others.',
     ringsOnIt: (host: string) =>
       `${host}: Corosync has no link left, as all of its cables go there. The server is on its own.`,
     noRingCable: (host: string) =>
@@ -278,11 +278,16 @@ export const topology = {
       either: (id: string, sw: string, other: string, disks: boolean) =>
         `${id} has ports on both. If it is active on Switch ${other} at that moment, the servers, which use Switch ${sw}, no longer reach it${disks ? ', and VM disks there stall' : ''}. Set its preferred port to Switch ${sw}.`,
       backup: 'The backup server is out of reach: backups pause.',
+      backupEither: (sw: string, other: string) =>
+        `The backup server has ports on both. If it is active on Switch ${other} at that moment, the servers, which use Switch ${sw}, no longer reach it, and backups pause.`,
       qdevice: 'The QDevice is out of reach: its vote is missing until the cable is back.',
       routerVms: (sw: string) =>
         `The router hangs on the other switch: the VMs, which use Switch ${sw}, lose the internet and the other networks.`,
-      routerManagement:
-        'The router hangs on the other switch: the web interface and SSH are reached only from the same network.',
+      routerManagement: (sw: string) =>
+        `The router hangs on the other switch: the web interface and SSH are reached only from devices at Switch ${sw}.`,
+      others: (sw: string, list: string) =>
+        `Also without the router, as it hangs on Switch ${sw}: ${list}.`,
+      maintenance: (hosts: string) => `the remote maintenance of ${hosts}`,
       nothing: 'Everything the servers need is on the switch they use: nothing stops.',
       second:
         'A second cable between the two switches, as one bundle (LAG), takes this failure away.',
@@ -294,8 +299,13 @@ export const topology = {
       stops: (id: string) =>
         `The disks of all VMs on ${id} are gone: every VM there stands still until it is back.`,
       servers: 'The servers themselves go on, and HA cannot help: no server reaches the disks.',
+      pathsLeft: (id: string) =>
+        `The VM disks on ${id} go on over the paths to its other controller. Until multipath has changed over, for some seconds, they wait.`,
       takesOver: (id: string) =>
         `The other controller of ${id} takes over its address. Until then, for some seconds, the VM disks wait.`,
+      hasPorts: 'In this plan it has cables of its own to the switches, so this works.',
+      noPorts: (id: string) =>
+        `The other controller of ${id} has no cable of its own in this plan: all its ports are in one bundle. So every VM there stands still. Give each controller ports of its own under Networking → Server ports.`,
       itsPorts:
         'It works only if the other controller has cables of its own to the switches the servers use.',
     },
@@ -431,6 +441,11 @@ export const topology = {
         `${host}'s ${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : 'as fast as before, but '}no further redundancy.`,
       lacp: 'LACP drops the port from the bond; traffic moves to the other port within seconds.',
       activeBackup: 'active-backup switches to the other port; nothing else changes.',
+      changesOver: 'active-backup switches to the other port, and that one is at the other switch.',
+      alone: (host: string, from: string, to: string) =>
+        `If it was the cable to Switch ${from}: no cable leads from there to Switch ${to}, so ${host} reaches nothing that is used at Switch ${from}: the other servers, their VMs and a storage there.`,
+      slowWay: (host: string, from: string, line: string) =>
+        `If it was the cable to Switch ${from}: ${host} then reaches everything at Switch ${from} only over the cable between the switches, ${line}. A storage there gets slow for its VMs.`,
       meshRerouted: (a: string, b: string) =>
         `${a} and ${b} reach each other through another server: one more hop, and that server's cables carry both.`,
       meshCut: (a: string, b: string, pair: boolean) =>

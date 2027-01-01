@@ -34,7 +34,7 @@ import type { NetworkPlan } from './networkGenerator.ts';
 import { switchesInOrder } from './rackPlan.ts';
 import { networkOfDevice, planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
-import { deviceLink } from './devicePorts.ts';
+import { controllerAt, deviceLink } from './devicePorts.ts';
 import { routerCables, deviceSwitches } from './switchFailure.ts';
 import {
   goesInto,
@@ -288,7 +288,8 @@ function cablesOf(
       const n = pair ? i % (run.count / 2) : i;
       const index = homes[n % homes.length]!;
       const device = nameOf(`${run.key}${array}`);
-      const port = run.count > 1 ? t.port(n + 1) : '';
+      const at2 = controllerAt(config, run.key!, run.count, n + 1);
+      const port = at2 ? t.portAt(at2, n + 1) : run.count > 1 ? t.port(n + 1) : '';
       const { first, lag } = deviceLink(config, run.key!, run.count, n + 1);
       // What it is reached at is on its first port, and on those that work with it.
       const network = first ? networkOf(run, n) : null;

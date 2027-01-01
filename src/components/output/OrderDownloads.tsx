@@ -1,3 +1,4 @@
+import { allNodes } from '../../engine/networkRenderer.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { customerOfProject, withPaperCustomer, paperName } from '../../lib/paperCustomer.ts';
@@ -18,7 +19,7 @@ const OFFICE = 'application/vnd.openxmlformats-officedocument';
 /** The order for the sales department, as Excel and as Word. */
 export function OrderDownloads({
   lines,
-  about = '',
+  about: of = '',
   rest = false,
 }: {
   /** Worded for them, in the language of the documents. */
@@ -29,6 +30,9 @@ export function OrderDownloads({
   rest?: boolean;
 }) {
   const config = useProject((s) => s.config);
+  // A change is often called after a server, whose name is none of the dealer's business.
+  const hosts = allNodes(config).map((n) => n.hostname);
+  const about = hosts.some((h) => of.includes(h)) ? '' : of;
   const ui = useLocale();
   const brand = useBrand();
   const { findings } = useEvaluation();
@@ -87,7 +91,7 @@ export function OrderDownloads({
           onClick={() =>
             downloadText(
               name('csv'),
-              bomCsv(lines(locale), locale, orderHead(document())),
+              bomCsv(lines(locale), locale, orderHead(document()), config.order ?? {}),
               'text/csv',
             )
           }

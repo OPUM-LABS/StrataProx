@@ -1,4 +1,4 @@
-import { orderOfChange } from '../../lib/orderOfChange.ts';
+import { leftToOrder } from '../../lib/orderOfChange.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import {
@@ -53,7 +53,7 @@ export function PassOnCard() {
   /** What the sales department is to order, in their words. */
   const lines = (l: Locale) =>
     change
-      ? orderOfChange(change, project, l, true)
+      ? leftToOrder(change, project, l, true)
       : billOfMaterials(builtConfig(config, project), network, l, { forSales: true });
   const wanted = toOrder(lines(ui));
 

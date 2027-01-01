@@ -1,5 +1,6 @@
+import { orderDocument, orderHead } from './orderDocument.ts';
 import { fileFor } from './scriptFor.ts';
-import { orderOfChange } from '../lib/orderOfChange.ts';
+import { leftToOrder } from '../lib/orderOfChange.ts';
 import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
 import { describedProject } from './asBuilt.ts';
@@ -227,8 +228,9 @@ function changeFiles(
         if (!isSetup(f.download)) add(`change/${f.download}`, f.code, f.download.endsWith('.sh'));
   }
   add('change/change-plan.md', `${out.join('\n').trimEnd()}\n`);
-  const order = orderOfChange(change, { config, servers, guests }, locale);
-  if (order.length > 0) add('change/order.csv', bomCsv(order, locale));
+  const order = leftToOrder(change, { config, servers, guests }, locale, true);
+  if (order.length > 0)
+    add('change/order.csv', bomCsv(order, locale, orderHead(orderDocument(config, order, locale)), config.order)); // prettier-ignore
 
   // Only for servers that are not in use yet, or are installed again after a failure. By
   // number, as the plan counts them: one that only gets another name stays in use.

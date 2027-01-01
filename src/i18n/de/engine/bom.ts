@@ -252,6 +252,7 @@ export const bom: Translation<typeof en> = {
   offsiteReason: 'zweiter PBS oder Speicher für die externe Kopie',
   san: 'SAN mit 2 Controllern',
   nas: 'NAS',
+  twoControllers: 'mit zwei Controllern',
   sharedReason: 'gemeinsamer Speicher für die VM-Disks',
   forStorage: (id, reason) => `${id}: ${reason}`,
   localZfs: 'Disk-Satz für einen lokalen ZFS-Pool (einer pro Server)',
@@ -309,6 +310,8 @@ export const bom: Translation<typeof en> = {
     forStorage: (_id, reason) => reason,
   },
   document: {
+    exactHead: 'Genau dieses',
+    exactly: 'genau dieses, kein gleichwertiges',
     title: 'Anfrage für eine Offerte',
     project: 'Projekt',
     to: 'An',

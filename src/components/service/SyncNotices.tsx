@@ -1,3 +1,4 @@
+import { noticeText } from '../../lib/noticeText.ts';
 import { useState } from 'react';
 import { whatChanged, pathLabel, valueText } from '../../engine/whatChanged.ts';
 import { useT } from '../../i18n/index.ts';
@@ -38,13 +39,7 @@ export function SyncNotices({ notices }: { notices: readonly SyncNotice[] }) {
           onDismiss={() => serviceProjects()?.dismissNotices((n) => old.includes(n))}
         >
           {old.map((n, i) => (
-            <p key={i}>
-              {(t[n.kind as 'conflict'] as (...a: string[]) => string)(
-                n.name,
-                n.variant,
-                n.by || t.somebody,
-              )}
-            </p>
+            <p key={i}>{noticeText(t, n)}</p>
           ))}
         </Banner>
       )}

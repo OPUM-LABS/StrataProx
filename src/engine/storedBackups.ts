@@ -4,15 +4,20 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 /** The backups that are there, by storage and by guest, as the servers list them. Pure. */
 
 /** Every storage once: all servers of a cluster see the shared ones. */
+/** Storages that are the same on every server. */
+const SHARED: ReadonlySet<string> = new Set(['pbs', 'nfs', 'cifs', 'cephfs', 'glusterfs']);
+
 export function storedBackups(reads: readonly ServerFacts[]): StoredBackups[] | null {
-  const told = reads.filter((f) => f.stored);
+  // The newest read first: of a storage all servers share, an old one tells of backups that are gone,
+  // or hides that last night's is missing (round 29, a server that had died since).
+  const told = reads.filter((f) => f.stored).toSorted((a, b) => b.collectedAt.localeCompare(a.collectedAt)); // prettier-ignore
   if (told.length === 0) return null;
   const by = new Map<string, StoredBackups>();
   for (const f of told)
     for (const s of f.stored!) {
       const before = by.get(s.storage);
       if (!before) by.set(s.storage, { ...s, guests: [...s.guests] });
-      else
+      else if (!SHARED.has(s.type))
         // A local storage of the same name holds other backups on each server.
         for (const g of s.guests) {
           const i = before.guests.findIndex((x) => x.id === g.id);

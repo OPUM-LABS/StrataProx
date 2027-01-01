@@ -253,6 +253,7 @@ export const bom = {
   offsiteReason: 'second PBS or storage for the offsite copy',
   san: 'SAN with 2 controllers',
   nas: 'NAS',
+  twoControllers: 'with two controllers',
   sharedReason: 'shared storage for the VM disks',
   forStorage: (id: string, reason: string) => `${id}: ${reason}`,
   localZfs: 'Disk set for a local ZFS pool (one per server)',
@@ -312,6 +313,8 @@ export const bom = {
   },
   /** The document for the sales department (src/engine/orderDocument.ts). */
   document: {
+    exactHead: 'Exactly this',
+    exactly: 'exactly this, no equivalent',
     title: 'Request for a quotation',
     project: 'Project',
     to: 'To',

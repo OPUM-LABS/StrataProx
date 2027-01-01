@@ -1,6 +1,7 @@
+import { useOpenItems } from './useOpenItems.ts';
 import { MovedPorts } from './MovedPorts.tsx';
 import { OtherPorts } from './ServerPorts.tsx';
-import { Plus, Trash2 } from 'lucide-react';
+import { Check, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { addressesSaid, asOneAnswer, isLater, withAddressesOpen, withAsOne, withOwnNetworkAt, withTyped } from '../../engine/haveAnswers.ts'; // prettier-ignore
 import { plannedServersJack, serversJack, switchJack, withOwnJack, withServersJack, withSwitchJack } from '../../model/jacks.ts'; // prettier-ignore
@@ -120,10 +121,28 @@ function OfServers() {
     return (
       <Row key={at.nodes.join()} label={label} field="network.have">
         <ServerKinds at={at} label={label} />
+        {i === 0 && <RightAsTheyAre />}
         {i === 0 && <OtherPorts above />}
       </Row>
     );
   });
+}
+
+/** What a new project starts with can be just right: then one press says so. */
+function RightAsTheyAre() {
+  const t = useT().netStart.have;
+  const change = useProject((s) => s.changeHardware);
+  const asked = useOpenItems().some((i) => i.kind === 'confirm' && i.id === 'ports');
+  if (!asked) return null;
+  return (
+    <Button
+      className="w-fit"
+      icon={<Check className="h-4 w-4" aria-hidden />}
+      onClick={() => change((c) => withTyped(c, 'ports'))}
+    >
+      {t.portsRight}
+    </Button>
+  );
 }
 
 function ServerKinds({ at, label }: { at: PortsOf; label: string }) {

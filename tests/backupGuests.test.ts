@@ -1,3 +1,4 @@
+import { withGuestLoad } from '../src/engine/guestLoad.ts';
 import { describe, expect, it } from 'vitest';
 import { backupGuests, datastoreNow } from '../src/engine/backupGuests.ts';
 import { backupDataTb, backupSize } from '../src/engine/backupSize.ts';
@@ -70,10 +71,12 @@ describe('what the backups hold', () => {
     const p = project(52);
     const { dataTb } = backupGuests(p)!;
     p.config.backup.dataTb = 0;
-    expect(backupDataTb(p.config, dataTb)).toBe(dataTb);
-    expect(backupSize(p.config, dataTb)?.dataTb).toBe(dataTb);
+    // Counted with the design: every page, the order list and the papers read the same number.
+    p.config = withGuestLoad(p.config, p.guests, p.servers);
+    expect(backupDataTb(p.config)).toBe(dataTb);
+    expect(backupSize(p.config)?.dataTb).toBe(dataTb);
     p.config.backup.dataTb = 7;
-    expect(backupDataTb(p.config, dataTb)).toBe(7);
+    expect(backupDataTb(p.config)).toBe(7);
   });
 
   it('says how full the datastore is', () => {

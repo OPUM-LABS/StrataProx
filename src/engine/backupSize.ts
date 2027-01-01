@@ -62,22 +62,23 @@ export interface BackupSize {
 }
 
 /**
- * The data the backups hold: the backup setting, else what the guests in them have (`guestsTb`,
- * backupGuests.ts), else the planned data of the storages. The checks go without the guests: what
- * nobody entered is no reason to call a datastore too small.
+ * The data the backups hold: the backup setting, else what the guests in them have (counted with the
+ * design, guestLoad.ts), else the planned data of the storages. One number for the page of the
+ * backups, the order list, the checks and the project after a loss.
  */
-export function backupDataTb(config: ProjectConfig, guestsTb = 0): number | null {
+export function backupDataTb(config: ProjectConfig): number | null {
   const own = config.backup.dataTb;
   if (own > 0) return own;
   const planned = guestsDataTb(config);
+  const guestsTb = config.cluster.compute.counted?.backupTb ?? 0;
   // A first VM on the list is not all there will be: until the cluster runs, the larger number counts.
   if (guestsTb > 0) return config.meta.running ? guestsTb : Math.max(guestsTb, planned ?? 0);
   return planned;
 }
 
 /** Null when the data size is unknown or nothing is ever pruned. */
-export function backupSize(config: ProjectConfig, guestsTb = 0): BackupSize | null {
-  const dataTb = backupDataTb(config, guestsTb);
+export function backupSize(config: ProjectConfig): BackupSize | null {
+  const dataTb = backupDataTb(config);
   const { retention, changeRatePct } = config.backup;
   if (dataTb === null) return null;
   const { span, changed } = walk(retention, changeRatePct / 100);
@@ -92,7 +93,7 @@ export function backupSize(config: ProjectConfig, guestsTb = 0): BackupSize | nu
 }
 
 /**
- * The backup server holds about as many backups of nearly every guest as the rules keep, and its
+ * The backup server holds about as many backups of most guests as the rules keep, and its
  * storage still has room: then what was read counts more than an estimate (round 28).
  */
 export function keepsAll(
@@ -106,7 +107,8 @@ export function keepsAll(
       const most = s.guests.filter((g) => g.count >= points * 0.8).length;
       return (
         !!at?.totalBytes &&
-        most >= s.guests.length * 0.8 &&
+        // Some of them were added to the job since: their first copy, the largest, is there as well.
+        most >= s.guests.length * 0.6 &&
         (at.usedBytes ?? 0) < at.totalBytes * DATASTORE_FILL
       );
     }),

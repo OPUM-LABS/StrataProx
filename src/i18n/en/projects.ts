@@ -646,6 +646,7 @@ export const projects = {
       look: 'Look at it',
       setting: 'To the setting',
       key: 'Printed and put away',
+      fileThere: 'It is on another computer',
       file: 'Download the rescue file',
       guests: 'Every guest is in a job',
       notes: 'It is written down',
@@ -722,8 +723,7 @@ export const projects = {
       },
       file: {
         title: 'A rescue file outside the cluster',
-        ok: (at: string) =>
-          `Downloaded on ${at}. Is it on another computer, away from the cluster?`,
+        ok: (at: string) => `Kept outside the cluster since ${at}.`,
         missing:
           'The design, the last read and the list of guests in one file. With it, any StrataProx can start the rebuild, also a new one. It has names and addresses in it, but no passwords.',
         old: (at: string) => `The last one is of ${at}. Download a new one.`,
@@ -1311,6 +1311,8 @@ export const projects = {
     cancelEdits: (edits: string) => `Edited since then, and dropped: ${edits}`,
     cancelOther: (who: string) =>
       `${who} began this change. It can be brought back under Projects → “Versions of this project”.`,
+    cancelSent: (n: number) =>
+      `${n === 1 ? '1 line was' : `${n} lines were`} ordered for it, and cancelling does not cancel the order. StrataProx keeps it in the history, and the next change begins with it.`,
     cancelConfirm:
       'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
     cancelPrepared: 'It stands under the prepared changes again, with what was edited since.',
@@ -1334,6 +1336,7 @@ export const projects = {
       'The design check finds these in the target but not in the cluster as it runs. Settle them before you start, or accept them knowingly.',
     network: 'Network changes',
     storage: 'Storage changes',
+    orderRest: 'To order still: the rest is ordered',
     order: 'To order for the target',
     rules: 'What the design check says about the target',
     rulesNew: 'New',
@@ -1389,7 +1392,10 @@ export const projects = {
       title: 'Finished changes',
       text: 'They also stand in the technical and the complete documentation.',
       note: 'Note',
+      undo: 'This takes it back on the servers:',
       settled: 'It is settled',
+      putBack: 'The last read shows every disk back in Ceph: nothing of it is left.',
+      notBack: 'The last read shows that a disk is still out.',
       notSettled: 'It is not settled after all',
       notePlaceholder: 'e.g. who did it, a ticket number, what to watch',
     },

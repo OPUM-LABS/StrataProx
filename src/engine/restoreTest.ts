@@ -1,4 +1,4 @@
-import { testCopies } from './testCopy.ts';
+import { hiddenIds } from './testCopy.ts';
 import {
   RestoreTestSchema,
   type ProjectConfig,
@@ -96,13 +96,11 @@ export const isVolume = (v: string): boolean => RestoreTestSchema.shape.volume.s
 
 /** A number nobody has: no guest, no template and no plan. */
 export function testId(config: ProjectConfig, servers: Servers, guests: readonly Guest[]): number {
-  const reads = Object.values(currentReads(servers));
   const taken = new Set([
     ...guests.map((g) => g.id),
     ...(readGuests(config, servers)?.guests ?? []).map((g) => g.id),
     // One that was forgotten has its number still.
-    ...testCopies(servers).map((g) => g.id),
-    ...reads.flatMap((f) => (f.templates ?? []).map((t) => t.id)),
+    ...hiddenIds(servers),
   ]);
   let id = FIRST_ID;
   while (taken.has(id)) id++;
@@ -114,7 +112,7 @@ export function roomiest(
   config: ProjectConfig,
   servers: Servers,
   memoryGb: number,
-): { host: string; fits: boolean | null } {
+): { host: string; fits: boolean | null; freeGb: number | null } {
   const running = (readGuests(config, servers)?.guests ?? []).filter((g) => g.running);
   const list = Object.values(currentReads(servers)).map((f) => ({
     host: f.host,
@@ -125,8 +123,12 @@ export function roomiest(
           running.filter((g) => g.node === f.host).reduce((n, g) => n + g.memoryGb, 0),
   }));
   const best = list.sort((a, b) => (b.free ?? -Infinity) - (a.free ?? -Infinity))[0];
-  if (!best) return { host: '', fits: null };
-  return { host: best.host, fits: best.free === null ? null : best.free >= memoryGb };
+  if (!best) return { host: '', fits: null, freeGb: null };
+  return {
+    host: best.host,
+    fits: best.free === null ? null : best.free >= memoryGb,
+    freeGb: best.free === null ? null : Math.floor(best.free),
+  };
 }
 
 /** Storages that can hold the copy, the one of the guest first. */

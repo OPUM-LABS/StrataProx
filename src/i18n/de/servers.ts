@@ -55,6 +55,13 @@ export const servers: Translation<typeof en> = {
     'Was seine laufenden Gäste höchstens nehmen dürfen. Der Rest ist für Proxmox VE und für Gäste, die hierher umziehen.',
   leastRam: (free, at) => `Am wenigsten freier RAM im letzten Monat: ${free} GB, am ${at}`,
   guestsOn: (n) => `Gäste darauf (${n})`,
+  were: {
+    title: (at) => `Waren darauf beim letzten Lesen vor dem Ausfall, ${at}`,
+    runsOn: (host) => `läuft jetzt auf ${host}`,
+    still: 'steht still',
+    nowhere: 'in keinem Lesen mehr',
+    wasOff: 'war schon aus',
+  },
   noGuests: 'Auf diesem Server ist kein Gast.',
   guestsUnknown: 'Welche Gäste darauf sind, hat noch kein Server gesagt.',
   running: 'läuft',

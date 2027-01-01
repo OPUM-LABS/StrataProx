@@ -1,3 +1,4 @@
+import { standOf } from '../../engine/moves.ts';
 import { Check, CheckCheck, ChevronRight, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { guestNetworks } from '../../engine/guestGuide.ts';
@@ -31,7 +32,8 @@ const parseDisks = (text: string, error: string): ParseResult<number[]> => {
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const parseId = integerParser(100, 999_999_999);
 const parseName = zodParser(MoveSchema.shape.name);
-const STATE: Record<Move['state'], string> = {
+const STATE: Record<ReturnType<typeof standOf>, string> = {
+  halfway: 'bg-red-500/15 text-red-900 dark:text-red-200',
   planned: 'bg-slate-500/15',
   moved: 'bg-amber-500/20 text-amber-900 dark:text-amber-200',
   confirmed: 'bg-emerald-500/20 text-emerald-900 dark:text-emerald-200',
@@ -76,7 +78,7 @@ export function MoveRow({
   const [who, setWho] = useState(v.who);
   const all = stepsOf(v).length;
   const over = stepsOf(v).filter((x) => stepsDone(v).has(x)).length;
-  const hints = moveHints(v);
+  const hints = moveHints(v, config);
   const time = downtime(v, config);
   const gb = sizeGb(v);
   const today = localDay(new Date());
@@ -118,8 +120,8 @@ export function MoveRow({
             )}
           </span>
         </button>
-        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATE[v.state]}`}>
-          {m.states[v.state]}
+        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATE[standOf(v)]}`}>
+          {m.states[standOf(v)]}
           {v.day &&
             `, ${new Date(`${v.day}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' })}`}
           {v.state === 'confirmed' && v.who && ` (${v.who})`}

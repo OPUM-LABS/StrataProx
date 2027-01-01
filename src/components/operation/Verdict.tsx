@@ -1,3 +1,4 @@
+import { useClusterState, useNow } from './useOperation.ts';
 import { CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { URGENCIES } from '../../engine/lineHelp.ts';
@@ -44,7 +45,12 @@ export function Verdict({
   const t = useT().output.operation.verdict;
   const { icon: Icon, box, className } = LOOK[verdict.level];
   const { counts, due } = verdict;
+  const { readAt } = useClusterState();
+  const now = useNow();
+  // Of an hour ago, “runs” may be wrong by now: on a phone nobody scrolls to the time (round 29).
+  const old = readAt !== '' && now - Date.parse(readAt) > 3_600_000;
   const parts = [
+    ...(old ? [t.asOf(new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }))] : []), // prettier-ignore
     ...URGENCIES.filter((u) => counts[u] > 0).map((u) => t.counts[u](counts[u])),
     ...(due > 0 ? [t.due(due)] : []),
     ...(news

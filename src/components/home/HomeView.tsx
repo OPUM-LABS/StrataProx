@@ -1,3 +1,4 @@
+import { onServers } from '../../engine/onServers.ts';
 import { withoutBackups } from '../../engine/readiness.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { hasBackup } from '../../model/backupTargets.ts';
@@ -131,6 +132,7 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.change);
   const o = t.output.operation;
+  const changing = useProject((s) => s.change !== undefined);
   const to = (route: Route) => () => openPage(route);
   return (item) => {
     switch (item.kind) {
@@ -166,10 +168,12 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
               (round.kind === 'change' || round.kind === 'waits' ? `: ${round.name}` : ''),
           text: round.waits
             ? round.waits.what
-            : round.kind !== 'change' &&
-              round.kind !== 'waits' &&
-              round.name &&
-              o.rounds.at[round.kind](round.name, round.begun),
+            : round.halfway
+              ? o.rounds.halfway(round.halfway)
+              : round.kind !== 'change' &&
+                round.kind !== 'waits' &&
+                round.name &&
+                o.rounds.at[round.kind](round.name, round.begun),
           ...{ go: to(round.route), label: next.goOn },
         };
       }
@@ -240,7 +244,7 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
       case 'findings':
         return {
           tone: item.critical > 0 ? 'bad' : 'warn',
-          title: o.open.design(item.critical, item.warnings),
+          title: o.open.design(item.critical, item.warnings, changing),
           ...{ go: to({ view: 'health' }), label: next.show },
         };
       case 'loss':
@@ -466,6 +470,9 @@ function Facts({ data }: { data: HomeData }) {
             : hasBackup(config) &&
               day.state.backups.some((l) => l.state === 'pass') &&
               day.state.backups.every((l) => l.state === 'pass') &&
+              // A job into a storage that no server has saves nothing.
+              onServers(config, planNetwork(config), project.servers ?? {}).plan.derived
+                .hasBackup &&
               (withoutBackups(day.ready) ? t.output.operation.glance.noBackups : f.backupWell)),
       ],
     },

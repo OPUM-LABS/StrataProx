@@ -428,6 +428,24 @@ describe('the self-hosted service', TIMEOUT, () => {
     );
   });
 
+  it('signs in whoever proves it, also where somebody is signed in already in that browser', async () => {
+    const first = await signIn();
+    const headers = { cookie: first.cookie };
+    // A tab that still shows the form, while a colleague has signed in in another one (round 29).
+    const wrong = await ask('POST', '/login', { form: { password: 'not it', code: nextCode() }, headers }); // prettier-ignore
+    expect(wrong.status).not.toBe(303);
+    expect(wrong.headers.location).toBeUndefined();
+    expect(wrong.cookie).toBe('');
+    const right = await ask('POST', '/login', { form: { password: PASSWORD, code: nextCode() }, headers }); // prettier-ignore
+    expect(right.cookie).not.toBe('');
+    expect(right.cookie).not.toBe(first.cookie);
+    const as = (cookie: string) =>
+      ask('GET', '/api/session', { headers: { cookie, accept: '*/*' } });
+    expect((await as(right.cookie)).status).toBe(204);
+    // The one before does not stay open unseen.
+    expect((await as(first.cookie)).status).toBe(401);
+  });
+
   it('ends a session after 12 hours', async () => {
     const { cookie } = await signIn();
     const session = () => ask('GET', '/api/session', { headers: { cookie, accept: '*/*' } });

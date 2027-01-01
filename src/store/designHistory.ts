@@ -75,9 +75,12 @@ const TYPING_MS = 1500;
 /** Without the time stamp, which every edit changes. */
 /** … and without the names of the project and of the change, which are changed on top of every page. */
 const plain = (key: string, v: unknown): unknown =>
-  (key === 'config.meta' || key === 'change') && v
-    ? { ...(v as object), ...(key === 'change' ? {} : { updatedAt: '' }), name: '' }
-    : v;
+  // What the guests add up to is counted anew by itself, whoever edits them.
+  key === 'config.cluster' && v
+    ? { ...(v as ProjectConfig['cluster']), compute: { ...(v as ProjectConfig['cluster']).compute, counted: null } } // prettier-ignore
+    : (key === 'config.meta' || key === 'change') && v
+      ? { ...(v as object), ...(key === 'change' ? {} : { updatedAt: '' }), name: '' }
+      : v;
 /** A page that is loaded again has the fields in another order. */
 const same = (key: string, a: unknown, b: unknown): boolean =>
   a === b || stable(plain(key, a)) === stable(plain(key, b));
@@ -145,10 +148,12 @@ export function createDesignHistory(
   let undone: Edit[] = [];
   let view = EMPTY;
   /** Which project it is about, and in which state: another one has another way back. */
-  const print = (of = store.getState()) => {
+  const print = (of = store.getState(), id = which()) => {
     const { createdAt, updatedAt } = of.config.meta;
-    return `${which()} ${createdAt} ${updatedAt}`;
+    return `${id} ${createdAt} ${updatedAt}`;
   };
+  /** The one that is shown; two made from one file are told apart by this only (round 29). */
+  let mine = which();
   /** It is this history that changes the project. */
   let busy = false;
   /** When something came that is no edit; what follows from it comes right after. */
@@ -182,6 +187,7 @@ export function createDesignHistory(
   };
   /** Another project is open: its own way back, if it is as it was when somebody left it. */
   const opened = () => {
+    mine = which();
     const kept = aside.get(print());
     if (!kept) return;
     aside.delete(print());
@@ -222,8 +228,11 @@ export function createDesignHistory(
 
   const stop = store.subscribe((to, from) => {
     if (busy || to === from) return;
-    // Another project: the library still names the one that is left.
-    if (to.config.meta.createdAt !== from.config.meta.createdAt) return putAside(print(from));
+    if (which() !== mine || to.config.meta.createdAt !== from.config.meta.createdAt) {
+      const left = mine;
+      mine = which();
+      return putAside(print(from, left));
+    }
     // A change of the cluster that begins or ends, or the end of its deployment.
     // The service hands out its copy of the same project: what says the same has not changed (round 28).
     const other = (k: 'history' | 'deployed') => to[k] !== from[k] && stable(to[k]) !== stable(from[k]); // prettier-ignore

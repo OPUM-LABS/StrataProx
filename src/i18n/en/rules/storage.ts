@@ -247,6 +247,15 @@ export const storage = {
     detail:
       'With a ZFS mirror on the boot disks, the installer creates local-zfs and no local-lvm. Choose ZFS instead, or give LVM-thin disks of its own.',
   },
+  'storage.moves-room': {
+    label: 'Room for the VMs that are still to move here',
+    title: (vms: number) =>
+      vms === 1
+        ? 'The VM that is still to move here does not fit'
+        : `The ${vms} VMs that are still to move here do not fit`,
+    detail: (need: string, own: string, good: string, all: string) =>
+      `Their disks are ${need}, those of the guests that are there ${own}. The storage should hold ${good} at most, and has ${all}. Disks that are not full need less, but they can fill up. Put in more disks, leave some of the VMs out, or give them smaller disks.`,
+  },
   'storage.guest-data': {
     label: 'The planned data follows the VMs',
     title: (need: string, planned: string) =>

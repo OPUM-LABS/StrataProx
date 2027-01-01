@@ -1,3 +1,4 @@
+import { linkedPairs } from './peerFailure.ts';
 import { simulateReal } from './onServers.ts';
 import { switchWord } from './switchNames.ts';
 import { siteName, siteOf, siteRoom, switchRoom } from '../model/derive.ts';
@@ -232,6 +233,32 @@ export function failoverTests(
         );
         break;
       }
+      case 'peer': {
+        // One of two that are a bundle: nothing to see.
+        if (!linkedPairs(config).some((x) => x.cables === 1 && x.pair.every((i) => s.pair.includes(i)))) break; // prettier-ignore
+        const [a, b] = s.pair.map((i) => switchWord(config, i)) as [string, string];
+        add(
+          'validate.fail-peer',
+          s,
+          t.peer.title(a, b),
+          t.peer.action(a, b),
+          clusterWatch(t.on(host(1))),
+          t.peer.recover,
+        );
+        break;
+      }
+      case 'storage':
+        // One controller of two; the whole storage is an outage by design.
+        if (s.controller)
+          add(
+            'validate.fail-controller',
+            s,
+            t.controller.title(mainStorageId(config)),
+            t.controller.action,
+            [t.on(host(1)), 'pvesm status', config.storage.primary === 'shared-file' ? `ls /mnt/pve/${mainStorageId(config)}` : 'multipath -ll'], // prettier-ignore
+            t.controller.recover,
+          );
+        break;
     }
   }
   // The one thing two paths are for; the simulation of a cable only knows bonds.

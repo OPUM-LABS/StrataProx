@@ -1,3 +1,4 @@
+import { withSecondLink } from '../src/engine/plugIn.ts';
 import { withMaintenance, withSwitchCount } from '../src/model/switchEdit.ts';
 import { withNewStorage } from '../src/model/storageEdit.ts';
 import { withAbility } from '../src/model/switchEdit.ts';
@@ -114,6 +115,15 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
       c.network.addressing.vlans.corosync0.id = null;
     },
     ['freeVlans', 'shareNetworks'],
+  ],
+  'network.switch-loop': [
+    (c) => {
+      // Two that cannot act as one, without LACP: the second cable is a way round.
+      c.network.switch = withAbility(c, 0, { with: null }).network.switch;
+      Object.assign(c, withSecondLink(withSecondLink(c, [0, 1]), [0, 1]));
+      c.network.switch = withAbility(c, 0, { lacp: false }).network.switch;
+    },
+    ['oneWay'],
   ],
   'network.pair-one-cable': [(c) => void (c.network.switch.pairCables = 1), ['pairCables']],
   'network.cable-too-long': [

@@ -112,7 +112,7 @@ export const storage: Translation<typeof en> = {
       'Unabhängige Pfade über getrennte NICs/HBAs und Switches, Fabrics oder Array-Controller. Vier Pfade über Fibre Channel sind zwei Ports pro Server, die je beide Controller erreichen.',
     nasControllers: 'Es hat zwei Controller',
     nasControllersText:
-      'Fällt einer aus, übernimmt der andere nach einigen Sekunden seine Adresse. Jeder braucht eigene Ports an beiden Switches: Ein Bündel geht nicht über zwei Controller. Teil den Bond des NAS unter Netzwerk → Serverports.',
+      'Fällt einer aus, übernimmt der andere nach einigen Sekunden seine Adresse. Jeder bekommt eigene Anschlüsse an beiden Switches, denn ein Bündel geht nicht über zwei Controller: vier Kabel.',
     fileProtocol: 'Dateiprotokoll',
     zfsCache: {
       title: 'ZFS-Cache',

@@ -183,10 +183,16 @@ export function joinPage(locale: Locale, error?: LoginError): string {
   const fields = `${hidden('step', 'code' satisfies SetupStep)}
 ${nameField(t.name)}
 <label>${t.invitation}<input name="setup" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>`;
-  return frame(locale, t.join, `<p>${t.joinIntro}</p>\n${form(fields, t.next)}`, error, {
-    step: 0,
-    joins: true,
-  });
+  return frame(
+    locale,
+    t.join,
+    `<p>${t.joinIntro}</p>\n${form(fields, t.next)}\n<p><a href="/login">${t.joined}</a></p>`,
+    error,
+    {
+      step: 0,
+      joins: true,
+    },
+  );
 }
 
 export function passwordPage(

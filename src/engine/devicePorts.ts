@@ -1,3 +1,4 @@
+import { controllerOf, hasTwoControllers } from '../model/nasControllers.ts';
 import type { NicSpeed, ProjectConfig, SwitchId } from '../model/schema.ts';
 import { MAX_DEVICE_PORTS } from '../model/schema.ts';
 import { lacpAcross } from '../model/switches.ts';
@@ -31,6 +32,11 @@ export function portsOfDevice(config: ProjectConfig, key: string, usual: number)
         .filter((b) => b.ports.length > 1),
     };
   const all = Array.from({ length: usual }, (_, i) => i + 1);
+  if (hasTwoControllers(config, key)) {
+    const half = usual / 2;
+    const each = [all.slice(0, half), all.slice(half)].filter((ports) => ports.length > 1);
+    return { count: usual, bonds: each.map((ports) => ({ ports })) };
+  }
   return { count: usual, bonds: hasBonds(key) && usual > 1 ? [{ ports: all }] : [] };
 }
 
@@ -42,6 +48,15 @@ export function canLacpFor(config: ProjectConfig, key: string, ports: readonly n
   const at = [...new Set(ports.map((p) => homes[(p - 1) % homes.length]!))];
   return lacpAcross(config, at);
 }
+
+/** At which of its two controllers port `n` is; null = it has one. */
+export const controllerAt = (
+  config: ProjectConfig,
+  key: string,
+  count: number,
+  n: number,
+): 1 | 2 | null =>
+  hasTwoControllers(config, key) ? controllerOf(portsOfDevice(config, key, count), n) : null;
 
 /** Those that work with port `n`, itself included; `first`: the device is reached at them. */
 export function deviceLink(
@@ -56,7 +71,8 @@ export function deviceLink(
   return {
     ports,
     // Each path of a SAN has an address.
-    first: !hasBonds(key) || ports.includes(1),
+    // The other controller takes the address over: its ports need the same networks.
+    first: !hasBonds(key) || ports.includes(1) || hasTwoControllers(config, key),
     lag: bonds[at]?.lacp && canLacpFor(config, key, ports) ? `bond${at}` : null,
   };
 }

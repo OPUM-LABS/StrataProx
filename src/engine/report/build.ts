@@ -1,3 +1,4 @@
+import { standOf } from '../moves.ts';
 import { checkOf } from '../designCheck.ts';
 import { switchesActAsOne } from '../../model/derive.ts';
 import { linkedPairs } from '../peerFailure.ts';
@@ -333,7 +334,7 @@ export function buildReport(
           [t.company, company.trim()],
           [t.date, on(now)],
           // Whoever files it has to see that nobody has checked it.
-          [t.approved.label, approved ? approved.join(', ') : level === 'emergency' || config.meta.running ? '' : t.approved.not], // prettier-ignore
+          [t.approved.label, approved ? `${approved.join(', ')}${project.change && level === 'page' ? ` ${t.approved.without(project.change.name)}` : ''}` : level === 'emergency' || config.meta.running ? '' : t.approved.not], // prettier-ignore
           // Whoever takes it down from the wall must not look for a cluster.
           [t.approved.unbuilt, !config.meta.running ? t.approved.unbuiltText : ''], // prettier-ignore
           // As old as its oldest part.
@@ -752,7 +753,7 @@ function pageCost({ config, plan, locale, running, project }: Context): Block[] 
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
     // Whoever decides by this sum has to know whether the tax comes on top.
-    ...(b.once.length > 0 ? [text([t.vat[config.order?.vat ?? 'open'], b.netList && t.netList, b.whole && !running && t.whole, b.double && !running && t.double].filter(Boolean).join(' '))] : []), // prettier-ignore
+    ...(b.once.length > 0 ? [text([t.vat[(ofChange.length > 0 ? target! : config).order?.vat ?? 'open'], b.netList && t.netList, b.whole && !running && t.whole, b.double && !running && t.double].filter(Boolean).join(' '))] : []), // prettier-ignore
     ...(running
       ? []
       : [
@@ -983,7 +984,9 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
     add(t.power, 'stop', proof === 'failed' ? t.powerFailed : c.running && !proof ? t.powerUntested : t.powerText, hard.length > 0 && t.powerHard(hard.map((n) => n.hostname).join(', '))); // prettier-ignore
   } else add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
 
-  if (!d.hasBackup) add(t.data, 'stop', imported ? r.dataLost : t.dataLost);
+  // Planned, and the storage for it is on no server yet: that is another sentence than none at all.
+  if (!d.hasBackup)
+    add(t.data, 'stop', c.plan.derived.hasBackup ? r.dataNotYet : imported ? r.dataLost : t.dataLost); // prettier-ignore
   else
     add(
       t.data,
@@ -1035,17 +1038,28 @@ function capacity(c: Context): Block[] {
     s.guestRoom.vcpus,
   );
   if (room) rows.push([t.room, s.ha ? `${room}. ${t.roomHa}` : room]);
+  // Of a cluster that runs, the disks there are; what somebody once typed in as planned is no fact
+  // about them (round 29).
+  const counted = running ? config.cluster.compute.counted?.mainTb : undefined;
+  const stored = (typed: number | null, main: boolean): [string, number] | null =>
+    main && counted
+      ? [planned, counted]
+      : typed === null
+        ? null
+        : [running ? t.planned : planned, typed];
   const own = storageCapacity(config);
   if (own) {
     rows.push([t.storage, `${tb(own.usableTb)}, ${t.storageReserve(tb(own.recommendedTb))}`]);
-    if (own.plannedTb !== null) rows.push([planned, tb(own.plannedTb)]);
+    const said = stored(own.plannedTb, true);
+    if (said) rows.push([said[0], tb(said[1])]);
   }
   if (hasCeph(config)) {
     const cap = cephCapacity(config);
     // Beside other storages the number is not that of all of them.
     const extra = config.storage.primary === 'ceph' && planStorages(config).length === 1 ? '' : ' (Ceph)'; // prettier-ignore
     rows.push([t.storage + extra, `${tb(cap.usableTb)}, ${t.storageText(tb(cap.recommendedTb))}`]);
-    if (cap.plannedTb !== null) rows.push([planned + extra, tb(cap.plannedTb)]);
+    const said = stored(cap.plannedTb, config.storage.primary === 'ceph');
+    if (said) rows.push([said[0] + extra, tb(said[1])]);
   }
   // Whoever has to replace a disk in one looks for this.
   for (const p of planStorages(config)) {
@@ -1338,7 +1352,9 @@ function migration({ project, config, locale }: Context): Block[] {
 function movesHere({ project, config, plan, locale }: Context): Block[] {
   const live = readGuests(config, project.servers ?? {});
   const taken = new Set([...(project.guests ?? []), ...(live?.guests ?? [])].map((g) => g.id));
+  // Those that run here already are among the guests, or will be with the next read.
   const list = stillToCome(project.moves ?? [], taken);
+  const here = list.filter((m) => m.state === 'moved' || m.state === 'confirmed').length;
   if (list.length === 0) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;
@@ -1347,7 +1363,13 @@ function movesHere({ project, config, plan, locale }: Context): Block[] {
   const sorted = list.toSorted((a, b) => (a.evening || 999) - (b.evening || 999) || a.name.localeCompare(b.name, locale, { numeric: true })); // prettier-ignore
   return [
     heading(2, t.movesTitle),
-    text(t.movesText(list.length)),
+    text(
+      t.movesText(
+        list.length,
+        ...[list.reduce((n, m) => n + m.cores, 0), gb(list.reduce((n, m) => n + m.memoryGb, 0)), gb(list.reduce((n, m) => n + sizeGb(m), 0))] as const, // prettier-ignore
+        here,
+      ),
+    ),
     table(
       [t.id, t.name, t.cores, t.memory, t.disk, t.network, t.evening, t.state],
       sorted.map((m) => [
@@ -1358,7 +1380,7 @@ function movesHere({ project, config, plan, locale }: Context): Block[] {
         gb(sizeGb(m)),
         networkCalled(networks, m.network)?.label ?? (m.oldNetwork || '–'),
         m.evening || '–',
-        t.moveState[m.state],
+        t.moveState[standOf(m)],
       ]),
       true,
     ),

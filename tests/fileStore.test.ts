@@ -251,6 +251,26 @@ describe('who sees and changes what', () => {
     expect(JSON.stringify(await seen(nord))).not.toContain('sha256');
   });
 
+  it('shows offers and notes only to the own team, also by their number', async () => {
+    await add({ name: 'offer', project: NORD, kind: 'contract' }, PDF, 'Petra');
+    await add({ name: 'photo', project: NORD, kind: 'picture' }, PDF, 'Petra');
+    for (const [name, note] of [
+      ['offer', 'margin'],
+      ['photo', 'for us'],
+    ]) {
+      const id = files.list((f) => f.name === name)[0]!.id;
+      expect((await ask('/change', { id, note }))!.status).toBe(200);
+    }
+    const view = { customers: { [nord]: 'view' } } as Rights;
+    const theirs = (await seen(nord, view)).files;
+    expect(theirs.map((f) => f.name)).not.toContain('offer');
+    expect(theirs.find((f) => f.name === 'photo')!.note).toBe('');
+    const id = files.list((f) => f.name === 'offer')[0]!.id;
+    expect(() => fetchFile(who(view) as never, id)).toThrow();
+    const team = (await seen(nord, { ...view, team: true })).files;
+    expect(team.find((f) => f.name === 'offer')!.note).toBe('margin');
+  });
+
   it('goes with the project to another customer, and stays when that one is deleted', async () => {
     files.follow(NORD, sued);
     customers.giveProject(NORD, sued);

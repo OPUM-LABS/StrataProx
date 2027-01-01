@@ -82,7 +82,7 @@ describe('manual port layout', () => {
       { code: 'missingPorts', count: 1 },
       { code: 'noFrontend' },
       { code: 'mixedSpeeds', link: 'bond0' },
-      { code: 'lacpUnsupported', links: ['bond0'] },
+      { code: 'lacpUnsupported', links: ['bond0'], apart: false },
     ]);
     // The plan still has a VM bridge.
     expect(planNetwork(config).bridges[0]?.port).toBe('bond0');

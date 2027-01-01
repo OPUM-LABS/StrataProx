@@ -59,6 +59,7 @@ export const report: Translation<typeof en> = {
   createdWith: (app) => `Erstellt mit ${app} von`,
   disclaimer: 'Dieser Plan ist ohne Gewähr.',
   approved: {
+    without: (change) => `(der Cluster, wie er läuft, ohne die offene Änderung „${change}“)`,
     label: 'Geprüft und freigegeben',
     not: 'noch nicht',
     unbuilt: 'Noch nicht gebaut',
@@ -214,6 +215,15 @@ export const report: Translation<typeof en> = {
         'Die Disk finden: `zpool status rpool` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       bootReplace:
         'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden. Ohne StrataProx, mit den Namen aus /dev/disk/by-id/: `sgdisk <GUTE-DISK> -R <NEUE-DISK>`, `sgdisk -G <NEUE-DISK>`, `zpool replace -f rpool <ALTE-PARTITION> <NEUE-DISK>-part3`. Sagt `zpool status rpool`, dass es fertig ist: `proxmox-boot-tool format <NEUE-DISK>-part2`, `proxmox-boot-tool init <NEUE-DISK>-part2`.',
+      peerFind:
+        'Nichts meldet es. Einige Server oder der Speicher antworten nicht, obwohl jeder Switch und jeder Server läuft: Schau, ob der Port zwischen den Switches an beiden Enden leuchtet.',
+      peerSwap: 'Ein anderes Kabel in dieselben Ports stecken.',
+      routerLook:
+        'Netzteil und Lichter prüfen und ihn einmal neu starten. Beim Anbieter fragen, ob die Leitung gestört ist.',
+      routerSwap:
+        'Ist er defekt, ersetzen und die gesicherte Konfiguration laden. Die VMs laufen so lange weiter.',
+      storageController:
+        'Er hat zwei Controller: Ist nur einer ausgefallen, übernimmt der andere nach einigen Sekunden, und die Reparatur hat Zeit bis zum Abend.',
       switchPower: 'Stromversorgung und Lämpchen prüfen, einmal aus- und wieder einschalten.',
       switchCables: 'Die Kabel zwischen den Switches und zu den Servern prüfen.',
       switchSwap: 'Ist er defekt, ersetzen und seine gesicherte Konfiguration laden.',
@@ -418,6 +428,8 @@ export const report: Translation<typeof en> = {
     noBackup: 'Auf den Servern wurden keine Backups gefunden.',
     noBackupText:
       'Auf den Servern wurden keine Backups gefunden. Gelöschte oder beschädigte Daten lassen sich nicht wiederherstellen.',
+    dataNotYet:
+      'Die Daten sind heute verloren: Die Backups sind geplant, aber beim letzten Lesen hatte kein Server den Speicher dafür.',
     dataLost: 'Die Daten sind verloren, weil keine Backups gefunden wurden.',
     haSome: (on, all) =>
       `Fällt ein Server aus, starten seine virtuellen Maschinen und Container mit Hochverfügbarkeit (${on} von ${all}) von selbst auf den anderen Servern neu. Die übrigen werden von Hand gestartet.`,
@@ -950,12 +962,13 @@ export const report: Translation<typeof en> = {
     memory: 'RAM',
     disk: 'Disk',
     storage: 'Speicher',
-    movesTitle: 'Noch hierher umzuziehen',
-    movesText: (n) =>
-      `${n === 1 ? 'Eine VM' : `${n} VMs`} der alten Plattform. In den Summen dieses Dokuments zählen sie mit.`,
+    movesTitle: 'Von der alten Plattform',
+    movesText: (n, cores, memory, disk, here) =>
+      `${n === 1 ? 'Eine VM zieht' : `${n} VMs ziehen`} hierher um, mit ${cores} virtuellen Kernen, ${memory} RAM und ${disk} Speicherplatz. Die Summe oben ist ohne sie; die Prüfung der Planung zählt sie mit.${here > 0 ? ` ${here === 1 ? 'Eine davon ist' : `${here} davon sind`} seit dem letzten Lesen schon hier.` : ''}`,
     evening: 'Abend',
     state: 'Stand',
     moveState: {
+      halfway: 'dort ausgeschaltet, läuft hier noch nicht',
       planned: 'geplant',
       moved: 'umgezogen',
       confirmed: 'umgezogen und bestätigt',
@@ -1067,6 +1080,9 @@ export const report: Translation<typeof en> = {
       notes: 'die Passwörter und Notizen',
       key: 'der Schlüssel der Backups',
     },
+    self: 'StrataProx selbst hat noch kein Backup auf einem anderen Computer: Ohne eines gehen seine Projekte mit ihm verloren.',
+    rehearsal:
+      'Noch niemand hat geübt, wie die Gäste nach einem Verlust aus ihren Backups zurückkommen.',
     notAway: (what) =>
       `Noch nicht bestätigt, dass es ausserhalb des Clusters aufbewahrt ist: ${what}.`,
     neverDone: (what) => `Diese Routine hat noch niemand gemacht: ${what}.`,

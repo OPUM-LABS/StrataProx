@@ -1,4 +1,5 @@
-import type { BomLine } from '../engine/billOfMaterials.ts';
+import { toOrder, type BomLine } from '../engine/billOfMaterials.ts';
+import { onlyMissing, orderState } from './ordered.ts';
 import { changeOrder, withBootRead } from '../engine/changePlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -26,6 +27,16 @@ export function failedDisks(change: Change, servers: ProjectData['servers']): Se
   if (repair.kind !== 'pool-disk') return [];
   const pool = dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
   return facts.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name));
+}
+
+/**
+ * What of it is still to be ordered: once an order has gone out, only what it lacks. Whoever gives a
+ * list to a dealer takes it from here, else everything is asked for twice (round 29).
+ */
+export function leftToOrder(change: Change, of: Of, locale: Locale, forSales = false): BomLine[] {
+  const all = orderOfChange(change, of, locale, forSales);
+  const { begun, more } = orderState(toOrder(orderOfChange(change, of, locale)), change);
+  return begun ? onlyMissing(all, more) : all;
 }
 
 /**
