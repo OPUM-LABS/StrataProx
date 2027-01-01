@@ -1926,6 +1926,10 @@ function network(c: Context): Block[] {
       ),
     );
   }
+  // Whoever cannot sign in has to find the reason here as well.
+  const from =
+    running && answerOf(config, 'firewall') === 'yes' ? config.security.adminSources : [];
+  if (from.length > 0) out.push(text(M.engine.report.security.planned.firewall(from.join(', '))));
   const sockets = socketTable(config, plan, locale);
   if (sockets.length > 0) out.push(heading(2, t.sockets), table(t.socketsHead, sockets));
   const real = interfacesRead(config, plan, project.servers ?? {});

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { checkOf } from '../src/engine/designCheck.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { fakeCluster } from './clusterFixture.ts';
 import { approvalNow, validApproval } from '../src/engine/approval.ts';
 import { stepsFor } from '../src/engine/scriptFor.ts';
 import { whatChanged } from '../src/engine/whatChanged.ts';
@@ -75,5 +79,25 @@ describe('two customers in one browser', () => {
     const lines = whatChanged(a, b, t);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ from: 'anna', to: 'anna, ben' });
+  });
+});
+
+describe('a server that leaves', () => {
+  it('no longer counts in the check of the target, as after the change', () => {
+    const r = importCluster(fakeCluster() as never, createDefaultProject());
+    if (!r.ok) throw new Error(r.error);
+    const p = structuredClone(r.project);
+    p.config.meta.running = true;
+    // Only the one that leaves has a pool that is ill, and somebody has accepted that.
+    p.servers['2']!.zfs = [{ name: 'tank', health: 'DEGRADED', well: false } as never];
+    const store = createProjectStore();
+    store.getState().loadProject(p);
+    const check = () => checkOf(pickProjectData(store.getState()));
+    const names = () => JSON.stringify(check().findings.map((f) => [f.ruleId, f.items]));
+    expect(checkOf(p).findings.length).toBeGreaterThan(0);
+    store.getState().startRemoval('Remove pve2', 2);
+    const during = [check().score, names()];
+    store.getState().finishChange('Before', 0);
+    expect(during).toEqual([check().score, names()]);
   });
 });

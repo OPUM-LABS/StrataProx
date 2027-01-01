@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import {
   CalendarCheck,
@@ -247,7 +248,7 @@ function RecordForm({
   const [day, setDay] = useState(today);
   const [who, setWho] = useState(recordedBy);
   const [result, setResult] = useState<TaskLog['result']>('ok');
-  const [note, setNote] = useState('');
+  const [note, setNote, saved] = useDraft(`task ${step.key}`);
   const possible = day !== '' && day <= today && (result === 'ok' || note.trim() !== '');
   return (
     <form
@@ -258,7 +259,7 @@ function RecordForm({
         rememberRecordedBy(who.trim());
         record(step.key, day, { title: step.title, who: who.trim(), result, note: note.trim() });
         onSaved(day);
-        setNote('');
+        saved();
         setResult('ok');
         const fold = e.currentTarget.closest('details');
         if (fold) fold.open = false;

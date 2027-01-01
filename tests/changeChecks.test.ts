@@ -287,17 +287,16 @@ describe('real names in the steps', () => {
     const repair: Repair = { kind: 'osd', node: 2 };
     const change = { name: 'x', startedAt: START, before: base, repair };
     const down = (ids: number[]) =>
-      commands(
-        buildChangePlan(
-          base,
-          change,
-          'en',
-          read((s) => {
-            for (const n of s.storage.cephOsdTree.nodes) if (ids.includes(n.id)) n.status = 'down';
-          }),
-        ),
-        'change.repair.pve2.osd',
-      );
+      buildChangePlan(
+        base,
+        change,
+        'en',
+        read((s) => {
+          for (const n of s.storage.cephOsdTree.nodes) if (ids.includes(n.id)) n.status = 'down';
+        }),
+      )
+        .change.map((x) => x.commands)
+        .join('\n');
     expect(down([4])).toContain('pveceph osd destroy 4 --cleanup');
     expect(down([3, 4])).toContain('pveceph osd destroy <ID> --cleanup');
     expect(down([])).toContain('ceph osd out <ID>');

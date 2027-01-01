@@ -1024,6 +1024,8 @@ export const storageRules: Rule[] = [
         detail: single.some(holdsDisks)
           ? t.storage['storage.shared-single-uplink'].detail
           : t.storage['storage.shared-single-uplink'].detailFiles,
+        // Its cables are plugged in there, so that step is not done either.
+        also: [{ step: 'network', field: 'network.nicGroups' }],
         inputs: { ids: ids.join(', '), sharedDualUplink: false },
       };
     },

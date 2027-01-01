@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { BadgeCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { approvalOf, approvedBy } from '../../engine/approval.ts';
@@ -110,15 +111,18 @@ function ApproveForm({
   const { me } = useProjectSync();
   const before = useProject((s) => s.approval);
   const prepared = useProject((s) => s.config.report.company);
-  const [name, setName] = useState(before?.name ?? me);
-  const [company, setCompany] = useState(before?.company ?? prepared);
+  const [name, setName, nameSaved] = useDraft('approval name', before?.name ?? me);
+  const [company, setCompany, companySaved] = useDraft('approval company', before?.company ?? prepared); // prettier-ignore
   const [checked, setChecked] = useState(false);
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (checked && name.trim()) onApprove({ name, company });
+        if (!checked || !name.trim()) return;
+        onApprove({ name, company });
+        nameSaved();
+        companySaved();
       }}
     >
       {broken.length > 0 && (

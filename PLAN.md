@@ -997,11 +997,9 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - Stops as today when a guest cannot move, a server does not answer, or Ceph is not well; never goes on by itself past the work somebody does by hand.
   - Where: `guided/UpdatesView.tsx` (`wholeNow`), `engine/roundScript.ts` (the `server` step of the updates).
 
-- _Left from round twenty-eight:_ the repair of a Ceph or boot disk as several steps that are proven one by one,
-  like the one of a pool; HA, and backups of several guests, in one go; two kinds of 10 GbE sockets at once in
-  “What do you have?”; a module as the cheap solution where one cable does not fit; access points in the drawing;
-  the SDN zone in the papers; which port of the router a new VLAN needs; text typed but not saved when the
-  project is changed.
+- _Left from round twenty-eight:_ HA, and backups of several guests, in one go; the SDN zone in the papers of an
+  imported cluster whose VMs do not use it (a read does not keep it, the collector would have to); telling
+  whoever lost after “Use mine”, and who deleted a project.
 - **Ceph with several pools, or fast and slow disks in one Ceph** (put off 2026-12-27, when the Storage page was reworked): today a design has one Ceph pool, and every server one kind of disk for it.
   - Several pools on the same disks (another number of copies, or only for some VMs): each a storage of its own in the list, sharing the space.
   - Several kinds of disk per server (NVMe and HDD) with device classes and a CRUSH rule per pool; WAL/DB of HDD OSDs on NVMe.
@@ -1136,6 +1134,15 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What was left before round twenty-nine** (asked 2027-01-01). The repair of a Ceph disk has four steps
+  (out, destroy, swap, take in) and that of a boot disk three (swap, copy, make it bootable); a read proves each
+  one (`changeChecks.ts`) but the last of the boot disk, which no read can see. Text that was typed and not saved
+  is there again after a look at another project (`useDraft`, in memory only, gone at sign-out). A server that
+  leaves no longer counts in the check of the target, so the score is the same before and after “Finish”. “What
+  do you have?” takes some RJ45 and some SFP+ ports with 10 GbE on one switch. Also: the router's port is named
+  when a VLAN is new, devices somebody plugged in stand at the switch in the drawing, the storage in the label of
+  a shared bond, the firewall in the technical documentation, the day of the read in the drawing of the package,
+  and a link to the guided restore test.
 - ✅ **The rest of round twenty-eight, and one place for the counts** (asked 2027-01-01). The second half of the
   root cause: the design check is started in one place (`checkOf`, `checkOfRunning` in
   `src/engine/designCheck.ts`; twelve places called the rules, each with a little more or less of what is known,

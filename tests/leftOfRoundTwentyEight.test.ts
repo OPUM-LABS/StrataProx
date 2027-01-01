@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { keepsAll } from '../src/engine/backupSize.ts';
 import { failureOptions, simulateFailure } from '../src/engine/failures.ts';
 import { subnetAlong } from '../src/engine/guestVlans.ts';
+import { buildTopology } from '../src/engine/topology.ts';
+import { switchFaces, withSlots } from '../src/engine/switchFaces.ts';
+import { createDefaultConfig } from '../src/model/defaults.ts';
+import { withSwitchCount } from '../src/model/switchEdit.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { buildReport, contextOf } from '../src/engine/report/build.ts';
 import { openPoints } from '../src/engine/report/openPoints.ts';
@@ -13,6 +17,34 @@ import { SAMPLES } from '../src/model/samples.ts';
 
 const ceph = () => SAMPLES.find((s) => s.id === 'ceph-3-node')!.build();
 const t = MESSAGES.en;
+
+describe('small ones about switches', () => {
+  const two = () => {
+    const c = withSwitchCount(createDefaultConfig(new Date(0)), 2);
+    c.network.nicGroups = [
+      { count: 2, speed: '1G' },
+      { count: 2, speed: '10G' },
+    ] as never;
+    const groups = [{ count: 8, speed: '1G' as const, name: '' }, { count: 8, speed: '10G' as const, name: '' }]; // prettier-ignore
+    c.switchFaces = { faces: { '0': { groups }, '1': { groups } } };
+    return c;
+  };
+  it('a switch can have both sockets for 10 GbE', () => {
+    const c = two();
+    const face = () => switchFaces(c, planNetwork(c)).find((f) => f.id === '0')!;
+    c.switchFaces = withSlots(c.switchFaces, face(), 3);
+    const ten = face()
+      .ports.filter((p) => p.speed === '10G')
+      .map((p) => p.plug);
+    expect(ten).toEqual([...Array(5).fill('rj45'), ...Array(3).fill('sfp')]);
+  });
+  it('the drawing names what somebody plugged in', () => {
+    const c = two();
+    c.switchFaces!.own = [{ id: 'port.1', on: '0', device: '', name: 'AP', note: '' } as never];
+    const topo = buildTopology(c, planNetwork(c), 'en', { width: 1400 });
+    expect(topo.boxes.find((b) => b.id === 'switch0')!.sub).toMatch(/\+ (AP|1 device)$/);
+  });
+});
 
 describe('left over from round 28', () => {
   it('the boot disk can fail beside Ceph, too', () => {

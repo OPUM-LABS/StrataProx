@@ -1,3 +1,5 @@
+import { toHash } from '../../lib/hashNav.ts';
+import { useDraft } from '../../store/useDraft.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { neverOff } from '../../lib/neverOff.ts';
@@ -95,17 +97,19 @@ function TestRun({
   result: TestResult | undefined;
   passed: boolean;
 }) {
-  const t = useT().output.view.tests;
+  const { output, guided } = useT();
+  const t = output.view.tests;
   const record = useProject((s) => s.recordTest);
   const clear = useProject((s) => s.clearTest);
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const odd = result && neverOff(step.key, result.at, config, servers);
-  const [note, setNote] = useState(result?.note ?? '');
+  const [note, setNote, saved] = useDraft(`test ${step.key}`, result?.note ?? '');
   const [who, setWho] = useState(() => result?.who ?? recordedBy());
   const say = (what: TestResult['result']) => {
     rememberRecordedBy(who.trim());
     record(step.key, what, note, { who });
+    saved();
   };
   /** Of a restore StrataProx knows by itself: said by hand, it has to be said which one. */
   const restored = useProject((s) => (s.restoreTests?.done.length ?? 0) > 0);
@@ -132,6 +136,14 @@ function TestRun({
         <p className="text-sm">
           <InlineCode text={step.detail} />
         </p>
+      )}
+      {step.key === RESTORE_TEST && (
+        <a
+          href={toHash({ view: 'restore-test' })}
+          className="w-fit text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+        >
+          {guided.restore.start}
+        </a>
       )}
       {step.commands && (
         <div>

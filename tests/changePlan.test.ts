@@ -385,8 +385,8 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
 
   it('replaces an OSD only after Ceph has recovered and says it is safe', () => {
     const p = repair(sample('ceph-3-node'), { kind: 'osd', node: 2 });
-    expect(p.change.map((s) => s.id)).toEqual(['change.repair.pve2.osd']);
-    const at = lineOrder(p.change[0]!.commands!);
+    expect(p.change.map((s) => s.id)).toEqual(['.out', '.destroy', '.swap', ''].map((x) => `change.repair.pve2.osd${x}`)); // prettier-ignore
+    const at = lineOrder(p.change.map((s) => s.commands).join('\n'));
     expect(at(/^ceph osd tree down/)).toBe(0);
     expect(at(/^ceph osd out/)).toBeLessThan(at(/^ceph -s/));
     expect(at(/^ceph -s/)).toBeLessThan(at(/safe-to-destroy/));
@@ -397,9 +397,9 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
   it('replaces a disk of the ZFS boot mirror and makes it bootable', () => {
     const c = sample('ceph-3-node');
     c.storage.bootDisk = 'zfs-mirror';
-    const step = repair(c, { kind: 'boot-disk', node: 1 }).change[0]!;
-    expect(step.id).toBe('change.repair.pve1.boot');
-    const at = lineOrder(step.commands!);
+    const steps = repair(c, { kind: 'boot-disk', node: 1 }).change;
+    expect(steps.map((s) => s.id)).toEqual(['.swap', '.copy', ''].map((x) => `change.repair.pve1.boot${x}`)); // prettier-ignore
+    const at = lineOrder(steps.map((s) => s.commands).join('\n'));
     expect(
       at(/^sgdisk \/dev\/disk\/by-id\/<HEALTHY-DISK> -R \/dev\/disk\/by-id\/<NEW-DISK>/),
     ).toBeLessThan(at(/^sgdisk -G/));

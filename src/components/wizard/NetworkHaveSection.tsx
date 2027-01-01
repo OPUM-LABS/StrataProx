@@ -19,6 +19,7 @@ import {
 import {
   switchFaces,
   withPortKinds,
+  withSlots,
   withPortsLike,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
@@ -372,6 +373,11 @@ function SwitchKinds({
             said: socketOf(face!) === face!.ten ? switchJack(config, face!.id) : socketOf(face!),
             planned: face!.ten,
             onChange: (to) => change((c) => withSwitchJack(c, ids, to)),
+            slots: socketOf(face!) === null ? face!.ports.filter((p) => p.speed === '10G' && p.plug === 'sfp').length : 0, // prettier-ignore
+            onSlots: (n) => {
+              setProposed(false);
+              set(faces.reduce((x, f) => withSlots(x, f, n), all));
+            },
           }}
         />
       ) : (

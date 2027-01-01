@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { offNow } from '../../engine/serverState.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { repairNeeds } from '../../lib/repairNeeds.ts';
@@ -618,7 +619,7 @@ function CommonChanges({
 
 function OwnChange({ locked, folded }: SectionProps) {
   const start = useProject((s) => s.startChange);
-  const [name, setName] = useState('');
+  const [name, setName, saved] = useDraft('change');
   const [error, setError] = useState<string | null>(null);
   const t = useT();
   const c = t.projects.change;
@@ -636,8 +637,10 @@ function OwnChange({ locked, folded }: SectionProps) {
         onSubmit={(e) => {
           e.preventDefault();
           const r = parseName.safeParse(name);
-          if (r.success) begin(() => start(r.data));
-          else setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
+          if (r.success) {
+            begin(() => start(r.data));
+            saved();
+          } else setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
         }}
       >
         <label htmlFor={id} className="text-sm font-medium">

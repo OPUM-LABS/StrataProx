@@ -98,8 +98,13 @@ export function exportFiles(
   // Needed when something is broken, also without the app.
   add('emergency.md', reportMarkdown(documentOf('emergency')));
   add('overview.svg', documentOf('overview').diagram);
+  // Which guests run is true for the day of the read only.
+  const readDay = (servers: ProjectData['servers']) => {
+    const at = Object.values(servers).map((f) => f.collectedAt).sort().at(-1); // prettier-ignore
+    return at ? ` (${at.slice(0, 10)})` : '';
+  };
   // The drawing says whose it is: two such files soon lie side by side.
-  add('topology.svg', exportTopologySvg({ ...config, meta: { ...config.meta, name } }, plan, locale, documented.servers)); // prettier-ignore
+  add('topology.svg', exportTopologySvg({ ...config, meta: { ...config.meta, name: `${name}${readDay(documented.servers)}` } }, plan, locale, documented.servers)); // prettier-ignore
 
   if (inUse) {
     const { chapters } = config.report;

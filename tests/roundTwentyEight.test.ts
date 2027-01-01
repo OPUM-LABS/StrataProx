@@ -69,7 +69,10 @@ describe('replacing a Ceph disk', () => {
     objections([step], () => true, change, p.config, read(serials), 'en', p.guests)[step.key];
 
   it('stops a disk that still runs before it is destroyed, and asks whether it is of this server', () => {
-    const lines = step.commands!.split('\n');
+    const lines = plan.change
+      .map((x) => x.commands)
+      .join('\n')
+      .split('\n');
     const destroy = lines.find((l) => l.includes('osd destroy'))!;
     expect(destroy).toMatch(/safe-to-destroy \S+ && pveceph stop .*&& pveceph osd destroy/);
     expect(lines.find((l) => l.includes('ceph osd out'))).toMatch(/ls-tree pve1 \| grep -qx/);

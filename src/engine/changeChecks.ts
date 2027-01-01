@@ -493,9 +493,13 @@ export function provenSteps(
       const moved = [...ids, ...idsOf(/^(?:qm|pct) migrate (\d+) /)];
       return back(host) && moved.length > 0 && moved.every((id) => everybody.some((g) => g.id === id && g.node === host)) && runs(idsOf(/^(?:qm|pct) start (\d+)/)); // prettier-ignore
     }
-    host = part(/^repair\.(.+)\.boot$/);
-    // The system runs from one disk as well: that the new one carries it is the proof.
-    if (host) return swapOf(change, reads[String(indexOf(host))])?.inUse === true && swapWell(host);
+    const boot = /^repair\.(.+)\.boot\.(swap|copy)$/.exec(m);
+    if (boot) {
+      const swap = swapOf(change, reads[String(indexOf(boot[1]!))]);
+      if (!swap || swap.in.length === 0 || !swapWell(boot[1]!)) return false;
+      // The system runs from one disk as well: that the new one carries it is the proof.
+      return boot[2] === 'swap' || swap.inUse;
+    }
     const pool = /^repair\.(.+)\.pool\.(find|swap|replace|wait)$/.exec(m);
     if (pool) {
       const f = reads[String(indexOf(pool[1]!))];
@@ -503,6 +507,18 @@ export function provenSteps(
       if (!swap || swap.in.length === 0 || !swapWell(pool[1]!)) return false;
       if (pool[2] === 'replace') return swap.inUse;
       return pool[2] !== 'wait' || (swap.inUse && dataPools([f!]).some((p) => p.name === change.repair?.pool && p.well === true)); // prettier-ignore
+    }
+    const osd = /^repair\.(.+)\.osd\.(out|destroy|swap)$/.exec(m);
+    if (osd) {
+      const swapped = wasSwapped(change, reads[String(indexOf(osd[1]!))]) === true;
+      if (!swapWell(osd[1]!)) return false;
+      if (osd[2] === 'swap') return swapped;
+      const mine = ceph?.osds.filter((o) => o.host === osd[1]) ?? [];
+      const had = change.disksWere?.filter((d) => d.what === 'ceph').length ?? 0;
+      // Fewer than at the start: one was destroyed. As many, with the new one among them: as well.
+      const destroyed = ceph !== undefined && had > 0 && (mine.length < had || (swapped && mine.length === had && mine.every((o) => o.up))); // prettier-ignore
+      // Out is not enough: Ceph has to have made the copies elsewhere.
+      return destroyed || (osd[2] === 'out' && mine.some((o) => !o.in) && newest.live.cephHealth === 'HEALTH_OK'); // prettier-ignore
     }
     host = part(/^repair\.(.+)\.osd$/);
     // As many as before run before it as well: only another disk in the server proves it.

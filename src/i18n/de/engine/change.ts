@@ -597,9 +597,17 @@ export const change: Translation<typeof en> = {
   repair: {
     onHost: (host) => `# auf ${host}:`,
     swap: '# die Disk tauschen, dann:',
-    osdTitle: (host) => `Die Ceph-Disk (OSD) auf ${host} ersetzen`,
-    osdDetail: (host) =>
-      `1. Nimm sie aus Ceph („out“): Ceph erstellt ihre Kopien dann auf den anderen Disks neu. Bei einer ausgefallenen macht es das nach zehn Minuten von selbst.\n2. Warte, bis Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht. Erst dann das OSD löschen.\n3. Tausch die Disk in ${host}, und leg das neue OSD an. Ceph füllt es im Hintergrund.`,
+    osdOutTitle: (host) => `Die Disk auf ${host} aus Ceph nehmen`,
+    osdOutDetail:
+      '„out“ lässt Ceph ihre Daten auf die anderen Disks kopieren. Bei einer ausgefallenen macht Ceph das nach zehn Minuten von selbst. Geh erst weiter, wenn Ceph wieder HEALTH_OK meldet und sagt, dass es gefahrlos geht; bei grossen Disks dauert das Stunden.',
+    osdDestroyTitle: 'Ihr OSD löschen',
+    osdDestroyDetail:
+      'Damit vergisst Ceph die Disk, und sie wird gelöscht. Es hält von selbst an, falls Ceph die Daten darauf noch braucht.',
+    swapTitle: (host) => `Die Disk in ${host} tauschen`,
+    swapDetail:
+      'Vergleich die Seriennummer mit dem Etikett, bevor du sie ziehst. Bei den meisten Servern geht das im Betrieb; wenn nicht, verschieb zuerst seine Gäste. Lies danach die Server neu: StrataProx sieht die neue Disk und trägt sie unten ein.',
+    osdCreateTitle: 'Die neue Disk in Ceph aufnehmen',
+    osdCreateDetail: 'Ceph füllt sie im Hintergrund, und alles läuft weiter.',
     osdFind: '# ein ausgefallenes mit seiner ID; leer = alle laufen',
     osdSerial:
       '# jede Disk mit Seriennummer, wie auf dem Etikett, und ihrem OSD: genau diese ziehen',
@@ -612,9 +620,17 @@ export const change: Translation<typeof en> = {
     newDisk:
       '# die neue Disk: kein FSTYPE in ihrer Zeile und in denen darunter, und ihre Seriennummer steht auf dem Etikett',
     osdCreate: '# das neue OSD',
-    bootTitle: (host) => `Eine Boot-Disk von ${host} ersetzen`,
-    bootDetail: (host) =>
-      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter.\n1. Geht die alte Disk noch, nimm sie zuerst aus dem Pool. Dann tausch sie.\n2. Kopier die Partitionstabelle von der gesunden Disk, und lass ZFS die Daten auf die neue kopieren (Resilver).\n3. Mach ihre Boot-Partition bootfähig, damit ${host} auch startet, wenn als Nächstes die andere Disk ausfällt.\n\nDisks über /dev/disk/by-id benennen. Wie in der Proxmox-VE-Anleitung „Changing a failed bootable device“.`,
+    bootSwapTitle: (host) => `Die Boot-Disk von ${host} tauschen`,
+    bootSwapDetail: (host) =>
+      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter. Vergleich die Seriennummer mit dem Etikett, bevor du eine ziehst: Die andere Disk ist die einzige, die noch geht.`,
+    bootNames: '# die Namen für <HEALTHY-DISK> und <NEW-DISK>: Du findest sie an den Seriennummern',
+    bootCopyTitle: 'Das System auf die neue Disk kopieren',
+    bootCopyDetail:
+      'Zuerst die Partitionstabelle der gesunden Disk, dann kopiert ZFS die Daten (Resilver). Wie in der Proxmox-VE-Anleitung „Changing a failed bootable device“.',
+    bootEspTitle: 'Die neue Disk bootfähig machen',
+    bootEspDetail: (host) =>
+      `Ohne das startet ${host} nicht mehr, wenn als Nächstes die andere Disk ausfällt. Kein Lesen sieht es: Hak es ab, sobald der letzte Befehl beide Disks aufführt.`,
+    bootStatus: '# beide Disks sind aufgeführt',
     bootFind: '# der Name ihrer Partition; eine ausgefallene meldet FAULTED, UNAVAIL oder REMOVED',
     bootOffline: '# nur wenn die alte Disk noch geht: bevor du sie ziehst',
     bootSerial: '# ihre Seriennummer, wie auf dem Etikett: diese ziehen und keine andere',
@@ -1282,6 +1298,8 @@ export const change: Translation<typeof en> = {
     switchAddTitle: 'Die neuen VLANs auf den Switch-Trunks hinzufügen',
     switchAddDetail:
       'Bevor ein Server oder Gast ein neues VLAN nutzt, es auf jedem Trunk zu den Servern und zwischen den Switches als tagged erlauben. Bei einem LACP-Bond auf seinem Port-Channel, nicht auf den einzelnen Ports. Der Port-Plan des Ziels listet jeden Port mit seinen VLANs.',
+    switchAddRouter: (at) =>
+      `Der Port zum Router oder zur Firewall braucht sie auch, sonst kommt daraus nichts aus dem Haus${at ? `: ${at}` : ''}.`,
     portsTitle: 'Die VLANs dieser Switch-Ports einstellen',
     portsDetail:
       'So, wie die Planung sie jetzt hat. Neben den Servern merkt es nur, was dort eingesteckt ist.',

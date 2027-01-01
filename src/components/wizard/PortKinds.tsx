@@ -38,6 +38,9 @@ export function PortKinds({
     said: SwitchPlug | null;
     planned: SwitchPlug;
     onChange: (to: SwitchPlug | null) => void;
+    /** Some have slots and some jacks: how many slots; 0 = all are alike. Missing = it cannot be said here. */
+    slots?: number;
+    onSlots?: (slots: number) => void;
   };
 }) {
   const T = useT();
@@ -74,20 +77,6 @@ export function PortKinds({
               ))}
             </select>
           </span>
-          {jack && k.speed === '10G' && (
-            <span className="w-60 min-w-0">
-              <select
-                aria-label={t.jackOf(of)}
-                className={inputClass}
-                value={jack.said ?? ''}
-                onChange={(e) => jack.onChange((e.target.value || null) as SwitchPlug | null)}
-              >
-                <option value="">{t.jackOpen(jack.planned === 'sfp' ? 'SFP+' : 'RJ45')}</option>
-                <option value="rj45">{t.jacks.rj45}</option>
-                <option value="sfp">{t.jacks.sfp}</option>
-              </select>
-            </span>
-          )}
           {kinds.length > 1 && (
             <Button
               variant="ghost"
@@ -97,6 +86,38 @@ export function PortKinds({
               icon={<Trash2 className="h-4 w-4" aria-hidden />}
               onClick={() => onCount(k.speed, 0)}
             />
+          )}
+          {jack && k.speed === '10G' && (
+            <span className="w-60 min-w-0">
+              <select
+                aria-label={t.jackOf(of)}
+                className={inputClass}
+                value={jack.slots ? 'both' : (jack.said ?? '')}
+                onChange={(e) =>
+                  e.target.value === 'both'
+                    ? jack.onSlots!(Math.min(4, Math.floor(k.count / 2)))
+                    : jack.onChange((e.target.value || null) as SwitchPlug | null)
+                }
+              >
+                <option value="">{t.jackOpen(jack.planned === 'sfp' ? 'SFP+' : 'RJ45')}</option>
+                <option value="rj45">{t.jacks.rj45}</option>
+                <option value="sfp">{t.jacks.sfp}</option>
+                {jack.onSlots && k.count > 1 && <option value="both">{t.jacks.both}</option>}
+              </select>
+            </span>
+          )}
+          {jack?.onSlots && k.speed === '10G' && !!jack.slots && (
+            <span className="flex w-full items-center gap-2 text-sm">
+              <NumberStepper
+                late
+                value={jack.slots}
+                min={1}
+                max={k.count - 1}
+                ariaLabel={t.slotsOf(of)}
+                onChange={jack.onSlots}
+              />
+              {t.ofThemSlots}
+            </span>
           )}
         </div>
       ))}

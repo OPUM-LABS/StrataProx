@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { ArrowRight, Pencil, Play, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { changePicture } from '../../engine/changePicture.ts';
@@ -177,7 +178,7 @@ function NewOne() {
   const t = T.projects.change.prepared;
   const prepare = useProject((s) => s.prepareChange);
   const { me } = useProjectSync();
-  const [name, setName] = useState('');
+  const [name, setName, saved] = useDraft('prepare');
   const [error, setError] = useState<string | null>(null);
   return (
     <form
@@ -186,7 +187,9 @@ function NewOne() {
         e.preventDefault();
         const r = ChangeSchema.shape.name.safeParse(name);
         if (!r.success) return setError(T.common.validationError(r.error.issues[0]?.message ?? ''));
-        if (prepare(r.data, me)) openPage({ view: 'change' });
+        if (!prepare(r.data, me)) return;
+        saved();
+        openPage({ view: 'change' });
       }}
     >
       <Field label={t.name} {...(error ? { hint: error } : {})} className="min-w-0 flex-1 basis-72">

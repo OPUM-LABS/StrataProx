@@ -939,6 +939,22 @@ export function withPortPlug(
   return withFace(all, face.id, { plugs: plugsOf(next, face.groups, face.ten), ...stays(face) });
 }
 
+/** Of the ports with 10 GbE, this many have a slot (the last ones, as on most switches), the others a jack. */
+export function withSlots(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  slots: number,
+): SwitchFacesConfig {
+  const ten = face.ports.filter((p) => p.speed === '10G');
+  const last = new Set(ten.slice(Math.max(0, ten.length - slots)).map((p) => p.number));
+  const next = face.ports.map((p) =>
+    p.speed === '10G'
+      ? { ...p, plug: last.has(p.number) ? ('sfp' as const) : ('rj45' as const) }
+      : p,
+  );
+  return withFace(all, face.id, { plugs: plugsOf(next, face.groups, face.ten), ...stays(face) });
+}
+
 /** How the ports stand: in pairs with the first one above or below, or all beside each other. */
 export type PortRows = 'fromTop' | 'fromBelow' | 'one';
 export const rowsOf = (face: SwitchFace): PortRows =>

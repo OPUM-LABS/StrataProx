@@ -34,6 +34,7 @@ export const topology: Translation<typeof en> = {
     guests: (all, on) =>
       all === 0 ? 'keine Gäste' : `${all} ${all === 1 ? 'Gast' : 'Gäste'}, ${on} an`,
   },
+  devices: (n) => (n === 1 ? '1 Gerät' : `${n} Geräte`),
   corosyncLinks: (links: string) => `Corosync ${links}`,
   sdnVlans: (tags) => `SDN-VLAN ${tags}`,
   meshRow: {

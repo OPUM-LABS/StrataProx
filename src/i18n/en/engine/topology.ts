@@ -33,6 +33,7 @@ export const topology = {
     guests: (all: number, on: number) =>
       all === 0 ? 'no guests' : `${all} ${all === 1 ? 'guest' : 'guests'}, ${on} running`,
   },
+  devices: (n: number) => (n === 1 ? '1 device' : `${n} devices`),
   corosyncLinks: (links: string) => `Corosync ${links}`,
   sdnVlans: (tags: string) => `SDN VLAN ${tags}`,
   meshRow: {

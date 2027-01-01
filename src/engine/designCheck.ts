@@ -22,9 +22,23 @@ export type Checked = Pick<ProjectData, 'config'> &
     target?: ProjectConfig;
   };
 
+/**
+ * A server that leaves is no longer in the design, but its last read is in the project until the
+ * change is finished: what was wrong there, or accepted, is no matter of the target (round 28).
+ */
+function staying(
+  servers: ProjectData['servers'],
+  { cluster }: ProjectConfig,
+): ProjectData['servers'] {
+  const count = cluster.deployment === 'cluster' ? cluster.nodeCount : 1;
+  const own = Object.entries(servers).filter(([n]) => Number(n) <= count);
+  // The same object as long as nothing is left out: what was worked out from it is kept by it.
+  return own.length === Object.keys(servers).length ? servers : Object.fromEntries(own);
+}
+
 /** Of the design as it stands in `config`: the target, while a change is open. */
 export function checkOf(project: Checked, locale: Locale = 'en'): Evaluation {
-  const servers = project.servers ?? {};
+  const servers = staying(project.servers ?? {}, project.config);
   const { change, asRuns, target } = project;
   return evaluate(
     // What a read has answered is no open question any more, on a page as little as on paper.

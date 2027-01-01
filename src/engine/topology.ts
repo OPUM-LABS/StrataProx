@@ -63,7 +63,7 @@ import {
   routerLinks,
   uplinksOf,
 } from './switchFailure.ts';
-import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
+import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
 import { peerPairs, plainLinks, routerRooms } from './cables.ts';
 import { rackPlan } from './rackPlan.ts';
 import { upsRooms } from '../model/ups.ts';
@@ -501,6 +501,8 @@ function linkDetail(
   const has = (role: string) => plan.assignments.some((a) => a.link === l.name && a.role === role);
   // What rides on a link that is there for something else.
   if (ceph && !l.purposes.includes('cephCluster')) roles.push('Ceph');
+  if (has('storage') && !l.purposes.includes('storage'))
+    roles.push(storageNames ? `${t.purpose.storage} (${storageNames})` : t.purpose.storage);
   if (has('migration') && !l.purposes.includes('storage')) roles.push(t.migration);
   if (has('management') && !l.purposes.includes('management')) roles.push(t.purpose.management);
   if (extra.length && !l.purposes.includes('corosync'))
@@ -1166,6 +1168,15 @@ export function buildTopology(
       swWs[i] = swW;
     });
   }
+  /** What somebody plugged in beside the plan, such as an access point: by name, as far as there is room. */
+  const withPlugged = (i: number, sub: string): string => {
+    const names = (config.switchFaces?.own ?? []).flatMap((o) => (!o.far && switchIndex(o.on) === i && o.name.trim() ? [o.name.trim()] : [])); // prettier-ignore
+    if (names.length === 0) return sub;
+    const room = Math.floor(swWs[i]! / 6.4);
+    const all = `${sub} · + ${names.join(', ')}`;
+    const short = `${sub} · + ${t.devices(names.length)}`;
+    return all.length <= room ? all : short.length <= room ? short : sub;
+  };
   const switches: TopoBox[] = [];
   /** By number, as they can have gaps. */
   const switchAt = new Map<number, TopoBox>();
@@ -1182,9 +1193,12 @@ export function buildTopology(
         allSwitches(config).length > 1
           ? t.switchTitleRedundant(letterOf(config, i))
           : t.switchTitle,
-        [acts ? t.switchSubRedundant(capsOf(i)) : capsOf(i), assumed.has('switches') && t.assumed]
-          .filter(Boolean)
-          .join(' · '),
+        withPlugged(
+          i,
+          [acts ? t.switchSubRedundant(capsOf(i)) : capsOf(i), assumed.has('switches') && t.assumed]
+            .filter(Boolean)
+            .join(' · '),
+        ),
       ),
       dashed: assumed.has('switches'),
       tone: 'muted',

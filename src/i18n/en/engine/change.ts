@@ -603,9 +603,17 @@ export const change = {
   repair: {
     onHost: (host: string) => `# on ${host}:`,
     swap: '# swap the disk, then:',
-    osdTitle: (host: string) => `Replace the Ceph disk (OSD) on ${host}`,
-    osdDetail: (host: string) =>
-      `1. Take it out of Ceph (“out”): Ceph then makes its copies again on the other disks. For a disk that has failed it does that by itself after ten minutes.\n2. Wait until Ceph is back to HEALTH_OK and confirms that it is safe. Only then destroy the OSD.\n3. Swap the disk in ${host} and create the new OSD. Ceph fills it in the background.`,
+    osdOutTitle: (host: string) => `Take the disk on ${host} out of Ceph`,
+    osdOutDetail:
+      '“out” makes Ceph copy its data to the other disks. For a disk that has failed Ceph does that by itself after ten minutes. Go on only once Ceph is back to HEALTH_OK and says that it is safe; with large disks that takes hours.',
+    osdDestroyTitle: 'Destroy its OSD',
+    osdDestroyDetail:
+      'This forgets the disk in Ceph and erases it. It stops by itself if Ceph still needs the data on it.',
+    swapTitle: (host: string) => `Swap the disk in ${host}`,
+    swapDetail:
+      'Compare the serial number with the label before you pull it. In most servers that goes while it runs; if not, move its guests away first. Then read the servers again: StrataProx sees the new disk and fills it in below.',
+    osdCreateTitle: 'Take the new disk into Ceph',
+    osdCreateDetail: 'Ceph fills it in the background, and everything keeps running.',
     osdFind: '# one that has failed, with its ID; empty = all of them run',
     osdSerial:
       '# every disk with its serial number, as on the label, and its OSD: pull that one and no other',
@@ -618,9 +626,17 @@ export const change = {
     newDisk:
       '# the new disk: no FSTYPE in its line nor in those below it, and its serial number is on the label',
     osdCreate: '# the new OSD',
-    bootTitle: (host: string) => `Replace a boot disk of ${host}`,
-    bootDetail: (host: string) =>
-      `${host} keeps running on the other disk of its ZFS mirror.\n1. If the old disk still works, take it out of the pool first. Then swap it.\n2. Copy the partition table from the healthy disk, and let ZFS copy the data to the new one (resilver).\n3. Make its boot partition bootable, so that ${host} still starts if the other disk fails next.\n\nName disks by /dev/disk/by-id. As in the Proxmox VE guide, “Changing a failed bootable device”.`,
+    bootSwapTitle: (host: string) => `Swap the boot disk of ${host}`,
+    bootSwapDetail: (host: string) =>
+      `${host} keeps running on the other disk of its ZFS mirror. Compare the serial number with the label before you pull one: the other disk is the only one that still works.`,
+    bootNames: '# the names for <HEALTHY-DISK> and <NEW-DISK>: find them by their serial numbers',
+    bootCopyTitle: 'Copy the system to the new disk',
+    bootCopyDetail:
+      'First the partition table of the healthy disk, then ZFS copies the data (resilver). As in the Proxmox VE guide, “Changing a failed bootable device”.',
+    bootEspTitle: 'Make the new disk bootable',
+    bootEspDetail: (host: string) =>
+      `Without this, ${host} does not start any more if the other disk fails next. No read can see it: tick it once the last command lists both disks.`,
+    bootStatus: '# both disks are listed',
     bootFind: '# the name of its partition; one that has failed says FAULTED, UNAVAIL or REMOVED',
     bootOffline: '# only if the old disk still works: before you pull it',
     bootSerial: '# its serial number, as on the label: pull this one and no other',
@@ -1295,6 +1311,8 @@ export const change = {
     switchAddTitle: 'Add the new VLANs on the switch trunks',
     switchAddDetail:
       'Before any server or guest uses a new VLAN, allow it as tagged on every trunk to the servers and between the switches. For an LACP bond, on its port-channel, not on the member ports. The port plan of the target lists every port with its VLANs.',
+    switchAddRouter: (at: string) =>
+      `The port to the router or firewall needs them as well, or nothing in them gets out of the building${at ? `: ${at}` : ''}.`,
     portsTitle: 'Set the VLANs of these switch ports',
     portsDetail:
       'As the design has them now. Beside the servers, only what is plugged in there notices it.',

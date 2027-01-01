@@ -101,7 +101,31 @@ describe('a replacement', () => {
     const change = begun(r);
     const step = buildChangePlan(p.config, change, 'en', empty, undefined, p.guests).change.find((s) => s.id === 'change.repair.pve1.boot')!; // prettier-ignore
     expect(objections([step], () => true, change, p.config, empty, 'en', p.guests)[step.key]).toContain('NEW-BOOT'); // prettier-ignore
-    expect(proven(r, swapped(1, 'sdb', 'NEW-BOOT', true))).toContain('change.repair.pve1.boot');
+    expect(proven(r, swapped(1, 'sdb', 'NEW-BOOT', true))).toContain(
+      'change.repair.pve1.boot.copy',
+    );
+    // Whether it starts from the new one no read tells.
+    expect(proven(r, swapped(1, 'sdb', 'NEW-BOOT', true))).not.toContain('change.repair.pve1.boot');
+  });
+  it('of a Ceph disk is followed step by step', () => {
+    const r: Repair = { kind: 'osd', node: 1 };
+    const steps = (
+      edit: (osds: { id: number; host: string; up: boolean; in: boolean }[]) => unknown,
+      servers = structuredClone(p.servers),
+    ) => {
+      // prettier-ignore
+      for (const f of Object.values(servers)) {
+        f.collectedAt = LATER;
+        f.live.cephHealth = 'HEALTH_OK';
+        if (f.cephCluster) f.cephCluster.osds = edit(structuredClone(f.cephCluster.osds)) as never;
+      }
+      return proven(r, servers).flatMap((k) => /\.osd(?:\.(\w+))?$/.exec(k)?.[1] ?? []);
+    };
+    const first = p.servers['1']!.cephCluster!.osds.find((o) => o.host === 'pve1')!.id;
+    expect(steps((x) => x)).toEqual([]);
+    expect(steps((x) => x.map((o) => (o.id === first ? { ...o, in: false } : o)))).toEqual(['out']); // prettier-ignore
+    expect(steps((x) => x.filter((o) => o.id !== first))).toEqual(['out', 'destroy']);
+    expect(steps((x) => x.filter((o) => o.id !== first), swapped(1, 'nvme0n1', 'NEW-CEPH'))).toEqual(['out', 'destroy', 'swap']); // prettier-ignore
   });
   it('notices when a disk with unknown data went out instead', () => {
     for (const r of [

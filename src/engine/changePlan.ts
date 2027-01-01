@@ -2125,13 +2125,26 @@ export function buildChangePlan(
         const [sw, host, port, bond] = k.split('|') as [string, string, string, string];
         return [x.trunkLine(sw, host, port, bond, more.join(', '))];
       });
+    /** Where the router is plugged in, if the design knows it. */
+    const routerAt = (): string => {
+      const ports = switchFaces(target, plan, reads, locale).flatMap((f) => f.ports.flatMap((p) => (p.cable?.key.startsWith('router') ? [`${f.title}, ${p.label}`] : []))); // prettier-ignore
+      return [...new Set(ports)].join('; ');
+    };
     const adds = lines(old, neu);
     const removes = lines(neu, old);
     const ports = portVlanLines();
     return {
       add: [
         ...(adds.length
-          ? [step('change.vlans.switch-add', 'prep', x.switchAddTitle, x.switchAddDetail, adds)]
+          ? [
+              step(
+                'change.vlans.switch-add',
+                'prep',
+                x.switchAddTitle,
+                `${x.switchAddDetail} ${x.switchAddRouter(routerAt())}`,
+                adds,
+              ),
+            ]
           : []),
         ...(ports.length
           ? [step('change.vlans.ports', 'prep', x.portsTitle, x.portsDetail, ports)]
@@ -2686,37 +2699,51 @@ export function buildChangePlan(
       // By the serial number only: the new one can get the short name of the old.
       const fresh = change.had?.length ? (rules?.now ?? []).filter((d) => d.what === 'free' && d.serial.length > 3 && !change.had!.includes(d.serial)) : []; // prettier-ignore
       const keep = (change.had ?? []).map((serial): KeptDisk => ({ name: '–', serial, label: serial })); // prettier-ignore
+      const at = (part: string) => `change.repair.${h}.osd${part && `.${part}`}`;
+      // Each of them leaves something a read can see: so the page says where the repair stands.
       return [
         {
-          ...step(
-            `change.repair.${h}.osd`,
-            'storage',
-            x.osdTitle(h),
-            heals ? x.osdDetail(h) : x.osdDetailStuck(h),
-            [
-              `ceph osd tree down   ${x.osdFind}`,
-              `ceph device ls-by-host ${h}   ${x.osdSerial}`,
-              ...known,
-              // A number of another server would take a good disk out there.
-              `ceph osd ls-tree ${h} | grep -qx ${id} && ceph osd out ${id}   ${x.osdOut}`,
-              ...(heals
-                ? [
-                    `ceph -s   ${x.osdRecovered}`,
-                    `ceph osd safe-to-destroy ${id}   ${t.removeServer.safeToDestroy}`,
-                  ]
-                : [`ceph pg stat   ${x.allActive}`]),
-              x.onHost(h),
-              // One that still runs is in use: it has to be stopped first, and that harms no dead one.
-              `ceph osd ls-tree ${h} | grep -qx ${id} && ${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}${stopOsd(id)} && pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
-              x.swap,
-              `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
-              // Between “destroy” and the swap the old disk is the free one: only one that came since is new.
-              fresh.length === 1
-                ? `pveceph osd create /dev/${fresh[0]!.name}${osdFlags(target)}   # ${t.names.disk(fresh[0]!.label)}`
-                : `pveceph osd create /dev/disk/by-id/<NEW-DISK>${osdFlags(target)}   ${x.osdCreate}`,
-              `ceph -s   ${t.cephAdd.watch}`,
-            ],
-          ),
+          ...step(at('out'), 'storage', x.osdOutTitle(h), heals ? x.osdOutDetail : x.osdDetailStuck(h), [
+            `ceph osd tree down   ${x.osdFind}`,
+            `ceph device ls-by-host ${h}   ${x.osdSerial}`,
+            ...known,
+            // A number of another server would take a good disk out there.
+            `ceph osd ls-tree ${h} | grep -qx ${id} && ceph osd out ${id}   ${x.osdOut}`,
+            ...(heals
+              ? [
+                  `ceph -s   ${x.osdRecovered}`,
+                  `ceph osd safe-to-destroy ${id}   ${t.removeServer.safeToDestroy}`,
+                ]
+              : [`ceph pg stat   ${x.allActive}`]),
+          ]), // prettier-ignore
+          ...ruled,
+        },
+        {
+          ...step(at('destroy'), 'storage', x.osdDestroyTitle, x.osdDestroyDetail, [
+            x.onHost(h),
+            // One that still runs is in use: it has to be stopped first, and that harms no dead one.
+            `ceph osd ls-tree ${h} | grep -qx ${id} && ${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}${stopOsd(id)} && pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
+          ]),
+          ...ruled,
+        },
+        {
+          ...step(at('swap'), 'storage', x.swapTitle(h), x.swapDetail, [
+            x.onHost(h),
+            ...known,
+            x.swap,
+            `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
+          ]),
+          ...ruled,
+        },
+        {
+          ...step(at(''), 'storage', x.osdCreateTitle, x.osdCreateDetail, [
+            x.onHost(h),
+            // Between “destroy” and the swap the old disk is the free one: only one that came since is new.
+            fresh.length === 1
+              ? `pveceph osd create /dev/${fresh[0]!.name}${osdFlags(target)}   # ${t.names.disk(fresh[0]!.label)}`
+              : `pveceph osd create /dev/disk/by-id/<NEW-DISK>${osdFlags(target)}   ${x.osdCreate}`,
+            `ceph -s   ${t.cephAdd.watch}`,
+          ]),
           ...(keep.length > 0 && { keep }),
           ...ruled,
         },
@@ -2727,28 +2754,44 @@ export function buildChangePlan(
         (s) =>
         ({ ...step(`change.repair.${h}.pool.${s.id}`, 'storage', s.title, s.detail, s.commands), ...ruled }), // prettier-ignore
       );
-    if (r.kind === 'boot-disk')
+    if (r.kind === 'boot-disk') {
+      const at = (part: string) => `change.repair.${h}.boot${part && `.${part}`}`;
       return [
         {
-          ...step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
+          ...step(at('swap'), 'install', x.bootSwapTitle(h), x.bootSwapDetail(h), [
             x.onHost(h),
             `zpool status rpool   ${x.bootFind}`,
             `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
             ...known,
             `zpool offline rpool <OLD-PARTITION>   ${x.bootOffline}`,
             x.swap,
+            `ls -l /dev/disk/by-id/ | grep -v part   ${x.bootNames}`,
+          ]),
+          ...ruled,
+        },
+        {
+          ...step(at('copy'), 'install', x.bootCopyTitle, x.bootCopyDetail, [
+            x.onHost(h),
             `sgdisk ${BY_ID}<HEALTHY-DISK> -R ${BY_ID}<NEW-DISK>   ${x.bootCopy}`,
             `sgdisk -G ${BY_ID}<NEW-DISK>   ${x.bootGuids}`,
             `zpool replace -f rpool <OLD-PARTITION> ${BY_ID}<NEW-DISK>-part3   ${x.bootReplace}`,
             `zpool status rpool   ${x.bootResilver}`,
+          ]),
+          ...ruled,
+        },
+        {
+          // No read tells whether a server starts from a disk: this one is ticked by hand.
+          ...step(at(''), 'install', x.bootEspTitle, x.bootEspDetail(h), [
+            x.onHost(h),
             `proxmox-boot-tool format ${BY_ID}<NEW-DISK>-part2   ${x.bootEsp}`,
             `proxmox-boot-tool init ${BY_ID}<NEW-DISK>-part2   ${x.bootInit}`,
             `proxmox-boot-tool clean   ${x.bootClean}`,
-            'proxmox-boot-tool status',
+            `proxmox-boot-tool status   ${x.bootStatus}`,
           ]),
           ...ruled,
         },
       ];
+    }
 
     // A whole server.
     if (!isCluster(before))
