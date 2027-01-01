@@ -1,19 +1,18 @@
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig, ProjectData } from '../model/schema.ts';
+import { openRounds, type OpenRound } from './openRounds.ts';
+import { checkOf, checkOfRunning } from '../engine/designCheck.ts';
 import { unfinished } from './unfinished.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { byUrgency } from './verdict.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isInUse } from './inUse.ts';
-import { builtConfig } from '../engine/asBuilt.ts';
 import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan, planProgress, shownProgress } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
-import { rulesDuring, evaluate } from '../engine/rulesEngine.ts';
-import type { Locale } from '../i18n/types.ts';
-import type { ProjectConfig, ProjectData } from '../model/schema.ts';
-import { openRounds, type OpenRound } from './openRounds.ts';
 import { liveWarnings, operationOf, problemsOf, runningState, unknownOf } from './operation.ts';
-import { riskRoutines } from './risks.ts';
-import { dueNow, localDay, routinesOf } from './routines.ts';
+import { datedRoutines } from './agreed.ts';
+import { dueNow, localDay, neverDone, tasksOf } from './routines.ts';
 
 /** What the Projects page says about a project without opening it. Pure. */
 
@@ -59,24 +58,14 @@ export function projectCard(
   /** Its contracts and warranties that end. */
   ends = 0,
 ): ProjectCard {
-  const { checklistState, riskAcceptances, guests } = project;
+  const { checklistState } = project;
   const inUseNow = isInUse(project);
   const runs = runningState(project);
   const running = runs.config;
   // Before that, a change is a part of the plan.
   const { config, servers } = inUseNow ? runs : project;
   const plan = buildDeploymentPlan(config, planNetwork(config), locale, servers);
-  const { counts, score, findings } = evaluate(
-    ...([
-      builtConfig(config, project),
-      riskAcceptances,
-      rulesDuring(project.change),
-      locale,
-      servers,
-      guests,
-      project.moves,
-    ] as const),
-  );
+  const { counts, score, findings } = inUseNow ? checkOfRunning(project, locale) : checkOf(project, locale); // prettier-ignore
   const progress = planProgress(plan, checklistState);
   const inUse = isBuilt(running, runs.servers, checklistState, project.deployed);
   // The checks afterwards may stay open; the steps before them make the cluster.
@@ -117,11 +106,12 @@ export function projectCard(
     // The text of a line can hold a command, which is of no use here.
     worst: inUse ? [...wrong.map(plain), ...liveWarnings(findings).map((f) => f.title), ''][0]! : '', // prettier-ignore
     left,
-    never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
+    // One that was agreed for a day is not forgotten: it is due then.
+    never: inUse ? neverDone(tasksOf(project, plan.operate, localDay(now)), checklistState).filter((r) => !r.due).length : 0, // prettier-ignore
     due: inUse
       ? dueNow([
-          ...routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog),
-          ...riskRoutines(findings, localDay(now), locale),
+          ...tasksOf(project, plan.operate, localDay(now)),
+          ...datedRoutines(project, findings, now, locale),
         ]).length + ends
       : 0,
     readAt: health.readAt,

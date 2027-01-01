@@ -144,7 +144,10 @@ export default function App() {
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   /** With the project that was open then: on the page of another one it says nothing any more. */
   const [outcome, setOutcome] = useState<{ of: string; is: ImportOutcome } | null>(null);
-  const importOutcome = outcome && (outcome.is.ok || outcome.of === activeId) ? outcome.is : null;
+  const importOutcome =
+    outcome && (outcome.is.ok ? outcome.is.name === projectName : outcome.of === activeId)
+      ? outcome.is
+      : null;
   const setImportOutcome = (is: ImportOutcome | null) => setOutcome(is && { of: activeId, is });
   const noOutcome = useCallback(() => setOutcome(null), []);
   const [libraryError, setLibraryProblem] = useState<{ error: string } | null>(null);

@@ -15,7 +15,7 @@ export const service = {
   },
   signedOut: {
     title: 'You are signed out',
-    clear: 'Sign out and clear this browser',
+    clear: 'Sign out of this browser',
     text: 'The login has expired, StrataProx was restarted, or an administrator changed your access. Nothing is saved any more until you sign in again. Your projects, and what was not sent yet, are still in this browser, where others who use it can read them.',
     again: 'Sign in again',
   },

@@ -11,7 +11,10 @@ import { changedKeys } from './whatChanged.ts';
  */
 
 type Approved = Pick<ProjectData, 'config'> &
-  Partial<Pick<ProjectData, 'guests' | 'change' | 'approval' | 'asRuns'>>;
+  Partial<Pick<ProjectData, 'guests' | 'change' | 'approval' | 'asRuns'>> & {
+    /** The paper names the customer whose project it is: nobody wrote that into the design. */
+    customerFilled?: true;
+  };
 
 /**
  * What an approval is about. Left out is what tells nothing about the design: name and dates, how
@@ -29,7 +32,9 @@ function subject(config: ProjectConfig, guests: ProjectData['guests'] | undefine
   const { pveVersion, purpose, answers } = meta;
   const { intro, customer, company } = config.report;
   // Nothing but a delivery or a tick in it is the same as no order at all.
-  const kept = Object.entries(order ?? {}).filter(([k]) => k !== 'delivery' && k !== 'ordered');
+  const kept = Object.entries(order ?? {}).filter(
+    ([k]) => k !== 'delivery' && k !== 'ordered' && k !== 'sent',
+  );
   const parts = kept.length > 0 ? Object.fromEntries(kept) : undefined;
   return {
     config: {
@@ -66,7 +71,8 @@ export interface ApprovalState {
 export function approvalOf(p: Approved): ApprovalState | null {
   const { approval } = p;
   if (!approval) return null;
-  const now = documentConfig(p.config, p.change, p.asRuns);
+  const doc = documentConfig(p.config, p.change, p.asRuns);
+  const now = p.customerFilled ? { ...doc, report: { ...doc.report, customer: '' } } : doc;
   // Whether it runs already is no part of the design, but decides what counts.
   const then = {
     ...approval.config,

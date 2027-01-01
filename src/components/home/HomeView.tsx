@@ -83,8 +83,12 @@ export function HomeView() {
       </header>
       {meta.kept ? (
         <Box>
-          <p className="text-sm font-semibold">{t.projects.page.keptOf(meta.kept.of)}</p>
-          <p className="text-sm">{t.projects.page.keptTile}</p>
+          <p className="text-sm font-semibold">
+            {(meta.kept.unsent ? t.projects.page.unsentOf : t.projects.page.keptOf)(meta.kept.of)}
+          </p>
+          <p className="text-sm">
+            {meta.kept.unsent ? t.projects.page.unsentText : t.projects.page.keptTile}
+          </p>
         </Box>
       ) : (
         <>
@@ -450,7 +454,7 @@ function Facts({ data }: { data: HomeData }) {
     {
       ...{ title: t.common.steps.network.title, route: step('network') },
       // The line is of the design; what the servers have can be less.
-      lines: [rail.network, read && facts.ports !== null && f.portsRead(facts.ports), read && day.differs > 0 && t.output.operation.open.against(day.differs)], // prettier-ignore
+      lines: [rail.network, read && facts.ports !== null && f.portsRead(facts.ports)], // prettier-ignore
     },
     {
       ...{ title: t.common.steps.backup.title, route: read ? { view: 'loss' } : step('backup') },
@@ -473,6 +477,10 @@ function Facts({ data }: { data: HomeData }) {
           : f.guestsPlanned(guests.planned, t.common.num(String(guests.memoryGb))),
       ],
     },
+    // Whatever it is about, memory or a VLAN: under one of the parts above it would mislead.
+    ...(read && day.differs > 0
+      ? [{ title: t.output.operation.against, route: { view: 'check' } as Route, lines: [t.output.operation.open.against(day.differs)] }] // prettier-ignore
+      : []),
     ...(services.all > 0
       ? [
           {

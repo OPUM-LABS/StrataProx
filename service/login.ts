@@ -248,6 +248,11 @@ export class Login {
     return this.invited().some((u) => !u.invite);
   }
 
+  /** Somebody has an invitation they have not used yet. */
+  get awaits(): boolean {
+    return this.invited().some((u) => u.invite);
+  }
+
   get exists(): boolean {
     return hasLogin(this.dataDir);
   }

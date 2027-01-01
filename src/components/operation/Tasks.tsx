@@ -13,6 +13,8 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Info } from '../ui/Info.tsx';
+import { isAgreed } from '../../lib/agreed.ts';
+import { AgreedList } from './AgreedList.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
 import { TaskList } from './TaskList.tsx';
 
@@ -29,7 +31,8 @@ export function Tasks({
 }) {
   const { output: t, health } = useT();
   const dates = useDateLocale();
-  const later = risks.filter((r) => r.state === 'later');
+  const later = risks.filter((r) => r.state === 'later' && !isAgreed(r));
+  const agreed = risks.filter(isAgreed);
   const o = t.operation;
   const { name, createdAt } = useProject((s) => s.config.meta);
   const adjust = useProject((s) => s.adjustTask);
@@ -89,6 +92,7 @@ export function Tasks({
           </a>
         </div>
       )}
+      {agreed.length > 0 && <AgreedList of={agreed} title={o.agreed.later} />}
       {(switchedOff.length > 0 || over.length > 0) && (
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">

@@ -9,7 +9,7 @@ import { portSets, withServerPorts } from '../src/engine/serverPorts.ts';
 import { diffStorage } from '../src/engine/storageChange.ts';
 import { guestsOfRound, seenRunning, startMaintenance } from '../src/engine/updateRound.ts';
 import { billOfMaterials, toOrder } from '../src/engine/billOfMaterials.ts';
-import { beyondOrder, isOrdered, orderedNow } from '../src/lib/ordered.ts';
+import { orderState, sentNow } from '../src/lib/ordered.ts';
 import { approvalOf, validApproval } from '../src/engine/approval.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { newExtraStorage } from '../src/model/extraStorage.ts';
@@ -112,14 +112,14 @@ it('a port that only gets another name keeps its cable', () => {
 describe('what was ordered', () => {
   const lines = (c: ProjectConfig) => toOrder(billOfMaterials(c, planNetwork(c)));
   const c = cleanConfig({});
-  const ordered = withOrder(c, { ordered: orderedNow(lines(c)) });
+  const ordered = withOrder(c, { sent: sentNow(lines(c)) });
 
   it('is remembered when the design needs more, and what is missing is named', () => {
-    expect(isOrdered(lines(ordered), {}, ordered.order?.ordered)).toBe(true);
+    expect(orderState(lines(ordered), ordered.order!).ordered).toBe(true);
     const more = structuredClone(ordered);
     more.network.nicGroups[0]!.count += 1;
-    expect(isOrdered(lines(more), {}, more.order?.ordered)).toBe(false);
-    expect(beyondOrder(lines(more), more.order?.ordered).find((l) => l.id === 'nic-1G')?.count).toBe(3); // prettier-ignore
+    expect(orderState(lines(more), more.order!).ordered).toBe(false);
+    expect(orderState(lines(more), more.order!).more.find((l) => l.id === 'nic-1G')?.count).toBe(3); // prettier-ignore
   });
 
   it('ends no approval, but another part does', () => {

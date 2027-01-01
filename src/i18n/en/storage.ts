@@ -107,6 +107,9 @@ export const storage = {
     multipathLabel: 'Paths to the SAN (multipath)',
     multipathHint:
       'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers. Four paths over Fibre Channel are two ports per server, each reaching both controllers.',
+    nasControllers: 'It has two controllers',
+    nasControllersText:
+      'If one fails, the other takes over its address after some seconds. Each needs ports of its own on both switches: one bundle cannot go over two controllers. Split the bond of the NAS under Networking → Server ports.',
     fileProtocol: 'File protocol',
     zfsCache: {
       title: 'ZFS cache',

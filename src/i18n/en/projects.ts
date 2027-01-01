@@ -87,6 +87,9 @@ export const projects = {
     kept: (n: number) => (n === 1 ? '1 kept state' : `${n} kept states`),
     keptText: 'Clusters as they were before a change, to look something up or to compare.',
     keptOf: (name: string) => `Kept state of ${name}`,
+    unsentOf: (name: string) => `Work on ${name} that could not be stored`,
+    unsentText:
+      'It is the newest state of this browser, and the project it belongs to was changed or deleted elsewhere. Take out of it what you need, or go on with it.',
     keptTile: 'As it was before the change. Nothing here says how the cluster is now.',
     well: 'All is well',
     notDue: 'No task is due',
@@ -369,8 +372,16 @@ export const projects = {
     },
   },
   sync: {
+    otherIn: (name: string) =>
+      `${name} is signed in now in this browser. This tab showed the work of somebody else before, and was loaded again. What you do here is logged under ${name}.`,
+    otherInTitle: 'Another person is signed in',
+    arrived: (name: string) =>
+      `“${name}”, which was made while StrataProx did not answer, is stored now. You find it under Projects.`,
+    wentAway:
+      'The project you had open last is not among yours any more: somebody deleted it, or it is no longer shared with you. Look under “Deleted projects”.',
+    dropMine: 'Close this, and your own values are gone for good? They are in no older version:',
     stored:
-      'Kept by StrataProx: every browser that signs in sees the same projects. Older versions of each are kept.',
+      'Kept by StrataProx: you see the same projects in every browser you sign in with. Older versions of each are kept.',
     yours: 'What you may look at. An administrator decides what that is.',
     removeConfirm: (name: string) =>
       `Delete the project "${name}"? It is gone for every browser; StrataProx keeps a copy: you find it under “Deleted projects”.`,
@@ -380,9 +391,9 @@ export const projects = {
     conflict: (name: string, variant: string, who: string) =>
       `${who} has changed “${name}” meanwhile. It now shows that version; your changes are kept as “${variant}”.`,
     deleted: (name: string, variant: string) =>
-      `“${name}” was deleted in another browser meanwhile. Your changes are kept as “${variant}”.`,
+      `Somebody deleted “${name}” meanwhile. Your changes were not stored yet, so they are kept as “${variant}”, among your projects.`,
     gone: (name: string) =>
-      `“${name}”, which was open here, was deleted in another browser. You find it under “Deleted projects”.`,
+      `Somebody deleted “${name}”, which was open here. You find it under “Deleted projects”.`,
     purged: (name: string) => `“${name}”, which was open here, was deleted for good.`,
     missing: (name: string) =>
       `StrataProx has “${name}” no more, though nobody deleted it. It is still in this browser: move it in to keep it there again.`,
@@ -414,6 +425,7 @@ export const projects = {
     tookMine: 'Yours counts now.',
     here: (names: string) =>
       `${names} also ${names.includes(',') ? 'have' : 'has'} this project open`,
+    hereToo: (names: string) => `also here: ${names}`,
     older: (name: string, variant: string) =>
       `StrataProx went back to an older version of “${name}”, for example from a backup. The newer one of this browser is kept here as “${variant}”.`,
     repaired: (name: string, variant: string) =>
@@ -1286,8 +1298,8 @@ export const projects = {
     finishConfirm:
       'Finish the change? The target stays your project; the state before is kept as its own project.',
     finishDiffers: 'As last read, the servers are not as planned yet:',
-    finishOpen: (open: number) =>
-      `${open === 1 ? 'One step is' : `${open} steps are`} not ticked yet. Finish the change only if the cluster already runs as the target says: from then on StrataProx takes the target for the running cluster.`,
+    finishOpen: (open: number, before: number) =>
+      `${open === 1 ? 'One step is' : `${open} steps are`} not ticked yet${before > 0 ? ` (and ${before === 1 ? '1 check' : `${before} checks`} before the change)` : ''}. Finish the change only if the cluster already runs as the target says: from then on StrataProx takes the target for the running cluster.`,
     cancelDead: (done: number, host: string) =>
       `${done === 1 ? 'One step is' : `${done} steps are`} ticked. Cancelling only puts the project back, not the servers: what was started elsewhere stays there, and once ${host} was removed from the cluster it does not come back by itself. Only cancel if ${host} runs again and was not removed. Cancel anyway?`,
     cancelStarted: (ticked: number, done: number) =>
@@ -1297,6 +1309,8 @@ export const projects = {
     changeName: 'Name of the change',
     /** A repair leaves the design alone: what was edited meanwhile is easily forgotten. */
     cancelEdits: (edits: string) => `Edited since then, and dropped: ${edits}`,
+    cancelOther: (who: string) =>
+      `${who} began this change. It can be brought back under Projects → “Versions of this project”.`,
     cancelConfirm:
       'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
     cancelPrepared: 'It stands under the prepared changes again, with what was edited since.',

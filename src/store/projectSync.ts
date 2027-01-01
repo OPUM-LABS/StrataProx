@@ -176,6 +176,12 @@ export interface SyncNotice {
     | 'closed'
     /** Somebody else cancelled the open change, called `variant`. */
     | 'cancelled'
+    /** This tab was somebody else's; `name` is signed in now. */
+    | 'otherIn'
+    /** Made here while the service did not answer, and it has it now. */
+    | 'arrived'
+    /** The one that was open at sign-out is gone; its name went with the copies. */
+    | 'wentAway'
     /** Somebody called `name` has work here that was not sent; `variant` says how many projects. */
     | 'waits'
     /** They may only look now: `before` is what counts, `after` what they had typed. */
@@ -245,6 +251,7 @@ export function createProjectSync({
   onAccess = () => undefined,
   customerForNew = () => null,
   wasOpen = () => null,
+  changedHands = () => false,
   self = '',
   onStranger = () => undefined,
   tellTabs = () => Promise.resolve(),
@@ -266,6 +273,8 @@ export function createProjectSync({
   customerForNew?: () => string | null;
   /** The project that was open here when somebody signed out; it is told once. */
   wasOpen?: () => string | null;
+  /** This tab showed the work of somebody else before it was loaded again; it is told once. */
+  changedHands?: () => boolean;
   /** Who this page was made for; '' = no login. */
   self?: string;
   /** Somebody else has signed in next door: this page is theirs no more. */
@@ -508,7 +517,8 @@ export function createProjectSync({
     const copy = structuredClone(data);
     copy.config.meta.name = name;
     // Not a second cluster that runs: a copy to look at, folded below the project.
-    if (copy.config.meta.running) copy.config.meta.kept = { of: plain.slice(0, 80) };
+    // It holds the newest work of somebody, and no older state (round 28).
+    if (copy.config.meta.running) copy.config.meta.kept = { of: plain.slice(0, 80), unsent: true };
     const before = new Set(ids());
     const r = library.keep(copy, of);
     if (!r.ok) throw new Error(r.error);
@@ -636,7 +646,7 @@ export function createProjectSync({
     return true;
   }
 
-  async function send(s: SyncState, deleted: string[]) {
+  async function send(s: SyncState, deleted: string[], there: string[]) {
     for (const id of ids()) {
       if (s.local.includes(id)) continue;
       const now = current(id);
@@ -644,6 +654,13 @@ export function createProjectSync({
       const { hash } = now;
       const k = s.known[id];
       if (k && isStored(k, now)) continue;
+      // Deleted elsewhere, as the list says: asked all the same, the log named it as a try of theirs.
+      if (k && deleted.includes(id) && !there.includes(id)) {
+        keepVariant(s, id, now.data()!, 'deleted');
+        dropGone(s, id);
+        writeState(s);
+        continue;
+      }
       if (k && looksOnly(id)) {
         await undo(s, id, now.hash);
         continue;
@@ -673,6 +690,8 @@ export function createProjectSync({
       // What was typed meanwhile counts too.
       const latest = () => current(id)?.data() ?? data;
       if ('revision' in r) {
+        // Made while the service was away, maybe before somebody signed out: that it is there is said once.
+        if (!k && first && id !== library.getIndex().activeId) notice({ kind: 'arrived', name: data.config.meta.name, variant: '', id }); // prettier-ignore
         s.known[id] = { revision: r.revision, hash, same: sameOf(data), ...(r.tag && { tag: r.tag }) }; // prettier-ignore
         if (id === library.getIndex().activeId) last.set(id, data);
       } else if ('conflict' in r) {
@@ -786,6 +805,8 @@ export function createProjectSync({
   function goBack(s: SyncState) {
     const was = wasOpen();
     if (was && s.known[was] && was !== library.getIndex().activeId) library.switchTo(was);
+    // Deleted while they were away: else they stand in another project and nobody says why.
+    else if (was && !s.known[was]) notice({ kind: 'wentAway', name: '', variant: '' });
   }
 
   /** An empty one that only stood in while no other was there: with others it goes again. */
@@ -932,6 +953,8 @@ export function createProjectSync({
   let looked = '';
   let running: Promise<void> | null = null;
   let again = false;
+  /** Until the first look of this page is done. */
+  let first = true;
   /** One pass: send what changed here, then take what changed elsewhere. */
   function pass(): Promise<void> {
     if (left) return Promise.resolve();
@@ -971,11 +994,13 @@ export function createProjectSync({
         library.repaired();
         if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
         takeAway(s, list);
-        await send(s, list.deleted ?? []);
+        await send(s, list.deleted ?? [], list.projects.map((p) => p.id)); // prettier-ignore
         await fetchChanges(s);
         goBack(s);
         noStandIn(s);
         tellLosses();
+        if (first && self && changedHands()) notice({ kind: 'otherIn', name: list.me?.shown ?? self, variant: '' }); // prettier-ignore
+        first = false;
         showProblems();
         show({ status: 'synced', problem: '' });
       } catch (e) {

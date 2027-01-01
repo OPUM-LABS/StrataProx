@@ -1,12 +1,12 @@
+import { checkOfRunning } from './designCheck.ts';
 import { backupsAway } from '../model/backupTargets.ts';
 import { derive } from '../model/derive.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.ts';
 import type { BackupStanding } from '../lib/backupTypes.ts';
 import { runningState } from '../lib/operation.ts';
-import { evaluate } from './rulesEngine.ts';
 import { offsiteCopy } from './backupState.ts';
-import { guestCover, hasOne, isUseless, nightRun } from './guestCover.ts';
+import { guestCover, nightRun, wouldBeLost } from './guestCover.ts';
 
 /**
  * What would be missing if the whole cluster were lost today (PLAN.md, “Rebuild after a loss”,
@@ -102,8 +102,7 @@ function accepted(project: ProjectData, id: ReadyId, rule: string): ReadyItem | 
   const at = project.riskAcceptances[rule]?.acceptedAt;
   if (!at) return null;
   // What is behind it can have changed since: then the design check asks again, and so does this.
-  const { config } = runningState(project);
-  const f = evaluate(config, project.riskAcceptances, undefined, 'en', project.servers, project.guests, project.moves).findings.find((x) => x.ruleId === rule); // prettier-ignore
+  const f = checkOfRunning(project).findings.find((x) => x.ruleId === rule); // prettier-ignore
   return f?.status === 'accepted' ? { id, state: 'ok', why: 'accepted', at } : null;
 }
 
@@ -127,7 +126,7 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   if (!list) return { id, state: 'unknown' };
   // In no job, but with a backup somebody made by hand: that one brings it back.
   // In a job, but never saved yet: a loss does not wait for its first night.
-  const without = list.filter((c) => (c.job === false && !hasOne(c)) || c.worth === 'none');
+  const without = list.filter((c) => wouldBeLost(c) && (c.job === false || c.worth === 'none'));
   if (without.length > 0)
     return { id, state: 'missing', names: without.map((c) => nameOf(c.guest)) };
   // On a server the last job can be of one guest only; a failed one is worth a look all the same.
@@ -139,7 +138,7 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
     .map((f) => f.host);
   if (failed.length > 0) return { id, state: 'missing', why: 'failed', names: failed.sort() };
   // In a job is not enough: there has to be one, not too old and not damaged.
-  const useless = list.filter((c) => isUseless(c.worth));
+  const useless = list.filter(wouldBeLost);
   if (useless.length > 0)
     return { id, state: 'missing', why: 'unusable', names: useless.map((c) => nameOf(c.guest)) };
   const byHand = list.filter((c) => c.job === false);

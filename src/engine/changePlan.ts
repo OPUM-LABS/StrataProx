@@ -1,3 +1,6 @@
+import { isHomelab } from '../model/derive.ts';
+import { ssdClasses } from './ssdWear.ts';
+import { isMachine } from './billOfMaterials.ts';
 import { diskRulesOf } from './diskRoles.ts';
 import { otherPorts } from './designOnly.ts';
 import { notThere } from './notThere.ts';
@@ -64,7 +67,7 @@ import { configForNode, namedNics } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout, cephRelease, formatTb } from './cephCapacity.ts';
-import { guestCover, isUseless } from './guestCover.ts';
+import { guestCover, wouldBeLost } from './guestCover.ts';
 import { dataPools, poolSteps, type DataPool } from './poolRepair.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
@@ -845,6 +848,8 @@ const keptOf = (d: ServerFacts['disks'][number]): KeptDisk => ({
   serial: d.serial ?? '',
   label: diskLabel(d),
 });
+/** `4 TB`: what its disks need; '' = not entered. */
+const sizeWords = (gb = 0): string => (gb > 0 ? formatTb(gb / 1000) : '');
 const keptLine = (d: KeptDisk): string => `#   ${d.label}${d.why ? ` (${d.why})` : ''}`;
 
 /** The plan with the customer in the names of its files and in them. */
@@ -964,7 +969,7 @@ export function buildChangePlan(
     const x = MESSAGES[locale].projects.change.poolRepair;
     const list = on.map((g) => {
       const its = cover?.find((c) => c.guest.id === g.id);
-      return its && isUseless(its.worth) ? x.noBackup(named(g)) : named(g);
+      return its && wouldBeLost(its) ? x.noBackup(named(g)) : named(g);
     });
     return `${x.atRisk(name, list.join('; '))} `;
   }
@@ -2605,8 +2610,8 @@ export function buildChangePlan(
     const planned = planNetwork(before);
     const lacking = before.meta.running ? [...notThere(before, planned, reads).bridges] : [];
     const ports = before.meta.running ? otherPorts(before, reads, locale) : '';
-    const apart = [...(lacking.length > 0 ? [a.bridgesOnly(lacking.join(', '))] : []), ...(ports ? [a.portsOnly(ports)] : [])].join(' '); // prettier-ignore
-    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), [apart, a.prepareDetail(h)].filter(Boolean).join(' ')); // prettier-ignore
+    const apart = [...(lacking.length > 0 ? [`- ${a.bridgesOnly(lacking.join(', '))}`] : []), ...(ports ? [`- ${a.portsOnly(ports)}`] : [])].join('\n'); // prettier-ignore
+    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), [apart, a.prepareDetail(h)].filter(Boolean).join('\n')); // prettier-ignore
     /** A server that is set up again under its name: its cables hang there, and its ports were read. */
     const again = change.repair?.kind === 'server' && change.repair.node === n.index;
     const cards = again ? dead?.own?.nics.map((c) => c.name) : undefined;
@@ -2730,6 +2735,7 @@ export function buildChangePlan(
             `zpool status rpool   ${x.bootFind}`,
             `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
             ...known,
+            `zpool offline rpool <OLD-PARTITION>   ${x.bootOffline}`,
             x.swap,
             `sgdisk ${BY_ID}<HEALTHY-DISK> -R ${BY_ID}<NEW-DISK>   ${x.bootCopy}`,
             `sgdisk -G ${BY_ID}<NEW-DISK>   ${x.bootGuids}`,
@@ -3657,7 +3663,7 @@ export function buildChangePlan(
           const cover = guestCover(before, reads, Date.now());
           const unsaved = (change.guests ?? [])
             .filter((g) => guestStorageIds(g).includes(c.id))
-            .filter((g) => isUseless(cover?.find((k) => k.guest.id === g.id)?.worth ?? 'unknown'));
+            .filter((g) => cover?.some((k) => k.guest.id === g.id && wouldBeLost(k)));
           settings.push(
             step(
               `change.extra.${c.id}.grow.${h}`,
@@ -4088,7 +4094,7 @@ export function buildChangePlan(
     const cover = guestCover(before, reads, Date.now());
     const onlyBackup = lost.map((g) => {
       const none = dead ? dead.unsaved.includes(g.id) : cover?.find((c) => c.guest.id === g.id)?.worth === 'none'; // prettier-ignore
-      return `# ${(none ? x.noBackup : x.fromBackup)(named(g), onItsDisks(g).join(', '))}`;
+      return `# ${none ? x.noBackup(named(g), onItsDisks(g).join(', ')) : x.fromBackup(named(g), onItsDisks(g).join(', '), sizeWords(g.diskGb))}`;
     });
     if (reach.length === 0) return [...onlyBackup, ...templates];
     return [
@@ -4314,7 +4320,17 @@ function likeTheOthers(before: ProjectConfig, reads: Record<string, ServerFacts>
   return {
     model: common((f) => [f.hardware.vendor.replace(/,? Inc\.?$/, ''), f.hardware.product].filter(Boolean).join(' ')) || undefined, // prettier-ignore
     cpu: common((f) => f.cpu?.model.replace(/\((R|TM)\)/g, '').replace(/ +/g, ' ') ?? '') || undefined, // prettier-ignore
-    ports: ports !== '' && ports !== planned ? MESSAGES[locale].engine.bom.othersHave(ports) : '',
+    ports: ports !== planned ? ports : '',
+    /** The disks of Ceph, where all of them are of one model. */
+    osd: common((f) => {
+      const own = f.diskUse?.find((u) => u.kind === 'ceph')?.disks;
+      const other = new Set(f.diskUse?.flatMap((u) => u.disks));
+      // A read of before December 2026 does not name them: as large as planned, and in use for nothing else.
+      const tb = hasCeph(before) ? osdLayout(before, 1).osdSizeTb : 0;
+      const mine = f.disks.filter((d) => own?.includes(d.name) ?? (d.used && !other.has(d.name) && tb > 0 && Math.abs(d.sizeBytes / 1e12 / tb - 1) < 0.05)); // prettier-ignore
+      const models = new Set(mine.map((d) => d.model));
+      return models.size === 1 ? [...models][0]! : '';
+    }) || undefined, // prettier-ignore
   };
 }
 
@@ -4328,7 +4344,8 @@ export function changeOrder(
   reads: Record<string, ServerFacts> = {},
 ): BomLine[] {
   const like = likeTheOthers(before, reads, locale);
-  const lines = (c: ProjectConfig) => billOfMaterials(c, planNetwork(c), locale, { forSales });
+  const lines = (c: ProjectConfig) =>
+    billOfMaterials(c, planNetwork(c), locale, { forSales, prices: !forSales });
   const had = new Map(lines(before).map((l) => [l.id, l]));
   const t = MESSAGES[locale].engine.bom;
   const { num } = MESSAGES[locale].common;
@@ -4368,15 +4385,30 @@ export function changeOrder(
     const its = /^ram-\d+$/.test(l.id) ? order.filter((n, i) => grown.has(n) && l.perServer?.[i]).length : 0; // prettier-ignore
     const count = l.count - its - (other ? 0 : (old?.count ?? 0));
     if (count <= 0) return [];
-    // A reason that counts, or a number per server, is about all of them.
-    const { id, group, item, reason, open } = l;
-    const model = l.model ?? (/^server(s|-\d+)$/.test(id) ? like.model : /^cpu-/.test(id) ? like.cpu : undefined); // prettier-ignore
-    const note = /^server(s|-\d+)$/.test(id) ? like.ports : '';
+    const { id, group, item, open, needs, key, as, is } = l;
+    const machine = isMachine(id);
+    const model = l.model ?? (machine ? like.model : /^cpu-/.test(id) ? like.cpu : /^osd-/.test(id) ? like.osd : undefined); // prettier-ignore
+    // All of it goes into new servers: then it is said how many are in each, as for a new cluster.
+    const into = l.perServer?.filter((_, i) => !there.has(order[i]!)) ?? (machine ? order.filter((n) => !there.has(n)).map(() => 1) : []); // prettier-ignore
+    const perServer =
+      into.length > 0 && into.reduce((a, b) => a + b, 0) === count ? into : undefined;
+    // A reason that counts is about all of them; what it has to be is true of each.
+    const about = machine ? [isHomelab(target) ? '' : t.serverNeeds] : [count === l.count && !l.perServer ? l.reason : '', /^boot$/.test(id) ? l.reason : '', needs ?? '']; // prettier-ignore
+    const noClass = group === 'disks' && /^osd-(?!hdd)/.test(id) && !model && !ssdClasses(target).data; // prettier-ignore
+    const ask = [l.ask, machine && like.ports !== '' && t.askLikeOthers(like.ports), noClass && t.askClass].filter(Boolean).join(' '); // prettier-ignore
+    const at = open ?? (machine && like.ports !== '' ? ({ step: 'network', field: 'network.have' } as const) : undefined); // prettier-ignore
     return [
       {
-        ...{ id, group, count, item, there: false, reason: [count === l.count ? reason : '', note].filter(Boolean).join('; ') }, // prettier-ignore
+        ...{ id, group, count, item, there: false },
+        reason: [...new Set(about.filter(Boolean))].join('; '),
+        ...(key && { key }),
+        ...(l.paid && { paid: l.paid }),
+        ...(as !== undefined && { as }),
+        ...(is !== undefined && { is }),
+        ...(perServer && { perServer, ...(perServer.every((c) => c === perServer[0]) && { each: perServer[0]! }) }), // prettier-ignore
         ...(model ? { model } : {}),
-        ...(open ? { open } : {}),
+        ...(ask && { ask }),
+        ...(at ? { open: at } : {}),
       },
     ];
   });

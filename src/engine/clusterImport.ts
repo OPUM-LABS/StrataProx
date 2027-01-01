@@ -1256,10 +1256,13 @@ class Importer {
       return r ? carrierOf(ref.ifaces, r.iface) : null;
     };
     const storageCarrier = storageRole ? carrier(storageRole) : carrier('migration');
-    const jumbo = (storageCarrier?.link.mtu ?? 0) >= 9000;
+    // The card can do more than the network on it: what counts is the smaller one (round 28).
+    const at = real.get(storageRole ?? 'migration')?.iface;
+    const mtu = Math.min(storageCarrier?.link.mtu ?? 1500, (at && ref.ifaces.get(at)?.mtu) || 9000);
+    const jumbo = mtu >= 9000;
     network.jumboFramesStorage = jumbo;
     if (storageRole)
-      this.add('found', 'network', t.mtu(storageCarrier?.link.mtu ?? 1500), {
+      this.add('found', 'network', t.mtu(mtu), {
         step: 'network',
         field: 'network.jumboFramesStorage',
       });

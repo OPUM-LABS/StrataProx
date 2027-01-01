@@ -53,7 +53,8 @@ export function failoverTests(
     recover: string,
   ) => {
     const sim = simulateReal(whole.config, whole.plan, { config, plan }, s, locale);
-    if (sim.verdict === 'outage') return;
+    // With two switches somebody has to try both, also the one the router hangs on: the test says it.
+    if (sim.verdict === 'outage' && !(s.kind === 'switch' && networkSwitches(config).length > 1 && !sim.everything)) return; // prettier-ignore
     const expect = sim.effects.map((e) => e.text).join(' ') || t.nothing;
     steps.push({
       id,

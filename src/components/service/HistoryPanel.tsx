@@ -1,3 +1,4 @@
+import { checkOf } from '../../engine/designCheck.ts';
 import { asBuilt } from '../../engine/asBuilt.ts';
 import { CLOCK, parseClock } from '../../lib/clock.ts';
 import { daysUntilFull, daysUntilWorn, inDays, WARN_DAYS } from '../../engine/forecast.ts';
@@ -11,7 +12,6 @@ import {
   type DaySummary,
   type Trend,
 } from '../../engine/readHistory.ts';
-import { evaluate } from '../../engine/rulesEngine.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import {
   dayRead,
@@ -430,7 +430,7 @@ function Changes({
         const project = pickProjectData(projectStore.getState());
         const titles = (text: string) => {
           const p = asBuilt(applyRead(project, text) ?? project);
-          const e = evaluate(p.config, p.riskAcceptances, undefined, locale, p.servers, p.guests);
+          const e = checkOf(p, locale);
           return new Set(e.findings.filter((f) => f.status === 'open').map((f) => f.title));
         };
         const a = titles(before);

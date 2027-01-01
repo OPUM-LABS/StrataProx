@@ -33,14 +33,24 @@ interface State {
 const KEY = `${STORAGE_PREFIX}:folded`;
 const OPENED_KEY = `${STORAGE_PREFIX}:opened`;
 
-function readIds(key: string): ReadonlySet<string> {
+/** Of each project: what is folded in one hid a warning in the next (round 28). */
+let project = '';
+function readAll(key: string): Record<string, string[]> {
   try {
-    const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
-    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : []);
+    const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, string[]>)
+      : {};
   } catch {
-    return new Set();
+    return {};
   }
 }
+const readIds = (key: string): ReadonlySet<string> => {
+  const ids: unknown = readAll(key)[project];
+  return new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : []);
+};
+
+const listeners = new Set<() => void>();
 
 let state: State = {
   sections: [],
@@ -48,8 +58,14 @@ let state: State = {
   opened: readIds(OPENED_KEY),
   marks: {},
 };
+/** Another project is open: its own sections are folded. */
+export function foldsOf(id: string): void {
+  if (id === project) return;
+  project = id;
+  set({ folded: readIds(KEY), opened: readIds(OPENED_KEY) });
+}
+
 const elements = new Map<string, { title: string; el: HTMLElement; startsFolded: boolean }>();
-const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
   state = { ...state, ...patch };
@@ -109,8 +125,8 @@ export function setFolded(ids: readonly string[], fold: boolean | null): void {
   }
   set({ folded, opened });
   try {
-    sessionStorage.setItem(KEY, JSON.stringify([...folded]));
-    sessionStorage.setItem(OPENED_KEY, JSON.stringify([...opened]));
+    sessionStorage.setItem(KEY, JSON.stringify({ ...readAll(KEY), [project]: [...folded] }));
+    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ ...readAll(OPENED_KEY), [project]: [...opened] })); // prettier-ignore
   } catch {
     // Storage blocked or full: folding still works until the reload.
   }

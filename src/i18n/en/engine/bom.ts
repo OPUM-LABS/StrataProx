@@ -235,6 +235,8 @@ export const bom = {
   designOnly: (what: string) =>
     `Counted from the design. The last read of the servers says otherwise: ${what}.`,
   othersHave: (ports: string) => `the servers that run have ${ports}`,
+  askLikeOthers: (ports: string) =>
+    `the servers that run have ${ports}. Is the new one to have the same?`,
   pbsBmc: 'remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD',
   veeam: 'Veeam Backup & Replication server',
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
@@ -322,8 +324,12 @@ export const bom = {
     deliverBy: 'Deliver by',
     note: 'Note',
     titlePrices: 'Parts with prices',
+    /** The change it is for, or that it is the rest of an order. */
+    about: 'For',
+    rest: (what: string) => `${what}: what is missing in the order`,
+    openOwn: 'Still open',
     money: (currency: string, vat: 'open' | 'with' | 'without') =>
-      `${currency}${vat === 'open' ? '' : vat === 'with' ? ', with VAT' : ', without VAT'}`,
+      `${currency || 'your currency (please name it)'}${vat === 'open' ? '' : vat === 'with' ? ', with VAT' : ', without VAT'}`,
     guide: (money: string) =>
       `Every line says what is needed. The columns for article number and price are for you to fill in: the price of one piece in ${money}.`,
     guidePrices: (money: string) =>

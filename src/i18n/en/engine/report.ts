@@ -128,6 +128,8 @@ export const report = {
       zfs: '“all pools are healthy”',
       zfsSick: (pools: string) => `only what was known before: ${pools}`,
       storages: '“active” behind every storage',
+      from: (nets: string) =>
+        `The firewall lets nobody in to the web interface and SSH but those from: ${nets}. From anywhere else it looks as if the server did not answer.`,
       dontTitle: 'Watch out',
       servers: (n: number) =>
         n === 0
@@ -409,7 +411,8 @@ export const report = {
     switchUnknown: 'It is not confirmed that a second switch takes over.',
     bootDiskUnknown: 'It is not confirmed whether a second, mirrored disk takes over.',
     upsUnknown: 'It is not confirmed that a UPS lets the servers shut down cleanly.',
-    stored: 'Stored data',
+    /** The size of the disks, not what is written on them. */
+    stored: 'Size of the guests’ disks',
     load: 'Guests',
     diagram: (what: string) => `Drawn as assumed, but not confirmed: ${what}.`,
     switchPorts:
@@ -496,6 +499,8 @@ export const report = {
       own: 'Own lines, such as warranty or installation',
       licences: 'Licences paid once',
     },
+    ofChange: (name: string) =>
+      `For the change “${name}”, by the prices entered on the order list. The cluster that runs is not in it.`,
     once: 'Paid once',
     soFar: 'Paid once, as far as known',
     perYear: 'Per year: subscriptions',
@@ -560,6 +565,8 @@ export const report = {
       none: 'Keeps running',
       short: 'Short interruption',
       part: 'Partly out of reach',
+      /** The others go on; only the guests of that server stand still. */
+      its: 'Its guests stop',
       stop: 'Outage',
       unknown: 'Not confirmed',
       restore: 'Restore from backup',
@@ -603,6 +610,7 @@ export const report = {
     systemDisk: 'One boot disk',
     systemDiskMirror: 'The second, mirrored disk takes over. The failed one is replaced.',
     systemDiskSingle: 'The whole server fails, with the effects described above.',
+    peer: 'The cable between the two switches',
     switch: 'One network switch',
     onlySwitch: 'The network switch',
     switchPart:
@@ -688,6 +696,7 @@ export const report = {
     days: (d: number) => `at least ${n(d, 'day')}`,
     months: (m: number) => `at least ${n(m, 'month')}`,
     years: (y: number) => `at least ${n(y, 'year')}`,
+    young: (names: string, day: string) => `${names}: only one backup so far, from ${day}`,
     place: 'Stored on',
     places: {
       dedicated: 'A separate backup server',
@@ -1015,14 +1024,17 @@ export const report = {
     },
     changeLeft: (name: string, day: string, n: number, steps: string) =>
       `The change “${name}” was cancelled on ${day}; ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers${steps ? `: ${steps}` : ''}`,
+    router: 'Nobody has said yet what leads to the internet and from one network to another',
     changeUndone: (name: string, day: string, steps: string) =>
       `The change “${name}” was finished on ${day} without these steps: ${steps}`,
     testSkipped: (title: string) => `Test not done: ${title}`,
+    took: (minutes: number) => `restored in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}`,
     testFailed: (title: string) => `Test not passed: ${title}`,
     elsewhere: (tips: number, open: number) =>
       `Not in this list: ${[tips > 0 && (tips === 1 ? '1 recommendation' : `${tips} recommendations`), open > 0 && (open === 1 ? '1 thing nobody has confirmed' : `${open} things nobody has confirmed`)].filter(Boolean).join(' and ')}. The complete documentation names them.`,
     leaves: (host: string) =>
       `The new server is in, and ${host}, which it replaces, still has to leave the cluster`,
+    oldFile: 'The rescue file is from before the last edit of the design: a new one has to be kept',
     away: {
       sheet: 'the emergency sheet on paper',
       file: 'the rescue file',
@@ -1035,9 +1047,12 @@ export const report = {
       `A record was signed on ${day}. This is not that one: it says how things are today, and nobody has signed it.`,
     ownPoints: 'Further open points, with who settles them and by when:',
     ownHead: ['Point', 'Who', 'By when'],
+    saidAbove: (n: number) =>
+      `${n === 1 ? '1 warning of the design check is' : `${n} warnings of the design check are`} not listed again: the read found the same, and it stands above with the names.`,
     givenTitle: 'Handed over',
     givenHead: ['What', 'Received'],
     given: {
+      sheet: 'Emergency sheet on paper, and the rescue file, both kept outside the cluster',
       docs: 'Documentation: technical design and complete plan',
       project: 'Project file and configuration files',
       projectOnly: 'Project file',

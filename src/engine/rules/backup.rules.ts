@@ -15,7 +15,13 @@ import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { powerPlan, SHUTDOWN_MIN, wattsOfVa, wellFilled } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
-import { backupDataTb, backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
+import {
+  backupDataTb,
+  backupSize,
+  retentionSpan,
+  DATASTORE_FILL,
+  keepsAll,
+} from '../backupSize.ts';
 import { planNetwork } from '../networkGenerator.ts';
 import { backupHosts, reachesBoth, switchCount } from '../switchFailure.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
@@ -332,8 +338,10 @@ export const backupRules: Rule[] = [
       const r = t.backup['backup.datastore-size'];
       const tb = (n: number) => (n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
       // What is likely decides how bad it is; what is possible is worth a line.
-      const full = size.usualTb * DATASTORE_FILL > disk;
-      const tight = size.usualTb > disk;
+      // Unless the servers tell: as many backups as the rules keep are there, and there is room left.
+      const fits = live !== null && keepsAll(live.servers, size.span.points);
+      const full = !fits && size.usualTb * DATASTORE_FILL > disk;
+      const tight = !fits && size.usualTb > disk;
       return {
         severity: full ? 'critical' : tight ? 'warning' : 'info',
         title: full ? r.fullTitle : tight ? r.title : r.maybeTitle,

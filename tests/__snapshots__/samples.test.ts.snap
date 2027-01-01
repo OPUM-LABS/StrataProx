@@ -7015,7 +7015,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
 - [ ] **7. Create OSDs and the VM pool** (script) — 4 OSDs per server, one per data disk, same layout on every server. Pool size=3/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.
 
   \`\`\`sh
-  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   # which disks: by size, model and serial number; a free one has no FSTYPE
+  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   # which disks: by size, model and serial number; a free one has no FSTYPE, nor have the lines below it
   pveceph osd create /dev/<disk>
   #   repeat for each of the 4 disks on every server
   pveceph pool create vm-pool --size 3 --min_size 2 --add_storages
@@ -11307,7 +11307,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
 - [ ] **8. Create OSDs and the VM pool** (script) — 4 OSDs per server, one per data disk, same layout on every server. Pool size=3/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.
 
   \`\`\`sh
-  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   # which disks: by size, model and serial number; a free one has no FSTYPE
+  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   # which disks: by size, model and serial number; a free one has no FSTYPE, nor have the lines below it
   pveceph osd create /dev/<disk>
   #   repeat for each of the 4 disks on every server
   pveceph pool create vm-pool --size 3 --min_size 2 --add_storages

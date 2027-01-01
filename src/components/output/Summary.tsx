@@ -1,3 +1,4 @@
+import { isOpenWarning } from '../../engine/designCheck.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { untouched } from '../../lib/untouched.ts';
 import {
@@ -68,7 +69,7 @@ export function Summary({ progress: given, onResetProgress, open: left }: Summar
   const fresh = useProject((s) => untouched(s.config));
   const { notYet } = t.health.score;
   const expert = useExpert();
-  const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
+  const open = evaluation.findings.filter((f) => isOpenWarning(f));
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
 
   return (

@@ -496,6 +496,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     on: (c) => planStorages(c).some(onEthernet),
   },
   {
+    field: 'storage.nasControllers',
+    step: 'storage',
+    label: (t) => t.storage.step.nasControllers,
+    words: 'nas controller redundant failover ausfall',
+    ...primary('shared-file'),
+  },
+  {
     field: 'storage.sharedCapacityTb',
     step: 'storage',
     label: (t) => t.storage.capacity.sharedCapacity,

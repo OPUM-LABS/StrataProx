@@ -161,6 +161,7 @@ export const output = {
       noteHint: 'Optional, for example how long it took.',
       pass: 'Passed',
       skip: 'Not done',
+      who: 'Done by',
       skipWhy: 'A test that nobody can do here: write the reason above, then “Not done”.',
       neverOff: (host: string, days: number) =>
         `As last read, ${host} has been running for ${days} days: it was not off for this test. Delete the result, or do the test.`,
@@ -399,7 +400,7 @@ export const output = {
       later: (names: string) =>
         `${names}: no backup yet, but their disks are on a storage the other servers reach. Back them up as soon as they run there again.`,
       who: (names: string) =>
-        `As last read, these have no backup, are in no job, or their last backup failed: ${names}. Back them up first; one that may be lost needs none.`,
+        `As last read, these have no backup, are in no job, or their last backup failed: ${names}. Back them up before you begin; one that may be lost needs none.`,
       go: 'Back them up',
     },
     embeds: {
@@ -550,6 +551,7 @@ export const output = {
     show: 'Show the list',
     fileName: 'quotation-request',
     fileNamePrices: 'prices',
+    fileNameRest: 'rest',
     open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
     openText: 'To be decided or asked before anybody orders.',
     decide: 'Decide',
@@ -595,6 +597,13 @@ export const output = {
         ? 'Since you ordered, the design needs more of 1 part'
         : `Since you ordered, the design needs more of ${n} parts`,
     allOrdered: 'All of it is ordered or already there',
+    less: (n: number) =>
+      n === 1
+        ? 'Ordered, and the design no longer needs it'
+        : `Ordered, and the design no longer needs ${n} of it`,
+    moreText:
+      'Another size, class or tier counts as missing: what was ordered is not it. These files hold only what is missing.',
+    runningNone: 'Nothing has to be bought for the cluster as it runs.',
     allThere: 'Everything is there already',
     have: 'We have it already',
     serversThere: 'Already there, with all that is in them:',
@@ -663,13 +672,22 @@ export const output = {
     suggestions: [
       {
         item: 'Warranty and support',
-        reason: 'for all servers; how long, and how fast help comes',
+        reason: 'for all servers',
       },
-      { item: 'Spare disk', reason: 'of the same kind, to replace a failed one at once' },
+      { item: 'Spare disk', reason: 'the same as those in the servers, in reserve' },
       { item: 'Installation on site', reason: 'mounting and cabling' },
     ],
   },
   operation: {
+    agreed: {
+      text: 'Agreed at the handover. It goes from here once it is settled there.',
+      title: (n: number) =>
+        n === 1
+          ? '1 point agreed at the handover is due'
+          : `${n} points agreed at the handover are due`,
+      later: 'Agreed at the handover, for later',
+      go: 'To the handover',
+    },
     firewallOn: 'The firewall is on, on every server.',
     firewallOff: (servers: string) => `The firewall is off: ${servers}`,
     firewallStopped: (servers: string) =>

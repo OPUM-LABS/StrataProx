@@ -49,7 +49,7 @@ export const lineHelp = {
     osdsMissing: {
       means:
         'The design has more disks for Ceph on this server. Until they are in it, Ceph has less room and may lack copies.',
-      todo: '`lsblk` on the server shows its disks. For each one that is meant for Ceph and holds nothing: `pveceph osd create /dev/<disk>`. One that was in Ceph before has to be erased first: the page “Ceph” has the commands, and leaves out the disks that must be kept.',
+      todo: '`lsblk` on the server shows its disks. For each one that is meant for Ceph and holds nothing: `pveceph osd create /dev/<disk>`. One that was in Ceph before has to be erased first: `ceph-volume lvm zap /dev/<disk> --destroy`. Look at its serial number before you do: what is on it is gone then.',
     },
     noout: {
       means:

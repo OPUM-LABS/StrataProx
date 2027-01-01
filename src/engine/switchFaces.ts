@@ -275,7 +275,7 @@ function cablesOf(
     // The paths of a SAN can be in two networks, by turns.
     const mine = devices.filter((d) => d.key === key || d.key.startsWith(`${key}-`));
     const d = mine[cable % Math.max(1, mine.length)];
-    return d ? networkOfDevice(plan, d) : null;
+    return d ? networkOfDevice(plan, d, config) : null;
   };
   for (const run of deviceCables(config, plan)) {
     if (run.device === 'router') continue;

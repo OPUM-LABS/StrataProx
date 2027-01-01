@@ -145,6 +145,8 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     delete c.order.prices;
     delete c.order.exact;
     delete c.order.delivery;
+    // It holds the words of their own lines.
+    delete c.order.sent;
   }
   if (c.racks) {
     for (const list of Object.values(c.racks.rooms ?? {})) for (const r of list ?? []) r.name = '';

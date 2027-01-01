@@ -187,7 +187,7 @@ export function portVlans(
     const store = storages.find((p) => new RegExp(`^(?:nas|san)-${p.id}[AB]?$`).test(device));
     const key = mine?.id ?? (store ? (store.main ? 'main' : `extra-${store.index}`) : device);
     const d = devices.find((x) => x.key === key || (store && x.key.startsWith(`${key}-`)));
-    const network = d && networkOfDevice(plan, d);
+    const network = d && networkOfDevice(plan, d, config);
     if (network) return access(deviceVlan(config, network));
     return d?.place && d.place.network !== 'outside' ? access(d.place.vlan) : null;
   };

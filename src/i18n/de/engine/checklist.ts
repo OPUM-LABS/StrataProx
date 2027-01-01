@@ -364,7 +364,7 @@ export const checklist: Translation<typeof en> = {
     detailMixed: (hosts: string, replicas: number) =>
       `Ein OSD pro Daten-Disk: ${hosts}. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
     whichComment:
-      '# welche Disks: nach Grösse, Modell und Seriennummer; eine freie hat keinen FSTYPE',
+      '# welche Disks: nach Grösse, Modell und Seriennummer; eine freie hat keinen FSTYPE, auch nicht in den Zeilen darunter',
     repeatComment: (osds: number) => `#   für jede der ${disks(osds)} auf jedem Server wiederholen`,
     hostComment: (host: string, osds: number, layout: string) =>
       `#   ${host}: ${disks(osds)} (${layout})`,

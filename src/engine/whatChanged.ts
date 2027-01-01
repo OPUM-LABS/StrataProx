@@ -1,3 +1,4 @@
+import { cableName, switchFaces } from './switchFaces.ts';
 import { subscriptionOpen } from './openItems.ts';
 import { plugName } from './plugs.ts';
 import { guestDiskGb } from './guestList.ts';
@@ -15,6 +16,7 @@ import { nicSummary } from './inventory.ts';
 import { allNodes } from './networkRenderer.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import { TIER_NAME } from '../model/licensing.ts';
+import { peopleOf } from '../model/people.ts';
 import { omit } from '../lib/omit.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { stable } from '../lib/mergeProjects.ts';
@@ -78,6 +80,8 @@ export function valueText(v: unknown, t: Messages): string {
 function wordsFor(path: Path, v: unknown, t: Messages): string | null {
   const at = path.slice(1).join('.');
   if (v === undefined || v === '') return '–';
+  if (at === 'storage.primary')
+    return (t.common.labels.primaryStorage as Record<string, string>)[String(v)] ?? null;
   const plug = (x: unknown) => (x === 'sfp' ? 'SFP+' : x === 'rj45' ? 'RJ45' : null);
   if (/^network\.jacks/.test(at)) {
     const w = t.netStart.have;
@@ -117,7 +121,7 @@ export function pathLabel(path: Path, t: Messages): { label: string; field?: str
 }
 
 /** Read from the servers, not changed by anybody. */
-const READ = new Set(['servers', 'backupServer', 'asRuns']);
+const READ = new Set(['servers', 'backupServer', 'asRuns', 'leftRound', 'updateRound', 'nicRound']);
 
 /** The sum of the guests as they run at the moment: it goes along, and nobody has set it. */
 const isGuestSum = (path: Path, p: ProjectData): boolean =>
@@ -317,6 +321,8 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
       }
       if (areas.get(area)) continue;
     }
+    // How StrataProx keeps the picture of the switches: nobody has changed anything there.
+    if (path.slice(0, 4).join('.') === 'config.network.switch.drawn') continue;
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
     // Only how the third one is remembered once remote maintenance has gone to another: it was there.
@@ -337,10 +343,16 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
       const b = after.config.network.portVlans ?? {};
       const say = (v: (typeof a)[string] | undefined): string =>
         v ? [v.untagged === null ? '' : `${w0.untagged}: ${v.untagged === 'native' ? '–' : v.untagged}`, v.tagged.length > 0 ? `${w0.tagged}: ${v.tagged.join(', ')}` : ''].filter(Boolean).join('; ') || '–' : '–'; // prettier-ignore
+      // The keys are of the app: `port.3` is the access point somebody plugged in there (round 28).
+      const plugs = [after.config, before.config].flatMap((c) => switchFaces(c, planNetwork(c), {}, locale).flatMap((f) => f.cables)); // prettier-ignore
+      const deviceOf = (key: string) => {
+        const c = plugs.find((x) => key === x.key || key.startsWith(`${x.key}/`) || x.key.startsWith(`${key}/`)); // prettier-ignore
+        return c ? cableName(c) : key.split('/')[0]!;
+      };
       for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
         if (stable(a[key]) === stable(b[key])) continue;
         const free = /^port\/(\d+)\/(\d+)$/.exec(key);
-        const where = free ? t.projects.whatChanged.devices.port(deviceLabel(after.config, switchKey(Number(free[1])), locale), free[2]!) : key.split('/')[0]!; // prettier-ignore
+        const where = free ? t.projects.whatChanged.devices.port(deviceLabel(after.config, switchKey(Number(free[1])), locale), free[2]!) : deviceOf(key); // prettier-ignore
         out.set(`vlans ${key}`, { label: `${where}: VLAN`, field: 'network.portVlans', from: say(a[key]), to: say(b[key]) }); // prettier-ignore
       }
       continue;
@@ -399,6 +411,13 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
       const row = { label, field: 'backup.schedule', from: jobs(before), to: jobs(after) };
       // What is left is how long they are kept, which the field beside it says.
       if (!out.has(label)) out.set(label, row.from === row.to ? { ...row, from: '', to: '' } : row);
+      continue;
+    }
+    if (/^config\.security\.(?:admins|about)$/.test(path.slice(0, 3).join('.'))) {
+      const { label, field } = pathLabel(['config', 'security', 'admins'], t);
+      const roles = t.admin.people.roles;
+      const say = (c: ProjectConfig) => peopleOf(c).map((p) => (p.role === 'all' ? p.name : `${p.name} (${roles[p.role].label})`)).join(', ') || '–'; // prettier-ignore
+      out.set(label, { label, ...(field && { field }), from: say(before.config), to: say(after.config) }); // prettier-ignore
       continue;
     }
     const { label: plain, field } = pathLabel(path, t);

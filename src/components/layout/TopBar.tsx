@@ -1,6 +1,6 @@
 import { repairEdited } from '../../lib/pausedChange.ts';
 import { useAttention } from '../operation/useOperation.ts';
-import { useEditAnswers, usePendingEdits } from '../change/usePendingEdits.ts';
+import { useEditAnswers, usePendingEdits, useNameOfEdits } from '../change/usePendingEdits.ts';
 import {
   Activity,
   ArrowLeft,
@@ -26,6 +26,7 @@ import { SearchButton } from '../search/SearchButton.tsx';
 import { useSearchActions } from '../search/useSearchActions.ts';
 import type { TopTab } from '../../lib/places.ts';
 import { ActivityButton } from './ActivityPanel.tsx';
+import { SignedIn } from './SignedIn.tsx';
 import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 import { isHandedOver } from '../../lib/inUse.ts';
@@ -90,6 +91,7 @@ export function TopBar({
   const mayEdit = useMayEdit();
   const waiting = attention.due + attention.problems;
   const pending = usePendingEdits();
+  useNameOfEdits(mayEdit);
   const edits = useEditAnswers();
   const header = useRef<HTMLElement>(null);
   const tabs = useScrollCurrentIntoView<HTMLUListElement>(shown);
@@ -228,6 +230,7 @@ export function TopBar({
         {/* At the right edge also where the bar wraps, so that the menu has room. */}
         <div className="ml-auto flex items-center gap-0.5">
           <ActivityButton making={making} />
+          <SignedIn onAccess={onAccess} />
           <AppMenu onAccess={onAccess} onSettings={view === 'access'} />
         </div>
       </div>

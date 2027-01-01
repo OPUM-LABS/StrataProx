@@ -46,7 +46,7 @@ export const lineHelp: Translation<typeof en> = {
     osdsMissing: {
       means:
         'Die Planung hat auf diesem Server mehr Disks für Ceph. Bis sie dort drin sind, hat Ceph weniger Platz, und es können Kopien fehlen.',
-      todo: '`lsblk` auf dem Server zeigt seine Disks. Für jede, die für Ceph gedacht ist und nichts enthält: `pveceph osd create /dev/<disk>`. War eine schon einmal in Ceph, muss sie zuerst gelöscht werden: Die Seite „Ceph“ hat die Befehle und lässt die Disks aus, die bleiben müssen.',
+      todo: '`lsblk` auf dem Server zeigt seine Disks. Für jede, die für Ceph gedacht ist und nichts enthält: `pveceph osd create /dev/<disk>`. War eine schon einmal in Ceph, muss sie zuerst gelöscht werden: `ceph-volume lvm zap /dev/<disk> --destroy`. Schau vorher auf ihre Seriennummer: Was darauf ist, ist danach weg.',
     },
     noout: {
       means:

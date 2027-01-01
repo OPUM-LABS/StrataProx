@@ -1,4 +1,5 @@
 import { useRunning } from './useRunning.ts';
+import { AgreedList } from './AgreedList.tsx';
 import { StraysNote } from './StraysNote.tsx';
 import { countStates, isTold } from '../../engine/serverState.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -214,6 +215,7 @@ function Today({ day }: { day: Day }) {
     warnings,
     ready,
     risks,
+    agreed,
     unknown,
     doubt,
     differs,
@@ -241,7 +243,12 @@ function Today({ day }: { day: Day }) {
       ? [{ text: o.open.loss(loss.open, loss.total), route: { view: 'loss' } as const }]
       : []),
   ];
-  const quiet = wrong === 0 && due.length === 0 && risks.length === 0 && ends.length === 0;
+  const quiet =
+    wrong === 0 &&
+    due.length === 0 &&
+    risks.length === 0 &&
+    ends.length === 0 &&
+    agreed.length === 0;
   return (
     <FormSection id="op-today" terms={['osd', 'garbageCollection']} title={o.now}>
       <DoubtNote readAt={state.readAt} failedAt={failedAt} />
@@ -289,6 +296,7 @@ function Today({ day }: { day: Day }) {
           <EndingFiles files={ends} />
         </div>
       )}
+      {agreed.length > 0 && <AgreedList of={agreed} title={o.agreed.title(agreed.length)} />}
       {risks.length > 0 && (
         <div className="flex flex-col gap-2">
           <div>

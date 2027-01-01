@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { SIGNED_OUT } from '../lib/service.ts';
 import { parseHash } from '../lib/routes.ts';
+import { foldsOf } from '../lib/sections.ts';
 import { createDesignHistory } from './designHistory.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
@@ -30,10 +31,12 @@ export const designHistory = createDesignHistory(
   () => projectLibrary().getIndex().activeId,
 );
 let open = projectLibrary().getIndex().activeId;
+foldsOf(open);
 projectLibrary().subscribe(() => {
   const { activeId } = projectLibrary().getIndex();
   if (activeId === open) return;
   open = activeId;
+  foldsOf(open);
   designHistory.opened();
 });
 // Not on every edit: a phone hides the page before it throws it away, too.

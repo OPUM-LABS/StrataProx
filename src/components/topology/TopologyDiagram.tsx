@@ -146,7 +146,7 @@ export function TopologyDiagram({
   onLeave,
 }: Props) {
   const locale = useLocale();
-  const { config, servers } = useShown();
+  const { config, servers, guests } = useShown();
   const plan = useNetworkPlan();
   // Laid out for the real width, so text keeps its size in the narrow wizard column too.
   const figure = useRef<HTMLElement>(null);
@@ -178,11 +178,11 @@ export function TopologyDiagram({
       buildTopology(config, plan, locale, {
         width: layout,
         failure,
-        real: onServers(config, plan, servers),
+        real: onServers(config, plan, servers, guests),
         guests: guestsByServer(config, servers),
         looks: liveLooks(config, plan, servers, live, backupServer),
       }),
-    [config, plan, locale, layout, failure, servers, live, backupServer],
+    [config, plan, locale, layout, failure, servers, guests, live, backupServer],
   );
   const t = useT();
   // On a phone the drawing keeps its size and is moved sideways: shrunk, nobody could read it.

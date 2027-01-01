@@ -211,7 +211,7 @@ describe('documents of a running cluster', () => {
     const md = text(p, 'overview');
     expect(p.config.cluster.haRequired).toBe(true);
     expect(md).toMatch(/under high availability \(1 of 3\)/);
-    expect(row(md, '**One server**')).toContain('Outage');
+    expect(row(md, '**One server**')).toContain('Its guests stop');
     for (const g of list) if (g.check) g.check.ha = true;
     expect(text(p, 'overview')).toContain('restart on the other servers on their own');
     expect(text(p, 'overview')).not.toContain('under high availability');

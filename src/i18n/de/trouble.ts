@@ -41,6 +41,8 @@ export const trouble: Translation<typeof en> = {
     unreachable: (address) =>
       `${address} antwortet nicht. Vielleicht ist genau dieser Server ausgefallen, frag darum einen anderen:`,
     over: 'Mit dem Root-Passwort irgendeines Servers nachschauen',
+    overKeys:
+      'Laut letztem Lesen nimmt kein Server ein Passwort über SSH an, nur einen Schlüssel. Melde dich mit deinem von deinem Computer aus an und nimm die Befehle auf dieser Seite. Oder melde dich an der Weboberfläche eines Servers an, der noch läuft.',
     overText:
       'Jeder Server, der noch antwortet, weiss über den ganzen Cluster Bescheid. StrataProx braucht das Passwort nur dieses eine Mal und bewahrt es nirgends auf.',
     address: 'Ein Server, der antwortet',

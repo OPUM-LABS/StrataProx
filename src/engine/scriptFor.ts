@@ -44,7 +44,7 @@ export function fileFor(file: string, code: string, whose: string, locale: Local
 }
 
 /** Names of files that say nothing of the customer: `strataprox-pve4.sh`, `answer-pve5.toml`. */
-const OURS = /^(strataprox|answer)-(?=.*\.(?:sh|toml|txt|csv)$)/;
+const OURS = /^(strataprox|answer|cluster\.fw-changes)-(?=.*\.(?:sh|toml|txt|csv)$)/;
 
 /**
  * The same for every file of a step, and where the step names them: the files of a change lie in the

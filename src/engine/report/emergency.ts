@@ -1,3 +1,4 @@
+import { answerOf } from '../confirm.ts';
 import { formatTb } from '../cephCapacity.ts';
 import { notThere } from '../notThere.ts';
 import { powerProof } from '../asRead.ts';
@@ -75,6 +76,7 @@ export function first(c: Context): Block[] {
   const zfs = hasZfs(config);
   // One that has lost a disk already says so every time.
   const sick = dataPools(Object.values(currentReads(c.project.servers ?? {}))).filter((p) => p.well === false).map((p) => `${p.name} (${p.host})`); // prettier-ignore
+  const from = answerOf(config, 'firewall') === 'yes' ? config.security.adminSources : [];
   const good: [string, string][] = [
     ...(isCluster(c) ? [['pvecm status', t.quorate] as [string, string]] : []),
     ...(withHa(c) ? [['ha-manager status', t.ha] as [string, string]] : []),
@@ -91,6 +93,8 @@ export function first(c: Context): Block[] {
   ];
   return [
     text(isCluster(c) ? t.intro : t.introSingle),
+    // Whoever tries from the wrong place looks for a failure that is none.
+    ...(from.length > 0 ? [text(t.from(from.join(', ')))] : []),
     table(
       t.head,
       good.map(([cmd, ok]) => [[{ text: cmd, code: true }], ok]),
@@ -188,7 +192,7 @@ function lostWith(c: Context): string[] {
   const { config, project } = c;
   const servers = project.servers ?? {};
   if (!liveGuests(currentReads(servers), allNodes(config).length)) return [];
-  const cover = guestCover(config, servers, Date.now(), project);
+  const cover = guestCover(config, servers, c.now, project);
   const members = Object.values(currentReads(servers)).toSorted((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0]?.cluster?.nodes ?? []; // prettier-ignore
   /** Another folder and another command hold for a container: on paper nobody can look it up. */
   const name = (g: { id: number; name: string }) => {

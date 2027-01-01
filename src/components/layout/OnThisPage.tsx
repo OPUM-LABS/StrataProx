@@ -23,7 +23,7 @@ export function OnThisPage() {
   const t = useT().common.sections;
   const { sections, marks } = useSections();
   const { open, close, panel, panelId, toggle } = useMenu();
-  const away = useScrollingDown() && !open;
+  const away = useScrollingDown(true) && !open;
   const own = new Set(sections.map((s) => s.id));
   // A column that names the same sections in its own words says nothing new.
   const groups = [...useJumps().values()]

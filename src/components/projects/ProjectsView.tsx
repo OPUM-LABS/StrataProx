@@ -99,8 +99,10 @@ export function ProjectsView({
   const orphans = deploying.filter((d) => !projects.some((e) => e.id === d.projectId));
 
   /** The state before a change: no cluster of its own that could be well or not. */
-  const isKept = (e: ProjectEntry) =>
-    e.id !== index.activeId && projectLibrary().read(e.id)?.config.meta.kept !== undefined;
+  const isKept = (e: ProjectEntry) => {
+    const kept = e.id !== index.activeId && projectLibrary().read(e.id)?.config.meta.kept;
+    return !!kept && !kept.unsent;
+  };
   const tiles = (list: readonly ProjectEntry[]) => (
     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {list.map((e) => (

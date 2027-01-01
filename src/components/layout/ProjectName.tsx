@@ -112,7 +112,9 @@ export function ProjectName() {
             className="inline-flex shrink-0 items-center gap-1 rounded bg-accent-500/15 px-1.5 py-0.5 text-xs text-accent-800 dark:text-accent-300"
           >
             <Users className="h-3 w-3" aria-hidden />
-            <span className="max-w-32 truncate">{others.join(', ')}</span>
+            <span className="max-w-48 truncate" aria-hidden>
+              {t.projects.sync.hereToo(others.join(', '))}
+            </span>
             <span className="sr-only">{t.projects.sync.here(others.join(', '))}</span>
           </span>
         )}

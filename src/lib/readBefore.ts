@@ -5,7 +5,7 @@ import { currentReads } from '../model/serverFacts.ts';
  * The change that was finished after the servers were read, by its name: what they told is from
  * before it. Null = the read is newer, or there is none of either. Pure.
  */
-const JUST_NOW_MS = 2 * 60_000;
+const JUST_NOW_MS = 30 * 60_000;
 export function readBeforeChange({
   history,
   servers,

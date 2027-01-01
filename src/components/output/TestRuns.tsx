@@ -1,3 +1,4 @@
+import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { neverOff } from '../../lib/neverOff.ts';
 import { RESTORE_TEST } from '../../engine/asRead.ts';
@@ -101,11 +102,16 @@ function TestRun({
   const servers = useProject((s) => s.servers);
   const odd = result && neverOff(step.key, result.at, config, servers);
   const [note, setNote] = useState(result?.note ?? '');
+  const [who, setWho] = useState(() => result?.who ?? recordedBy());
+  const say = (what: TestResult['result']) => {
+    rememberRecordedBy(who.trim());
+    record(step.key, what, note, { who });
+  };
   /** Of a restore StrataProx knows by itself: said by hand, it has to be said which one. */
   const restored = useProject((s) => (s.restoreTests?.done.length ?? 0) > 0);
   const pass = () => {
     if (step.key === RESTORE_TEST && !restored && note.trim() === '') return window.alert(t.whichRestore); // prettier-ignore
-    record(step.key, 'passed', note);
+    say('passed');
   };
   const part = (title: string, text: string) => (
     <div>
@@ -149,9 +155,21 @@ function TestRun({
             onBlur={() =>
               result &&
               note.trim() !== result.note &&
-              record(step.key, result.result, note, result.at)
+              record(step.key, result.result, note, { at: result.at, who })
             }
             className={inputClass}
+          />
+        )}
+      </Field>
+      <Field label={t.who}>
+        {(id) => (
+          <input
+            id={id}
+            value={who}
+            maxLength={80}
+            onChange={(e) => setWho(e.target.value)}
+            onBlur={() => result && who.trim() !== (result.who ?? '') && record(step.key, result.result, note, { at: result.at, who })} // prettier-ignore
+            className={`${inputClass} max-w-64`}
           />
         )}
       </Field>
@@ -161,8 +179,8 @@ function TestRun({
             <Button variant="primary" onClick={pass}>
               {t.pass}
             </Button>
-            <Button onClick={() => record(step.key, 'failed', note)}>{t.fail}</Button>
-            <Button disabled={note.trim() === ''} onClick={() => record(step.key, 'skipped', note)}>
+            <Button onClick={() => say('failed')}>{t.fail}</Button>
+            <Button disabled={note.trim() === ''} onClick={() => say('skipped')}>
               {t.skip}
             </Button>
             {note.trim() === '' ? (

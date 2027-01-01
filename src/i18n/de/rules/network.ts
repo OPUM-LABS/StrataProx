@@ -105,6 +105,9 @@ export const network: Translation<typeof en> = {
   'network.pair-one-cable': {
     label: 'Switches, die als einer arbeiten, haben zwei Kabel dazwischen',
     title: 'Ein Kabel hält zwei Switches zusammen',
+    titlePlain: 'Nur ein Kabel zwischen den beiden Switches',
+    detailPlain:
+      'Sie können nicht als einer arbeiten, darum benutzt jeder Server einen davon und wechselt nur, wenn sein eigenes Kabel ausfällt. Bricht das Kabel zwischen den Switches, bleiben alle Kabel der Server verbunden: Nichts wechselt, und was am anderen Switch benutzt wird, ist unerreichbar. Auch meldet nichts einen Fehler. Steck ein zweites Kabel ein und mach aus beiden ein Bündel (LAG).',
     detail:
       'Fällt es aus, glaubt jeder der beiden, er sei allein. Je nach Hersteller schaltet dann einer seine Ports ab, oder beide machen weiter, und die Bonds der Server gehen nicht mehr. Zwei Kabel verhindern das.',
   },

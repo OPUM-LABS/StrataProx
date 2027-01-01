@@ -1,3 +1,4 @@
+import type { ServerFacts } from '../model/serverFacts.ts';
 import { guestsDataTb } from './storageCapacity.ts';
 import type { ProjectConfig, Retention } from '../model/schema.ts';
 
@@ -88,6 +89,28 @@ export function backupSize(config: ProjectConfig, guestsTb = 0): BackupSize | nu
     diskTb: storedTb / DATASTORE_FILL,
     usualTb: usual / DATASTORE_FILL,
   };
+}
+
+/**
+ * The backup server holds about as many backups of nearly every guest as the rules keep, and its
+ * storage still has room: then what was read counts more than an estimate (round 28).
+ */
+export function keepsAll(
+  servers: readonly Pick<ServerFacts, 'stored' | 'live'>[],
+  points: number,
+): boolean {
+  return servers.some((f) =>
+    (f.stored ?? []).some((s) => {
+      if (s.type !== 'pbs' || s.guests.length === 0) return false;
+      const at = f.live.storageStatus?.find((x) => x.id === s.storage);
+      const most = s.guests.filter((g) => g.count >= points * 0.8).length;
+      return (
+        !!at?.totalBytes &&
+        most >= s.guests.length * 0.8 &&
+        (at.usedBytes ?? 0) < at.totalBytes * DATASTORE_FILL
+      );
+    }),
+  );
 }
 
 const DAY = 86_400_000;

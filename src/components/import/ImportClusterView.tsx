@@ -1,3 +1,4 @@
+import { checkOf } from '../../engine/designCheck.ts';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, CircleHelp, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -8,7 +9,6 @@ import {
 } from '../../engine/clusterImport.ts';
 import { collectorRoots, fileKind, readCollectorFile } from '../../engine/collector.ts';
 import { useExpert } from '../../lib/expert.ts';
-import { evaluate } from '../../engine/rulesEngine.ts';
 import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { ReadCluster } from '../service/ReadCluster.tsx';
@@ -285,10 +285,7 @@ function Gaps({ project, created }: { project: ProjectData; created: boolean }) 
   const t = useT();
   const locale = useLocale();
   const c = t.projects.importCluster;
-  const { findings, score } = useMemo(
-    () => evaluate(project.config, {}, undefined, locale, project.servers, project.guests),
-    [project, locale],
-  );
+  const { findings, score } = useMemo(() => checkOf(project, locale), [project, locale]);
   return (
     <section className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
       <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">

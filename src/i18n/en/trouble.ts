@@ -34,6 +34,8 @@ export const trouble = {
     unreachable: (address: string) =>
       `${address} does not answer. It may be the very server that is down, so ask another one:`,
     over: 'Look with the root password of any server',
+    overKeys:
+      'As last read, no server takes a password over SSH, only a key. Sign in with yours from your computer, and use the commands on this page. Or sign in to the web interface of a server that still runs.',
     overText:
       'Any server that still answers tells about the whole cluster. StrataProx uses the password for this once and keeps it nowhere.',
     address: 'A server that answers',

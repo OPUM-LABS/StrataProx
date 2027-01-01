@@ -1,13 +1,10 @@
 import { TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { guestHomes, guestReach, reachLines } from '../../engine/guestReach.ts';
-import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { networkMoves } from '../../engine/changedDevices.ts';
-import { whatChanged } from '../../engine/whatChanged.ts';
+import { editFacts, nameOfEdits } from '../../lib/editFacts.ts';
 import { isRepairing } from '../../lib/inUse.ts';
 import { tellUndone } from '../../lib/undone.ts';
-import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormWindow } from '../ui/FormWindow.tsx';
@@ -38,20 +35,7 @@ export function HeldEdit() {
   const facts = useMemo(() => {
     if (!held) return [];
     const next = held.edit(config);
-    // Which network goes where says more than how many VLANs there are.
-    const moves = networkMoves(config, next, T).map((c, i) => ({
-      ...{ group: `net ${i}`, label: c.label, from: c.from || null, to: c.to || null },
-    }));
-    const known = [
-      ...moves,
-      ...changePicture(config, next, [], {}, locale, undefined, servers).facts,
-    ];
-    if (known.length > 0) return known;
-    // What does not show in the numbers of the cluster: the settings themselves.
-    const as = (c: ProjectConfig) => ({ config: c }) as ProjectData;
-    return whatChanged(as(config), as(next), T).map((c, i) => ({
-      ...{ group: String(i), label: c.label, from: c.from || null, to: c.to || null },
-    }));
+    return editFacts(config, next, T, locale, servers);
   }, [held, config, locale, servers, T]);
   const vms = useMemo(() => {
     if (!held) return [];
@@ -64,10 +48,7 @@ export function HeldEdit() {
   }, [held, config, guests, servers, locale]);
   if (!held) return null;
   // What it changes says more than that something was edited.
-  const first = facts[0];
-  const full = first?.to ? `${first.label}: ${first.to}` : (first?.label ?? t.editsName);
-  // Rather the setting alone than half of its value.
-  const name = full.length > 60 ? first!.label.slice(0, 80) : full;
+  const name = nameOfEdits(facts, T);
   return (
     <FormWindow title={repair ? t.held.repairTitle : t.held.title} onClose={() => answer('leave')}>
       <div className="flex flex-col gap-4 text-sm">

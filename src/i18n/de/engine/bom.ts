@@ -235,6 +235,7 @@ export const bom: Translation<typeof en> = {
   designOnly: (what) =>
     `Gezählt nach der Planung. Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
   othersHave: (ports) => `die laufenden Server haben ${ports}`,
+  askLikeOthers: (ports) => `Die laufenden Server haben ${ports}. Soll der neue dasselbe haben?`,
   pbsBmc: 'Fernwartung (iDRAC, iLO oder IPMI) mit Bildschirm und virtueller CD',
   veeam: 'Veeam-Backup-&-Replication-Server',
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
@@ -320,8 +321,11 @@ export const bom: Translation<typeof en> = {
     deliverBy: 'Lieferung bis',
     note: 'Hinweis',
     titlePrices: 'Teile mit Preisen',
+    about: 'Für',
+    rest: (what) => `${what}: was in der Bestellung fehlt`,
+    openOwn: 'Noch offen',
     money: (currency, vat) =>
-      `${currency}${vat === 'open' ? '' : vat === 'with' ? ', mit MwSt.' : ', ohne MwSt.'}`,
+      `${currency || 'Ihrer Währung (bitte angeben)'}${vat === 'open' ? '' : vat === 'with' ? ', mit MWST' : ', ohne MWST'}`,
     guide: (money) =>
       `Jede Zeile sagt, was gebraucht wird. Die Spalten für Artikelnummer und Preis sind zum Ausfüllen: der Preis pro Stück in ${money}.`,
     guidePrices: (money) =>

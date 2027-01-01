@@ -126,6 +126,10 @@ export interface BomLine {
    * larger backup server is another article, and what was said of the first one is not true of it.
    */
   key?: string;
+  /** The same for its price, where that says more: a complete server costs by what is in it. */
+  paid?: string;
+  /** What it has to be, without words: another size or tier is another article (lib/ordered.ts). */
+  as?: string;
   /**
    * What is not decided about it, where its name does not say so. Without `open` it is a question
    * for the dealer, which nothing in the design can answer.
@@ -182,7 +186,14 @@ export function articleKey(config: ProjectConfig, id: string, as = ''): string {
   return !all.some((k) => k.startsWith(`${id}#`)) && all.includes(id) ? id : key;
 }
 
-const isMachine = (id: string) => id === SERVERS_LINE || /^server-\d+$/.test(id);
+/** Under which name its price is kept. */
+export const priceKey = (l: Pick<BomLine, 'id' | 'key' | 'paid'>): string =>
+  l.paid ?? l.key ?? l.id;
+/** What one of them costs, as somebody entered it for exactly this; undefined = nobody has. */
+export const priceOfLine = (config: ProjectConfig, l: Pick<BomLine, 'id' | 'key' | 'paid'>) =>
+  config.order?.prices?.[priceKey(l)];
+
+export const isMachine = (id: string) => id === SERVERS_LINE || /^server-\d+$/.test(id);
 const bySpeed = (a: NicSpeed, b: NicSpeed) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b];
 export function billOfMaterials(
   config: ProjectConfig,
@@ -245,6 +256,7 @@ export function billOfMaterials(
     lines.push({
       ...{ id, group, count, item, reason },
       ...(key !== id && { key }),
+      ...(as !== undefined && { as }),
       ...{ there: there?.[id] ?? (none || isThereAlready(config, group)), ...rest, ...(per && { perServer: per }) }, // prettier-ignore
       ...(per?.length === n && per.every((c) => c === per[0]) ? { each: per[0]! } : {}),
       ...(model ? { model } : {}),
@@ -361,7 +373,7 @@ export function billOfMaterials(
     bootGb > 0
       ? {}
       : { open: { step: 'storage', field: onBoot?.main ? 'storage.zfs.systemDiskTb' : 'storage.bootDiskGb' } }; // prettier-ignore
-  const bootIs = bootGb > 0 ? { is: `${bootGb}` } : {};
+  const bootIs = { ...(bootGb > 0 && { is: `${bootGb}` }), as: [bootGb || 'open', ssd.boot].filter(Boolean).join(' ') }; // prettier-ignore
   /** Without it a supplier offers any, as with the disks of the VMs. */
   const bootAsk: Pick<BomLine, 'open' | 'ask'> =
     asksBootSsd(config) && !ssd.boot && !isHomelab(config)
@@ -459,7 +471,12 @@ export function billOfMaterials(
           set.media === 'hdd' ? undefined : grade,
         ),
         p.main ? why : t.forStorage(p.id, why),
-        { perServer, is: key, ...(p.kind.startsWith('zfs') && { needs: t.hba }) },
+        {
+          perServer,
+          is: key,
+          as: [key, grade].filter(Boolean).join(' '),
+          ...(p.kind.startsWith('zfs') && { needs: t.hba }),
+        },
       );
     }
   }
@@ -946,15 +963,15 @@ export function billOfMaterials(
         2,
         `${t.san}, ${usable}`,
         t.sanMetroReason(names?.feature ?? t.metroOther),
-        usableOpen,
+        { ...usableOpen, as: `${sharedCapacityTb || 'open'}` },
       );
       if (m.witness)
         add('metro-witness', 'other', 1, names?.witness ?? t.metroWitness, t.metroWitnessReason);
     } else
-      add('san', 'other', 1, `${t.san}, ${usable}`, cabled(mainId, t.sharedReason), usableOpen);
+      add('san', 'other', 1, `${t.san}, ${usable}`, cabled(mainId, t.sharedReason), { ...usableOpen, as: `${sharedCapacityTb || 'open'}` }); // prettier-ignore
   }
   if (config.storage.primary === 'shared-file')
-    add('nas', 'other', 1, `${t.nas}, ${usable}`, cabled(mainId, t.sharedReason), usableOpen);
+    add('nas', 'other', 1, `${t.nas}, ${usable}`, cabled(mainId, t.sharedReason), { ...usableOpen, as: `${sharedCapacityTb || 'open'}` }); // prettier-ignore
   if (unknownLocal)
     add(
       'local',
@@ -972,9 +989,9 @@ export function billOfMaterials(
     // One that is there already needs no size to be bought; in a new one nobody knows what to offer.
     const noSize: Pick<BomLine, 'open'> = sizeTb ? {} : { open: { step: 'storage', field: 'storage.extra' } }; // prettier-ignore
     if (p.kind === 'shared-block')
-      add(`san-${p.id}`, 'other', 1, sized(t.san), cabled(p.id, t.forStorage(p.id, holds)), noSize);
+      add(`san-${p.id}`, 'other', 1, sized(t.san), cabled(p.id, t.forStorage(p.id, holds)), { ...noSize, as: `${sizeTb || 'open'}` }); // prettier-ignore
     else if (p.kind === 'shared-file')
-      add(`nas-${p.id}`, 'other', 1, sized(t.nas), cabled(p.id, t.forStorage(p.id, holds)), noSize);
+      add(`nas-${p.id}`, 'other', 1, sized(t.nas), cabled(p.id, t.forStorage(p.id, holds)), { ...noSize, as: `${sizeTb || 'open'}` }); // prettier-ignore
     else if (isLocal(p) && place === 'own' && !disks)
       add(
         `local-${p.id}`,
@@ -997,6 +1014,7 @@ export function billOfMaterials(
       lic.sockets,
       t.subscription('Proxmox VE', TIER_NAME[lic.pve.choice]),
       priced(t.perSocket(lic.servers, lic.socketsPerServer), lic.pve.perYear, lic.sockets),
+      { as: lic.pve.choice },
     );
   if (lic.pbs && lic.pbs.choice !== 'none')
     add(
@@ -1005,6 +1023,7 @@ export function billOfMaterials(
       1,
       t.subscription('Proxmox Backup Server', TIER_NAME[lic.pbs.choice]),
       priced(t.perBackupServer, lic.pbs.perYear, 1),
+      { as: lic.pbs.choice },
     );
 
   // ---- Windows Server: core licences and client access licences
@@ -1029,6 +1048,16 @@ export function billOfMaterials(
     if (w.cals) add('windows-cals', 'licences', w.cals, t.cal(w.calType, false), t.calReason);
     if (w.rdsCals) add('windows-rds', 'licences', w.rdsCals, t.cal(w.calType, true), t.rdsReason);
   }
+
+  // One price for a server with everything in it is for exactly that: with more RAM it is another one.
+  const paidAs = (l: BomLine): string | undefined => {
+    const at = l.perServer ? l.perServer.findIndex((c) => c > 0) : 0;
+    const holds = lines.filter((x) => x.perServer && !isMachine(x.id) && x.perServer[at]! > 0).map((x) => `${x.perServer![at]}x${partKey(x)}`); // prettier-ignore
+    const all = Object.keys(config.order?.prices ?? {});
+    const key = `${l.id}#${shortHash(holds.join('|'))}`;
+    return all.includes(l.id) && !all.some((k) => k.startsWith(`${l.id}#`)) ? l.id : key;
+  };
+  for (const l of lines) if (isMachine(l.id)) l.paid = paidAs(l)!;
 
   for (const o of config.order?.own ?? []) {
     const { item, reason } = ownPartText(o, locale);

@@ -238,7 +238,7 @@ export const guided = {
     cardText:
       'To clean it, move it or change a part: its guests go to the other servers, you do your work, and everything comes back.',
     intro:
-      'Its guests go to the other servers and keep running. Then you can switch it off and work on it. At the end StrataProx checks it, and the guests come back.',
+      'Its VMs go to the other servers and keep running, containers restart when they move. What cannot move is off as long as you work on it. At the end StrataProx checks the server, and the guests come back.',
     guide: 'The way through the maintenance',
     finished: (host: string) => `The maintenance of ${host} is finished`,
     begin: 'Take it out',

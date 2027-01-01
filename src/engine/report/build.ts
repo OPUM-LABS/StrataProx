@@ -1,3 +1,7 @@
+import { checkOf } from '../designCheck.ts';
+import { switchesActAsOne } from '../../model/derive.ts';
+import { linkedPairs } from '../peerFailure.ts';
+import { orderOfChange } from '../../lib/orderOfChange.ts';
 import { readBeforeChange } from '../../lib/readBefore.ts';
 import { rackOpen } from '../openItems.ts';
 import { orderGaps } from '../orderDocument.ts';
@@ -8,7 +12,7 @@ import { hearsFailures, targetsOf } from '../notifications.ts';
 import { asRead, powerProof, RESTORE_TEST } from '../asRead.ts';
 import { itemNames, openPoints } from './openPoints.ts';
 import { withBootRead } from '../changePlan.ts';
-import { guestCover, isUseless, needsBackup } from '../guestCover.ts';
+import { guestCover, needsBackup, wouldBeLost } from '../guestCover.ts';
 import { keptApart, networkLabel } from '../router.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { sizeGb, stillToCome } from '../moves.ts';
@@ -67,7 +71,7 @@ import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { dedupOf, ownDatastore } from '../backupServerView.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials, lineText, toOrder } from '../billOfMaterials.ts';
-import { isOrdered } from '../../lib/ordered.ts';
+import { orderState } from '../../lib/ordered.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
 import { chosenDevice, realDevices, withRealGraphics } from '../deviceChoice.ts';
 import { sameKind } from '../guestCompare.ts';
@@ -114,7 +118,7 @@ import {
 import { notesOf } from '../planNotes.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
-import { evaluate, type Finding } from '../rulesEngine.ts';
+import { SAID_BY_READ, type Finding } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
@@ -124,7 +128,7 @@ import { notThere } from '../notThere.ts';
 import { deviceLabel } from '../deviceList.ts';
 import { dataPools } from '../poolRepair.ts';
 import { switchKey } from '../../model/switches.ts';
-import { onServers } from '../onServers.ts';
+import { guestsOnBridge, onServers } from '../onServers.ts';
 import { planOfBuilt } from '../asBuilt.ts';
 import { answerOf, openQuestions, withSeenAnswers, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
@@ -247,7 +251,7 @@ export interface ReportResult {
 }
 
 /** What the writers of the chapters know of a project; `project` as the documents describe it. */
-export function contextOf(project: ExportProject, locale: Locale): Context {
+export function contextOf(project: ExportProject, locale: Locale, now = Date.now()): Context {
   const config = withSeenAnswers(project.config, project.servers ?? {}, project.restoreTests);
   const { level } = config.report;
   const plan = planNetwork(config, undefined, locale);
@@ -256,17 +260,10 @@ export function contextOf(project: ExportProject, locale: Locale): Context {
   const reads = currentReads(project.servers ?? {});
   return {
     project,
+    now,
     config,
     plan,
-    evaluation: evaluate(
-      config,
-      project.riskAcceptances,
-      undefined,
-      locale,
-      project.servers,
-      project.guests,
-      project.moves,
-    ),
+    evaluation: checkOf(project, locale),
     locale,
     level,
     on: (id) => chapterOn(config.report, id, running),
@@ -294,7 +291,7 @@ export function buildReport(
     brand = null,
   }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ReportResult {
-  const ctx = contextOf(project, locale);
+  const ctx = contextOf(project, locale, now.getTime());
   const onThem = asOnServers(ctx);
   const { config, plan, level, running } = ctx;
   const { customer, company, intro } = config.report;
@@ -567,23 +564,18 @@ function restoreText({ config, project, locale, running }: Context): string {
 }
 
 /** Those of a running cluster that no backup brings back, by name. */
-function withoutBackups({ config, project, running }: Context): string[] {
+function unsavedGuests({ config, project, running, now }: Context): string[] {
   const servers = project.servers ?? {};
-  const cover = running ? guestCover(config, servers, Date.now(), project) : null;
+  const cover = running ? guestCover(config, servers, now, project) : null;
   if (!cover?.some((x) => x.worth !== 'unknown')) return [];
-  return cover
-    .filter((x) => isUseless(x.worth) || (x.job === false && x.worth === 'unknown'))
-    .map((x) => x.guest.name || String(x.guest.id));
+  return cover.filter(wouldBeLost).map((x) => x.guest.name || String(x.guest.id));
 }
 
 /** Of a cluster that runs only what a read shows; before that it is a plan. */
-function backupText({ config, project, locale, running }: Context): string {
+function backupText({ config, project, locale, running, now }: Context): string {
   const t = MESSAGES[locale].engine.report.summary.backups;
   if (!running) return t.planned;
-  const reads = Object.values(currentReads(project.servers ?? {}));
-  const newest = Math.max(0, ...reads.map((f) => Date.parse(f.collectedAt) || 0));
-  // As it was at the read: how old the document gets says nothing about the backups.
-  const cover = guestCover(config, project.servers ?? {}, newest, project);
+  const cover = guestCover(config, project.servers ?? {}, now, project);
   if (!cover?.some((x) => x.worth !== 'unknown')) return t.unknown;
   return t.read(cover.filter((x) => !needsBackup(x)).length, cover.length);
 }
@@ -723,10 +715,13 @@ function pageBrings(c: Context): Block[] {
 }
 
 /** The prices somebody entered on the order list, and what is still missing in the sum. */
-function pageCost({ config, plan, locale, running }: Context): Block[] {
+function pageCost({ config, plan, locale, running, project }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.report.page;
-  const b = budget(config, billOfMaterials(config, plan, locale, { prices: false }));
+  // While a change is open, what was entered is for that one.
+  const { change, target } = project;
+  const ofChange = running && change && target ? orderOfChange(change, { config: target, servers: project.servers, guests: project.guests ?? [] }, locale) : []; // prettier-ignore
+  const b = ofChange.length > 0 ? budget(target!, ofChange, true) : budget(config, billOfMaterials(config, plan, locale, { prices: false })); // prettier-ignore
   const sum = (n: number) => money(n, b.currency, locale);
   const old = migrates(config) && !running ? (config.migration.oldPerYear ?? 0) : 0;
   const rows: Rich[][] = [
@@ -743,15 +738,17 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
     ...(b.listEuro > 0 ? [[rich(t.perYearList), rich(money(b.listEuro, 'EUR', locale))]] : []),
     ...(old ? [[rich(t.today(SOURCE_NAME[config.migration.source])), rich(sum(old))]] : []),
   ];
-  const open = running
-    ? ''
-    : b.once.length === 0
-      ? t.noPrices
-      : b.missing.length
-        ? t.missing(b.missing.length, b.lines)
-        : '';
+  const open =
+    running && ofChange.length === 0
+      ? ''
+      : b.once.length === 0
+        ? t.noPrices
+        : b.missing.length
+          ? t.missing(b.missing.length, b.lines)
+          : '';
   if (!rows.length && !open) return [];
   return [
+    ...(ofChange.length > 0 ? [text(t.ofChange(change!.name))] : []),
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
     // Whoever decides by this sum has to know whether the tax comes on top.
@@ -792,7 +789,7 @@ function pageNext({ config, project, plan, locale, running, evaluation }: Contex
   const wanted = toOrder(billOfMaterials(config, plan, locale, { prices: false }));
   // Counted as the order list counts them itself.
   const open = wanted.filter((l) => l.open || l.ask).length + orderGaps(config, locale).length;
-  const ordered = isOrdered(wanted, project.checklistState ?? {}, config.order?.ordered);
+  const ordered = orderState(wanted, config.order ?? {}, project.checklistState ?? {}).ordered;
   const { critical, warning } = evaluation.counts;
   const { vms, source } = config.migration;
   const date = config.order?.delivery?.date;
@@ -835,12 +832,8 @@ function asOnServers({
 }
 
 /** The guests with a network card on this bridge, as read, else as planned. */
-function guestsOn({ project, live }: Context, bridge: string): string[] {
-  const nameOf = (g: { id: number; name: string }) => g.name || String(g.id);
-  const real = live?.guests.filter((g) => g.check?.nets?.some((n) => n.bridge === bridge)) ?? [];
-  const planned = (project.guests ?? []).filter((g) => !g.draft && [g.network, ...g.nets.map((n) => n.network)].some((n) => n === bridge || n.startsWith(`${bridge}.`) || n.startsWith(`${bridge}:`))); // prettier-ignore
-  return [...new Set([...real, ...planned].map(nameOf))];
-}
+const guestsOn = ({ project }: Context, bridge: string): string[] =>
+  guestsOnBridge(project.servers ?? {}, project.guests ?? [], bridge);
 
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
@@ -848,7 +841,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const { config, plan } = asOnServers(c);
   const t = MESSAGES[locale].engine.report.failures;
   const r = MESSAGES[locale].engine.report.running;
-  const lost = withoutBackups(c);
+  const lost = unsavedGuests(c);
   const some = someHa(c);
   const d = plan.derived;
   const { storage, cluster } = config;
@@ -867,21 +860,21 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const unknown = !computeSizing(config).ramKnown && t.roomUnknown;
   const server = serverVerdict(config, plan);
   if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
-  else if (disksStay(config)) add(t.server, 'stop', t.serverLocal, ...shared(config, locale));
-  else if (copied === 'unknown') add(t.server, 'stop', t.serverUnknown);
+  else if (disksStay(config)) add(t.server, 'its', t.serverLocal, ...shared(config, locale));
+  else if (copied === 'unknown') add(t.server, 'its', t.serverUnknown);
   else if (server === 'outage')
     add(t.server, 'stop', t.serverStop, serverReasons(config, plan, locale), local);
   else if (ha)
     // Those started by hand stay off until someone does it.
     add(
       t.server,
-      some ? 'stop' : 'short',
+      some ? 'its' : 'short',
       some ? r.haSome(some.on, some.all) : t.serverHa,
       unknown,
       replica,
       local,
     );
-  else add(t.server, 'stop', t.serverManual, replica, local);
+  else add(t.server, 'its', t.serverManual, replica, local);
 
   const zfsDisks = storage.primary === 'zfs-replication' && storage.zfs.place === 'own';
   /** Pools beside Ceph: what holds for its disks does not hold for them. */
@@ -945,6 +938,13 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
     );
   }
 
+  // The cable between two switches, where it is the only one: nothing changes over then.
+  const alone = linkedPairs(config).find((x) => x.cables === 1 && x.pair.every((i) => i < 2));
+  if (alone && !switchesActAsOne(config)) {
+    const { effects, verdict } = simulateFailure(config, plan, { kind: 'peer', pair: [alone.pair[0], alone.pair[1]] }, locale); // prettier-ignore
+    add(t.peer, verdict === 'outage' ? 'stop' : verdict === 'partly' ? 'part' : 'none', ...effects.map((e) => e.text)); // prettier-ignore
+  }
+
   // The virtual machines run on, but for whoever works with them everything stands still.
   const router = routerOf(config);
   /** They have an address in another network than the servers. */
@@ -952,7 +952,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   if (router && isRouterDevice(router))
     add(t.wayOut[router.kind], isRouterPair(router) ? 'none' : 'stop', isRouterPair(router) ? t.wayOutPair : t.wayOutText, !isRouterPair(router) && beyond.length > 0 && t.wayOutDevices(beyond.join(', '))); // prettier-ignore
   // Nobody has said what it is; that it can fail everybody should know.
-  else if (!router) add(t.wayOutOpen, 'stop', t.wayOutOpenText, beyond.length > 0 && t.wayOutDevices(beyond.join(', '))); // prettier-ignore
+  else if (!config.network.router) add(t.wayOutOpen, 'stop', t.wayOutOpenText, beyond.length > 0 && t.wayOutDevices(beyond.join(', '))); // prettier-ignore
 
   if (isMetro(storage))
     add(
@@ -1055,6 +1055,21 @@ function capacity(c: Context): Block[] {
   return [table(undefined, rows)];
 }
 
+/** Guests in a job with a single backup so far: for them nothing goes back further than that (round 28). */
+function youngBackups({
+  config,
+  project,
+  locale,
+  now,
+}: Pick<Context, 'config' | 'project' | 'locale' | 'now'>): string {
+  const cover = guestCover(config, project.servers ?? {}, now, project) ?? [];
+  const young = cover.flatMap((c) => (c.job && c.newest?.count === 1 ? [c] : []));
+  if (young.length === 0) return '';
+  const since = new Date(Math.min(...young.map((c) => c.newest!.newest)) * 1000);
+  const day = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(since);
+  return MESSAGES[locale].engine.report.backup.young(young.map((c) => c.guest.name || String(c.guest.id)).join(', '), day); // prettier-ignore
+}
+
 /** How far back the backups go, in words. */
 function reach(config: ProjectConfig, locale: Locale): string {
   const t = MESSAGES[locale].engine.report.backup;
@@ -1079,6 +1094,7 @@ function backup({
   imported,
   open,
   level,
+  now: madeAt,
 }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.report.backup;
@@ -1110,7 +1126,12 @@ function backup({
     else rows.push([t.schedule, known('schedule', when(b.schedule))]);
     rows.push([t.keep, known('retention', kept.length ? kept.join(', ') : t.keepAll)]);
     if (!open.has('retention') && retentionSpan(b.retention).days > 0)
-      rows.push([t.reach, reach(config, locale)]);
+      rows.push([
+        t.reach,
+        [reach(config, locale), youngBackups({ config, project, locale, now: madeAt })]
+          .filter(Boolean)
+          .join('. '),
+      ]);
     rows.push([t.place, known('backupPlace', t.places[b.pbsPlacement])]);
   }
   rows.push([
@@ -1203,7 +1224,7 @@ function security(c: Context): Block[] {
         evaluation,
         locale,
         someHa(c) !== null,
-        withoutBackups(c),
+        unsavedGuests(c),
         asOnServers(c),
         lastTest(c),
       ).map((row) => [
@@ -1532,7 +1553,7 @@ function handover(c: Context): Block[] {
   const r = MESSAGES[locale].engine.report.running;
   const { customer, company } = config.report;
   const blank = '\u00a0';
-  const points = openPoints(c, Date.now());
+  const points = openPoints(c, c.now);
   const day = (at: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(at));
   const own = new Set((config.operations.own ?? []).map((o) => `own:${o.id}`));
@@ -1553,9 +1574,11 @@ function handover(c: Context): Block[] {
     ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
     ...(licences ? [t.given.licences] : []),
     ...(config.windows.vms ? [t.given.windows] : []),
+    t.given.sheet,
     plan.derived.hasBackup ? t.given.routines : t.given.routinesOnly,
     t.given.contacts,
   ];
+  const said = evaluation.findings.filter((f) => f.status !== 'accepted' && f.severity !== 'info' && SAID_BY_READ.has(f.ruleId)).length; // prettier-ignore
   return [
     text(running ? r.handover : t.intro),
     ...(project.recordSigned
@@ -1602,6 +1625,7 @@ function handover(c: Context): Block[] {
         )
       : text(running ? r.noOpen : t.noOpen),
     ...(tips + c.open.size > 0 ? [text(t.elsewhere(tips, c.open.size))] : []),
+    ...(said > 0 ? [text(t.saidAbove(said))] : []),
     ...(running && !nobodyHears(c) ? [text(t.messagesTo(hearers(c)))] : []),
     text(t.ownPoints),
     table(t.ownHead, [
@@ -1658,18 +1682,22 @@ function lastTest({ project, locale }: Context): string {
 
 const TESTS_NAMED = 6;
 function resultOf(project: ExportProject, key: string, locale: Locale) {
-  const entered = project.testResults?.[key];
+  const noted = project.testResults?.[key];
+  const entered = noted && {
+    ...noted,
+    note: [noted.note.trim(), noted.who].filter(Boolean).join(' · '),
+  };
   const done = project.restoreTests?.done ?? [];
   const last = done.at(-1);
   if (key !== RESTORE_TEST || !last) return entered;
   // Whoever signs wants to see each of them, with what somebody noted: the last one says least.
   const day = (d: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(`${d}T12:00:00`)); // prettier-ignore
-  const { testFailed } = MESSAGES[locale].engine.report.handover;
+  const { testFailed, took } = MESSAGES[locale].engine.report.handover;
   const all = done
     .slice(-TESTS_NAMED)
-    .map((d) => `${d.result === 'ok' ? d.name : testFailed(d.name)} (${day(d.day)})${d.note ? `: ${d.note}` : ''}`); // prettier-ignore
-  const own = entered && !done.some((d) => d.name === entered.note) ? entered.note.trim() : '';
+    .map((d) => `${d.result === 'ok' ? d.name : testFailed(d.name)} (${[day(d.day), d.minutes ? took(d.minutes) : '', d.who].filter(Boolean).join(', ')})${d.note ? `: ${d.note}` : ''}`); // prettier-ignore
+  const own = entered && !done.some((d) => d.name === noted!.note) ? entered.note : '';
   return {
     result: entered?.result ?? (last.result === 'ok' ? ('passed' as const) : ('failed' as const)),
     at: entered?.at ?? `${last.day}T12:00:00.000Z`,
@@ -1805,7 +1833,7 @@ function costs({ config, locale }: Context): Block[] {
     billOfMaterials(config, planNetwork(config), locale, { prices: false }),
   );
   // Somebody has entered what the offer says: two papers with two sums need a word about it.
-  const offer = own.perYear > 0 && ['pve-subscription', 'pbs-subscription'].some((id) => config.order?.prices?.[id] !== undefined); // prettier-ignore
+  const offer = own.perYear > 0 && Object.keys(config.order?.prices ?? {}).some((k) => /^(pve|pbs)-subscription/.test(k)); // prettier-ignore
   return [
     table(t.costsHead, [
       ...rows,
@@ -2097,7 +2125,7 @@ function switchPorts(context: Context): Block[] {
   ];
 }
 
-function review({ config, evaluation, locale, open: asked, project }: Context): Block[] {
+function review({ config, evaluation, locale, open: asked, project, now }: Context): Block[] {
   const t = MESSAGES[locale].engine.markdown;
   const { findings, passed, counts } = evaluation;
   const open = findings.filter((f) => f.status === 'open');
@@ -2116,8 +2144,8 @@ function review({ config, evaluation, locale, open: asked, project }: Context): 
   if (isHomelab(config)) out.push(text(t.homelab));
   // What a server said is wrong is no matter of the design, but nobody may file it unsaid.
   if (Object.keys(project.servers ?? {}).length > 0 && isInUse(project)) {
-    const now = operationOf({ ...project, servers: project.servers ?? {} }, Date.now(), locale);
-    const wrong = problemsOf(now).map((l) => l.text);
+    const today = operationOf({ ...project, servers: project.servers ?? {} }, now, locale);
+    const wrong = problemsOf(today).map((l) => l.text);
     if (wrong.length > 0)
       out.push(heading(2, t.wrongNow(readOn(config, currentReads(project.servers ?? {}), locale))), list(wrong)); // prettier-ignore
   }

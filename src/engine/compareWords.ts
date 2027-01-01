@@ -1,3 +1,5 @@
+import { isOpenWarning } from './designCheck.ts';
+import { checkOf } from './designCheck.ts';
 import { stillToCome } from './moves.ts';
 import { hasBackup } from '../model/backupTargets.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -9,7 +11,6 @@ import { computeSizing, formatGb } from './computeSizing.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { failureOptions, simulateFailure } from './failures.ts';
 import { planNetwork } from './networkGenerator.ts';
-import { evaluate } from './rulesEngine.ts';
 import type { Severity } from './switchFailure.ts';
 import { mainSpace } from './storageCapacity.ts';
 import { backupLabel } from '../model/labels.ts';
@@ -71,9 +72,7 @@ function sideOf(p: ProjectData, locale: Locale): Side {
     survives[kind] = (survives[kind] ?? true) && verdict !== 'outage';
   }
   const room = computeSizing(config).guestRoom;
-  const { findings } = evaluate(
-    ...([config, p.riskAcceptances, undefined, locale, p.servers, p.guests] as const),
-  );
+  const { findings } = checkOf(p, locale);
   return {
     config,
     servers: plan.derived.nodeCount,
@@ -85,7 +84,7 @@ function sideOf(p: ProjectData, locale: Locale): Side {
     guests: p.guests.length + stillToCome(p.moves ?? [], new Set(p.guests.map((g) => g.id))).length, // prettier-ignore
     problems: new Map(
       findings
-        .filter((f) => f.status === 'open' && f.severity !== 'info')
+        .filter((f) => isOpenWarning(f))
         .map((f) => [f.ruleId, { id: f.ruleId, severity: f.severity, title: f.title }]),
     ),
     confirmed,

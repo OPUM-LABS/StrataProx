@@ -1,3 +1,4 @@
+import { useTasksOf } from '../operation/useOperation.ts';
 import { isTest, prepareGroup } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
@@ -5,7 +6,7 @@ import { FILED } from '../../lib/handover.ts';
 import { chosenPath } from '../../lib/deployGuide.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { planNext, stepTitleIn, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
-import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
+import { dueNow } from '../../lib/routines.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useOrdered } from './useOrdered.ts';
@@ -52,11 +53,7 @@ export function usePlanTask({
   const { ordered } = useOrdered();
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
   const deployed = useProject((s) => s.deployed?.complete === true);
-  const routinesDone = useProject((s) => s.routinesDone);
-  const log = useProject((s) => s.taskLog);
-  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay(), log)).map(
-    (r) => r.step.key,
-  );
+  const due = dueNow(useTasksOf(plan.operate)).map((r) => r.step.key);
   const next = planNext({ deployed, plan, ticks, fromApp, deployment, failing, failedTests, due });
   const stage = (id: GuidedStage) => stageText(t, id, isCluster, fromApp).title;
   const s = t.output.view.script;

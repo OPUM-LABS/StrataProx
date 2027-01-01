@@ -239,7 +239,7 @@ export const guided: Translation<typeof en> = {
     cardText:
       'Um ihn zu reinigen, zu verschieben oder ein Teil zu tauschen: Seine Gäste gehen auf die anderen Server, du machst deine Arbeit, und alles kommt zurück.',
     intro:
-      'Seine Gäste gehen auf die anderen Server und laufen weiter. Dann kannst du ihn ausschalten und daran arbeiten. Am Schluss prüft ihn StrataProx, und die Gäste kommen zurück.',
+      'Seine VMs gehen auf die anderen Server und laufen weiter, Container starten beim Umziehen neu. Was nicht umziehen kann, ist aus, solange du daran arbeitest. Am Schluss prüft StrataProx den Server, und die Gäste kommen zurück.',
     guide: 'Der Weg durch die Wartung',
     finished: (host) => `Die Wartung von ${host} ist abgeschlossen`,
     begin: 'Herausnehmen',

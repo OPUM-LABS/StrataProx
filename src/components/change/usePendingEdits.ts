@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { diffProjects } from '../../engine/changePlan.ts';
-import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { editFacts, nameOfEdits } from '../../lib/editFacts.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 
@@ -22,18 +22,37 @@ export function useEditAnswers() {
   const start = useProject((s) => s.startChange);
   const accept = useProject((s) => s.acceptEdits);
   const undo = useProject((s) => s.undoEdits);
-  const t = useT().projects.change;
+  const T = useT();
   const locale = useLocale();
   return {
     plan: () => {
       const { config, asRuns, servers } = projectStore.getState();
       // What it changes says more than that something was edited.
-      const fact = asRuns && changePicture(asRuns, config, [], {}, locale, undefined, servers).facts[0]; // prettier-ignore
-      const name = fact ? `${fact.label}: ${fact.to ?? '–'}` : t.editsName;
-      start(name.length > 60 ? fact!.label.slice(0, 80) : name, { fromEdits: true });
+      const facts = asRuns ? editFacts(asRuns, config, T, locale, servers) : [];
+      start(nameOfEdits(facts, T), { fromEdits: true, named: 'edits' });
       openPage({ view: 'change' });
     },
     accept,
     undo,
   };
+}
+
+/** A change nobody has named is called after its edits, also after the next one (round 28). */
+export function useNameOfEdits(mayEdit: boolean) {
+  const T = useT();
+  const locale = useLocale();
+  const config = useProject((s) => s.config);
+  const follows = useProject((s) => s.change?.named === 'edits' && !s.preparing);
+  useEffect(() => {
+    if (!follows || !mayEdit) return;
+    // Not while somebody is typing.
+    const later = setTimeout(() => {
+      const { change, config, servers, nameChange } = projectStore.getState();
+      if (!change) return;
+      const facts = editFacts(change.before, config, T, locale, servers);
+      const name = nameOfEdits(facts, T);
+      if (facts.length > 0 && name !== change.name) nameChange(name, true);
+    }, 800);
+    return () => clearTimeout(later);
+  }, [config, follows, mayEdit, T, locale]);
 }

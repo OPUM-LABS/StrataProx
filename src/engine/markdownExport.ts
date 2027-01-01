@@ -1,3 +1,4 @@
+import { checkOf } from './designCheck.ts';
 import { fileSlug } from '../lib/fileSlug.ts';
 import { socketTable } from './socketTable.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -31,7 +32,7 @@ import {
 import { notesOf } from './planNotes.ts';
 import { openItemText, openItems } from './openItems.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
-import { evaluate, type Finding } from './rulesEngine.ts';
+import { type Finding } from './rulesEngine.ts';
 import { confirmedFacts } from './summaryFacts.ts';
 import { checkCommand } from './verifyServers.ts';
 
@@ -146,7 +147,7 @@ export function stepLines(
 }
 
 export function exportMarkdown(project: ExportProject, options: MarkdownOptions = {}): string {
-  const { config, riskAcceptances, checklistState, servers } = project;
+  const { config, checklistState, servers } = project;
   const locale = options.locale ?? 'en';
   const now = options.now ?? new Date();
   const files = options.includeFiles ?? true;
@@ -155,7 +156,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   const v = M.output.view;
   const plan = planNetwork(config, undefined, locale);
   const d = plan.derived;
-  const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers, project.guests, project.moves); // prettier-ignore
+  const evaluation = checkOf(project, locale);
   const ha = haReadiness(config, d, evaluation, locale);
   const dp = buildDeploymentPlan(config, plan, locale, servers, false, project.whose);
   const progress = planProgress(dp, checklistState);

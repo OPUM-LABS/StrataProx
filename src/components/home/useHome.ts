@@ -81,7 +81,7 @@ export function useHome() {
     failed: day.failedAt !== undefined,
     waits: away !== '',
     before: day.before,
-    due: day.due.length + day.risks.length + day.ends.length,
+    due: day.due.length + day.risks.length + day.ends.length + day.agreed.length,
     planLeft:
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
     loss: countReady(day.ready),

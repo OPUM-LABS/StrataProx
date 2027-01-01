@@ -6,6 +6,8 @@ import { nodeCompute } from '../src/model/derive.ts';
 import { openPoints } from '../src/engine/report/openPoints.ts';
 import { describedProject } from '../src/engine/asBuilt.ts';
 import { startMaintenance } from '../src/engine/updateRound.ts';
+import { pointRoutines } from '../src/lib/agreed.ts';
+import { nightReport } from '../src/lib/nightly.ts';
 import { allStrays } from '../src/lib/strays.ts';
 import { buildChangePlan } from '../src/engine/changePlan.ts';
 import { cableTables } from '../src/engine/cableTable.ts';
@@ -214,5 +216,46 @@ describe('two maintenances that were given up', () => {
     s.getState().resumeLeft(1);
     expect(s.getState().updateRound).toMatchObject({ order: [1], part: 'check' });
     expect(left()).toEqual([['pve2', [101]]]);
+  });
+});
+
+describe('the handover', () => {
+  it('brings what was agreed on back on its day, in tasks, mail and calendar', () => {
+    const s = store(cluster());
+    const points = () => openPoints(contextOf(describedProject(pickProjectData(s.getState())), 'en'), Date.parse(START)); // prettier-ignore
+    const one = points().find((x) => x.key.startsWith('missing:away:sheet'))!;
+    s.getState().setOpenPoint(one.key, { who: 'Paul', until: '2027-01-15' });
+    const at = (day: string) => pointRoutines(pickProjectData(s.getState()), new Date(`${day}T12:00:00Z`), 'en'); // prettier-ignore
+    expect(at('2027-01-02')).toMatchObject([{ state: 'later', due: '2027-01-15', step: { who: 'Paul' } }]); // prettier-ignore
+    expect(at('2027-01-15')[0]!.state).toBe('today');
+    expect(at('2027-01-16')[0]!.state).toBe('overdue');
+    const night = nightReport(pickProjectData(s.getState()), new Date('2027-01-16T12:00:00Z'), 'en', (d) => d); // prettier-ignore
+    expect(night.due.map((x) => x.text).join()).toMatch(/Paul/);
+    s.getState().setOpenPoint(one.key, { settled: START });
+    expect(at('2027-01-16')).toEqual([]);
+  });
+  it('names a rescue file of before the last edit', () => {
+    const p = cluster();
+    p.ready = { sheet: START, notes: START, file: '2026-12-30T12:00:00.000Z' } as never;
+    p.config.meta.updatedAt = START;
+    const all = openPoints(contextOf(p, 'en'), Date.parse(START))
+      .map((x) => x.text)
+      .join();
+    expect(all).toContain('The rescue file is from before the last edit');
+  });
+});
+
+describe('an edit that is no work on the servers', () => {
+  it('stays when a change made afterwards is cancelled', () => {
+    const s = store(cluster());
+    const edit = (c: ProjectData['config']) => ({ ...c, storage: { ...c.storage, ceph: { ...c.storage.ceph, plannedDataTb: 1.83 } } }); // prettier-ignore
+    s.getState().changeStorages(edit);
+    expect(s.getState().asRuns).toBeUndefined();
+    s.getState().updateCompute({ ramPerNodeGb: 512 });
+    s.getState().startChange('More memory', { fromEdits: true });
+    expect(s.getState().change?.before.storage.ceph.plannedDataTb).toBe(1.83);
+    s.getState().cancelChange();
+    expect(s.getState().config.storage.ceph.plannedDataTb).toBe(1.83);
+    expect(nodeCompute(s.getState().config, 1).ramPerNodeGb).toBe(256);
   });
 });

@@ -670,7 +670,9 @@ export const storageRules: Rule[] = [
         (p) =>
           (p.kind === 'shared-file' || p.kind === 'shared-block') &&
           holdsDisks(p) &&
-          !(p.main && isMetro(config.storage)),
+          !(p.main && isMetro(config.storage)) &&
+          // Somebody has said that it goes on without one of its controllers.
+          !(p.main && p.kind === 'shared-file' && config.storage.nasControllers === 2),
       );
       const [first] = alone;
       if (!first) return null;

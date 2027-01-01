@@ -1,4 +1,4 @@
-import { peerPairs } from '../cables.ts';
+import { linkedPairs } from '../peerFailure.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { upsForServers, upsRooms } from '../../model/ups.ts';
 import { planNetwork } from '../networkGenerator.ts';
@@ -125,7 +125,7 @@ const APPLIES: Record<string, Applies> = {
   'storage.multipath': san,
   'storage.san-one-network': (c) => pathedSans(c).length > 0,
   'storage.paths-one-bond': (c) => twoStorageNetworks(c),
-  'network.pair-one-cable': (c) => peerPairs(c).length > 0,
+  'network.pair-one-cable': (c) => linkedPairs(c).length > 0,
   'network.switch-loop': (c) => networkSwitches(c).length > 1,
   'network.time-server-here': (c) => (c.network.addressing.timeServers ?? []).length > 0,
   'network.storage-beside': (c) =>

@@ -25,23 +25,23 @@ export const change = {
       ceph: '# HEALTH_OK',
       ha: '# no service in “error”',
       pool: '# on every server: all pools are healthy',
-      poolIll: '# on every server: only the pool with the failed disk may show up',
+      poolIll: '# on every server: only the pool of the disk that is replaced may show up',
       poolKnown: (pools: string, ill: boolean) =>
-        `# on every server: ${ill ? 'besides the one with the failed disk ' : ''}only what is known already may show up: ${pools}`,
+        `# on every server: ${ill ? 'besides the one of the disk that is replaced ' : ''}only what is known already may show up: ${pools}`,
     },
     /** Something is broken already, so the cluster cannot be healthy. */
     failed: {
       whereNow: '# each on the server it runs on now:',
       backup: (server: boolean, unsaved = ''): string =>
-        `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' Of the failed server, those that run elsewhere by now can be backed up again; for the others the last backup counts.' : ''}${unsaved && ` These have none, or their last one failed: save them now: ${unsaved}.`}`,
+        `Until the part is replaced, another failure costs more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' Of the failed server, those that run elsewhere by now can be backed up again; for the others the last backup counts.' : ''}${unsaved && ` These have none, or their last one failed: save them now: ${unsaved}.`}`,
       title: 'Check that nothing else is broken',
       detail:
-        'The part that failed shows up here, so the cluster does not count as healthy. Everything else must be. Fix anything else that is wrong first.',
+        'The part to be replaced can show up here, and the cluster then does not count as healthy. Everything else must be. Fix anything else that is wrong first.',
       waits: (changes: string): string =>
         `Known, and to be repaired after this: what ${changes} is about. Go on here all the same.`,
       quorum: (host: string): string => `# Quorate: Yes, and every server but ${host} listed`,
       noMajority: '# Quorate: No is expected here: one of two servers has no majority',
-      cephDisk: '# HEALTH_WARN is expected: only the failed disk may be down',
+      cephDisk: '# HEALTH_WARN is expected: only the disk that is replaced may be down',
       cephServer: (host: string): string =>
         `# HEALTH_WARN is expected: only the disks and the monitor of ${host} may be down`,
       ha: (host: string): string => `# only ${host} is missing; no service in “error”`,
@@ -75,12 +75,12 @@ export const change = {
     secureDetail:
       'The security settings the cluster already has, for the new server. Run every line on it; the SSH keys of the admins came with the cluster.',
     bridgesOnly: (bridges: string) =>
-      `Before you run its script: it sets up ${bridges}, which none of the running servers has. A VM on it could move to no other server. Set it up on all of them, or take it out of the design first.`,
+      `Its setup script sets up ${bridges}, which none of the running servers has. A VM on it could move to no other server: set it up on all of them, or take it out of the design first.`,
     portsOnly: (ports: string) =>
       `The running servers have other ports than the design says: ${ports}. Compare the new one with them before you plug it in.`,
     prepareTitle: (host: string) => `Prepare ${host}`,
     prepareDetail: (host: string) =>
-      `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE (same version, name and address as in the plan) and apply its setup script: it is below, with the answers for an automatic installation. Copy it to the server, run it once without and once with \`--apply\`. It joins the cluster empty: no guests on it.`,
+      `1. Cable ${host} as below: its rows of the switch port plan.\n2. Install Proxmox VE: the same version, with the name and address of the plan. The answers for an automatic installation are below.\n3. Copy its setup script to it (also below), and run it once without and once with \`--apply\`.\n\nIt joins the cluster empty: no guests on it.`,
     portsTitle: (host: string) => `Switch ports for ${host}`,
     portsFree:
       'Nobody has entered which cable is in which port of the switch: take a free port of the right kind for each, note which one it is, and leave the cables that are there alone.',
@@ -605,7 +605,7 @@ export const change = {
     swap: '# swap the disk, then:',
     osdTitle: (host: string) => `Replace the Ceph disk (OSD) on ${host}`,
     osdDetail: (host: string) =>
-      `Ceph first has to make the copies of this disk again on the others: “out” begins with that, and for a failed one Ceph does it by itself after ten minutes. Destroy it only once Ceph is back to HEALTH_OK and confirms it is safe, then swap the disk in ${host} and create the new OSD; Ceph fills it in the background.`,
+      `1. Take it out of Ceph (“out”): Ceph then makes its copies again on the other disks. For a disk that has failed it does that by itself after ten minutes.\n2. Wait until Ceph is back to HEALTH_OK and confirms that it is safe. Only then destroy the OSD.\n3. Swap the disk in ${host} and create the new OSD. Ceph fills it in the background.`,
     osdFind: '# one that has failed, with its ID; empty = all of them run',
     osdSerial:
       '# every disk with its serial number, as on the label, and its OSD: pull that one and no other',
@@ -615,12 +615,14 @@ export const change = {
     osdRecovered:
       '# wait for HEALTH_OK: the copies are made again elsewhere; one that still runs helps with it',
     osdDestroy: '# if --cleanup fails on the dead disk: without it',
-    newDisk: '# the new disk: it has no FSTYPE, and its serial number is on the label',
+    newDisk:
+      '# the new disk: no FSTYPE in its line nor in those below it, and its serial number is on the label',
     osdCreate: '# the new OSD',
-    bootTitle: (host: string) => `Replace the failed boot disk of ${host}`,
+    bootTitle: (host: string) => `Replace a boot disk of ${host}`,
     bootDetail: (host: string) =>
-      `${host} keeps running on the other disk of its ZFS mirror. Swap the failed disk, copy the partition table from the healthy one, let ZFS copy the data to the new disk (resilver), and make its boot partition bootable, so ${host} still starts if the other disk fails next. Name disks by /dev/disk/by-id. As in the Proxmox VE guide, “Changing a failed bootable device”.`,
-    bootFind: '# the failed disk: FAULTED, UNAVAIL or REMOVED; its partition name',
+      `${host} keeps running on the other disk of its ZFS mirror.\n1. If the old disk still works, take it out of the pool first. Then swap it.\n2. Copy the partition table from the healthy disk, and let ZFS copy the data to the new one (resilver).\n3. Make its boot partition bootable, so that ${host} still starts if the other disk fails next.\n\nName disks by /dev/disk/by-id. As in the Proxmox VE guide, “Changing a failed bootable device”.`,
+    bootFind: '# the name of its partition; one that has failed says FAULTED, UNAVAIL or REMOVED',
+    bootOffline: '# only if the old disk still works: before you pull it',
     bootSerial: '# its serial number, as on the label: pull this one and no other',
     bootCopy: '# the partition table, from the healthy disk to the new one',
     bootGuids: '# new GUIDs for the new disk',
@@ -637,7 +639,7 @@ export const change = {
     aloneRestore: '# restore every guest: the backup storage → Backups → Restore',
     deadTitle: (host: string) => `See whether ${host} is really dead`,
     deadDetail: (host: string) =>
-      `The next steps take ${host} out of the cluster for good. Look first: 1. its screen or its remote maintenance, 2. power supplies and cables, 3. the network cables and the switch, 4. if it hangs, switch it off and on again once and wait ten minutes. It is back: stop here and cancel this change; its guests start by themselves or can be started as usual.`,
+      `The next steps take ${host} out of the cluster for good. Look first:\n1. its screen or its remote maintenance\n2. power supplies and cables\n3. the network cables and the switch\n4. if it hangs: switch it off and on again once, and wait ten minutes\n\nIt is back? Stop here and cancel this change; its guests start by themselves or can be started as usual.`,
     deadPing: (host: string) => `# does ${host} answer?`,
     deadNodes: (host: string) =>
       `# on another server: ${host} is missing from the list while it is down`,
@@ -665,8 +667,8 @@ export const change = {
       `Not all of them: what lay on the disks of ${host} itself is out of reach with it. Those named below come from a backup now, or with their disks once ${host} is installed again: a later step brings them back.`,
     restoreEach:
       'restore every guest you need now from a backup, on this server; the others come back with their disks in a later step',
-    fromBackup: (guest: string, storage: string) =>
-      `Guest ${guest} was on ${storage}, on its own disks: if you cannot wait, restore it from a backup under a new VM ID, and do not move its configuration`,
+    fromBackup: (guest: string, storage: string, size: string) =>
+      `Guest ${guest} was on ${storage}, on its own disks: if you cannot wait, restore it from a backup under a new VM ID${size && `, where ${size} are free`}, and do not move its configuration`,
     noBackup: (guest: string, storage: string) =>
       `Guest ${guest} was on ${storage}, on its own disks, and no backup of it is known: its disks are all there is. Keep them, a later step brings it back`,
     wasOff: (guest: string) => `${guest} was off: leave it off`,
@@ -751,7 +753,7 @@ export const change = {
     backDetail:
       'With the old disks in again: the pools first, then the configuration of the guests that was kept, then the guests. Leave out whoever was restored from a backup meanwhile. If a pool cannot be imported, only the backup is left.',
     importList:
-      '# this line alone first: it lists the pools on the disks that are in again, with the numbers asked for above',
+      '# this line alone first: it lists the pools on the disks that are in again, each with its number (id)',
     importPool: '# -f, as it was last used by the old installation',
     importOther: (storage: string) =>
       `# ${storage}: its disks are there again; LVM shows up by itself, a directory needs its mount point`,
@@ -993,7 +995,7 @@ export const change = {
   },
   interruption: {
     title: 'Interruption:',
-    none: 'none. Nothing that runs is touched.',
+    none: 'none. No guest stops or loses its network.',
     byHand:
       'not known. StrataProx does not plan a part of this change, see below: what stands still depends on how you do it.',
     guestNetwork:
@@ -1008,7 +1010,7 @@ export const change = {
     repairMore:
       'what is replaced is away. This plan holds more than the repair: the design was edited meanwhile, and those steps touch other servers, too.',
     slower:
-      'none, but no reason to be careless: guests run on more slowly while disks are swapped, and until the last copy is made one more failure can cost data.',
+      'none, but no reason to be careless: guests run on more slowly while the data is copied to other disks, and until the last copy is made one more failure can cost data.',
     guestEdits:
       'VMs were edited, too. Many a setting, such as cores, RAM or the kind of a disk, counts only once the VM was shut down and started again.',
     vms: (names: string) => `VMs it concerns: ${names}.`,

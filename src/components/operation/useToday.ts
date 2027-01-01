@@ -6,6 +6,7 @@ import { readiness } from '../../engine/readiness.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { useT } from '../../i18n/index.ts';
+import { isAgreed } from '../../lib/agreed.ts';
 import { endsDue } from '../../lib/fileEnds.ts';
 import { besideDesign, liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
 import { openRounds } from '../../lib/openRounds.ts';
@@ -23,6 +24,7 @@ import {
   useForecast,
   useKeptDays,
   useNow,
+  useDatedRoutines,
   useRoutines,
 } from './useOperation.ts';
 import { useOperationCounts } from './useOperationCounts.ts';
@@ -32,6 +34,7 @@ import { useThen } from './useThen.ts';
 /** Everything that decides how the day begins, worked out once for the sentence and the list. */
 export function useToday() {
   const routines = useRoutines();
+  const dated = useDatedRoutines();
   const state = useClusterState();
   const evaluation = useEvaluation();
   const forecast = useForecast();
@@ -64,6 +67,8 @@ export function useToday() {
     ]);
     const warnings = liveWarnings(evaluation.findings);
     const ready = readiness(pickProjectData(project), { now, service: hasService, self });
+    /** What was agreed at the handover, and its day has come. */
+    const agreed = dueNow(dated.filter(isAgreed));
     const risks = evaluation.findings.filter((f) => reviewDue(f, today));
     const unknown = unknownOf(state).length;
     const news = then && { day: then.day, count: problems.filter((l) => l.fresh).length };
@@ -82,6 +87,7 @@ export function useToday() {
         warnings,
         ready,
         risks,
+        agreed,
         unknown,
         doubt,
         before,
@@ -100,11 +106,12 @@ export function useToday() {
           unknown,
           doubt,
         },
-        due: due.length + risks.length + ends.length,
+        due: due.length + risks.length + ends.length + agreed.length,
       }),
     };
   }, [
     routines,
+    dated,
     files,
     state,
     evaluation,

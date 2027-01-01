@@ -548,7 +548,13 @@ export function createListener({
     const start = login.exists ? '/login' : '/setup';
     if (read) {
       if (path === start)
-        return page(res, 200, login.exists ? loginPage(locale, login.several) : setupPage(locale));
+        return page(
+          res,
+          200,
+          login.exists
+            ? loginPage(locale, login.several, undefined, login.awaits)
+            : setupPage(locale),
+        );
       if (path === '/join' && login.exists) return page(res, 200, joinPage(locale));
       // A page goes to the login; what a script asks for only hears that there is none.
       return (req.headers.accept ?? '').includes('text/html') ? go(res, to(start)) : send(res, 401);
@@ -574,7 +580,7 @@ export function createListener({
           ? enter(r.session, 'Signed in with a recovery code', '#/access')
           : enter(r.session, 'Signed in');
       refused(r);
-      return page(res, statusOf(r), loginPage(locale, login.several, r));
+      return page(res, statusOf(r), loginPage(locale, login.several, r, login.awaits));
     }
     // An invitation leads through the same steps as the first setup.
     const joins = path === '/join';

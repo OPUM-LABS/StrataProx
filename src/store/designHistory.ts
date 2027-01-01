@@ -73,9 +73,11 @@ const AT_ONCE_MS = 50;
 const TYPING_MS = 1500;
 
 /** Without the time stamp, which every edit changes. */
-/** … and without the name of the project, which is changed at the top of every page. */
+/** … and without the names of the project and of the change, which are changed on top of every page. */
 const plain = (key: string, v: unknown): unknown =>
-  key === 'config.meta' && v ? { ...(v as object), updatedAt: '', name: '' } : v;
+  (key === 'config.meta' || key === 'change') && v
+    ? { ...(v as object), ...(key === 'change' ? {} : { updatedAt: '' }), name: '' }
+    : v;
 /** A page that is loaded again has the fields in another order. */
 const same = (key: string, a: unknown, b: unknown): boolean =>
   a === b || stable(plain(key, a)) === stable(plain(key, b));
@@ -223,9 +225,11 @@ export function createDesignHistory(
     // Another project: the library still names the one that is left.
     if (to.config.meta.createdAt !== from.config.meta.createdAt) return putAside(print(from));
     // A change of the cluster that begins or ends, or the end of its deployment.
+    // The service hands out its copy of the same project: what says the same has not changed (round 28).
+    const other = (k: 'history' | 'deployed') => to[k] !== from[k] && stable(to[k]) !== stable(from[k]); // prettier-ignore
     if (
-      to.history !== from.history ||
-      to.deployed !== from.deployed ||
+      other('history') ||
+      other('deployed') ||
       !to.change !== !from.change ||
       (to as Shown).preparing?.id !== (from as Shown).preparing?.id ||
       (from.asRuns && !to.asRuns)

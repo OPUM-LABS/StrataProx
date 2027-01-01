@@ -140,11 +140,22 @@ export function placeOf(config: ProjectConfig, plan: NetworkPlan, d: PlanDevice)
  * The network of the servers a device really is in: with an address in another one than it belongs
  * in, its ports are in that one, whatever the plan would have liked.
  */
-export function networkOfDevice(plan: NetworkPlan, d: PlanDevice): RoleAssignment | null {
+export function networkOfDevice(
+  plan: NetworkPlan,
+  d: PlanDevice,
+  config?: ProjectConfig,
+): RoleAssignment | null {
   if (!d.network || !d.address || containsIp(d.network.subnet, d.address)) return d.network;
+  // A further network in which the servers have a leg of their own: a second NAS in its own VLAN.
+  const own = config && serverNetOf(config, d.address);
+  if (own) return { ...d.network, vlan: own.vlan, subnet: own.subnet };
   // One that stands in a network of its own on purpose is in none of the plan.
   return ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? null;
 }
+
+/** The network of the servers beside the usual ones that holds this address. */
+export const serverNetOf = (config: ProjectConfig, address: string) =>
+  (config.network.serverNets ?? []).find((n) => n.subnet !== '' && containsIp(n.subnet, address));
 
 /** Where StrataProx itself is reached: in use, though no design says so. */
 const own = new Set<string>();
@@ -679,7 +690,7 @@ export const outsideDevices = (
 ): PlanDevice[] =>
   planDevices(config, plan, locale).filter(
     (d) =>
-      d.ref.kind !== 'qdevice' && d.address && d.network && !isHost(d.network.subnet, d.address),
+      d.ref.kind !== 'qdevice' && d.address && d.network && !isHost(d.network.subnet, d.address) && !serverNetOf(config, d.address), // prettier-ignore
   );
 
 /** Devices at another place whose address is one of a network that is here: nobody gets there. */

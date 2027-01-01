@@ -189,7 +189,9 @@ function cableWords(
   const w = MESSAGES[locale];
   const speed = c.speed ?? port?.speed;
   const mine = c.of === 'server' && c.row ? portCable(config, c.key.split('/')[1]!, c.row.speed, c.row.node) : null; // prettier-ignore
-  const kind = mine?.kind ?? c.order?.kind ?? c.kind ?? (c.of === 'mgmt' || c.key.startsWith('oob/') ? 'copper' : undefined); // prettier-ignore
+  // A plug goes into the socket that is there: no DAC cable into RJ45, whatever was planned for it.
+  const jack = c.of === 'device' && port?.plug === 'rj45' ? 'copper' : undefined;
+  const kind = mine?.kind ?? jack ?? c.order?.kind ?? c.kind ?? (c.of === 'mgmt' || c.key.startsWith('oob/') ? 'copper' : undefined); // prettier-ignore
   if (!kind || !speed) return '';
   const t = w.engine.switchFaces.cableIn;
   const both = transceiver(kind, speed);

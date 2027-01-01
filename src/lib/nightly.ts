@@ -1,4 +1,7 @@
-import { builtConfig } from '../engine/asBuilt.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectData, TaskLog } from '../model/schema.ts';
+import { checkOfRunning } from '../engine/designCheck.ts';
 import { forecastLines } from '../engine/forecast.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import { isBuilt } from '../engine/changePicture.ts';
@@ -6,14 +9,10 @@ import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { isProvable, provenTasks } from '../engine/readTasks.ts';
 import { openReady, readiness, type ReadyItem } from '../engine/readiness.ts';
-import { rulesDuring, evaluate } from '../engine/rulesEngine.ts';
-import { MESSAGES } from '../i18n/messages.ts';
-import type { Locale } from '../i18n/types.ts';
-import type { ProjectData, TaskLog } from '../model/schema.ts';
 import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
-import { riskRoutines } from './risks.ts';
+import { datedRoutines } from './agreed.ts';
 import { stalled } from './stalled.ts';
-import { dueNow, localDay, routinesOf } from './routines.ts';
+import { dueNow, localDay, tasksOf } from './routines.ts';
 import { entryTexts, withLog } from './taskLog.ts';
 
 /**
@@ -41,7 +40,7 @@ export function completeTasks(project: ProjectData, now: Date): ProjectData | nu
   if (proven.size === 0) return null;
   const today = localDay(now);
   const { operate } = planOf(project, 'en');
-  const due = routinesOf(operate, project.routinesDone, today, project.taskLog)
+  const due = tasksOf(project, operate, today)
     .filter((r) => r.state === 'overdue' || r.state === 'today' || r.state === 'never')
     .map((r) => r.step);
   const once = operate.filter((s) => !s.every && !s.own && !project.checklistState[s.key]);
@@ -112,16 +111,8 @@ export function nightReport(
 ): NightReport {
   const today = localDay(now);
   const state = operationOf(project, now.getTime(), locale);
-  const runs = runningState(project);
-  const { findings } = evaluate(
-    ...[builtConfig(runs.config, project), project.riskAcceptances, rulesDuring(project.change), locale, runs.servers, project.guests] as const, // prettier-ignore
-  );
-  const routines = routinesOf(
-    planOf(project, locale).operate,
-    project.routinesDone,
-    today,
-    project.taskLog,
-  );
+  const { findings } = checkOfRunning(project, locale);
+  const routines = tasksOf(project, planOf(project, locale).operate, today);
   return {
     project: project.config.meta.name,
     problems: state.stale
@@ -134,7 +125,7 @@ export function nightReport(
           })),
           ...forecastLines(days, locale).map((l) => ({ key: l.key ?? l.text, text: l.text })),
         ],
-    due: dueNow([...routines, ...riskRoutines(findings, today, locale)]).map((r) => ({
+    due: dueNow([...routines, ...datedRoutines(project, findings, now, locale)]).map((r) => ({
       key: `${r.step.key}:${r.due ?? r.last}`,
       text: [
         r.step.title,

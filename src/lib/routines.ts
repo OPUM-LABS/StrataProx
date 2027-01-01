@@ -1,5 +1,5 @@
-import type { PlanStep } from '../engine/deploymentPlan.ts';
-import type { Interval, TaskLog } from '../model/schema.ts';
+import { isDone, type PlanStep } from '../engine/deploymentPlan.ts';
+import type { Handover, Interval, ProjectData, TaskLog } from '../model/schema.ts';
 
 /**
  * Tasks of the Operation page: when each was last done and when it is due again. `problem`: the
@@ -58,12 +58,32 @@ export function newestEntries(log: readonly TaskLog[]): Map<string, TaskLog> {
   return out;
 }
 
+/**
+ * The tasks of a project on a day: the one list behind Tasks, Today, Home, the cards, the nightly
+ * mail, the plan and the papers. Whoever put it together themselves forgot the names and days agreed
+ * at the handover, or a tick (round 28). `steps`: those of its plan for the operation.
+ */
+export const tasksOf = (
+  project: Pick<ProjectData, 'routinesDone' | 'taskLog' | 'handover'>,
+  steps: PlanStep[],
+  today = localDay(),
+): Routine[] => routinesOf(steps, project.routinesDone, today, project.taskLog, project.handover?.points); // prettier-ignore
+
+/** Routines whose turn has come and that nobody has done once, nor ticked where the plan has them. */
+export const neverDone = (
+  tasks: readonly Routine[],
+  ticks: Record<string, boolean> | undefined,
+): Routine[] =>
+  tasks.filter((r) => r.every && !r.last && r.state !== 'waits' && !(ticks && isDone(ticks, r.step.key))); // prettier-ignore
+
 /** What needs doing first comes first; the plan's order within. */
 export function routinesOf(
   steps: PlanStep[],
   done: Record<string, string> | undefined,
   today: string,
   log: readonly TaskLog[] = [],
+  /** What was agreed at the handover about some of them: who, and until when. */
+  agreed: Handover['points'] = {},
 ): Routine[] {
   const entries = newestEntries(log);
   return steps
@@ -73,7 +93,9 @@ export function routinesOf(
       const every = step.every ?? null;
       const last = done?.[step.key] ?? null;
       const entry = entries.get(step.key);
-      const due = last ? every && dueAfter(last, every) : (step.start ?? null);
+      const note = agreed[`missing:never:${step.key}`] ?? agreed[`own:${step.key}`] ?? agreed[`step:${step.key}`]; // prettier-ignore
+      const due = last ? every && dueAfter(last, every) : (step.start ?? note?.until ?? null);
+      const who = step.who || note?.who;
       const state: RoutineState =
         last && entry?.result === 'problem'
           ? 'problem'
@@ -88,7 +110,8 @@ export function routinesOf(
                 : due === today
                   ? 'today'
                   : 'later';
-      return [{ step, every, last, due, state, ...(entry ? { entry } : {}) }];
+      const named = who && who !== step.who ? { ...step, who } : step;
+      return [{ step: named, every, last, due, state, ...(entry ? { entry } : {}) }];
     })
     .sort(
       (a, b) =>

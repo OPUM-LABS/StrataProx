@@ -786,7 +786,7 @@ function After({
       });
     if (out) {
       const title = m.finished(hostOf(round.order[0]!));
-      record('maintenance', localDay(), { title, who: who.trim() });
+      record('maintenance', localDay(), { title, who: who.trim() || recordedBy() });
       say(title);
     }
     // Finished with guests elsewhere: that is remembered, as when it is given up.

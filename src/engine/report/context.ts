@@ -16,6 +16,8 @@ import { plain, rich, type Block, type Rich } from './model.ts';
 
 export interface Context {
   project: ExportProject;
+  /** When the paper is made, in milliseconds: one clock for all of it. */
+  now: number;
   config: ProjectConfig;
   plan: NetworkPlan;
   evaluation: Evaluation;

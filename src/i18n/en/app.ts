@@ -79,6 +79,9 @@ export const app = {
     'This browser has no more room for StrataProx. Your changes are still sent to StrataProx while this page is open. Delete projects you no longer need.',
   importFailed: 'Import failed — the current project was not changed',
   topBar: {
+    signedIn: 'Signed in:',
+    signedInAs: (name: string) =>
+      `Signed in as ${name}. What is done here is logged under this name.`,
     projectName: 'Project name',
     pveVersion: 'Proxmox VE version',
     wizard: 'Design',

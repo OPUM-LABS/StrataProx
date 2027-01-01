@@ -17,8 +17,19 @@ export function changedSince(
   now: readonly Guest[],
   before: readonly Guest[] | undefined,
 ): ReadonlySet<number> {
-  const was = new Map(before?.map((g) => [g.id, plain(g)]));
+  // Begun before the guests were kept, or only looked at: nobody can say that one was edited.
+  if (!before) return new Set();
+  const was = new Map(before.map((g) => [g.id, plain(g)]));
   return new Set(now.filter((g) => was.get(g.id) !== plain(g)).map((g) => g.id));
+}
+
+/** Of these, the ones that have to be shut down for it: HA, the start with the server and words need no restart. */
+export function restartedSince(
+  now: readonly Guest[],
+  before: readonly Guest[] | undefined,
+): number {
+  const quiet = (g: Guest): Guest => ({ ...g, ha: false, onboot: false, name: '', purpose: undefined }) as unknown as Guest; // prettier-ignore
+  return changedSince(now.map(quiet), before?.map(quiet)).size;
 }
 
 /**

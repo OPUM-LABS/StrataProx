@@ -1,3 +1,7 @@
+import { checkOf } from './designCheck.ts';
+import { linkedPairs } from './peerFailure.ts';
+import { peerPairs } from './cables.ts';
+import { withSecondLink } from './plugIn.ts';
 import { budget } from './budget.ts';
 import { withSwitchJack } from '../model/jacks.ts';
 import { withoutCable } from '../model/noCable.ts';
@@ -7,7 +11,6 @@ import { reachesBoth } from './switchFailure.ts';
 import { isTwoSites } from '../model/derive.ts';
 import { qdeviceVotesLost } from './switchNet.ts';
 import { leastRuntime, withRuntime } from '../model/ups.ts';
-import { builtConfig } from './asBuilt.ts';
 import { isInUse } from '../lib/inUse.ts';
 import { channelsOf, withChannels } from './notifications.ts';
 import {
@@ -36,7 +39,7 @@ import { planNetwork } from './networkGenerator.ts';
 import { withSwitchesLinked } from './plugIn.ts';
 import { managementOnBoth, managementOnFast, withAutoPorts, withFastStorage } from './portPlan.ts';
 import { wayNow, withNetworkWay } from './networkWays.ts';
-import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
+import { type Evaluation, type Finding } from './rulesEngine.ts';
 
 /**
  * Solving a finding of the health check where it is shown (health check, round 2): the settings
@@ -468,6 +471,9 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     return homeless(next) <= homeless(c) ? next : null;
   },
   pairCables: (c) => {
+    // Two that cannot act as one have a plain cable: they get another one.
+    const plain = linkedPairs(c).find((x) => x.cables === 1 && x.pair.every((i) => i < 2) && !peerPairs(c).some((p) => p.toSorted().join() === x.pair.toSorted().join())); // prettier-ignore
+    if (plain) return withSecondLink(c, plain.pair);
     const rest = { ...c.network.switch };
     delete rest.pairCables;
     return withNetwork(c, { switch: rest });
@@ -620,18 +626,7 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
   const ids = finding.live ? undefined : FIXES[finding.ruleId];
   if (!ids) return [];
   const { config } = project;
-  const check = (c: Config): Evaluation =>
-    evaluate(
-      ...([
-        builtConfig(c, project),
-        project.riskAcceptances,
-        undefined,
-        locale,
-        project.servers,
-        project.guests,
-        project.moves,
-      ] as const),
-    );
+  const check = (c: Config): Evaluation => checkOf({ ...project, config: c }, locale);
   const still = (e: Evaluation) => e.findings.find((f) => f.ruleId === finding.ruleId);
   const better = (e: Evaluation) => {
     const left = still(e);

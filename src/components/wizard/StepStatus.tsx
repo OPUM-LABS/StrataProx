@@ -1,3 +1,4 @@
+import { isOpenWarning } from '../../engine/designCheck.ts';
 import { ArrowDown, ArrowRight, Check, TriangleAlert } from 'lucide-react';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -37,7 +38,7 @@ export function StepStatus({
   const first = here[0];
   const name = (id: WizardStep) => t.common.steps[id].title;
   // What the servers themselves report is nothing to enter, and still not in order.
-  const reported = useEvaluation().findings.filter((f) => f.live && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
+  const reported = useEvaluation().findings.filter((f) => f.live && isOpenWarning(f)); // prettier-ignore
   const troubles = reported.filter((f) => f.step === step);
   /** The same number as beside the step on the left. */
   const openIn = (id: WizardStep) =>

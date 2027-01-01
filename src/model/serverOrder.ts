@@ -61,9 +61,9 @@ export function renumberKeys<T>(
 const byServer = <T>(r: Record<string, T>, to: (node: number) => number | null) =>
   Object.fromEntries(
     Object.entries(r).flatMap(([key, v]) => {
-      const node = /^server-(\d+)$/.exec(key)?.[1];
+      const [, node, rest = ''] = /^server-(\d+)(#.*)?$/.exec(key) ?? [];
       const now = node === undefined ? null : to(Number(node));
-      return node === undefined ? [[key, v]] : now === null ? [] : [[`server-${now}`, v]];
+      return node === undefined ? [[key, v]] : now === null ? [] : [[`server-${now}${rest}`, v]];
     }),
   ) as Record<string, T>;
 
@@ -75,6 +75,7 @@ function orderWith(order: OrderConfig, to: (node: number) => number | null): Ord
   if (next.there) next.there = byServer(next.there, to);
   if (next.exact) next.exact = byServer(next.exact, to);
   if (next.ordered) next.ordered = byServer(next.ordered, to);
+  if (next.sent) next.sent = byServer(next.sent, to);
   if (next.serversHold) next.serversHold = byServer(next.serversHold, to);
   if (next.serversThere)
     next.serversThere = next.serversThere.flatMap((n) => to(n) ?? []).sort((a, b) => a - b);

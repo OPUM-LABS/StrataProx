@@ -1,3 +1,4 @@
+import { isOpenWarning } from '../../engine/designCheck.ts';
 import { Check, ClipboardCheck, Plug, type LucideIcon } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -73,7 +74,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
           const Icon = step.icon;
           const items = open.filter((x) => x.step === step.id || (x.kind === 'finding' && isAbout(x.finding, step.id))); // prettier-ignore
           // What the servers report counts too: a tick beside a broken disk would be wrong.
-          const reported = findings.filter((f) => f.live && f.step === step.id && f.status === 'open' && f.severity !== 'info'); // prettier-ignore
+          const reported = findings.filter((f) => f.live && f.step === step.id && isOpenWarning(f)); // prettier-ignore
           const n = items.length + reported.length;
           const unsure = n === 0 && assumed.has(step.id);
           const badge =

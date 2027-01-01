@@ -190,6 +190,19 @@ function withPlannedLink(c: ProjectConfig, a: SwitchId, b: SwitchId): ProjectCon
   return { ...c, switchFaces: { faces: {}, ...c.switchFaces, own: [...own, end(one, a, two, b), end(two, b, one, a)] } }; // prettier-ignore
 }
 
+/** One more cable between two that have a single one: with a second they stay together when it breaks. */
+export function withSecondLink(c: ProjectConfig, [a, b]: readonly [number, number]): ProjectConfig {
+  const faces = switchFaces(c, planNetwork(c), {}, 'en', true);
+  const [x, y] = [a, b].map((i) => faces.find((f) => f.id === switchId(i))) as [SwitchFace | undefined, SwitchFace | undefined]; // prettier-ignore
+  if (!x || !y) return c;
+  // As fast as the one that is there, and on ports that are free.
+  const first = x.cables.find((k) => k.far?.on === y.id);
+  const port = x.ports.findLast((p) => !p.cable && p.speed === (first?.speed ?? p.speed)) ?? x.ports.findLast((p) => !p.cable); // prettier-ignore
+  if (x.guessed || y.guessed || !port || !y.ports.some((p) => !p.cable))
+    return withPlannedLink(c, x.id, y.id);
+  return { ...c, switchFaces: withLinkAt(withDrawn(c.switchFaces, x), x, port, y) };
+}
+
 /** For a list: `core-1 enp1s0 (2)`. */
 export const withPort = (c: Plugged, port: string): string => `${cableName(c)} (${port})`;
 

@@ -262,6 +262,12 @@ function others(c: ProjectConfig, role: TrafficRole): { id: number | null; subne
   ];
 }
 
+/** Another network has its VLAN or its addresses already. */
+export function isTaken(c: ProjectConfig, role: TrafficRole): boolean {
+  const { id, subnet } = c.network.addressing.vlans[role];
+  return others(c, role).some((n) => (id !== null && n.id === id) || (subnet !== '' && n.subnet !== '' && overlaps(n.subnet, subnet))); // prettier-ignore
+}
+
 /** The usual VLAN of this traffic, or the next free one. */
 export function freeVlan(c: ProjectConfig, role: TrafficRole): number {
   const taken = new Set(others(c, role).map((n) => n.id));

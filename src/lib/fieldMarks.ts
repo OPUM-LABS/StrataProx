@@ -1,3 +1,4 @@
+import { isOpenWarning } from '../engine/designCheck.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
 import type { WizardStep } from './routes.ts';
 
@@ -12,7 +13,7 @@ export const isAbout = (f: Pick<Finding, 'step' | 'also'>, step: WizardStep): bo
 export function framedFindings(findings: readonly Finding[]): Map<string, Finding[]> {
   const out = new Map<string, Finding[]>();
   for (const f of findings)
-    if (f.status === 'open' && f.severity !== 'info')
+    if (isOpenWarning(f))
       for (const field of new Set([f.field, ...(f.also ?? []).map((x) => x.field)]))
         if (field) out.set(field, [...(out.get(field) ?? []), f]);
   for (const list of out.values())

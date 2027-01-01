@@ -53,7 +53,7 @@ function browser(
   api: ProjectApi,
   data: Record<string, string> = {},
   was: string | null = null,
-  page: { self?: string; onStranger?: () => void; tellTabs?: () => Promise<void>; customerForNew?: () => string } = {}, // prettier-ignore
+  page: { self?: string; onStranger?: () => void; changedHands?: () => boolean; tellTabs?: () => Promise<void>; customerForNew?: () => string } = {}, // prettier-ignore
 ) {
   const storage = {
     getItem: (k: string) => data[k] ?? null,
@@ -256,6 +256,39 @@ describe('somebody else at the same browser', () => {
     await back.sync.pass();
     expect(back.sync.view().local).toEqual([]);
     expect(projects.list().projects.map((p) => p.name).sort()).toEqual(['First', 'Second', 'Third']); // prettier-ignore
+  });
+
+  it('a tab that was somebody else’s says who is signed in now, once', async () => {
+    const { api, a } = await two();
+    let was = true;
+    const changedHands = () => (was ? !(was = false) : false);
+    const anna = browser(as(api, 'anna'), a.data, null, { self: 'anna', changedHands });
+    await anna.sync.pass();
+    await anna.sync.pass();
+    expect(anna.sync.view().notices.filter((n) => n.kind === 'otherIn').map((n) => n.name)).toEqual(['anna']); // prettier-ignore
+  });
+
+  it('work on a project that was deleted stays as what it is, and nobody is accused', async () => {
+    const { projects, net, api, a } = await two();
+    const ruben = browser(as(api, 'ruben'), a.data);
+    await ruben.sync.pass();
+    const { id, revision } = projects.list().projects.find((p) => p.name === 'Second')!;
+    ruben.lib.switchTo(id);
+    ruben.store.getState().startChange('More memory');
+    ruben.store.setState((s) => ({ config: { ...s.config, meta: { ...s.config.meta, running: true } } })); // prettier-ignore
+    net.down = true;
+    await ruben.sync.pass();
+    net.down = false;
+    projects.remove(id, revision);
+    const tried: string[] = [];
+    const back = browser({ ...as(api, 'ruben'), save: async (...x) => (tried.push(x[0]), api.save(...x)) }, a.data); // prettier-ignore
+    await back.sync.pass();
+    await back.sync.pass();
+    // It is not asked for under its old number, which the log would call a try of theirs.
+    expect(tried).not.toContain(id);
+    const copy = back.lib.list().map((p) => back.lib.read(p.id)!).find((p) => p.config.meta.kept); // prettier-ignore
+    expect(copy?.config.meta.kept).toMatchObject({ of: 'Second', unsent: true });
+    expect(copy?.change?.name).toBe('More memory');
   });
 
   it('says again what lost against somebody else, until it is answered', async () => {

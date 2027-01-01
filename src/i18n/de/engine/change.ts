@@ -24,22 +24,22 @@ export const change: Translation<typeof en> = {
       ceph: '# HEALTH_OK',
       ha: '# kein Dienst im Zustand „error“',
       pool: '# auf jedem Server: all pools are healthy',
-      poolIll: '# auf jedem Server: nur der Pool mit der ausgefallenen Disk darf erscheinen',
+      poolIll: '# auf jedem Server: nur der Pool der Disk, die ersetzt wird, darf erscheinen',
       poolKnown: (pools, ill) =>
-        `# auf jedem Server: ${ill ? 'neben dem mit der ausgefallenen Disk ' : ''}darf nur erscheinen, was schon bekannt ist: ${pools}`,
+        `# auf jedem Server: ${ill ? 'neben dem der Disk, die ersetzt wird, ' : ''}darf nur erscheinen, was schon bekannt ist: ${pools}`,
     },
     failed: {
       whereNow: '# jeden auf dem Server, auf dem er jetzt läuft:',
       backup: (server, unsaved = '') =>
-        `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Vom ausgefallenen Server lassen sich jene wieder sichern, die jetzt anderswo laufen; für die übrigen zählt das letzte Backup.' : ''}${unsaved && ` Diese haben keines, oder ihr letztes schlug fehl: Sichere sie jetzt: ${unsaved}.`}`,
+        `Bis das Teil ersetzt ist, kostet ein weiterer Ausfall mehr als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Vom ausgefallenen Server lassen sich jene wieder sichern, die jetzt anderswo laufen; für die übrigen zählt das letzte Backup.' : ''}${unsaved && ` Diese haben keines, oder ihr letztes schlug fehl: Sichere sie jetzt: ${unsaved}.`}`,
       title: 'Prüfen, dass sonst nichts kaputt ist',
       detail:
-        'Das ausgefallene Teil zeigt sich hier, der Cluster gilt also nicht als gesund. Alles andere muss es sein. Was sonst nicht stimmt, zuerst beheben.',
+        'Das Teil, das ersetzt wird, kann sich hier zeigen, und der Cluster gilt dann nicht als gesund. Alles andere muss es sein. Was sonst nicht stimmt, zuerst beheben.',
       waits: (changes) =>
         `Bekannt, und danach an der Reihe: worum es in ${changes} geht. Hier trotzdem weitermachen.`,
       quorum: (host) => `# Quorate: Yes, und jeder Server ausser ${host} aufgeführt`,
       noMajority: '# Quorate: No ist hier zu erwarten: einer von zwei Servern hat keine Mehrheit',
-      cephDisk: '# HEALTH_WARN ist zu erwarten: nur die ausgefallene Disk darf „down“ sein',
+      cephDisk: '# HEALTH_WARN ist zu erwarten: nur die Disk, die ersetzt wird, darf „down“ sein',
       cephServer: (host) =>
         `# HEALTH_WARN ist zu erwarten: nur die Disks und der Monitor von ${host} dürfen fehlen`,
       ha: (host) => `# nur ${host} fehlt; kein Dienst im Zustand „error“`,
@@ -73,12 +73,12 @@ export const change: Translation<typeof en> = {
     secureDetail:
       'Die Sicherheitseinstellungen, die der Cluster schon hat, für den neuen Server. Jede Zeile auf ihm ausführen; die SSH-Schlüssel der Admins kamen mit dem Cluster.',
     bridgesOnly: (bridges) =>
-      `Bevor du sein Skript ausführst: Es richtet ${bridges} ein, was keiner der laufenden Server hat. Eine VM daran könnte auf keinen anderen Server verschoben werden. Richt es auf allen ein, oder nimm es zuerst aus der Planung.`,
+      `Sein Einrichtungsskript richtet ${bridges} ein, was keiner der laufenden Server hat. Eine VM daran könnte auf keinen anderen Server verschoben werden: Richt es auf allen Servern ein, oder nimm es zuerst aus der Planung.`,
     portsOnly: (ports) =>
       `Die laufenden Server haben andere Ports, als die Planung sagt: ${ports}. Vergleich den neuen mit ihnen, bevor du ihn verkabelst.`,
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
-      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Einrichtungsskript anwenden: Es steht unten, zusammen mit den Antworten für eine automatische Installation. Kopier es auf den Server und führ es einmal ohne und einmal mit \`--apply\` aus. Er tritt dem Cluster leer bei: keine Gäste darauf.`,
+      `1. Verkabel ${host} wie unten: seine Zeilen aus dem Switch-Port-Plan.\n2. Installier Proxmox VE: gleiche Version, Name und Adresse gemäss Plan. Die Antworten für eine automatische Installation stehen unten.\n3. Kopier sein Einrichtungsskript darauf (ebenfalls unten), und führ es einmal ohne und einmal mit \`--apply\` aus.\n\nEr tritt dem Cluster leer bei: keine Gäste darauf.`,
     portsTitle: (host) => `Switch-Ports für ${host}`,
     portsFree:
       'Niemand hat eingetragen, welches Kabel in welchem Port des Switches steckt: Nimm für jedes einen freien Port der richtigen Art, schreib auf, welcher es ist, und lass die Kabel, die schon stecken, in Ruhe.',
@@ -599,7 +599,7 @@ export const change: Translation<typeof en> = {
     swap: '# die Disk tauschen, dann:',
     osdTitle: (host) => `Die Ceph-Disk (OSD) auf ${host} ersetzen`,
     osdDetail: (host) =>
-      `Zuerst muss Ceph die Kopien dieser Disk auf den anderen neu erstellen: Damit beginnt „out“, und bei einer ausgefallenen macht Ceph es nach zehn Minuten von selbst. Sie erst löschen, wenn Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht; dann die Disk in ${host} tauschen und das neue OSD anlegen. Ceph füllt es im Hintergrund.`,
+      `1. Nimm sie aus Ceph („out“): Ceph erstellt ihre Kopien dann auf den anderen Disks neu. Bei einer ausgefallenen macht es das nach zehn Minuten von selbst.\n2. Warte, bis Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht. Erst dann das OSD löschen.\n3. Tausch die Disk in ${host}, und leg das neue OSD an. Ceph füllt es im Hintergrund.`,
     osdFind: '# ein ausgefallenes mit seiner ID; leer = alle laufen',
     osdSerial:
       '# jede Disk mit Seriennummer, wie auf dem Etikett, und ihrem OSD: genau diese ziehen',
@@ -609,12 +609,14 @@ export const change: Translation<typeof en> = {
     osdRecovered:
       '# auf HEALTH_OK warten: Die Kopien entstehen anderswo neu, und eine laufende Disk hilft dabei',
     osdDestroy: '# wenn --cleanup auf der toten Disk scheitert: ohne',
-    newDisk: '# die neue Disk: Sie hat keinen FSTYPE, und ihre Seriennummer steht auf dem Etikett',
+    newDisk:
+      '# die neue Disk: kein FSTYPE in ihrer Zeile und in denen darunter, und ihre Seriennummer steht auf dem Etikett',
     osdCreate: '# das neue OSD',
-    bootTitle: (host) => `Die ausgefallene Boot-Disk von ${host} ersetzen`,
+    bootTitle: (host) => `Eine Boot-Disk von ${host} ersetzen`,
     bootDetail: (host) =>
-      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter. Die ausgefallene Disk tauschen, die Partitionstabelle von der gesunden kopieren, ZFS die Daten auf die neue Disk kopieren lassen (Resilver) und ihre Boot-Partition bootfähig machen, damit ${host} auch startet, wenn als Nächstes die andere Disk ausfällt. Disks über /dev/disk/by-id benennen. Wie in der Proxmox-VE-Anleitung „Changing a failed bootable device“.`,
-    bootFind: '# die ausgefallene Disk: FAULTED, UNAVAIL oder REMOVED; ihr Partitionsname',
+      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter.\n1. Geht die alte Disk noch, nimm sie zuerst aus dem Pool. Dann tausch sie.\n2. Kopier die Partitionstabelle von der gesunden Disk, und lass ZFS die Daten auf die neue kopieren (Resilver).\n3. Mach ihre Boot-Partition bootfähig, damit ${host} auch startet, wenn als Nächstes die andere Disk ausfällt.\n\nDisks über /dev/disk/by-id benennen. Wie in der Proxmox-VE-Anleitung „Changing a failed bootable device“.`,
+    bootFind: '# der Name ihrer Partition; eine ausgefallene meldet FAULTED, UNAVAIL oder REMOVED',
+    bootOffline: '# nur wenn die alte Disk noch geht: bevor du sie ziehst',
     bootSerial: '# ihre Seriennummer, wie auf dem Etikett: diese ziehen und keine andere',
     bootCopy: '# die Partitionstabelle, von der gesunden Disk auf die neue',
     bootGuids: '# neue GUIDs für die neue Disk',
@@ -631,7 +633,7 @@ export const change: Translation<typeof en> = {
     aloneRestore: '# jeden Gast wiederherstellen: Backup-Speicher → Backups → Wiederherstellen',
     deadTitle: (host) => `Prüfen, ob ${host} wirklich tot ist`,
     deadDetail: (host) =>
-      `Die nächsten Schritte nehmen ${host} endgültig aus dem Cluster. Prüf zuerst: 1. seinen Bildschirm oder seine Fernwartung, 2. Netzteile und Stromkabel, 3. Netzwerkkabel und Switch, 4. falls er hängt, einmal aus- und wieder einschalten und zehn Minuten warten. Ist er wieder da, hör hier auf und brich diese Änderung ab; seine Gäste starten von selbst oder lassen sich wie gewohnt starten.`,
+      `Die nächsten Schritte nehmen ${host} endgültig aus dem Cluster. Prüf zuerst:\n1. seinen Bildschirm oder seine Fernwartung\n2. Netzteile und Stromkabel\n3. Netzwerkkabel und Switch\n4. falls er hängt: einmal aus- und wieder einschalten und zehn Minuten warten\n\nIst er wieder da? Hör hier auf, und brich diese Änderung ab; seine Gäste starten von selbst oder lassen sich wie gewohnt starten.`,
     deadPing: (host) => `# antwortet ${host}?`,
     deadNodes: (host) =>
       `# auf einem anderen Server: Solange ${host} aus ist, fehlt er in der Liste`,
@@ -657,8 +659,8 @@ export const change: Translation<typeof en> = {
       `Nicht für alle: Was auf den Disks von ${host} selbst liegt, ist mit ihm nicht erreichbar. Die unten genannten kommen jetzt aus einem Backup, oder mit ihren Disks, sobald ${host} neu installiert ist: Ein späterer Schritt holt sie zurück.`,
     restoreEach:
       'jeden Gast, den du jetzt brauchst, auf diesem Server aus einem Backup wiederherstellen; die anderen kommen in einem späteren Schritt mit ihren Disks zurück',
-    fromBackup: (guest, storage) =>
-      `Gast ${guest} lag auf ${storage}, auf den eigenen Disks: Falls du nicht warten kannst, stell ihn aus einem Backup unter einer neuen VM ID wieder her, und verschieb seine Konfiguration nicht`,
+    fromBackup: (guest, storage, size) =>
+      `Gast ${guest} lag auf ${storage}, auf den eigenen Disks: Falls du nicht warten kannst, stell ihn unter einer neuen VM ID aus einem Backup wieder her${size && `, wo ${size} frei sind`}, und verschieb seine Konfiguration nicht`,
     noBackup: (guest, storage) =>
       `Gast ${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: Es gibt nur diese Disks. Behalt sie: Ein späterer Schritt holt ihn zurück.`,
     wasOff: (guest) => `${guest} war aus: aus lassen`,
@@ -745,7 +747,7 @@ export const change: Translation<typeof en> = {
     backDetail:
       'Die alten Disks stecken wieder: zuerst die Pools, dann die aufbewahrte Konfiguration der Gäste, dann die Gäste. Lass aus, wer inzwischen aus einem Backup wiederhergestellt ist. Lässt sich ein Pool nicht importieren, bleibt nur das Backup.',
     importList:
-      '# zuerst nur diese Zeile: Sie zeigt die Pools auf den wieder eingesetzten Disks, mit den Nummern, nach denen oben gefragt ist',
+      '# zuerst nur diese Zeile: Sie zeigt die Pools auf den wieder eingesetzten Disks, jeden mit seiner Nummer (id)',
     importPool: '# -f, weil zuletzt die alte Installation ihn benutzt hat',
     importOther: (storage) =>
       `# ${storage}: Seine Disks sind wieder da; LVM erscheint von selbst, ein Verzeichnis braucht seinen Mount-Punkt`,
@@ -995,7 +997,7 @@ export const change: Translation<typeof en> = {
   },
   interruption: {
     title: 'Unterbruch:',
-    none: 'keiner. Nichts, was läuft, wird angefasst.',
+    none: 'keiner. Kein Gast steht still oder verliert sein Netz.',
     byHand:
       'nicht bekannt. Einen Teil dieser Änderung plant StrataProx nicht, siehe unten: Was stillsteht, hängt davon ab, wie du es machst.',
     guestNetwork:
@@ -1011,7 +1013,7 @@ export const change: Translation<typeof en> = {
     repairMore:
       'Was ersetzt wird, ist weg. In diesem Plan steht mehr als die Reparatur: Die Planung wurde inzwischen bearbeitet, und diese Schritte betreffen auch andere Server.',
     slower:
-      'Keiner, aber kein Grund zur Sorglosigkeit: Während Disks getauscht werden, laufen die Gäste langsamer, und bis die letzte Kopie gemacht ist, kann ein weiterer Ausfall Daten kosten.',
+      'keiner, aber kein Grund zur Sorglosigkeit: Die Gäste laufen langsamer, während die Daten auf andere Disks kopiert werden, und bis die letzte Kopie gemacht ist, kann ein weiterer Ausfall Daten kosten.',
     guestEdits:
       'Auch VMs wurden bearbeitet. Manche Einstellung, etwa Kerne, RAM oder die Art einer Disk, gilt erst, wenn die VM heruntergefahren und neu gestartet wurde.',
     vms: (names) => `Betroffene VMs: ${names}.`,

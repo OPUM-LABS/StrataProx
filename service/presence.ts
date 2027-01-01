@@ -1,7 +1,7 @@
 /** Who has which project open: the page says it with every look at the list. Only in memory. */
 
 /** The pages look every five seconds; a few may be missed. */
-const GONE_AFTER = 20_000;
+const GONE_AFTER = 12_000;
 
 export class Presence {
   private readonly now: () => number;

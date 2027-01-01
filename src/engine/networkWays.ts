@@ -1,3 +1,4 @@
+import { checkOf, isOpenWarning } from './designCheck.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -9,7 +10,7 @@ import { networkSwitches, switchId } from '../model/switches.ts';
 import { serversApart } from './cables.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { explicitLayout, ROLE_OF, sameOutcome, withAutoPorts, withLayout } from './portPlan.ts';
-import { evaluate, type Finding } from './rulesEngine.ts';
+import { type Finding } from './rulesEngine.ts';
 import { serverPorts } from './cables.ts';
 import { plannedServersJack } from '../model/jacks.ts';
 import { asOneOpen } from './haveAnswers.ts';
@@ -253,8 +254,8 @@ export function networkWays(
   const all = made.filter((w, i) => !made.slice(0, i).some((x) => isSame(x.config, w.config)));
   const seen = all.map(({ id, config }) => {
     const plan = planNetwork(config);
-    const { score, findings } = evaluate(config, project.riskAcceptances, undefined, locale, project.servers, project.guests, project.moves); // prettier-ignore
-    const open = findings.filter((f) => f.step === 'network' && f.status === 'open' && !f.live && f.severity !== 'info'); // prettier-ignore
+    const { score, findings } = checkOf({ ...project, config }, locale);
+    const open = findings.filter((f) => f.step === 'network' && isOpenWarning(f) && !f.live);
     const there = new Set(networkSwitches(config).map(switchId));
     const faces = switchFaces(config, plan, project.servers, locale, true).filter((f) => there.has(f.id)); // prettier-ignore
     return { id, config, plan, score, open, faces };

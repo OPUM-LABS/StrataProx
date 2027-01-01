@@ -1,3 +1,4 @@
+import { useTasksOf } from '../operation/useOperation.ts';
 import { useAccess } from '../../store/access.ts';
 import { omit } from '../../lib/omit.ts';
 import { useLibraryIndex, projectLibrary } from '../../store/projectLibrary.ts';
@@ -26,7 +27,7 @@ import {
   type HandoverId,
 } from '../../lib/handover.ts';
 import { deployProgress } from '../../lib/serviceTypes.ts';
-import { localDay, routinesOf } from '../../lib/routines.ts';
+import { localDay } from '../../lib/routines.ts';
 import { toHash } from '../../lib/routes.ts';
 import { goToPart } from '../../lib/places.ts';
 import { canDeploy, hasService } from '../../lib/service.ts';
@@ -76,7 +77,6 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const setStep = useProject((s) => s.setChecklistStep);
   const setSigned = useProject((s) => s.setRecordSigned);
   const keepRecord = useProject((s) => s.keepRecord);
-  const log = useProject((s) => s.taskLog);
   const fromApp = useDeployMode() === 'app';
   // Asked whichever way is chosen now: one that was begun still has its key on the servers.
   const { state } = useDeployment(canDeploy && !running);
@@ -208,7 +208,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const [before] = useState(
     () => new Set(plan.operate.filter((s) => routinesDone?.[s.key] || isDone(ticks, s.key)).map((s) => s.key)), // prettier-ignore
   );
-  const never = routinesOf(plan.operate, routinesDone, today, log)
+  const never = useTasksOf(plan.operate)
     .filter(
       (r) =>
         r.every && r.state !== 'waits' && (r.last ? r.last === today : !isDone(ticks, r.step.key)),

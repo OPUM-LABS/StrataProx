@@ -129,6 +129,8 @@ export const report: Translation<typeof en> = {
       zfs: '„all pools are healthy“',
       zfsSick: (pools) => `nur, was vorher schon bekannt war: ${pools}`,
       storages: '„active“ hinter jedem Speicher',
+      from: (nets) =>
+        `Die Firewall lässt nur von dort an die Weboberfläche und an SSH: ${nets}. Von anderswo sieht es aus, als antworte der Server nicht.`,
       dontTitle: 'Vorsicht',
       servers: (n) =>
         n === 0
@@ -423,7 +425,8 @@ export const report: Translation<typeof en> = {
     switchUnknown: 'Es ist nicht bestätigt, dass ein zweiter Switch übernimmt.',
     bootDiskUnknown: 'Es ist nicht bestätigt, ob eine zweite, gespiegelte Disk übernimmt.',
     upsUnknown: 'Es ist nicht bestätigt, dass die Server dank einer USV sauber herunterfahren.',
-    stored: 'Gespeicherte Daten',
+    /** Die Grösse der Disks, nicht was darauf geschrieben ist. */
+    stored: 'Grösse der Disks der Gäste',
     load: 'Gäste',
     diagram: (what) => `Angenommen gezeichnet, aber nicht bestätigt: ${what}.`,
     switchPorts:
@@ -512,6 +515,8 @@ export const report: Translation<typeof en> = {
       own: 'Eigene Zeilen, etwa Garantie oder Installation',
       licences: 'Einmalige Lizenzen',
     },
+    ofChange: (name) =>
+      `Für die Änderung „${name}“, nach den Preisen auf der Bestellliste. Der laufende Cluster ist nicht darin.`,
     once: 'Einmalig',
     soFar: 'Einmalig, soweit bekannt',
     perYear: 'Pro Jahr: Subscriptions',
@@ -572,6 +577,7 @@ export const report: Translation<typeof en> = {
       none: 'Läuft weiter',
       short: 'Kurzer Unterbruch',
       part: 'Teilweise nicht erreichbar',
+      its: 'Seine Gäste stehen still',
       stop: 'Ausfall',
       unknown: 'Nicht bestätigt',
       restore: 'Aus dem Backup',
@@ -614,6 +620,7 @@ export const report: Translation<typeof en> = {
     systemDisk: 'Eine Boot-Disk',
     systemDiskMirror: 'Die zweite, gespiegelte Disk übernimmt. Die defekte wird ersetzt.',
     systemDiskSingle: 'Der ganze Server fällt aus, mit den oben beschriebenen Folgen.',
+    peer: 'Das Kabel zwischen den beiden Switches',
     switch: 'Ein Netzwerk-Switch',
     onlySwitch: 'Der Netzwerk-Switch',
     switchPart:
@@ -708,6 +715,7 @@ export const report: Translation<typeof en> = {
     days: (d) => `mindestens ${n(d, 'Tag', 'Tage')}`,
     months: (m) => `mindestens ${n(m, 'Monat', 'Monate')}`,
     years: (y) => `mindestens ${n(y, 'Jahr', 'Jahre')}`,
+    young: (names, day) => `${names}: bisher nur ein Backup, vom ${day}`,
     place: 'Gespeichert auf',
     places: {
       dedicated: 'Einem eigenen Backup-Server',
@@ -1041,14 +1049,18 @@ export const report: Translation<typeof en> = {
     },
     changeLeft: (name, day, n, steps) =>
       `Die Änderung „${name}“ wurde am ${day} abgebrochen; ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht${steps ? `: ${steps}` : ''}`,
+    router: 'Noch niemand hat gesagt, was ins Internet und von einem Netz ins andere führt',
     changeUndone: (name, day, steps) =>
       `Die Änderung „${name}“ wurde am ${day} ohne diese Schritte abgeschlossen: ${steps}`,
     testSkipped: (title) => `Test nicht gemacht: ${title}`,
+    took: (minutes) => `wiederhergestellt in ${minutes === 1 ? '1 Minute' : `${minutes} Minuten`}`,
     testFailed: (title) => `Test nicht bestanden: ${title}`,
     elsewhere: (tips, open) =>
       `Nicht in dieser Liste: ${[tips > 0 && (tips === 1 ? '1 Empfehlung' : `${tips} Empfehlungen`), open > 0 && (open === 1 ? '1 Punkt, den niemand bestätigt hat' : `${open} Punkte, die niemand bestätigt hat`)].filter(Boolean).join(' und ')}. Die vollständige Dokumentation nennt sie.`,
     leaves: (host) =>
       `Der neue Server ist da, und ${host}, den er ersetzt, muss den Cluster noch verlassen`,
+    oldFile:
+      'Die Rettungsdatei ist von vor der letzten Änderung an der Planung: Es braucht eine neue',
     away: {
       sheet: 'das Notfallblatt auf Papier',
       file: 'die Rettungsdatei',
@@ -1062,9 +1074,12 @@ export const report: Translation<typeof en> = {
       `Am ${day} wurde ein Protokoll unterschrieben. Dies ist nicht jenes: Es sagt, wie es heute ist, und niemand hat es unterschrieben.`,
     ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',
     ownHead: ['Punkt', 'Wer', 'Bis wann'],
+    saidAbove: (n) =>
+      `${n === 1 ? '1 Warnung der Prüfung der Planung ist' : `${n} Warnungen der Prüfung der Planung sind`} nicht nochmals aufgeführt: Das Lesen fand dasselbe, und es steht oben mit den Namen.`,
     givenTitle: 'Übergeben',
     givenHead: ['Was', 'Erhalten'],
     given: {
+      sheet: 'Notfallblatt auf Papier und Rettungsdatei, beide ausserhalb des Clusters aufbewahrt',
       docs: 'Dokumentation: technisches Konzept und vollständiger Plan',
       project: 'Projektdatei und Konfigurationsdateien',
       projectOnly: 'Projektdatei',

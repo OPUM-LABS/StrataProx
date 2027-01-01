@@ -1,5 +1,5 @@
 import { unfinished } from '../../lib/unfinished.ts';
-import { localDay, routinesOf } from '../../lib/routines.ts';
+import { neverDone, tasksOf } from '../../lib/routines.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { onceSteps } from '../../lib/handover.ts';
@@ -45,26 +45,21 @@ function notAway({
   config,
   plan,
   running,
-}: Context): ('sheet' | 'file' | 'notes' | 'key')[] {
+}: Context): ('sheet' | 'file' | 'oldFile' | 'notes' | 'key')[] {
   // prettier-ignore
   const ready = project.ready ?? {};
   if (!running) return [];
   const all = ['sheet', 'file', 'notes', ...(plan.derived.usesPbs && config.backup.encrypt ? ['key' as const] : [])] as const; // prettier-ignore
-  return all.filter((x) => !ready[x]);
+  const old = ready.file !== undefined && Date.parse(config.meta.updatedAt) > Date.parse(ready.file); // prettier-ignore
+  return all.flatMap((x) => (!ready[x] ? [x] : x === 'file' && old ? ['oldFile' as const] : []));
 }
 /** Routines whose turn has come and that nobody has done once. */
-const neverDone = (c: Context) =>
+const waiting = (c: Context) =>
   !c.running
     ? []
-    : routinesOf(c.deployment().operate, c.project.routinesDone, localDay(), c.project.taskLog)
-        .filter(
-          (x) =>
-            x.every &&
-            !x.last &&
-            x.state !== 'waits' &&
-            !isDone(c.project.checklistState, x.step.key),
-        ) // prettier-ignore
-        .map((x) => x.step);
+    : neverDone(tasksOf(c.project, c.deployment().operate), c.project.checklistState).map(
+        (x) => x.step,
+      );
 
 /** What stood behind the line about the DNS server until January 2027, also where no script is. */
 const WITH_SCRIPT = ['. The setup script changes it', '. Das Einrichtungsskript ändert es'];
@@ -121,8 +116,9 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
       });
     }
   if (nobodyHears(c)) add('nobody', s.nobodyHears);
-  for (const x of notAway(c)) add('missing', t.notAway(t.away[x]), { id: `away:${x}` });
-  for (const x of neverDone(c)) add('missing', t.neverDone(x.title), { id: `never:${x.key}` });
+  if (c.running && !c.config.network.router) add('missing', t.router, { id: 'router' });
+  for (const x of notAway(c)) add('missing', x === 'oldFile' ? t.oldFile : t.notAway(t.away[x]), { id: `away:${x === 'oldFile' ? 'file' : x}` }); // prettier-ignore
+  for (const x of waiting(c)) add('missing', t.neverDone(x.title), { id: `never:${x.key}` });
   const tests = c.deployment().verify.filter(isTest);
   for (const x of tests)
     if (

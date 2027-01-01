@@ -247,9 +247,11 @@ export function lostParts(
       const { node } = scenario;
       const serverLost =
         scenario.kind === 'server' ||
-        (!scenario.zfs && !hasCeph(config) && config.storage.bootDisk === 'single');
+        (!scenario.zfs &&
+          (scenario.boot || !hasCeph(config)) &&
+          config.storage.bootDisk === 'single');
       if (!serverLost) {
-        if (scenario.kind === 'disk' && !scenario.zfs && hasCeph(config))
+        if (scenario.kind === 'disk' && !scenario.zfs && !scenario.boot && hasCeph(config))
           lost.osds.push({ node, all: false });
         break;
       }
@@ -278,6 +280,10 @@ export function lostParts(
     }
     // Nothing of the cluster goes with it; the diagram marks its box.
     case 'router':
+    case 'peer':
+      break;
+    case 'storage':
+      if (!scenario.controller) storageStops(config, lost, ['shared']);
       break;
     case 'site': {
       // Everything in the room goes down: its servers, switches, storage and QDevice.

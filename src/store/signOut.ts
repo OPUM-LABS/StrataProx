@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { forgetNetworks } from '../lib/guideChoices.ts';
 import { logout, me, onSignedOutElsewhere, SIGNED_OUT, tellTabs, toLogin } from '../lib/service.ts';
-import { FORGET, FORGET_IN_TAB, WAS_OPEN_KEY } from './browserKeys.ts';
+import { FORGET, FORGET_IN_TAB, OTHER_IN_KEY, WAS_OPEN_KEY } from './browserKeys.ts';
 import { TAB_KEY } from './place.ts';
 import { BACKUP_KEY } from './projectStore.ts';
 import { SYNC_KEY } from './projectSync.ts';
@@ -97,5 +97,6 @@ async function afterTheOther(): Promise<void> {
   };
   for (let n = 0; n < 50 && whose() === me.name; n++) await wait(100);
   await wait(TABS_MS);
+  sessionStorage.setItem(OTHER_IN_KEY, '1');
   window.location.reload();
 }

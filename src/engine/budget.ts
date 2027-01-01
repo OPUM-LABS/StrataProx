@@ -1,6 +1,6 @@
 import { licensing } from '../model/licensing.ts';
 import type { Currency, ProjectConfig } from '../model/schema.ts';
-import { toOrder, type BomGroup, type BomLine } from './billOfMaterials.ts';
+import { isMachine, priceOfLine, toOrder, type BomGroup, type BomLine } from './billOfMaterials.ts';
 
 /**
  * What the design costs, as far as somebody has entered it: the prices of the order list, once and
@@ -39,35 +39,42 @@ export interface Budget {
   listEuro: number;
 }
 
-export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget {
-  const prices = config.order?.prices ?? {};
+export function budget(
+  config: ProjectConfig,
+  lines: readonly BomLine[],
+  /** Of a change: only the licences on its list are new. */
+  onlyNew = false,
+): Budget {
+  const priceOf = (l: BomLine) => priceOfLine(config, l);
   const currency = config.order?.currency ?? 'EUR';
   const groups = new Map<CostGroup, number>();
   const missing: BomLine[] = [];
   const wanted = toOrder(lines);
   const single = wanted.filter((l) => !isYearly(l));
-  const whole = prices.servers !== undefined && !single.some((l) => l.perServer && l.id !== 'servers' && prices[l.key ?? l.id] !== undefined); // prettier-ignore
-  const double = prices.servers !== undefined && !whole;
+  const machines = single.some((l) => isMachine(l.id) && priceOf(l) !== undefined);
+  const whole = machines && !single.some((l) => l.perServer && !isMachine(l.id) && priceOf(l) !== undefined); // prettier-ignore
+  const double = machines && !whole;
   for (const l of single) {
-    const price = prices[l.key ?? l.id];
+    const price = priceOf(l);
     // The servers can be bought with everything in them: then their parts need no price. With a
     // price for one of the parts they are not.
     if (price === undefined) {
-      if (!(l.perServer && whole)) missing.push(l);
+      if (!(l.perServer && whole && !isMachine(l.id))) missing.push(l);
       continue;
     }
     groups.set(GROUP[l.group], (groups.get(GROUP[l.group]) ?? 0) + price * l.count);
   }
-  const { pve, pbs } = licensing(config);
+  const { pve, pbs, sockets } = licensing(config);
   let perYear = 0;
   let listEuro = 0;
   let netList = false;
-  for (const [id, list] of [
-    ['pve-subscription', pve.perYear],
-    ['pbs-subscription', pbs?.perYear ?? 0],
+  for (const [id, whole, all] of [
+    ['pve-subscription', pve.perYear, sockets],
+    ['pbs-subscription', pbs?.perYear ?? 0, 1],
   ] as const) {
     const line = lines.find((l) => l.id === id);
-    const own = prices[id];
+    const own = line && priceOf(line);
+    const list = onlyNew ? (line && all ? (whole / all) * line.count : 0) : whole;
     if (line && own !== undefined) perYear += own * line.count;
     // A list price has no VAT in it: with prices that have, it is a sum of its own.
     else if (currency === 'EUR' && config.order?.vat !== 'with') {

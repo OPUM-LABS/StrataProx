@@ -1,3 +1,5 @@
+import { useShallow } from 'zustand/react/shallow';
+import type { PlanStep } from '../../engine/deploymentPlan.ts';
 import { forecastLines } from '../../engine/forecast.ts';
 import type { DaySummary } from '../../engine/readHistory.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
@@ -9,8 +11,8 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { liveWarnings, operationOf, problemsOf, type Operation } from '../../lib/operation.ts';
 import { endsDue } from '../../lib/fileEnds.ts';
-import { riskRoutines } from '../../lib/risks.ts';
-import { dueNow, localDay, routinesOf, type Routine } from '../../lib/routines.ts';
+import { datedRoutines } from '../../lib/agreed.ts';
+import { dueNow, localDay, tasksOf, type Routine } from '../../lib/routines.ts';
 import { useConnections } from '../../store/connections.ts';
 import { useProjectEnds } from '../../store/fileEnds.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -98,27 +100,32 @@ export function useForecast(): CheckLine[] {
   return useMemo(() => forecastLines(days, locale), [days, locale]);
 }
 
-export function useRoutines(): Routine[] {
-  const plan = useDeploymentPlan(true);
-  const done = useProject((s) => s.routinesDone);
-  const log = useProject((s) => s.taskLog);
+/** The tasks of the open project, from the steps of its plan for the operation. */
+export function useTasksOf(steps: PlanStep[]): Routine[] {
+  const of = useProject(useShallow(({ routinesDone, taskLog, handover }) => ({ routinesDone, taskLog, handover }))); // prettier-ignore
   const today = localDay(new Date(useNow()));
-  return useMemo(() => routinesOf(plan.operate, done, today, log), [plan, done, today, log]);
+  return useMemo(() => tasksOf(of, steps, today), [of, steps, today]);
 }
 
-/** Accepted risks with a day to look at them again, as tasks. */
-export function useRiskRoutines(): Routine[] {
+export function useRoutines(): Routine[] {
+  const plan = useDeploymentPlan(true);
+  return useTasksOf(plan.operate);
+}
+
+/** Accepted risks and agreed points with a day, as tasks. */
+export function useDatedRoutines(): Routine[] {
   const { findings } = useEvaluation(undefined, true);
   const locale = useLocale();
-  const today = localDay(new Date(useNow()));
-  return useMemo(() => riskRoutines(findings, today, locale), [findings, today, locale]);
+  const now = useNow();
+  const project = useProject((s) => s);
+  return useMemo(() => datedRoutines(project, findings, new Date(now), locale), [project, findings, now, locale]); // prettier-ignore
 }
 
 /** What waits on the Operation page: routines that are due, and what a recent read found wrong. */
 export function useAttention(): { due: number; problems: number } {
   const state = useClusterState();
   const ends = endsDue(useProjectEnds(), localDay(new Date(useNow())));
-  const due = dueNow(useRoutines()).length + dueNow(useRiskRoutines()).length + ends.length;
+  const due = dueNow(useRoutines()).length + dueNow(useDatedRoutines()).length + ends.length;
   const { findings } = useEvaluation(undefined, true);
   const problems = problemsOf(state).length + liveWarnings(findings).length;
   return { due, problems: state.stale ? 0 : problems };

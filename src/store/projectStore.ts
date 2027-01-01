@@ -100,10 +100,10 @@ import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
-import { lastFinished, type ChangeLog } from '../model/schema.ts';
+import { lastFinished, type ChangeLog, type Sent } from '../model/schema.ts';
 import { knownDead } from '../engine/deadServer.ts';
 import { canWait, doneSteps, pausedOf, resumed, tickedSteps } from '../lib/pausedChange.ts';
-import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
+import { withOwnNetwork, withoutNetwork, withVlan, isTaken } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepKnown } from '../engine/measuredPower.ts';
 import { withSwitchesHeard } from '../engine/switchesHeard.ts';
@@ -120,6 +120,7 @@ import { guestsBack } from '../engine/changeGuests.ts';
 import {
   addGuestVlan,
   changeGuestVlan,
+  subnetAlong,
   guestVlanId,
   guestsInNewVlan,
   removeGuestVlan,
@@ -322,7 +323,7 @@ export interface ProjectState extends ProjectData {
   changeOrder: (edit: (c: Config) => Config) => void;
   setServerThere: (node: number, there: boolean) => void;
   /** What is ordered by now; null = nothing. */
-  setOrdered: (ordered: Record<string, number> | null) => void;
+  setOrdered: (sent: Sent | null) => void;
   saveOwnPart: (part: Omit<OwnPart, 'id'>, id?: string) => void;
   removeOwnPart: (id: string) => void;
   /** A server (`server-1`) or another device; '' = as the pattern says. */
@@ -399,7 +400,12 @@ export interface ProjectState extends ProjectData {
   /** Not while a change of a cluster in use is open. */
   resetChecklist: () => void;
   /** Keeps what came out of a test of the Verify stage; passed, its step is ticked. */
-  recordTest: (stepId: string, result: TestResult['result'], note: string, at?: string) => void;
+  recordTest: (
+    stepId: string,
+    result: TestResult['result'],
+    note: string,
+    by?: { at?: string; who?: string },
+  ) => void;
   /** The day (YYYY-MM-DD) a routine was last done, which also ticks it; null forgets both. */
   recordRoutine: (
     stepId: string,
@@ -442,7 +448,12 @@ export interface ProjectState extends ProjectData {
   answerHeld: (what: 'change' | 'runs' | 'leave' | 'join', name?: string) => void;
   startChange: (
     name: string,
-    options?: { repair?: Repair | undefined; fromEdits?: boolean; then?: Change['then'] },
+    options?: {
+      repair?: Repair | undefined;
+      fromEdits?: boolean;
+      then?: Change['then'];
+      named?: 'edits';
+    },
   ) => void;
   /** Replaces what failed. A change that is open waits meanwhile, and goes on by itself after it. */
   startRepair: (name: string, repair: Repair) => void;
@@ -469,7 +480,8 @@ export interface ProjectState extends ProjectData {
   /** The answers where both it and the project changed the same: its design from now on. */
   settlePrepared: (id: string, config: Config) => void;
   /** Another name for the open change. */
-  nameChange: (name: string) => void;
+  /** `follows`: it is made from the edits, as before; else somebody has typed it. */
+  nameChange: (name: string, follows?: boolean) => void;
   namePrepared: (id: string, name: string) => void;
   removePrepared: (id: string) => void;
   /** Makes it the open change; false = another one runs, or it needs an answer. */
@@ -622,6 +634,10 @@ function withSizesKept(now: Config, known: Config): Config {
   return emptied ? { ...now, cluster: { ...now.cluster, compute: known.cluster.compute } } : now;
 }
 
+/** It was begun by another person than the one who is signed in. */
+const isOfOther = (c: Change): boolean =>
+  !!c.by && !!signedInAs() && c.by !== signedInAs().slice(0, 80);
+
 function withoutChangeTicks(state: Record<string, boolean>): Record<string, boolean> {
   return Object.fromEntries(Object.entries(state).filter(([k]) => !k.startsWith('change.')));
 }
@@ -706,6 +722,15 @@ export function createProjectStore(
           set((s) => ({
             config: { ...s.config, meta: { ...s.config.meta, updatedAt: now().toISOString() } },
           }));
+        /** The subnet of a planned network that is named after its VLAN; of one in use nothing moves. */
+        const along = (
+          subnet: string | undefined,
+          was: number | undefined,
+          now: number | undefined,
+        ) => {
+          const next = was === undefined || now === undefined || was === now || isInUse(get()) ? null : subnetAlong(subnet, was, now); // prettier-ignore
+          return next ? { subnet: next } : {};
+        };
         const setConfig = (
           fn: (c: Config) => Config,
           known: boolean | 'drawn' = false,
@@ -785,6 +810,15 @@ export function createProjectStore(
           // papers show it, and taking back another edit does not take it along (round 25).
           const waits = s.asRuns !== undefined && isWork(s.asRuns, s.config);
           const ran = s.asRuns ?? s.config;
+          // Nothing waits, and this is no work either: the design and the cluster are the same still. Kept as an
+          // edit, it went away with the next change that was cancelled (round 28).
+          if (
+            !waits &&
+            !isWork(s.config, own) &&
+            !isWork(ran, own) &&
+            withSizesKept(own, ran) === own
+          )
+            return { config, asRuns: undefined, ...touched(s) };
           const asRuns = !waits ? withSizesKept(s.config, ran) : isWork(s.config, own) ? s.asRuns : fn(s.asRuns!); // prettier-ignore
           return { config, asRuns, ...touched(s) };
         };
@@ -970,7 +1004,19 @@ export function createProjectStore(
           addGuestVlan: () => setConfig((c) => addGuestVlan(c, get().guests)),
           changeGuestVlan: (vlan, patch) =>
             setConfig(
-              (c) => withColorKept(changeGuestVlan(c, vlan, patch), vlan, patch.vlan),
+              (c) =>
+                withColorKept(
+                  changeGuestVlan(c, vlan, {
+                    ...patch,
+                    ...along(
+                      c.network.guestVlans?.find((v) => v.vlan === vlan)?.subnet,
+                      vlan,
+                      patch.vlan,
+                    ),
+                  }),
+                  vlan,
+                  patch.vlan,
+                ),
               false,
               // Guests planned in it go along when its number changes.
               (guests, was, now) =>
@@ -1114,7 +1160,8 @@ export function createProjectStore(
               !isInUse(get()) &&
               JSON.stringify([config, guests]).split(`"${old.id}"`).length === 2 &&
               !config.network.sdn.vnets.some((v) => v.id === `vnet${patch.tag}`);
-            const all = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
+            const named = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
+            const all = { ...along(old?.subnet, old?.tag, patch.tag), ...named };
             const withPatch = (c: Config): Config => ({
               ...c,
               network: {
@@ -1204,8 +1251,13 @@ export function createProjectStore(
           setOrderThere: (line, there, usual) =>
             setConfig((c) => withThere(c, line, there, usual), ofOrder()),
           changeOrder: (edit) => setConfig(edit, ofOrder()),
-          setOrdered: (ordered) =>
-            setConfig((c) => withOrder(c, { ordered: ordered ?? undefined }), ofOrder()),
+          setOrdered: (sent) => {
+            const { change } = get();
+            // What was ordered for a change is kept with it.
+            if (change && get().config.meta.running)
+              return set({ change: { ...omit(change, 'sent'), ...(sent && { sent }) } });
+            setConfig((c) => withOrder(c, { ordered: undefined, sent: sent ?? undefined }), true);
+          },
           setServerThere: (node, there) =>
             setConfig(
               (c) => withServerThere(c, node, there, there ? heldBy(c, planNetwork(c), node) : undefined), // prettier-ignore
@@ -1239,7 +1291,10 @@ export function createProjectStore(
                 if (!ceph && c.storage.ceph.plannedDataTb > 0)
                   storage.plannedDataTb = c.storage.ceph.plannedDataTb;
               }
-              return { ...c, storage };
+              const next = { ...c, storage };
+              // What nobody has chosen must not take the number of a network that is there (round 28).
+              const mine = ceph && c.storage.primary !== 'ceph' && !c.meta.running ? (['cephPublic', 'cephCluster'] as const).filter((r) => isTaken(next, r)) : []; // prettier-ignore
+              return mine.reduce((x, role) => withOwnNetwork(x, role), next);
             }),
           updateCeph: (patch) =>
             setConfig((c) => ({
@@ -1407,7 +1462,12 @@ export function createProjectStore(
               ranWith: undefined,
             });
           },
-          recordTest: (stepId, result, note, at = now().toISOString()) =>
+          recordTest: (
+            stepId,
+            result,
+            note,
+            { at = now().toISOString(), who = signedInAs() } = {},
+          ) =>
             set((s) => ({
               // The routine asks for the same: done once, its turn is a quarter later.
               ...(stepId === 'validate.restore' && result === 'passed'
@@ -1421,7 +1481,7 @@ export function createProjectStore(
               checklistState: { ...s.checklistState, [stepId]: result === 'passed' },
               testResults: {
                 ...s.testResults,
-                [stepId]: { result, note: note.trim().slice(0, 1000), at },
+                [stepId]: { result, note: note.trim().slice(0, 1000), at, ...(who.trim() && { who: who.trim().slice(0, 80) }) }, // prettier-ignore
               },
             })),
           recordRoutine: (stepId, day, entry = {}) =>
@@ -1639,16 +1699,17 @@ export function createProjectStore(
             const { held } = get();
             if (!held) return;
             set({ held: undefined });
-            if (what === 'change') get().startChange(name, { fromEdits: true });
+            if (what === 'change') get().startChange(name, { fromEdits: true, named: 'edits' });
             if (what !== 'leave') setConfig(held.edit, what === 'runs', held.guests, true);
           },
-          startChange: (name, { repair, fromEdits = false, then } = {}) =>
+          startChange: (name, { repair, fromEdits = false, then, named } = {}) =>
             set((s) =>
               s.change || s.preparing
                 ? {}
                 : {
                     change: {
                       name: name.trim(),
+                      ...(named && { named }),
                       startedAt: now().toISOString(),
                       ...(signedInAs() && { by: signedInAs().slice(0, 80) }),
                       before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
@@ -1795,10 +1856,15 @@ export function createProjectStore(
                     },
                   },
             ),
-          nameChange: (name) =>
+          nameChange: (name, follows = false) =>
             set((s) =>
               s.change && !s.preparing && name.trim()
-                ? { change: { ...s.change, name: name.trim().slice(0, 80) } }
+                ? {
+                    change: {
+                      ...(follows ? s.change : omit(s.change, 'named')),
+                      name: name.trim().slice(0, 80),
+                    },
+                  }
                 : {},
             ),
           namePrepared: (id, name) =>
@@ -1854,11 +1920,12 @@ export function createProjectStore(
               const done = doneSteps(s.checklistState);
               // What was done on the servers is not undone with it: that must not get lost.
               const history =
-                tickedSteps(s.checklistState) > 0
+                // Also where nothing was done, if it was the change of somebody else: they look for it.
+                tickedSteps(s.checklistState) > 0 || isOfOther(s.change)
                   ? {
                       history: [
                         ...(s.history ?? []),
-                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
+                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...(signedInAs() && { by: signedInAs().slice(0, 80) }), ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
                       ].slice(-MAX_HISTORY),
                     }
                   : {};

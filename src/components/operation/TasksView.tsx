@@ -7,13 +7,13 @@ import { PlanSteps } from '../output/PlanSteps.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
-import { useRiskRoutines, useRoutines } from './useOperation.ts';
+import { useDatedRoutines, useRoutines } from './useOperation.ts';
 
 /** What comes round again and what is done once, how to be reminded, and what was done. */
 export function TasksView() {
   const plan = useDeploymentPlan();
   const routines = useRoutines();
-  const risks = useRiskRoutines();
+  const risks = useDatedRoutines();
   const ends = useProjectEnds();
   const t = useT();
   const once = plan.operate.filter((s) => !s.every && !s.own);

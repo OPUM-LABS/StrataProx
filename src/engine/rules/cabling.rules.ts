@@ -1,3 +1,4 @@
+import { linkedPairs } from '../peerFailure.ts';
 import { plainTogether } from '../plainVlans.ts';
 import { DEFAULT_BRIDGE } from '../../model/schema.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
@@ -13,7 +14,7 @@ import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
 import { isOobCut, routedNetworks } from '../router.ts';
 import { portsBeyond, switchFaces } from '../switchFaces.ts';
-import { peerCables, peerPairs, plainLinks, reach, tooLongCables } from '../cables.ts';
+import { peerPairs, reach, tooLongCables } from '../cables.ts';
 import { routerLinks } from '../switchFailure.ts';
 import { switchLoop } from '../switchLoop.ts';
 import { cutOffServers, switchesApart } from '../switchNet.ts';
@@ -80,13 +81,15 @@ export const cablingRules: Rule[] = [
     field: 'network.switch.portsPerSwitch',
     docs: DOCS.bond,
     evaluate: ({ config, t }) => {
-      const own = plainLinks(config).map((l) => l.pair.toSorted().join());
-      // One somebody plugged in by hand is a second one, too.
-      const pairs = peerPairs(config).filter((p) => !own.includes(p.toSorted().join()));
-      if (pairs.length === 0 || peerCables(config) > 1) return null;
+      // One somebody plugged in by hand is a second one, too. Two that cannot act as one need the
+      // second one even more: nothing changes over when the only one breaks (round 28).
+      const one = linkedPairs(config).filter((x) => x.cables === 1 && x.pair.every((i) => i < 2));
+      const pairs = one.map((x) => x.pair);
+      if (pairs.length === 0) return null;
       const r = t.network['network.pair-one-cable'];
+      const plain = !pairs.some((p) => peerPairs(config).some((q) => q.toSorted().join() === p.toSorted().join())); // prettier-ignore
       return {
-        ...{ severity: 'warning', title: r.title, detail: r.detail },
+        ...{ severity: 'warning', title: plain ? r.titlePlain : r.title, detail: plain ? r.detailPlain : r.detail }, // prettier-ignore
         inputs: { pairs: pairs.map((p) => p.join('-')).join('|') },
       };
     },

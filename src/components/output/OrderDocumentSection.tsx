@@ -1,8 +1,8 @@
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import { customerOfProject } from '../../lib/paperCustomer.ts';
-import { billOfMaterials, toOrder, type BomLine } from '../../engine/billOfMaterials.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import type { BomLine } from '../../engine/billOfMaterials.ts';
+import type { Locale } from '../../i18n/types.ts';
 import { LOCALES, LOCALE_LABEL, useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { OrderDeliverySchema, ReportSchema } from '../../model/schema.ts';
@@ -22,22 +22,20 @@ const parseContact = zodParser(OrderDeliverySchema.shape.contact.unwrap());
 /** What the sales department needs beyond the list, and the files for it. */
 export function OrderDocumentSection({
   lines,
-  above = false,
+  about,
 }: {
-  lines: BomLine[];
-  /** What a change needs has its files beside its list; there is nothing else to order. */
-  above?: boolean;
+  lines: (locale: Locale) => BomLine[];
+  /** The change it is for; '' = the whole design. */
+  about: string;
 }) {
   const t = useT();
   const o = t.output.order;
   const ui = useLocale();
   const config = useProject((s) => s.config);
-  const plan = useNetworkPlan();
   const report = config.report;
   const delivery = config.order?.delivery ?? {};
   const updateReport = useProject((s) => s.updateReport);
   const set = useProject((s) => s.setOrderDelivery);
-  const none = toOrder(lines).length === 0;
   const area = (key: 'address' | 'note', label: string, max: number) => (
     <Field label={label}>
       {(id) => (
@@ -128,13 +126,7 @@ export function OrderDocumentSection({
           onChange={(language) => updateReport({ language })}
         />
       </PanelRow>
-      {none && <p className="text-sm">{above ? o.filesAbove : o.nothing}</p>}
-      {!none && (
-        <OrderDownloads
-          csv
-          lines={(l) => billOfMaterials(config, plan, l, { prices: false, forSales: true })}
-        />
-      )}
+      <OrderDownloads lines={lines} about={about} />
     </FormSection>
   );
 }

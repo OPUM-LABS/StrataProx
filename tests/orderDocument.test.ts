@@ -172,7 +172,7 @@ describe('the order document', () => {
     const target = structuredClone(before);
     target.cluster.nodeCount = 4;
     const doc = orderDocument(target, changeOrder(before, target, 'en', true), 'en', NOW);
-    expect(doc.blocks[0]!.title).toBe('Servers and parts');
+    expect(doc.blocks[0]!.title).toBe('1 server with');
     expect(doc.blocks[0]!.rows.map((r) => [r.count, r.item])).toEqual(
       expect.arrayContaining([[1, 'Server'], [2, 'Boot SSD, 480 GB, enterprise class with power-loss protection'], [6, 'SATA/SAS SSD, 3.84 TB, enterprise class with power-loss protection']]), // prettier-ignore
     );

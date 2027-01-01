@@ -1,3 +1,4 @@
+import type { ProjectData } from '../../model/schema.ts';
 import { isUntouched } from '../../lib/emptyProject.ts';
 import { Building2, Check, FolderOpen, History, LayoutGrid, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -13,6 +14,9 @@ import { useMayEdit } from '../../store/useMayEdit.ts';
 import { ProjectVersionsDialog } from '../projects/ProjectVersionsDialog.tsx';
 import { Button } from '../ui/Button.tsx';
 import { useMenu } from '../ui/useMenu.ts';
+
+/** How a cluster was before a change is nothing somebody works on; what was not sent is. */
+const isWorkedOn = (p: ProjectData | null) => !p?.config.meta.kept || !!p.config.meta.kept.unsent;
 
 /** Projects in the menu, the open one among them; the others are on the Projects page. */
 const RECENT = 5;
@@ -69,7 +73,7 @@ export function ProjectMenu({
     )
     .reduce<typeof index.projects>((list, e) => {
       // How a cluster was before a change is nothing somebody works on. Read only as far as needed.
-      const ours = open && list.length < RECENT && (e.id === index.activeId || projectLibrary().read(e.id)?.config.meta.kept === undefined); // prettier-ignore
+      const ours = open && list.length < RECENT && (e.id === index.activeId || isWorkedOn(projectLibrary().read(e.id))); // prettier-ignore
       return ours ? [...list, e] : list;
     }, []);
 

@@ -191,8 +191,8 @@ export const topology = {
       outage: 'Outage: some services stop until the failed part is back.',
     },
     verdictUnknown: 'Not known for all guests; the others keep running.',
-    bridgeUnknown: (bridges: string) =>
-      `Not known for the guests planned on ${bridges}: no server has that bridge. Planned as it is, they would have no network here. Look on the servers which bridge they use.`,
+    bridgeUnknown: (bridges: string, names: string) =>
+      `Not known for ${names ? `${names}, planned on ${bridges}` : `the guests planned on ${bridges}`}: no server has that bridge. Planned as it is, they would have no network here. Look on the servers which bridge they use.`,
     verdictAll: 'Outage: the whole cluster stands still until the failed part is back.',
     noSpareCable: (host: string, link: string) =>
       `${host}: ${link} is down, as its other port has no cable.`,
@@ -200,7 +200,7 @@ export const topology = {
       `${host}: ${link} is down, as all of its cables go there.`,
     loses: (host: string, what: string) => `${host} loses: ${what}.`,
     haStays:
-      'Its Corosync goes on, so HA takes the server for well and moves none of its VMs: move them by hand.',
+      'Its Corosync goes on, so HA takes the server for well and moves none of its VMs. They cannot be moved either, as it reaches nobody. Switch it off at its remote maintenance or its button: then HA starts them on the others.',
     ringsOnIt: (host: string) =>
       `${host}: Corosync has no link left, as all of its cables go there. The server is on its own.`,
     noRingCable: (host: string) =>
@@ -258,6 +258,46 @@ export const topology = {
       `No connection, as they hang on Switch ${sw} only: ${names}.`,
     ownNameless: (n: number, sw: string) =>
       `${n} other ${n === 1 ? 'device' : 'devices'} on Switch ${sw} ${n === 1 ? 'loses its' : 'lose their'} connection.`,
+    /** The cable between two switches (engine/peerFailure.ts). */
+    peer: {
+      label: (a: string, b: string) => `The cable between Switch ${a} and ${b} breaks`,
+      another: (n: number) =>
+        `${n === 1 ? 'Another cable connects' : `${n} more cables connect`} the two: nothing is out of reach, there is only less redundancy.`,
+      otherWay: 'They still reach each other over another switch.',
+      asOne: (a: string, b: string) =>
+        `Switch ${a} and ${b} act as one and lose each other. Most of them then close the ports of one of the two, so the servers go on over the other: look it up for your model. A second cable prevents it.`,
+      stays:
+        'No cable of a server goes down. So no server changes over, and nothing reports a fault.',
+      net: (hosts: string, net: string) =>
+        `${net}: ${hosts} no longer reaches the others, as it uses the other switch for it.`,
+      storage: (id: string, sw: string) =>
+        `${id} is out of reach for the servers, which use Switch ${sw}: VM disks there stall.`,
+      files: (id: string, sw: string) =>
+        `${id} is out of reach for the servers, which use Switch ${sw}, and with it what lies there. The guests go on running.`,
+      either: (id: string, sw: string, other: string, disks: boolean) =>
+        `${id} has ports on both. If it is active on Switch ${other} at that moment, the servers, which use Switch ${sw}, no longer reach it${disks ? ', and VM disks there stall' : ''}. Set its preferred port to Switch ${sw}.`,
+      backup: 'The backup server is out of reach: backups pause.',
+      qdevice: 'The QDevice is out of reach: its vote is missing until the cable is back.',
+      routerVms: (sw: string) =>
+        `The router hangs on the other switch: the VMs, which use Switch ${sw}, lose the internet and the other networks.`,
+      routerManagement:
+        'The router hangs on the other switch: the web interface and SSH are reached only from the same network.',
+      nothing: 'Everything the servers need is on the switch they use: nothing stops.',
+      second:
+        'A second cable between the two switches, as one bundle (LAG), takes this failure away.',
+    },
+    /** The storage beside the servers, as a whole or one of its controllers. */
+    central: {
+      label: (id: string) => `${id} fails`,
+      labelOne: (id: string) => `A controller of ${id} fails`,
+      stops: (id: string) =>
+        `The disks of all VMs on ${id} are gone: every VM there stands still until it is back.`,
+      servers: 'The servers themselves go on, and HA cannot help: no server reaches the disks.',
+      takesOver: (id: string) =>
+        `The other controller of ${id} takes over its address. Until then, for some seconds, the VM disks wait.`,
+      itsPorts:
+        'It works only if the other controller has cables of its own to the switches the servers use.',
+    },
     managerDown:
       'The Datacenter Manager is unreachable: the clusters run on, only the view of all of them is missing.',
     backupHostDown: (letter: string) =>

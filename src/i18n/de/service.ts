@@ -14,7 +14,7 @@ export const service: Translation<typeof en> = {
   },
   signedOut: {
     title: 'Du bist abgemeldet',
-    clear: 'Abmelden und diesen Browser leeren',
+    clear: 'In diesem Browser abmelden',
     text: 'Die Anmeldung ist abgelaufen, StrataProx wurde neu gestartet, oder die Administration hat deinen Zugriff geändert. Bis du dich neu anmeldest, wird nichts mehr gespeichert. Deine Projekte und was noch nicht gesendet wurde, sind weiterhin in diesem Browser, wo es andere lesen können, die ihn benutzen.',
     again: 'Neu anmelden',
   },

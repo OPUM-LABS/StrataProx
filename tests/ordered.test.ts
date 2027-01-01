@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BomLine } from '../src/engine/billOfMaterials.ts';
-import { isOrdered, orderKey } from '../src/lib/ordered.ts';
+import { orderKey, orderState } from '../src/lib/ordered.ts';
 
+const isOrdered = (l: BomLine[], ticks: Record<string, boolean>) =>
+  orderState(l, {}, ticks).ordered;
 const line = (count: number, item: string) => ({ count, item }) as BomLine;
 
 describe('what to order', () => {

@@ -14,7 +14,9 @@ import {
   lineText,
   BOM_GROUPS,
   billOfMaterials,
+  isMachine,
   isThereAlready,
+  priceKey,
   toOrder,
   type BomGroup,
   type BomLine,
@@ -45,7 +47,8 @@ import {
   type CableKind,
   type NicSpeed,
 } from '../../model/schema.ts';
-import { beyondOrder, isOrdered, orderedNow, orderKey } from '../../lib/ordered.ts';
+import { orderKey, orderState, sentNow, type OrderState } from '../../lib/ordered.ts';
+import { omit } from '../../lib/omit.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -69,45 +72,133 @@ const parsePrice = (text: string): ParseResult<number | null> =>
   text.trim() === '' ? { ok: true, value: null } : priceOf(text, MAX_PRICE);
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
-/** What to buy for this design: from it, and what the user adds or already has. */
+/** What to buy: for this design, or for the change that is open. One list, with the same of everything. */
 export function OrderView() {
-  const locale = useLocale();
-  const target = useProject((s) => s.config);
   const change = useProject((s) => s.change);
-  // With a change open, what it needs has a list of its own; the rest is about the cluster that runs.
-  const config = useMemo(
-    () => (change ? { ...change.before, order: target.order } : target),
-    [change, target],
-  );
-  const plan = useMemo(() => planNetwork(config), [config]);
+  const running = useProject((s) => s.config.meta.running === true);
+  return change && running ? <OrderOfChange change={change} /> : <OrderOfDesign />;
+}
+
+function OrderOfDesign() {
+  const locale = useLocale();
   const t = useT();
+  const o = t.output.order;
+  const config = useProject((s) => s.config);
+  const reads = useProject((s) => s.servers);
+  const plan = useMemo(() => planNetwork(config), [config]);
+  const lines = useMemo(() => billOfMaterials(config, plan, locale), [config, plan, locale]);
+  const ticks = useProject((s) => s.checklistState);
+  const setStep = useProject((s) => s.setChecklistStep);
+  const wanted = toOrder(lines);
+  const old = orderKey(wanted);
+  return (
+    <OrderBody
+      lines={lines}
+      linesFor={(l) => billOfMaterials(config, plan, l, { prices: false, forSales: true })}
+      state={orderState(wanted, config.order ?? {}, ticks)}
+      // As it was kept before.
+      onUnsay={() => ticks[old] && setStep(old, false)}
+      /** What is counted here though the servers were read otherwise. */
+      say={[config.meta.running && `${o.running} ${o.runningChange}`, designOnly(config, plan, reads, locale)].filter(Boolean).join(' ')} // prettier-ignore
+    />
+  );
+}
+
+/** What the open change needs beyond the cluster that runs, ready to be sent. */
+function OrderOfChange({ change }: { change: Change }) {
+  const locale = useLocale();
+  const t = useT();
+  const o = t.output.order;
+  const target = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  const of = (l: Locale, forSales = false) =>
+    orderOfChange(change, { config: target, servers, guests }, l, forSales);
+  /** To order the same: nobody read which one of a mirror failed, so both are named. */
+  const failed = useMemo(() => failedDisks(change, servers), [change, servers]);
+  const there = useMemo(() => billOfMaterials({ ...change.before, order: target.order }, planNetwork(change.before), locale).filter((l) => l.there), [change, target, locale]); // prettier-ignore
+  const lines = of(locale);
+  return (
+    <>
+      <FormSection
+        id="order-change"
+        title={o.inChange(change.name)}
+        description={!change.repair && lines.length > 0 ? o.inChangeText : undefined}
+      >
+        {change.repair ? (
+          <p className="text-sm">{o.repair[change.repair.kind === 'server' ? 'server' : 'disk']}</p>
+        ) : (
+          lines.length === 0 && <p className="text-sm">{o.inChangeNone(change.name)}</p>
+        )}
+        {waitingChanges(change).map((w) => (
+          <p key={w.change.name} className="text-sm">
+            {t.projects.change.paused.order(w.change.name)}
+          </p>
+        ))}
+        {failed.length > 0 && (
+          <ul className="list-disc pl-5 text-sm">
+            {failed.map((d) => (
+              <li key={d.name}>{o.like(d.model, formatTb(d.sizeBytes / 1e12), d.name)}</li>
+            ))}
+          </ul>
+        )}
+      </FormSection>
+      <OrderBody
+        lines={lines}
+        there={there}
+        linesFor={(l) => of(l, true)}
+        state={orderState(toOrder(lines), change)}
+        about={change.name}
+        say=""
+      />
+    </>
+  );
+}
+
+function OrderBody({
+  lines,
+  there = lines.filter((l) => l.there),
+  linesFor,
+  state,
+  about = '',
+  say,
+  onUnsay,
+}: {
+  lines: BomLine[];
+  /** Not to be bought. */
+  there?: BomLine[];
+  /** Worded for a dealer, in the language of the documents. */
+  linesFor: (locale: Locale) => BomLine[];
+  state: OrderState;
+  /** The change it is for; '' = the whole design. */
+  about?: string;
+  say: string;
+  onUnsay?: () => void;
+}) {
+  const locale = useLocale();
+  const t = useT();
+  const config = useProject((s) => s.config);
   const b = t.engine.bom;
   const o = t.output.order;
-  const lines = useMemo(() => billOfMaterials(config, plan, locale), [config, plan, locale]);
-  const reads = useProject((s) => s.servers);
-  const guests = useProject((s) => s.guests);
-  /** What is counted here though the servers were read otherwise. */
-  const onlyPlanned = designOnly(config, plan, reads, locale);
-  /** The files of a change stand beside its list, where it has one. */
-  const ofChange = useMemo(() => change !== undefined && orderOfChange(change, { config: target, servers: reads, guests }, locale).length > 0, [change, target, reads, guests, locale]); // prettier-ignore
   /** Most people first want to know what it takes; the fields for prices come when asked for. */
   const [asked, setAsked] = useState(false);
   const prices = asked || config.order?.prices !== undefined;
   const wanted = toOrder(lines);
-  const ticks = useProject((s) => s.checklistState);
-  const setStep = useProject((s) => s.setChecklistStep);
   const setOrdered = useProject((s) => s.setOrdered);
-  const ordered = isOrdered(wanted, ticks, config.order?.ordered);
-  const say = (yes: boolean) => {
-    setOrdered(yes ? orderedNow(wanted) : null);
-    // As it was kept before.
-    if (!yes && ticks[orderKey(wanted)]) setStep(orderKey(wanted), false);
+  const { ordered, more, less } = state;
+  const sayOrdered = (yes: boolean) => {
+    setOrdered(yes ? sentNow(wanted) : null);
+    if (!yes) onUnsay?.();
   };
-  const more = ordered ? [] : beyondOrder(wanted, config.order?.ordered);
-  const there = lines.filter((l) => l.there);
+  /** Only what the order lacks, in the words for a dealer. */
+  const missingFor = (l: Locale) =>
+    linesFor(l).flatMap((x) => {
+      const m = more.find((y) => y.id === x.id);
+      return m ? [{ ...omit(x, 'perServer', 'each'), count: m.count }] : [];
+    });
   const open = wanted.filter((l) => l.open || l.ask);
   /** Of no single line; the rack has a banner of its own. */
-  const gaps = orderGaps(config, locale).filter((x) => x !== t.engine.bom.document.gaps.rack);
+  const gaps = about ? [] : orderGaps(config, locale).filter((x) => x !== t.engine.bom.document.gaps.rack); // prettier-ignore
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
   /** The servers with everything in them are one thing to buy. */
   const servers = [...of('servers'), ...of('disks')];
@@ -120,23 +211,20 @@ export function OrderView() {
         of(g).length > 0 && (
           <FormSection key={g} id={`order-${g}`} title={b.groups[g]}>
             {g === 'network' && <Words />}
-            <Lines lines={of(g)} prices={prices} />
+            <Lines lines={of(g)} prices={prices} ofChange={about !== ''} />
           </FormSection>
         ),
     );
 
   return (
     <>
-      {change && <OrderOfChange change={change} />}
-      {change && <h2 className="text-lg font-semibold tracking-tight">{o.ofCluster}</h2>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm">
           {wanted.length > 0 && ordered ? o.isOrdered : o.count(wanted.length)}
-          {config.meta.running && ` ${o.running}${change ? '' : ` ${o.runningChange}`}`}
-          {onlyPlanned && ` ${onlyPlanned}`}
+          {say && ` ${say}`}
         </p>
-        {config.meta.mode === 'existing' && wanted.length > 0 && !ordered && (
-          <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={() => say(true)}>
+        {config.meta.mode === 'existing' && !about && wanted.length > 0 && !ordered && (
+          <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={() => sayOrdered(true)}>
             {o.allThere}
           </Button>
         )}
@@ -155,7 +243,7 @@ export function OrderView() {
         )}
       </div>
 
-      {rackOpen(config) && (
+      {!about && rackOpen(config) && (
         <Banner tone="info" title={t.wizard.racks.orderHint}>
           <Button
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}
@@ -172,6 +260,19 @@ export function OrderView() {
             {more.map((l) => (
               <li key={l.id}>
                 {l.count} × {t.common.num(lineText(l))}
+              </li>
+            ))}
+          </ul>
+          <p className="my-2">{o.moreText}</p>
+          <OrderDownloads lines={missingFor} about={about} rest />
+        </Banner>
+      )}
+      {less.length > 0 && (
+        <Banner tone="warning" title={o.less(less.length)}>
+          <ul className="list-disc pl-5">
+            {less.map((l) => (
+              <li key={l.item}>
+                {l.count} × {l.item}
               </li>
             ))}
           </ul>
@@ -205,115 +306,43 @@ export function OrderView() {
 
       {servers.length > 0 && (
         <FormSection id="order-servers" title={b.groups.servers}>
-          <ServersThere />
-          {prices && <p className={muted}>{o.wholeServer}</p>}
-          <Lines lines={servers} perServer prices={prices} />
+          {!about && <ServersThere />}
+          {prices && servers.some((l) => isMachine(l.id)) && (
+            <p className={muted}>{o.wholeServer}</p>
+          )}
+          <Lines lines={servers} perServer prices={prices} ofChange={about !== ''} />
         </FormSection>
       )}
       {groups(['network'])}
       {of('cables').length > 0 && (
         <FormSection id="order-cables" title={b.groups.cables} description={o.cablesText}>
           <Words />
-          <Lines lines={of('cables')} prices={prices} />
+          <Lines lines={of('cables')} prices={prices} ofChange={about !== ''} />
           <DeviceCables />
         </FormSection>
       )}
       {groups(rest)}
       <OwnParts prices={prices} />
-      {wanted.length > 0 && prices && <Costs lines={lines} />}
-      {(wanted.length > 0 || change) && <OrderDocumentSection lines={lines} above={ofChange} />}
+      {wanted.length > 0 && prices && <Costs lines={lines} ofChange={about !== ''} />}
+      {wanted.length > 0 && <OrderDocumentSection lines={linesFor} about={about} />}
       <OrderFiles />
-      {wanted.length > 0 && !config.meta.running && (
+      {wanted.length > 0 && (about || !config.meta.running) && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
           <input
             type="checkbox"
             checked={ordered}
-            onChange={(e) => say(e.target.checked)}
+            onChange={(e) => sayOrdered(e.target.checked)}
             className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
           />
           {o.allOrdered}
         </label>
       )}
       {there.length > 0 && (
-        <Fold title={o.there(there.length)} text={o.thereText}>
-          <Lines lines={there} />
+        <Fold title={o.there(there.length)} text={about ? o.runningNone : o.thereText}>
+          <Lines lines={there} ofChange={about !== ''} />
         </Fold>
       )}
     </>
-  );
-}
-
-/** What the open change needs beyond the cluster that runs, ready to be sent. */
-function OrderOfChange({ change }: { change: Change }) {
-  const locale = useLocale();
-  const t = useT();
-  const o = t.output.order;
-  const target = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
-  const guests = useProject((s) => s.guests);
-  const of = (l: Locale, forSales = false) =>
-    orderOfChange(change, { config: target, servers, guests }, l, forSales);
-  /** To order the same: nobody read which one of a mirror failed, so both are named. */
-  const failed = useMemo(() => failedDisks(change, servers), [change, servers]);
-  // Lines of one's own stand below, where they are written.
-  const lines = of(locale).filter((l) => l.group !== 'own');
-  return (
-    <FormSection
-      id="order-change"
-      title={o.inChange(change.name)}
-      description={!change.repair && lines.length > 0 ? o.inChangeText : undefined}
-    >
-      {change.repair ? (
-        <>
-          <p className="text-sm">{o.repair[change.repair.kind === 'server' ? 'server' : 'disk']}</p>
-          {waitingChanges(change).map((w) => (
-            <p key={w.change.name} className="text-sm">
-              {t.projects.change.paused.order(w.change.name)}
-            </p>
-          ))}
-          {failed.length > 0 && (
-            <ul className="list-disc pl-5 text-sm">
-              {failed.map((d) => (
-                <li key={d.name}>{o.like(d.model, formatTb(d.sizeBytes / 1e12), d.name)}</li>
-              ))}
-            </ul>
-          )}
-          {/* What was edited meanwhile needs its parts, too. */}
-          {lines.length > 0 && (
-            <ul className="list-disc pl-5 text-sm">
-              {lines.map((l) => (
-                <li
-                  key={l.id}
-                  className={/^(boot-new|failed-disk)/.test(l.id) ? 'font-medium' : ''}
-                >
-                  {l.count} × {t.common.num(lineText(l))}
-                </li>
-              ))}
-            </ul>
-          )}
-          {lines.length > 0 && <OrderDownloads lines={(l) => of(l, true)} />}
-        </>
-      ) : lines.length === 0 ? (
-        <p className="text-sm">{o.inChangeNone(change.name)}</p>
-      ) : (
-        <>
-          <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-            {lines.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-                <span className="min-w-0 flex-1 basis-64 text-sm">
-                  <span className="font-medium">
-                    {l.count} × {t.common.num(lineText(l))}
-                  </span>
-                  {l.reason && <span className={`block ${muted}`}>{t.common.num(l.reason)}</span>}
-                </span>
-                {l.open && l.open !== 'cable' && <GoTo line={l} />}
-              </li>
-            ))}
-          </ul>
-          <OrderDownloads lines={(l) => of(l, true)} />
-        </>
-      )}
-    </FormSection>
   );
 }
 
@@ -330,7 +359,7 @@ function OrderFiles() {
 }
 
 /** The sum of the prices entered, and what it does not know yet. */
-function Costs({ lines }: { lines: BomLine[] }) {
+function Costs({ lines, ofChange }: { lines: BomLine[]; ofChange: boolean }) {
   const t = useT();
   const locale = useLocale();
   const c = t.output.order.cost;
@@ -339,7 +368,7 @@ function Costs({ lines }: { lines: BomLine[] }) {
   const setCurrency = useProject((s) => s.setCurrency);
   const setVat = useProject((s) => s.setVat);
   const updateReport = useProject((s) => s.updateReport);
-  const b = budget(config, lines);
+  const b = budget(config, lines, ofChange);
   const sum = (n: number) => money(n, b.currency, locale);
   const without = config.order?.vat === 'with' ? c.listWithout : c.listPrice;
   const rows: [string, string][] = [
@@ -454,15 +483,18 @@ function Lines({
   lines,
   perServer = false,
   prices = false,
+  ofChange = false,
 }: {
   lines: BomLine[];
   perServer?: boolean;
   prices?: boolean;
+  /** Needed for a change: nobody has it already. */
+  ofChange?: boolean;
 }) {
   return (
     <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
       {lines.map((l) => (
-        <Line key={l.id} line={l} perServer={perServer} prices={prices} />
+        <Line key={l.id} line={l} perServer={perServer} prices={prices} ofChange={ofChange} />
       ))}
     </ul>
   );
@@ -472,10 +504,12 @@ function Line({
   line: l,
   perServer,
   prices,
+  ofChange,
 }: {
   line: BomLine;
   perServer: boolean;
   prices: boolean;
+  ofChange: boolean;
 }) {
   const t = useT();
   const o = t.output.order;
@@ -513,34 +547,30 @@ function Line({
             />
           )}
           {!l.there && prices && (
-            <Price
-              line={l.key ?? l.id}
-              id={l.id}
-              item={item}
-              yearly={isYearly(l)}
-              count={l.count}
-            />
+            <Price line={priceKey(l)} id={l.id} item={item} yearly={isYearly(l)} count={l.count} />
           )}
           {l.model && l.group !== 'licences' && <Exact line={l.key ?? l.id} item={item} />}
         </div>
-        <Button
-          icon={
-            l.there ? (
-              <ShoppingCart className="h-3.5 w-3.5" aria-hidden />
-            ) : (
-              <Check className="h-3.5 w-3.5" aria-hidden />
-            )
-          }
-          className="col-start-2 w-fit text-xs! @lg:col-start-auto"
-          onClick={() =>
-            l.switch === undefined || config.meta.running
-              ? setThere(l.id, !l.there, isThereAlready(config, l.group))
-              : setSwitches((c) => withSwitchOwned(c, l.switch!, !l.there), true)
-          }
-        >
-          {l.there ? o.orderIt : o.have}
-          <span className="sr-only">: {item}</span>
-        </Button>
+        {!ofChange && (
+          <Button
+            icon={
+              l.there ? (
+                <ShoppingCart className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <Check className="h-3.5 w-3.5" aria-hidden />
+              )
+            }
+            className="col-start-2 w-fit text-xs! @lg:col-start-auto"
+            onClick={() =>
+              l.switch === undefined || config.meta.running
+                ? setThere(l.id, !l.there, isThereAlready(config, l.group))
+                : setSwitches((c) => withSwitchOwned(c, l.switch!, !l.there), true)
+            }
+          >
+            {l.there ? o.orderIt : o.have}
+            <span className="sr-only">: {item}</span>
+          </Button>
+        )}
       </div>
     </li>
   );
@@ -596,7 +626,7 @@ function Price({
   const price = useProject((s) => s.config.order?.prices?.[line]);
   const set = useProject((s) => s.setOrderPrice);
   /** Entered before its size or kind was another one: gone without a word it is missing in the sum. */
-  const was = useProject((s) => (price === undefined ? Object.entries(s.config.order?.prices ?? {}).find(([k]) => k !== line && (k === id || k.startsWith(`${id}|`)))?.[1] : undefined)); // prettier-ignore
+  const was = useProject((s) => (price === undefined ? Object.entries(s.config.order?.prices ?? {}).find(([k]) => k !== line && (k === id || k.startsWith(`${id}#`)))?.[1] : undefined)); // prettier-ignore
   return (
     <>
       <ValidatedInput

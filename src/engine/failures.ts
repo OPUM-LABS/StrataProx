@@ -1,3 +1,4 @@
+import { linkedPairs, peerEffects } from './peerFailure.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import {
   contentOf,
@@ -65,12 +66,17 @@ export type FailureScenario =
   | { kind: 'switch'; index: number }
   | { kind: 'server'; node: number }
   /** An OSD or a boot disk; with `zfs` a disk of the server's own ZFS pool for the VMs. */
-  | { kind: 'disk'; node: number; zfs?: true }
+  /** Of Ceph, where it has disks; `boot`: the one the server starts from, beside Ceph. */
+  | { kind: 'disk'; node: number; zfs?: true; boot?: true }
   | { kind: 'bond-cable'; node: number; link: string }
   | { kind: 'mesh-cable'; cable: number }
   | { kind: 'site'; site: 0 | 1 }
   /** What connects the networks: a firewall or the internet router, one of them. */
-  | { kind: 'router' };
+  | { kind: 'router' }
+  /** The central storage as a whole, or one of its two controllers. */
+  | { kind: 'storage'; controller?: true }
+  /** The cable between two switches. */
+  | { kind: 'peer'; pair: [number, number] };
 
 /**
  * `partly`: the guests run on, but something people use is out of reach. `restart`: guests are
@@ -185,7 +191,7 @@ function planned(
         plan,
         scenario.zfs
           ? zfsDiskEffects(config, scenario.node, locale)
-          : diskEffects(config, plan, scenario.node, locale),
+          : diskEffects(config, plan, scenario.node, locale, scenario.boot),
       );
     case 'bond-cable':
       return finish(config, scenario, plan, bondCableEffects(config, plan, scenario, locale));
@@ -193,6 +199,15 @@ function planned(
       return finish(config, scenario, plan, meshCableEffects(config, plan, scenario.cable, locale));
     case 'router':
       return finish(config, scenario, plan, routerEffects(config, plan, locale));
+    case 'storage':
+      return finish(
+        config,
+        scenario,
+        plan,
+        storageEffects(config, scenario.controller === true, locale),
+      );
+    case 'peer':
+      return finish(config, scenario, plan, peerEffects(config, plan, scenario.pair, locale));
     case 'site': {
       // A room with some of the switches: the servers left run on the others.
       const sim = finish(config, scenario, plan, siteEffects(config, plan, scenario.site, locale));
@@ -326,13 +341,14 @@ function diskEffects(
   plan: NetworkPlan,
   node: number,
   locale: Locale,
+  boot = false,
 ): FailureEffect[] {
   const t = MESSAGES[locale].engine.topology.failure;
   const host = allNodes(config)[node - 1]?.hostname ?? `#${node}`;
   const effects: FailureEffect[] = [];
   const add = (severity: Severity, text: string) => effects.push({ severity, text });
 
-  if (!hasCeph(config)) {
+  if (boot || !hasCeph(config)) {
     // The disk that matters is the boot disk: a mirror keeps running, a single one does not.
     if (config.storage.bootDisk === 'single') {
       add('info', t.disk.bootSingle(host));
@@ -601,6 +617,29 @@ function localDiskExtras(config: ProjectConfig, on: number[]): string | null {
   return ids.length ? ids.join(', ') : null;
 }
 
+/** The one storage beside the servers that holds the disks of the VMs, by its name; null = there is none. */
+const centralStorage = (config: ProjectConfig): string | null => {
+  const p = planStorages(config).find((x) => x.main);
+  return p && (p.kind === 'shared-file' || p.kind === 'shared-block') && !isMetro(config.storage) ? p.id : null; // prettier-ignore
+};
+/** A SAN is planned with two. */
+const twoControllers = (config: ProjectConfig): boolean =>
+  config.storage.primary === 'shared-block' || config.storage.nasControllers === 2;
+
+function storageEffects(config: ProjectConfig, one: boolean, locale: Locale): FailureEffect[] {
+  const t = MESSAGES[locale].engine.topology.failure.central;
+  const id = centralStorage(config) ?? '';
+  return one
+    ? [
+        { severity: 'warning', text: t.takesOver(id) },
+        { severity: 'info', text: t.itsPorts },
+      ]
+    : [
+        { severity: 'critical', text: t.stops(id), all: true },
+        { severity: 'info', text: t.servers },
+      ];
+}
+
 /** Whether the scenario exists in this plan (a server, bond or cable it really has). */
 export function scenarioFits(
   config: ProjectConfig,
@@ -614,7 +653,7 @@ export function scenarioFits(
       return uplinksOf(plan).length > 0 && networkSwitches(config).includes(s.index);
     case 'server':
     case 'disk':
-      return node(s.node);
+      return node(s.node) && (s.kind === 'server' || !s.boot || hasCeph(config));
     case 'bond-cable':
       return (
         node(s.node) &&
@@ -627,6 +666,10 @@ export function scenarioFits(
       return twoRoomsInUse(config) && (s.site === 0 || s.site === 1);
     case 'router':
       return routerOf(config) !== null;
+    case 'storage':
+      return centralStorage(config) !== null && (!s.controller || twoControllers(config));
+    case 'peer':
+      return linkedPairs(config).some((x) => x.pair.toSorted().join() === s.pair.toSorted().join());
   }
 }
 
@@ -665,12 +708,22 @@ export function failureOptions(
         scenario: { kind: 'switch', index },
         label: there.length === 1 ? t.failsSingle : t.fails(switchWord(config, index)),
       });
+  for (const { pair } of linkedPairs(config))
+    out.push({
+      scenario: { kind: 'peer', pair: [pair[0], pair[1]] },
+      label: t.peer.label(switchWord(config, pair[0]), switchWord(config, pair[1])),
+    });
   const router = routerOf(config);
   if (router)
     out.push({ scenario: { kind: 'router' }, label: MESSAGES[locale].engine.router.fails[isRouterPair(router) ? 'one' : router.kind] }); // prettier-ignore
   if (twoRoomsInUse(config))
     for (const site of [0, 1] as const)
       out.push({ scenario: { kind: 'site', site }, label: t.site.label(siteName(config, site)) });
+  const central = centralStorage(config);
+  if (central) {
+    out.push({ scenario: { kind: 'storage' }, label: t.central.label(central) });
+    if (twoControllers(config)) out.push({ scenario: { kind: 'storage', controller: true }, label: t.central.labelOne(central) }); // prettier-ignore
+  }
   const worst = worstServer(config);
   const host = nodes[worst - 1]?.hostname ?? '';
   for (const n of each && nodes.length <= MAX_EACH ? nodes : [nodes[worst - 1]!])
@@ -679,6 +732,11 @@ export function failureOptions(
     scenario: { kind: 'disk', node: worst },
     label: hasCeph(config) ? t.disk.labelOsd(host) : t.disk.labelBoot(host),
   });
+  if (each && hasCeph(config))
+    out.push({
+      scenario: { kind: 'disk', node: worst, boot: true },
+      label: t.disk.labelBoot(host),
+    });
   if (ownZfsDisks(config))
     out.push({ scenario: { kind: 'disk', node: worst, zfs: true }, label: t.disk.labelZfs(host) });
   for (const l of uplinksOf(plan))

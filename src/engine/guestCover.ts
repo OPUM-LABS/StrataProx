@@ -57,6 +57,13 @@ export function worthOf(
 export const isUseless = (w: BackupWorth): boolean =>
   w === 'none' || w === 'damaged' || w === 'old';
 
+/**
+ * Nothing would bring it back: no backup, a damaged or an old one, or in no job and nobody knows of
+ * any. The same everywhere: in the papers, for the case of a loss, and in the steps of a change.
+ */
+export const wouldBeLost = (c: Pick<GuestCover, 'worth' | 'job'>): boolean =>
+  isUseless(c.worth) || (c.job === false && c.worth === 'unknown');
+
 /** There is a backup that brings it back, whether a job made it or a person. */
 export const hasOne = (c: Pick<GuestCover, 'worth'>): boolean =>
   c.worth !== 'unknown' && !isUseless(c.worth);

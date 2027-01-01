@@ -414,7 +414,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     const p = repair(sample('ceph-3-node'), { kind: 'server', node: 2 });
     expect(p.blockers).toEqual([]);
     // First whether it is dead at all: what follows takes it out for good.
-    expect(p.change[0]!.detail).toContain('It is back: stop here');
+    expect(p.change[0]!.detail).toContain('It is back? Stop here');
     expect(p.change.shift()!.id).toBe('change.repair.pve2.dead');
     expect(p.change.map((s) => s.id)).toEqual([
       'change.repair.pve2.off',
@@ -610,7 +610,7 @@ describe('changes that cannot work, and parts to build in', () => {
     expect(server.title).toBe('Check that nothing else is broken');
     expect(server.commands).toMatch(/every server but pve2/);
     expect(server.commands).toMatch(/HEALTH_WARN is expected/);
-    expect(health({ kind: 'osd', node: 2 }).commands).toMatch(/only the failed disk/);
+    expect(health({ kind: 'osd', node: 2 }).commands).toMatch(/only the disk that is replaced/);
     // A mirrored boot disk leaves Ceph and the quorum alone.
     expect(health({ kind: 'boot-disk', node: 2 }).commands).toMatch(/^ceph -s {3}# HEALTH_OK$/m);
   });

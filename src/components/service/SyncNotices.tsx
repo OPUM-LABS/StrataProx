@@ -28,7 +28,13 @@ export function SyncNotices({ notices }: { notices: readonly SyncNotice[] }) {
       {old.length > 0 && (
         <Banner
           tone="info"
-          title={old.every((n) => n.kind === 'waits') ? t.waitsTitle : t.noticeTitle}
+          title={
+            old.some((n) => n.kind === 'otherIn')
+              ? t.otherInTitle
+              : old.every((n) => n.kind === 'waits')
+                ? t.waitsTitle
+                : t.noticeTitle
+          }
           onDismiss={() => serviceProjects()?.dismissNotices((n) => old.includes(n))}
         >
           {old.map((n, i) => (
@@ -139,7 +145,12 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
               ? s.atOnce(who, n.name)
               : s.merged(who, n.name)
       }
-      onDismiss={() => serviceProjects()?.dismissNotices((x) => x === n)}
+      onDismiss={() => {
+        // Nobody answered what was theirs: with the notice it is gone everywhere.
+        const mine = clashes.filter((c) => !taken.includes(c)).map((c) => `• ${pathLabel(c.path, t).label}: ${valueText(c.mine, t)}`); // prettier-ignore
+        if (mine.length > 0 && !window.confirm([s.dropMine, ...mine].join('\n'))) return;
+        serviceProjects()?.dismissNotices((x) => x === n);
+      }}
     >
       <p>
         {alone.slice(0, SHOWN).map((c, i) => (

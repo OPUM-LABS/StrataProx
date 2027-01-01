@@ -237,7 +237,13 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
     ...(p.history ?? []).map((h) =>
       h.left === undefined
         ? ({ kind: 'changeDone', at: h.finishedAt, name: h.name, who: '', ...(h.then && { half: true as const }) } as const) // prettier-ignore
-        : ({ kind: 'changeLeft', at: h.finishedAt, name: h.name, steps: h.left, who: '' } as const),
+        : ({
+            kind: 'changeLeft',
+            at: h.finishedAt,
+            name: h.name,
+            steps: h.left,
+            who: h.by ?? '',
+          } as const),
     ),
     // What a read ticked by itself was done by nobody, night after night.
     ...(p.taskLog ?? [])

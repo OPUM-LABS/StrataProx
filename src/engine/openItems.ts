@@ -1,3 +1,4 @@
+import { isOpenWarning } from './designCheck.ts';
 import { openGateways } from './addressPlan.ts';
 import { asksBootSsd, asksDataSsd, ssdClasses } from './ssdWear.ts';
 import { jackOpen } from '../model/jacks.ts';
@@ -90,7 +91,7 @@ export function openItems(
   const channels = channelsOf(config);
   const out: OpenItem[] = [];
   for (const f of findings)
-    if (f.status === 'open' && f.severity !== 'info' && !f.live)
+    if (isOpenWarning(f) && !f.live)
       out.push({
         ...{ kind: 'finding', severity: f.severity, finding: f },
         step: stepOfField(f.step, f.field),

@@ -136,7 +136,13 @@ const commands = (locale: Locale, command: 'setup-code' | 'reset-login') => {
 <span class="where">${t.withDocker}</span><code class="code command">docker compose exec strataprox node strataprox.mjs ${command}</code>`;
 };
 
-export function loginPage(locale: Locale, several = false, error?: LoginError): string {
+export function loginPage(
+  locale: Locale,
+  several = false,
+  error?: LoginError,
+  /** Somebody was invited, maybe the first one: they need the way in before anybody has joined. */
+  waiting = several,
+): string {
   const t = TEXTS[locale].page;
   const fields = `${several ? nameField(t.name, t.nameFirst) : USER}
 <label>${t.password}<input name="password" type="password" autocomplete="current-password" required${several ? '' : ' autofocus'}></label>
@@ -146,7 +152,7 @@ ${codeField(t.code, { required: false })}
     locale,
     t.login,
     `${form(fields, t.login)}
-${several ? `<p><a href="/join">${t.invited}</a></p>\n` : ''}<details><summary>${t.lost}</summary>${several ? `<p>${t.lostInvited}</p>` : ''}<p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
+${several || waiting ? `<p><a href="/join">${t.invited}</a></p>\n` : ''}<details><summary>${t.lost}</summary>${several ? `<p>${t.lostInvited}</p>` : ''}<p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
     error,
   );
 }

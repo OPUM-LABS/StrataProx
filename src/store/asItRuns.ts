@@ -14,18 +14,22 @@ export const AsItRuns = createContext(false);
 export function useShown(given?: boolean): {
   config: ProjectConfig;
   servers: ProjectData['servers'];
+  guests?: ProjectData['guests'];
+  /** What the open change wants, where the page shows the cluster as it runs. */
+  target?: ProjectConfig;
 } {
   const page = useContext(AsItRuns);
   const running = given ?? page;
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   return useMemo(
     () =>
       running && (change || asRuns)
-        ? runningState({ config, servers, change, asRuns })
-        : { config, servers },
-    [running, config, servers, change, asRuns],
+        ? runningState({ config, servers, guests, change, asRuns })
+        : { config, servers, guests },
+    [running, config, servers, guests, change, asRuns],
   );
 }

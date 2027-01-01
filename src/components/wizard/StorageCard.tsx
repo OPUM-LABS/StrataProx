@@ -47,6 +47,7 @@ import {
   withLayout,
   withMainNamed,
   withMirror,
+  withNasControllers,
   withoutStorage,
   withPaths,
   withPortSpeed,
@@ -224,6 +225,17 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
               ]}
             />
             <Address p={p} />
+          </PanelRow>
+        )}
+        {p.kind === 'shared-file' && p.main && (
+          <PanelRow cols={1}>
+            <Toggle
+              field="storage.nasControllers"
+              label={s.nasControllers}
+              description={s.nasControllersText}
+              checked={config.storage.nasControllers === 2}
+              onChange={(two) => change((c) => withNasControllers(c, two))}
+            />
           </PanelRow>
         )}
         {(p.kind === 'shared-block' || p.kind === 'shared-file') && <Uplink p={p} />}

@@ -385,7 +385,8 @@ export function bootDiskGb(config: ProjectConfig): { gb: number; on: PlanStorage
         (p.kind === 'zfs-replication' || p.kind === 'local-zfs') &&
         storageDetails(config, p).place === 'system',
     ) ?? null;
-  const gb = on ? storageDetails(config, on).sizeTb * 1000 : config.storage.bootDiskGb;
+  // Guests on the system disks: the size of that storage is theirs, where it is known.
+  const gb = (on && storageDetails(config, on).sizeTb * 1000) || config.storage.bootDiskGb;
   return { gb: Math.round(gb), on };
 }
 

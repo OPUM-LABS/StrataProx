@@ -200,6 +200,8 @@ function OverAnother({ not }: { not: string }) {
   const all = useServerViews().filter((s) => s.address);
   const up = all.filter((s) => s.is !== 'off' && s.is !== 'out' && s.is !== 'dead');
   const servers = up.length > 0 ? up : all;
+  /** As last read none of them takes a password over SSH: to ask for it helps nobody. */
+  const keysOnly = servers.length > 0 && servers.every((s) => s.facts?.setup?.sshPasswords === false); // prettier-ignore
   const first = useMemo(
     () => (servers.find((s) => s.address !== not.split(':')[0]) ?? servers[0])?.address ?? '',
     [servers, not],
@@ -214,16 +216,20 @@ function OverAnother({ not }: { not: string }) {
         {t.over}
       </summary>
       <div className="mt-2 flex max-w-xl flex-col gap-2">
-        <p className="text-slate-600 dark:text-slate-400">{t.overText}</p>
-        <ServerLogin
-          label={t.address}
-          start={first}
-          action={t.look}
-          onSubmit={async ({ address, hostKey }, password) => {
-            const ok = await lookNow(activeId, () => lookWithPassword(address, hostKey, password));
-            return ok ? null : t.empty;
-          }}
-        />
+        <p className="text-slate-600 dark:text-slate-400">{keysOnly ? t.overKeys : t.overText}</p>
+        {!keysOnly && (
+          <ServerLogin
+            label={t.address}
+            start={first}
+            action={t.look}
+            onSubmit={async ({ address, hostKey }, password) => {
+              const ok = await lookNow(activeId, () =>
+                lookWithPassword(address, hostKey, password),
+              );
+              return ok ? null : t.empty;
+            }}
+          />
+        )}
       </div>
     </details>
   );

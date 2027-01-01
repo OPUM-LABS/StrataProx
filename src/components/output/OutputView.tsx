@@ -1,3 +1,4 @@
+import { useTasksOf } from '../operation/useOperation.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { HandDrift } from './HandDrift.tsx';
 import { useShown } from '../../store/asItRuns.ts';
@@ -64,7 +65,7 @@ import { PlanEnded, StartOver } from './PlanEnded.tsx';
 import { StepsLocked } from './stepsLocked.ts';
 import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
-import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
+import { dueNow } from '../../lib/routines.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { InstallCard } from './InstallCard.tsx';
 import {
@@ -235,9 +236,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
     plan.cluster.some((s) => s.kind === 'script') &&
     plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
 
-  const routinesDone = useProject((s) => s.routinesDone);
-  const log = useProject((s) => s.taskLog);
-  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay(), log));
+  const due = dueNow(useTasksOf(plan.operate));
   const setStep = useProject((s) => s.setChecklistStep);
   /** By hand: servers to finish before the cluster script; not once that has begun. */
   const waiting =

@@ -2,11 +2,11 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { customerOfProject, withPaperCustomer, paperName } from '../../lib/paperCustomer.ts';
 import { FileSpreadsheet, FileType } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { bomCsv, type BomLine } from '../../engine/billOfMaterials.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { orderDocument, orderHead, orderDocx, orderXlsx } from '../../engine/orderDocument.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { downloadBytes, downloadText } from '../../lib/download.ts';
 import { useBrand } from '../../store/branding.ts';
@@ -18,16 +18,15 @@ const OFFICE = 'application/vnd.openxmlformats-officedocument';
 /** The order for the sales department, as Excel and as Word. */
 export function OrderDownloads({
   lines,
-  disabled = false,
-  csv = false,
-  children,
+  about = '',
+  rest = false,
 }: {
-  /** As CSV too: the same words, and the same questions above the table. */
-  csv?: boolean;
   /** Worded for them, in the language of the documents. */
   lines: (locale: Locale) => BomLine[];
-  disabled?: boolean;
-  children?: ReactNode;
+  /** The change it is for; '' = the whole design. */
+  about?: string;
+  /** Only what an order that is out lacks. */
+  rest?: boolean;
 }) {
   const config = useProject((s) => s.config);
   const ui = useLocale();
@@ -39,14 +38,15 @@ export function OrderDownloads({
     engine: { bom },
   } = useT();
   const locale = config.report.language ?? ui;
-  const document = (priced = false) => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical, priced); // prettier-ignore
-  const name = (ext: string) => `${fileSlug(paperName(config.meta.name))}-${o.fileName}.${ext}`;
+  const words = MESSAGES[locale].engine.bom.document;
+  const document = (priced = false) => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical, priced, rest ? words.rest(about || config.meta.name) : about); // prettier-ignore
+  const name = (ext: string) => `${[paperName(config.meta.name), about, rest ? o.fileNameRest : ''].filter(Boolean).map((x) => fileSlug(x)).join('-')}-${o.fileName}.${ext}`; // prettier-ignore
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
         variant="primary"
         icon={<FileSpreadsheet className="h-4 w-4" aria-hidden />}
-        disabled={disabled}
+
         onClick={() =>
           downloadBytes(
             name('xlsx'),
@@ -59,7 +59,7 @@ export function OrderDownloads({
       </Button>
       <Button
         icon={<FileType className="h-4 w-4" aria-hidden />}
-        disabled={disabled}
+
         onClick={() =>
           downloadBytes(
             name('docx'),
@@ -70,9 +70,8 @@ export function OrderDownloads({
       >
         {o.word}
       </Button>
-      {csv && Object.keys(config.order?.prices ?? {}).length > 0 && (
+      {!rest && Object.keys(config.order?.prices ?? {}).length > 0 && (
         <Button
-          disabled={disabled}
           onClick={
             () =>
             downloadBytes(name('xlsx').replace(o.fileName, o.fileNamePrices), orderXlsx(document(true), new Date(), brand), `${OFFICE}.spreadsheetml.sheet`) // prettier-ignore
@@ -81,10 +80,10 @@ export function OrderDownloads({
           {o.excelPrices}
         </Button>
       )}
-      {csv && (
+      {
         <Button
           variant="ghost"
-          disabled={disabled}
+
           onClick={() =>
             downloadText(
               name('csv'),
@@ -95,8 +94,7 @@ export function OrderDownloads({
         >
           {bom.download}
         </Button>
-      )}
-      {children}
+      }
     </div>
   );
 }

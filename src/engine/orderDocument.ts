@@ -10,7 +10,7 @@ import { xlsx } from '../lib/xlsx.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import { BOM_GROUPS, toOrder, type BomLine } from './billOfMaterials.ts';
+import { BOM_GROUPS, toOrder, type BomLine, priceOfLine } from './billOfMaterials.ts';
 import { footerOf, lookOf, type Brand } from './report/brand.ts';
 import { reportDocx, type WordDocument } from './report/docx.ts';
 import { plain, type Block, type Rich } from './report/model.ts';
@@ -49,6 +49,8 @@ export interface OrderDocument {
   blocks: { title: string; rows: OrderRow[] }[];
   /** `EUR, without VAT`: what a price in it is. */
   money: string;
+  /** For one's own company: nobody is asked anything in it. */
+  priced?: true;
 }
 
 /** What no line of the list says, and whoever orders has to know: on the page and in every file. */
@@ -79,6 +81,8 @@ export function orderDocument(
   critical: readonly string[] = [],
   /** With the prices somebody entered: for their own company, never for a dealer. */
   priced = false,
+  /** The change it is for, or that it is what an order lacks; '' = the whole design. */
+  about = '',
 ): OrderDocument {
   const M = MESSAGES[locale];
   const t = M.engine.bom.document;
@@ -94,7 +98,7 @@ export function orderDocument(
         ...{ model: l.model ?? '', purpose: M.common.num(l.reason) },
         ...(each !== undefined ? { each } : {}),
         ...(isYearly(l) && { yearly: true as const }),
-        ...(priced && config.order?.prices?.[l.key ?? l.id] !== undefined && { price: config.order.prices[l.key ?? l.id]! }), // prettier-ignore
+        ...(priced && priceOfLine(config, l) !== undefined && { price: priceOfLine(config, l)! }), // prettier-ignore
         // A licence is what it is; of the rest, only what has a name can be exactly that.
         swap:
           l.group === 'licences' || config.order?.exact?.[l.key ?? l.id]
@@ -139,6 +143,9 @@ export function orderDocument(
       wanted.filter((l) => l.perServer || inServer(l)).map((line) => ({ line })),
     );
   const done = new Set([...parts, ...machines].map((l) => l.id));
+  // Beside new servers, more of something for those that are there.
+  if (machines.length > 0 && parts.length > 0)
+    add(t.parts, wanted.filter((l) => inServer(l) && !done.has(l.id)).map((line) => ({ line }))); // prettier-ignore
   for (const g of BOM_GROUPS.filter((x) => x !== 'servers' && x !== 'disks'))
     add(
       g === 'own' ? t.own : M.engine.bom.groups[g],
@@ -150,18 +157,22 @@ export function orderDocument(
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
   return {
     ...{ locale, title: priced ? t.titlePrices : t.title, project: config.meta.name, blocks },
-    money: t.money(config.order?.currency ?? 'EUR', config.order?.vat ?? 'open'),
+    // Nobody has chosen one: then the supplier says it, and no currency is asked for by mistake.
+    money: t.money(config.order?.currency ?? (priced ? 'EUR' : ''), config.order?.vat ?? 'open'),
+    ...(priced && { priced: true as const }),
     company: config.report.company.trim(),
     facts: (
       [
-        [t.to, to],
+        [t.about, about],
+        // Whom it goes to and what it asks of them is nothing for one's own company.
+        [t.to, priced ? undefined : to],
         [t.customer, config.report.customer.trim()],
         [t.company, config.report.company.trim()],
         [t.date, day(now)],
         [t.contact, contact],
         [t.address, address],
         [t.deliverBy, date && day(new Date(`${date}T00:00:00Z`), 'UTC')],
-        [t.note, note],
+        [t.note, priced ? undefined : note],
       ] as [string, string | undefined][]
     ).flatMap(([k, v]) => (v ? [[k, v]] : [])),
     // Two switches ask the same question: once is enough.
@@ -214,10 +225,9 @@ export function orderXlsx(
     merges.push(`A${rows.length}:C${rows.length}`, `D${rows.length}:F${rows.length}`);
   }
   rows.push({ cells: [] });
-  const priced = doc.blocks.some((b) => b.rows.some((r) => r.price !== undefined));
-  paragraph(priced ? t.guidePrices(doc.money) : `${t.guide(doc.money)} ${t.check}`);
+  paragraph(doc.priced ? t.guidePrices(doc.money) : `${t.guide(doc.money)} ${t.check}`);
   if (doc.open.length > 0) {
-    paragraph(t.open, 'warnHead');
+    paragraph(doc.priced ? t.openOwn : t.open, 'warnHead');
     for (const o of doc.open) paragraph(`•  ${o}`, 'warn');
   }
   rows.push({ cells: [] });

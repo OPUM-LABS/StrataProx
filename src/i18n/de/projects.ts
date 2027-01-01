@@ -90,6 +90,9 @@ export const projects: Translation<typeof en> = {
     kept: (n) => (n === 1 ? '1 aufbewahrter Stand' : `${n} aufbewahrte Stände`),
     keptText: 'Cluster, wie sie vor einer Änderung waren, zum Nachschauen oder Vergleichen.',
     keptOf: (name) => `Aufbewahrter Stand von ${name}`,
+    unsentOf: (name) => `Arbeit an ${name}, die nicht gespeichert werden konnte`,
+    unsentText:
+      'Das ist der neueste Stand aus diesem Browser, und das Projekt dazu wurde anderswo geändert oder gelöscht. Nimm daraus, was du brauchst, oder mach damit weiter.',
     keptTile: 'Wie es vor der Änderung war. Nichts hier sagt, wie es dem Cluster jetzt geht.',
     well: 'Alles in Ordnung',
     notDue: 'Keine Aufgabe ist fällig',
@@ -368,8 +371,17 @@ export const projects: Translation<typeof en> = {
     },
   },
   sync: {
+    otherIn: (name) =>
+      `In diesem Browser ist jetzt ${name} angemeldet. Dieser Tab zeigte vorher die Arbeit von jemand anderem und wurde neu geladen. Was du hier tust, steht im Protokoll unter ${name}.`,
+    otherInTitle: 'Jetzt ist jemand anderes angemeldet',
+    arrived: (name) =>
+      `„${name}“ entstand, während StrataProx nicht antwortete, und ist jetzt gespeichert. Du findest es unter Projekte.`,
+    wentAway:
+      'Das Projekt, das du zuletzt offen hattest, ist nicht mehr unter deinen: Jemand hat es gelöscht, oder es ist nicht mehr für dich freigegeben. Schau unter „Gelöschte Projekte“ nach.',
+    dropMine:
+      'Schliessen, und deine eigenen Werte sind endgültig weg? Sie stehen in keinem älteren Stand:',
     stored:
-      'In StrataProx gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Ältere Stände jedes Projekts bleiben erhalten.',
+      'In StrataProx gespeichert: Du siehst dieselben Projekte in jedem Browser, in dem du dich anmeldest. Ältere Stände jedes Projekts bleiben erhalten.',
     yours: 'Was du ansehen darfst. Das legt die Administration fest.',
     removeConfirm: (name) =>
       `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; StrataProx behält eine Kopie: Du findest sie unter „Gelöschte Projekte“.`,
@@ -379,9 +391,9 @@ export const projects: Translation<typeof en> = {
     conflict: (name, variant, who) =>
       `${who} hat „${name}“ inzwischen geändert. Es zeigt jetzt diesen Stand; deine Änderungen sind als „${variant}“ erhalten.`,
     deleted: (name, variant) =>
-      `„${name}“ wurde inzwischen in einem anderen Browser gelöscht. Deine Änderungen sind als „${variant}“ erhalten.`,
+      `Jemand hat „${name}“ inzwischen gelöscht. Deine Änderungen waren noch nicht gespeichert, darum sind sie als „${variant}“ unter deinen Projekten erhalten.`,
     gone: (name) =>
-      `„${name}“ war hier offen und wurde in einem anderen Browser gelöscht. Du findest es unter „Gelöschte Projekte“.`,
+      `Jemand hat „${name}“ gelöscht, das hier offen war. Du findest es unter „Gelöschte Projekte“.`,
     purged: (name) => `„${name}“ war hier offen und wurde endgültig gelöscht.`,
     missing: (name) =>
       `StrataProx hat „${name}“ nicht mehr, obwohl niemand es gelöscht hat. In diesem Browser ist es noch: Übernimm es, damit es dort wieder erhalten ist.`,
@@ -411,6 +423,7 @@ export const projects: Translation<typeof en> = {
     takeMine: 'Meines nehmen',
     tookMine: 'Jetzt gilt deines.',
     here: (names) => `${names} ${names.includes(',') ? 'haben' : 'hat'} dieses Projekt auch offen`,
+    hereToo: (names) => `auch hier: ${names}`,
     older: (name, variant) =>
       `StrataProx ist bei „${name}“ auf einen älteren Stand zurückgegangen, zum Beispiel aus einem Backup. Der neuere aus diesem Browser ist hier als „${variant}“ erhalten.`,
     repaired: (name, variant) =>
@@ -1282,8 +1295,8 @@ export const projects: Translation<typeof en> = {
     finishConfirm:
       'Die Änderung abschliessen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
     finishDiffers: 'Wie zuletzt gelesen, sind die Server noch nicht wie geplant:',
-    finishOpen: (open) =>
-      `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann gilt das Ziel in StrataProx als der laufende Cluster.`,
+    finishOpen: (open, before) =>
+      `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt${before > 0 ? ` (und ${before === 1 ? '1 Prüfung' : `${before} Prüfungen`} vor der Änderung)` : ''}. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann gilt das Ziel in StrataProx als der laufende Cluster.`,
     cancelDead: (done, host) =>
       `${done === 1 ? 'Ein Schritt ist' : `${done} Schritte sind`} abgehakt. Abbrechen setzt nur das Projekt zurück, nicht die Server: Was woanders gestartet wurde, bleibt dort, und ist ${host} aus dem Cluster entfernt, kommt er nicht von selbst zurück. Brich nur ab, wenn ${host} wieder läuft und nicht entfernt wurde. Trotzdem abbrechen?`,
     cancelStarted: (ticked, done) =>
@@ -1292,6 +1305,8 @@ export const projects: Translation<typeof en> = {
     cancel: 'Änderung abbrechen',
     changeName: 'Name der Änderung',
     cancelEdits: (edits) => `Seither bearbeitet, und fällt weg: ${edits}`,
+    cancelOther: (who) =>
+      `${who} hat diese Änderung begonnen. Sie lässt sich unter Projekte → „Versionen dieses Projekts“ zurückholen.`,
     cancelConfirm:
       'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
     cancelPrepared:

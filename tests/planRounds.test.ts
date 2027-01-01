@@ -60,7 +60,9 @@ describe('tests of the Verify stage', () => {
     const store = createProjectStore(memory(), () => NOW);
     store.getState().recordTest('validate.restore', 'failed', '');
     expect(store.getState().routinesDone?.['operate.restore-test']).toBeUndefined();
-    store.getState().recordTest('validate.restore', 'passed', '', '2026-12-26T12:00:00.000Z');
+    store
+      .getState()
+      .recordTest('validate.restore', 'passed', '', { at: '2026-12-26T12:00:00.000Z' });
     expect(store.getState().routinesDone).toEqual({ 'operate.restore-test': '2026-12-26' });
   });
 

@@ -230,7 +230,13 @@ export type NicGroup = z.infer<typeof NicGroupSchema>;
 export const MetaSchema = z.object({
   name: z.string().trim().min(1, { error: 'Project name is required' }).max(80),
   /** The state before a change, kept to look at: the project it is of. */
-  kept: z.object({ of: z.string().max(80) }).optional(),
+  kept: z
+    .object({
+      of: z.string().max(80),
+      /** Not an older state, but work that could not be stored: the newest there is. */
+      unsent: z.literal(true).optional(),
+    })
+    .optional(),
   pveVersion: z.literal([8, 9]),
   /**
    * new: planning hardware that does not exist yet; existing: the servers are there and
@@ -701,6 +707,16 @@ export type Currency = (typeof CURRENCIES)[number];
 export const MAX_PRICE = 10_000_000;
 
 /** What the order list knows beyond the design (engine/billOfMaterials.ts), by line. */
+/** What was ordered, by line: how many, in the words of that day, and what it had to be. */
+export const SentSchema = z.record(
+  z.string().max(80),
+  z.object({
+    count: z.number().int().min(0).max(1_000_000),
+    item: z.string().max(200),
+    as: z.string().max(200).optional(),
+  }),
+);
+export type Sent = z.infer<typeof SentSchema>;
 export const OrderSchema = z.object({
   /** The model the user wants, as text. */
   models: z.record(z.string().max(80), OrderModelSchema).optional(),
@@ -723,6 +739,8 @@ export const OrderSchema = z.object({
     .optional(),
   /** How many of each line somebody has said to be ordered. */
   ordered: z.record(z.string().max(80), z.number().int().min(0).max(1_000_000)).optional(),
+  /** The same since January 2027, with what each line was. */
+  sent: SentSchema.optional(),
   own: z
     .array(OwnPartSchema.transform((p) => ({ ...p, item: noNewLine(p.item) })))
     .max(MAX_OWN_PARTS)
@@ -1324,6 +1342,8 @@ export const StorageSchema = z.object({
   /** Number of independent paths to the SAN (multipath). */
   multipathPaths: z.number().int().min(1).max(8),
   sharedFileProtocol: z.enum(['nfs', 'smb']),
+  /** The NAS of the main storage has two controllers, one of which takes over; missing = one, or not said. */
+  nasControllers: z.literal(2).optional(),
   /** `hw-raid`: a preconfigured hardware RAID 1 boot device (boot kit such as Dell BOSS). */
   bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']),
   /**
@@ -2333,6 +2353,8 @@ export type KnownDead = z.infer<typeof KnownDeadSchema>;
 
 const PlainChangeSchema = z.object({
   name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
+  /** Nobody has typed the name: it is made from the edits, and follows them (lib/editFacts.ts). */
+  named: z.literal('edits').optional(),
   startedAt: isoDate,
   /** Who began it; missing = without a login. */
   by: z.string().max(80).optional(),
@@ -2372,6 +2394,8 @@ const PlainChangeSchema = z.object({
   /** It waits for something, such as a delivery: no reminder until that day. */
   waitUntil: z.iso.date().optional(),
   waitFor: z.string().trim().max(200).optional(),
+  /** What was ordered for it (lib/ordered.ts). */
+  sent: SentSchema.optional(),
   /** Minutes until the network safety net puts the old file back (v1.9; default 5). */
   safetyMinutes: z.int().min(1).max(60).optional(),
   /** It was prepared before: cancelled, it is prepared again. */
@@ -2457,6 +2481,8 @@ export const ChangeLogSchema = z.object({
   open: z.int().min(0),
   /** It was cancelled after so many steps: the servers are not as before it. */
   left: z.int().min(0).optional(),
+  /** Who cancelled it; missing = without a login. */
+  by: z.string().max(80).optional(),
   /** The titles of those steps, in the language of that day. */
   steps: z.array(z.string().max(200)).max(200).optional(),
   /** The documents were filed before it, and nobody has filed new ones since. */
@@ -2563,6 +2589,8 @@ export const TestResultSchema = z.object({
   result: z.enum(['passed', 'failed', 'skipped']),
   at: isoDate,
   note: z.string().max(1000),
+  /** Who did it; missing = before January 2027, or nobody said. */
+  who: z.string().max(80).optional(),
 });
 export type TestResult = z.infer<typeof TestResultSchema>;
 
@@ -2657,6 +2685,7 @@ export const RestoreTestsSchema = z.object({
         minutes: z.number().int().min(0).nullable(),
         /** What somebody noted about it. */
         note: z.string().max(1000).optional(),
+        who: z.string().max(80).optional(),
       }),
     )
     .max(200),

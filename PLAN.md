@@ -997,6 +997,11 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - Stops as today when a guest cannot move, a server does not answer, or Ceph is not well; never goes on by itself past the work somebody does by hand.
   - Where: `guided/UpdatesView.tsx` (`wholeNow`), `engine/roundScript.ts` (the `server` step of the updates).
 
+- _Left from round twenty-eight:_ the repair of a Ceph or boot disk as several steps that are proven one by one,
+  like the one of a pool; HA, and backups of several guests, in one go; two kinds of 10 GbE sockets at once in
+  “What do you have?”; a module as the cheap solution where one cable does not fit; access points in the drawing;
+  the SDN zone in the papers; which port of the router a new VLAN needs; text typed but not saved when the
+  project is changed.
 - **Ceph with several pools, or fast and slow disks in one Ceph** (put off 2026-12-27, when the Storage page was reworked): today a design has one Ceph pool, and every server one kind of disk for it.
   - Several pools on the same disks (another number of copies, or only for some VMs): each a storage of its own in the list, sharing the space.
   - Several kinds of disk per server (NVMe and HDD) with device classes and a CRUSH rule per pool; WAL/DB of HDD OSDs on NVMe.
@@ -1131,6 +1136,24 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **The rest of round twenty-eight, and one place for the counts** (asked 2027-01-01). The second half of the
+  root cause: the design check is started in one place (`checkOf`, `checkOfRunning` in
+  `src/engine/designCheck.ts`; twelve places called the rules, each with a little more or less of what is known,
+  so there were 9, 10 and 11 warnings at once), the tasks and when they are due (`tasksOf`, `neverDone` in
+  `src/lib/routines.ts`), which guests nothing would bring back (`wouldBeLost` in `src/engine/guestCover.ts`),
+  who hangs on a bridge that no server has (`onServers.ts`), and the clock of a paper (`now` of its context).
+  `tests/onePlace.test.ts` refuses a second place. `tests/contradictions.test.ts` also compares the warnings,
+  the score, the tasks, the routines nobody has done, the backups and what happens without a switch; people
+  accept risks, agree on points, answer questions and tick routines in it. _Orders:_ a change has its own order
+  list with what it costs, and what was ordered stays with it. _Two people:_ the name of who is signed in stands
+  on top, a copy that was not sent is kept and worked on, somebody else's cancelled change is told. _Handover:_
+  what was agreed comes up as a task on its day; who did a test and how long it took stand in the record.
+  _Networking:_ the cable between two switches that cannot act as one fails in the simulation, with a second one
+  as the solution; the central storage and one of two controllers of a NAS fail as well; a second NAS in a
+  network of its own keeps its VLAN; Ceph takes no VLAN that is in use; a subnet named after its VLAN follows it.
+  _Two customers:_ the approval stands on the papers, Undo outlives a look at the other project, a change is
+  called after its edits until somebody names it, folds and notices stay with their project, the firewall files
+  carry the customer. _Left:_ see “Open ideas”.
 - ✅ **One place that knows, and what round twenty-eight found** (asked 2027-01-01). About two thirds of the
   findings of four rounds were pages and papers that contradict each other, as each worked out the same fact
   for itself. Now one place decides and all others ask it: how each server is (`serverStates` in

@@ -3,12 +3,12 @@ import { oneTabAtATime } from '../lib/tabLock.ts';
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
-import { hasService, madeFor, me, tellOther } from '../lib/service.ts';
+import { hasService, madeFor, me, tellOther, toLogin } from '../lib/service.ts';
 import { calledNow } from '../lib/recordedBy.ts';
 import { customerForNew, setAccess } from './access.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
-import { WAS_OPEN_KEY } from './browserKeys.ts';
+import { OTHER_IN_KEY, WAS_OPEN_KEY } from './browserKeys.ts';
 import { projectStore, tabStorage } from './projectStore.ts';
 import {
   createProjectSync,
@@ -119,7 +119,9 @@ export const deletedProjects = async () =>
 function reloadOnce(): void {
   const key = `${STORAGE_PREFIX}:other-login`;
   const last = Number(tabStorage()?.getItem(key) ?? 0);
-  if (Date.now() - last < 30_000) return;
+  // Again and again somebody else: then whoever sits here says who they are.
+  if (Date.now() - last < 30_000) return toLogin();
+  tabStorage()?.setItem(OTHER_IN_KEY, '1');
   tabStorage()?.setItem(key, String(Date.now()));
   window.location.reload();
 }
@@ -146,6 +148,11 @@ export function serviceProjects(): ProjectSync | null {
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
     onAccess: setAccess,
     customerForNew: () => customerForNew(library.getIndex().activeId),
+    changedHands: () => {
+      const was = tabStorage()?.getItem(OTHER_IN_KEY) === '1';
+      tabStorage()?.removeItem(OTHER_IN_KEY);
+      return was;
+    },
     wasOpen: () => {
       const id = tabStorage()?.getItem(WAS_OPEN_KEY) ?? null;
       tabStorage()?.removeItem(WAS_OPEN_KEY);

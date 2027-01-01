@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { lineText, toOrder } from '../../engine/billOfMaterials.ts';
 import { orderOfChange } from '../../lib/orderOfChange.ts';
-import { changedSince } from '../../engine/changeGuests.ts';
+import { restartedSince } from '../../engine/changeGuests.ts';
 import { DEFAULT_SAFETY_MINUTES } from '../../engine/netback.ts';
 import { CircleAlert } from 'lucide-react';
 import { formatTb } from '../../engine/cephCapacity.ts';
@@ -40,7 +40,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const c = t.projects.change;
   const servers = useProject((x) => x.servers);
   const guests = useProject((x) => x.guests);
-  const guestEdits = useProject((x) => changedSince(x.guests, change.guests).size);
+  const restarts = useProject((x) => restartedSince(x.guests, change.guests));
   const e = MESSAGES[locale].engine.change;
   const network = plan.items.flatMap((i) => (i.kind === 'network' ? [i] : []));
   const storage = plan.items.flatMap((i) => (i.kind === 'storage' ? [i] : []));
@@ -55,7 +55,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
     <div>
       <p className="mt-3 text-sm">
         <span className="font-semibold">{e.interruption.title}</span>{' '}
-        {e.interruption[interruptionOf({ ...plan, guestEdits: guestEdits > 0 })]}
+        {e.interruption[interruptionOf({ ...plan, guestEdits: restarts > 0 })]}
         {plan.vms.length > 0 &&
           ` ${e.interruption.vms(plan.vms.slice(0, 8).join(', ') + (plan.vms.length > 8 ? ` … (${plan.vms.length})` : ''))}`}
       </p>

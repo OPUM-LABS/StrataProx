@@ -1,3 +1,4 @@
+import { signedInAs } from '../../lib/recordedBy.ts';
 import { straysOf } from '../../lib/strays.ts';
 import { currentServer } from '../../engine/updateRound.ts';
 import { customerNameOf } from '../../lib/paperCustomer.ts';
@@ -137,7 +138,7 @@ export function OpenChange({
     const undone = next.stages.filter((s) => s.id === 'change' || s.id === 'after').flatMap((s) => s.steps.filter((x) => !isDone(seen, x.key)).map((x) => x.title)); // prettier-ignore
     const ask =
       undone.length > 0
-        ? [c.finishOpen(undone.length), ...(all.length > 0 ? [[c.finishAll, ...all, ...more].join('\n')] : [])] // prettier-ignore
+        ? [c.finishOpen(undone.length, next.open - undone.length), ...(all.length > 0 ? [[c.finishAll, ...all, ...more].join('\n')] : [])] // prettier-ignore
         : [c.finishConfirm];
     // Every step can be ticked, and a server still be as it was.
     const { mine } = notAsPlanned(change, config, servers, guests, locale);
@@ -247,6 +248,10 @@ export function OpenChange({
             const ask = [
               // Whoever works on it right now would lose it as well.
               others.length > 0 && t.projects.sync.here(others.join(', ')),
+              change.by &&
+                signedInAs() &&
+                change.by !== signedInAs().slice(0, 80) &&
+                c.cancelOther(change.by),
               begun > 0 ? (replaced ? c.cancelDead(tickedSteps(ticks), replaced.hostname) : c.cancelStarted(tickedSteps(ticks), begun)) : c.cancelConfirm, // prettier-ignore
               dropped.length > 0 && c.cancelDropped(short(dropped)),
               restored.length > 0 && c.cancelRestored(short(restored)),

@@ -161,6 +161,7 @@ export const output: Translation<typeof en> = {
       noteHint: 'Freiwillig, zum Beispiel wie lange es dauerte.',
       pass: 'Bestanden',
       skip: 'Nicht gemacht',
+      who: 'Gemacht von',
       skipWhy:
         'Einen Test, den hier niemand machen kann: Schreib oben den Grund, dann „Nicht gemacht“.',
       neverOff: (host, days) =>
@@ -408,7 +409,7 @@ export const output: Translation<typeof en> = {
       later: (names) =>
         `${names}: noch kein Backup, aber ihre Disks liegen auf einem Speicher, den die anderen Server erreichen. Sichere sie, sobald sie dort wieder laufen.`,
       who: (names) =>
-        `Beim letzten Lesen hatten diese kein Backup, sind in keinem Job, oder ihr letztes Backup schlug fehl: ${names}. Sichere sie zuerst; was verloren gehen darf, braucht keines.`,
+        `Beim letzten Lesen hatten diese kein Backup, sind in keinem Job, oder ihr letztes Backup schlug fehl: ${names}. Sichere sie, bevor du beginnst; was verloren gehen darf, braucht keines.`,
       go: 'Sie sichern',
     },
     embeds: {
@@ -558,6 +559,7 @@ export const output: Translation<typeof en> = {
     show: 'Liste zeigen',
     fileName: 'anfrage',
     fileNamePrices: 'preise',
+    fileNameRest: 'rest',
     open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
     openText: 'Zu entscheiden oder nachzufragen, bevor jemand bestellt.',
     decide: 'Entscheiden',
@@ -602,6 +604,13 @@ export const output: Translation<typeof en> = {
         ? 'Seit der Bestellung braucht die Planung von 1 Teil mehr'
         : `Seit der Bestellung braucht die Planung von ${n} Teilen mehr`,
     allOrdered: 'Alles ist bestellt oder schon da',
+    less: (n) =>
+      n === 1
+        ? 'Bestellt, und die Planung braucht es nicht mehr'
+        : `Bestellt, und die Planung braucht ${n} davon nicht mehr`,
+    moreText:
+      'Eine andere Grösse, Klasse oder Stufe zählt als fehlend, denn bestellt wurde etwas anderes. Diese Dateien enthalten nur, was fehlt.',
+    runningNone: 'Für den Cluster, wie er läuft, muss nichts gekauft werden.',
     allThere: 'Alles ist schon vorhanden',
     have: 'Haben wir schon',
     serversThere: 'Schon da, mit allem, was drin ist:',
@@ -670,13 +679,22 @@ export const output: Translation<typeof en> = {
     suggestions: [
       {
         item: 'Garantie und Support',
-        reason: 'für alle Server; wie lange, und wie schnell Hilfe kommt',
+        reason: 'für alle Server',
       },
-      { item: 'Ersatz-Disk', reason: 'von derselben Art, um eine ausgefallene sofort zu ersetzen' },
+      { item: 'Ersatz-Disk', reason: 'dieselbe wie in den Servern, als Reserve' },
       { item: 'Installation vor Ort', reason: 'Einbau und Verkabelung' },
     ],
   },
   operation: {
+    agreed: {
+      text: 'Bei der Übergabe abgemacht. Der Punkt geht hier weg, sobald er dort erledigt ist.',
+      title: (n) =>
+        n === 1
+          ? '1 bei der Übergabe abgemachter Punkt ist fällig'
+          : `${n} bei der Übergabe abgemachte Punkte sind fällig`,
+      later: 'Bei der Übergabe abgemacht, für später',
+      go: 'Zur Übergabe',
+    },
     firewallOn: 'Die Firewall ist an, auf jedem Server.',
     firewallOff: (servers) => `Die Firewall ist aus: ${servers}`,
     firewallStopped: (servers) => `Die Firewall ist eingeschaltet, läuft aber nicht: ${servers}`,

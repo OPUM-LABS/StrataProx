@@ -1,11 +1,10 @@
-import { builtConfig } from './asBuilt.ts';
+import { checkOf } from './designCheck.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { buildDeploymentPlan, planProgress } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
 import { planNetwork } from './networkGenerator.ts';
-import { evaluate } from './rulesEngine.ts';
 import { addressFacts, summaryFacts } from './summaryFacts.ts';
 import { whatChanged } from './whatChanged.ts';
 
@@ -31,17 +30,9 @@ type Facts = { title: string; facts: [string, string][] }[];
 function keyNumbers(project: ProjectData, locale: Locale): Facts {
   const M = MESSAGES[locale];
   const t = M.projects.compareView;
-  const { config, riskAcceptances, checklistState, servers } = project;
+  const { config, checklistState, servers } = project;
   const plan = planNetwork(config);
-  const evaluation = evaluate(
-    builtConfig(config, project),
-    riskAcceptances,
-    undefined,
-    locale,
-    servers,
-    project.guests,
-    project.moves,
-  );
+  const evaluation = checkOf(project, locale);
   const ha = haReadiness(config, plan.derived, evaluation, locale);
   const progress = planProgress(buildDeploymentPlan(config, plan, locale, servers), checklistState);
   const c = evaluation.counts;

@@ -571,6 +571,10 @@ export function withFileProtocol(
     : withStorage(c, { sharedFileProtocol: fileProtocol });
 }
 
+/** One controller of the NAS takes over when the other fails. */
+export const withNasControllers = (c: Config, two: boolean): Config =>
+  withStorage(c, { nasControllers: two ? 2 : undefined } as Partial<Config['storage']>);
+
 /** A new SAN protocol; on HBAs, with a port speed it offers. */
 export function withBlockProtocol(c: Config, p: PlanStorage, protocol: SanProtocol): Config {
   if (p.index !== undefined)

@@ -80,6 +80,9 @@ export const app: Translation<typeof en> = {
     'Dieser Browser hat keinen Platz mehr für StrataProx. Solange diese Seite offen ist, werden deine Änderungen weiterhin an StrataProx gesendet. Lösch Projekte, die du nicht mehr brauchst.',
   importFailed: 'Import fehlgeschlagen – das aktuelle Projekt wurde nicht geändert',
   topBar: {
+    signedIn: 'Angemeldet:',
+    signedInAs: (name) =>
+      `Angemeldet als ${name}. Was hier getan wird, steht unter diesem Namen im Protokoll.`,
     projectName: 'Projektname',
     pveVersion: 'Proxmox-VE-Version',
     wizard: 'Planung',

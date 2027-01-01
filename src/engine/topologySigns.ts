@@ -1,3 +1,4 @@
+import { isOpenWarning } from './designCheck.ts';
 import { serverStates, type Known } from './serverState.ts';
 import { switchFaces } from './switchFaces.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -188,7 +189,7 @@ export function findingSigns(
   config: ProjectConfig,
   topo: Topology,
 ): FindingSigns {
-  const open = findings.filter((f) => f.status === 'open' && f.severity !== 'info');
+  const open = findings.filter((f) => isOpenWarning(f));
   const placed = open.map((f) => ({ f, places: placesOf(f, config, topo) }));
   return {
     signs: placed.flatMap(({ f, places }) =>

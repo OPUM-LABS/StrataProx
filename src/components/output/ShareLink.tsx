@@ -1,3 +1,4 @@
+import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -35,7 +36,14 @@ export function ShareLink() {
   const linkId = useId();
   const lengthId = useId();
 
-  const project = useMemo(() => pickProjectData(state), [state]);
+  const { findings } = useEvaluation();
+  // What was accepted for something that is no longer there says nothing to anybody.
+  const project = useMemo(() => {
+    const data = pickProjectData(state);
+    const counts = new Set(findings.filter((f) => f.status === 'accepted').map((f) => f.ruleId));
+    const riskAcceptances = Object.fromEntries(Object.entries(data.riskAcceptances).filter(([id]) => counts.has(id))); // prettier-ignore
+    return { ...data, riskAcceptances };
+  }, [state, findings]);
   const options = useMemo(() => ({ servers, guests, names }), [servers, guests, names]);
   const contents = useMemo(
     () => shareContents(sharedProject(project, options)),

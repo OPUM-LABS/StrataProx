@@ -125,6 +125,7 @@ const GOES = [
     'order.own[].id',
   ],
   ...['order.own[].item', 'order.own[].reason', 'order.delivery.contact'],
+  ...['order.sent{}.item', 'order.sent{}.as'],
   ...['order.delivery.address', 'order.delivery.date', 'order.delivery.note', 'order.delivery.to'], // prettier-ignore
   ...['racks.rooms.a[].name', 'racks.rooms.b[].name', 'racks.own[].name'],
   ...['switchFaces.own[].name', 'switchFaces.own[].note'],

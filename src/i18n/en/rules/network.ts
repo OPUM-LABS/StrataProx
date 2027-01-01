@@ -127,6 +127,9 @@ export const network = {
   'network.pair-one-cable': {
     label: 'Switches that act as one have two cables between them',
     title: 'One cable holds two switches together',
+    titlePlain: 'Only one cable between the two switches',
+    detailPlain:
+      'They cannot act as one, so each server uses one of them and changes over only when its own cable goes down. If the cable between the switches breaks, all cables of the servers stay up: nothing changes over, and whatever is used on the other switch is out of reach. Nothing reports a fault either. Plug in a second cable, and make both of them one bundle (LAG).',
     detail:
       'If it fails, each of the two believes that it is alone. Depending on the maker, one of them then switches its ports off, or both go on and the bonds of the servers no longer work. Two cables avoid that.',
   },

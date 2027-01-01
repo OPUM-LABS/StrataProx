@@ -370,7 +370,8 @@ export const checklist = {
       `${osds} OSD${osds === 1 ? '' : 's'} per server, one per data disk, same layout on every server. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
     detailMixed: (hosts: string, replicas: number) =>
       `One OSD per data disk: ${hosts}. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
-    whichComment: '# which disks: by size, model and serial number; a free one has no FSTYPE',
+    whichComment:
+      '# which disks: by size, model and serial number; a free one has no FSTYPE, nor have the lines below it',
     repeatComment: (osds: number) => `#   repeat for each of the ${disks(osds)} on every server`,
     hostComment: (host: string, osds: number, layout: string) =>
       `#   ${host}: ${disks(osds)} (${layout})`,

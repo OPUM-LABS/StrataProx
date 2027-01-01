@@ -514,7 +514,7 @@ function Remove({
     setTests({
       done: [
         ...(tests?.done ?? []),
-        { guest, name, day, result, minutes, ...(note.trim() && { note: note.trim() }) },
+        { guest, name, day, result, minutes, ...(note.trim() && { note: note.trim() }), ...(who.trim() && { who: who.trim() }) }, // prettier-ignore
       ].slice(-MAX_TESTS),
     });
     onDone();

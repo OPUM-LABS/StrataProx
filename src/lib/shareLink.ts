@@ -94,6 +94,7 @@ function forOthers(config: ProjectConfig): ProjectConfig {
   if (c.order) {
     delete c.order.delivery;
     delete c.order.prices;
+    delete c.order.sent;
     if (Object.keys(c.order).length === 0) delete c.order;
   }
   return c;

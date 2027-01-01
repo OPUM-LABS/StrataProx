@@ -65,6 +65,15 @@ export function addGuestVlan(c: ProjectConfig, guests: readonly Guest[] = []): P
   return withVlans(c, [...list, { vlan, name: '', subnet: '' }]);
 }
 
+/**
+ * A subnet that was named after the VLAN goes along with it: 10.10.110.0/24 of VLAN 110 becomes
+ * 10.10.30.0/24 of VLAN 30. Any other stays. Null = nothing to change.
+ */
+export function subnetAlong(subnet: string | undefined, was: number, now: number): string | null {
+  const m = /^(\d+\.\d+)\.(\d+)\.(\d+\/2[4-9])$/.exec(subnet ?? '');
+  return m && Number(m[2]) === was && now <= 255 ? `${m[1]}.${now}.${m[3]}` : null;
+}
+
 export const changeGuestVlan = (
   c: ProjectConfig,
   vlan: number,

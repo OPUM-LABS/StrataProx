@@ -1,3 +1,4 @@
+import { isOpenWarning } from '../../engine/designCheck.ts';
 import { untouched } from '../../lib/untouched.ts';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
@@ -19,8 +20,7 @@ import { ScoreRing } from './ScoreRing.tsx';
 import { scoreVerdict, settled, SEVERITY_STYLE } from './severity.ts';
 import { useRisks } from './useRisks.tsx';
 
-const open = (findings: readonly Finding[]) =>
-  findings.filter((f) => f.status === 'open' && f.severity !== 'info');
+const open = (findings: readonly Finding[]) => findings.filter((f) => isOpenWarning(f));
 /** What the VMs and containers can do something about. */
 const ofGuests = (f: Finding) =>
   f.live === 'guests' || /^(compute|windows)\.|^live\.ram$/.test(f.ruleId);
