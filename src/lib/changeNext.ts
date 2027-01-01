@@ -55,3 +55,15 @@ export function changeNext(
     open: nothing ? 0 : Object.values(of).flat().filter(isOpen).length,
   };
 }
+
+/**
+ * The ticks without those the last read says something against: what is not there is not done. That
+ * the cluster is well is said beside its step only, as an older fault would hold up every change.
+ */
+export const believed = (
+  ticks: Record<string, boolean>,
+  against: Record<string, string>,
+): Record<string, boolean> => {
+  const not = Object.keys(against).filter((k) => k !== 'change.after.health');
+  return not.length === 0 ? ticks : { ...ticks, ...Object.fromEntries(not.map((k) => [k, false])) };
+};

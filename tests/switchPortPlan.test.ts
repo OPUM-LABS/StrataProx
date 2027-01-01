@@ -100,7 +100,7 @@ describe('switch port plan', () => {
     );
     // The link carries what both need, with room for the large packets of the storage.
     expect(lines.filter((l) => /^Switch A,\(\d+\),Switch B,/.test(l))).toHaveLength(2);
-    expect(lines.find((l) => /^Switch A,\(\d+\),Switch B,/.test(l))).toMatch(/,no number,(?:\d+ )*30 40(?: \d+)*,9000,/); // prettier-ignore
+    expect(lines.find((l) => /^Switch A,\(\d+\),Switch B,/.test(l))).toMatch(/,no number[^,]*,(?:\d+ )*30 40(?: \d+)*,9000,/); // prettier-ignore
     // Once somebody said how it is plugged in, the port of the switch stands in front.
     let all = c.switchFaces;
     for (const f of faces) all = asDrawn(withDrawn(all, f), f);

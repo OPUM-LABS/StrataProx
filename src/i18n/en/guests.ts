@@ -360,6 +360,7 @@ export const guests = {
     notYet: 'The servers are not set up yet. Plan the guest now and create it once they run.',
     toPlan: 'To the deployment plan',
     showAnyway: 'Show anyway',
+    onlyHere: 'saved in this browser only, for now',
     autosave: 'all changes saved',
     discard: 'Discard changes',
     discardHint: 'Back to how the guest was when you opened it',
@@ -605,6 +606,12 @@ export const guests = {
       planned: 'Create',
       draft: 'Plan it',
     },
+    /** Its server is being replaced, and what there is of it is on the old disks. */
+    onOldDisks: (host: string) =>
+      `On no server now. What there is of it is on the old disks of ${host}: keep them. A step of the open change brings it back. Do not create it anew.`,
+    onNoServer: (host: string) =>
+      `On no server now: it was taken off ${host}. Its disks are on a storage that is still there. A step of the open change brings it back. Do not create it anew.`,
+    onOldDisksGo: 'To the change',
     text: {
       different: 'The project and the server do not say the same. Which one is right?',
       unread: 'It should be on the servers, but not all of them have been read since.',
@@ -689,6 +696,7 @@ export const guests = {
     disk: 'Main storage',
     of: (used: string, total: string) => `${used} of ${total}`,
     oneDown: 'with one server down',
+    downNow: (hosts: string) => `without ${hosts}, which is off now`,
     diskFree: (tb: string) => `${tb} left`,
     diskOf: (tb: string) => `${tb} in all; the rest is the reserve for failures and growth`,
     realComes: (tb: string) => `${tb} more planned`,
@@ -793,9 +801,9 @@ export const guests = {
     unknown: 'not known',
   },
   table: {
-    emptyWhy: (columns: string, read: boolean) =>
+    emptyWhy: (columns: string, read: boolean, connected: boolean) =>
       read
-        ? `Empty, because the servers did not tell it: ${columns}. The connection still reads with an older script.`
+        ? `Empty, because the servers did not tell it: ${columns}. ${connected ? 'The connection still reads with an older script.' : 'Read them again with the current script.'}`
         : `Empty, because the servers were not read yet: ${columns}.`,
     emptyRenew: 'Set the connection up again',
     emptyRead: 'Read the servers',

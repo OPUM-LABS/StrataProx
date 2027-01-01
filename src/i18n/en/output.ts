@@ -162,6 +162,8 @@ export const output = {
       pass: 'Passed',
       skip: 'Not done',
       skipWhy: 'A test that nobody can do here: write the reason above, then “Not done”.',
+      whichRestore:
+        'No restore is on record here. If you have restored something by hand, write in the note what it was and that it worked. Otherwise test one first: Operation → Backup & loss → “Test a restore”.',
       notKept: 'The note is kept once you choose one of these.',
       skippedOn: (date: string) => `Not done, noted on ${date}`,
       fail: 'Not passed',
@@ -314,8 +316,8 @@ export const output = {
     blanks: {
       fewer: (n: number, planned: number) =>
         `${n} of ${planned} planned disks: with the others still missing, Ceph stays smaller than designed.`,
-      unclear:
-        'Enter the short names, such as nvme0n1 or sdc: by any other name nobody can tell here whether it is one of the disks to keep.',
+      unclear: (example: string) =>
+        `Enter the short names, such as ${example}, or those of /dev/disk/by-id that end with the serial number: by any other name nobody can tell here whether it is one of the disks to keep.`,
       title: 'Fill in, and the commands below are complete',
       sameDisk:
         'The old and the new disk have the same name: look them up again, else the pool replaces the disk with itself.',
@@ -386,6 +388,8 @@ export const output = {
     withoutBackup: {
       gone: (names: string) =>
         `${names}: no backup, and out of reach while its server is off. Its old disks are the only copy, so keep them.`,
+      later: (names: string) =>
+        `${names}: no backup yet, but their disks are on a storage the other servers reach. Back them up as soon as they run there again.`,
       who: (names: string) =>
         `As last read, these have no backup, are in no job, or their last backup failed: ${names}. Back them up first; one that may be lost needs none.`,
       go: 'Back them up',
@@ -532,6 +536,8 @@ export const output = {
       server:
         'A server like the one that failed, if it cannot be repaired. Its parts stand below, under “Already there or not needed”.',
     },
+    likeFor: (model: string, size: string) =>
+      `New disk of the same size: ${size}, such as ${model}`,
     like: (model: string, size: string, disk: string) => `like ${disk}: ${model}, ${size}`,
     show: 'Show the list',
     fileName: 'order',
@@ -550,6 +556,8 @@ export const output = {
     cost: {
       title: 'What it costs',
       text: 'The prices you enter above, for you and the summary on one page. They are not on the order document and never in a shared link. StrataProx adds no VAT: enter all of them without it, or all with it.',
+      vat: 'VAT',
+      vatIs: { open: 'Not said', without: 'Without VAT', with: 'With VAT' },
       currency: 'Currency',
       once: 'Paid once',
       perYear: 'Per year',
@@ -560,7 +568,7 @@ export const output = {
     },
     nothing: 'Nothing to order',
     filesAbove:
-      'The files for Excel, Word and CSV stand beside the list of the change above; what you enter here goes into them.',
+      'The files for Excel and Word stand beside the list of the change above; what you enter here goes into them.',
     inChange: (name: string) => `What “${name}” needs`,
     inChangeText: 'What the design has more of than the cluster that runs.',
     inChangeNone: (name: string) => `“${name}” needs nothing that has to be bought.`,
@@ -650,6 +658,10 @@ export const output = {
       `The firewall is switched on, but does not run: ${servers}`,
     zfsOk: 'Every ZFS pool is online and without errors.',
     /** Only the disks Proxmox VE is on have ZFS. */
+    guestsAway: (gone: number, there: number) =>
+      there === 0
+        ? `None of the ${gone} guests was found on the servers`
+        : `${gone} guests are no longer on the servers; ${there} were found`,
     uncoveredAccepted: (n: number) =>
       n === 1
         ? '1 guest is in no backup job: accepted in the design check.'
@@ -1081,6 +1093,8 @@ export const output = {
       packageConfiguration: 'The configuration files of the servers are in it too, as planned.',
       packageEarly: 'It holds what is known now. Download it again once the record is signed.',
       getPackage: 'Download the package',
+      signOpen: (what: string) =>
+        `This is still open, and whoever signs should know it:\n\n${what}\n\nSign all the same?`,
       isSigned: 'It is signed',
       signedOn: (day: string) => `Signed on ${day}.`,
       items: {

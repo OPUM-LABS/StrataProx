@@ -10,6 +10,8 @@ export const summary = {
     backup: 'Backup & operations',
   },
   labels: {
+    accounts: 'Accounts of the admins',
+    haOf: 'Watched by HA',
     timeServers: 'Time servers',
     topology: 'Topology',
     nodes: 'Servers',

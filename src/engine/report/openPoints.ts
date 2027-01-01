@@ -23,13 +23,18 @@ export interface OpenPoint {
 }
 
 /** Those that need somebody and a day; a warning is resolved or accepted, a step is done. */
-export const NEEDS_SOMEBODY: ReadonlySet<OpenPoint['kind']> = new Set(['change', 'broken', 'missing', 'test']); // prettier-ignore
+export const NEEDS_SOMEBODY: ReadonlySet<OpenPoint['kind']> = new Set(['change', 'broken', 'missing', 'nobody', 'test', 'unchecked']); // prettier-ignore
 /** Somebody sees to it until a day that is still to come. */
 export const isSeenTo = (p: Pick<OpenPoint, 'who' | 'until'>, today: string): boolean =>
   p.who !== '' && p.until !== null && p.until >= today;
 
 /** Its text without what changes from read to read: how full, how long ago. */
+/** Any address in it, or the words that stand for one in a paper. */
+const ADDRESSES = new RegExp(`(?:\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d+)?(?:, )?)+|${Object.values(MESSAGES).map((m) => m.engine.report.state.anAddress).join('|')}`, 'g'); // prettier-ignore
 export const pointKey = (kind: string, text: string): string =>
+  oldKey(kind, text.replace(ADDRESSES, '@'));
+/** As it was kept before 2027. */
+const oldKey = (kind: string, text: string): string =>
   `${kind}:${text.replace(/\d+([.,]\d+)?(?=\s?(%|[KMGT]i?B\b|\p{L}+ ago|hour|day|year|Stunde|Tag|Jahr))/gu, '#')}`.slice(0, 200); // prettier-ignore
 
 export function openPoints(c: Context, now: number): OpenPoint[] {
@@ -44,7 +49,7 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   ) => {
     // prettier-ignore
     const key = own.id ? `${kind}:${own.id}`.slice(0, 200) : pointKey(kind, text);
-    const note = notes[key];
+    const note = notes[key] ?? (own.id ? undefined : notes[oldKey(kind, text)]);
     if (note?.settled || out.some((o) => o.key === key)) return;
     out.push({ key, kind, text, who: note?.who || own.who || '', until: note?.until ?? own.until ?? null, ...(own.finding && { finding: own.finding }) }); // prettier-ignore
   };

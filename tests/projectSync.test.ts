@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KEPT_NEWEST, Projects } from '../service/projects.ts';
 import { ServiceError } from '../service/servers.ts';
-import { createProjectLibrary, LIBRARY_KEY } from '../src/store/projectLibrary.ts';
+import { createProjectLibrary, LIBRARY_KEY, projectKey } from '../src/store/projectLibrary.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
 import { createProjectSync, Offline, SYNC_KEY, type ProjectApi } from '../src/store/projectSync.ts';
 
@@ -416,6 +416,33 @@ describe('a browser that has lost something', () => {
     await b.sync.pass();
     await b.sync.pass();
     expect(nodesIn(projects).sort()).toEqual([4, 7]);
+  });
+
+  it('fetches a project again whose place in the browser is empty, also one that is not open', async () => {
+    const { projects, api, a } = await kept();
+    const id = projects.list().projects[0]!.id;
+    a.lib.create();
+    a.store.getState().updateMeta({ name: 'Other' });
+    await a.sync.pass();
+    a.storage.removeItem(projectKey(id));
+    const b = again(api, a.storage);
+    expect(b.lib.read(id)).toBeNull();
+    await b.sync.pass();
+    expect(b.lib.read(id)!.config.cluster.nodeCount).toBe(5);
+    expect(b.lib.list().map((p) => p.name).sort()).toEqual(['Main', 'Other']); // prettier-ignore
+    expect(projects.list().projects).toHaveLength(2);
+  });
+
+  it('leaves no empty project behind once the others are back', async () => {
+    const { projects, api, a } = await kept();
+    // The storage was cleared, and another tab has written its state again.
+    for (const k of a.storage.keys()) if (k !== SYNC_KEY) a.storage.removeItem(k);
+    const b = again(api, a.storage);
+    await b.sync.pass();
+    await b.sync.pass();
+    expect(b.lib.list().map((p) => p.name)).toEqual(['Main']);
+    expect(b.sync.view().local).toEqual([]);
+    expect(projects.list().projects.map((p) => p.name)).toEqual(['Main']);
   });
 
   it('still deletes what somebody deletes, also when the service was away', async () => {

@@ -51,6 +51,7 @@ const RISKY: ReadonlySet<HelpId> = new Set<HelpId>([
     'osdsDown',
     'osdsMissing',
     'attacked',
+    'guestsGone',
   ] as const),
 ]);
 
@@ -96,7 +97,8 @@ export function guestsOfRound(
   /** Of the project: they say where the disks are. */
   known: readonly Guest[] = [],
 ): { guests: RoundGuest[]; short: { host: string; gb: number }[] } {
-  const list = serverUpdates(config, servers);
+  const off = offNow(servers);
+  const list = serverUpdates(config, servers).filter((s) => !off.has(s.host));
   const reads = currentReads(servers);
   const running = (readGuests(config, servers)?.guests ?? []).filter((g) => g.running);
   const copies = new Map<number, string>();
@@ -149,6 +151,23 @@ export function guestsOfRound(
 
 const hasThirdVote = (config: ProjectConfig) => config.cluster.qdevice === 'available';
 
+/**
+ * Servers that are off already, when nobody may take another one out: the updates need all of them,
+ * and with one more away the others would lose the majority and stop everything. Pure.
+ */
+export function offBefore(config: ProjectConfig, servers: Servers, only?: number): string[] {
+  const off = offNow(servers);
+  const nodes = allNodes(config).map((n) => currentReads(servers)[String(n.index)]?.host ?? n.hostname); // prettier-ignore
+  const away = nodes.filter((h) => off.has(h));
+  if (away.length === 0) return [];
+  if (only === undefined) return away;
+  const mine = currentReads(servers)[String(only)]?.host ?? allNodes(config)[only - 1]?.hostname;
+  // To work on the one that is off takes nothing away.
+  if (mine && off.has(mine)) return [];
+  const votes = nodes.length + (hasThirdVote(config) ? 1 : 0);
+  return votes - away.length - 1 < Math.floor(votes / 2) + 1 ? away : [];
+}
+
 /** What has to be well before a server may be missing. */
 export function beforeRound(
   project: Pick<
@@ -171,10 +190,13 @@ export function beforeRound(
   const add = (state: CheckLine['state'], text: string) => lines.push({ state, text });
   const names = (some: ServerUpdates[]) => some.map((s) => s.host).join(', ');
 
+  const off = offNow(project.servers);
   const old = list.filter((s) => {
     const at = reads[String(s.node)]?.collectedAt;
     return !at || !(now - Date.parse(at) <= FRESH_MS);
   });
+  const away = offBefore(config, project.servers, only);
+  if (away.length > 0) add('fail', only === undefined ? t.away(away.join(', ')) : t.awayOne(away.join(', '))); // prettier-ignore
   if (old.length > 0) add('fail', t.oldRead(names(old)));
   else add('pass', t.read);
 
@@ -200,11 +222,11 @@ export function beforeRound(
   const its = list.filter((s) => only === undefined || s.node === only).map((s) => s.host);
   for (const s of short) if (its.includes(s.host)) add('fail', t.short(s.host, s.gb));
   // Whoever works with them has to know before it starts, not when they are gone.
-  const off = guests.filter((g) => g.how === 'stop' && its.includes(g.node));
-  if (off.length > 0)
-    add('unknown', t.off(off.map((g) => `${g.name || g.id} (${g.id}, ${g.node})`).join(', ')));
+  const stop = guests.filter((g) => g.how === 'stop' && its.includes(g.node));
+  if (stop.length > 0)
+    add('unknown', t.off(stop.map((g) => `${g.name || g.id} (${g.id}, ${g.node})`).join(', ')));
   if (list.length > 1 && !short.some((s) => its.includes(s.host)))
-    add('pass', off.length > 0 ? t.roomOthers : t.room);
+    add('pass', stop.length > 0 ? t.roomOthers : t.room);
   if (list.length === 2 && !hasThirdVote(config)) add('fail', t.twoServers);
   if (!updates) return lines;
 
@@ -215,7 +237,7 @@ export function beforeRound(
     if (u.removes.includes('proxmox-ve')) add('fail', t.removesPve(s.host));
     if (u.looked && now - Date.parse(u.looked) > LOOKED_MS) add('fail', t.looked(s.host));
   }
-  const silent = list.filter((s) => reads[String(s.node)] && !s.updates);
+  const silent = list.filter((s) => reads[String(s.node)] && !s.updates && !off.has(s.host));
   if (silent.length > 0) add('unknown', t.silent(names(silent)));
   return lines;
 }

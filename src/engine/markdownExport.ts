@@ -54,8 +54,10 @@ const itemLines = ({ items }: Finding) =>
 export type ExportProject = Pick<
   ProjectData,
   'config' | 'riskAcceptances' | 'checklistState' | 'servers'
-> &
-  Partial<
+> & {
+  /** The customer the scripts are called after (lib/paperCustomer.ts). */
+  whose?: string;
+} & Partial<
     Pick<
       ProjectData,
       | 'guests'
@@ -149,7 +151,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   const d = plan.derived;
   const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers, project.guests, project.moves); // prettier-ignore
   const ha = haReadiness(config, d, evaluation, locale);
-  const dp = buildDeploymentPlan(config, plan, locale, servers);
+  const dp = buildDeploymentPlan(config, plan, locale, servers, false, project.whose);
   const progress = planProgress(dp, checklistState);
   const isCluster = dp.nodes.length > 1;
   const out: string[] = [];

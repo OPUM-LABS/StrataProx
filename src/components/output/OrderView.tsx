@@ -1,9 +1,7 @@
+import { orderOfChange, failedDisks } from '../../lib/orderOfChange.ts';
 import { Info } from '../ui/Info.tsx';
-import { repairNeeds } from '../../lib/repairNeeds.ts';
 import { withSwitchOwned } from '../../model/order.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import { dataPools } from '../../engine/poolRepair.ts';
-import { currentReads } from '../../model/serverFacts.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { rackOpen } from '../../engine/openItems.ts';
@@ -21,7 +19,6 @@ import {
 } from '../../engine/billOfMaterials.ts';
 import { cableRuns, fibreChannel, type Cable } from '../../engine/cables.ts';
 import { boughtCables } from '../../engine/orderCables.ts';
-import { changeOrder, withBootRead } from '../../engine/changePlan.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -236,27 +233,9 @@ function OrderOfChange({ change }: { change: Change }) {
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const of = (l: Locale, forSales = false) =>
-    changeOrder(
-      withBootRead(change.before, servers),
-      withBootRead(target, servers),
-      l,
-      forSales,
-      servers,
-    );
-  /** Of the pool with the failed disk: those that report trouble, to order the same. */
-  const failed = useMemo(() => {
-    const { repair } = change;
-    const facts = repair && currentReads(servers)[String(repair.node)];
-    // Both of the mirror, as nobody read which one failed: the new one has to be as large.
-    if (repair?.kind === 'boot-disk') {
-      const system = facts?.diskUse?.find((u) => u.kind === 'system')?.disks ?? [];
-      return facts?.disks.filter((d) => system.includes(d.name)) ?? [];
-    }
-    if (repair?.kind !== 'pool-disk') return [];
-    const pool = facts && dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
-    return facts?.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name)) ?? [];
-  }, [change, servers]);
-  const needs = change.repair?.kind === 'server' ? repairNeeds({ config: target, servers, guests, change }, change.repair.node, locale) : []; // prettier-ignore
+    orderOfChange(change, { config: target, servers, guests }, l, forSales);
+  /** To order the same: nobody read which one of a mirror failed, so both are named. */
+  const failed = useMemo(() => failedDisks(change, servers), [change, servers]);
   // Lines of one's own stand below, where they are written.
   const lines = of(locale).filter((l) => l.group !== 'own');
   return (
@@ -268,13 +247,6 @@ function OrderOfChange({ change }: { change: Change }) {
       {change.repair ? (
         <>
           <p className="text-sm">{o.repair[change.repair.kind === 'server' ? 'server' : 'disk']}</p>
-          {needs.length > 0 && (
-            <ul className="list-disc pl-5 text-sm font-medium">
-              {needs.map((x) => (
-                <li key={x.item}>{`${x.count} × ${x.item}`}</li>
-              ))}
-            </ul>
-          )}
           {waitingChanges(change).map((w) => (
             <p key={w.change.name} className="text-sm">
               {t.projects.change.paused.order(w.change.name)}
@@ -291,12 +263,16 @@ function OrderOfChange({ change }: { change: Change }) {
           {lines.length > 0 && (
             <ul className="list-disc pl-5 text-sm">
               {lines.map((l) => (
-                <li key={l.id}>
+                <li
+                  key={l.id}
+                  className={/^(boot-new|failed-disk)/.test(l.id) ? 'font-medium' : ''}
+                >
                   {l.count} × {t.common.num(l.item)}
                 </li>
               ))}
             </ul>
           )}
+          {lines.length > 0 && <OrderDownloads lines={(l) => of(l, true)} />}
         </>
       ) : lines.length === 0 ? (
         <p className="text-sm">{o.inChangeNone(change.name)}</p>
@@ -342,6 +318,7 @@ function Costs({ lines }: { lines: BomLine[] }) {
   const names = t.engine.report.page.groups;
   const config = useProject((s) => s.config);
   const setCurrency = useProject((s) => s.setCurrency);
+  const setVat = useProject((s) => s.setVat);
   const updateReport = useProject((s) => s.updateReport);
   const b = budget(config, lines);
   const sum = (n: number) => money(n, b.currency, locale);
@@ -357,6 +334,15 @@ function Costs({ lines }: { lines: BomLine[] }) {
         value={b.currency}
         onChange={setCurrency}
         options={CURRENCIES.map((x) => ({ value: x, label: x }))}
+      />
+      <Segmented
+        label={c.vat}
+        value={config.order?.vat ?? ''}
+        onChange={(vat) => setVat(vat === '' ? undefined : vat)}
+        options={(['', 'without', 'with'] as const).map((x) => ({
+          value: x,
+          label: c.vatIs[x || 'open'],
+        }))}
       />
       {rows.length > 0 && (
         <dl className="grid max-w-md grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 text-sm">
@@ -493,16 +479,16 @@ function Line({
             <ValidatedInput
               value={l.model ?? ''}
               parse={parseModel}
-              onCommit={(model) => setModel(l.id, model)}
+              onCommit={(model) => setModel(l.key ?? l.id, model)}
               placeholder={o.model}
               ariaLabel={o.modelAria(item)}
               className="text-xs"
             />
           )}
           {!l.there && prices && (
-            <Price line={l.id} item={item} yearly={isYearly(l)} count={l.count} />
+            <Price line={l.key ?? l.id} item={item} yearly={isYearly(l)} count={l.count} />
           )}
-          {l.model && l.group !== 'licences' && <Exact line={l.id} item={item} />}
+          {l.model && l.group !== 'licences' && <Exact line={l.key ?? l.id} item={item} />}
         </div>
         <Button
           icon={

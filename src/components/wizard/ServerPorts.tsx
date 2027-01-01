@@ -1033,15 +1033,20 @@ function SeveralCard({
 }
 
 /** Which server has other ports than the rest. At least one is left that has the common ones. */
-export function OtherPorts() {
+export function OtherPorts({
+  above = false,
+}: {
+  /** On top, where only that they differ is said. */ above?: boolean;
+}) {
+  // prettier-ignore
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeHardware);
   const o = useT().wizard.ownServers;
   const hosts = allNodes(config);
   const shared = sharedPortNodes(config);
-  if (hosts.length < 2) return null;
+  if (hosts.length < 2 || (above && shared.length < 2)) return null;
   return (
-    <label className="relative inline-flex items-center">
+    <label className="relative inline-flex w-fit items-center">
       <Plus className="pointer-events-none absolute left-2.5 h-4 w-4" aria-hidden />
       <select
         data-field="network.nodePorts"

@@ -68,6 +68,16 @@ export function boundTo(config: ProjectConfig, guest: Guest | undefined): string
     .map((p) => p.id);
 }
 
+/**
+ * Whether the others reach every disk of this guest without the server it was on. `local-zfs` and
+ * the like have the same name on all of them, and on each other disks: that counts as not reached.
+ */
+export function reachedByOthers(config: ProjectConfig, guest: Guest | undefined): boolean {
+  const kinds = new Map(planStorages(config).map((s) => [s.id, s.kind as string]));
+  const ids = guest ? guestStorageIds(guest) : [];
+  return ids.length > 0 && ids.every((id) => SHARED.has(kinds.get(id) ?? '') && kinds.get(id) !== 'zfs-replication'); // prettier-ignore
+}
+
 /** Guests of the project with a disk on a storage that is in one server only. */
 export function guestsOnOne(
   config: ProjectConfig,
@@ -93,4 +103,13 @@ export const takeOverCommands = (host: string, to: string, guests: readonly Lost
       `mv /etc/pve/nodes/${host}/${folder(g)}/${g.id}.conf /etc/pve/nodes/${to}/${folder(g)}/   # ${g.name}`,
       `${g.type === 'vm' ? 'qm' : 'pct'} start ${g.id}`,
     ])
+    .join('\n');
+
+/**
+ * Takes guests off a server that is dead for good, so that they can be restored elsewhere under the
+ * number they had. Their files stay, for whoever needs to look.
+ */
+export const takeOffCommands = (host: string, guests: readonly LostGuest[]): string =>
+  guests
+    .map((g) => `mv /etc/pve/nodes/${host}/${folder(g)}/${g.id}.conf /root/   # ${g.name}`)
     .join('\n');

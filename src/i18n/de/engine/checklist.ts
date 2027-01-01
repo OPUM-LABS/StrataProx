@@ -117,7 +117,8 @@ export const checklist: Translation<typeof en> = {
       heading: (name, total, speeds) =>
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
       native: 'ohne Nummer',
-      proposed: 'Vorschlag von StrataProx',
+      proposed:
+        'Vorschlag von StrataProx, kann sich mit der nächsten Änderung verschieben, bis du unter Netzwerk auf „Diese Ports behalten“ klickst',
     },
     csvHeader: [
       'Switch',
@@ -134,6 +135,8 @@ export const checklist: Translation<typeof en> = {
     ],
     cable: 'Kabel und Modul',
     statusTitle: 'Status',
+    unread: 'sein Server wurde noch nicht gelesen',
+    workedOut: 'aus der Planung abgeleitet, nicht gelesen: Prüf es am Switch',
     notThere: 'beim letzten Lesen nicht auf dem Server',
     suggested:
       'Ein Port in Klammern ist ein Vorschlag von StrataProx, wie im Bild: Noch niemand hat eingetragen, welche Ports der Switch wirklich hat. Hol das unter Netzwerk → Switches & Kabel nach, bevor du die Kabel einsteckst.',
@@ -141,6 +144,10 @@ export const checklist: Translation<typeof en> = {
       'Noch niemand hat gesagt, welche Ports die Switches haben, darum nennen diese Tabellen keine: Trag sie unter Netzwerk → Switches & Kabel ein.',
     assumed:
       'Steht in der ersten Spalte keine Nummer, ist noch nicht bekannt, welche Ports der Switch hat: Trag sie unter Netzwerk → Switches & Kabel ein.',
+    spares:
+      '„keine (Reserve)“: Das Gerät hat zwei Kabel, und eines wartet, bis das andere ausfällt. Dafür keine LAG am Switch; im Gerät kommen beide Ports in einen Bond „active-backup“.',
+    noWayOut: (letter) =>
+      `Von Switch ${letter} führt kein Kabel zu den anderen oder zum Router: Ohne eines erreicht niemand die Fernwartung von aussen. Plan es unter Netzwerk → Switches & Kabel.`,
     listingTitle: 'Port-Plan',
   },
   'prep.mesh-cabling': {
@@ -667,8 +674,8 @@ export const checklist: Translation<typeof en> = {
     },
     server: {
       title: (host) => `Failover-Test: ${host} fällt aus`,
-      action: (host) =>
-        `${host} über sein BMC hart ausschalten (kein sauberes Herunterfahren) und von einem anderen Server aus beobachten.`,
+      action: (host, bmc) =>
+        `${bmc ? `${host} über sein BMC hart ausschalten` : `Den Netzschalter von ${host} gedrückt halten, bis er aus ist`} (kein sauberes Herunterfahren), und von einem anderen Server aus beobachten.`,
       recover: (host, ceph) =>
         `${host} wieder einschalten; er muss dem Cluster wieder beitreten${ceph ? ' und `ceph -s` muss wieder HEALTH_OK zeigen' : ''}. Notieren, wie lange HA gebraucht hat.`,
     },
@@ -862,7 +869,7 @@ export const checklist: Translation<typeof en> = {
   'security.ssh': {
     title: 'SSH nur mit Schlüsseln erlauben (jeder Server)',
     detail: (cluster) =>
-      `Zuerst den SSH-Schlüssel jedes Admins auf die Server bringen und testen; erst dann die Passwörter abschalten, mit einer zweiten offenen Sitzung. root bleibt mit Schlüssel erlaubt${cluster ? ', weil sich die Server so untereinander erreichen (Migration, Replikation, Konsolen); die Schlüssel gelten im ganzen Cluster, ein Server genügt also zum Kopieren' : ''}. Klappt eine Anmeldung nicht, nimmt die Konsole des Servers weiterhin das Passwort.`,
+      `Zuerst den SSH-Schlüssel jedes Admins auf die Server bringen und testen; erst dann die Passwörter abschalten, mit einer zweiten offenen Sitzung. root bleibt mit Schlüssel erlaubt${cluster ? ', weil sich die Server so untereinander erreichen (Migration, Replikation, Konsolen); die Schlüssel gelten im ganzen Cluster, ein Server genügt also zum Kopieren' : ''}. Klappt eine Anmeldung nicht, nimmt die Konsole des Servers weiterhin das Passwort. Die Knöpfe von StrataProx, die nach dem root-Passwort fragen, gehen dann nicht mehr: Es zeigt stattdessen die Befehle, die du selbst ausführst. Was über eine Verbindung gelesen wird, läuft weiter.`,
     copy: '# vom Computer jedes Admins, mit dem eigenen Schlüssel',
     tryKey: '# muss den Hostnamen zeigen, ohne nach dem root-Passwort zu fragen',
     apply: '# auf jedem Server',

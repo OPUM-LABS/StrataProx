@@ -104,6 +104,8 @@ export const clusterImport = {
   noCephNetwork:
     'The networks of Ceph. This file comes from an older script; run the current one, or enter them.',
   time: (list: string) => `Time servers: ${list}`,
+  dnsOwn: (dns: string, planned: string) =>
+    `DNS server: the servers ask ${dns}, which the design cannot hold. ${planned} is only a suggestion: enter the one they get their names from`,
   timeDebian: 'The servers get the time from those of Debian, on the internet',
   timeDiffers: (list: string) =>
     `Not every server asks the same time servers. The plan has all of them: ${list}`,

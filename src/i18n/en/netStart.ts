@@ -2,6 +2,13 @@
 export const netStart = {
   intro: 'Say what you have and choose a way. StrataProx plans the rest from that.',
   have: {
+    moved: (n: number) =>
+      n === 1
+        ? '1 cable goes to another switch port now'
+        : `${n} cables go to other switch ports now`,
+    movedText: (names: string) =>
+      `By this edit: ${names}. The ports are only proposed so far. If they are plugged in already, or you have printed the port plan, undo the edit, press “Keep these ports” and do it again.`,
+    keepNow: 'Keep the ports as they are now',
     title: 'What do you have?',
     question: 'Look at the devices or their data sheets. What you do not know yet can wait.',
     unknown: 'I do not know yet',

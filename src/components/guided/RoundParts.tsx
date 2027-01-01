@@ -1,3 +1,4 @@
+import { mostGuestsGone } from '../../lib/operation.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
@@ -129,11 +130,14 @@ export function Empty({
   const mine = round.guests.filter((g) => g.node === host);
   const by = (how: (typeof mine)[number]['how']) => mine.filter((g) => g.how === how);
   const blocks = emptyBlocks(round, host, config);
+  /** The read found hardly any of the guests: then it does not say that this server is empty. */
+  const guests = useProject((s) => s.guests);
+  const unsure = mostGuestsGone({ config, servers, guests }) !== null;
   return (
     <>
       <Texts
         lines={[
-          mine.length === 0 ? t.empty.none : t.empty.text(mine.length),
+          mine.length > 0 ? t.empty.text(mine.length) : unsure ? t.empty.unsure : t.empty.none,
           ...(by('ha').length > 0 ? [t.empty.ha(by('ha').length)] : []),
           ...(by('move').length > 0 ? [t.empty.move(by('move').length)] : []),
           ...(mine.some((g) => g.how !== 'stop' && g.type === 'container')
@@ -176,12 +180,12 @@ export function Empty({
         label={
           still.length > 0
             ? t.empty.anyway
-            : mine.length === 0 || went || seen !== null
+            : went || (!unsure && (mine.length === 0 || seen !== null))
               ? t.empty.done
               : t.empty.unseen
         }
         onNext={() => onNext(still)}
-        quiet={mine.length > 0 && !went && (seen === null || still.length > 0)}
+        quiet={!went && (unsure || (mine.length > 0 && (seen === null || still.length > 0)))}
       />
     </>
   );

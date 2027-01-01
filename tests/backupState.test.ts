@@ -222,7 +222,9 @@ describe('in a project', () => {
     expect(item('guests').state).toBe('ok');
     p.servers['1']!.stored![0]!.guests.pop();
     for (const n of ['2', '3']) p.servers[n]!.stored = [];
-    expect(item('guests')).toMatchObject({ state: 'missing', why: 'unusable' });
+    // In a job, but without any backup: gone after a loss like one that is in none.
+    expect(item('guests').state).toBe('missing');
+    expect(item('guests').why).toBeUndefined();
     expect(item('guests').names).toHaveLength(1);
     p.backupServer = facts();
     expect(item('offsite').state).toBe('ok');

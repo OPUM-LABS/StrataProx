@@ -42,12 +42,12 @@ export function portSets(c: Config): PortsOf[] {
   const own = new Map<string, number[]>();
   const like = (n: { nicGroups: readonly NicGroup[] }) => JSON.stringify(n.nicGroups.map((g) => [g.count, g.speed, g.rdma ?? false])); // prettier-ignore
   for (const node of nodesWithOwnPorts(c)) {
-    const { nicGroups, portLayout, cables, jack } = c.network.nodePorts![String(node)]!;
+    const { nicGroups, portLayout, cables, jack, apart } = c.network.nodePorts![String(node)]!;
     const rows = nicGroups.map((g) => [g.count, g.speed, g.rdma ?? false]);
     // Just named as different, and nobody has said how yet: each is asked about by itself.
     const fresh = JSON.stringify(rows) === like(c.network);
     const key = JSON.stringify([
-      fresh ? node : 0,
+      apart ?? (fresh ? node : 0),
       rows,
       portLayout,
       Object.entries(cables ?? {}).sort(),

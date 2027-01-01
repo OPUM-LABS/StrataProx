@@ -146,13 +146,21 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   };
   /** The one that was downloaded last is what lies on the table; without one, it is that of now. */
   const sign = () => {
+    const open = list.filter((i) => !i.done && i.id !== 'record' && i.id !== 'filed');
+    if (open.length > 0 && !window.confirm(t.signOpen(open.map((i) => `• ${t.items[i.id].title}`).join('\n')))) return; // prettier-ignore
     const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
     setSigned(localDay(), packRecord(handoverRecord(project, { locale, brand })));
   };
   const savePackage = async () => {
     const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
     const scan = signed ? await signedScan(projectLibrary().getIndex().activeId, t.scanFile) : null;
-    const files = await handoverPackage(project, { locale, brand, picture: wordPicture, scan });
+    const files = await handoverPackage(project, {
+      locale,
+      brand,
+      picture: wordPicture,
+      scan,
+      name: paperName(project.config.meta.name),
+    });
     if (!signed) keepRecord(packRecord(handoverRecord(project, { locale, brand })));
     downloadBytes(packageName(paperName(project.config.meta.name), locale), createZip(files), 'application/zip'); // prettier-ignore
   };

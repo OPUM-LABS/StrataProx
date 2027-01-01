@@ -24,7 +24,7 @@ interface ChangeNews {
 
 /** All of a project but when it was saved: an edit that was taken back leaves it as it was. */
 export const lookOf = (p: ProjectData): string =>
-  JSON.stringify({ ...p, servers: null, config: { ...p.config, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
+  JSON.stringify({ ...p, servers: null, config: { ...p.config, report: null, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
 
 const KEY = 'strataprox:cancelled-change';
 /** For this window only: after a reload it is still there, and gone with the window. */

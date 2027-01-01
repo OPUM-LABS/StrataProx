@@ -1,3 +1,4 @@
+import { orderOfChange } from '../../lib/orderOfChange.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import {
@@ -9,7 +10,6 @@ import {
 import { ArrowRight, FileArchive, FileJson, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
-import { changeOrder } from '../../engine/changePlan.ts';
 import { exportFiles, isInUse, zipFileName } from '../../engine/exportBundle.ts';
 import { buildReport } from '../../engine/report/build.ts';
 import { builtConfig, describedProject } from '../../engine/asBuilt.ts';
@@ -53,7 +53,7 @@ export function PassOnCard() {
   /** What the sales department is to order, in their words. */
   const lines = (l: Locale) =>
     change
-      ? changeOrder(change.before, config, l, true, project.servers)
+      ? orderOfChange(change, project, l, true)
       : billOfMaterials(builtConfig(config, project), network, l, { forSales: true });
   const wanted = toOrder(lines(ui));
 

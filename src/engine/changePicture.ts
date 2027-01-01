@@ -137,6 +137,11 @@ export function changePicture(
             to: b.get(k) ?? null,
           };
         }),
+      // Who gets in, and which VMs HA watches: no size, and still a part of what differs.
+      ...[
+        [t.labels.accounts, ...[before, target].map((c) => c.security.admins.join(', '))] as const, // prettier-ignore
+        [t.labels.haOf, ...[guests?.before, guests?.after].map((g) => (g ?? []).filter((x) => x.ha && !x.draft).map((x) => x.name || String(x.id)).join(', '))] as const, // prettier-ignore
+      ].flatMap(([label, from, to]) => (from === to ? [] : [{ group: t.groups.backup, label: label!, from: from || null, to: to || null }])), // prettier-ignore
       ...(guests
         ? guestFacts(target, guests.before, guests.after, locale).map(({ label, from, to }) => ({ group: MESSAGES[locale].guests.title, label, from, to })) // prettier-ignore
         : []),

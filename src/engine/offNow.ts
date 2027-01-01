@@ -7,7 +7,7 @@ import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 export function offNow(servers: Record<string, ServerFacts>): ReadonlySet<string> {
   const reads = Object.values(currentReads(servers));
   const at = (f: ServerFacts) => Date.parse(f.collectedAt) || 0;
-  const told = reads.filter((f) => f.live.online !== null);
+  const told = reads.filter((f) => (f.live as ServerFacts['live'] | undefined)?.online != null);
   const newest = told.toSorted((a, b) => at(b) - at(a))[0];
   if (!newest) return new Set();
   // One that was taken out while it was off stands in no list any more: its old read names the cluster.

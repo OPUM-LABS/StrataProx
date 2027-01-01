@@ -36,14 +36,20 @@ export const isAdmin = me.role === 'admin';
 export const readsBare = canDeploy && isAdmin;
 
 const CHECK_MS = 5 * 60_000;
+/** Written when somebody signs out, so that the other tabs look at once. */
+const SESSION_KEY = 'strataprox:session';
 
 /** True once the service no longer knows the session. */
 export function useSignedOut(): boolean {
   const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
     if (!hasService) return;
-    const check = () => {
-      if (document.visibilityState !== 'visible') return;
+    /** In another tab somebody signed out or in: both tabs have the same session. */
+    const told = (e: StorageEvent) => {
+      if (e.key === SESSION_KEY) check(true);
+    };
+    const check = (now: unknown = false) => {
+      if (now !== true && document.visibilityState !== 'visible') return;
       fetch('./api/session', { cache: 'no-store' }).then(
         (r) => setSignedOut(r.status === 401),
         () => {
@@ -53,7 +59,9 @@ export function useSignedOut(): boolean {
     };
     const timer = window.setInterval(check, CHECK_MS);
     document.addEventListener('visibilitychange', check);
+    window.addEventListener('storage', told);
     return () => {
+      window.removeEventListener('storage', told);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', check);
     };
@@ -73,6 +81,7 @@ export async function signOut(): Promise<void> {
   window.dispatchEvent(new Event(SIGNED_OUT));
   try {
     await fetch('./api/logout', { method: 'POST' });
+    localStorage.setItem(SESSION_KEY, new Date().toISOString());
   } finally {
     toLogin();
   }

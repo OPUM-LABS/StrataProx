@@ -256,6 +256,8 @@ export const guided: Translation<typeof en> = {
       title: 'Mach deine Arbeit am Server',
       text: 'Schau nochmals, dass kein Gast mehr darauf läuft: Dann merkt niemand, wenn er aus ist.',
       full: 'Darauf liefen noch Gäste. Schau nach, bevor du ihn ausschaltest.',
+      off: 'Er ist aus. Mach deine Arbeit, dann schalt ihn wieder ein.',
+      on: 'Er antwortet wieder. Ist die Arbeit getan, mach weiter: StrataProx prüft ihn.',
       back: 'Dann ist alles wieder wie vorher.',
     },
     stillText: (names) =>
@@ -352,6 +354,10 @@ export const guided: Translation<typeof en> = {
         `${host}: Das Update würde Proxmox VE selbst entfernen. Die Paketquellen sind falsch; berichtige sie vor allem anderen.`,
       looked: (host) =>
         `${host} hat seit Tagen nicht nach Updates gesucht, es können also mehr warten. Prüf seine Paketquellen und sein Abonnement.`,
+      away: (hosts) =>
+        `${hosts} ist aus. Nimm jetzt keinen weiteren Server weg: Die anderen würden die Mehrheit verlieren, und alles stünde still. Zuerst muss er zurück sein oder ersetzt werden.`,
+      awayOne: (hosts) =>
+        `${hosts} ist schon aus. Fehlt noch ein Server, verlieren die anderen die Mehrheit, und alles steht still. Zuerst muss er zurück sein oder ersetzt werden.`,
       silent: (hosts) =>
         `Was wartet, ist nicht bekannt: ${hosts}. Die Runde funktioniert trotzdem.`,
     },
@@ -399,6 +405,8 @@ export const guided: Translation<typeof en> = {
       back: 'Gäste zurückholen',
     },
     empty: {
+      unsure:
+        'Beim letzten Lesen war kaum einer der Gäste zu finden, also weiss niemand, ob auf ihm etwas läuft. Schau selbst nach, bevor du weitermachst.',
       none: 'Kein Gast läuft darauf.',
       text: (n) => (n === 1 ? '1 Gast läuft darauf.' : `${n} Gäste laufen darauf.`),
       ha: (n) =>

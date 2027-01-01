@@ -78,6 +78,8 @@ export const bom: Translation<typeof en> = {
   bootSsd: (size) => `Boot-SSD, ${size}`,
   bootKit: (size) => `Boot-Kit mit RAID 1 (z. B. BOSS-Karte), 2 × ${size}`,
   askAsOne: 'Sollen die beiden Switches als einer arbeiten (Stacking oder MLAG)?',
+  askModel:
+    'Der Händler braucht Marke und Modell des vorhandenen Switches: Trag sie unter Netzwerk → Was hast du? ein.',
   askJack: 'Welche Anschlüsse haben die Netzwerkkarten, SFP+ oder RJ45?',
   switchPorts: (ports, switches) =>
     `${switches === 1 ? '' : 'je '}${ports} für die Server (Port für Port auf der Seite „Switches & Kabel“ und im Dokument unter „Switch-Ports“)`,
@@ -90,8 +92,7 @@ export const bom: Translation<typeof en> = {
   switchBetween: (n, port) => `dazu ${n} × ${port} zum anderen Switch`,
   switchUplinks:
     'dazu freie Ports für den Weg zu weiteren Switches oder zum Provider, wo es ihn gibt',
-  switchEntered: (letter, ports) =>
-    `eingetragene Ports${letter ? ` von Switch ${letter}` : ''}: ${ports}`,
+  switchEntered: (letter, ports) => `${letter ? `Switch ${letter} mit` : 'mit'} ${ports}`,
   copper: (cat) => `Patchkabel RJ45 Cat ${cat}`,
   dac: (plug, speed) => `DAC-Kabel ${plug}, ${speed}`,
   aoc: (plug, speed) => `Aktives optisches Kabel (AOC) ${plug}, ${speed}`,
@@ -204,6 +205,8 @@ export const bom: Translation<typeof en> = {
   veeam: 'Veeam-Backup-&-Replication-Server',
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
   dualNics: 'zwei NICs, eine pro Switch',
+  mixedPorts:
+    'so wie die Switches sie haben, eingetragen hat es niemand; zwei gleiche sind leichter zu bekommen: Änder es unter Netzwerk → Switches & Kabel',
   hostPorts: (ports) => `mit ${ports} für das Netzwerk`,
   switchOther: (there, asOne) =>
     `der andere ist schon da (${there})${asOne ? '; beide müssen miteinander als einer arbeiten können: frag den Hersteller, ob dieses Modell das mit dem kann, der schon da ist' : ''}`,

@@ -75,6 +75,8 @@ export const bom = {
   bootSsd: (size: string) => `Boot SSD, ${size}`,
   bootKit: (size: string) => `Boot kit with RAID 1 (e.g. BOSS card), 2 × ${size}`,
   askAsOne: 'may the two switches act as one (stacking or MLAG)?',
+  askModel:
+    'The dealer needs the make and model of the one that is there: enter it under Networking → What do you have?',
   askJack: 'which sockets do the network cards have, SFP+ or RJ45?',
   switchPorts: (ports: string, switches: number) =>
     `${switches === 1 ? '' : 'each '}${ports} for the servers (see the port plan)`,
@@ -88,7 +90,7 @@ export const bom = {
   switchUplinks:
     'plus free ports for the way to other switches or to the provider, where there is one',
   switchEntered: (letter: string | null, ports: string) =>
-    `ports entered${letter ? ` for Switch ${letter}` : ''}: ${ports}`,
+    `${letter ? `Switch ${letter} with` : 'with'} ${ports}`,
   copper: (cat: string) => `Patch cable RJ45 Cat ${cat}`,
   dac: (plug: string, speed: string) => `DAC cable ${plug}, ${speed}`,
   aoc: (plug: string, speed: string) => `Active optical cable (AOC) ${plug}, ${speed}`,
@@ -203,6 +205,8 @@ export const bom = {
   veeam: 'Veeam Backup & Replication server',
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
   dualNics: 'two NICs, one per switch',
+  mixedPorts:
+    'as the switches have them, nobody has entered it; two alike are easier to buy: change it under Networking → Switches & cables',
   hostPorts: (ports: string) => `with ${ports} for the network`,
   switchOther: (there: string, asOne: boolean) =>
     `the other one is there already (${there})${asOne ? '; both have to be able to act as one with each other, so ask the vendor whether this model does it with the one that is there' : ''}`,

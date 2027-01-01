@@ -157,6 +157,8 @@ export const network = {
     outside: 'Not in this plan',
     suggested: 'suggested',
     storageNotThere: 'at the last read not set up as a storage on the servers',
+    unread: 'its server has not been read yet',
+    noStorage: 'not set up as a storage on the servers at the last read',
     notThere: 'not on the server at the last read',
     csvHeader: ['IP address', 'device', 'port', 'network', 'VLAN', 'subnet', 'status'],
   },

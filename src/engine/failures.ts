@@ -243,7 +243,7 @@ function serverEffects(
     if (config.cluster.haRequired) {
       const s = computeSizing(config);
       const use = s.ramUseAfterFailure;
-      if (use === null) add('info', t.server.haUnknown(host), RESTARTS);
+      if (use === null) add('info', t.server.haUnknown(host, ramGiven(config)), RESTARTS);
       else if (use > 1) add('critical', t.server.haNoRoom(host, pct(use)));
       else if (use > RAM_TIGHT) add('warning', t.server.haTight(host, pct(use)), RESTARTS);
       else add('info', t.server.haRestarts(host, pct(use)), RESTARTS);
@@ -511,7 +511,7 @@ function siteEffects(
       const s = computeSizing(config);
       const c = config.cluster.compute;
       const left = s.hosts.filter((h) => !lost.includes(h.node)).reduce((a, h) => a + h.guestGb, 0);
-      if (!s.ramKnown) add('info', t.server.haUnknown(name), RESTARTS);
+      if (!s.ramKnown) add('info', t.server.haUnknown(name, ramGiven(config)), RESTARTS);
       else {
         const use = left > 0 ? c.plannedRamGb / left : Infinity;
         if (use > 1) add('critical', t.server.haNoRoom(name, pct(use)));
@@ -639,6 +639,10 @@ export interface FailureOption {
 }
 
 const MAX_EACH = 8;
+
+/** The RAM of the servers is entered: then only the load is missing. */
+const ramGiven = (c: ProjectConfig): boolean =>
+  allNodes(c).every((n) => nodeCompute(c, n.index).ramPerNodeGb > 0);
 
 /** The failures to offer for this plan, in the order of the buttons. */
 export function failureOptions(

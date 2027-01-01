@@ -1,3 +1,4 @@
+import { guestCover } from '../../engine/guestCover.ts';
 import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { importCluster } from '../../engine/clusterImport.ts';
@@ -333,6 +334,9 @@ function Outcome({ result: r }: { result: Rebuild & { unclear: string[] } }) {
   // They come back with the script that restores the guests.
   const kept = rebuild?.kept !== undefined && canRestore(r.project);
   const planned = guests.filter((g) => !g.draft).length;
+  /** As last read: nothing brings back what was in them. */
+  const project = useProject((s) => s);
+  const bare = (guestCover(project.change?.before ?? project.config, project.servers, Math.max(0, ...Object.values(project.servers).map((f) => Date.parse(f.collectedAt) || 0)), project) ?? []).filter((c) => c.worth === 'none' && guests.some((g) => g.id === c.guest.id)); // prettier-ignore
   const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   const told = (d: Difference) =>
     `${d.hosts.length > 0 ? `${d.hosts.join(', ')}: ` : ''}${d.line.text}`;
@@ -348,6 +352,7 @@ function Outcome({ result: r }: { result: Rebuild & { unclear: string[] } }) {
         lines={[
           t.returns.design(count),
           t.returns.guests(planned),
+          ...(bare.length > 0 ? [t.returns.bare(bare.map((c) => c.guest.name || String(c.guest.id)).join(', '))] : []), // prettier-ignore
           ...(r.added.length > 0 ? [t.returns.added(r.added.length, names(r.added))] : []),
           ...(r.gone.length > 0 ? [t.returns.gone(r.gone.length, names(r.gone))] : []),
           ...(kept ? [t.returns.access] : []),

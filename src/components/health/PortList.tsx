@@ -120,7 +120,7 @@ function Line({ line: l, node }: { line: PortLine; node: number }) {
       {l.modules > 0 && <span className={muted}>{t.modules(l.modules)}</span>}
       {(l.lost || l.part > 0) && (
         <span className="font-medium text-red-700 dark:text-red-400">
-          {l.lost ? t.lost : t.part(l.part, l.names.length)}
+          {l.lost ? t.lost : t.part(l.part, l.cabled)}
         </span>
       )}
     </>

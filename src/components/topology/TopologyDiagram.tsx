@@ -474,7 +474,8 @@ export function TopologyDiagram({
       {card && <PartCard key={card.key} part={card} onClose={closeCard} />}
       {!thumb && (
         <figcaption
-          className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400"
+          // In the large window the drawing fills the screen: below it, nobody would see what fails.
+          className={`flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 ${layoutWidth && !thumb ? 'order-first' : ''}`}
           style={zoom !== 1 ? { zoom } : undefined}
         >
           <span>{topo.caption}</span>

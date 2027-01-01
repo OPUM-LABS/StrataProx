@@ -2,7 +2,7 @@ import { Button } from '../ui/Button.tsx';
 import { useId } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { KeptDisk } from '../../engine/checklistGenerator.ts';
-import { isUnclear, keptDisk, valuesOf, type Blank } from '../../lib/blanks.ts';
+import { exampleDisk, isUnclear, keptDisk, valuesOf, type Blank } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
 import { inputClass } from '../ui/Field.tsx';
 
@@ -104,7 +104,7 @@ function OneBlank({
           {kept
             ? t.keep(kept.label)
             : blank === 'CEPH-DISK' && isUnclear(value, keep)
-              ? t.unclear
+              ? t.unclear(exampleDisk(keep))
               : t.wrong}
         </p>
       )}

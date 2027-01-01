@@ -58,7 +58,7 @@ export const trouble = {
         'The console shows an error or does not react: Reboot. If that does nothing: Stop, then Start. What was not saved in it is lost.',
       again:
         'It stops again and again: its memory is often too small. Its page here shows how much it needs, and what Linux killed.',
-      data: 'It starts, but its data is broken or deleted: bring it back from a backup, if there is one of it. Whether there is, stands above and on its page.',
+      data: 'It starts, but its data is broken or deleted: bring it back from a backup, if there is one of it. Whether there is one stands on its page and under Operation → Backup & loss.',
     },
     /** Expert view: where the commands of the steps belong. */
     commandsOn: (host: string) =>
@@ -155,7 +155,7 @@ export const trouble = {
       reallyGone:
         'Look whether it is really gone: in the list on the left it stands under no server, not even under one that is off. If its server is only off, do not restore it: it comes back with the server, and twice would destroy its data. If its server is dead for good, see “A server” under Emergency first: the guest is taken off it before it is restored.',
       oldId: (id: string) =>
-        `Enter its old VM ID: ${id}. Leave “Unique” off, so that it keeps its network address, and choose the storage its disks were on.`,
+        `Enter its old VM ID: ${id}. Leave “Unique” off, so that it keeps its network address, and choose the storage its disks were on. If that was only in the dead server, take another one with enough room.`,
       startGone:
         'Click Restore, wait until it says TASK OK, then start the guest and look whether it works.',
       jobsGone:
@@ -181,6 +181,8 @@ export const trouble = {
       `Only when ${host} is off and unplugged, or a guest runs twice and destroys its disk. In the shell of ${to}:`,
     stuckBare: (guests: string) =>
       `There is no backup of ${guests}: the disks in this server are all there is. Keep them, whatever happens to it.`,
+    takeOff: (host: string) =>
+      `Only if ${host} is dead for good: take them off it on one of the others, then restore them there under the same VM ID.`,
     stuckText:
       'Those that do not come back: repair the server, or restore them from a backup on another one.',
     page: (host: string) => `To the page of ${host}`,

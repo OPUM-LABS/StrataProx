@@ -1,5 +1,5 @@
 import type { StoredBackups } from '../model/backupFacts.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { liveGuests } from './guestCompare.ts';
 import { isTestCopy } from './testCopy.ts';
@@ -163,16 +163,37 @@ export function coverOf(
 export const guestsRead = (reads: readonly ServerFacts[]): readonly LiveGuest[] | null =>
   liveGuests(Object.fromEntries(reads.entries()), 0)?.guests.filter((g) => !isTestCopy(g)) ?? null;
 
+/**
+ * Guests of a dead server that is being replaced, from when its folder is gone until they are back:
+ * no server names them, and what there is of them is on its old disks. Pure.
+ */
+export function onOldDisks({
+  change,
+  guests,
+  servers,
+}: Partial<Pick<ProjectData, 'change' | 'guests'>> & Pick<ProjectData, 'servers'>): LiveGuest[] {
+  if (change?.repair?.kind !== 'server') return [];
+  const began = Date.parse(change.startedAt) || 0;
+  const reads = Object.values(currentReads(servers)).filter((f) => Date.parse(f.collectedAt) >= began); // prettier-ignore
+  const there = guestsRead(reads);
+  if (!there) return [];
+  const known = new Set(there.map((g) => g.id));
+  const wanted = guests && new Set(guests.map((g) => g.id));
+  return (change.known?.guests ?? []).filter((g) => !known.has(g.id) && wanted?.has(g.id) !== false); // prettier-ignore
+}
+
 /** Every guest that is on the servers; null = no read tells which there are. */
 export function guestCover(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
   clock: number,
+  /** The project, where a repair is open: guests that no server names any more count as well. */
+  project?: Partial<Pick<ProjectData, 'change' | 'guests'>>,
 ): GuestCover[] | null {
   const reads = Object.values(currentReads(servers));
   const now = asOf(reads, clock);
   const guests = guestsRead(reads);
-  return guests && coverOf(guests, reads, now, config.backup.schedule);
+  return guests && coverOf([...guests, ...onOldDisks({ servers, ...project })], reads, now, config.backup.schedule); // prettier-ignore
 }
 
 /**

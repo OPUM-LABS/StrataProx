@@ -1,3 +1,4 @@
+import { cephLoss, cephMonitors, cephCapacity } from './cephCapacity.ts';
 import { maintenanceRoom } from './cables.ts';
 import { pathedSans } from '../model/inactive.ts';
 import { upsRooms } from '../model/ups.ts';
@@ -5,6 +6,7 @@ import { isWithoutCable } from '../model/noCable.ts';
 import { cutOffServers, islandsOf, qdeviceReached, type CutOff } from './switchNet.ts';
 import { itemsAlone } from './switchItems.ts';
 import {
+  storageNodes,
   hasCeph,
   onEthernet,
   planStorages,
@@ -601,6 +603,26 @@ export function simulateSwitchFailure(
       add('critical', t.bridgeDown(l.bridge, portDown(l.name, (p) => p.links.find((x) => x.bridge === l.bridge)?.name))); // prettier-ignore
   link = roleDown('cephPublic');
   if (link) add('critical', t.cephPublicDown(link));
+  // Single servers with all their cables for Ceph in these switches, while the others go on.
+  else if (ceph) {
+    const cut = servers.filter((s) => {
+      const l = s.plan.links.find((x) => x.name === s.plan.assignments.find((a) => a.role === 'cephPublic')?.link); // prettier-ignore
+      const at = l?.members.flatMap((m, i) => (isWithoutCable(config, s.index, m.ref) ? [] : (s.cabling[l.name]?.[i] ?? []))) ?? []; // prettier-ignore
+      return at.length > 0 && at.every((i) => down.includes(i));
+    });
+    if (cut.length > 0 && cut.length < servers.length) {
+      const names = cut.map((s) => s.hostname).join(', ');
+      const gone = new Set(cut.map((s) => s.index));
+      const cap = cephCapacity(config);
+      const pool = planStorages(config).find((p) => p.kind === 'ceph');
+      const cephServers = pool ? storageNodes(config, pool) : [];
+      const osds = cephServers.filter((n) => gone.has(n)).length;
+      const mons = cephMonitors(config);
+      const left = mons.filter((n) => !gone.has(n)).length;
+      const stops = cap.nodes - osds < cap.minSize || left * 2 <= mons.length || cephLoss(cap.nodes, osds, cap.size, cap.minSize).stopped > 0; // prettier-ignore
+      add('critical', stops ? t.cephCutStops(names) : t.cephCut(names, left, mons.length));
+    }
+  }
   link = roleDown('cephCluster');
   if (link) add('critical', t.cephClusterDown(link));
   link = roleDown('storage');

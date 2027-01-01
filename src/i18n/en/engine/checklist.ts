@@ -123,7 +123,8 @@ export const checklist = {
       heading: (name: string, total: number, speeds: string) =>
         `${name}: ${total} port${total === 1 ? '' : 's'} (${speeds})`,
       native: 'no number',
-      proposed: 'proposed by StrataProx',
+      proposed:
+        'proposed by StrataProx, and can move with the next edit until you press “Keep these ports” under Networking',
     },
     csvHeader: [
       'switch',
@@ -140,6 +141,8 @@ export const checklist = {
     ],
     cable: 'cable and module',
     statusTitle: 'status',
+    unread: 'its server has not been read yet',
+    workedOut: 'worked out from the design, not read: check it on the switch',
     notThere: 'not on the server at the last read',
     suggested:
       'A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.',
@@ -147,6 +150,10 @@ export const checklist = {
       'Nobody has said yet which ports the switches have, so these tables name none: enter them under Networking → Switches & cables.',
     assumed:
       'Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.',
+    spares:
+      '“none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”.',
+    noWayOut: (letter: string) =>
+      `No cable leads from Switch ${letter} to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.`,
     listingTitle: 'Port plan',
   },
   'prep.mesh-cabling': {
@@ -669,8 +676,8 @@ export const checklist = {
     },
     server: {
       title: (host: string) => `Failover test: ${host} fails`,
-      action: (host: string) =>
-        `Power ${host} off hard through its BMC (not a clean shutdown), and watch from another server.`,
+      action: (host: string, bmc: boolean) =>
+        `${bmc ? `Power ${host} off hard through its BMC` : `Hold the power button of ${host} until it is off`} (not a clean shutdown), and watch from another server.`,
       recover: (host: string, ceph: boolean) =>
         `Power ${host} back on; it must rejoin the cluster${ceph ? ' and `ceph -s` must return to HEALTH_OK' : ''}. Note how long HA took.`,
     },
@@ -868,7 +875,7 @@ export const checklist = {
   'security.ssh': {
     title: 'Allow SSH with keys only (every server)',
     detail: (cluster: boolean) =>
-      `First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key${cluster ? ', because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough' : ''}. If a login fails, the console of the server still takes the password.`,
+      `First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key${cluster ? ', because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough' : ''}. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.`,
     copy: '# from the computer of each admin, with their own key',
     tryKey: '# must show the host name without asking for the root password',
     apply: '# on every server',

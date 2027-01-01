@@ -258,7 +258,7 @@ export const wizard = {
     perCore: (n: number) => `${n} vCPUs per core`,
     ha: 'Restart VMs on another server when one fails (HA)',
     haHint:
-      'The room of one server then has to stay free: the bars above show up to where. Without it, you start the VMs again yourself.',
+      'The room of one server then has to stay free: the bars above show up to where. Without it, you start the VMs again yourself. HA watches those you choose on their own pages under “VMs & containers”, and only helps where their disks are on a storage the other servers reach.',
     vmIds: 'Number range of the VMs (optional)',
     vmIdsHint:
       'Proxmox VE gives every VM and container a number, from 100 on. You need a range of its own only with several clusters: then no number exists twice, a VM can move to another cluster, and backups never meet. Guests that are there keep their number.',
@@ -919,6 +919,7 @@ export const wizard = {
       multimode: 'fibre multimode',
       singlemode: 'fibre single-mode',
     },
+    copperCat: (cat: string) => `copper cable, Cat ${cat}`,
     kindAria: (name: string) => `Kind of cable: ${name}`,
     lengthAria: (name: string) => `Length in metres: ${name}`,
     tooFar: (m: number) => `At this speed it usually reaches ${m} m.`,

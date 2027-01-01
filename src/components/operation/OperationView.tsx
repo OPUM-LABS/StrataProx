@@ -1,3 +1,4 @@
+import { onlineNow } from '../../lib/onlineNow.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { countReady, withoutBackups } from '../../engine/readiness.ts';
 import { ArrowRight, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
@@ -8,7 +9,6 @@ import { problemsOf } from '../../lib/operation.ts';
 import { hasService } from '../../lib/service.ts';
 import { goToPart, type Part } from '../../lib/places.ts';
 import { urgencyOf, type Level } from '../../lib/verdict.ts';
-import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { EndingFiles } from '../files/EndingFiles.tsx';
 import { FindingLines } from '../health/FindingLines.tsx';
@@ -53,13 +53,9 @@ function Glance({ day }: { day: Day }) {
   const n = day.counts;
   const { readAt } = day.state;
   const servers = useProject((s) => s.servers);
-  const online = useMemo(() => {
-    const reads = Object.values(currentReads(servers));
-    const list = reads
-      .sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
-      .find((f) => f.live.online !== null)?.live.online;
-    return list?.length ?? null;
-  }, [servers]);
+  const config = useProject((s) => s.config);
+  const round = useProject((s) => s.updateRound);
+  const online = useMemo(() => onlineNow(config, servers, round), [config, servers, round]);
   const wrong = problemsOf(day.state);
   const health = wrong.filter((l) => day.state.health.includes(l));
   /** As the list below counts them: with what the design check says of the servers. */

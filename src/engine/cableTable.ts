@@ -1,3 +1,6 @@
+import { uplinksOf } from './switchFailure.ts';
+import { numberOf } from './plainVlans.ts';
+import { planForNode } from './networkGenerator.ts';
 import { routerCablesOf } from './routerCables.ts';
 import { csvFile } from '../lib/csv.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -30,6 +33,8 @@ export interface CableRow extends SwitchPortRow {
   cable: string;
   /** Which network it is, where that has no number. */
   net?: string;
+  /** Instead of a LAG: its device has two cables, and one of them waits. */
+  spare?: string;
   /** The other switch, by its number, where it goes to one. */
   to?: number;
 }
@@ -59,6 +64,14 @@ export function cableTables(
   const real = config.meta.running === true;
   const word = MESSAGES[locale].engine.switchFaces;
   const nth = (c: Plugged) => Number(/(\d+)$/.exec(c.key)?.[1] ?? 1);
+  /** Two cables of one device without a bundle on the switch: said, or somebody takes it for forgotten. */
+  const spareOf = (f: SwitchFace, c: Plugged): string => {
+    const key = /^((?:pbs|veeam|nas-)[^/]*)(?:\/\d+)?$/.exec(c.key)?.[1];
+    if (c.of !== 'device' || !key || lags.get(f.id)?.get(c.key) || lagOfDevice(config, c))
+      return '';
+    const all = new Set(faces.flatMap((x) => x.cables.filter((k) => k.key === key || k.key.startsWith(`${key}/`)).map((k) => k.key))); // prettier-ignore
+    return all.size > 1 ? word.spare : '';
+  };
   const largest = (tagged: readonly number[] = []) =>
     Math.max(1500, ...plan.assignments.flatMap((a) => (a.vlan !== null && tagged.includes(a.vlan) ? [a.mtu] : []))); // prettier-ignore
   const most = (f: SwitchFace) => Math.max(1500, ...f.cables.map((c) => c.row?.mtu ?? 0));
@@ -67,9 +80,26 @@ export function cableTables(
     const names = MESSAGES[locale];
     if (c.of === 'mgmt' || c.key.startsWith('oob/'))
       return { net: names.engine.network.ipPlan.oob };
-    const roles = c.row ? plan.assignments.filter((a) => a.vlan === null && a.link === c.row!.link).map((a) => names.common.labels.trafficRole[a.role]) : []; // prettier-ignore
-    return roles.length > 0 ? { net: [...new Set(roles)].join(', ') } : {};
+    // A server with ports of its own has links of its own.
+    const mine = c.row && config.network.nodePorts?.[String(c.row.node)] ? planForNode(config, c.row.node, plan) : plan; // prettier-ignore
+    const roles = c.row ? mine.assignments.filter((a) => a.vlan === null && a.link === c.row!.link).map((a) => names.common.labels.trafficRole[a.role]) : []; // prettier-ignore
+    if (roles.length > 0) return { net: [...new Set(roles)].join(', ') };
+    // Of a server the bridge on it tells; a wrong name here would put one network into another.
+    if (c.row && c.row.node > 0) {
+      const bridge = mine.links.find((l) => l.name === c.row!.link)?.bridge;
+      const note = config.network.bridges?.find((b) => b.name === bridge)?.note;
+      return bridge ? { net: note ? `${bridge}, ${note}` : bridge } : {};
+    }
+    const { storage, management } = names.common.labels.trafficRole;
+    if (/^(?:nas|san)-/.test(c.key)) return plain.includes(storage) ? { net: storage } : {};
+    if (/^(?:pbs|veeam|qdevice)\b/.test(c.key) && plain.includes(management))
+      return { net: management };
+    // With several of them nobody can say here which one is meant.
+    return plain.length === 1 ? { net: plain[0]! } : {};
   };
+  // A mesh from server to server is on no switch.
+  const onSwitch = new Set(uplinksOf(plan).map((l) => l.name));
+  const plain = [...new Set(plan.assignments.filter((a) => a.vlan === null && !a.vnet && onSwitch.has(a.link) && numberOf(config, a) === null).map((a) => MESSAGES[locale].common.labels.trafficRole[a.role]))]; // prettier-ignore
   const onSwitches = faces.map((f) => {
     const portOf = (c: Plugged) => f.ports.find((p) => p.cable?.key === c.key);
     const index = switchIndex(f.id);
@@ -94,7 +124,7 @@ export function cableTables(
           .join(' '),
       };
       return {
-        row: { ...(c.row ?? usual), ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), cable: real ? '' : cableWords(config, c, port ?? null, locale) }, // prettier-ignore
+        row: { ...(c.row ?? usual), ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: word.spare }), cable: real ? '' : cableWords(config, c, port ?? null, locale) }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
         rank: f.guessed && real ? ORDER[c.of] : (port?.number ?? 999),
       };
@@ -160,7 +190,10 @@ function cableWords(
   const t = w.engine.switchFaces.cableIn;
   const both = transceiver(kind, speed);
   return [
-    w.wizard.cable.row[kind],
+    // Which of the two it has to be decides whether 10 Gbit/s come through.
+    kind === 'copper'
+      ? w.wizard.cable.copperCat(NIC_SPEED_GBPS[speed] >= 10 ? '6A' : '6')
+      : w.wizard.cable.row[kind],
     both && t.both(both),
     mine?.module && t.there(copperModule(speed)),
     port?.misfit === 'module' && t.here(copperModule(speed)),
@@ -178,7 +211,7 @@ export const cableCells = (r: CableRow, native: string, none = NONE): string[] =
   r.host,
   r.port || none,
   r.link || none,
-  r.lag ?? none,
+  r.lag ?? r.spare ?? none,
   NIC_SPEED_LABEL[r.speed],
   r.untagged === null ? none : r.untagged === 'native' ? `${native}${r.net ? ` (${r.net})` : ''}` : String(r.untagged), // prettier-ignore
   r.tagged.length ? r.tagged.join(', ') : none,
@@ -187,11 +220,18 @@ export const cableCells = (r: CableRow, native: string, none = NONE): string[] =
 ];
 
 /** As aligned text, one table per switch with something in it. */
-export const cableTablesText = (tables: readonly CableTable[], t: CableTableTexts): string =>
+export const cableTablesText = (
+  tables: readonly CableTable[],
+  t: CableTableTexts & { cable?: string },
+): string =>
   tables
     .filter((x) => x.rows.length > 0)
     .map((x) => {
-      const lines = [[...t.columns], ...x.rows.map((r) => cableCells(r, t.native))];
+      const cabled = t.cable !== undefined && x.rows.some((r) => r.cable !== '');
+      const lines = [
+        [...t.columns, ...(cabled ? [t.cable!] : [])],
+        ...x.rows.map((r) => [...cableCells(r, t.native), ...(cabled ? [r.cable || NONE] : [])]),
+      ];
       const widths = lines[0]!.map((_, c) => Math.max(...lines.map((l) => l[c]!.length)));
       const line = (l: string[]) =>
         l.map((cell, c) => (c === l.length - 1 ? cell : cell.padEnd(widths[c]!))).join('  ');

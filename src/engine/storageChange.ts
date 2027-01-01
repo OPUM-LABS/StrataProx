@@ -69,7 +69,9 @@ export type StorageChange =
   /** The number of paths to an extra SAN. */
   | { area: 'extraPaths'; id: string; from: number; to: number }
   /** The same pool on larger disks, swapped one after the other; `nodes`: the servers it is on. */
-  | { area: 'grow'; id: string; nodes: number[]; disks: number; from: number; to: number };
+  | { area: 'grow'; id: string; nodes: number[]; disks: number; from: number; to: number }
+  /** The same storage on more servers: their own disks for it, set up there. */
+  | { area: 'spread'; id: string; nodes: number[]; hosts: string[] };
 
 /**
  * Whether the data fits where it goes, with Ceph's margins: `ok` up to the recommended fill
@@ -108,6 +110,7 @@ export function classOf(change: StorageChange): StorageClass {
     case 'mirror':
     case 'extraContent':
     case 'extraPaths':
+    case 'spread':
     case 'mark':
     case 'copies':
       return 'settings';
@@ -291,10 +294,29 @@ export function diffStorage(
   }
 
   extraChanges(before, after, changes, unplanned);
+  // The same storage on more servers: planned for disks of their own.
+  const spread = new Set<string>();
+  for (const p of planStorages(after)) {
+    const old = planStorages(before).find((x) => x.id === p.id && x.kind === p.kind);
+    // Without a list it is on every server: whoever joins sets it up with the rest.
+    if (!old?.nodes || !(isLocal(p) || p.kind === 'local-zfs')) continue;
+    if (storageDetails(after, p).place === 'system') continue;
+    const [was, is] = [storageNodes(before, old), storageNodes(after, p)];
+    const more = is.filter((n) => !was.includes(n));
+    const both = Math.min(derive(before).nodeCount, derive(after).nodeCount);
+    if (more.length === 0 || was.some((n) => n <= both && !is.includes(n))) continue;
+    spread.add(p.id);
+    changes.push({
+      area: 'spread',
+      id: p.id,
+      nodes: more,
+      hosts: more.map((n) => hostName(after, n)),
+    });
+  }
   // The same storage on other servers. Servers that come or go are another change.
   const placed = planStorages(after).some((p) => {
     const old = planStorages(before).find((x) => x.id === p.id && x.kind === p.kind);
-    if (!old || (!old.nodes && !p.nodes)) return false;
+    if (!old || spread.has(p.id) || (!old.nodes && !p.nodes)) return false;
     const both = Math.min(derive(before).nodeCount, derive(after).nodeCount);
     const at = (c: ProjectConfig, x: PlanStorage) =>
       storageNodes(c, x)

@@ -65,7 +65,7 @@ export function orderDocument(
         ...(each !== undefined ? { each } : {}),
         // A licence is what it is; of the rest, only what has a name can be exactly that.
         swap:
-          l.group === 'licences' || config.order?.exact?.[l.id]
+          l.group === 'licences' || config.order?.exact?.[l.key ?? l.id]
             ? 'exact'
             : l.model || l.group === 'own'
               ? 'equivalent'

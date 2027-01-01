@@ -53,6 +53,8 @@ export const app: Translation<typeof en> = {
     disclaimer:
       'StrataProx kommt ohne Gewährleistung. Prüf jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',
   },
+  taken: (name, now) =>
+    `„${name}“ wurde in einem anderen Tab gelöscht. Dieser Tab zeigt jetzt „${now}“.`,
   disclaimer: {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
     data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',

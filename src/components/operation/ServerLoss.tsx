@@ -1,7 +1,12 @@
 import { dataPools } from '../../engine/poolRepair.ts';
 import { useMemo, useState } from 'react';
 import { guestCover } from '../../engine/guestCover.ts';
-import { serverLoss, takeOverCommands, type LostGuest } from '../../engine/serverLoss.ts';
+import {
+  takeOffCommands,
+  serverLoss,
+  takeOverCommands,
+  type LostGuest,
+} from '../../engine/serverLoss.ts';
 import { livedOn } from '../../engine/deadServer.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -27,7 +32,11 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
     [config, guests, s, servers, node],
   );
   const now = useNow();
-  const cover = useMemo(() => guestCover(config, servers, now), [config, servers, now]);
+  const change = useProject((x) => x.change);
+  const cover = useMemo(
+    () => guestCover(config, servers, now, { change, guests }),
+    [config, servers, now, change, guests],
+  );
   const to = views.find((v) => v.node !== node)?.host;
   if (!s) return null;
   if (!loss) return <p className="text-sm">{t.unread}</p>;
@@ -39,6 +48,7 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
     list.map((g) => (g.on.length > 0 ? `${g.name} (${g.on.join(', ')})` : g.name)).join(', ');
   /** Nothing brings them back but their disks. */
   const bare = loss.stuck.filter((g) => cover?.find((c) => c.guest.id === g.id)?.worth === 'none');
+  const saved = loss.stuck.filter((g) => !bare.includes(g));
   const rows = [
     ['stuck', loss.stuck],
     ['byHand', loss.byHand],
@@ -76,7 +86,13 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
           <Commands text={takeOverCommands(s.host, to, loss.byHand)} />
         </div>
       )}
-      {commands && loss.stuck.length > bare.length && <p>{t.stuckText}</p>}
+      {commands && saved.length > 0 && (
+        <div>
+          <p>{t.stuckText}</p>
+          <p className="mt-1 font-medium">{t.takeOff(s.host)}</p>
+          <Commands text={takeOffCommands(s.host, saved)} />
+        </div>
+      )}
       {commands && bare.length > 0 && <p className="font-medium">{t.stuckBare(names(bare))}</p>}
     </div>
   );

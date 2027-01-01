@@ -209,6 +209,10 @@ export const topology: Translation<typeof en> = {
     bridgeDown: (bridge, link) =>
       `Ohne ${link}, das einzige Kabel von ${bridge}, verlieren die VMs auf ${bridge} ihr Netzwerk.`,
     cephPublicDown: (link) => `Ohne ${link} fehlt das Public-Netz von Ceph, und VM-Disks hängen.`,
+    cephCut: (hosts, mons, all) =>
+      `Von Ceph abgeschnitten: ${hosts}. Die Ceph-Disks darin fehlen den anderen, und die VMs auf Ceph, die dort laufen, stehen still. Ceph läuft mit den Kopien auf den anderen weiter, und ${mons} von ${all} Monitoren bleiben.`,
+    cephCutStops: (hosts) =>
+      `Von Ceph abgeschnitten: ${hosts}. Was bleibt, reicht nicht: Ceph steht still und mit ihm jede VM darauf. Steck eines der Ceph-Kabel von dort in einen anderen Switch.`,
     cephClusterDown: (link) =>
       `Ohne ${link} fehlt das Cluster-Netz von Ceph: OSDs können nicht replizieren, und I/O steht.`,
     storageDown: (link, ids) =>
@@ -273,8 +277,8 @@ export const topology: Translation<typeof en> = {
         `HA startet die Gäste von ${host} auf den anderen neu, die dann bei ${use} RAM laufen: kaum Reserve.`,
       haNoRoom: (host, use) =>
         `Die Gäste von ${host} passen nicht auf die anderen (${use} von deren RAM): HA kann nicht alle neu starten.`,
-      haUnknown: (host) =>
-        `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: RAM und geplante Last unter „Hardware & Lizenzen“ angeben.`,
+      haUnknown: (host, ram) =>
+        `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: ${ram ? 'geplante Last' : 'RAM und geplante Last'} unter „Hardware & Lizenzen“ angeben.`,
       vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
       noHaLocal: (host, ids) =>
         `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet. Die mit Disks auf ${ids} können dort nicht starten: Sie kommen erst mit ${host} zurück oder, wenn es eines gibt, aus einem Backup.`,

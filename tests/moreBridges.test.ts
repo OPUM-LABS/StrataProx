@@ -12,6 +12,7 @@ import {
   subnetFrom,
   unplannedBridges,
 } from '../src/engine/moreBridges.ts';
+import { cableTables } from '../src/engine/cableTable.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, renderInterfaces } from '../src/engine/networkRenderer.ts';
 import { movePort, portCards } from '../src/engine/portPlan.ts';
@@ -51,6 +52,21 @@ describe('a further bridge for guests', () => {
     expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
     expect(stanza(file(c), 'vmbr1')).toContain('bridge-ports none');
     expect(moreBridges(addBridge(c)).at(-1)!.name).toBe('vmbr2');
+  });
+
+  it('is what the port plan calls its port, and never by the name of another network', () => {
+    const { c, ref } = base();
+    c.network.addressing.vlans.management.id = null;
+    const next = moveBridge(changeBridge(addBridge(c), 'vmbr1', { note: 'DMZ' }), 'vmbr1', ref);
+    const plan = planNetwork(next);
+    const link = plan.links.find((l) => l.bridge === 'vmbr1')!;
+    const rows = cableTables(next, plan)
+      .flatMap((x) => x.rows)
+      .filter((r) => r.node > 0);
+    const its = rows.filter((r) => r.link === link.name);
+    expect(its.length).toBeGreaterThan(0);
+    for (const r of its) expect(r.net).toBe('vmbr1, DMZ');
+    expect(rows.some((r) => r.net?.includes('Management'))).toBe(true);
   });
 
   it('goes onto a port, which is then in use', () => {

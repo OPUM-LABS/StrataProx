@@ -48,6 +48,7 @@ import {
 } from '../../model/extraStorage.ts';
 import { PRICES_AS_OF, TIER_NAME, formatEuro, licensing } from '../../model/licensing.ts';
 import {
+  type TrafficRole,
   lastFinished,
   REPORT_CHAPTERS,
   type ProjectConfig,
@@ -90,7 +91,7 @@ import {
   vlanLabel,
   type NetworkPlan,
 } from '../networkGenerator.ts';
-import { addressRange, allNodes } from '../networkRenderer.ts';
+import { roleIp, addressRange, allNodes } from '../networkRenderer.ts';
 import {
   byServer,
   groupTitle,
@@ -131,7 +132,18 @@ import { portVlans, vlanPicture } from '../portVlans.ts';
 import { budget, money } from '../budget.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
-import { code, heading, list, note, readOn, someHa, table, text, type Context } from './context.ts';
+import {
+  noRemote,
+  code,
+  heading,
+  list,
+  note,
+  readOn,
+  someHa,
+  table,
+  text,
+  type Context,
+} from './context.ts';
 import { footerOf, lookOf, type Brand } from './brand.ts';
 import * as emergency from './emergency.ts';
 import { serviceTable } from './services.ts';
@@ -256,7 +268,14 @@ export function contextOf(project: ExportProject, locale: Locale): Context {
     open: new Set(openQuestions(config)),
     live: liveCluster(reads, config.cluster.nodeCount),
     deployment: () =>
-      (steps ??= buildDeploymentPlan(planOfBuilt(config), plan, locale, project.servers)),
+      (steps ??= buildDeploymentPlan(
+        planOfBuilt(config),
+        plan,
+        locale,
+        project.servers,
+        false,
+        project.whose,
+      )),
   };
 }
 
@@ -515,13 +534,16 @@ function restoreText({ config, project, locale, running }: Context): string {
     });
     return t.tested(date.format(new Date(`${last.day}T00:00:00Z`)));
   }
+  // Said by hand at the handover: the same as in the record.
+  const byHand = resultOf(project, RESTORE_TEST);
+  if (running && byHand?.result === 'passed') return t.testedByHand(byHand.note.trim());
   return running ? t.untested : t.planned[config.operations.restoreTestEvery];
 }
 
 /** Those of a running cluster that no backup brings back, by name. */
 function withoutBackups({ config, project, running }: Context): string[] {
   const servers = project.servers ?? {};
-  const cover = running ? guestCover(config, servers, Date.now()) : null;
+  const cover = running ? guestCover(config, servers, Date.now(), project) : null;
   if (!cover?.some((x) => x.worth !== 'unknown')) return [];
   return cover
     .filter((x) => isUseless(x.worth) || (x.job === false && x.worth === 'unknown'))
@@ -535,7 +557,7 @@ function backupText({ config, project, locale, running }: Context): string {
   const reads = Object.values(currentReads(project.servers ?? {}));
   const newest = Math.max(0, ...reads.map((f) => Date.parse(f.collectedAt) || 0));
   // As it was at the read: how old the document gets says nothing about the backups.
-  const cover = guestCover(config, project.servers ?? {}, newest);
+  const cover = guestCover(config, project.servers ?? {}, newest, project);
   if (!cover?.some((x) => x.worth !== 'unknown')) return t.unknown;
   return t.read(cover.filter((x) => !needsBackup(x)).length, cover.length);
 }
@@ -685,6 +707,8 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
   return [
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
+    // Whoever decides by this sum has to know whether the tax comes on top.
+    ...(b.once.length > 0 ? [text(t.vat[config.order?.vat ?? 'open'])] : []),
     ...(running
       ? []
       : [
@@ -933,7 +957,8 @@ function failures(c: Context): Block[] {
   ];
 }
 
-function capacity({ config, plan, locale, running }: Context): Block[] {
+function capacity(c: Context): Block[] {
+  const { config, plan, locale, running } = c;
   const M = MESSAGES[locale];
   const t = M.engine.report.capacity;
   const tb = (x: number) => M.common.num(formatTb(x));
@@ -949,7 +974,10 @@ function capacity({ config, plan, locale, running }: Context): Block[] {
         return t.hardware(cores, ram ? gb(ram) : '');
       }),
     ]);
-  rows.push([t.network, nicsByServer(config, locale)]);
+  // This chapter is often read alone: what no server has says so here as well.
+  const missing = absentPorts(c);
+  const less = allNodes(config).some((n) => namedNics(config, n.index).some((x) => missing(n.index, x.name))); // prettier-ignore
+  rows.push([t.network, `${nicsByServer(config, locale)}${less ? ` (${M.engine.report.state.fewerRead})` : ''}`]); // prettier-ignore
   const room = t.roomText(
     s.guestRoom.ramGb === null ? '' : gb(s.guestRoom.ramGb),
     s.guestRoom.vcpus,
@@ -962,7 +990,8 @@ function capacity({ config, plan, locale, running }: Context): Block[] {
   }
   if (hasCeph(config)) {
     const cap = cephCapacity(config);
-    const extra = config.storage.primary === 'ceph' ? '' : ' (Ceph)';
+    // Beside other storages the number is not that of all of them.
+    const extra = config.storage.primary === 'ceph' && planStorages(config).length === 1 ? '' : ' (Ceph)'; // prettier-ignore
     rows.push([t.storage + extra, `${tb(cap.usableTb)}, ${t.storageText(tb(cap.recommendedTb))}`]);
     if (cap.plannedTb !== null) rows.push([planned + extra, tb(cap.plannedTb)]);
   }
@@ -1360,7 +1389,12 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
     .filter((x) => x.name || x.files || x.g.folders.length > 0);
   const adopted = saved.filter((g) => g.adopted);
   const disks = saved.flatMap((g) => g.disks.map((d) => ({ g, d })));
-  const network = (id: string) => networkCalled(networks, id)?.label ?? (id || '–');
+  /** Bridges of the design that no server has. */
+  const gone = running ? notThere(config, plan, servers).bridges : new Set<string>();
+  const network = (id: string) => {
+    const n = networkCalled(networks, id);
+    return n && gone.has(n.bridge) ? absent(n.label, locale) : (n?.label ?? (id || '–'));
+  };
   return [
     ...intro,
     table(
@@ -1459,7 +1493,7 @@ function handover(c: Context): Block[] {
     running ? r.docs : t.given.docs,
     // The package has them only as long as they are what will be set up.
     running || project.deployed?.complete ? t.given.projectOnly : t.given.project,
-    t.given.passwords,
+    noRemote(c) ? t.given.passwordsRoot : t.given.passwords,
     ...(config.security.admins.length ? [t.given.accounts] : []),
     ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
     ...(licences ? [t.given.licences] : []),
@@ -1730,16 +1764,11 @@ function network(c: Context): Block[] {
   const gone = running ? notThere(config, plan, project.servers ?? {}).bridges : new Set<string>();
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
+  const told = Object.values(currentReads(project.servers ?? {})).flatMap((f) => (f.timeServers ? [f.timeServers] : [])); // prettier-ignore
+  const asked = told.length > 0 ? [...new Set(told.flat())] : null;
   const out: Block[] = [
     heading(2, t.shared),
-    table(
-      ['', ''],
-      addressFacts(config, locale, [
-        ...new Set(
-          Object.values(currentReads(project.servers ?? {})).flatMap((f) => f.timeServers ?? []),
-        ),
-      ]).facts,
-    ),
+    table(['', ''], addressFacts(config, locale, asked).facts),
     ...portGroups(config, plan, true).flatMap((g) => [
       heading(2, groupTitle(t.ports, g)),
       table(
@@ -1783,13 +1812,20 @@ function network(c: Context): Block[] {
   const sockets = socketTable(config, plan, locale);
   if (sockets.length > 0) out.push(heading(2, t.sockets), table(t.socketsHead, sockets));
   const real = interfacesRead(config, plan, project.servers ?? {});
+  const isMissing = addressMissing(config, project.servers ?? {});
+  /** Not one of the servers that were read has its address in this network. */
+  const noAddress = (role: TrafficRole): boolean => {
+    if (!running || role === 'vm') return false;
+    const its = allNodes(config).filter((n) => currentReads(project.servers ?? {})[String(n.index)]).flatMap((n) => { const address = roleIp(plan, role, n); return address ? [{ address, device: n.hostname, network: role }] : []; }); // prettier-ignore
+    return its.length > 0 && its.every(isMissing);
+  };
   out.push(
     heading(2, t.traffic),
     table(
       t.trafficHead,
       trafficPorts(config, plan, locale, t.meshCarrier)
         .map(({ a, iface, carrier }) => [
-          trafficName(config, a, locale),
+          noAddress(a.role) ? absent(trafficName(config, a, locale), locale) : trafficName(config, a, locale), // prettier-ignore
           real.get(a.role) ?? iface,
           carrier,
           vlanLabel(a, t.untagged, numberOf(config, a)),

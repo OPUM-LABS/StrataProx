@@ -502,6 +502,8 @@ export const projects = {
         n === 1
           ? '1 VM or container in the list. Its data comes from the backups.'
           : `${n} VMs and containers in the list. Their data comes from the backups.`,
+      bare: (names: string) =>
+        `No backup, as last read: ${names}. They come back empty, without what was in them.`,
       added: (n: number, names: string) =>
         `${n === 1 ? '1 of them was' : `${n} of them were`} not in this project: ${names}`,
       gone: (n: number, names: string) =>
@@ -1032,6 +1034,8 @@ export const projects = {
     swapTwo: (host: string) => `The first of two changes: ${host} stays until the second one`,
     swapTwoText: (host: string) =>
       `This one brings the new server in. Once it is finished, StrataProx offers the change that moves the guests off ${host} and takes it out.`,
+    swapOff: (host: string, card: string) =>
+      `${host} is off. It is replaced as a failed one: “${card}” below.`,
     swapOnly: (host: string, storages: string) =>
       `Only ${host} has ${storages}. Plan the same disks for the new server, or move what lies there to another storage first: when ${host} leaves, it goes with it.`,
     swapSpace: (data: string, id: string, free: string, fits: boolean) =>
@@ -1234,6 +1238,8 @@ export const projects = {
     started: (date: string, by: string) => `Started ${date}${by && ` by ${by}`}`,
     editTarget: 'Edit the target in the design',
     finish: 'Finish the change',
+    finishOut: (host: string) =>
+      `${host} is still out for maintenance, and its guests are on other servers.`,
     finishConfirm:
       'Finish the change? The target stays your project; the state before is kept as its own project.',
     finishDiffers: 'As last read, the servers are not as planned yet:',
@@ -1285,6 +1291,9 @@ export const projects = {
       canCheck: 'StrataProx can look for itself: read the servers, and what is fine is ticked.',
       target: 'Now: edit the design',
       finish: 'Now: finish the change',
+      backFirst: (host: string) => `First bring the guests back to ${host}`,
+      backFirstText:
+        'It is still out for maintenance. When it has its guests again, the change can be finished.',
       finishText: 'Every step is done.',
       finishPlain: 'Nothing in it is work on the servers.',
       finishAfter: (open: number) =>

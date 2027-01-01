@@ -1,3 +1,4 @@
+import { type Place, startPlace, projectKey, asState, asFile, OLD_KEY } from './place.ts';
 import { RESTORE_TEST } from '../engine/asRead.ts';
 import { omit } from '../lib/omit.ts';
 import { type Handover, type OpenPointNote, MAX_RECORD } from '../model/schema.ts';
@@ -176,10 +177,13 @@ import {
   withStoragesOfServers,
 } from '../model/serverOrder.ts';
 import { goneLast, goneServers, serverCount, withoutServers } from '../model/serverEdit.ts';
-import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 
-export const STORAGE_KEY = `${STORAGE_PREFIX}:project`;
+export const STORAGE_KEY = OLD_KEY;
 export const BACKUP_KEY = `${STORAGE_KEY}:backup`;
+/** Every part of a project, as not there. */
+const NOTHING_OPEN = Object.fromEntries(
+  Object.keys(ProjectDataSchema.out.shape).map((k) => [k, undefined]),
+) as Partial<ProjectData>;
 const MIGRATION_FAILED = '__strataproxMigrationFailed';
 
 type Config = ProjectConfig;
@@ -306,6 +310,7 @@ export interface ProjectState extends ProjectData {
   /** What one piece costs; null = not known. */
   setOrderPrice: (line: string, price: number | null) => void;
   setCurrency: (currency: Currency) => void;
+  setVat: (vat: 'without' | 'with' | undefined) => void;
   /** Already there or not needed; `usual` = what counts without saying so. */
   setOrderThere: (line: string, there: boolean, usual: boolean) => void;
   /** An edit of model/order.ts. */
@@ -620,7 +625,12 @@ function asBefore(p: OfServers, change: Change): OfServers {
   return inOrder({ ...p, checklistState: withoutChangeTicks(p.checklistState) }, order);
 }
 
-export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
+export function createProjectStore(
+  storage?: StateStorage,
+  now: () => Date = () => new Date(),
+  /** Where the project of this tab lies; the list of the projects says it (projectLibrary.ts). */
+  place: Place = { key: null },
+) {
   const backend = () => storage ?? localStorage;
   const saving = savingState();
   /** Steps that were shown to be done: taken off by hand, their tick stays off. */
@@ -859,11 +869,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { ...c, racks };
             }, 'drawn'),
           coverGuests: (way, ids) => {
-            setConfig((c) => withCovered(c, way, ids), true);
+            // One moment for all of them: else the design would differ from what runs by it.
+            const at = now();
+            const covered = (c: Config) => withCovered(c, way, ids, at);
+            setConfig(covered, true);
             // The servers have it from now on: it is no edit of the design, and none of the change.
             set((s) => ({
-              ...(s.change && { change: { ...s.change, before: withCovered(s.change.before, way, ids) } }), // prettier-ignore
-              ...(s.asRuns && { asRuns: withCovered(s.asRuns, way, ids) }),
+              ...(s.change && { change: { ...s.change, before: covered(s.change.before) } }), // prettier-ignore
+              ...(s.asRuns && { asRuns: covered(s.asRuns) }),
             }));
           },
           setSwitchFaces: (switchFaces) =>
@@ -1145,6 +1158,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setOrderModel: (line, model) => setConfig((c) => withLineModel(c, line, model), true),
           setOrderPrice: (line, price) => setConfig((c) => withPrice(c, line, price), true),
           setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), true),
+          setVat: (vat) => setConfig((c) => withOrder(c, { vat } as OrderConfig), true),
           setOrderThere: (line, there, usual) =>
             setConfig((c) => withThere(c, line, there, usual), true),
           changeOrder: (edit) => setConfig(edit, true),
@@ -2115,7 +2129,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
       {
         name: STORAGE_KEY,
         version: SCHEMA_VERSION,
-        storage: createJSONStorage(() => careful(backend(), saving)),
+        storage: createJSONStorage(() => careful(backend(), saving, place)),
         partialize: pickProjectData,
         migrate: (persisted, version) => {
           try {
@@ -2140,7 +2154,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             // What another tab saved; a prepared change that is shown here stays so.
             const id = current.preparing?.id;
             const shown = id ? shownWith(result.data, id) : null;
-            return { ...current, preparing: undefined, ...(shown ?? result.data) };
+            // What the stored one does not have, such as a change that was finished in another tab, is
+            // gone here as well: nothing of the one that was open stays.
+            return { ...current, ...NOTHING_OPEN, preparing: undefined, ...(shown ?? result.data) };
           }
 
           const reason = failed
@@ -2160,7 +2176,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
       },
     ),
   );
-  return Object.assign(store, { saving, guard });
+  return Object.assign(store, { saving, guard, place });
 }
 
 /** Whether the browser took the last save. */
@@ -2185,11 +2201,16 @@ function savingState() {
  * The browser's storage without its two traps: a full one would throw in the middle of an edit,
  * and text that is cut off would be taken for no project at all.
  */
-function careful(storage: StateStorage, saving: ReturnType<typeof savingState>): StateStorage {
+function careful(
+  storage: StateStorage,
+  saving: ReturnType<typeof savingState>,
+  place: Place,
+): StateStorage {
   return {
     getItem: (key) => {
-      const raw = storage.getItem(key);
-      if (typeof raw !== 'string') return raw;
+      const kept = storage.getItem(place.key ?? key);
+      if (typeof kept !== 'string') return kept;
+      const raw = place.key ? asState(kept) : kept;
       try {
         JSON.parse(raw);
         return raw;
@@ -2200,13 +2221,16 @@ function careful(storage: StateStorage, saving: ReturnType<typeof savingState>):
     },
     setItem: (key, value) => {
       try {
-        storage.setItem(key, value);
+        const at = place.key ?? key;
+        const text = place.key ? asFile(value) : value;
+        // Nothing new: the other tabs need not look.
+        if (storage.getItem(at) !== text) storage.setItem(at, text);
         saving.note(false);
       } catch {
         saving.note(true);
       }
     },
-    removeItem: (key) => storage.removeItem(key),
+    removeItem: (key) => storage.removeItem(place.key ?? key),
   };
 }
 
@@ -2218,7 +2242,18 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-export const projectStore = createProjectStore();
+/** The storage of this tab alone; missing where there is no browser. */
+export const tabStorage = (): Storage | undefined => {
+  try {
+    return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
+  } catch {
+    return undefined;
+  }
+};
+const started = typeof localStorage === 'undefined' ? null : startPlace(localStorage, tabStorage());
+export const projectStore = createProjectStore(undefined, undefined, {
+  key: started && projectKey(started),
+});
 export type ProjectStore = typeof projectStore;
 
 /** React hook: `useProject((s) => s.config.cluster)`. */

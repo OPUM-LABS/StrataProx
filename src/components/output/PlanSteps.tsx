@@ -1,3 +1,4 @@
+import { reachedByOthers } from '../../engine/serverLoss.ts';
 import { offNow } from '../../engine/offNow.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -437,16 +438,21 @@ function WithoutBackup() {
   const t = useT().output.view.withoutBackup;
   const cover = useGuestCover();
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  const before = useProject((s) => s.change?.before ?? s.config);
   const off = useMemo(() => offNow(servers), [servers]);
   // The last run that failed leaves a guest with an old backup only.
   const all = (cover ?? []).filter((c) => c.job === false || c.newest === null || c.missed);
   // Nobody can save what is on a server that is off.
-  const [bare, gone] = [all.filter((c) => !off.has(c.guest.node)), all.filter((c) => off.has(c.guest.node) && c.newest === null)]; // prettier-ignore
+  const away = all.filter((c) => off.has(c.guest.node) && c.newest === null);
+  const lost = (c: (typeof all)[number]) => !reachedByOthers(before, guests.find((g) => g.id === c.guest.id)); // prettier-ignore
+  const [bare, gone, later] = [all.filter((c) => !off.has(c.guest.node)), away.filter(lost), away.filter((c) => !lost(c))]; // prettier-ignore
   const names = (list: typeof all) => list.map((c) => `${c.guest.name || c.guest.id} (${c.guest.id})`).join(', '); // prettier-ignore
-  if (bare.length + gone.length === 0) return null;
+  if (bare.length + away.length === 0) return null;
   return (
     <div className="flex flex-col items-start gap-2 text-sm">
       {gone.length > 0 && <p>{t.gone(names(gone))}</p>}
+      {later.length > 0 && <p>{t.later(names(later))}</p>}
       {bare.length > 0 && <p>{t.who(names(bare))}</p>}
       {bare.length > 0 && (
         <Button

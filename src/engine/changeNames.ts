@@ -97,11 +97,17 @@ export function guestMoves(
   {
     localDisks,
     onlyHere = () => [],
+    reaches = () => true,
+    takesDisks = () => false,
     locale,
   }: {
     localDisks: boolean;
     /** Storages of this server alone that hold its disks. */
     onlyHere?: (g: LiveGuest) => string[];
+    /** Whether a server has the storages of its disks too. */
+    reaches?: (g: LiveGuest, to: string) => boolean;
+    /** Its disks lie in the servers themselves: they are copied over. */
+    takesDisks?: (g: LiveGuest) => boolean;
     locale: Locale;
   },
 ): string[] | null {
@@ -122,18 +128,24 @@ export function guestMoves(
     }
     // Unknown RAM counts as the same everywhere.
     const free = (s: (typeof load)[number]) => (s.ramGb || 1e6) - s.usedGb;
-    const to = load.reduce((a, b) => (free(b) > free(a) ? b : a));
+    const able = load.filter((s) => reaches(g, s.host));
+    if (able.length === 0) {
+      bound.push(t.nowhere(named(g)));
+      continue;
+    }
+    const to = able.reduce((a, b) => (free(b) > free(a) ? b : a));
+    const own = localDisks || takesDisks(g);
     to.usedGb += g.memoryGb;
     const vm = g.type === 'vm';
     const command = [
       `${vm ? 'qm' : 'pct'} migrate ${g.id} ${to.host}`,
       g.running && (vm ? '--online' : '--restart'),
-      g.running && vm && localDisks && '--with-local-disks',
+      g.running && vm && own && '--with-local-disks',
     ]
       .filter(Boolean)
       .join(' ');
     const how = !g.running ? t.off(g.name) : vm ? t.vm(g.name) : t.container(g.name);
-    out.push(`${command}   # ${how}`);
+    out.push(`${command}   # ${how}${takesDisks(g) ? `, ${t.copies}` : ''}`);
   }
   return [...out, ...bound];
 }

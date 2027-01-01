@@ -1,3 +1,5 @@
+import { useOnOldDisks } from './useOnOldDisks.ts';
+import { useProjectSync } from '../../store/serviceProjects.ts';
 import { ArrowRightLeft, Copy, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { changeCommands, sameKind } from '../../engine/guestCompare.ts';
@@ -115,11 +117,13 @@ export function GuestEditor({
     id: s.id,
     label: s.id,
   }));
+  const onOld = useOnOldDisks(guest.id) !== undefined;
   const planned = usePlannedNetworks();
   const networks = guestNetworks(config, plan, locale).map((n) =>
     planned.has(n.id) ? { ...n, label: `${n.label} · ${f.networkPlanned}` } : n,
   );
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
+  const kept = useProjectSync();
   const { status, check } = guestStatus(guest, live, locale, networks);
   const onServers = !!check?.live && sameKind(guest, check.live);
   /** It exists, but the read does not say how these are set there. */
@@ -155,7 +159,8 @@ export function GuestEditor({
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {guest.draft && `${t.list.draft} · `}
-            {t.list.system[guestSystem(guest)]} · {b.autosave}
+            {t.list.system[guestSystem(guest)]} ·{' '}
+            {kept.status === 'synced' || kept.status === 'starting' ? b.autosave : b.onlyHere}
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
@@ -401,13 +406,16 @@ export function GuestEditor({
           />
         </FormSection>
       </Fragment>
-      <GuestCommandsSection
-        guest={guest}
-        creating={creating}
-        change={check && changeCommands(guest, check, locale, networks)}
-        exists={check?.live?.type === (guest.kind === 'container' ? 'container' : 'vm')}
-        result={guestCommands(guest, config, plan, servers, locale)}
-      />
+      {/* An empty one under the same number would be taken for the old one. */}
+      {!onOld && (
+        <GuestCommandsSection
+          guest={guest}
+          creating={creating}
+          change={check && changeCommands(guest, check, locale, networks)}
+          exists={check?.live?.type === (guest.kind === 'container' ? 'container' : 'vm')}
+          result={guestCommands(guest, config, plan, servers, locale)}
+        />
+      )}
       <GuestTips guest={guest} />
     </>
   );

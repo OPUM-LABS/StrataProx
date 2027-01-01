@@ -1,3 +1,5 @@
+import { guestStatus } from '../engine/guestStatus.ts';
+import { liveGuests } from '../engine/guestCompare.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { SAID_BY_READ } from '../engine/rulesEngine.ts';
 import { backupServerLines } from '../engine/backupState.ts';
@@ -167,12 +169,31 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
                 locale,
               ).filter((l) => l.help === 'guestGone')
             : []),
+          ...guestsAway(project, locale),
           ...fillLines(state.config, reads, locale),
           ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),
         ]
       : [],
   };
+}
+
+/** So many missing at once is no clean-up: they are gone, or the read is not whole. */
+const MANY = 3;
+export function mostGuestsGone({
+  guests = [],
+  config,
+  servers,
+}: Pick<Running, 'config' | 'servers' | 'guests'>): { gone: number; there: number } | null {
+  // prettier-ignore
+  const live = liveGuests(currentReads(servers), config.cluster.nodeCount);
+  if (!live) return null;
+  const gone = guests.filter((g) => guestStatus(g, live).status === 'gone').length;
+  return gone >= MANY && gone >= live.guests.length ? { gone, there: live.guests.length } : null;
+}
+function guestsAway(project: Running, locale: Locale): CheckLine[] {
+  const x = mostGuestsGone(project);
+  return x ? [{ state: 'fail', help: 'guestsGone', text: MESSAGES[locale].output.operation.guestsAway(x.gone, x.there) }] : []; // prettier-ignore
 }
 
 /** The server whose turn it is in an open round, from when its guests have left it; 0 = none. */

@@ -11,7 +11,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
 import type { RestoreState } from '../src/lib/backupTypes.ts';
-import { isEmptyProject } from '../src/lib/emptyProject.ts';
+import { nothingIn, isEmptyProject } from '../src/lib/emptyProject.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport, type NightItem } from '../src/lib/nightly.ts';
 import { handDevices, lookAgain } from '../src/engine/handDevices.ts';
@@ -677,6 +677,9 @@ export function keptRevisions(
  * before: the state before it matters.
  */
 function landmark(before: string, after: string): boolean {
+  // An empty one is nothing to go back to: a reset is saved in two goes, and only the first counts.
+  const was = parseProjectFile(before);
+  if (was.ok && nothingIn(was.project)) return false;
   const of = (text: string) => {
     const { project } = JSON.parse(text) as {
       project?: Partial<Pick<ProjectData, 'follows' | 'followsBackup' | 'servers' | 'history'>> & {

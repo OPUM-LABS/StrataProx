@@ -1,3 +1,4 @@
+import { onlineNow } from './onlineNow.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { nodeInfo } from '../engine/networkRenderer.ts';
 import { leftKey } from '../engine/changeLog.ts';
@@ -157,11 +158,12 @@ function homeItems(p: HomeInput): HomeItem[] {
         ]
       : []),
     ...(p.doubt ? lines('now') : []),
+    // Something half done on the servers is not below what is due every month.
+    ...(p.half ?? []),
     ...lines('today'),
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
     ...changes.filter((r) => !r.repair).map(round),
     ...behind.map(round),
-    ...(p.half ?? []),
     ...plan,
     ...(p.refile === undefined ? [] : [{ kind: 'refile', change: p.refile } as const]),
     ...lines('week'),
@@ -316,7 +318,6 @@ function fewerPorts(config: ProjectData['config'], reads: ReturnType<typeof curr
 export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const { config, servers } = runningState(project);
   const reads = currentReads(servers);
-  const newest = Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
   const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   // The copy of a restore test is none of the guests.
   const live = liveGuests(reads, count)?.guests.filter((g) => !isTestCopy(g)) ?? null;
@@ -326,7 +327,7 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const services = serviceViews(project, now);
   return {
     servers: count,
-    online: newest.find((f) => f.live.online !== null)?.live.online?.length ?? null,
+    online: onlineNow(config, servers, project.updateRound),
     guests: {
       planned: totals.count + coming.length,
       memoryGb: totals.memoryGb + coming.reduce((sum, m) => sum + m.memoryGb, 0),

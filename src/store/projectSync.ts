@@ -609,7 +609,10 @@ export function createProjectSync({
 
   async function fetchChanges(s: SyncState) {
     const { version, projects, deleted = [], whole: all = true } = await listed();
-    if (version === s.version || version === looked) return;
+    // Its place in this browser is empty or damaged: the service's copy fills it again.
+    const holes = projects.filter((p) => ids().includes(p.id) && !current(p.id));
+    for (const p of holes) delete s.known[p.id];
+    if (holes.length === 0 && (version === s.version || version === looked)) return;
     let whole = true;
     for (const p of projects) {
       const k = s.known[p.id];
@@ -672,6 +675,19 @@ export function createProjectSync({
     // After an update this page may read what it could not: then it asks again.
     looked = version;
     if (whole) s.version = version;
+    writeState(s);
+  }
+
+  /** An empty one that only stood in while no other was there: with others it goes again. */
+  function noStandIn(s: SyncState) {
+    const { activeId } = library.getIndex();
+    const list = library.list();
+    const other = list.find((p) => p.id !== activeId && !p.standsIn && current(p.id));
+    const mine = list.find((p) => p.id === activeId);
+    if (!mine?.standsIn || s.known[activeId] || !other) return;
+    if (!library.switchTo(other.id).ok) return;
+    library.drop(activeId);
+    s.local = s.local.filter((x) => x !== activeId);
     writeState(s);
   }
 
@@ -760,6 +776,7 @@ export function createProjectSync({
         takeAway(s, list);
         await send(s, list.deleted ?? []);
         await fetchChanges(s);
+        noStandIn(s);
         showProblems();
         show({ status: 'synced', problem: '' });
       } catch (e) {

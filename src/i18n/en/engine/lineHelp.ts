@@ -21,6 +21,11 @@ export const lineHelp = {
         'It was there when its server failed, and since then it is on no server. Its disks may be on the old server only.',
       todo: 'Go on with the repair: a step of it brings the guest back. Do not finish the change before that.',
     },
+    guestsGone: {
+      means:
+        'The last read found most of the guests nowhere. Either they were deleted, or the servers did not answer in full, such as when their cluster file system hangs.',
+      todo: 'Read again. If they are still missing, look on a server with `qm list; pct list` and `ls /etc/pve/nodes`. Change nothing before you know why, and do not remove them from the project.',
+    },
     offline: {
       means:
         'The others do not see this server. Its guests stand still, unless HA has started them elsewhere.',

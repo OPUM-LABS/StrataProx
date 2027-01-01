@@ -108,6 +108,12 @@ export const verify = {
   pbsActive: (id: string) => `Backup storage ${id} is reachable`,
   pbsInactive: (id: string) => `Backup storage ${id} is not reachable`,
   notAllRead: (read: number, total: number) => `${read} of ${total} servers read`,
+  notJoinedYet: (hosts: string, name: string) => `Not in the cluster ${name} yet: ${hosts}`,
+  hearersOk: 'The messages about failures go to those of the design',
+  hearersOther:
+    'The messages about failures go to somebody else than the design says. Look under Datacenter → Notifications',
+  hearersNone:
+    'Nobody gets messages about failures: no rule under Datacenter → Notifications sends them',
   clusterWrong: (name: string, n: number, hosts: string) =>
     `Not in cluster ${name} with ${n} servers: ${hosts}`,
   clusterOk: (name: string, n: number) => `Cluster ${name} with ${n} servers`,

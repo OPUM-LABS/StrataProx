@@ -136,6 +136,8 @@ export const network: Translation<typeof en> = {
     outside: 'Nicht in diesem Plan',
     suggested: 'Vorschlag',
     storageNotThere: 'beim letzten Lesen auf den Servern nicht als Speicher eingerichtet',
+    unread: 'sein Server wurde noch nicht gelesen',
+    noStorage: 'beim letzten Lesen auf den Servern nicht als Speicher eingerichtet',
     notThere: 'beim letzten Lesen nicht auf dem Server',
     csvHeader: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz', 'Status'],
   },

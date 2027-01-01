@@ -153,6 +153,8 @@ const FROM_MISSING = [
   /^\d+\/\d+ mons? down\b/i,
   /^Degraded data redundancy\b/i,
   /^no active mgr standby\b|^insufficient standby/i,
+  // Its disks were taken out of Ceph already.
+  /^OSD count \d+ < osd_pool_default_size/i,
 ];
 export const followsMissing = (health: string | null, problems: readonly string[]): boolean =>
   health === 'HEALTH_WARN' &&
@@ -290,7 +292,13 @@ export function healthLines(
     if (!health) lines.push({ state: 'unknown', text: t.cephUnknown });
     else if (health === 'HEALTH_OK') lines.push({ state: 'pass', text: t.cephOk });
     // The disks and the monitor of that server are missing with it: one fault, not two.
-    else if (daily && missing > 0 && !failed && !during && followsMissing(health, problems))
+    else if (
+      daily &&
+      (missing > 0 || replacing > 0) &&
+      !failed &&
+      !during &&
+      followsMissing(health, problems)
+    )
       lines.push({ state: 'unknown', aside: true, text: t.cephFollows(`${health}${what}`) });
     else if (onlyNoout)
       lines.push(

@@ -129,7 +129,12 @@ export function ProjectTile({
       return;
     }
     const ask = hasService ? p.sync.removeConfirm(name) : p.removeConfirm(name);
-    const all = [ask, deploying ? p.deployments.removeWarning : ''].filter(Boolean).join('\n\n');
+    // Two of one name are told apart by these.
+    const theirs = access.customers.length > 1 ? access.customers.find((c) => c.id === access.projects[entry.id]?.customer) : undefined; // prettier-ignore
+    const which = [theirs ? customerLabel(theirs, t) : '', number].filter(Boolean).join(' · ');
+    const all = [ask, which, deploying ? p.deployments.removeWarning : '']
+      .filter(Boolean)
+      .join('\n\n');
     if (window.confirm(all)) onResult(projectLibrary().drop(entry.id, true));
   };
   const names = index.projects.map((e) => e.name);

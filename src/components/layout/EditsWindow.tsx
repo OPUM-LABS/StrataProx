@@ -6,7 +6,7 @@ import { changePicture } from '../../engine/changePicture.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { whatChanged } from '../../engine/whatChanged.ts';
-import { stepOfField } from '../../lib/designSteps.ts';
+import { stepOfSetting, viaOf } from '../../lib/designSteps.ts';
 import { goToField } from '../../lib/focusField.ts';
 import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -94,7 +94,7 @@ export function EditsWindow({
                     className="min-w-0 text-left font-medium wrap-anywhere text-accent-700 hover:underline dark:text-accent-400"
                     onClick={() => {
                       onClose();
-                      goToField(stepOfField('cluster', c.field!), c.field!);
+                      goToField(stepOfSetting(c.field!), c.field!, viaOf(c.field!), c.server);
                     }}
                   >
                     {c.label}

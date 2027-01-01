@@ -255,6 +255,8 @@ export const guided = {
       title: 'Do your work on the server',
       text: 'Look once more that no guest runs on it: then nobody notices when it is off.',
       full: 'Guests still ran on it. Look before you switch it off.',
+      off: 'It is off. Do your work, then switch it on again.',
+      on: 'It answers again. If the work is done, go on: StrataProx checks it.',
       back: 'Then everything is as it was before.',
     },
     stillText: (names: string) =>
@@ -352,6 +354,10 @@ export const guided = {
         `${host}: the update would remove Proxmox VE itself. The package sources are wrong; correct them before anything else.`,
       looked: (host: string) =>
         `${host} has not looked for updates for days, so more may wait. Check its package sources and its subscription.`,
+      away: (hosts: string) =>
+        `${hosts} is off. Never take another server out now: the others would lose the majority, and everything would stop. First it has to come back, or be replaced.`,
+      awayOne: (hosts: string) =>
+        `${hosts} is off already. With one more server away, the others lose the majority and everything stops. First it has to come back, or be replaced.`,
       silent: (hosts: string) => `What waits is not known: ${hosts}. The round works all the same.`,
     },
     beforeText: 'From the last read of the servers. What is red should be put right first.',
@@ -396,6 +402,8 @@ export const guided = {
       back: 'Bring the guests back',
     },
     empty: {
+      unsure:
+        'The last read found hardly any of the guests, so nobody knows whether something runs on it. Look yourself before you go on.',
       none: 'No guest runs on it.',
       text: (n: number) => (n === 1 ? '1 guest runs on it.' : `${n} guests run on it.`),
       ha: (n: number) =>

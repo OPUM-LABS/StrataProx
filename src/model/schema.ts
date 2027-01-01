@@ -708,6 +708,8 @@ export const OrderSchema = z.object({
   prices: z.record(z.string().max(80), z.number().min(0).max(MAX_PRICE)).optional(),
   /** Of these prices; missing = euros. */
   currency: z.enum(CURRENCIES).optional(),
+  /** Whether these prices have the VAT in them; missing = nobody has said. */
+  vat: z.enum(['without', 'with']).optional(),
   /** Already there, or not needed (true); to be ordered after all (false). */
   there: z.record(z.string().max(80), z.boolean()).optional(),
   /** Servers that are there already, by number: nothing in them is ordered. */
@@ -977,6 +979,11 @@ export const NetworkSchema = z.object({
         cables: z.record(PortRefSchema, CableSchema).optional(),
         /** Its sockets with 10 GbE; missing = as `jacks.servers`. */
         jack: SwitchPlugSchema.optional(),
+        /**
+         * Somebody said that this server differs: it is never put together with one that happens to
+         * look the same. The number of the first of those that were said to be alike.
+         */
+        apart: z.int().min(1).max(MAX_NODES).optional(),
       }),
     )
     .optional(),

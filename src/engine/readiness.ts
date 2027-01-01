@@ -123,10 +123,11 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   const reads = Object.values(currentReads(project.servers)).sort((a, b) =>
     b.collectedAt.localeCompare(a.collectedAt),
   );
-  const list = guestCover(config, project.servers, now);
+  const list = guestCover(config, project.servers, now, project);
   if (!list) return { id, state: 'unknown' };
   // In no job, but with a backup somebody made by hand: that one brings it back.
-  const without = list.filter((c) => c.job === false && !hasOne(c));
+  // In a job, but never saved yet: a loss does not wait for its first night.
+  const without = list.filter((c) => (c.job === false && !hasOne(c)) || c.worth === 'none');
   if (without.length > 0)
     return { id, state: 'missing', names: without.map((c) => nameOf(c.guest)) };
   // On a server the last job can be of one guest only; a failed one is worth a look all the same.

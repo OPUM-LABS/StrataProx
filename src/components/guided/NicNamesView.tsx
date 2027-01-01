@@ -15,6 +15,7 @@ import {
 import { NIC_SCRIPT, nicRenameScript, nicScriptBlock } from '../../engine/nicRenameScript.ts';
 import { useExpert } from '../../lib/expert.ts';
 import {
+  offBefore,
   beforeRound,
   checkCommands,
   currentServer,
@@ -410,7 +411,7 @@ function Before({
   const bad = lines.some((l) => l.state === 'fail');
   const wrong = rows.some((r) => nameProblem(rows, r) !== null);
   // Without these the tool cannot work at all.
-  const impossible = beforeRename(config, servers, { updates: updating }, locale).some((l) => l.state === 'fail'); // prettier-ignore
+  const impossible = offBefore(config, servers).length > 0 || beforeRename(config, servers, { updates: updating }, locale).some((l) => l.state === 'fail'); // prettier-ignore
   return (
     <>
       <Names rows={rows} onName={(key, name) => onTyped({ ...typed, [key]: name })} />

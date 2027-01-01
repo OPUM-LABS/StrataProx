@@ -1,3 +1,4 @@
+import { useReading } from '../service/useReading.ts';
 import { ArrowDown, ArrowLeft, ArrowUp, Box, Download, Monitor, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestNotices, guestTotals } from '../../engine/guestList.ts';
@@ -110,6 +111,7 @@ export function GuestTable() {
   const nameOf = (c: TableSort) => t.col[c];
   /** Columns with nothing in them because no read tells it: a dash alone says nothing. */
   const read = Object.keys(servers).length > 0;
+  const connected = useReading('state').cluster !== null;
   const empty = columns.filter(
     (c) => FROM_READS.has(c) && table.length > 0 && table.every((r) => r.cells[c].sort === null),
   );
@@ -174,13 +176,15 @@ export function GuestTable() {
         <>
           {empty.length > 0 && (
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <span>{t.emptyWhy(empty.map(nameOf).join(', '), read)}</span>
+              <span>{t.emptyWhy(empty.map(nameOf).join(', '), read, connected)}</span>
               <button
                 type="button"
-                onClick={() => (read ? goToPart('connected-servers') : openReadWindow('state'))}
+                onClick={() =>
+                  read && connected ? goToPart('connected-servers') : openReadWindow('state')
+                }
                 className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
               >
-                {read ? t.emptyRenew : t.emptyRead}
+                {read && connected ? t.emptyRenew : t.emptyRead}
               </button>
             </p>
           )}

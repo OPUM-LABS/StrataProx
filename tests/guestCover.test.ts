@@ -86,8 +86,10 @@ describe('every page says the same of a backup', () => {
     const said = says(p);
     expect(said.cover.length).toBeGreaterThan(1);
     expect(said.service).toEqual(said.cover);
-    expect(said.ready).toMatchObject({ state: 'missing', why: 'unusable' });
-    expect(said.ready.names).toHaveLength(said.cover.length);
+    // One has none at all: that comes before those that are only old.
+    expect(said.ready).toMatchObject({ state: 'missing' });
+    expect(said.ready.why).toBeUndefined();
+    expect(said.ready.names!.length).toBeGreaterThan(0);
     for (const id of said.cover) expect(said.lines).toContain(`(${id})`);
     expect(said.uncovered).toBe(0);
   });

@@ -1,3 +1,4 @@
+import { shortHash } from '../lib/shortHash.ts';
 import { islandsOf } from './switchNet.ts';
 import { asOneOpen } from './haveAnswers.ts';
 import { NIC_SPEEDS } from '../model/schema.ts';
@@ -118,6 +119,11 @@ export interface BomLine {
   switch?: number;
   /** Of a switch: the ports it is to have, which tell one from another. */
   ports?: string;
+  /**
+   * Under which name its model and price are kept, where that is not its id: another switch or a
+   * larger backup server is another article, and what was said of the first one is not true of it.
+   */
+  key?: string;
   /** What is not decided about it, where its name does not say so. */
   ask?: string;
   /** Something about it is not decided: the setting, or a cable on the page of the list. */
@@ -125,7 +131,7 @@ export interface BomLine {
 }
 
 /** Whether something connects the switch for remote maintenance with the rest. */
-const wayOutOfMaintenance = (config: ProjectConfig): boolean =>
+export const wayOutOfMaintenance = (config: ProjectConfig): boolean =>
   (config.switchFaces?.own ?? []).some((o) => switchIndex(o.on) === THIRD_SWITCH) ||
   !islandsOf(config).some((g) => g.length === 1 && g[0] === THIRD_SWITCH);
 
@@ -159,6 +165,18 @@ export function heldBy(
   );
 }
 
+/**
+ * Under which name the model and the price of a line are kept. `as` = what it has to be; said before
+ * that was told apart, it counts until somebody says it of one in particular.
+ */
+export function articleKey(config: ProjectConfig, id: string, as = ''): string {
+  if (as === '') return id;
+  const key = `${id}#${shortHash(as)}`;
+  const { models = {}, prices = {} } = config.order ?? {};
+  const all = [...Object.keys(models), ...Object.keys(prices)];
+  return !all.some((k) => k.startsWith(`${id}#`)) && all.includes(id) ? id : key;
+}
+
 const isMachine = (id: string) => id === SERVERS_LINE || /^server-\d+$/.test(id);
 const bySpeed = (a: NicSpeed, b: NicSpeed) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b];
 export function billOfMaterials(
@@ -184,17 +202,21 @@ export function billOfMaterials(
   const { models, there, serversThere, serversHold } = config.order ?? {};
   const here = new Set(config.meta.running ? [] : serversThere);
   /** Its power cables are in it already. */
-  const isHere = (key: string) => here.has(Number(/^server-(\d+)$/.exec(key)?.[1]));
+  const isHere = (key: string) =>
+    here.has(Number(/^server-(\d+)$/.exec(key)?.[1])) ||
+    (/^switch-\d+$/.test(key) && !config.meta.running && ownsSwitch(config, Number(key.slice(7))));
   const add = (
     id: string,
     group: BomGroup,
     count: number,
     item: string,
     reason: string,
-    more: Pick<BomLine, 'perServer' | 'open' | 'is' | 'needs' | 'switch' | 'ports' | 'ask'> & { there?: boolean } = {}, // prettier-ignore
+    more: Pick<BomLine, 'perServer' | 'open' | 'is' | 'needs' | 'switch' | 'ports' | 'ask'> & { there?: boolean; as?: string } = {}, // prettier-ignore
   ) => {
     if (count <= 0) return;
-    const model = models?.[id];
+    const { as, ...rest } = more;
+    const key = articleKey(config, id, as);
+    const model = models?.[key];
     // In servers that are there already nothing has to be bought; with all of them there it all is.
     // What the design wants in them since then is bought: they do not have it.
     const left = more.perServer?.map((c, i) => {
@@ -217,7 +239,8 @@ export function billOfMaterials(
     }
     lines.push({
       ...{ id, group, count, item, reason },
-      ...{ there: there?.[id] ?? (none || isThereAlready(config, group)), ...more, ...(per && { perServer: per }) }, // prettier-ignore
+      ...(key !== id && { key }),
+      ...{ there: there?.[id] ?? (none || isThereAlready(config, group)), ...rest, ...(per && { perServer: per }) }, // prettier-ignore
       ...(per?.length === n && per.every((c) => c === per[0]) ? { each: per[0]! } : {}),
       ...(model ? { model } : {}),
     });
@@ -439,6 +462,14 @@ export function billOfMaterials(
   const oneThere = missing.length > 0 && missing.length < both.length;
   const drawn = config.switchFaces ? switchFaces(config, plan, {}, locale) : [];
   /** The ports somebody entered: what the switch has or is to have, whatever is plugged in. */
+  const socketsAre = (index: number): string => {
+    const face = drawn.find((f) => f.id === switchId(index));
+    return face
+      ? portKinds(face)
+          .map((k) => `${k.count}x${k.speed}${k.plug}`)
+          .join('+')
+      : '';
+  };
   const entered = (index: number, named: boolean): string[] => {
     const face = drawn.find((f) => f.id === switchId(index));
     if (!face || face.ports.length === 0) return [];
@@ -520,7 +551,10 @@ export function billOfMaterials(
       [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)), modelOfSwitch(config, sw.index), ...entered(sw.index, false)].filter(Boolean).join(', '); // prettier-ignore
     /** Two switches are bought for it or not: nobody can order them before that is known. */
     const asOneUnknown: Pick<BomLine, 'open' | 'ask'> = asOneOpen(config)
-      ? { open: { step: 'network', field: 'network.have.asOne' }, ask: t.askAsOne }
+      ? {
+          open: { step: 'network', field: 'network.have.asOne' },
+          ask: `${t.askAsOne}${oneThere && !forSales && both.every((s) => !ownsSwitch(config, s.index) || modelOfSwitch(config, s.index) === '') ? ` ${t.askModel}` : ''}`,
+        }
       : {};
     const bought = (i: number) => alike.some((s) => s.index === i);
     const others = devices(bought);
@@ -530,6 +564,8 @@ export function billOfMaterials(
       swCount,
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
       [
+        // What to buy comes first: whoever reads the paper stops there.
+        ...alike.flatMap((s) => entered(s.index, swCount > 1)),
         t.switchPorts(listed(kinds), swCount),
         // One that cannot route would be the wrong one, whatever ports it has.
         ...(config.network.router?.kind === 'switch' ? [t.switchRoutes] : []),
@@ -541,9 +577,8 @@ export function billOfMaterials(
         ...(oneThere ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : []), // prettier-ignore
         ...between(alike[0]?.index),
         t.switchUplinks,
-        ...alike.flatMap((s) => entered(s.index, swCount > 1)),
       ].join('; '),
-      { ...asOneUnknown, ports: [...new Set(alike.flatMap((s) => entered(s.index, false)))].join('; ') }, // prettier-ignore
+      { ...asOneUnknown, as: [...new Set(alike.map((s) => socketsAre(s.index)))].join('|'), ports: [...new Set(alike.flatMap((s) => entered(s.index, false)))].join('; ') }, // prettier-ignore
     );
     // The one that is there keeps a line of its own: what is said of it is never said of the other.
     const owned = (i: number) => i < 2 && oneThere && ownsSwitch(config, i);
@@ -561,6 +596,7 @@ export function billOfMaterials(
         acts ? t.switchesRedundant : t.switch,
         [
           switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)),
+          ...entered(sw.index, false),
           ...(mine.size > 0 ? [t.switchPorts(listed(mine), 1)] : []),
           ...(devices((i) => i === sw.index) ? [t.switchOthers(devices((i) => i === sw.index), 1)] : []), // prettier-ignore
           ...(devices((i) => i === sw.index, true) ? [t.switchRouter(devices((i) => i === sw.index, true), 1)] : []), // prettier-ignore
@@ -568,9 +604,8 @@ export function billOfMaterials(
           ...(oneThere && !ownsSwitch(config, sw.index) ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : []), // prettier-ignore
           ...between(sw.index),
           t.switchUplinks,
-          ...entered(sw.index, false),
         ].join('; '),
-        sw.index < 2 ? { switch: sw.index, ports: entered(sw.index, false).join('; '), there: isThereAlready(config, 'network') || ownsSwitch(config, sw.index), ...(ownsSwitch(config, sw.index) ? {} : asOneUnknown) } : {}, // prettier-ignore
+        sw.index < 2 ? { ...(owned(sw.index) ? {} : { as: socketsAre(sw.index) }), switch: sw.index, ports: entered(sw.index, false).join('; '), there: isThereAlready(config, 'network') || ownsSwitch(config, sw.index), ...(ownsSwitch(config, sw.index) ? {} : asOneUnknown) } : {}, // prettier-ignore
       );
     }
   }
@@ -758,7 +793,9 @@ export function billOfMaterials(
   const socketsOf = (its: readonly BoughtRun[]) => {
     const by = new Map<string, number>();
     for (const r of its) by.set(`${speed(r.speed)} ${connector(r.cable.kind, r.speed)}`, (by.get(`${speed(r.speed)} ${connector(r.cable.kind, r.speed)}`) ?? 0) + r.count); // prettier-ignore
-    return by.size > 0 && t.hostPorts([...by].map(([k, n]) => `${n} × ${k}`).join(', '));
+    const said = by.size > 0 && t.hostPorts([...by].map(([k, n]) => `${n} × ${k}`).join(', '));
+    // Taken from the switches they go into; nobody builds many devices with one of each.
+    return said && by.size > 1 && !forSales ? `${said} (${t.mixedPorts})` : said;
   };
   if (router?.kind === 'firewall' && isRouterDevice(router)) {
     const pair = isRouterPair(router);
@@ -803,7 +840,7 @@ export function billOfMaterials(
       1,
       `${t.pbs}, ${datastore}`,
       `${pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated)}; ${t.pbsNeeds(num(pbsRamGb(pbsDiskTb || size?.diskTb || 0)))}${pbsBmc ? `; ${t.pbsBmc}` : ''}`,
-      datastoreOpen,
+      { ...datastoreOpen, as: pbsDiskTb ? String(pbsDiskTb) : 'open' },
     );
   }
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
@@ -963,7 +1000,14 @@ export function bomCsv(lines: readonly BomLine[], locale: Locale = 'en'): string
   return csvFile(
     t.csvHeader,
     toOrder(lines).map((l) => [
-      ...[t.groups[l.group], l.count, l.each ?? '', l.item, l.model ?? '', l.reason],
+      ...[
+        t.groups[l.group],
+        l.count,
+        l.each ?? l.perServer?.join(', ') ?? '',
+        l.item,
+        l.model ?? '',
+        l.reason,
+      ],
     ]),
   );
 }

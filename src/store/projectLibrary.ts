@@ -1,31 +1,30 @@
+import { sayTaken } from './taken.ts';
 import { omit } from '../lib/omit.ts';
 import { asTemplate } from '../lib/inUse.ts';
 import { useSyncExternalStore } from 'react';
 import type { StateStorage } from 'zustand/middleware';
-import { STORAGE_PREFIX } from '../lib/appInfo.ts';
+import { LIBRARY_KEY, moveOut, OLD_KEY, OPENED_KEY, projectKey, TAB_KEY } from './place.ts';
 import { isEmptyProject, newProject } from './newProject.ts';
 import { isUntouched } from '../lib/emptyProject.ts';
 import { freeName } from '../lib/projectCard.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
-import { pickProjectData, projectStore, STORAGE_KEY, type ProjectStore } from './projectStore.ts';
+import { pickProjectData, projectStore, tabStorage, type ProjectStore } from './projectStore.ts';
 
 /**
  * Several projects in local storage (PLAN.md v1.5 item 6).
  *
- * The open project stays where it always was: in the project store, saved under
- * `strataprox:project`. An index (`strataprox:projects`) lists every project; the others
- * are kept as project files (the JSON export format) under `strataprox:projects:<id>`, so
- * they go through the same migration and validation as an import when opened.
+ * An index (`strataprox:projects`) lists every project. Each is kept as a project file (the JSON
+ * export format) under `strataprox:projects:<id>`, the open one as well: the project store writes
+ * there. So all go through the same migration and validation as an import when opened. Which one is
+ * open is a matter of each tab; the index names the one that was opened last.
  *
- * Nothing is lost on a switch: the open project is written to its own key first, and the
- * other one is checked before it replaces anything. The list changes last. A failure, such as
- * a full storage, leaves everything as it was.
+ * Nothing is lost on a switch: the other project is checked before it replaces anything, and the
+ * list changes last. A failure, such as a full storage, leaves everything as it was.
  * A project saved before this existed becomes the first entry of the list.
  */
 
-export const LIBRARY_KEY = `${STORAGE_PREFIX}:projects`;
-export const projectKey = (id: string) => `${LIBRARY_KEY}:${id}`;
+export { LIBRARY_KEY, projectKey } from './place.ts';
 
 export interface ProjectEntry {
   id: string;
@@ -45,6 +44,8 @@ export interface LibraryIndex {
   damaged?: string[];
   /** Projects somebody deleted here, until the service knows it: only those are deleted there. */
   removed?: string[];
+  /** Those that went away lately, by hand or because the service has them no more. */
+  away?: string[];
 }
 
 export type LibraryResult = { ok: true } | { ok: false; error: string };
@@ -59,12 +60,56 @@ export function createProjectLibrary(
   storage: StateStorage,
   newId: () => string = () => crypto.randomUUID(),
   now: () => Date = () => new Date(),
+  /** The storage of this tab alone. */
+  tab?: StateStorage,
 ) {
   const listeners = new Set<() => void>();
+  /** The project of this tab was deleted elsewhere: whoever is typing has to be told. */
+  let taken: (name: string) => void = () => undefined;
   /** Whose a new project is; `of`: the one it is a copy of. Undefined = nobody can tell yet. */
   let whose: (of?: string) => string | undefined = () => undefined;
   let index: LibraryIndex = load();
+  settle();
   if (store.getState().restoreError !== null) recover();
+  else remember();
+
+  /** From now on this tab writes to the place of its own project. */
+  function settle() {
+    if (store.place.key === null) {
+      const { activeId } = index;
+      // Without room for it, all stays in the old place, as before.
+      if (!moveOut(storage, activeId)) return;
+      store.place.key = projectKey(activeId);
+      // The store may have begun with nothing, as the old place is empty: never write that there.
+      if (typeof storage.getItem(store.place.key) === 'string') void store.persist.rehydrate();
+    } else {
+      const id = store.place.key.slice(projectKey('').length);
+      if (index.projects.some((p) => p.id === id)) index = { ...index, activeId: id };
+      else {
+        store.place.key = projectKey(index.activeId);
+        void store.persist.rehydrate();
+      }
+    }
+    tab?.setItem(TAB_KEY, index.activeId);
+  }
+
+  /** The open project as it is now, for when its own copy cannot be read one day. */
+  function remember() {
+    try {
+      const raw = storage.getItem(projectKey(index.activeId));
+      if (typeof raw === 'string') storage.setItem(OPENED_KEY, JSON.stringify({ id: index.activeId, raw })); // prettier-ignore
+    } catch {
+      // No room for a second copy: the first one is what counts.
+    }
+  }
+  function remembered(id: string) {
+    try {
+      const kept = JSON.parse(String(storage.getItem(OPENED_KEY))) as { id: string; raw: string };
+      return kept.id === id ? parseProjectFile(kept.raw) : null;
+    } catch {
+      return null;
+    }
+  }
 
   /**
    * The open project could not be read, and the store started with an empty one: that must
@@ -75,7 +120,7 @@ export function createProjectLibrary(
     const id = index.activeId;
     const reason = store.getState().restoreError;
     const damaged = [...new Set([...(index.damaged ?? []), id])];
-    const copy = readProject(id);
+    const copy = remembered(id) ?? { ok: false as const };
     try {
       if (copy.ok) {
         store.getState().loadProject(copy.project);
@@ -84,6 +129,10 @@ export function createProjectLibrary(
         const stand = newId();
         const projects = index.projects.filter((p) => p.id !== id);
         const live = pickProjectData(store.getState());
+        // Its own place from the first moment: nothing of it ever stands in that of the damaged one.
+        store.place.key = projectKey(stand);
+        tab?.setItem(TAB_KEY, stand);
+        storage.setItem(projectKey(stand), compact(live));
         commit({
           ...index,
           activeId: stand,
@@ -120,6 +169,17 @@ export function createProjectLibrary(
       const pid = key.slice(LIBRARY_KEY.length + 1);
       const read = readProject(pid);
       if (read.ok) found.push(entryOf(pid, read.project));
+    }
+    // They are all there, each in its place: only the list was gone.
+    if (found.length > 0 && isUntouched(live) && typeof storage.getItem(OLD_KEY) !== 'string') {
+      const mine = tab?.getItem(TAB_KEY);
+      const last = found.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]!;
+      const activeId = found.some((f) => f.id === mine) ? String(mine) : last.id;
+      store.place.key = projectKey(activeId);
+      void store.persist.rehydrate();
+      const rebuilt = { activeId, projects: found };
+      writeIndex(rebuilt);
+      return rebuilt;
     }
     let id = newId();
     while (found.some((f) => f.id === id)) id = newId();
@@ -184,7 +244,7 @@ export function createProjectLibrary(
   /** Writes the open project to its own key and refreshes its entry. */
   function saveActive(): ProjectData {
     const data = pickProjectData(store.getState());
-    storage.setItem(projectKey(index.activeId), compact(data, now()));
+    storage.setItem(projectKey(index.activeId), compact(data));
     return data;
   }
 
@@ -222,7 +282,8 @@ export function createProjectLibrary(
     const projects = all.filter((p) => p.id === id || p.id !== left || !p.standsIn);
     try {
       saveActive();
-      if (isNew) storage.setItem(projectKey(id), compact(project, now()));
+      if (isNew) storage.setItem(projectKey(id), compact(project));
+      store.place.key = projectKey(id);
       store.getState().loadProject(project);
       saved();
       const entry: ProjectEntry = {
@@ -235,10 +296,13 @@ export function createProjectLibrary(
         projects: isNew ? [...projects, entry] : projects.map((p) => (p.id === id ? entry : p)),
       });
       if (projects.length < all.length) storage.removeItem(projectKey(left));
+      tab?.setItem(TAB_KEY, id);
+      remember();
       return { ok: true };
     } catch (e) {
       // The room for it was there before.
       if (isNew) storage.removeItem(projectKey(id));
+      store.place.key = projectKey(left);
       store.getState().loadProject(before);
       return fail(e);
     }
@@ -266,20 +330,56 @@ export function createProjectLibrary(
 
   return {
     /**
-     * Another tab changed the storage (the browser's `storage` event; `key` null = cleared).
-     * This tab takes over the list and the open project from there, so it never writes an
-     * older or another project over what that tab saved. Every change is saved at once, so
-     * nothing of this tab is lost by it.
+     * Another tab changed the storage (the browser's `storage` event; `key` null = cleared). This
+     * tab takes over the list, and keeps its own project: that one is taken from there only when the
+     * other tab has the same one open. Every change is saved at once, so nothing of this tab is lost.
      */
     externalChange(key: string | null) {
+      const mine = index.activeId;
       if (key === null || key === LIBRARY_KEY) {
         const stored = readIndex();
-        if (stored) {
+        const entry = index.projects.find((p) => p.id === mine);
+        if (stored?.projects.some((p) => p.id === mine)) index = { ...stored, activeId: mine };
+        else if (stored?.away?.includes(mine)) {
+          // What is half typed belongs to the one that is gone, and to no other.
+          taken(store.getState().config.meta.name);
+          storage.removeItem(projectKey(mine));
           index = stored;
+          store.place.key = projectKey(stored.activeId);
+          tab?.setItem(TAB_KEY, stored.activeId);
+          void store.persist.rehydrate();
+        } else if (stored && entry) {
+          // The storage was cleared and begun anew: this one is still here.
+          index = stored;
+          try {
+            storage.setItem(projectKey(mine), compact(pickProjectData(store.getState())));
+            commit({ ...stored, activeId: mine, projects: [...stored.projects, entry] });
+          } catch {
+            index = { ...stored, activeId: mine, projects: [...stored.projects, entry] };
+          }
+        }
+        if (stored) listeners.forEach((l) => l());
+      }
+      // The name and the date of one that another tab works on.
+      const other = key?.startsWith(projectKey('')) ? key.slice(projectKey('').length) : mine;
+      if (other !== mine && index.projects.some((p) => p.id === other)) {
+        const read = readProject(other);
+        if (read.ok) {
+          const projects = index.projects.map((p) => (p.id === other ? { ...p, ...entryOf(other, read.project, p.customer) } : p)); // prettier-ignore
+          index = { ...index, projects };
           listeners.forEach((l) => l());
         }
       }
-      if (key === null || key === STORAGE_KEY) void store.persist.rehydrate();
+      if (
+        index.activeId === mine &&
+        (key === projectKey(mine) || (key === null && storage.getItem(projectKey(mine)) !== null))
+      )
+        // prettier-ignore
+        void store.persist.rehydrate();
+    },
+    /** Who tells it when the project of this tab was deleted in another one. */
+    whenTaken(tell: typeof taken) {
+      taken = tell;
     },
 
     subscribe(listener: () => void) {
@@ -382,7 +482,7 @@ export function createProjectLibrary(
       try {
         const id = newId();
         const customer = whose(of);
-        storage.setItem(projectKey(id), compact(project, now()));
+        storage.setItem(projectKey(id), compact(project));
         commit({ ...index, projects: [...withLive(index), entryOf(id, project, customer)] });
         return { ok: true };
       } catch (e) {
@@ -421,7 +521,7 @@ export function createProjectLibrary(
       if (!read.ok) return read;
       try {
         read.project.config.meta.name = name;
-        storage.setItem(projectKey(id), compact(read.project, now()));
+        storage.setItem(projectKey(id), compact(read.project));
         commit({
           ...index,
           projects: index.projects.map((p) => (p.id === id ? { ...p, name } : p)),
@@ -456,7 +556,8 @@ export function createProjectLibrary(
       }
       try {
         const removed = byHand ? [...new Set([...(index.removed ?? []), id])].slice(-200) : index.removed; // prettier-ignore
-        commit({ ...index, projects: index.projects.filter((p) => p.id !== id), ...(removed && { removed }) }); // prettier-ignore
+        const away = [...new Set([...(index.away ?? []), id])].slice(-50);
+        commit({ ...index, projects: index.projects.filter((p) => p.id !== id), away, ...(removed && { removed }) }); // prettier-ignore
         storage.removeItem(projectKey(id));
         // There is room again: what the browser did not take before is saved now.
         if (store.saving.failed()) store.setState({});
@@ -480,7 +581,7 @@ export function createProjectLibrary(
           commit({ ...index, projects: withLive(index) });
           return { ok: true };
         }
-        storage.setItem(projectKey(id), compact(project, now()));
+        storage.setItem(projectKey(id), compact(project));
         const known = index.projects.some((p) => p.id === id);
         commit({
           ...index,
@@ -517,8 +618,8 @@ export function createProjectLibrary(
 }
 
 /** A project file without the spaces that make one readable: browsers keep only so much. */
-const compact = (project: ProjectData, at: Date) =>
-  JSON.stringify(JSON.parse(serializeProject(project, at)));
+const compact = (project: ProjectData) =>
+  JSON.stringify(JSON.parse(serializeProject(project, new Date(project.config.meta.updatedAt))));
 
 /** Keys of a storage that can list them (localStorage, or a test double with `keys`). */
 function keysOf(storage: StateStorage): string[] {
@@ -541,10 +642,22 @@ let instance: ProjectLibrary | null = null;
 /** The app's library, created on first use (after the project store has loaded). */
 export function projectLibrary(): ProjectLibrary {
   if (!instance) {
-    const lib = createProjectLibrary(projectStore, localStorage);
+    const lib = createProjectLibrary(
+      projectStore,
+      localStorage,
+      undefined,
+      undefined,
+      tabStorage(),
+    );
     // Fired only in the other tabs of the same browser when one of them saves.
     window.addEventListener('storage', (e) => {
       if (e.storageArea === localStorage) lib.externalChange(e.key);
+    });
+    lib.whenTaken((name) => {
+      // What stands in a field is still about the one that is gone, so it goes there.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      window.location.hash = '#/projects';
+      sayTaken(name);
     });
     instance = lib;
   }

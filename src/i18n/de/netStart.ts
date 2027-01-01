@@ -4,6 +4,13 @@ import type { netStart as en } from '../en/netStart.ts';
 export const netStart: Translation<typeof en> = {
   intro: 'Sag, was du hast, und wähl einen Weg. StrataProx plant daraus den Rest.',
   have: {
+    moved: (n) =>
+      n === 1
+        ? '1 Kabel geht jetzt an einen anderen Switch-Port'
+        : `${n} Kabel gehen jetzt an andere Switch-Ports`,
+    movedText: (names) =>
+      `Durch diese Eingabe: ${names}. Die Ports sind bisher nur ein Vorschlag. Stecken die Kabel schon, oder hast du den Portplan gedruckt, mach die Eingabe rückgängig, klick auf „Diese Ports behalten“ und gib sie nochmals ein.`,
+    keepNow: 'Die Ports so behalten, wie sie jetzt sind',
     title: 'Was hast du?',
     question:
       'Schau auf die Geräte oder in ihre Datenblätter. Was du noch nicht weisst, kann warten.',

@@ -133,6 +133,11 @@ export const change: Translation<typeof en> = {
     contentDetailDropped:
       'Zuerst sicherstellen, dass vom Inhalt, den er abgibt, nichts mehr darauf liegt (umziehen wie bei einem entfernten Speicher), dann die Inhaltstypen ändern.',
     nothingLeft: '# nichts mehr übrig',
+    spreadTitle: (id, host) => `${id} auf ${host} einrichten`,
+    spreadDetail: (id, host) =>
+      `Den Speicher ${id} gibt es schon auf einem anderen Server. ${host} bekommt dafür eigene Disks: Es wird nichts von selbst kopiert. Nenn nur Disks, die leer sind.`,
+    spreadList: (id) => `# ab jetzt sucht Proxmox VE ${id} auf diesen Servern`,
+    spreadLook: '# auch auf diesem Server „active“',
     growTitle: (pool, host) => `Grössere Disks in ${pool} auf ${host} einbauen`,
     growBroken:
       'Der Pool hat schon eine Disk verloren. Beginn mit dieser: Bis sie ersetzt ist, kann das Entfernen einer weiteren alles darauf kosten.',
@@ -347,6 +352,9 @@ export const change: Translation<typeof en> = {
     container: (name) => `${name}, ein Container: startet auf dem neuen Server neu`,
     off: (name) => `${name}, ausgeschaltet`,
     template: (name) => `${name}, eine Vorlage`,
+    copies: 'seine Disks werden übers Netzwerk kopiert, bei einigen TB dauert das Stunden',
+    nowhere: (guest) =>
+      `# ${guest} hat seine Disks auf einem Speicher, den kein anderer Server hat: Verschieb sie zuerst auf einen anderen Speicher, oder plan diesen Speicher auf einem anderen Server`,
     bound: (guest) =>
       `# ${guest} nutzt Hardware dieses Servers: herunterfahren, die Hardware entfernen, dann migrieren`,
     onlyHere: (guest, storage) =>
@@ -637,6 +645,10 @@ export const change: Translation<typeof en> = {
     disksGuests: (host) => `darauf können Gäste von ${host} liegen`,
     disksNoGuests: 'kein Gast darauf, wie gelesen',
     zapStop: 'STOPP: Diese Disk muss bleiben',
+    zapOther:
+      'Bleibt, wie sie ist: Nichts darauf gehört zu diesem Ceph. Mach nur mit ihr weiter, wenn sie leer ist',
+    zapOdd: (there, had) =>
+      `ZUERST NACHSEHEN: ${there} Disks tragen etwas von Ceph, aber dieses Ceph hatte hier nur ${had}. Eine, die nicht dazugehört, kann die einzige Kopie von etwas sein: Die Liste oben nennt zu jeder die „cluster fsid“, und ceph fsid die von diesem Cluster`,
     zapList: '# die Disks, die noch ein altes OSD tragen: nur diese',
     zapGuess: 'nach Grösse und Anzahl waren es diese, vergleich sie mit der Liste:',
     newBoot: (size) =>
@@ -654,6 +666,9 @@ export const change: Translation<typeof en> = {
     lastDetail:
       'Bevor der alte Server ersetzt wurde, waren sie in Gebrauch, und kein Lesen sagte wofür. Schau sie an einem anderen Computer an, bevor sie gelöscht oder wieder gebraucht werden: Was darauf ist, gibt es nur einmal.',
     keptUnknown: 'in Gebrauch, niemand weiss wofür',
+    serial: (n) => `Seriennummer ${n}`,
+    bySerial:
+      'Richte dich nach den Seriennummern, denn die neuen Disks können dieselben kurzen Namen bekommen',
     systemNew: (never) =>
       `Das System kommt auf neue Disks${never ? `, nie auf eine von diesen: ${never}` : ''}.`,
     systemAsBefore: (boot, never) =>
@@ -1001,6 +1016,8 @@ export const change: Translation<typeof en> = {
           return `Neue VMs kommen auf: ${c.from} → ${c.to}`;
         case 'grow':
           return `Grössere Disks in ${c.id}: ${c.disks} × ${c.from} TB → ${c.disks} × ${c.to} TB`;
+        case 'spread':
+          return `${c.id} auch auf ${c.hosts.join(', ')}`;
         case 'extraPaths':
           return `Pfade zu ${c.id}: ${c.from} → ${c.to}`;
       }

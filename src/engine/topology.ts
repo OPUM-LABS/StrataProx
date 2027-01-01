@@ -4,6 +4,7 @@ import { productAway, storageTargets } from '../model/backupTargets.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { deviceName, shortName } from '../model/naming.ts';
 import {
+  NIC_SPEED_GBPS,
   extraRoom,
   nodeCompute,
   isMetro,
@@ -71,7 +72,7 @@ import { storageHosts } from './perServer.ts';
 import { disksOn, disksStay, storageDetails, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
 import { fullAt } from './storageFill.ts';
 import { describeDisks, spaceOf, TARGET_FILL } from './storageCapacity.ts';
-import { cableName, switchFaces } from './switchFaces.ts';
+import { slowPorts, cableName, switchFaces } from './switchFaces.ts';
 import {
   DISKS,
   glyphOf,
@@ -1299,6 +1300,8 @@ export function buildTopology(
   const laneY = (li: number) => laneTop + li * laneGap;
   const nodeY = uplinks.length ? laneY(uplinks.length - 1) + 32 : switchY + SWITCH_H + 40;
 
+  const faces = switchFaces(config, plan, {}, locale);
+  const slower = new Map(slowPorts(faces).map(({ port }) => [port.cable!.key, port.speed]));
   // ---- Servers
   /** Cables of a server: its links, and the lane each one ends on. */
   const cablesOf = (node: number) =>
@@ -1306,9 +1309,17 @@ export function buildTopology(
     uplinks.slice(0, common).map(({ link, plan: p }, li) => ({ link, li, plan: p }));
   /** A group is wired like most servers: by the common plan. */
   const cablesOfCard = (hosts: typeof ordered) => cablesOf(grouped ? -1 : hosts[0]!.index);
-  const rowsOf = (cables: ReturnType<typeof cablesOf>, p: NetworkPlan): TopoRow[] => [
+  /** What really goes through on this server: without ports that have no cable, as fast as the switch. */
+  const nowOn = (l: Link, node: number): string => {
+    const cabled = l.members.filter((m) => !isWithoutCable(config, node, m.ref));
+    if (node === 0 || cabled.length === 0) return linkLabel(l);
+    const speeds = cabled.map((m) => slower.get(`server-${node}/${m.ref}`) ?? m.speed);
+    const speed = speeds.reduce((a, b) => (NIC_SPEED_GBPS[b] < NIC_SPEED_GBPS[a] ? b : a));
+    return `${l.name} ${cabled.length > 1 ? `${cabled.length}×` : ''}${NIC_SPEED_LABEL[speed].replace(' GbE', 'G')}`;
+  };
+  const rowsOf = (cables: ReturnType<typeof cablesOf>, p: NetworkPlan, node = 0): TopoRow[] => [
     ...cables.map(({ link: l, li }) => ({
-      label: linkLabel(l),
+      label: nowOn(l, node),
       // What runs there stands at the lane.
       detail: mixed && wide ? (l.bridge ?? networkOf(uplinks[li]!)) : detailOf(l, p),
       tone: linkTone(l),
@@ -1337,7 +1348,7 @@ export function buildTopology(
   const cardRows = (node: number): TopoRow[] => {
     const cables = cablesOf(node);
     const own = ownCables.has(node) ? planForNode(config, node, plan) : plan;
-    const all = rowsOf(cables, own);
+    const all = rowsOf(cables, own, node);
     return wide && !mixed && own === plan ? all.slice(cables.length) : all;
   };
   const hardwareOf = (node: number): string[] => {
@@ -1541,7 +1552,6 @@ export function buildTopology(
 
   // ---- The ports of the switches: those of a network together, then the other devices. Only as
   // many free ones as somebody said the switch has.
-  const faces = switchFaces(config, plan, {}, locale);
   const main = planStorages(config).find((p) => p.main);
   const boxOf = (p: PlanStorage) => (p.main ? 'shared-storage' : `extra-${p.index}`);
   /** The box whose port for remote maintenance this is: `nas-tank`, `san-lvmA-B`, `bmc-pbs`. */
@@ -2456,6 +2466,13 @@ export function buildTopology(
     const lost = failure.lost;
     const cut = new Map(lost.cutOff.map((c) => [c.node, c.why]));
     const bondCable = sc?.kind === 'bond-cable' ? sc : null;
+    /** On this very server: somebody may have put its cables into other switches than those of the rest. */
+    const linkDown = (node: number, name: string): boolean => {
+      const link = sc?.kind === 'switch' && uplinksOf(planForNode(config, node, plan)).find((l) => l.name === name); // prettier-ignore
+      if (!link) return lost.links.includes(name);
+      const cabled = link.members.filter((m) => !isWithoutCable(config, node, m.ref));
+      return cabled.length > 0 && cabled.every((m) => portLost(lost, node, m.slot));
+    };
     for (const n of nodes) {
       // A group is lost only with all of its servers; else their tiles show it.
       const all = (list: readonly number[]) => n.servers.every((x) => list.includes(x));
@@ -2480,7 +2497,7 @@ export function buildTopology(
       for (const p of [...n.ports, ...n.rows])
         if (
           down ||
-          (p.link !== undefined && lost.links.includes(p.link)) ||
+          (p.link !== undefined && n.servers.every((x) => linkDown(x, p.link!))) ||
           (bondCable && !grouped && n.servers[0] === bondCable.node && bondCable.link === p.link)
         )
           p.failed = true;

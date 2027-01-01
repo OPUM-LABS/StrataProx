@@ -1,3 +1,4 @@
+import { sayTaken, useTaken } from './store/taken.ts';
 import { PassingBanner } from './components/ui/PassingBanner.tsx';
 import type { FreeStart } from './model/freeStart.ts';
 import type { StartValues } from './model/startValues.ts';
@@ -129,6 +130,8 @@ export default function App() {
   const [route, navigate] = useRoute();
   const imports = useImportSession();
   const { activeId, projects } = useLibraryIndex();
+  const goneHere = useTaken();
+  const projectName = useProject((x) => x.config.meta.name);
   const printing = usePrintMode();
   const restoreError = useProject((s) => s.restoreError);
   const restoredFrom = useProject((s) => s.restoredFrom);
@@ -348,6 +351,14 @@ export default function App() {
         {t.app.disclaimer.ok}
       </Button>
     </Banner>
+  );
+
+  const taken = goneHere !== null && (
+    <Banner
+      tone="warning"
+      title={t.app.taken(goneHere, projectName)}
+      onDismiss={() => sayTaken(null)}
+    />
   );
 
   if (arriving) return <p className="p-6 text-sm">{t.projects.versions.loading}</p>;
@@ -673,6 +684,7 @@ export default function App() {
                 />
               ) : null}
             </PageGuard>
+            {taken && <div className="mx-auto mb-4 w-full max-w-6xl">{taken}</div>}
             {first && notice && <div className="mx-auto w-full max-w-6xl">{notice}</div>}
           </main>
 

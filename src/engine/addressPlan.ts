@@ -1,3 +1,4 @@
+import { notThere } from './notThere.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { numberOf } from './plainVlans.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
@@ -452,6 +453,10 @@ export function addressCsv(
 ): string {
   const t = MESSAGES[locale].engine.network.ipPlan;
   const isMissing = addressMissing(config, servers);
+  const real = config.meta.running === true && Object.keys(currentReads(servers)).length > 0;
+  const isUnread = (r: AddressRow) => real && allNodes(config).some((n) => n.hostname === r.device && !currentReads(servers)[String(n.index)]); // prettier-ignore
+  /** Storages the design has and no server. */
+  const gone = real ? notThere(config, plan, servers).storages : new Set<string>();
   return csvFile(
     t.csvHeader,
     addressList(config, plan, locale).map((r) => [
@@ -461,7 +466,7 @@ export function addressCsv(
       networkName(r, locale),
       r.vlan ?? '',
       r.subnet ?? '',
-      r.suggested ? t.suggested : isMissing(r) ? t.notThere : '',
+      r.suggested ? t.suggested : isMissing(r) ? t.notThere : isUnread(r) ? t.unread : gone.has(r.device) ? t.noStorage : '', // prettier-ignore
     ]),
   );
 }

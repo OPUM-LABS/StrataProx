@@ -34,6 +34,8 @@ export interface PortLine {
   lost: boolean;
   /** So many of its ports are down in it, not all. */
   part: number;
+  /** Those with a cable. */
+  cabled: number;
   /** So many of its slots need a module for an RJ45 cable. */
   modules: number;
   /** Lit together with the live topology. */
@@ -79,6 +81,10 @@ function linesOf(
   const out: PortLine[] = [];
   /** The link of each line: two bonds with the same use are two lines, each with its cables. */
   const linkOf = new Map<PortLine, string | null>();
+  const isDown = (p: StripPort) => {
+    const nic = own.nics.find((n) => n.name === p.name);
+    return p.lost === true && !(p.kind === 'nic' && nic && isWithoutCable(config, node, nic.ref));
+  };
   for (const p of ports) {
     const nic = p.kind === 'nic' ? own.nics.find((n) => n.name === p.name) : undefined;
     const link = own.links.find((l) => l.name === p.link);
@@ -88,8 +94,7 @@ function linesOf(
     if (last) {
       last.names.push(p.name);
       last.speed = `${last.names.length} × ${p.speedLabel}`;
-      if (p.lost) last.part++;
-      last.lost = last.part === last.names.length;
+      if (isDown(p)) last.part++;
       continue;
     }
     const cables = link?.members.map((m, i) => ({
@@ -122,15 +127,22 @@ function linesOf(
             ? t.oneSwitch
             : '',
       free,
-      lost: p.lost === true,
-      part: p.lost ? 1 : 0,
+      lost: false,
+      part: isDown(p) ? 1 : 0,
+      cabled: 0,
       modules: link?.members.filter((m) => !isWithoutCable(config, node, m.ref) && portCable(config, m.ref, m.speed, node).module).length ?? 0, // prettier-ignore
       lane: p.lane ?? p.link,
     };
     linkOf.set(line, p.link);
     out.push(line);
   }
-  for (const l of out) if (l.lost) l.part = 0;
+  for (const l of out) {
+    // One without a cable goes down with nothing.
+    const refs = own.nics.filter((n) => l.names.includes(n.name)).map((n) => n.ref);
+    l.cabled = l.names.length - refs.filter((r) => isWithoutCable(config, node, r)).length;
+    l.lost = l.part > 0 && l.part === l.cabled;
+    if (l.lost) l.part = 0;
+  }
   // What is free helps nobody who looks for something: last.
   return [...out.filter((l) => !l.free), ...out.filter((l) => l.free)];
 }

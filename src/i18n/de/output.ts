@@ -163,6 +163,8 @@ export const output: Translation<typeof en> = {
       skip: 'Nicht gemacht',
       skipWhy:
         'Einen Test, den hier niemand machen kann: Schreib oben den Grund, dann „Nicht gemacht“.',
+      whichRestore:
+        'Hier ist keine Wiederherstellung festgehalten. Hast du etwas von Hand wiederhergestellt, schreib in die Notiz, was es war und dass es geklappt hat. Sonst teste es zuerst: Betrieb → Backup & Verlust → „Wiederherstellung testen“.',
       notKept: 'Die Notiz wird behalten, sobald du eines davon wählst.',
       skippedOn: (date) => `Nicht gemacht, notiert am ${date}`,
       fail: 'Nicht bestanden',
@@ -321,8 +323,8 @@ export const output: Translation<typeof en> = {
     blanks: {
       fewer: (n, planned) =>
         `${n} von ${planned} geplanten Disks: Solange die anderen fehlen, bleibt Ceph kleiner als geplant.`,
-      unclear:
-        'Trag die kurzen Namen ein, etwa nvme0n1 oder sdc: Bei jedem anderen Namen lässt sich hier nicht sagen, ob es eine der Disks ist, die bleiben müssen.',
+      unclear: (example) =>
+        `Trag die kurzen Namen ein, etwa ${example}, oder die aus /dev/disk/by-id, die mit der Seriennummer enden: Bei jedem anderen Namen kann hier niemand sagen, ob es eine der Disks ist, die du behalten musst.`,
       title: 'Ausfüllen, dann sind die Befehle unten vollständig',
       sameDisk:
         'Die alte und die neue Disk haben denselben Namen: Schau sie noch einmal nach, sonst ersetzt der Pool die Disk durch sich selbst.',
@@ -395,6 +397,8 @@ export const output: Translation<typeof en> = {
     withoutBackup: {
       gone: (names) =>
         `${names}: kein Backup, und nicht erreichbar, solange der Server aus ist. Die alten Disks sind die einzige Kopie: Heb sie auf.`,
+      later: (names) =>
+        `${names}: noch kein Backup, aber ihre Disks liegen auf einem Speicher, den die anderen Server erreichen. Sichere sie, sobald sie dort wieder laufen.`,
       who: (names) =>
         `Beim letzten Lesen hatten diese kein Backup, sind in keinem Job, oder ihr letztes Backup schlug fehl: ${names}. Sichere sie zuerst; was verloren gehen darf, braucht keines.`,
       go: 'Sie sichern',
@@ -541,6 +545,7 @@ export const output: Translation<typeof en> = {
       server:
         'Ein Server wie der ausgefallene, falls er sich nicht reparieren lässt. Seine Teile stehen unten bei „Schon vorhanden oder nicht nötig“.',
     },
+    likeFor: (model, size) => `Neue Disk der gleichen Grösse: ${size}, etwa ${model}`,
     like: (model, size, disk) => `wie ${disk}: ${model}, ${size}`,
     show: 'Liste zeigen',
     fileName: 'bestellung',
@@ -559,6 +564,8 @@ export const output: Translation<typeof en> = {
     cost: {
       title: 'Was es kostet',
       text: 'Die Preise, die du oben einträgst, für dich und die Zusammenfassung auf einer Seite. Sie stehen nicht auf dem Bestelldokument und nie in einem geteilten Link. StrataProx rechnet keine Mehrwertsteuer dazu: Trag alle ohne ein, oder alle mit.',
+      vat: 'MwSt.',
+      vatIs: { open: 'Nicht gesagt', without: 'Ohne MwSt.', with: 'Mit MwSt.' },
       currency: 'Währung',
       once: 'Einmalig',
       perYear: 'Pro Jahr',
@@ -568,7 +575,7 @@ export const output: Translation<typeof en> = {
       page: 'Zur Zusammenfassung auf einer Seite',
     },
     filesAbove:
-      'Die Dateien für Excel, Word und CSV stehen oben bei der Liste der Änderung; was du hier einträgst, kommt hinein.',
+      'Die Dateien für Excel und Word stehen oben bei der Liste der Änderung; was du hier einträgst, kommt hinein.',
     nothing: 'Nichts zu bestellen',
     inChange: (name) => `Was „${name}“ braucht`,
     inChangeText: 'Was die Planung mehr hat als der Cluster, der läuft.',
@@ -657,6 +664,10 @@ export const output: Translation<typeof en> = {
     firewallOff: (servers) => `Die Firewall ist aus: ${servers}`,
     firewallStopped: (servers) => `Die Firewall ist eingeschaltet, läuft aber nicht: ${servers}`,
     zfsOk: 'Jeder ZFS-Pool ist online und ohne Fehler.',
+    guestsAway: (gone, there) =>
+      there === 0
+        ? `Keiner der ${gone} Gäste wurde auf den Servern gefunden`
+        : `${gone} Gäste sind nicht mehr auf den Servern; gefunden wurden ${there}`,
     uncoveredAccepted: (n) =>
       n === 1
         ? '1 Gast ist in keinem Backup-Job: in der Prüfung der Planung akzeptiert.'
@@ -1105,6 +1116,8 @@ export const output: Translation<typeof en> = {
       packageEarly:
         'Es enthält, was jetzt bekannt ist. Lade es nochmals herunter, sobald das Protokoll unterschrieben ist.',
       getPackage: 'Paket herunterladen',
+      signOpen: (what) =>
+        `Das ist noch offen, und wer unterschreibt, sollte es wissen:\n\n${what}\n\nTrotzdem unterschreiben?`,
       isSigned: 'Ist unterschrieben',
       signedOn: (day) => `Unterschrieben am ${day}.`,
       items: {

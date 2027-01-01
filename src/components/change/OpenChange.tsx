@@ -1,3 +1,6 @@
+import { goToElement } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/routes.ts';
+import { openRounds } from '../../lib/openRounds.ts';
 import { onlyThere } from '../../lib/onlyThere.ts';
 import { objections } from '../../engine/objections.ts';
 import { GuestsInChange } from './GuestsInChange.tsx';
@@ -9,7 +12,7 @@ import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
-import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
+import { believed, changeNext, type ChangeStage } from '../../lib/changeNext.ts';
 import { canWait, doneSteps, tickedSteps, waitingChanges } from '../../lib/pausedChange.ts';
 import { goesOnAfter, waitingSteps } from '../../lib/goesOn.ts';
 import { lookOf, useChangeNews } from '../../store/changeNews.ts';
@@ -69,7 +72,8 @@ export function OpenChange({
   /** The old one of a replacement while it runs: it goes in a second change. */
   const leaves =
     change.then && allNodes(change.before).find((n) => n.index === change.then!.remove);
-  const only = leaves ? onlyThere(change.before, leaves.index) : [];
+  // What the target has on another server as well stays.
+  const only = leaves ? onlyThere(change.before, leaves.index).filter((id) => onlyThere(config, leaves.index).includes(id)) : []; // prettier-ignore
   const against = useMemo(
     () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale), // prettier-ignore
     [plan, ticks, change, config, servers, locale],
@@ -97,7 +101,7 @@ export function OpenChange({
       })),
     [change, servers, locale],
   );
-  const next = changeNext(plan, ticks, plan.onlyDesign || changedSince(guests, change.guests).size > 0); // prettier-ignore
+  const next = changeNext(plan, believed(ticks, against), plan.onlyDesign || changedSince(guests, change.guests).size > 0); // prettier-ignore
   const blocked = plan.blockers.length > 0;
   /** As the history counts them. */
   const begun = doneSteps(ticks).length;
@@ -108,6 +112,9 @@ export function OpenChange({
     change: c.stages.change.intro,
     after: c.stages.after.intro,
   };
+  /** A server is still out for this work, and its guests are elsewhere. */
+  const round = useProject((s) => s.updateRound);
+  const out = openRounds({ config, change, updateRound: round }).find((r) => r.kind === 'maintenance'); // prettier-ignore
   const finish = () => {
     // The same change can come twice, such as a disk of the same pool.
     const plain = c.beforeName(change.before.meta.name, change.name);
@@ -125,6 +132,7 @@ export function OpenChange({
     const { mine } = notAsPlanned(change, config, servers, guests, locale);
     const left = mine.slice(0, NAMED).map((l) => `• ${l.text}`);
     if (left.length > 0) ask.unshift([c.finishDiffers, ...left, ...(mine.length > NAMED ? [`… (${mine.length})`] : [])].join('\n')); // prettier-ignore
+    if (out) ask.unshift(c.finishOut(out.name));
     if (!window.confirm(ask.join('\n\n'))) return;
     const r = projectLibrary().finishChange(name, next.open, facts);
     onFinished(r);
@@ -142,16 +150,18 @@ export function OpenChange({
       text: plan.onlyDesign ? (guestWork ? c.onlyGuests : c.onlyDesign) : c.nothing,
       go: onEditTarget,
     },
-    finish: {
-      title: g.finish,
-      text:
-        plan.change.length + plan.unplanned.length > 0
-          ? g.finishText
-          : guestWork
-            ? c.onlyGuests
-            : g.finishPlain,
-      go: () => goToSection('change-finish'),
-    },
+    finish: out
+      ? { title: g.backFirst(out.name), text: g.backFirstText, go: () => goToElement(toHash(out.route), []) } // prettier-ignore
+      : {
+          title: g.finish,
+          text:
+            plan.change.length + plan.unplanned.length > 0
+              ? g.finishText
+              : guestWork
+                ? c.onlyGuests
+                : g.finishPlain,
+          go: () => goToSection('change-finish'),
+        },
     ...(Object.fromEntries(
       next.stages
         .filter((s) => s.id === 'before' || s.id === 'change' || s.id === 'after')

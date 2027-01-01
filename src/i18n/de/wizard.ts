@@ -252,7 +252,7 @@ export const wizard: Translation<typeof en> = {
     perCore: (n) => `${n} vCPUs pro Kern`,
     ha: 'VMs auf einem anderen Server neu starten, wenn einer ausfällt (HA)',
     haHint:
-      'Dafür muss der Platz eines Servers frei bleiben: Die Balken oben zeigen, bis wohin. Ohne HA startest du die VMs selbst wieder.',
+      'Dafür muss der Platz eines Servers frei bleiben: Die Balken oben zeigen, bis wohin. Ohne HA startest du die VMs selbst wieder. HA überwacht die, die du auf ihrer eigenen Seite unter „VMs & Container“ auswählst, und hilft nur, wenn ihre Disks auf einem Speicher liegen, den die anderen Server erreichen.',
     vmIds: 'Nummernbereich der VMs (optional)',
     vmIdsHint:
       'Proxmox VE gibt jeder VM und jedem Container eine Nummer, ab 100. Einen eigenen Bereich brauchst du nur bei mehreren Clustern: Dann gibt es keine Nummer doppelt, eine VM kann in einen anderen Cluster umziehen, und Backups kommen sich nie in die Quere. Vorhandene Gäste behalten ihre Nummer.',
@@ -895,6 +895,7 @@ export const wizard: Translation<typeof en> = {
       multimode: 'Glasfaser Multimode',
       singlemode: 'Glasfaser Singlemode',
     },
+    copperCat: (cat) => `Kupferkabel, Cat ${cat}`,
     kindAria: (name) => `Art des Kabels: ${name}`,
     lengthAria: (name) => `Länge in Metern: ${name}`,
     tooFar: (m) => `Bei dieser Geschwindigkeit reicht es meist ${m} m weit.`,

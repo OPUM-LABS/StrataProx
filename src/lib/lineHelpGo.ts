@@ -10,6 +10,7 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route; at
   offline: { route: { view: 'trouble' } },
   offlineOut: { route: { view: 'change' } },
   guestGone: { route: { view: 'change' } },
+  guestsGone: { route: { view: 'guests' } },
   serviceOff: { route: { view: 'trouble' } },
   notQuorate: { route: { view: 'trouble' } },
   storageOff: { route: { view: 'trouble' } },

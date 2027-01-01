@@ -40,9 +40,9 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
   const missing: BomLine[] = [];
   const wanted = toOrder(lines);
   const single = wanted.filter((l) => !isYearly(l));
-  const whole = prices.servers !== undefined && !single.some((l) => l.perServer && l.id !== 'servers' && prices[l.id] !== undefined); // prettier-ignore
+  const whole = prices.servers !== undefined && !single.some((l) => l.perServer && l.id !== 'servers' && prices[l.key ?? l.id] !== undefined); // prettier-ignore
   for (const l of single) {
-    const price = prices[l.id];
+    const price = prices[l.key ?? l.id];
     // The servers can be bought with everything in them: then their parts need no price. With a
     // price for one of the parts they are not.
     if (price === undefined) {

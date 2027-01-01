@@ -10,6 +10,8 @@ export const summary: Translation<typeof en> = {
     backup: 'Backup & Betrieb',
   },
   labels: {
+    accounts: 'Konten der Admins',
+    haOf: 'Von HA überwacht',
     timeServers: 'Zeitserver',
     topology: 'Topologie',
     nodes: 'Server',

@@ -1,3 +1,4 @@
+import { leftKey } from '../changeLog.ts';
 import { haMissing, liveGuests } from '../guestCompare.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -104,6 +105,10 @@ export function stateNotes(c: Context): Block[] {
   return [
     ...(c.config.meta.kept ? [note(t.kept(day(c.config.meta.updatedAt)))] : []),
     ...(change ? [note(t.open(change.name, day(change.startedAt)))] : []),
+    // Given up, and part of it is on the servers: nobody sees there what it belongs to.
+    ...(history ?? [])
+      .filter((h) => h.left && !c.project.handover?.points?.[leftKey(h)]?.settled)
+      .map((h) => note(MESSAGES[c.locale].engine.report.handover.changeLeft(h.name, day(h.finishedAt), h.left!, (h.steps ?? []).join('; ')))), // prettier-ignore
     ...waitingChanges(change).map((w) => note(t.waits(w.change.name, day(w.change.startedAt)))),
     ...(last && read > 0 && Date.parse(last.finishedAt) > read
       ? [note(t.readBefore(last.name, day(read)))]

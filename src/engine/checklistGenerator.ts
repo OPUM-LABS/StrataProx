@@ -1,3 +1,4 @@
+import { wayOutOfMaintenance } from './billOfMaterials.ts';
 import { plannedServersJack } from '../model/jacks.ts';
 import { portInWords } from './installSheet.ts';
 import { portSets } from './serverPorts.ts';
@@ -20,7 +21,7 @@ import {
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
-import { allSwitches, THIRD_SWITCH } from '../model/switches.ts';
+import { letterOf, onlyForMaintenance, allSwitches, THIRD_SWITCH } from '../model/switches.ts';
 import { switchWord } from './switchNames.ts';
 import {
   cephStorage,
@@ -395,8 +396,8 @@ const STEPS: StepDef[] = [
       ].filter((i): i is string => typeof i === 'string');
       return {
         title: t.title,
-        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${x.c.meta.running ? t.assumed : t.suggested}` : ''}`,
-        commands: `${cableTablesText(tables, t.ports)}\n\n${portNamesText(x.c, x.plan, x.locale)}`,
+        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${x.c.meta.running ? t.assumed : t.suggested}` : ''}${tables.some((s) => s.rows.some((r) => r.spare)) ? ` ${t.spares}` : ''}${onlyForMaintenance(x.c) && !wayOutOfMaintenance(x.c) ? ` ${t.noWayOut(letterOf(x.c, THIRD_SWITCH))}` : ''}`,
+        commands: `${cableTablesText(tables, { ...t.ports, cable: t.cable })}\n\n${portNamesText(x.c, x.plan, x.locale)}`,
         listing: { title: t.listingTitle, download: 'strataprox-switch-ports.txt' },
       };
     },

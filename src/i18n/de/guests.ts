@@ -361,6 +361,7 @@ export const guests: Translation<typeof en> = {
       'Die Server sind noch nicht eingerichtet. Plane den Gast jetzt und lege ihn an, sobald sie laufen.',
     toPlan: 'Zum Bereitstellungsplan',
     showAnyway: 'Trotzdem zeigen',
+    onlyHere: 'vorerst nur in diesem Browser gespeichert',
     autosave: 'alle Änderungen gespeichert',
     discard: 'Änderungen verwerfen',
     discardHint: 'Zurück zum Stand, als du den Gast geöffnet hast',
@@ -609,6 +610,11 @@ export const guests: Translation<typeof en> = {
       planned: 'Anlegen',
       draft: 'Einplanen',
     },
+    onOldDisks: (host) =>
+      `Zurzeit auf keinem Server. Was es von ihm gibt, liegt auf den alten Disks von ${host}: Behalte sie. Ein Schritt der offenen Änderung holt ihn zurück. Leg ihn nicht neu an.`,
+    onNoServer: (host) =>
+      `Zurzeit auf keinem Server: Er wurde von ${host} weggenommen. Seine Disks liegen auf einem Speicher, den es noch gibt. Ein Schritt der offenen Änderung holt ihn zurück. Leg ihn nicht neu an.`,
+    onOldDisksGo: 'Zur Änderung',
     text: {
       different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
       unread: 'Er sollte auf den Servern sein, aber seither wurden nicht alle gelesen.',
@@ -696,6 +702,7 @@ export const guests: Translation<typeof en> = {
     disk: 'Speicher der VMs',
     of: (used, total) => `${used} von ${total}`,
     oneDown: 'mit einem ausgefallenen Server',
+    downNow: (hosts) => `ohne ${hosts}, zurzeit aus`,
     diskFree: (tb) => `${tb} frei`,
     diskOf: (tb) => `${tb} insgesamt; der Rest ist die Reserve für Ausfälle und Wachstum`,
     realComes: (tb) => `${tb} mehr geplant`,
@@ -799,9 +806,9 @@ export const guests: Translation<typeof en> = {
     unknown: 'nicht bekannt',
   },
   table: {
-    emptyWhy: (columns, read) =>
+    emptyWhy: (columns, read, connected) =>
       read
-        ? `Leer, weil die Server es nicht gesagt haben: ${columns}. Die Verbindung liest noch mit einem älteren Skript.`
+        ? `Leer, weil die Server es nicht gesagt haben: ${columns}. ${connected ? 'Die Verbindung liest noch mit einem älteren Skript.' : 'Lies sie mit dem aktuellen Skript neu.'}`
         : `Leer, weil die Server noch nicht gelesen wurden: ${columns}.`,
     emptyRenew: 'Die Verbindung neu einrichten',
     emptyRead: 'Die Server lesen',

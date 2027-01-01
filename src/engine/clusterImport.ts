@@ -647,6 +647,10 @@ class Importer {
         known,
       );
     });
+    // Taken over where the design can have it; else nobody would know that it is only a suggestion.
+    const { dns } = this.ref.facts;
+    if (dns && dns !== config.network.addressing.dnsServer)
+      this.add('unclear', 'network', t.dnsOwn(dns, config.network.addressing.dnsServer), { step: 'network', field: 'network.addressing.dnsServer' }); // prettier-ignore
     // Servers differ in their number: the first one's address sets the count.
     const first = applyServer(config, this.refNode, this.ref.facts, known);
     config.network.addressing = {

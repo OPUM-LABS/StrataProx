@@ -211,6 +211,11 @@ export const topology = {
       `Without ${link}, the only cable of ${bridge}, the VMs on ${bridge} lose their network.`,
     cephPublicDown: (link: string) =>
       `Without ${link}, Ceph's public network is gone and VM disks stall.`,
+    /** Only these servers lose it. */
+    cephCut: (hosts: string, mons: number, all: number) =>
+      `Cut off from Ceph: ${hosts}. The Ceph disks in there are away for the others, and the VMs on Ceph that run there stand still. Ceph goes on with the copies elsewhere, and ${mons} of ${all} monitors are left.`,
+    cephCutStops: (hosts: string) =>
+      `Cut off from Ceph: ${hosts}. What is left is not enough: Ceph stops, and with it every VM on it. Put one of the Ceph cables from there into another switch.`,
     cephClusterDown: (link: string) =>
       `Without ${link}, Ceph's cluster network is gone: OSDs cannot replicate and I/O stops.`,
     storageDown: (link: string, ids: string) =>
@@ -276,8 +281,8 @@ export const topology = {
         `HA restarts ${host}'s guests on the others, which then run at ${use} RAM: little headroom left.`,
       haNoRoom: (host: string, use: string) =>
         `${host}'s guests do not fit on the others (${use} of their RAM): HA cannot restart all of them.`,
-      haUnknown: (host: string) =>
-        `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give RAM and the planned load under “Hardware & licences”.`,
+      haUnknown: (host: string, ram: boolean) =>
+        `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give ${ram ? 'the planned load' : 'RAM and the planned load'} under “Hardware & licences”.`,
       vcpuHigh: (ratio: string) => `CPU overcommit rises to ${ratio} on the remaining servers.`,
       noHaLocal: (host: string, ids: string) =>
         `HA is off: ${host}'s guests stay down until somebody starts them on another server. Those with disks on ${ids} cannot start there: they come back with ${host} or, if there is one, from a backup.`,

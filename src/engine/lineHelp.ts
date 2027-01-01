@@ -11,6 +11,7 @@ export const LINE_HELP = {
   offline: 'now',
   offlineOut: 'now',
   guestGone: 'now',
+  guestsGone: 'now',
   serviceOff: 'now',
   linksDown: 'today',
   ceph: 'now',

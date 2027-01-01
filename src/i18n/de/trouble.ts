@@ -65,7 +65,7 @@ export const trouble: Translation<typeof en> = {
         'Die Konsole zeigt einen Fehler oder reagiert nicht: Reboot. Hilft das nicht: Stop, dann Start. Was darin nicht gespeichert war, ist weg.',
       again:
         'Er stoppt immer wieder: Oft ist sein RAM zu knapp. Seine Seite hier zeigt, wie viel er braucht und was Linux beendet hat.',
-      data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück, wenn es eines von ihm gibt. Ob es das tut, steht oben und auf seiner Seite.',
+      data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück, wenn es eines von ihm gibt. Ob es eines gibt, steht auf seiner Seite und unter Betrieb → Backup & Verlust.',
     },
     commandsOn: (host) =>
       `Die Befehle gelten für die Shell von ${host}, wo er beim letzten Lesen war.`,
@@ -158,7 +158,7 @@ export const trouble: Translation<typeof en> = {
       reallyGone:
         'Schau nach, ob er wirklich weg ist: Links in der Liste steht er unter keinem Server, auch nicht unter einem, der aus ist. Ist sein Server nur aus, stell ihn nicht wieder her: Er kommt mit dem Server zurück, und zweimal würde er seine Daten zerstören. Ist sein Server für immer tot, geh zuerst zu „Ein Server“ unter Notfall: Dort wird der Gast von ihm weggenommen, bevor er wiederhergestellt wird.',
       oldId: (id) =>
-        `Gib seine alte VM ID ein: ${id}. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und wähl den Speicher, auf dem seine Disks waren.`,
+        `Gib seine alte VM ID ein: ${id}. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und wähl den Speicher, auf dem seine Disks waren. Lag er nur im toten Server, nimm einen anderen, der genug Platz hat.`,
       startGone:
         'Klick auf „Wiederherstellen (Restore)“, warte auf TASK OK, starte dann den Gast und schau, ob er funktioniert.',
       jobsGone:
@@ -183,6 +183,8 @@ export const trouble: Translation<typeof en> = {
       `Nur wenn ${host} aus und ausgesteckt ist, sonst läuft ein Gast doppelt und zerstört seine Disk. In der Shell von ${to}:`,
     stuckBare: (guests) =>
       `Von ${guests} gibt es kein Backup: Die Disks in diesem Server sind alles, was es gibt. Behalte sie, was auch mit ihm geschieht.`,
+    takeOff: (host) =>
+      `Nur wenn ${host} endgültig kaputt ist: Nimm sie auf einem der anderen von ihm weg und stell sie dort unter derselben VM ID wieder her.`,
     stuckText:
       'Die, die nicht zurückkommen: Reparier den Server, oder stell sie aus einem Backup auf einem anderen wieder her.',
     page: (host) => `Zur Seite von ${host}`,

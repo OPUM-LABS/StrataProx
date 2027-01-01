@@ -573,6 +573,7 @@ bash "$FILE" --apply && exit 0
 exit 1`;
 
 /** Not detached: it only says that the server shall restart, and which start this one was. */
+/** Switched off by hand it is away for longer: Ceph is told each time, also when nobody thought of it. */
 function restart(host: string, alone: boolean, ceph: boolean, s: Say, off = false): string {
   const { m, say, bad } = s;
   return `#!/bin/bash
@@ -581,7 +582,7 @@ ${rightServer(host, s)}
 ${HELPERS}
 ${WHICH}
 ! systemctl is-active -q strataprox-round.service || { ${busy(s)}; exit ${ROUND_BLOCKED}; }
-${alone ? '' : `mute=$(silent | tr '\\n' ' ')\n[ -z "$mute" ] || { ${bad(m.noAnswer, '"$(named "$mute")"')}; exit ${ROUND_BLOCKED}; }\nnow=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}${ceph ? mayStop(s) : ''}systemd-run -q --collect --on-active=3 systemctl ${off ? 'poweroff' : 'reboot'} || exit 1
+${alone ? '' : `mute=$(silent | tr '\\n' ' ')\n[ -z "$mute" ] || { ${bad(m.noAnswer, '"$(named "$mute")"')}; exit ${ROUND_BLOCKED}; }\nnow=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}${ceph ? mayStop(s) : ''}${off && ceph && !alone ? `timeout 30 ceph osd set noout > /dev/null 2>&1 && ${say(m.noout)}\n` : ''}systemd-run -q --collect --on-active=3 systemctl ${off ? 'poweroff' : 'reboot'} || exit 1
 ${say(off ? m.switchesOff : m.restarts)}
 ${off ? '' : 'echo "strataprox-boot $(cat "$ROOT/proc/sys/kernel/random/boot_id")"\n'}`;
 }

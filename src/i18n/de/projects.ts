@@ -499,6 +499,8 @@ export const projects: Translation<typeof en> = {
         n === 1
           ? '1 VM oder Container in der Liste. Die Daten kommen aus den Backups.'
           : `${n} VMs und Container in der Liste. Ihre Daten kommen aus den Backups.`,
+      bare: (names) =>
+        `Kein Backup, Stand des letzten Lesens: ${names}. Sie kommen leer zurück, ohne das, was darin war.`,
       added: (n, names) =>
         `${n === 1 ? '1 davon war' : `${n} davon waren`} nicht in diesem Projekt: ${names}`,
       gone: (n, names) => `Weggelassen, weil schon vorher gelöscht (${n}): ${names}`,
@@ -1032,6 +1034,8 @@ export const projects: Translation<typeof en> = {
     swapTwo: (host) => `Die erste von zwei Änderungen: ${host} bleibt bis zur zweiten`,
     swapTwoText: (host) =>
       `Diese bringt den neuen Server herein. Ist sie abgeschlossen, bietet StrataProx die Änderung an, die die Gäste von ${host} wegbringt und ihn herausnimmt.`,
+    swapOff: (host, card) =>
+      `${host} ist aus. Er wird als ausgefallen ersetzt: weiter unten unter „${card}“.`,
     swapOnly: (host, storages) =>
       `Nur ${host} hat ${storages}. Plane dieselben Disks für den neuen Server, oder verschieb zuerst auf einen anderen Speicher, was dort liegt: Geht ${host}, geht es mit.`,
     swapSpace: (data, id, free, fits) =>
@@ -1230,6 +1234,8 @@ export const projects: Translation<typeof en> = {
     started: (date, by) => `Begonnen ${date}${by && ` von ${by}`}`,
     editTarget: 'Das Ziel in der Planung bearbeiten',
     finish: 'Änderung abschliessen',
+    finishOut: (host) =>
+      `${host} ist noch für die Wartung draussen, und seine Gäste sind auf anderen Servern.`,
     finishConfirm:
       'Die Änderung abschliessen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
     finishDiffers: 'Wie zuletzt gelesen, sind die Server noch nicht wie geplant:',
@@ -1283,6 +1289,9 @@ export const projects: Translation<typeof en> = {
         'StrataProx kann selbst nachsehen: die Server lesen, und was in Ordnung ist, wird abgehakt.',
       target: 'Jetzt: die Planung bearbeiten',
       finish: 'Jetzt: die Änderung abschliessen',
+      backFirst: (host) => `Zuerst die Gäste auf ${host} zurückholen`,
+      backFirstText:
+        'Er ist noch für die Wartung draussen. Hat er seine Gäste wieder, lässt sich die Änderung abschliessen.',
       finishText: 'Alle Schritte sind erledigt.',
       finishPlain: 'Nichts darin ist Arbeit an den Servern.',
       finishAfter: (open) =>

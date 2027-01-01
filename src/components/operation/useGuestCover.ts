@@ -1,3 +1,4 @@
+import { useProject } from '../../store/projectStore.ts';
 import { useMemo } from 'react';
 import { byNeed, guestCover, type GuestCover } from '../../engine/guestCover.ts';
 import { derive } from '../../model/derive.ts';
@@ -10,13 +11,15 @@ import { useNow } from './useOperation.ts';
  */
 export function useGuestCover(): GuestCover[] | null {
   const { config, servers } = useShown(true);
+  const change = useProject((s) => s.change);
+  const guests = useProject((s) => s.guests);
   const now = useNow();
   return useMemo(() => {
-    const all = guestCover(config, servers, now);
+    const all = guestCover(config, servers, now, { change, guests });
     if (!all?.length) return null;
     const d = derive(config);
     const told = all.some((c) => c.worth !== 'unknown');
     if (!told && (!d.hasBackup || (d.ownJobs && !d.usesPbs))) return null;
     return [...all].sort(byNeed);
-  }, [config, servers, now]);
+  }, [config, servers, now, change, guests]);
 }

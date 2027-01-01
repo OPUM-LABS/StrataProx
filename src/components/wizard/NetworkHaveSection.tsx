@@ -1,3 +1,5 @@
+import { MovedPorts } from './MovedPorts.tsx';
+import { OtherPorts } from './ServerPorts.tsx';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { addressesSaid, asOneAnswer, isLater, withAddressesOpen, withAsOne, withOwnNetworkAt, withTyped } from '../../engine/haveAnswers.ts'; // prettier-ignore
@@ -89,6 +91,7 @@ export function NetworkHaveSection() {
         <OfAddresses />
         <OfVms />
       </div>
+      <MovedPorts />
     </FormSection>
   );
 }
@@ -111,11 +114,12 @@ function OfServers() {
   const config = useProject((s) => s.config);
   const sets = useMemo(() => portSets(config), [config]);
   const hosts = useMemo(() => allNodes(config).map((n) => n.hostname), [config]);
-  return sets.map((at) => {
+  return sets.map((at, i) => {
     const label = sets.length === 1 && hosts.length > 1 ? t.servers : at.nodes.map((n) => hosts[n - 1]).join(', '); // prettier-ignore
     return (
       <Row key={at.nodes.join()} label={label} field="network.have">
         <ServerKinds at={at} label={label} />
+        {i === 0 && <OtherPorts above />}
       </Row>
     );
   });

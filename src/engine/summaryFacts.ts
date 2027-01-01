@@ -52,8 +52,8 @@ export interface FactGroup {
 export function addressFacts(
   config: ProjectConfig,
   locale: Locale = 'en',
-  /** What the servers say that they ask. */
-  read: readonly string[] = [],
+  /** What the servers say that they ask; [] = only those of Debian, null = no read tells. */
+  read: readonly string[] | null = null,
 ): FactGroup {
   const M = MESSAGES[locale];
   const { sheet } = M.engine.install;
@@ -69,8 +69,10 @@ export function addressFacts(
       [
         labels.timeServers,
         time.join(', ') ||
-          read.join(', ') ||
-          (config.meta.running && !config.meta.built ? values.timeOpen : values.timeDebian),
+          read?.join(', ') ||
+          (config.meta.running && !config.meta.built && !read
+            ? values.timeOpen
+            : values.timeDebian),
       ],
     ],
   };

@@ -1,3 +1,4 @@
+import { offNow } from './offNow.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -69,7 +70,10 @@ export function storedLines(
   const covered = all.filter((c) => c.job);
   if (covered.length === 0) return lines;
   /** In the job since, and it has not run on their server after that. */
+  const off = offNow(Object.fromEntries(reads.entries()));
   const early = (c: GuestCover) => {
+    // No job runs on a server that is off.
+    if (off.has(c.guest.node)) return false;
     const at = Date.parse(joined[String(c.guest.id)] ?? '') / 1000;
     const run = reads.find((f) => f.host === c.guest.node)?.backups?.find((b) => b.guest === null);
     return c.worth === 'none' && at > 0 && !(run && run.end > at) && now / 1000 - at < OLD_DAYS * DAY; // prettier-ignore

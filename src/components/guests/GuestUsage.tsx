@@ -1,3 +1,4 @@
+import { offNow } from '../../engine/offNow.ts';
 import {
   computeSizing,
   formatGb,
@@ -64,6 +65,8 @@ export function GuestUsage() {
   const own = compute.plannedRamGb > 0 || compute.plannedVcpu > 0;
   const differs =
     compute.plannedVcpu !== load.cores || compute.plannedRamGb !== Math.round(load.memoryGb);
+  const off = [...offNow(servers)];
+  const down = off.length > 0 ? u.downNow(off.join(', ')) : u.oneDown;
   const bars = [
     s.guestRoom.ramGb !== null && {
       name: u.ram,
@@ -71,7 +74,7 @@ export function GuestUsage() {
       of: num(formatGb(s.guestRoom.ramGb)),
       share: s.guestRoom.ramGb > 0 ? load.memoryGb / s.guestRoom.ramGb : Infinity,
       tight: RAM_TIGHT,
-      note: s.ha ? u.oneDown : '',
+      note: s.ha ? down : '',
     },
     // Cores can be shared: more than the usual share gets slow, but still runs.
     vcpus !== null && {
@@ -81,7 +84,7 @@ export function GuestUsage() {
       share: load.cores / vcpus,
       tight: 1,
       full: VCPU_HIGH / VCPU_NOTE,
-      note: [u.perCore(VCPU_NOTE), s.ha && u.oneDown].filter(Boolean).join(' · '),
+      note: [u.perCore(VCPU_NOTE), s.ha && down].filter(Boolean).join(' · '),
     },
     // What is on the storage tells more than the disks of the guests, which are never quite known.
     real && {

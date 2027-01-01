@@ -1,3 +1,4 @@
+import { readNotifications, hearersSum } from './notifications.ts';
 import { devicesOf } from './deviceFacts.ts';
 import type { GuestLiveCheck, ServerFacts } from '../model/serverFacts.ts';
 import { num, obj, str, type Json } from './collector.ts';
@@ -168,7 +169,10 @@ export function readSetupFacts(root: Record<string, Json>): ServerFacts['setup']
   const storage = obj(root.storage);
   const storages = parseSections(str(storage.storageCfg));
   const password = ssh.get('passwordauthentication');
+  const alerts = obj(root.cluster).notifications;
+  const hearers = typeof alerts === 'string' ? hearersSum(readNotifications(alerts)) : null;
   return {
+    ...(hearers !== null && { hearers }),
     corosyncLinks: nodes.length > 1 ? Math.min(...nodes) : null,
     backupJobs: jobs && jobs.length + oldJobs(root),
     zpools: str(storage.zpoolList)

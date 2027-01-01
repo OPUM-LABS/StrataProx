@@ -3,7 +3,7 @@ import { whatChanged, pathLabel, valueText } from '../../engine/whatChanged.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { withMine, type Clash } from '../../lib/mergeProjects.ts';
-import { stepOfField } from '../../lib/designSteps.ts';
+import { stepOfSetting, viaOf } from '../../lib/designSteps.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import type { SyncNotice } from '../../store/projectSync.ts';
@@ -148,7 +148,9 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
               <button
                 type="button"
                 className={link}
-                onClick={() => goToField(stepOfField('cluster', c.field!), c.field!)}
+                onClick={() =>
+                  goToField(stepOfSetting(c.field!), c.field!, viaOf(c.field!), c.server)
+                }
               >
                 {c.label}
               </button>

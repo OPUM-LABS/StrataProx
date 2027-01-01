@@ -101,6 +101,8 @@ export const clusterImport: Translation<typeof en> = {
   noCephNetwork:
     'Die Netze von Ceph. Die Datei stammt von einem älteren Skript; das aktuelle ausführen oder sie eintragen.',
   time: (list) => `Zeitserver: ${list}`,
+  dnsOwn: (dns, planned) =>
+    `DNS-Server: Die Server fragen ${dns}, das kann die Planung nicht festhalten. ${planned} ist nur ein Vorschlag: Trag den ein, von dem sie ihre Namen bekommen`,
   timeDebian: 'Die Server holen die Zeit von denen von Debian, aus dem Internet',
   timeDiffers: (list) =>
     `Nicht jeder Server fragt dieselben Zeitserver. Die Planung hat alle: ${list}`,

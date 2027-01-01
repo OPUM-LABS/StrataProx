@@ -103,3 +103,7 @@ export const table = (
   rows: rows.map((r) => r.map((c) => (Array.isArray(c) ? c : plain(c)))),
   ...(small ? { small } : {}),
 });
+
+/** It is known that the servers have no remote maintenance; that nobody has said is something else. */
+export const noRemote = ({ config, open }: Pick<Context, 'config' | 'open'>): boolean =>
+  config.network.oob.placement === 'none' && !open.has('oob');

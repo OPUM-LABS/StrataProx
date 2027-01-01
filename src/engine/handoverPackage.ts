@@ -89,17 +89,20 @@ export async function handoverPackage(
     now = new Date(),
     brand = null,
     picture,
+    name = '',
     scan = null,
   }: Options & {
     /** Draws a picture for Word; the browser does that. */
     picture: (svg: string) => Promise<DocxPicture>;
+    /** With the customer in front, as the file itself is called. */
+    name?: string;
     /** The signed record as it was scanned and added, with its name. */
     scan?: { name: string; data: Uint8Array } | null;
   },
 ): Promise<ZipEntry[]> {
   const t = MESSAGES[locale].engine.markdown.package;
   const { config, servers } = describedProject(project);
-  const root = `${fileSlug(config.meta.name)}-${t.folder}`;
+  const root = `${fileSlug(name || config.meta.name)}-${t.folder}`;
   const out: ZipEntry[] = [];
   const add = (path: string, data: ZipEntry['data']) => {
     if (!out.some((e) => e.path === `${root}/${path}`)) out.push({ path: `${root}/${path}`, data });
@@ -111,7 +114,13 @@ export async function handoverPackage(
     ['design', documentOf(project, 'design', { handover: false }, { locale, now, brand })],
     [
       'full',
-      documentOf(project, 'full', { handover: false, files: false }, { locale, now, brand }),
+      // Whoever takes over has to know who gets in, also where that chapter is off by default.
+      documentOf(
+        project,
+        'full',
+        { handover: false, files: false, security: true },
+        { locale, now, brand },
+      ),
     ],
     ['emergency', documentOf(project, 'emergency', {}, { locale, now, brand })],
     ['record', signedRecord(project) ?? handoverRecord(project, { locale, now, brand })],

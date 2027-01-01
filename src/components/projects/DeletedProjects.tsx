@@ -1,3 +1,5 @@
+import { customerLabel } from '../../lib/rightsText.ts';
+import { useAccess } from '../../store/access.ts';
 import { useEffect, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import type { DeletedProject } from '../../lib/serviceTypes.ts';
@@ -9,6 +11,12 @@ import { Button } from '../ui/Button.tsx';
 export function DeletedProjects() {
   const t = useT().projects.versions;
   const dates = useDateLocale();
+  const all = useT();
+  const { customers } = useAccess();
+  const whose = (id?: string) => {
+    const c = customers.length > 1 ? customers.find((x) => x.id === id) : undefined;
+    return c ? customerLabel(c, all) : '';
+  };
   const [deleted, setDeleted] = useState<DeletedProject[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -55,6 +63,12 @@ export function DeletedProjects() {
             <li key={d.key} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block font-medium wrap-anywhere">{d.name}</span>
+                {/* Two of one name are told apart by these. */}
+                {(d.number || whose(d.customer)) && (
+                  <span className="block text-xs">
+                    {[whose(d.customer), d.number].filter(Boolean).join(' · ')}
+                  </span>
+                )}
                 <span className="block text-xs text-slate-600 dark:text-slate-400">
                   {t.deletedAt(
                     new Date(d.deletedAt).toLocaleString(dates, {

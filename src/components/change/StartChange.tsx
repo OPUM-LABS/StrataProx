@@ -1,3 +1,4 @@
+import { offNow } from '../../engine/offNow.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { repairNeeds } from '../../lib/repairNeeds.ts';
 import { spaceForThem, onlyThere } from '../../lib/onlyThere.ts';
@@ -490,6 +491,7 @@ function CommonChanges({
   /** The server that goes into maintenance. */
   const [away, setAway] = useState<number | null>(null);
   const servers = useProject((s) => s.servers);
+  const off = useMemo(() => offNow(servers), [servers]);
   /** Said before anybody buys a server: whether what lies on them would fit elsewhere. */
   const lies = useMemo(() => (old === null ? null : spaceForThem(config, servers, old)), [config, servers, old]); // prettier-ignore
   const naming = useProject((s) => s.nicRound !== undefined);
@@ -557,18 +559,26 @@ function CommonChanges({
               title={c.quick[q]}
               text={c.quickText[q]}
               action={c.quickName[q](hostOf(q))}
-              ready={q !== 'swap-server' || old !== null}
+              ready={
+                q !== 'swap-server' || (old !== null && !off.has(nodeInfo(config, old).hostname))
+              }
               blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
               before={
                 q === 'swap-server' &&
                 old !== null &&
-                only.length > 0 && (
+                (off.has(nodeInfo(config, old).hostname) ? (
                   <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                    {c.swapOnly(nodeInfo(config, old).hostname, only.join(', '))}
-                    {lies &&
-                      ` ${c.swapSpace(tb(lies.dataTb), lies.most?.id ?? '', tb(lies.most?.freeTb ?? 0), (lies.most?.freeTb ?? 0) > lies.dataTb)}`}
+                    {c.swapOff(nodeInfo(config, old).hostname, c.kinds.server)}
                   </p>
-                )
+                ) : (
+                  only.length > 0 && (
+                    <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                      {c.swapOnly(nodeInfo(config, old).hostname, only.join(', '))}
+                      {lies &&
+                        ` ${c.swapSpace(tb(lies.dataTb), lies.most?.id ?? '', tb(lies.most?.freeTb ?? 0), (lies.most?.freeTb ?? 0) > lies.dataTb)}`}
+                    </p>
+                  )
+                ))
               }
               onStart={() => run(q)}
             >

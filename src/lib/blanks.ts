@@ -45,8 +45,18 @@ export function keptDisk(text: string, keep: readonly KeptDisk[]): KeptDisk | un
  */
 const KERNEL_NAME =
   /^(?:\/dev\/)?(?:sd[a-z]{1,3}|vd[a-z]{1,2}|xvd[a-z]|hd[a-z]|nvme\d+n\d+|mmcblk\d+)$/;
-export const isUnclear = (text: string, keep: readonly KeptDisk[]): boolean =>
-  keep.length > 0 && text.split(/[\s,]+/).some((x) => x !== '' && !KERNEL_NAME.test(x));
+/** Model and serial number, as Linux names the disk itself: that tells which one it is. */
+const WITH_SERIAL =
+  /^(?:\/dev\/disk\/by-id\/)?(?:ata|nvme|scsi-SATA|scsi-S)[-_](?!eui\.)[\w.+-]+_[\w-]{6,}$/;
+export const isUnclear = (text: string, keep: readonly KeptDisk[]): boolean => {
+  if (keep.length === 0) return false;
+  // Where the serial number of a disk to keep is not known, its name proves nothing.
+  const told = keep.every((d) => d.serial.length > 4);
+  return text.split(/[\s,]+/).some((x) => x !== '' && !KERNEL_NAME.test(x) && !(told && WITH_SERIAL.test(x))); // prettier-ignore
+};
+/** Names for the example, none of them of a disk to keep. */
+export const exampleDisk = (keep: readonly KeptDisk[]): string =>
+  ['nvme0n1', 'sdc', 'sdd', 'sde', 'sdf', 'nvme8n1'].find((n) => !keep.some((d) => d.name === n)) ?? 'sdz'; // prettier-ignore
 
 /** What of it goes into the commands, one by one; a disk to keep never does. null = none of it. */
 export function valuesOf(b: Blank, text: string, keep: readonly KeptDisk[] = []): string[] | null {
@@ -56,7 +66,7 @@ export function valuesOf(b: Blank, text: string, keep: readonly KeptDisk[] = [])
   }
   if (isUnclear(text, keep)) return null;
   // The commands have `/dev/` already, and by-id is a folder in it.
-  const all = text.split(/[\s,]+/).filter(Boolean).map((x) => (keptDisk(x, keep) ? null : blankValue(x.replace(/^\/dev\//, '')))); // prettier-ignore
+  const all = text.split(/[\s,]+/).filter(Boolean).map((x) => (keptDisk(x, keep) ? null : blankValue(WITH_SERIAL.test(x) ? `disk/by-id/${x.replace(/^\/dev\/disk\/by-id\//, '')}` : x.replace(/^\/dev\//, '')))); // prettier-ignore
   const good = all.filter((x) => x !== null);
   return good.length > 0 && good.length === all.length ? [...new Set(good)] : null;
 }

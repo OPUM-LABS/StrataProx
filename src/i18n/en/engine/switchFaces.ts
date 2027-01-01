@@ -3,6 +3,8 @@ export const switchFaces = {
   other: 'Other device',
   port: (n: number | string) => `Port ${n}`,
   cable: (n: number) => `cable ${n}`,
+  /** A device with two cables of which one is a spare. */
+  spare: 'none (spare)',
   cableIn: {
     both: (module: string) => `a ${module} module at each end`,
     there: (module: string) => `a ${module} module at the server`,

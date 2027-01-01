@@ -1,6 +1,7 @@
 import { ArrowDown } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  offBefore,
   goneSince,
   changeStepFor,
   afterUpdate,
@@ -87,6 +88,8 @@ export function UpdatesView({ only }: { only?: number }) {
   );
   const list = useMemo(() => serverUpdates(config, servers), [config, servers]);
   const now = round ? currentServer(round) : null;
+  /** The server somebody works on has answered since it was switched off. */
+  const isBackOn = round?.away !== undefined && (servers[String(now)]?.collectedAt ?? '') > goneSince(round); // prettier-ignore
   const t = {
     ...u,
     ...(out
@@ -98,7 +101,7 @@ export function UpdatesView({ only }: { only?: number }) {
           locked: { ...u.locked, servers: m.locked.servers, after: m.locked.after },
           nowText: {
             ...u.nowText,
-            update: round?.still ? m.now.full : m.now.text,
+            update: round?.away ? (isBackOn ? m.now.on : m.now.off) : round?.still ? m.now.full : m.now.text, // prettier-ignore
             back: m.now.back,
           },
         }
@@ -392,6 +395,7 @@ function Before({
   const planned = useMemo(() => start(), [start]);
   const hosts = new Map(serverUpdates(config, servers).map((s) => [s.node, s.host]));
   const bad = lines.some((l) => l.state === 'fail');
+  const away = offBefore(config, servers, only).length > 0;
   const first = planned.order[0];
   /** StrataProx reads through a server of this round: while that is away it knows nothing. */
   const { cluster } = useReading('state');
@@ -429,8 +433,9 @@ function Before({
               variant={bad ? 'secondary' : 'primary'}
               icon={<ArrowDown className="h-4 w-4" aria-hidden />}
               onClick={begin}
+              disabled={away}
             >
-              {bad ? t.beginAnyway : only === undefined ? t.begin : m.begin}
+              {bad && !away ? t.beginAnyway : only === undefined ? t.begin : m.begin}
             </Button>
             {bad && <p className={muted}>{t.notWell}</p>}
           </div>

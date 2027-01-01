@@ -282,38 +282,38 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection. The consumer SSDs planned here work, with less speed and a shorter life.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 8 ports (3× 1 GbE, 5× 2.5 GbE)
-  switch port  connected              port there  link    LAG         speed    untagged   tagged   MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE    20         –        1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE    20         –        1500  pve2 nic0
-  (3)          QDevice                Port 1      Port 1  –           1 GbE    no number  –        1500  QDevice Port 1
-  (9)          pve1                   nic2        bond0   pve1-bond0  2.5 GbE  –          40, 100  1500  pve1 nic2 (bond0)
-  (10)         pve2                   nic2        bond0   pve2-bond0  2.5 GbE  –          40, 100  1500  pve2 nic2 (bond0)
-  (11)         Proxmox Backup Server  Port 1      Port 1  –           2.5 GbE  no number  –        1500  Proxmox Backup Server Port 1
-  (15)         Switch B               cable 2     –       A-B         2.5 GbE  no number  40, 100  1500  Switch B cable 2
-  (16)         Switch B               cable 1     –       A-B         2.5 GbE  no number  40, 100  1500  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed    untagged                tagged   MTU   description                   cable and module
+  (1)          pve1                   nic0        nic0    –             1 GbE    20                      –        1500  pve1 nic0                     copper cable, Cat 6
+  (2)          pve2                   nic0        nic0    –             1 GbE    20                      –        1500  pve2 nic0                     copper cable, Cat 6
+  (3)          QDevice                Port 1      Port 1  –             1 GbE    no number (Management)  –        1500  QDevice Port 1                copper cable, Cat 6
+  (9)          pve1                   nic2        bond0   pve1-bond0    2.5 GbE  –                       40, 100  1500  pve1 nic2 (bond0)             copper cable, Cat 6
+  (10)         pve2                   nic2        bond0   pve2-bond0    2.5 GbE  –                       40, 100  1500  pve2 nic2 (bond0)             copper cable, Cat 6
+  (11)         Proxmox Backup Server  Port 1      Port 1  none (spare)  2.5 GbE  no number (Management)  –        1500  Proxmox Backup Server Port 1  copper cable, Cat 6
+  (15)         Switch B               cable 2     –       A-B           2.5 GbE  no number (Management)  40, 100  1500  Switch B cable 2              copper cable, Cat 6
+  (16)         Switch B               cable 1     –       A-B           2.5 GbE  no number (Management)  40, 100  1500  Switch B cable 1              copper cable, Cat 6
 
   # Switch B: 8 ports (3× 1 GbE, 5× 2.5 GbE)
-  switch port  connected              port there  link    LAG         speed    untagged                tagged   MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE    no number (Management)  21       1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE    no number (Management)  21       1500  pve2 nic1
-  (3)          QDevice                Port 2      Port 2  –           1 GbE    no number               –        1500  QDevice Port 2
-  (9)          pve1                   nic3        bond0   pve1-bond0  2.5 GbE  –                       40, 100  1500  pve1 nic3 (bond0)
-  (10)         pve2                   nic3        bond0   pve2-bond0  2.5 GbE  –                       40, 100  1500  pve2 nic3 (bond0)
-  (11)         Proxmox Backup Server  Port 2      Port 2  –           2.5 GbE  no number               –        1500  Proxmox Backup Server Port 2
-  (15)         Switch A               cable 2     –       A-B         2.5 GbE  no number               40, 100  1500  Switch A cable 2
-  (16)         Switch A               cable 1     –       A-B         2.5 GbE  no number               40, 100  1500  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed    untagged                tagged   MTU   description                   cable and module
+  (1)          pve1                   nic1        nic1    –             1 GbE    no number (Management)  21       1500  pve1 nic1                     copper cable, Cat 6
+  (2)          pve2                   nic1        nic1    –             1 GbE    no number (Management)  21       1500  pve2 nic1                     copper cable, Cat 6
+  (3)          QDevice                Port 2      Port 2  –             1 GbE    no number (Management)  –        1500  QDevice Port 2                copper cable, Cat 6
+  (9)          pve1                   nic3        bond0   pve1-bond0    2.5 GbE  –                       40, 100  1500  pve1 nic3 (bond0)             copper cable, Cat 6
+  (10)         pve2                   nic3        bond0   pve2-bond0    2.5 GbE  –                       40, 100  1500  pve2 nic3 (bond0)             copper cable, Cat 6
+  (11)         Proxmox Backup Server  Port 2      Port 2  none (spare)  2.5 GbE  no number (Management)  –        1500  Proxmox Backup Server Port 2  copper cable, Cat 6
+  (15)         Switch A               cable 2     –       A-B           2.5 GbE  no number (Management)  40, 100  1500  Switch A cable 2              copper cable, Cat 6
+  (16)         Switch A               cable 1     –       A-B           2.5 GbE  no number (Management)  40, 100  1500  Switch A cable 1              copper cable, Cat 6
 
   # Switch C: 5 ports (5× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (4)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (5)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description                cable and module
+  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                   copper cable, Cat 6
+  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                   copper cable, Cat 6
+  (3)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC  copper cable, Cat 6
+  (4)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management        copper cable, Cat 6
+  (5)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management        copper cable, Cat 6
 
   # pve1, pve2:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -326,27 +326,27 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,copper cable
-  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,copper cable
-  Switch A,(3),QDevice,Port 1,Port 1,,1 GbE,no number,,1500,QDevice Port 1,copper cable
-  Switch A,(9),pve1,nic2,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic2 (bond0),copper cable
-  Switch A,(10),pve2,nic2,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic2 (bond0),copper cable
-  Switch A,(11),Proxmox Backup Server,Port 1,Port 1,,2.5 GbE,no number,,1500,Proxmox Backup Server Port 1,copper cable
-  Switch A,(15),Switch B,cable 2,,A-B,2.5 GbE,no number,40 100,1500,Switch B cable 2,copper cable
-  Switch A,(16),Switch B,cable 1,,A-B,2.5 GbE,no number,40 100,1500,Switch B cable 1,copper cable
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,copper cable
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,copper cable
-  Switch B,(3),QDevice,Port 2,Port 2,,1 GbE,no number,,1500,QDevice Port 2,copper cable
-  Switch B,(9),pve1,nic3,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic3 (bond0),copper cable
-  Switch B,(10),pve2,nic3,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic3 (bond0),copper cable
-  Switch B,(11),Proxmox Backup Server,Port 2,Port 2,,2.5 GbE,no number,,1500,Proxmox Backup Server Port 2,copper cable
-  Switch B,(15),Switch A,cable 2,,A-B,2.5 GbE,no number,40 100,1500,Switch A cable 2,copper cable
-  Switch B,(16),Switch A,cable 1,,A-B,2.5 GbE,no number,40 100,1500,Switch A cable 1,copper cable
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(4),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(5),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,"copper cable, Cat 6"
+  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,"copper cable, Cat 6"
+  Switch A,(3),QDevice,Port 1,Port 1,,1 GbE,no number (Management),,1500,QDevice Port 1,"copper cable, Cat 6"
+  Switch A,(9),pve1,nic2,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic2 (bond0),"copper cable, Cat 6"
+  Switch A,(10),pve2,nic2,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic2 (bond0),"copper cable, Cat 6"
+  Switch A,(11),Proxmox Backup Server,Port 1,Port 1,none (spare),2.5 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,"copper cable, Cat 6"
+  Switch A,(15),Switch B,cable 2,,A-B,2.5 GbE,no number (Management),40 100,1500,Switch B cable 2,"copper cable, Cat 6"
+  Switch A,(16),Switch B,cable 1,,A-B,2.5 GbE,no number (Management),40 100,1500,Switch B cable 1,"copper cable, Cat 6"
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,"copper cable, Cat 6"
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,"copper cable, Cat 6"
+  Switch B,(3),QDevice,Port 2,Port 2,,1 GbE,no number (Management),,1500,QDevice Port 2,"copper cable, Cat 6"
+  Switch B,(9),pve1,nic3,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic3 (bond0),"copper cable, Cat 6"
+  Switch B,(10),pve2,nic3,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic3 (bond0),"copper cable, Cat 6"
+  Switch B,(11),Proxmox Backup Server,Port 2,Port 2,none (spare),2.5 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,"copper cable, Cat 6"
+  Switch B,(15),Switch A,cable 2,,A-B,2.5 GbE,no number (Management),40 100,1500,Switch A cable 2,"copper cable, Cat 6"
+  Switch B,(16),Switch A,cable 1,,A-B,2.5 GbE,no number (Management),40 100,1500,Switch A cable 1,"copper cable, Cat 6"
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(4),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(5),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -3035,7 +3035,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **20. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **20. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -3408,47 +3408,47 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 12 ports (3× 1 GbE, 1× 10 GbE, 8× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
-  (9)          Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
-  (17)         pve1                   nic2        bond0   pve1-bond0  25 GbE  –          100          1500  pve1 nic2 (bond0)
-  (18)         pve1                   nic4        bond1   pve1-bond1  25 GbE  –          30, 40       9000  pve1 nic4 (bond1)
-  (19)         pve2                   nic2        bond0   pve2-bond0  25 GbE  –          100          1500  pve2 nic2 (bond0)
-  (20)         pve2                   nic4        bond1   pve2-bond1  25 GbE  –          30, 40       9000  pve2 nic4 (bond1)
-  (21)         pve3                   nic2        bond0   pve3-bond0  25 GbE  –          100          1500  pve3 nic2 (bond0)
-  (22)         pve3                   nic4        bond1   pve3-bond1  25 GbE  –          30, 40       9000  pve3 nic4 (bond1)
-  (31)         Switch B               cable 2     –       A-B         25 GbE  no number  30, 40, 100  9000  Switch B cable 2
-  (32)         Switch B               cable 1     –       A-B         25 GbE  no number  30, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic0        nic0    –             1 GbE   20                      –            1500  pve1 nic0                     copper cable, Cat 6
+  (2)          pve2                   nic0        nic0    –             1 GbE   20                      –            1500  pve2 nic0                     copper cable, Cat 6
+  (3)          pve3                   nic0        nic0    –             1 GbE   20                      –            1500  pve3 nic0                     copper cable, Cat 6
+  (9)          Proxmox Backup Server  Port 1      Port 1  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 1  DAC
+  (17)         pve1                   nic2        bond0   pve1-bond0    25 GbE  –                       100          1500  pve1 nic2 (bond0)             DAC
+  (18)         pve1                   nic4        bond1   pve1-bond1    25 GbE  –                       30, 40       9000  pve1 nic4 (bond1)             DAC
+  (19)         pve2                   nic2        bond0   pve2-bond0    25 GbE  –                       100          1500  pve2 nic2 (bond0)             DAC
+  (20)         pve2                   nic4        bond1   pve2-bond1    25 GbE  –                       30, 40       9000  pve2 nic4 (bond1)             DAC
+  (21)         pve3                   nic2        bond0   pve3-bond0    25 GbE  –                       100          1500  pve3 nic2 (bond0)             DAC
+  (22)         pve3                   nic4        bond1   pve3-bond1    25 GbE  –                       30, 40       9000  pve3 nic4 (bond1)             DAC
+  (31)         Switch B               cable 2     –       A-B           25 GbE  no number (Management)  30, 40, 100  9000  Switch B cable 2              DAC
+  (32)         Switch B               cable 1     –       A-B           25 GbE  no number (Management)  30, 40, 100  9000  Switch B cable 1              DAC
 
   # Switch B: 12 ports (3× 1 GbE, 1× 10 GbE, 8× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged                tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve3 nic1
-  (9)          Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number               –            1500  Proxmox Backup Server Port 2
-  (17)         pve1                   nic3        bond0   pve1-bond0  25 GbE  –                       100          1500  pve1 nic3 (bond0)
-  (18)         pve1                   nic5        bond1   pve1-bond1  25 GbE  –                       30, 40       9000  pve1 nic5 (bond1)
-  (19)         pve2                   nic3        bond0   pve2-bond0  25 GbE  –                       100          1500  pve2 nic3 (bond0)
-  (20)         pve2                   nic5        bond1   pve2-bond1  25 GbE  –                       30, 40       9000  pve2 nic5 (bond1)
-  (21)         pve3                   nic3        bond0   pve3-bond0  25 GbE  –                       100          1500  pve3 nic3 (bond0)
-  (22)         pve3                   nic5        bond1   pve3-bond1  25 GbE  –                       30, 40       9000  pve3 nic5 (bond1)
-  (31)         Switch A               cable 2     –       A-B         25 GbE  no number               30, 40, 100  9000  Switch A cable 2
-  (32)         Switch A               cable 1     –       A-B         25 GbE  no number               30, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve1 nic1                     copper cable, Cat 6
+  (2)          pve2                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve2 nic1                     copper cable, Cat 6
+  (3)          pve3                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve3 nic1                     copper cable, Cat 6
+  (9)          Proxmox Backup Server  Port 2      Port 2  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 2  DAC
+  (17)         pve1                   nic3        bond0   pve1-bond0    25 GbE  –                       100          1500  pve1 nic3 (bond0)             DAC
+  (18)         pve1                   nic5        bond1   pve1-bond1    25 GbE  –                       30, 40       9000  pve1 nic5 (bond1)             DAC
+  (19)         pve2                   nic3        bond0   pve2-bond0    25 GbE  –                       100          1500  pve2 nic3 (bond0)             DAC
+  (20)         pve2                   nic5        bond1   pve2-bond1    25 GbE  –                       30, 40       9000  pve2 nic5 (bond1)             DAC
+  (21)         pve3                   nic3        bond0   pve3-bond0    25 GbE  –                       100          1500  pve3 nic3 (bond0)             DAC
+  (22)         pve3                   nic5        bond1   pve3-bond1    25 GbE  –                       30, 40       9000  pve3 nic5 (bond1)             DAC
+  (31)         Switch A               cable 2     –       A-B           25 GbE  no number (Management)  30, 40, 100  9000  Switch A cable 2              DAC
+  (32)         Switch A               cable 1     –       A-B           25 GbE  no number (Management)  30, 40, 100  9000  Switch A cable 1              DAC
 
   # Switch C: 6 ports (6× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC
-  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (5)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (6)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description                cable and module
+  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                   copper cable, Cat 6
+  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                   copper cable, Cat 6
+  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC                   copper cable, Cat 6
+  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC  copper cable, Cat 6
+  (5)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management        copper cable, Cat 6
+  (6)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management        copper cable, Cat 6
 
   # pve1, pve2, pve3:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -3463,36 +3463,36 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,copper cable
-  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,copper cable
-  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,copper cable
-  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1,DAC
+  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,"copper cable, Cat 6"
+  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,"copper cable, Cat 6"
+  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,"copper cable, Cat 6"
+  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,DAC
   Switch A,(17),pve1,nic2,bond0,pve1-bond0,25 GbE,,100,1500,pve1 nic2 (bond0),DAC
   Switch A,(18),pve1,nic4,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic4 (bond1),DAC
   Switch A,(19),pve2,nic2,bond0,pve2-bond0,25 GbE,,100,1500,pve2 nic2 (bond0),DAC
   Switch A,(20),pve2,nic4,bond1,pve2-bond1,25 GbE,,30 40,9000,pve2 nic4 (bond1),DAC
   Switch A,(21),pve3,nic2,bond0,pve3-bond0,25 GbE,,100,1500,pve3 nic2 (bond0),DAC
   Switch A,(22),pve3,nic4,bond1,pve3-bond1,25 GbE,,30 40,9000,pve3 nic4 (bond1),DAC
-  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,no number,30 40 100,9000,Switch B cable 2,DAC
-  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,no number,30 40 100,9000,Switch B cable 1,DAC
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,copper cable
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,copper cable
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,copper cable
-  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2,DAC
+  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,no number (Management),30 40 100,9000,Switch B cable 2,DAC
+  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,no number (Management),30 40 100,9000,Switch B cable 1,DAC
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,"copper cable, Cat 6"
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,"copper cable, Cat 6"
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,"copper cable, Cat 6"
+  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,DAC
   Switch B,(17),pve1,nic3,bond0,pve1-bond0,25 GbE,,100,1500,pve1 nic3 (bond0),DAC
   Switch B,(18),pve1,nic5,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic5 (bond1),DAC
   Switch B,(19),pve2,nic3,bond0,pve2-bond0,25 GbE,,100,1500,pve2 nic3 (bond0),DAC
   Switch B,(20),pve2,nic5,bond1,pve2-bond1,25 GbE,,30 40,9000,pve2 nic5 (bond1),DAC
   Switch B,(21),pve3,nic3,bond0,pve3-bond0,25 GbE,,100,1500,pve3 nic3 (bond0),DAC
   Switch B,(22),pve3,nic5,bond1,pve3-bond1,25 GbE,,30 40,9000,pve3 nic5 (bond1),DAC
-  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,no number,30 40 100,9000,Switch A cable 2,DAC
-  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,no number,30 40 100,9000,Switch A cable 1,DAC
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,copper cable
-  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(5),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(6),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,no number (Management),30 40 100,9000,Switch A cable 2,DAC
+  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,no number (Management),30 40 100,9000,Switch A cable 1,DAC
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,"copper cable, Cat 6"
+  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(5),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(6),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -7172,7 +7172,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
   IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **18. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **18. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -7584,41 +7584,41 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 9 ports (9× 1 GbE)
-  switch port  connected              port there  link    LAG         speed  untagged                tagged       MTU   description
-  (1)          pve1                   nic0        bond0   pve1-bond0  1 GbE  –                       21, 100      1500  pve1 nic0 (bond0)
-  (2)          pve1                   nic2        bond1   pve1-bond1  1 GbE  no number (Management)  20           1500  pve1 nic2 (bond1)
-  (3)          pve2                   nic0        bond0   pve2-bond0  1 GbE  –                       21, 100      1500  pve2 nic0 (bond0)
-  (4)          pve2                   nic2        bond1   pve2-bond1  1 GbE  no number (Management)  20           1500  pve2 nic2 (bond1)
-  (5)          pve3                   nic0        bond0   pve3-bond0  1 GbE  –                       21, 100      1500  pve3 nic0 (bond0)
-  (6)          pve3                   nic2        bond1   pve3-bond1  1 GbE  no number (Management)  20           1500  pve3 nic2 (bond1)
-  (7)          Proxmox Backup Server  Port 1      Port 1  –           1 GbE  no number               –            1500  Proxmox Backup Server Port 1
-  (15)         Switch B               cable 2     –       A-B         1 GbE  no number               20, 21, 100  1500  Switch B cable 2
-  (16)         Switch B               cable 1     –       A-B         1 GbE  no number               20, 21, 100  1500  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed  untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic0        bond0   pve1-bond0    1 GbE  –                       21, 100      1500  pve1 nic0 (bond0)             copper cable, Cat 6
+  (2)          pve1                   nic2        bond1   pve1-bond1    1 GbE  no number (Management)  20           1500  pve1 nic2 (bond1)             copper cable, Cat 6
+  (3)          pve2                   nic0        bond0   pve2-bond0    1 GbE  –                       21, 100      1500  pve2 nic0 (bond0)             copper cable, Cat 6
+  (4)          pve2                   nic2        bond1   pve2-bond1    1 GbE  no number (Management)  20           1500  pve2 nic2 (bond1)             copper cable, Cat 6
+  (5)          pve3                   nic0        bond0   pve3-bond0    1 GbE  –                       21, 100      1500  pve3 nic0 (bond0)             copper cable, Cat 6
+  (6)          pve3                   nic2        bond1   pve3-bond1    1 GbE  no number (Management)  20           1500  pve3 nic2 (bond1)             copper cable, Cat 6
+  (7)          Proxmox Backup Server  Port 1      Port 1  none (spare)  1 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 1  copper cable, Cat 6
+  (15)         Switch B               cable 2     –       A-B           1 GbE  no number (Management)  20, 21, 100  1500  Switch B cable 2              copper cable, Cat 6
+  (16)         Switch B               cable 1     –       A-B           1 GbE  no number (Management)  20, 21, 100  1500  Switch B cable 1              copper cable, Cat 6
 
   # Switch B: 9 ports (9× 1 GbE)
-  switch port  connected              port there  link    LAG         speed  untagged                tagged       MTU   description
-  (1)          pve1                   nic1        bond0   pve1-bond0  1 GbE  –                       21, 100      1500  pve1 nic1 (bond0)
-  (2)          pve1                   nic3        bond1   pve1-bond1  1 GbE  no number (Management)  20           1500  pve1 nic3 (bond1)
-  (3)          pve2                   nic1        bond0   pve2-bond0  1 GbE  –                       21, 100      1500  pve2 nic1 (bond0)
-  (4)          pve2                   nic3        bond1   pve2-bond1  1 GbE  no number (Management)  20           1500  pve2 nic3 (bond1)
-  (5)          pve3                   nic1        bond0   pve3-bond0  1 GbE  –                       21, 100      1500  pve3 nic1 (bond0)
-  (6)          pve3                   nic3        bond1   pve3-bond1  1 GbE  no number (Management)  20           1500  pve3 nic3 (bond1)
-  (7)          Proxmox Backup Server  Port 2      Port 2  –           1 GbE  no number               –            1500  Proxmox Backup Server Port 2
-  (15)         Switch A               cable 2     –       A-B         1 GbE  no number               20, 21, 100  1500  Switch A cable 2
-  (16)         Switch A               cable 1     –       A-B         1 GbE  no number               20, 21, 100  1500  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed  untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic1        bond0   pve1-bond0    1 GbE  –                       21, 100      1500  pve1 nic1 (bond0)             copper cable, Cat 6
+  (2)          pve1                   nic3        bond1   pve1-bond1    1 GbE  no number (Management)  20           1500  pve1 nic3 (bond1)             copper cable, Cat 6
+  (3)          pve2                   nic1        bond0   pve2-bond0    1 GbE  –                       21, 100      1500  pve2 nic1 (bond0)             copper cable, Cat 6
+  (4)          pve2                   nic3        bond1   pve2-bond1    1 GbE  no number (Management)  20           1500  pve2 nic3 (bond1)             copper cable, Cat 6
+  (5)          pve3                   nic1        bond0   pve3-bond0    1 GbE  –                       21, 100      1500  pve3 nic1 (bond0)             copper cable, Cat 6
+  (6)          pve3                   nic3        bond1   pve3-bond1    1 GbE  no number (Management)  20           1500  pve3 nic3 (bond1)             copper cable, Cat 6
+  (7)          Proxmox Backup Server  Port 2      Port 2  none (spare)  1 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 2  copper cable, Cat 6
+  (15)         Switch A               cable 2     –       A-B           1 GbE  no number (Management)  20, 21, 100  1500  Switch A cable 2              copper cable, Cat 6
+  (16)         Switch A               cable 1     –       A-B           1 GbE  no number (Management)  20, 21, 100  1500  Switch A cable 1              copper cable, Cat 6
 
   # Switch C: 6 ports (6× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC
-  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (5)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (6)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description                cable and module
+  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                   copper cable, Cat 6
+  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                   copper cable, Cat 6
+  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC                   copper cable, Cat 6
+  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC  copper cable, Cat 6
+  (5)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management        copper cable, Cat 6
+  (6)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management        copper cable, Cat 6
 
   # pve1, pve2, pve3:
   #   nic0: the 1st 1 GbE port (of 4)
@@ -7633,30 +7633,30 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic0 (bond0),copper cable
-  Switch A,(2),pve1,nic2,bond1,pve1-bond1,1 GbE,no number (Management),20,1500,pve1 nic2 (bond1),copper cable
-  Switch A,(3),pve2,nic0,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic0 (bond0),copper cable
-  Switch A,(4),pve2,nic2,bond1,pve2-bond1,1 GbE,no number (Management),20,1500,pve2 nic2 (bond1),copper cable
-  Switch A,(5),pve3,nic0,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic0 (bond0),copper cable
-  Switch A,(6),pve3,nic2,bond1,pve3-bond1,1 GbE,no number (Management),20,1500,pve3 nic2 (bond1),copper cable
-  Switch A,(7),Proxmox Backup Server,Port 1,Port 1,,1 GbE,no number,,1500,Proxmox Backup Server Port 1,copper cable
-  Switch A,(15),Switch B,cable 2,,A-B,1 GbE,no number,20 21 100,1500,Switch B cable 2,copper cable
-  Switch A,(16),Switch B,cable 1,,A-B,1 GbE,no number,20 21 100,1500,Switch B cable 1,copper cable
-  Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic1 (bond0),copper cable
-  Switch B,(2),pve1,nic3,bond1,pve1-bond1,1 GbE,no number (Management),20,1500,pve1 nic3 (bond1),copper cable
-  Switch B,(3),pve2,nic1,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic1 (bond0),copper cable
-  Switch B,(4),pve2,nic3,bond1,pve2-bond1,1 GbE,no number (Management),20,1500,pve2 nic3 (bond1),copper cable
-  Switch B,(5),pve3,nic1,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic1 (bond0),copper cable
-  Switch B,(6),pve3,nic3,bond1,pve3-bond1,1 GbE,no number (Management),20,1500,pve3 nic3 (bond1),copper cable
-  Switch B,(7),Proxmox Backup Server,Port 2,Port 2,,1 GbE,no number,,1500,Proxmox Backup Server Port 2,copper cable
-  Switch B,(15),Switch A,cable 2,,A-B,1 GbE,no number,20 21 100,1500,Switch A cable 2,copper cable
-  Switch B,(16),Switch A,cable 1,,A-B,1 GbE,no number,20 21 100,1500,Switch A cable 1,copper cable
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,copper cable
-  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(5),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(6),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic0 (bond0),"copper cable, Cat 6"
+  Switch A,(2),pve1,nic2,bond1,pve1-bond1,1 GbE,no number (Management),20,1500,pve1 nic2 (bond1),"copper cable, Cat 6"
+  Switch A,(3),pve2,nic0,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic0 (bond0),"copper cable, Cat 6"
+  Switch A,(4),pve2,nic2,bond1,pve2-bond1,1 GbE,no number (Management),20,1500,pve2 nic2 (bond1),"copper cable, Cat 6"
+  Switch A,(5),pve3,nic0,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic0 (bond0),"copper cable, Cat 6"
+  Switch A,(6),pve3,nic2,bond1,pve3-bond1,1 GbE,no number (Management),20,1500,pve3 nic2 (bond1),"copper cable, Cat 6"
+  Switch A,(7),Proxmox Backup Server,Port 1,Port 1,none (spare),1 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,"copper cable, Cat 6"
+  Switch A,(15),Switch B,cable 2,,A-B,1 GbE,no number (Management),20 21 100,1500,Switch B cable 2,"copper cable, Cat 6"
+  Switch A,(16),Switch B,cable 1,,A-B,1 GbE,no number (Management),20 21 100,1500,Switch B cable 1,"copper cable, Cat 6"
+  Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic1 (bond0),"copper cable, Cat 6"
+  Switch B,(2),pve1,nic3,bond1,pve1-bond1,1 GbE,no number (Management),20,1500,pve1 nic3 (bond1),"copper cable, Cat 6"
+  Switch B,(3),pve2,nic1,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic1 (bond0),"copper cable, Cat 6"
+  Switch B,(4),pve2,nic3,bond1,pve2-bond1,1 GbE,no number (Management),20,1500,pve2 nic3 (bond1),"copper cable, Cat 6"
+  Switch B,(5),pve3,nic1,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic1 (bond0),"copper cable, Cat 6"
+  Switch B,(6),pve3,nic3,bond1,pve3-bond1,1 GbE,no number (Management),20,1500,pve3 nic3 (bond1),"copper cable, Cat 6"
+  Switch B,(7),Proxmox Backup Server,Port 2,Port 2,none (spare),1 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,"copper cable, Cat 6"
+  Switch B,(15),Switch A,cable 2,,A-B,1 GbE,no number (Management),20 21 100,1500,Switch A cable 2,"copper cable, Cat 6"
+  Switch B,(16),Switch A,cable 1,,A-B,1 GbE,no number (Management),20 21 100,1500,Switch A cable 1,"copper cable, Cat 6"
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,"copper cable, Cat 6"
+  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(5),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(6),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -11460,7 +11460,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
   IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **19. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **19. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -11882,50 +11882,50 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 13 ports (3× 1 GbE, 10× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
-  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –          100          1500  pve1 nic2 (bond0)
-  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  –          32, 40       9000  pve1 nic4 (bond1)
-  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –          100          1500  pve2 nic2 (bond0)
-  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  –          32, 40       9000  pve2 nic4 (bond1)
-  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –          100          1500  pve3 nic2 (bond0)
-  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  –          32, 40       9000  pve3 nic4 (bond1)
-  (15)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
-  (16)         NAS nas-vm             Port 1      Port 1  –           10 GbE  32         –            9000  NAS nas-vm Port 1
-  (23)         Switch B               cable 2     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 2
-  (24)         Switch B               cable 1     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic0        nic0    –             1 GbE   20                      –            1500  pve1 nic0                     copper cable, Cat 6
+  (2)          pve2                   nic0        nic0    –             1 GbE   20                      –            1500  pve2 nic0                     copper cable, Cat 6
+  (3)          pve3                   nic0        nic0    –             1 GbE   20                      –            1500  pve3 nic0                     copper cable, Cat 6
+  (9)          pve1                   nic2        bond0   pve1-bond0    10 GbE  –                       100          1500  pve1 nic2 (bond0)             DAC
+  (10)         pve1                   nic4        bond1   pve1-bond1    10 GbE  –                       32, 40       9000  pve1 nic4 (bond1)             DAC
+  (11)         pve2                   nic2        bond0   pve2-bond0    10 GbE  –                       100          1500  pve2 nic2 (bond0)             DAC
+  (12)         pve2                   nic4        bond1   pve2-bond1    10 GbE  –                       32, 40       9000  pve2 nic4 (bond1)             DAC
+  (13)         pve3                   nic2        bond0   pve3-bond0    10 GbE  –                       100          1500  pve3 nic2 (bond0)             DAC
+  (14)         pve3                   nic4        bond1   pve3-bond1    10 GbE  –                       32, 40       9000  pve3 nic4 (bond1)             DAC
+  (15)         Proxmox Backup Server  Port 1      Port 1  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 1  DAC
+  (16)         NAS nas-vm             Port 1      Port 1  none (spare)  10 GbE  32                      –            9000  NAS nas-vm Port 1             DAC
+  (23)         Switch B               cable 2     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch B cable 2              DAC
+  (24)         Switch B               cable 1     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch B cable 1              DAC
 
   # Switch B: 13 ports (3× 1 GbE, 10× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged                tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve3 nic1
-  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –                       100          1500  pve1 nic3 (bond0)
-  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  –                       32, 40       9000  pve1 nic5 (bond1)
-  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –                       100          1500  pve2 nic3 (bond0)
-  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  –                       32, 40       9000  pve2 nic5 (bond1)
-  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –                       100          1500  pve3 nic3 (bond0)
-  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  –                       32, 40       9000  pve3 nic5 (bond1)
-  (15)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number               –            1500  Proxmox Backup Server Port 2
-  (16)         NAS nas-vm             Port 2      Port 2  –           10 GbE  32                      –            9000  NAS nas-vm Port 2
-  (23)         Switch A               cable 2     –       A-B         10 GbE  no number               32, 40, 100  9000  Switch A cable 2
-  (24)         Switch A               cable 1     –       A-B         10 GbE  no number               32, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve1 nic1                     copper cable, Cat 6
+  (2)          pve2                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve2 nic1                     copper cable, Cat 6
+  (3)          pve3                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve3 nic1                     copper cable, Cat 6
+  (9)          pve1                   nic3        bond0   pve1-bond0    10 GbE  –                       100          1500  pve1 nic3 (bond0)             DAC
+  (10)         pve1                   nic5        bond1   pve1-bond1    10 GbE  –                       32, 40       9000  pve1 nic5 (bond1)             DAC
+  (11)         pve2                   nic3        bond0   pve2-bond0    10 GbE  –                       100          1500  pve2 nic3 (bond0)             DAC
+  (12)         pve2                   nic5        bond1   pve2-bond1    10 GbE  –                       32, 40       9000  pve2 nic5 (bond1)             DAC
+  (13)         pve3                   nic3        bond0   pve3-bond0    10 GbE  –                       100          1500  pve3 nic3 (bond0)             DAC
+  (14)         pve3                   nic5        bond1   pve3-bond1    10 GbE  –                       32, 40       9000  pve3 nic5 (bond1)             DAC
+  (15)         Proxmox Backup Server  Port 2      Port 2  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 2  DAC
+  (16)         NAS nas-vm             Port 2      Port 2  none (spare)  10 GbE  32                      –            9000  NAS nas-vm Port 2             DAC
+  (23)         Switch A               cable 2     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch A cable 2              DAC
+  (24)         Switch A               cable 1     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch A cable 1              DAC
 
   # Switch C: 7 ports (7× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC
-  (4)          NAS nas-vm             Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  NAS nas-vm Management
-  (5)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (6)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (7)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description                cable and module
+  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                   copper cable, Cat 6
+  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                   copper cable, Cat 6
+  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC                   copper cable, Cat 6
+  (4)          NAS nas-vm             Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  NAS nas-vm Management      copper cable, Cat 6
+  (5)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC  copper cable, Cat 6
+  (6)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management        copper cable, Cat 6
+  (7)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management        copper cable, Cat 6
 
   # pve1, pve2, pve3:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -11940,39 +11940,39 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,copper cable
-  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,copper cable
-  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,copper cable
+  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,"copper cable, Cat 6"
+  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,"copper cable, Cat 6"
+  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,"copper cable, Cat 6"
   Switch A,(9),pve1,nic2,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic2 (bond0),DAC
   Switch A,(10),pve1,nic4,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic4 (bond1),DAC
   Switch A,(11),pve2,nic2,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic2 (bond0),DAC
   Switch A,(12),pve2,nic4,bond1,pve2-bond1,10 GbE,,32 40,9000,pve2 nic4 (bond1),DAC
   Switch A,(13),pve3,nic2,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic2 (bond0),DAC
   Switch A,(14),pve3,nic4,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic4 (bond1),DAC
-  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1,DAC
-  Switch A,(16),NAS nas-vm,Port 1,Port 1,,10 GbE,32,,9000,NAS nas-vm Port 1,DAC
-  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 2,DAC
-  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 1,DAC
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,copper cable
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,copper cable
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,copper cable
+  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,DAC
+  Switch A,(16),NAS nas-vm,Port 1,Port 1,none (spare),10 GbE,32,,9000,NAS nas-vm Port 1,DAC
+  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch B cable 2,DAC
+  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch B cable 1,DAC
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,"copper cable, Cat 6"
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,"copper cable, Cat 6"
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,"copper cable, Cat 6"
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0),DAC
   Switch B,(10),pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1),DAC
   Switch B,(11),pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0),DAC
   Switch B,(12),pve2,nic5,bond1,pve2-bond1,10 GbE,,32 40,9000,pve2 nic5 (bond1),DAC
   Switch B,(13),pve3,nic3,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic3 (bond0),DAC
   Switch B,(14),pve3,nic5,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic5 (bond1),DAC
-  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2,DAC
-  Switch B,(16),NAS nas-vm,Port 2,Port 2,,10 GbE,32,,9000,NAS nas-vm Port 2,DAC
-  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 2,DAC
-  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 1,DAC
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,copper cable
-  Switch C,(4),NAS nas-vm,Management,,,1 GbE,no number (Remote maintenance),,1500,NAS nas-vm Management,copper cable
-  Switch C,(5),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(6),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(7),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,DAC
+  Switch B,(16),NAS nas-vm,Port 2,Port 2,none (spare),10 GbE,32,,9000,NAS nas-vm Port 2,DAC
+  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch A cable 2,DAC
+  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch A cable 1,DAC
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,"copper cable, Cat 6"
+  Switch C,(4),NAS nas-vm,Management,,,1 GbE,no number (Remote maintenance),,1500,NAS nas-vm Management,"copper cable, Cat 6"
+  Switch C,(5),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(6),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(7),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -15388,7 +15388,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
   IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **16. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **16. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -15757,47 +15757,47 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 12 ports (3× 1 GbE, 9× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged   tagged   MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20         –        1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20         –        1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20         –        1500  pve3 nic0
-  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –          100      1500  pve1 nic2 (bond0)
-  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  40         –        9000  pve1 nic4 (bond1)
-  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –          100      1500  pve2 nic2 (bond0)
-  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  40         –        9000  pve2 nic4 (bond1)
-  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –          100      1500  pve3 nic2 (bond0)
-  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  40         –        9000  pve3 nic4 (bond1)
-  (15)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –        1500  Proxmox Backup Server Port 1
-  (23)         Switch B               cable 2     –       A-B         10 GbE  no number  40, 100  9000  Switch B cable 2
-  (24)         Switch B               cable 1     –       A-B         10 GbE  no number  40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged   MTU   description                   cable and module
+  (1)          pve1                   nic0        nic0    –             1 GbE   20                      –        1500  pve1 nic0                     copper cable, Cat 6
+  (2)          pve2                   nic0        nic0    –             1 GbE   20                      –        1500  pve2 nic0                     copper cable, Cat 6
+  (3)          pve3                   nic0        nic0    –             1 GbE   20                      –        1500  pve3 nic0                     copper cable, Cat 6
+  (9)          pve1                   nic2        bond0   pve1-bond0    10 GbE  –                       100      1500  pve1 nic2 (bond0)             DAC
+  (10)         pve1                   nic4        bond1   pve1-bond1    10 GbE  40                      –        9000  pve1 nic4 (bond1)             DAC
+  (11)         pve2                   nic2        bond0   pve2-bond0    10 GbE  –                       100      1500  pve2 nic2 (bond0)             DAC
+  (12)         pve2                   nic4        bond1   pve2-bond1    10 GbE  40                      –        9000  pve2 nic4 (bond1)             DAC
+  (13)         pve3                   nic2        bond0   pve3-bond0    10 GbE  –                       100      1500  pve3 nic2 (bond0)             DAC
+  (14)         pve3                   nic4        bond1   pve3-bond1    10 GbE  40                      –        9000  pve3 nic4 (bond1)             DAC
+  (15)         Proxmox Backup Server  Port 1      Port 1  none (spare)  10 GbE  no number (Management)  –        1500  Proxmox Backup Server Port 1  DAC
+  (23)         Switch B               cable 2     –       A-B           10 GbE  no number (Management)  40, 100  9000  Switch B cable 2              DAC
+  (24)         Switch B               cable 1     –       A-B           10 GbE  no number (Management)  40, 100  9000  Switch B cable 1              DAC
 
   # Switch B: 12 ports (3× 1 GbE, 9× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged                tagged   MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   no number (Management)  21       1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   no number (Management)  21       1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   no number (Management)  21       1500  pve3 nic1
-  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –                       100      1500  pve1 nic3 (bond0)
-  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  40                      –        9000  pve1 nic5 (bond1)
-  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –                       100      1500  pve2 nic3 (bond0)
-  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  40                      –        9000  pve2 nic5 (bond1)
-  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –                       100      1500  pve3 nic3 (bond0)
-  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  40                      –        9000  pve3 nic5 (bond1)
-  (15)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number               –        1500  Proxmox Backup Server Port 2
-  (23)         Switch A               cable 2     –       A-B         10 GbE  no number               40, 100  9000  Switch A cable 2
-  (24)         Switch A               cable 1     –       A-B         10 GbE  no number               40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged   MTU   description                   cable and module
+  (1)          pve1                   nic1        nic1    –             1 GbE   no number (Management)  21       1500  pve1 nic1                     copper cable, Cat 6
+  (2)          pve2                   nic1        nic1    –             1 GbE   no number (Management)  21       1500  pve2 nic1                     copper cable, Cat 6
+  (3)          pve3                   nic1        nic1    –             1 GbE   no number (Management)  21       1500  pve3 nic1                     copper cable, Cat 6
+  (9)          pve1                   nic3        bond0   pve1-bond0    10 GbE  –                       100      1500  pve1 nic3 (bond0)             DAC
+  (10)         pve1                   nic5        bond1   pve1-bond1    10 GbE  40                      –        9000  pve1 nic5 (bond1)             DAC
+  (11)         pve2                   nic3        bond0   pve2-bond0    10 GbE  –                       100      1500  pve2 nic3 (bond0)             DAC
+  (12)         pve2                   nic5        bond1   pve2-bond1    10 GbE  40                      –        9000  pve2 nic5 (bond1)             DAC
+  (13)         pve3                   nic3        bond0   pve3-bond0    10 GbE  –                       100      1500  pve3 nic3 (bond0)             DAC
+  (14)         pve3                   nic5        bond1   pve3-bond1    10 GbE  40                      –        9000  pve3 nic5 (bond1)             DAC
+  (15)         Proxmox Backup Server  Port 2      Port 2  none (spare)  10 GbE  no number (Management)  –        1500  Proxmox Backup Server Port 2  DAC
+  (23)         Switch A               cable 2     –       A-B           10 GbE  no number (Management)  40, 100  9000  Switch A cable 2              DAC
+  (24)         Switch A               cable 1     –       A-B           10 GbE  no number (Management)  40, 100  9000  Switch A cable 1              DAC
 
   # Switch C: 6 ports (6× 1 GbE)
-  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC
-  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (5)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (6)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there  link  LAG  speed  untagged                        tagged  MTU   description                cable and module
+  (1)          pve1                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                   copper cable, Cat 6
+  (2)          pve2                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                   copper cable, Cat 6
+  (3)          pve3                   BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC                   copper cable, Cat 6
+  (4)          Proxmox Backup Server  BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC  copper cable, Cat 6
+  (5)          Switch A               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management        copper cable, Cat 6
+  (6)          Switch B               Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management        copper cable, Cat 6
 
   # pve1, pve2, pve3:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -15812,36 +15812,36 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,copper cable
-  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,copper cable
-  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,copper cable
+  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,"copper cable, Cat 6"
+  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,"copper cable, Cat 6"
+  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,"copper cable, Cat 6"
   Switch A,(9),pve1,nic2,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic2 (bond0),DAC
   Switch A,(10),pve1,nic4,bond1,pve1-bond1,10 GbE,40,,9000,pve1 nic4 (bond1),DAC
   Switch A,(11),pve2,nic2,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic2 (bond0),DAC
   Switch A,(12),pve2,nic4,bond1,pve2-bond1,10 GbE,40,,9000,pve2 nic4 (bond1),DAC
   Switch A,(13),pve3,nic2,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic2 (bond0),DAC
   Switch A,(14),pve3,nic4,bond1,pve3-bond1,10 GbE,40,,9000,pve3 nic4 (bond1),DAC
-  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1,DAC
-  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number,40 100,9000,Switch B cable 2,DAC
-  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number,40 100,9000,Switch B cable 1,DAC
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,copper cable
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,copper cable
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,copper cable
+  Switch A,(15),Proxmox Backup Server,Port 1,Port 1,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,DAC
+  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number (Management),40 100,9000,Switch B cable 2,DAC
+  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number (Management),40 100,9000,Switch B cable 1,DAC
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,"copper cable, Cat 6"
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,"copper cable, Cat 6"
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,"copper cable, Cat 6"
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0),DAC
   Switch B,(10),pve1,nic5,bond1,pve1-bond1,10 GbE,40,,9000,pve1 nic5 (bond1),DAC
   Switch B,(11),pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0),DAC
   Switch B,(12),pve2,nic5,bond1,pve2-bond1,10 GbE,40,,9000,pve2 nic5 (bond1),DAC
   Switch B,(13),pve3,nic3,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic3 (bond0),DAC
   Switch B,(14),pve3,nic5,bond1,pve3-bond1,10 GbE,40,,9000,pve3 nic5 (bond1),DAC
-  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2,DAC
-  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number,40 100,9000,Switch A cable 2,DAC
-  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number,40 100,9000,Switch A cable 1,DAC
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,copper cable
-  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(5),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(6),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch B,(15),Proxmox Backup Server,Port 2,Port 2,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,DAC
+  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number (Management),40 100,9000,Switch A cable 2,DAC
+  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number (Management),40 100,9000,Switch A cable 1,DAC
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,"copper cable, Cat 6"
+  Switch C,(4),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(5),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(6),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -19233,7 +19233,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **18. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **18. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -19768,64 +19768,64 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged                tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20                      –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20                      –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20                      –            1500  pve3 nic0
-  (4)          pve4                   nic0        nic0    –           1 GbE   20                      –            1500  pve4 nic0
-  (5)          QDevice                Port 1      Port 1  –           1 GbE   no number               –            1500  QDevice Port 1
-  (9)          Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number               –            1500  Proxmox Backup Server Port 1
-  (17)         pve1                   nic2        bond0   pve1-bond0  25 GbE  no number (Management)  100          1500  pve1 nic2 (bond0)
-  (18)         pve1                   nic4        bond1   pve1-bond1  25 GbE  –                       32, 40       9000  pve1 nic4 (bond1)
-  (19)         pve2                   nic2        bond0   pve2-bond0  25 GbE  no number (Management)  100          1500  pve2 nic2 (bond0)
-  (20)         pve2                   nic4        bond1   pve2-bond1  25 GbE  –                       32, 40       9000  pve2 nic4 (bond1)
-  (21)         pve3                   nic2        bond0   pve3-bond0  25 GbE  no number (Management)  100          1500  pve3 nic2 (bond0)
-  (22)         pve3                   nic4        bond1   pve3-bond1  25 GbE  –                       32, 40       9000  pve3 nic4 (bond1)
-  (23)         pve4                   nic2        bond0   pve4-bond0  25 GbE  no number (Management)  100          1500  pve4 nic2 (bond0)
-  (24)         pve4                   nic4        bond1   pve4-bond1  25 GbE  –                       32, 40       9000  pve4 nic4 (bond1)
-  (25)         SAN san-lvm (array A)  Port 1      Port 1  –           25 GbE  32                      –            9000  SAN san-lvm (array A) Port 1
-  (26)         SAN san-lvm (array B)  Port 1      Port 1  –           25 GbE  32                      –            9000  SAN san-lvm (array B) Port 1
-  (31)         Switch B               cable 2     –       A-B         25 GbE  no number               32, 40, 100  9000  Switch B cable 2
-  (32)         Switch B               cable 1     –       A-B         25 GbE  no number               32, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic0        nic0    –             1 GbE   20                      –            1500  pve1 nic0                     copper cable, Cat 6
+  (2)          pve2                   nic0        nic0    –             1 GbE   20                      –            1500  pve2 nic0                     copper cable, Cat 6
+  (3)          pve3                   nic0        nic0    –             1 GbE   20                      –            1500  pve3 nic0                     copper cable, Cat 6
+  (4)          pve4                   nic0        nic0    –             1 GbE   20                      –            1500  pve4 nic0                     copper cable, Cat 6
+  (5)          QDevice                Port 1      Port 1  –             1 GbE   no number (Management)  –            1500  QDevice Port 1                copper cable, Cat 6
+  (9)          Proxmox Backup Server  Port 1      Port 1  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 1  fibre multimode, a SFP+ 10GBASE-SR module at each end
+  (17)         pve1                   nic2        bond0   pve1-bond0    25 GbE  no number (Management)  100          1500  pve1 nic2 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (18)         pve1                   nic4        bond1   pve1-bond1    25 GbE  –                       32, 40       9000  pve1 nic4 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (19)         pve2                   nic2        bond0   pve2-bond0    25 GbE  no number (Management)  100          1500  pve2 nic2 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (20)         pve2                   nic4        bond1   pve2-bond1    25 GbE  –                       32, 40       9000  pve2 nic4 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (21)         pve3                   nic2        bond0   pve3-bond0    25 GbE  no number (Management)  100          1500  pve3 nic2 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (22)         pve3                   nic4        bond1   pve3-bond1    25 GbE  –                       32, 40       9000  pve3 nic4 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (23)         pve4                   nic2        bond0   pve4-bond0    25 GbE  no number (Management)  100          1500  pve4 nic2 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (24)         pve4                   nic4        bond1   pve4-bond1    25 GbE  –                       32, 40       9000  pve4 nic4 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (25)         SAN san-lvm (array A)  Port 1      Port 1  –             25 GbE  32                      –            9000  SAN san-lvm (array A) Port 1  DAC
+  (26)         SAN san-lvm (array B)  Port 1      Port 1  –             25 GbE  32                      –            9000  SAN san-lvm (array B) Port 1  DAC
+  (31)         Switch B               cable 2     –       A-B           25 GbE  no number (Management)  32, 40, 100  9000  Switch B cable 2              fibre multimode, a SFP28 25GBASE-SR module at each end
+  (32)         Switch B               cable 1     –       A-B           25 GbE  no number (Management)  32, 40, 100  9000  Switch B cable 1              fibre multimode, a SFP28 25GBASE-SR module at each end
 
   # Switch B: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged                tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   21                      –            1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   21                      –            1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   21                      –            1500  pve3 nic1
-  (4)          pve4                   nic1        nic1    –           1 GbE   21                      –            1500  pve4 nic1
-  (5)          QDevice                Port 2      Port 2  –           1 GbE   no number               –            1500  QDevice Port 2
-  (9)          Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number               –            1500  Proxmox Backup Server Port 2
-  (17)         pve1                   nic3        bond0   pve1-bond0  25 GbE  no number (Management)  100          1500  pve1 nic3 (bond0)
-  (18)         pve1                   nic5        bond1   pve1-bond1  25 GbE  –                       32, 40       9000  pve1 nic5 (bond1)
-  (19)         pve2                   nic3        bond0   pve2-bond0  25 GbE  no number (Management)  100          1500  pve2 nic3 (bond0)
-  (20)         pve2                   nic5        bond1   pve2-bond1  25 GbE  –                       32, 40       9000  pve2 nic5 (bond1)
-  (21)         pve3                   nic3        bond0   pve3-bond0  25 GbE  no number (Management)  100          1500  pve3 nic3 (bond0)
-  (22)         pve3                   nic5        bond1   pve3-bond1  25 GbE  –                       32, 40       9000  pve3 nic5 (bond1)
-  (23)         pve4                   nic3        bond0   pve4-bond0  25 GbE  no number (Management)  100          1500  pve4 nic3 (bond0)
-  (24)         pve4                   nic5        bond1   pve4-bond1  25 GbE  –                       32, 40       9000  pve4 nic5 (bond1)
-  (25)         SAN san-lvm (array A)  Port 2      Port 2  –           25 GbE  32                      –            9000  SAN san-lvm (array A) Port 2
-  (26)         SAN san-lvm (array B)  Port 2      Port 2  –           25 GbE  32                      –            9000  SAN san-lvm (array B) Port 2
-  (31)         Switch A               cable 2     –       A-B         25 GbE  no number               32, 40, 100  9000  Switch A cable 2
-  (32)         Switch A               cable 1     –       A-B         25 GbE  no number               32, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic1        nic1    –             1 GbE   21                      –            1500  pve1 nic1                     copper cable, Cat 6
+  (2)          pve2                   nic1        nic1    –             1 GbE   21                      –            1500  pve2 nic1                     copper cable, Cat 6
+  (3)          pve3                   nic1        nic1    –             1 GbE   21                      –            1500  pve3 nic1                     copper cable, Cat 6
+  (4)          pve4                   nic1        nic1    –             1 GbE   21                      –            1500  pve4 nic1                     copper cable, Cat 6
+  (5)          QDevice                Port 2      Port 2  –             1 GbE   no number (Management)  –            1500  QDevice Port 2                copper cable, Cat 6
+  (9)          Proxmox Backup Server  Port 2      Port 2  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 2  DAC
+  (17)         pve1                   nic3        bond0   pve1-bond0    25 GbE  no number (Management)  100          1500  pve1 nic3 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (18)         pve1                   nic5        bond1   pve1-bond1    25 GbE  –                       32, 40       9000  pve1 nic5 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (19)         pve2                   nic3        bond0   pve2-bond0    25 GbE  no number (Management)  100          1500  pve2 nic3 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (20)         pve2                   nic5        bond1   pve2-bond1    25 GbE  –                       32, 40       9000  pve2 nic5 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (21)         pve3                   nic3        bond0   pve3-bond0    25 GbE  no number (Management)  100          1500  pve3 nic3 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (22)         pve3                   nic5        bond1   pve3-bond1    25 GbE  –                       32, 40       9000  pve3 nic5 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (23)         pve4                   nic3        bond0   pve4-bond0    25 GbE  no number (Management)  100          1500  pve4 nic3 (bond0)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (24)         pve4                   nic5        bond1   pve4-bond1    25 GbE  –                       32, 40       9000  pve4 nic5 (bond1)             fibre multimode, a SFP28 25GBASE-SR module at each end
+  (25)         SAN san-lvm (array A)  Port 2      Port 2  –             25 GbE  32                      –            9000  SAN san-lvm (array A) Port 2  DAC
+  (26)         SAN san-lvm (array B)  Port 2      Port 2  –             25 GbE  32                      –            9000  SAN san-lvm (array B) Port 2  DAC
+  (31)         Switch A               cable 2     –       A-B           25 GbE  no number (Management)  32, 40, 100  9000  Switch A cable 2              fibre multimode, a SFP28 25GBASE-SR module at each end
+  (32)         Switch A               cable 1     –       A-B           25 GbE  no number (Management)  32, 40, 100  9000  Switch A cable 1              fibre multimode, a SFP28 25GBASE-SR module at each end
 
   # Switch C: 11 ports (11× 1 GbE)
-  switch port  connected              port there    link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          pve3                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC
-  (4)          pve4                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve4 BMC
-  (5)          SAN san-lvm (array A)  Controller A  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array A) Controller A
-  (6)          SAN san-lvm (array A)  Controller B  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array A) Controller B
-  (7)          SAN san-lvm (array B)  Controller A  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array B) Controller A
-  (8)          SAN san-lvm (array B)  Controller B  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array B) Controller B
-  (9)          Proxmox Backup Server  BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (10)         Switch A               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (11)         Switch B               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there    link  LAG  speed  untagged                        tagged  MTU   description                         cable and module
+  (1)          pve1                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                            copper cable, Cat 6
+  (2)          pve2                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                            copper cable, Cat 6
+  (3)          pve3                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC                            copper cable, Cat 6
+  (4)          pve4                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve4 BMC                            copper cable, Cat 6
+  (5)          SAN san-lvm (array A)  Controller A  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array A) Controller A  copper cable, Cat 6
+  (6)          SAN san-lvm (array A)  Controller B  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array A) Controller B  copper cable, Cat 6
+  (7)          SAN san-lvm (array B)  Controller A  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array B) Controller A  copper cable, Cat 6
+  (8)          SAN san-lvm (array B)  Controller B  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm (array B) Controller B  copper cable, Cat 6
+  (9)          Proxmox Backup Server  BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC           copper cable, Cat 6
+  (10)         Switch A               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management                 copper cable, Cat 6
+  (11)         Switch B               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management                 copper cable, Cat 6
 
   # pve1, pve2, pve3, pve4:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -19840,12 +19840,12 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,copper cable
-  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,copper cable
-  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,copper cable
-  Switch A,(4),pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0,copper cable
-  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,no number,,1500,QDevice Port 1,copper cable
-  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1,"fibre multimode, a SFP+ 10GBASE-SR module at each end"
+  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,"copper cable, Cat 6"
+  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,"copper cable, Cat 6"
+  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,"copper cable, Cat 6"
+  Switch A,(4),pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0,"copper cable, Cat 6"
+  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,no number (Management),,1500,QDevice Port 1,"copper cable, Cat 6"
+  Switch A,(9),Proxmox Backup Server,Port 1,Port 1,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,"fibre multimode, a SFP+ 10GBASE-SR module at each end"
   Switch A,(17),pve1,nic2,bond0,pve1-bond0,25 GbE,no number (Management),100,1500,pve1 nic2 (bond0),"fibre multimode, a SFP28 25GBASE-SR module at each end"
   Switch A,(18),pve1,nic4,bond1,pve1-bond1,25 GbE,,32 40,9000,pve1 nic4 (bond1),"fibre multimode, a SFP28 25GBASE-SR module at each end"
   Switch A,(19),pve2,nic2,bond0,pve2-bond0,25 GbE,no number (Management),100,1500,pve2 nic2 (bond0),"fibre multimode, a SFP28 25GBASE-SR module at each end"
@@ -19856,14 +19856,14 @@ _Before any server is installed._
   Switch A,(24),pve4,nic4,bond1,pve4-bond1,25 GbE,,32 40,9000,pve4 nic4 (bond1),"fibre multimode, a SFP28 25GBASE-SR module at each end"
   Switch A,(25),SAN san-lvm (array A),Port 1,Port 1,,25 GbE,32,,9000,SAN san-lvm (array A) Port 1,DAC
   Switch A,(26),SAN san-lvm (array B),Port 1,Port 1,,25 GbE,32,,9000,SAN san-lvm (array B) Port 1,DAC
-  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,no number,32 40 100,9000,Switch B cable 2,"fibre multimode, a SFP28 25GBASE-SR module at each end"
-  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,no number,32 40 100,9000,Switch B cable 1,"fibre multimode, a SFP28 25GBASE-SR module at each end"
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,21,,1500,pve1 nic1,copper cable
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,21,,1500,pve2 nic1,copper cable
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,21,,1500,pve3 nic1,copper cable
-  Switch B,(4),pve4,nic1,nic1,,1 GbE,21,,1500,pve4 nic1,copper cable
-  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,no number,,1500,QDevice Port 2,copper cable
-  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2,DAC
+  Switch A,(31),Switch B,cable 2,,A-B,25 GbE,no number (Management),32 40 100,9000,Switch B cable 2,"fibre multimode, a SFP28 25GBASE-SR module at each end"
+  Switch A,(32),Switch B,cable 1,,A-B,25 GbE,no number (Management),32 40 100,9000,Switch B cable 1,"fibre multimode, a SFP28 25GBASE-SR module at each end"
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,21,,1500,pve1 nic1,"copper cable, Cat 6"
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,21,,1500,pve2 nic1,"copper cable, Cat 6"
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,21,,1500,pve3 nic1,"copper cable, Cat 6"
+  Switch B,(4),pve4,nic1,nic1,,1 GbE,21,,1500,pve4 nic1,"copper cable, Cat 6"
+  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,no number (Management),,1500,QDevice Port 2,"copper cable, Cat 6"
+  Switch B,(9),Proxmox Backup Server,Port 2,Port 2,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,DAC
   Switch B,(17),pve1,nic3,bond0,pve1-bond0,25 GbE,no number (Management),100,1500,pve1 nic3 (bond0),"fibre multimode, a SFP28 25GBASE-SR module at each end"
   Switch B,(18),pve1,nic5,bond1,pve1-bond1,25 GbE,,32 40,9000,pve1 nic5 (bond1),"fibre multimode, a SFP28 25GBASE-SR module at each end"
   Switch B,(19),pve2,nic3,bond0,pve2-bond0,25 GbE,no number (Management),100,1500,pve2 nic3 (bond0),"fibre multimode, a SFP28 25GBASE-SR module at each end"
@@ -19874,19 +19874,19 @@ _Before any server is installed._
   Switch B,(24),pve4,nic5,bond1,pve4-bond1,25 GbE,,32 40,9000,pve4 nic5 (bond1),"fibre multimode, a SFP28 25GBASE-SR module at each end"
   Switch B,(25),SAN san-lvm (array A),Port 2,Port 2,,25 GbE,32,,9000,SAN san-lvm (array A) Port 2,DAC
   Switch B,(26),SAN san-lvm (array B),Port 2,Port 2,,25 GbE,32,,9000,SAN san-lvm (array B) Port 2,DAC
-  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,no number,32 40 100,9000,Switch A cable 2,"fibre multimode, a SFP28 25GBASE-SR module at each end"
-  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,no number,32 40 100,9000,Switch A cable 1,"fibre multimode, a SFP28 25GBASE-SR module at each end"
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,copper cable
-  Switch C,(4),pve4,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve4 BMC,copper cable
-  Switch C,(5),SAN san-lvm (array A),Controller A,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array A) Controller A,copper cable
-  Switch C,(6),SAN san-lvm (array A),Controller B,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array A) Controller B,copper cable
-  Switch C,(7),SAN san-lvm (array B),Controller A,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array B) Controller A,copper cable
-  Switch C,(8),SAN san-lvm (array B),Controller B,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array B) Controller B,copper cable
-  Switch C,(9),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(10),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(11),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch B,(31),Switch A,cable 2,,A-B,25 GbE,no number (Management),32 40 100,9000,Switch A cable 2,"fibre multimode, a SFP28 25GBASE-SR module at each end"
+  Switch B,(32),Switch A,cable 1,,A-B,25 GbE,no number (Management),32 40 100,9000,Switch A cable 1,"fibre multimode, a SFP28 25GBASE-SR module at each end"
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,"copper cable, Cat 6"
+  Switch C,(4),pve4,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve4 BMC,"copper cable, Cat 6"
+  Switch C,(5),SAN san-lvm (array A),Controller A,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array A) Controller A,"copper cable, Cat 6"
+  Switch C,(6),SAN san-lvm (array A),Controller B,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array A) Controller B,"copper cable, Cat 6"
+  Switch C,(7),SAN san-lvm (array B),Controller A,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array B) Controller A,"copper cable, Cat 6"
+  Switch C,(8),SAN san-lvm (array B),Controller B,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm (array B) Controller B,"copper cable, Cat 6"
+  Switch C,(9),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(10),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(11),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -24098,7 +24098,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **22. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **22. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -24664,63 +24664,63 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. “none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 13× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged   tagged       MTU   description
-  (1)          pve1                   nic0        nic0    –           1 GbE   20         –            1500  pve1 nic0
-  (2)          pve2                   nic0        nic0    –           1 GbE   20         –            1500  pve2 nic0
-  (3)          pve3                   nic0        nic0    –           1 GbE   20         –            1500  pve3 nic0
-  (4)          pve4                   nic0        nic0    –           1 GbE   20         –            1500  pve4 nic0
-  (5)          QDevice                Port 1      Port 1  –           1 GbE   no number  –            1500  QDevice Port 1
-  (9)          pve1                   nic2        bond0   pve1-bond0  10 GbE  –          100          1500  pve1 nic2 (bond0)
-  (10)         pve1                   nic4        bond1   pve1-bond1  10 GbE  –          32, 40       9000  pve1 nic4 (bond1)
-  (11)         pve2                   nic2        bond0   pve2-bond0  10 GbE  –          100          1500  pve2 nic2 (bond0)
-  (12)         pve2                   nic4        bond1   pve2-bond1  10 GbE  –          32, 40       9000  pve2 nic4 (bond1)
-  (13)         pve3                   nic2        bond0   pve3-bond0  10 GbE  –          100          1500  pve3 nic2 (bond0)
-  (14)         pve3                   nic4        bond1   pve3-bond1  10 GbE  –          32, 40       9000  pve3 nic4 (bond1)
-  (15)         pve4                   nic2        bond0   pve4-bond0  10 GbE  –          100          1500  pve4 nic2 (bond0)
-  (16)         pve4                   nic4        bond1   pve4-bond1  10 GbE  –          32, 40       9000  pve4 nic4 (bond1)
-  (17)         Proxmox Backup Server  Port 1      Port 1  –           10 GbE  no number  –            1500  Proxmox Backup Server Port 1
-  (18)         Veeam server           Port 1      Port 1  –           10 GbE  no number  –            1500  Veeam server Port 1
-  (19)         SAN san-lvm            Port 1      Port 1  –           10 GbE  32         –            9000  SAN san-lvm Port 1
-  (23)         Switch B               cable 2     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 2
-  (24)         Switch B               cable 1     –       A-B         10 GbE  no number  32, 40, 100  9000  Switch B cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic0        nic0    –             1 GbE   20                      –            1500  pve1 nic0                     copper cable, Cat 6
+  (2)          pve2                   nic0        nic0    –             1 GbE   20                      –            1500  pve2 nic0                     copper cable, Cat 6
+  (3)          pve3                   nic0        nic0    –             1 GbE   20                      –            1500  pve3 nic0                     copper cable, Cat 6
+  (4)          pve4                   nic0        nic0    –             1 GbE   20                      –            1500  pve4 nic0                     copper cable, Cat 6
+  (5)          QDevice                Port 1      Port 1  –             1 GbE   no number (Management)  –            1500  QDevice Port 1                copper cable, Cat 6
+  (9)          pve1                   nic2        bond0   pve1-bond0    10 GbE  –                       100          1500  pve1 nic2 (bond0)             DAC
+  (10)         pve1                   nic4        bond1   pve1-bond1    10 GbE  –                       32, 40       9000  pve1 nic4 (bond1)             DAC
+  (11)         pve2                   nic2        bond0   pve2-bond0    10 GbE  –                       100          1500  pve2 nic2 (bond0)             DAC
+  (12)         pve2                   nic4        bond1   pve2-bond1    10 GbE  –                       32, 40       9000  pve2 nic4 (bond1)             DAC
+  (13)         pve3                   nic2        bond0   pve3-bond0    10 GbE  –                       100          1500  pve3 nic2 (bond0)             DAC
+  (14)         pve3                   nic4        bond1   pve3-bond1    10 GbE  –                       32, 40       9000  pve3 nic4 (bond1)             DAC
+  (15)         pve4                   nic2        bond0   pve4-bond0    10 GbE  –                       100          1500  pve4 nic2 (bond0)             DAC
+  (16)         pve4                   nic4        bond1   pve4-bond1    10 GbE  –                       32, 40       9000  pve4 nic4 (bond1)             DAC
+  (17)         Proxmox Backup Server  Port 1      Port 1  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 1  DAC
+  (18)         Veeam server           Port 1      Port 1  none (spare)  10 GbE  no number (Management)  –            1500  Veeam server Port 1           DAC
+  (19)         SAN san-lvm            Port 1      Port 1  –             10 GbE  32                      –            9000  SAN san-lvm Port 1            DAC
+  (23)         Switch B               cable 2     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch B cable 2              DAC
+  (24)         Switch B               cable 1     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch B cable 1              DAC
 
   # Switch B: 18 ports (5× 1 GbE, 13× 10 GbE)
-  switch port  connected              port there  link    LAG         speed   untagged                tagged       MTU   description
-  (1)          pve1                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve1 nic1
-  (2)          pve2                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve2 nic1
-  (3)          pve3                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve3 nic1
-  (4)          pve4                   nic1        nic1    –           1 GbE   no number (Management)  21           1500  pve4 nic1
-  (5)          QDevice                Port 2      Port 2  –           1 GbE   no number               –            1500  QDevice Port 2
-  (9)          pve1                   nic3        bond0   pve1-bond0  10 GbE  –                       100          1500  pve1 nic3 (bond0)
-  (10)         pve1                   nic5        bond1   pve1-bond1  10 GbE  –                       32, 40       9000  pve1 nic5 (bond1)
-  (11)         pve2                   nic3        bond0   pve2-bond0  10 GbE  –                       100          1500  pve2 nic3 (bond0)
-  (12)         pve2                   nic5        bond1   pve2-bond1  10 GbE  –                       32, 40       9000  pve2 nic5 (bond1)
-  (13)         pve3                   nic3        bond0   pve3-bond0  10 GbE  –                       100          1500  pve3 nic3 (bond0)
-  (14)         pve3                   nic5        bond1   pve3-bond1  10 GbE  –                       32, 40       9000  pve3 nic5 (bond1)
-  (15)         pve4                   nic3        bond0   pve4-bond0  10 GbE  –                       100          1500  pve4 nic3 (bond0)
-  (16)         pve4                   nic5        bond1   pve4-bond1  10 GbE  –                       32, 40       9000  pve4 nic5 (bond1)
-  (17)         Proxmox Backup Server  Port 2      Port 2  –           10 GbE  no number               –            1500  Proxmox Backup Server Port 2
-  (18)         Veeam server           Port 2      Port 2  –           10 GbE  no number               –            1500  Veeam server Port 2
-  (19)         SAN san-lvm            Port 2      Port 2  –           10 GbE  32                      –            9000  SAN san-lvm Port 2
-  (23)         Switch A               cable 2     –       A-B         10 GbE  no number               32, 40, 100  9000  Switch A cable 2
-  (24)         Switch A               cable 1     –       A-B         10 GbE  no number               32, 40, 100  9000  Switch A cable 1
+  switch port  connected              port there  link    LAG           speed   untagged                tagged       MTU   description                   cable and module
+  (1)          pve1                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve1 nic1                     copper cable, Cat 6
+  (2)          pve2                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve2 nic1                     copper cable, Cat 6
+  (3)          pve3                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve3 nic1                     copper cable, Cat 6
+  (4)          pve4                   nic1        nic1    –             1 GbE   no number (Management)  21           1500  pve4 nic1                     copper cable, Cat 6
+  (5)          QDevice                Port 2      Port 2  –             1 GbE   no number (Management)  –            1500  QDevice Port 2                copper cable, Cat 6
+  (9)          pve1                   nic3        bond0   pve1-bond0    10 GbE  –                       100          1500  pve1 nic3 (bond0)             DAC
+  (10)         pve1                   nic5        bond1   pve1-bond1    10 GbE  –                       32, 40       9000  pve1 nic5 (bond1)             DAC
+  (11)         pve2                   nic3        bond0   pve2-bond0    10 GbE  –                       100          1500  pve2 nic3 (bond0)             DAC
+  (12)         pve2                   nic5        bond1   pve2-bond1    10 GbE  –                       32, 40       9000  pve2 nic5 (bond1)             DAC
+  (13)         pve3                   nic3        bond0   pve3-bond0    10 GbE  –                       100          1500  pve3 nic3 (bond0)             DAC
+  (14)         pve3                   nic5        bond1   pve3-bond1    10 GbE  –                       32, 40       9000  pve3 nic5 (bond1)             DAC
+  (15)         pve4                   nic3        bond0   pve4-bond0    10 GbE  –                       100          1500  pve4 nic3 (bond0)             DAC
+  (16)         pve4                   nic5        bond1   pve4-bond1    10 GbE  –                       32, 40       9000  pve4 nic5 (bond1)             DAC
+  (17)         Proxmox Backup Server  Port 2      Port 2  none (spare)  10 GbE  no number (Management)  –            1500  Proxmox Backup Server Port 2  DAC
+  (18)         Veeam server           Port 2      Port 2  none (spare)  10 GbE  no number (Management)  –            1500  Veeam server Port 2           DAC
+  (19)         SAN san-lvm            Port 2      Port 2  –             10 GbE  32                      –            9000  SAN san-lvm Port 2            DAC
+  (23)         Switch A               cable 2     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch A cable 2              DAC
+  (24)         Switch A               cable 1     –       A-B           10 GbE  no number (Management)  32, 40, 100  9000  Switch A cable 1              DAC
 
   # Switch C: 10 ports (10× 1 GbE)
-  switch port  connected              port there    link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          pve2                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC
-  (3)          pve3                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC
-  (4)          pve4                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve4 BMC
-  (5)          SAN san-lvm            Controller A  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm Controller A
-  (6)          SAN san-lvm            Controller B  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm Controller B
-  (7)          Proxmox Backup Server  BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC
-  (8)          Veeam server           BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  Veeam server BMC
-  (9)          Switch A               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (10)         Switch B               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected              port there    link  LAG  speed  untagged                        tagged  MTU   description                cable and module
+  (1)          pve1                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC                   copper cable, Cat 6
+  (2)          pve2                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve2 BMC                   copper cable, Cat 6
+  (3)          pve3                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve3 BMC                   copper cable, Cat 6
+  (4)          pve4                   BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  pve4 BMC                   copper cable, Cat 6
+  (5)          SAN san-lvm            Controller A  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm Controller A   copper cable, Cat 6
+  (6)          SAN san-lvm            Controller B  –     –    1 GbE  no number (Remote maintenance)  –       1500  SAN san-lvm Controller B   copper cable, Cat 6
+  (7)          Proxmox Backup Server  BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  Proxmox Backup Server BMC  copper cable, Cat 6
+  (8)          Veeam server           BMC           –     –    1 GbE  no number (Remote maintenance)  –       1500  Veeam server BMC           copper cable, Cat 6
+  (9)          Switch A               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management        copper cable, Cat 6
+  (10)         Switch B               Management    –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management        copper cable, Cat 6
 
   # pve1, pve2, pve3, pve4:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -24735,11 +24735,11 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,copper cable
-  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,copper cable
-  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,copper cable
-  Switch A,(4),pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0,copper cable
-  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,no number,,1500,QDevice Port 1,copper cable
+  Switch A,(1),pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0,"copper cable, Cat 6"
+  Switch A,(2),pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0,"copper cable, Cat 6"
+  Switch A,(3),pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0,"copper cable, Cat 6"
+  Switch A,(4),pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0,"copper cable, Cat 6"
+  Switch A,(5),QDevice,Port 1,Port 1,,1 GbE,no number (Management),,1500,QDevice Port 1,"copper cable, Cat 6"
   Switch A,(9),pve1,nic2,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic2 (bond0),DAC
   Switch A,(10),pve1,nic4,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic4 (bond1),DAC
   Switch A,(11),pve2,nic2,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic2 (bond0),DAC
@@ -24748,16 +24748,16 @@ _Before any server is installed._
   Switch A,(14),pve3,nic4,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic4 (bond1),DAC
   Switch A,(15),pve4,nic2,bond0,pve4-bond0,10 GbE,,100,1500,pve4 nic2 (bond0),DAC
   Switch A,(16),pve4,nic4,bond1,pve4-bond1,10 GbE,,32 40,9000,pve4 nic4 (bond1),DAC
-  Switch A,(17),Proxmox Backup Server,Port 1,Port 1,,10 GbE,no number,,1500,Proxmox Backup Server Port 1,DAC
-  Switch A,(18),Veeam server,Port 1,Port 1,,10 GbE,no number,,1500,Veeam server Port 1,DAC
+  Switch A,(17),Proxmox Backup Server,Port 1,Port 1,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 1,DAC
+  Switch A,(18),Veeam server,Port 1,Port 1,none (spare),10 GbE,no number (Management),,1500,Veeam server Port 1,DAC
   Switch A,(19),SAN san-lvm,Port 1,Port 1,,10 GbE,32,,9000,SAN san-lvm Port 1,DAC
-  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 2,DAC
-  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch B cable 1,DAC
-  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,copper cable
-  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,copper cable
-  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,copper cable
-  Switch B,(4),pve4,nic1,nic1,,1 GbE,no number (Management),21,1500,pve4 nic1,copper cable
-  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,no number,,1500,QDevice Port 2,copper cable
+  Switch A,(23),Switch B,cable 2,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch B cable 2,DAC
+  Switch A,(24),Switch B,cable 1,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch B cable 1,DAC
+  Switch B,(1),pve1,nic1,nic1,,1 GbE,no number (Management),21,1500,pve1 nic1,"copper cable, Cat 6"
+  Switch B,(2),pve2,nic1,nic1,,1 GbE,no number (Management),21,1500,pve2 nic1,"copper cable, Cat 6"
+  Switch B,(3),pve3,nic1,nic1,,1 GbE,no number (Management),21,1500,pve3 nic1,"copper cable, Cat 6"
+  Switch B,(4),pve4,nic1,nic1,,1 GbE,no number (Management),21,1500,pve4 nic1,"copper cable, Cat 6"
+  Switch B,(5),QDevice,Port 2,Port 2,,1 GbE,no number (Management),,1500,QDevice Port 2,"copper cable, Cat 6"
   Switch B,(9),pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0),DAC
   Switch B,(10),pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1),DAC
   Switch B,(11),pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0),DAC
@@ -24766,21 +24766,21 @@ _Before any server is installed._
   Switch B,(14),pve3,nic5,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic5 (bond1),DAC
   Switch B,(15),pve4,nic3,bond0,pve4-bond0,10 GbE,,100,1500,pve4 nic3 (bond0),DAC
   Switch B,(16),pve4,nic5,bond1,pve4-bond1,10 GbE,,32 40,9000,pve4 nic5 (bond1),DAC
-  Switch B,(17),Proxmox Backup Server,Port 2,Port 2,,10 GbE,no number,,1500,Proxmox Backup Server Port 2,DAC
-  Switch B,(18),Veeam server,Port 2,Port 2,,10 GbE,no number,,1500,Veeam server Port 2,DAC
+  Switch B,(17),Proxmox Backup Server,Port 2,Port 2,none (spare),10 GbE,no number (Management),,1500,Proxmox Backup Server Port 2,DAC
+  Switch B,(18),Veeam server,Port 2,Port 2,none (spare),10 GbE,no number (Management),,1500,Veeam server Port 2,DAC
   Switch B,(19),SAN san-lvm,Port 2,Port 2,,10 GbE,32,,9000,SAN san-lvm Port 2,DAC
-  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 2,DAC
-  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number,32 40 100,9000,Switch A cable 1,DAC
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,copper cable
-  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,copper cable
-  Switch C,(4),pve4,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve4 BMC,copper cable
-  Switch C,(5),SAN san-lvm,Controller A,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm Controller A,copper cable
-  Switch C,(6),SAN san-lvm,Controller B,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm Controller B,copper cable
-  Switch C,(7),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,copper cable
-  Switch C,(8),Veeam server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Veeam server BMC,copper cable
-  Switch C,(9),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(10),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch B,(23),Switch A,cable 2,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch A cable 2,DAC
+  Switch B,(24),Switch A,cable 1,,A-B,10 GbE,no number (Management),32 40 100,9000,Switch A cable 1,DAC
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),pve2,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve2 BMC,"copper cable, Cat 6"
+  Switch C,(3),pve3,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve3 BMC,"copper cable, Cat 6"
+  Switch C,(4),pve4,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve4 BMC,"copper cable, Cat 6"
+  Switch C,(5),SAN san-lvm,Controller A,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm Controller A,"copper cable, Cat 6"
+  Switch C,(6),SAN san-lvm,Controller B,,,1 GbE,no number (Remote maintenance),,1500,SAN san-lvm Controller B,"copper cable, Cat 6"
+  Switch C,(7),Proxmox Backup Server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Proxmox Backup Server BMC,"copper cable, Cat 6"
+  Switch C,(8),Veeam server,BMC,,,1 GbE,no number (Remote maintenance),,1500,Veeam server BMC,"copper cable, Cat 6"
+  Switch C,(9),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(10),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -28974,7 +28974,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
   \`\`\`
 
-- [ ] **20. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
+- [ ] **20. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key
@@ -29320,26 +29320,26 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond, and until a server is set up its port has to work without LACP too, as the installer knows none (often called LACP fallback or force-up); MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables. No cable leads from Switch C to the others or to the router: without one, nobody reaches the remote maintenance from outside. Plan it under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 3 ports (3× 1 GbE)
-  switch port  connected  port there  link   LAG         speed  untagged                tagged  MTU   description
-  (1)          pve1       nic0        bond0  pve1-bond0  1 GbE  no number (Management)  100     1500  pve1 nic0 (bond0)
-  (7)          Switch B   cable 2     –      A-B         1 GbE  no number               100     1500  Switch B cable 2
-  (8)          Switch B   cable 1     –      A-B         1 GbE  no number               100     1500  Switch B cable 1
+  switch port  connected  port there  link   LAG         speed  untagged                tagged  MTU   description        cable and module
+  (1)          pve1       nic0        bond0  pve1-bond0  1 GbE  no number (Management)  100     1500  pve1 nic0 (bond0)  copper cable, Cat 6
+  (7)          Switch B   cable 2     –      A-B         1 GbE  no number (Management)  100     1500  Switch B cable 2   copper cable, Cat 6
+  (8)          Switch B   cable 1     –      A-B         1 GbE  no number (Management)  100     1500  Switch B cable 1   copper cable, Cat 6
 
   # Switch B: 3 ports (3× 1 GbE)
-  switch port  connected  port there  link   LAG         speed  untagged                tagged  MTU   description
-  (1)          pve1       nic1        bond0  pve1-bond0  1 GbE  no number (Management)  100     1500  pve1 nic1 (bond0)
-  (7)          Switch A   cable 2     –      A-B         1 GbE  no number               100     1500  Switch A cable 2
-  (8)          Switch A   cable 1     –      A-B         1 GbE  no number               100     1500  Switch A cable 1
+  switch port  connected  port there  link   LAG         speed  untagged                tagged  MTU   description        cable and module
+  (1)          pve1       nic1        bond0  pve1-bond0  1 GbE  no number (Management)  100     1500  pve1 nic1 (bond0)  copper cable, Cat 6
+  (7)          Switch A   cable 2     –      A-B         1 GbE  no number (Management)  100     1500  Switch A cable 2   copper cable, Cat 6
+  (8)          Switch A   cable 1     –      A-B         1 GbE  no number (Management)  100     1500  Switch A cable 1   copper cable, Cat 6
 
   # Switch C: 3 ports (3× 1 GbE)
-  switch port  connected  port there  link  LAG  speed  untagged                        tagged  MTU   description
-  (1)          pve1       BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC
-  (2)          Switch A   Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management
-  (3)          Switch B   Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management
+  switch port  connected  port there  link  LAG  speed  untagged                        tagged  MTU   description          cable and module
+  (1)          pve1       BMC         –     –    1 GbE  no number (Remote maintenance)  –       1500  pve1 BMC             copper cable, Cat 6
+  (2)          Switch A   Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch A Management  copper cable, Cat 6
+  (3)          Switch B   Management  –     –    1 GbE  no number (Remote maintenance)  –       1500  Switch B Management  copper cable, Cat 6
 
   # pve1:
   #   nic0: the 1st 1 GbE port (of 2)
@@ -29350,15 +29350,15 @@ _Before any server is installed._
 
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description,cable and module
-  Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,no number (Management),100,1500,pve1 nic0 (bond0),copper cable
-  Switch A,(7),Switch B,cable 2,,A-B,1 GbE,no number,100,1500,Switch B cable 2,copper cable
-  Switch A,(8),Switch B,cable 1,,A-B,1 GbE,no number,100,1500,Switch B cable 1,copper cable
-  Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,no number (Management),100,1500,pve1 nic1 (bond0),copper cable
-  Switch B,(7),Switch A,cable 2,,A-B,1 GbE,no number,100,1500,Switch A cable 2,copper cable
-  Switch B,(8),Switch A,cable 1,,A-B,1 GbE,no number,100,1500,Switch A cable 1,copper cable
-  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,copper cable
-  Switch C,(2),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,copper cable
-  Switch C,(3),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,copper cable
+  Switch A,(1),pve1,nic0,bond0,pve1-bond0,1 GbE,no number (Management),100,1500,pve1 nic0 (bond0),"copper cable, Cat 6"
+  Switch A,(7),Switch B,cable 2,,A-B,1 GbE,no number (Management),100,1500,Switch B cable 2,"copper cable, Cat 6"
+  Switch A,(8),Switch B,cable 1,,A-B,1 GbE,no number (Management),100,1500,Switch B cable 1,"copper cable, Cat 6"
+  Switch B,(1),pve1,nic1,bond0,pve1-bond0,1 GbE,no number (Management),100,1500,pve1 nic1 (bond0),"copper cable, Cat 6"
+  Switch B,(7),Switch A,cable 2,,A-B,1 GbE,no number (Management),100,1500,Switch A cable 2,"copper cable, Cat 6"
+  Switch B,(8),Switch A,cable 1,,A-B,1 GbE,no number (Management),100,1500,Switch A cable 1,"copper cable, Cat 6"
+  Switch C,(1),pve1,BMC,,,1 GbE,no number (Remote maintenance),,1500,pve1 BMC,"copper cable, Cat 6"
+  Switch C,(2),Switch A,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch A Management,"copper cable, Cat 6"
+  Switch C,(3),Switch B,Management,,,1 GbE,no number (Remote maintenance),,1500,Switch B Management,"copper cable, Cat 6"
   \`\`\`
 
   See Network in the overview.
@@ -30924,7 +30924,7 @@ msg 'Still by hand (see the plan): the second factor (page “Operation”).'
   IN ACCEPT -source +management -p tcp -dport 22 # SSH from the admin sources
   \`\`\`
 
-- [ ] **10. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key. If a login fails, the console of the server still takes the password.
+- [ ] **10. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.
 
   \`\`\`sh
   ssh-copy-id root@10.10.10.11   # from the computer of each admin, with their own key

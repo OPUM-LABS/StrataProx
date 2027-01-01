@@ -1,3 +1,4 @@
+import { objections } from '../../engine/objections.ts';
 import { changedSince } from '../../engine/changeGuests.ts';
 import { goesOn } from '../../lib/useScrollCurrentIntoView.ts';
 import { GitCompareArrows, Network, ShoppingCart } from 'lucide-react';
@@ -5,7 +6,7 @@ import { useMemo } from 'react';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
+import { believed, changeNext, type ChangeStage } from '../../lib/changeNext.ts';
 import { scrollToElement } from '../../lib/scroll.ts';
 import { goToSection } from '../../lib/sections.ts';
 import type { Change } from '../../model/schema.ts';
@@ -105,6 +106,10 @@ function Stages({ change }: { change: Change }) {
     () => buildChangePlan(config, change, locale, servers, backupServer, guests),
     [config, change, locale, servers, backupServer, guests],
   );
+  const against = useMemo(
+    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale), // prettier-ignore
+    [plan, ticks, change, config, servers, locale],
+  );
   if (plan.blockers.length > 0) return null;
   const go = (id: ChangeStage) => {
     if (id === 'target') return goToSection('change-differs');
@@ -119,7 +124,7 @@ function Stages({ change }: { change: Change }) {
       >
         {changeNext(
           plan,
-          ticks,
+          believed(ticks, against),
           plan.onlyDesign || changedSince(guests, change.guests).size > 0,
         ).stages.map((s, i) => (
           <li key={s.id} className="shrink-0" aria-current={s.state === 'now' ? 'step' : undefined}>

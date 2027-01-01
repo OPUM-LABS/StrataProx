@@ -100,7 +100,7 @@ export function failoverTests(
           'validate.fail-server',
           s,
           t.server.title(host(s.node)),
-          t.server.action(host(s.node)),
+          t.server.action(host(s.node), config.network.oob.placement !== 'none'),
           clusterWatch(t.on(other(s.node))),
           t.server.recover(host(s.node), ceph),
         );

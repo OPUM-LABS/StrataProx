@@ -162,6 +162,8 @@ export const report = {
     cases: {
       smoke:
         'Smoke or a burnt smell: pull all its power cables and do not switch it on again. Without that:',
+      lookScreen:
+        'Look at its screen: it has no remote maintenance, so somebody has to stand before it. If it hangs, switch it off and on again once.',
       look: 'Look at its screen or its remote maintenance. If it hangs, switch it off and on again once.',
       haMoves:
         'Wait: guests under high availability start on another server after about two minutes. `ha-manager status` shows where. Do not move them by hand.',
@@ -449,6 +451,8 @@ export const report = {
     },
     restore: {
       tested: (day: string) => `A backup was last restored as a test on ${day}, and it worked.`,
+      testedByHand: (note: string) =>
+        `Whether data can be restored from them: somebody has tried it and says that it works${note ? ` (${note})` : ''}.`,
       untested: 'Whether data can be restored from them: no test is on record yet.',
       planned: {
         month: 'Every month a test shows that data can be restored from them.',
@@ -477,6 +481,11 @@ export const report = {
       'What it costs to buy is not known yet: no prices have been entered on the order list.',
     missing: (n: number, all: number) =>
       `${n} of ${all} items have no price yet, so the sum will be higher.`,
+    vat: {
+      without: 'All prices are without VAT.',
+      with: 'All prices are with VAT.',
+      open: 'Whether these prices have the VAT in them: nobody has said.',
+    },
     notIncluded: (windows: boolean, offsite: boolean) =>
       `Not included: power, installation by others, ${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
     today: (from: string) => `For comparison, per year today: ${from}`,
@@ -966,6 +975,7 @@ export const report = {
       docs: 'Documentation: technical design and complete plan',
       project: 'Project file and configuration files',
       projectOnly: 'Project file',
+      passwordsRoot: 'Passwords of the servers (root)',
       passwords: 'Passwords of the servers (root) and of their remote management',
       accounts: 'Administrator accounts with a second factor',
       backupKey: 'Key of the encrypted backups, kept outside the installation',

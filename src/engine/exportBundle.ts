@@ -1,3 +1,4 @@
+import { orderOfChange } from '../lib/orderOfChange.ts';
 import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
 import { describedProject } from './asBuilt.ts';
@@ -10,7 +11,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
 import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
 import { changePicture } from './changePicture.ts';
-import { blockerText, buildChangePlan, changeOrder } from './changePlan.ts';
+import { blockerText, buildChangePlan } from './changePlan.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
 import type { Change, ProjectData, ReportLevel } from '../model/schema.ts';
@@ -85,7 +86,11 @@ export function exportFiles(
   const inUse = isInUse(project);
 
   if (inUse) add('README.md', readme(project, locale, now, name));
-  else add('README.md', exportMarkdown(documented, { now, locale, brand, includeFiles: true }));
+  else
+    add(
+      'README.md',
+      exportMarkdown({ ...documented, whose }, { now, locale, brand, includeFiles: true }),
+    );
   add(projectFileName(name), serializeProject(project, now));
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
   // Needed when something is broken, also without the app.
@@ -205,7 +210,7 @@ function changeFiles(
         if (!isSetup(f.download)) add(`change/${f.download}`, f.code, f.download.endsWith('.sh'));
   }
   add('change/change-plan.md', `${out.join('\n').trimEnd()}\n`);
-  const order = changeOrder(change.before, config, locale, false, servers);
+  const order = orderOfChange(change, { config, servers, guests }, locale);
   if (order.length > 0) add('change/order.csv', bomCsv(order, locale));
 
   // Only for servers that are not in use yet, or are installed again after a failure. By

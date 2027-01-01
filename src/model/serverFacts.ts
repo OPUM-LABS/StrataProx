@@ -537,6 +537,8 @@ export const ServerFactsSchema = z.object({
         .optional(),
       /** Addresses of the backup servers among the storages (v1.34). */
       backupServers: z.array(text(253)).max(64).optional(),
+      /** Who gets the messages about failures, as a sum without any address; missing = not told. */
+      hearers: text(64).optional(),
     })
     .optional(),
   /** Jobs that copy a guest's ZFS disks to another server; missing = not read. */

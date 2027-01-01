@@ -103,6 +103,12 @@ export const verify: Translation<typeof en> = {
   pbsActive: (id) => `Backup-Speicher ${id} ist erreichbar`,
   pbsInactive: (id) => `Backup-Speicher ${id} ist nicht erreichbar`,
   notAllRead: (read, total) => `${read} von ${total} Servern gelesen`,
+  notJoinedYet: (hosts, name) => `Noch nicht im Cluster ${name}: ${hosts}`,
+  hearersOk: 'Die Meldungen über Ausfälle gehen an die, die in der Planung stehen',
+  hearersOther:
+    'Die Meldungen über Ausfälle gehen an jemand anderen, als in der Planung steht. Schau unter Rechenzentrum → Benachrichtigungen nach',
+  hearersNone:
+    'Niemand bekommt Meldungen über Ausfälle: Unter Rechenzentrum → Benachrichtigungen verschickt sie keine Regel',
   clusterWrong: (name, n, hosts) => `Nicht im Cluster ${name} mit ${n} Servern: ${hosts}`,
   clusterOk: (name, n) => `Cluster ${name} mit ${n} Servern`,
   quorumUnknown: 'Quorum nicht gelesen',

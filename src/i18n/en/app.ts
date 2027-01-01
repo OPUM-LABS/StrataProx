@@ -50,6 +50,8 @@ export const app = {
     disclaimer:
       'StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk.',
   },
+  taken: (name: string, now: string) =>
+    `“${name}” was deleted in another tab. This tab shows “${now}” now.`,
   disclaimer: {
     title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
     data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',

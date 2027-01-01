@@ -1,0 +1,58 @@
+import type { BomLine } from '../engine/billOfMaterials.ts';
+import { changeOrder, withBootRead } from '../engine/changePlan.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { Change, ProjectConfig, ProjectData } from '../model/schema.ts';
+import { formatTb } from '../engine/cephCapacity.ts';
+import { dataPools } from '../engine/poolRepair.ts';
+import { currentReads, type ServerDisk } from '../model/serverFacts.ts';
+import { repairNeeds } from './repairNeeds.ts';
+
+interface Of {
+  config: ProjectConfig;
+  servers: ProjectData['servers'];
+  guests: ProjectData['guests'];
+}
+
+/** The disks that report trouble; of a mirror both, as nobody read which one failed. */
+export function failedDisks(change: Change, servers: ProjectData['servers']): ServerDisk[] {
+  const { repair } = change;
+  const facts = repair && currentReads(servers)[String(repair.node)];
+  if (!facts) return [];
+  if (repair.kind === 'boot-disk') {
+    const system = facts.diskUse?.find((u) => u.kind === 'system')?.disks ?? [];
+    return facts.disks.filter((d) => system.includes(d.name));
+  }
+  if (repair.kind !== 'pool-disk') return [];
+  const pool = dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
+  return facts.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name));
+}
+
+/**
+ * Everything an open change needs beyond the cluster that runs: the parts of a repair first, then
+ * what the target has more of. Every page and every file takes it from here. Pure.
+ */
+export function orderOfChange(
+  change: Change,
+  { config, servers, guests }: Of,
+  locale: Locale,
+  forSales = false,
+): BomLine[] {
+  const o = MESSAGES[locale].output.order;
+  const part = (id: string, count: number, item: string): BomLine => ({ id, group: 'disks', count, item, reason: '', there: false }); // prettier-ignore
+  const failed = failedDisks(change, servers);
+  const [first] = failed;
+  // One of the mirror: the larger one fits in place of either.
+  const largest = failed.reduce((a, d) => (d.sizeBytes > (a?.sizeBytes ?? 0) ? d : a), first);
+  const failedParts = !largest
+    ? []
+    : change.repair?.kind === 'boot-disk'
+      ? [part('failed-disk', 1, o.likeFor(largest.model, formatTb(largest.sizeBytes / 1e12)))]
+      : failed.map((d, i) => part(`failed-disk-${i + 1}`, 1, o.likeFor(d.model, formatTb(d.sizeBytes / 1e12)))); // prettier-ignore
+  const needs = change.repair?.kind === 'server' ? repairNeeds({ config, servers, guests, change }, change.repair.node, locale) : []; // prettier-ignore
+  return [
+    ...needs.map((n, i) => part(i === 0 ? 'boot-new' : `boot-new-${i + 1}`, n.count, n.item)),
+    ...failedParts,
+    ...changeOrder(withBootRead(change.before, servers), withBootRead(config, servers), locale, forSales, servers), // prettier-ignore
+  ];
+}

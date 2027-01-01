@@ -224,10 +224,12 @@ export function buildDeploymentPlan(
           {
             title: sw.statusTitle,
             of: (r) => {
-              const f = config.meta.running && currentReads(servers)[String(r.node)];
-              return f && !f.nics.some((n) => n.name === r.port)
-                ? ct['prep.switches'].notThere
-                : '';
+              if (!config.meta.running) return '';
+              const f = currentReads(servers)[String(r.node)];
+              // Of a device nobody has read anything: neither its ports nor where its cables go.
+              if (r.node <= 0) return sw.workedOut;
+              if (!f) return sw.unread;
+              return f.nics.some((n) => n.name === r.port) ? '' : sw.notThere;
             },
           },
           sw.cable,

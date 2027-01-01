@@ -1,3 +1,4 @@
+import { RESTORE_TEST } from '../../engine/asRead.ts';
 import { useState } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { isDone, type PlanStep } from '../../engine/deploymentPlan.ts';
@@ -95,6 +96,12 @@ function TestRun({
   const record = useProject((s) => s.recordTest);
   const clear = useProject((s) => s.clearTest);
   const [note, setNote] = useState(result?.note ?? '');
+  /** Of a restore StrataProx knows by itself: said by hand, it has to be said which one. */
+  const restored = useProject((s) => (s.restoreTests?.done.length ?? 0) > 0);
+  const pass = () => {
+    if (step.key === RESTORE_TEST && !restored && note.trim() === '') return window.alert(t.whichRestore); // prettier-ignore
+    record(step.key, 'passed', note);
+  };
   const part = (title: string, text: string) => (
     <div>
       <h4 className="text-sm font-semibold">{title}</h4>
@@ -145,7 +152,7 @@ function TestRun({
       <div className="flex flex-wrap gap-2">
         {!passed && (
           <>
-            <Button variant="primary" onClick={() => record(step.key, 'passed', note)}>
+            <Button variant="primary" onClick={pass}>
               {t.pass}
             </Button>
             <Button onClick={() => record(step.key, 'failed', note)}>{t.fail}</Button>

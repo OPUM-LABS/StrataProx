@@ -1,13 +1,9 @@
+import { orderOfChange } from '../../lib/orderOfChange.ts';
 import { changedSince } from '../../engine/changeGuests.ts';
 import { DEFAULT_SAFETY_MINUTES } from '../../engine/netback.ts';
 import { CircleAlert } from 'lucide-react';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import {
-  changeOrder,
-  withBootRead,
-  interruptionOf,
-  type ChangePlan,
-} from '../../engine/changePlan.ts';
+import { interruptionOf, type ChangePlan } from '../../engine/changePlan.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import type { StorageClass } from '../../engine/storageChange.ts';
@@ -41,6 +37,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const t = useT();
   const c = t.projects.change;
   const servers = useProject((x) => x.servers);
+  const guests = useProject((x) => x.guests);
   const guestEdits = useProject((x) => changedSince(x.guests, change.guests).size);
   const e = MESSAGES[locale].engine.change;
   const network = plan.items.flatMap((i) => (i.kind === 'network' ? [i] : []));
@@ -158,15 +155,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
           </ul>
           <div className="mt-2 flex flex-col gap-1.5">
             <OrderDownloads
-              lines={(l) =>
-                changeOrder(
-                  withBootRead(change.before, servers),
-                  withBootRead(config, servers),
-                  l,
-                  true,
-                  servers,
-                )
-              }
+              lines={(l) => orderOfChange(change, { config, servers, guests }, l, true)}
             />
             {/* That page is about the cluster, not about what is only prepared. */}
             <p className="text-xs text-slate-600 dark:text-slate-400" hidden={preparing}>

@@ -91,6 +91,9 @@ const PASSPHRASE_MIN = 12;
 const MAX_LOG = 5 * 1024 * 1024;
 /** The exit code of a script that has to wait for something else first. */
 const BLOCKED = 3;
+/** A read takes some seconds, of a large server up to a few minutes. */
+const KEY_TRIES = 120;
+const KEY_WAIT_MS = 2000;
 const KEEP_RUNS = 50;
 /** How long a read waits for a server that restarts. */
 const RESTART_MS = 15 * 60_000;
@@ -716,7 +719,10 @@ export class ProjectDeployment {
     if (backup ? known !== 'check' && known !== 'backup' : known === 'backup')
       throw new ServiceError('input');
     // The joining server's key goes to the first one, which can do one thing at a time.
-    if (known === 'join' && this.running.has(first.index)) throw new ServiceError('busy');
+    // A read of it ends by itself, and the join waits for that (`patient`).
+    const onFirstNow = stored.runs.find((r) => r.server === first.index && !r.end);
+    if (known === 'join' && this.running.has(first.index) && onFirstNow?.step !== 'read')
+      throw new ServiceError('busy');
     if (known === 'join' && (!apply || index === first.index || !stored.cluster || !first.hostKey))
       throw new ServiceError('input');
     // It asks which disks before it does anything. Only on servers this deployment installed: what
@@ -769,7 +775,7 @@ export class ProjectDeployment {
       if (!run.restarting) {
         const old =
           (await this.refresh(server, signal)) ??
-          (known === 'join' ? await this.refresh(first, signal) : null);
+          (known === 'join' ? await this.patient(signal, () => this.refresh(first, signal)) : null);
         if (old) return old;
       }
       if (apply) return this.apply(server, run, script, signal);
@@ -911,8 +917,22 @@ export class ProjectDeployment {
     if (shown.code !== 0) return shown;
     const first = this.current.servers[0]!;
     const command = `take-key ${first.hostname} ${key.trim()}`;
-    const taken = await this.step(first, command, '', signal, () => undefined);
-    return taken.code === 0 ? null : taken;
+    return this.patient(signal, async () => {
+      const taken = await this.step(first, command, '', signal, () => undefined);
+      return taken.code === 0 ? null : taken;
+    });
+  }
+
+  /**
+   * A page that is open reads the first server by itself right after the cluster was made, and that
+   * one does one thing at a time. Nobody did anything wrong, so a join waits for it to end.
+   */
+  private async patient(signal: AbortSignal, work: () => Promise<StepResult | null>) {
+    for (let tries = 1; ; tries++) {
+      const r = await work();
+      if (r?.code !== BLOCKED || tries >= KEY_TRIES || signal.aborted) return r;
+      await pause(KEY_WAIT_MS, signal);
+    }
   }
 
   /**

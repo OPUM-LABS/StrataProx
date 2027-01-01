@@ -17,7 +17,17 @@ import { deviceLabel } from '../deviceList.ts';
 import { planDevices } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
 import { oobPlan } from '../oobPlan.ts';
-import { heading, list, note, someHa, steps, table, text, type Context } from './context.ts';
+import {
+  noRemote,
+  heading,
+  list,
+  note,
+  someHa,
+  steps,
+  table,
+  text,
+  type Context,
+} from './context.ts';
 import type { Block, Rich } from './model.ts';
 import { backupTimes, weakPoints } from '../slowness.ts';
 import { guestOrder, startOrder } from '../services.ts';
@@ -177,7 +187,7 @@ function lostWith(c: Context): string[] {
   const { config, project } = c;
   const servers = project.servers ?? {};
   if (!liveGuests(currentReads(servers), allNodes(config).length)) return [];
-  const cover = guestCover(config, servers, Date.now());
+  const cover = guestCover(config, servers, Date.now(), project);
   const name = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
   return allNodes(config).flatMap((n) => {
     const host = servers[String(n.index)]?.host || n.hostname;
@@ -204,6 +214,8 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   const f = MESSAGES[c.locale].engine.report.failures;
   const { config, plan } = c;
   const { storage } = config;
+  // Of a cluster taken over nobody may have said whether there is one.
+  const look = noRemote(c) ? t.lookScreen : t.look;
   const cluster = isCluster(c);
   const ha = withHa(c);
   const ceph = hasCeph(config);
@@ -224,13 +236,13 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   };
 
   if (!cluster)
-    add(f.theServer, [t.smoke, t.look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
+    add(f.theServer, [t.smoke, look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
   else {
     const place =
       storage.primary === 'local' ? 'local' : storage.primary === 'zfs-replication' ? 'replica' : 'shared'; // prettier-ignore
     add(f.server, [
       t.smoke,
-      t.look,
+      look,
       ha && t.haMoves,
       ...lostWith(c),
       // Guests outside of HA stay off until someone acts.

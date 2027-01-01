@@ -1027,6 +1027,17 @@ esac`,
     expect(two.ssh.file('root/.ssh/known_hosts')).toBe(`${one.address} ${hostKey.join(' ')}\n`);
   });
 
+  it('waits when the first server is just being read, instead of giving up', async () => {
+    const [one] = servers as [(typeof servers)[0]];
+    const tries = join(dir, 'tries');
+    // Somebody else holds the lock the first time.
+    one.ssh.stub(one.bin, 'flock', `echo x >> ${sq(tries)}; [ "$(wc -l < ${sq(tries)})" -gt 1 ]`);
+    await d.run(2, 'join', text, 'en', true);
+    one.ssh.stub(one.bin, 'flock', 'exit 0');
+    expect(d.state()!.runs[0]!.result).toBe('ok');
+    expect(readFileSync(tries, 'utf8').split('x').length - 1).toBeGreaterThan(1);
+  });
+
   it('cleans up every server before the shared key goes', async () => {
     const [one, two] = servers as [(typeof servers)[0], (typeof servers)[0]];
     await one.ssh.stop();

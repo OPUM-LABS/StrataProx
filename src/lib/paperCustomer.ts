@@ -34,8 +34,12 @@ export function paperName(project: string, id?: string, access: Access = getAcce
 export function withPaperCustomer<T extends { config: ProjectConfig }>(
   project: T,
   customer: string,
-): T {
+): T & { whose?: string } {
+  if (customer === '') return project;
+  // The scripts are called after them, without the numbers: the papers have to name them alike.
+  const whose = customer.replace(/ \([^()]*\)$/, '');
   const { report } = project.config;
-  if (customer === '' || report.customer.trim() !== '') return project;
-  return { ...project, config: { ...project.config, report: { ...report, customer } } };
+  return report.customer.trim() !== ''
+    ? { ...project, whose }
+    : { ...project, whose, config: { ...project.config, report: { ...report, customer } } };
 }

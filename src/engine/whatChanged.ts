@@ -23,6 +23,8 @@ export interface Changed {
   label: string;
   /** Field in the design, to go there. */
   field?: string;
+  /** The server it is about, by its number. */
+  server?: number;
   /** Values that can be said in a word; '' = more than that. */
   from: string;
   to: string;
@@ -62,6 +64,28 @@ export function valueText(v: unknown, t: Messages): string {
   // A short list of names or addresses, such as the time servers.
   const text = Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.join(', ') : v;
   return typeof text === 'string' && text.length <= 60 ? text : '';
+}
+
+/** What the design keeps as a code, in words; null = it cannot be said in a few. */
+function wordsFor(path: Path, v: unknown, t: Messages): string | null {
+  const at = path.slice(1).join('.');
+  if (v === undefined || v === '') return '–';
+  const plug = (x: unknown) => (x === 'sfp' ? 'SFP+' : x === 'rj45' ? 'RJ45' : null);
+  if (/^network\.jacks/.test(at)) {
+    const w = t.netStart.have;
+    if (!isObj(v)) return plug(v);
+    const said = [v.servers ? `${w.servers}: ${plug(v.servers) ?? ''}` : '', isObj(v.switches) ? `${w.switches}: ${Object.entries(v.switches).map(([id, x]) => `${id.toUpperCase()} ${plug(x) ?? ''}`).join(', ')}` : '']; // prettier-ignore
+    return said.filter(Boolean).join(', ') || '–';
+  }
+  if (/^network\.router/.test(at)) {
+    const kind = isObj(v) ? v.kind : path.at(-1) === 'kind' ? v : undefined;
+    const names = t.engine.router.box as Record<string, unknown>;
+    return typeof kind === 'string' && typeof names[kind] === 'string' ? names[kind] : null;
+  }
+  if (at === 'storage.extra' && Array.isArray(v))
+    return v.map((x) => (isObj(x) ? String(x.id) : '')).join(', ') || '–';
+  if (/ssdClass$/i.test(at)) return (t.common.labels.ssdClass as Record<string, string>)[String(v)] ?? null; // prettier-ignore
+  return null;
 }
 
 /** Part of an area with a name of its own: `network.switch`. */
@@ -163,10 +187,10 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
     const other = [...b.cables].filter(([name, kind]) => a.cables.has(name) && a.cables.get(name) !== kind); // prettier-ignore
     const moved = [...b.to].filter(([name, sw]) => a.to.has(name) && a.to.get(name) !== sw);
     return [
-      ...(a.ports !== b.ports ? [{ label: w.portsOf(host), field: 'network.nicGroups', from: a.ports, to: b.ports }] : []), // prettier-ignore
-      ...(a.out !== b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', from: a.out || '–', to: b.out || '–' }] : []), // prettier-ignore
-      ...other.map(([name, kind]) => ({ label: w.cableOf(`${host} ${name}`), field: 'network.nicGroups', from: a.cables.get(name) ?? '', to: kind })), // prettier-ignore
-      ...moved.map(([name, sw]) => ({ label: w.switchOf(`${host} ${name}`), field: 'network.nicGroups', from: a.to.get(name)!, to: sw })), // prettier-ignore
+      ...(a.ports !== b.ports ? [{ label: w.portsOf(host), field: 'network.nicGroups', server: n, from: a.ports, to: b.ports }] : []), // prettier-ignore
+      ...(a.out !== b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', server: n, from: a.out || '–', to: b.out || '–' }] : []), // prettier-ignore
+      ...other.map(([name, kind]) => ({ label: w.cableOf(`${host} ${name}`), field: 'network.nicGroups', server: n, from: a.cables.get(name) ?? '', to: kind })), // prettier-ignore
+      ...moved.map(([name, sw]) => ({ label: w.switchOf(`${host} ${name}`), field: 'network.nicGroups', server: n, from: a.to.get(name)!, to: sw })), // prettier-ignore
     ];
   });
 }
@@ -232,6 +256,11 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
         ? ([a, b].map((v) => (isOpen(v) ? '–' : typeof v === 'number' ? `${valueText(v, t)}${unit}` : valueText(v, t))) as [string, string]) // prettier-ignore
         : ['', ''];
     const known = out.get(label);
+    const words = from || to ? null : [a, b].map((v) => wordsFor(path, v, t));
+    if (!known && words && words[0] !== words[1] && words.every((x) => x !== null)) {
+      out.set(label, { label, ...(field && { field }), from: words[0]!, to: words[1]! });
+      continue;
+    }
     // Several values of one setting: that it changed is enough.
     if (known) Object.assign(known, { from: '', to: '' });
     else out.set(label, { label, ...(field && { field }), from, to });

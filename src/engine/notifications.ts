@@ -1,3 +1,4 @@
+import { shortHash } from '../lib/shortHash.ts';
 import {
   MAX_MORE_MAILS,
   type NotificationsConfig,
@@ -53,6 +54,32 @@ export function channelsOf({
 }: Pick<ProjectConfig, 'notifications'>): NotifyChannel[] {
   return n.channel === 'none' ? [] : [...new Set([n.channel, ...(n.more ?? [])])];
 }
+
+/**
+ * Who hears of a failure, as a sum: it tells whether the servers and the design say the same, and
+ * holds no address. '' = nobody; null = it cannot be told, such as a user of Proxmox VE.
+ */
+export function hearersSum({
+  channels,
+  mailto,
+  gotifyUrl,
+  users = [],
+}: Pick<NotificationsRead, 'channels' | 'mailto' | 'gotifyUrl'> & { users?: readonly string[] }):
+  string | null {
+  // prettier-ignore
+  if (channels.includes('smtp') && (users.length > 0 || mailto.length === 0)) return null;
+  const to = channels.map((c) => (c === 'smtp' ? `smtp ${mailto.map((m) => m.toLowerCase()).sort().join(',')}` : c === 'gotify' ? `gotify ${gotifyUrl.replace(/\/+$/, '')}` : c)); // prettier-ignore
+  return to.length === 0 ? '' : shortHash(to.sort().join('|'));
+}
+/** The same of the design. */
+export const plannedHearers = (config: Pick<ProjectConfig, 'notifications'>): string | null =>
+  hearersSum({
+    channels: channelsOf(config),
+    mailto: [config.notifications.mailto, ...(config.notifications.mailtoMore ?? [])].filter(
+      Boolean,
+    ),
+    gotifyUrl: config.notifications.gotifyUrl,
+  });
 
 /** With exactly these ways; the leading one stays as long as it is among them. */
 export function withChannels(

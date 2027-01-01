@@ -157,7 +157,12 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
         </button>
       </div>
       <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto p-5 text-sm">
-        {message && <Banner tone={message.tone} title={message.text} />}
+        {message && (
+          // The button may be far down in the list.
+          <div key={message.text} ref={(at) => at?.scrollIntoView({ block: 'end' })}>
+            <Banner tone={message.tone} title={message.text} />
+          </div>
+        )}
         <section className="flex flex-col gap-2">
           <p className="text-slate-600 dark:text-slate-400">{t.intro}</p>
           {edits && (

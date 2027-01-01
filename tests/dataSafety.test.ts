@@ -25,13 +25,9 @@ import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts'
 import { ProjectConfigSchema, type ProjectData } from '../src/model/schema.ts';
 import { ServerFactsSchema } from '../src/model/serverFacts.ts';
 import { withFreeServers, withoutGoneServers } from '../src/model/serverOrder.ts';
+import { OPENED_KEY } from '../src/store/place.ts';
 import { createProjectLibrary, projectKey } from '../src/store/projectLibrary.ts';
-import {
-  BACKUP_KEY,
-  createProjectStore,
-  pickProjectData,
-  STORAGE_KEY,
-} from '../src/store/projectStore.ts';
+import { BACKUP_KEY, createProjectStore, pickProjectData } from '../src/store/projectStore.ts';
 import { createProjectSync, Offline, type ProjectApi } from '../src/store/projectSync.ts';
 import { fakeServer, SERVERS } from './clusterFixture.ts';
 
@@ -155,7 +151,8 @@ describe('a copy in the browser that cannot be read', () => {
       const id = await begin(a, 'My cluster');
       const b = browser(api);
       await b.sync.pass();
-      a.data[STORAGE_KEY] = damage(a.data[STORAGE_KEY]!);
+      delete a.data[OPENED_KEY];
+      a.data[projectKey(id)] = damage(a.data[projectKey(id)]!);
       const again = a.reload();
       expect(again.store.getState().restoreError).not.toBeNull();
       expect(again.data[BACKUP_KEY]!.length).toBeGreaterThan(100);
@@ -182,7 +179,7 @@ describe('a copy in the browser that cannot be read', () => {
     expect(a.lib.switchTo(id).ok).toBe(true);
     a.store.getState().updateCluster({ nodeCount: 7 });
     await a.sync.pass();
-    a.data[STORAGE_KEY] = '{"state":{"conf';
+    a.data[projectKey(id)] = '{"app":"strataprox","proj';
     net.down = true;
     const off = a.reload();
     expect(off.store.getState().config.meta.name).toBe('Plan');
@@ -203,8 +200,8 @@ describe('a copy in the browser that cannot be read', () => {
     a.lib.begin(named('One'));
     a.lib.add(named('Two'));
     const { activeId } = a.lib.getIndex();
-    delete a.data[projectKey(activeId)];
-    a.data[STORAGE_KEY] = 'x';
+    delete a.data[OPENED_KEY];
+    a.data[projectKey(activeId)] = 'x';
     const again = a.reload();
     expect(again.lib.getIndex().activeId).not.toBe(activeId);
     expect(again.names()).toContain('One');
@@ -368,8 +365,14 @@ describe('a browser without room', () => {
     const small = a.lib.list().find((p) => p.name === 'Small')!.id;
     expect(a.lib.switchTo(small).ok).toBe(true);
     a.limit(50);
-    expect(a.lib.switchTo(big).ok).toBe(false);
+    // Opening one needs no room: each has its place already.
+    expect(a.lib.switchTo(big).ok).toBe(true);
+    expect(a.store.getState().config.report.intro).toHaveLength(1900);
+    expect(a.lib.switchTo(small).ok).toBe(true);
+    // A new one does: without it, the open one stays, whole.
+    expect(a.lib.add(named('Third')).ok).toBe(false);
     expect(a.store.getState().config.meta.name).toBe('Small');
+    expect(a.names()).toEqual(['Big', 'Small']);
     a.store.getState().updateReport({ customer: 'y'.repeat(100) });
     expect(a.store.saving.failed()).toBe(true);
     const again = a.reload();

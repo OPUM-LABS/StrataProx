@@ -1,3 +1,5 @@
+import { reachedByOthers } from '../../engine/serverLoss.ts';
+import { useOnOldDisks } from './useOnOldDisks.ts';
 import { type GuestStatus, planAgain, takeLiveValues } from '../../engine/guestStatus.ts';
 import type { GuestCheck } from '../../engine/guestCompare.ts';
 import { changedSince } from '../../engine/changeGuests.ts';
@@ -37,7 +39,10 @@ export function GuestNext({
   const before = useProject((p) => p.change?.guests);
   /** What differs is what the open change is to make of it. */
   const wanted = status === 'different' && before !== undefined && changedSince(guests, before).has(guest.id); // prettier-ignore
-  if (status === 'gone')
+  const old = useOnOldDisks(guest.id);
+  /** Its disks were in that server alone; others have theirs on a storage that is still there. */
+  const only = useProject((p) => !reachedByOthers(p.change?.before ?? p.config, guest));
+  if (status === 'gone' && !old)
     return (
       <Banner tone="warning" title={s.goneTitle(1)}>
         <p>{s.goneText}</p>
@@ -70,11 +75,13 @@ export function GuestNext({
         <div>
           <GuestStatusTag status={wanted ? 'planned' : status} />
           <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-            {status === 'planned'
-              ? s.planned[way]
-              : wanted && name
-                ? s.inChange(name)
-                : s.text[status]}
+            {old
+              ? (only ? s.onOldDisks : s.onNoServer)(old.node)
+              : status === 'planned'
+                ? s.planned[way]
+                : wanted && name
+                  ? s.inChange(name)
+                  : s.text[status === 'gone' ? 'unread' : status]}
           </p>
         </div>
         <span className="flex flex-wrap gap-2">
@@ -96,9 +103,14 @@ export function GuestNext({
           {status === 'draft' && (
             <Button onClick={() => onSave({ ...guest, draft: false })}>{s.next.draft}</Button>
           )}
-          {status === 'unread' && (
+          {status === 'unread' && !old && (
             <Button onClick={() => goToElement('#/guests', ['[data-section="guests-check"]'])}>
               {s.next.unread}
+            </Button>
+          )}
+          {old && (
+            <Button variant="primary" onClick={() => (window.location.hash = '#/change')}>
+              {s.onOldDisksGo}
             </Button>
           )}
         </span>

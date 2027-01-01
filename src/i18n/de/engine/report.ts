@@ -164,6 +164,8 @@ export const report: Translation<typeof en> = {
     cases: {
       smoke:
         'Rauch oder ein Geruch nach Verbranntem: Zieh alle Stromkabel und schalte ihn nicht wieder ein. Sonst:',
+      lookScreen:
+        'Schau auf seinen Bildschirm: Er hat keine Fernwartung, also muss jemand davor stehen. Hängt er, schalt ihn einmal aus und wieder ein.',
       look: 'Seinen Bildschirm oder die Fernwartung ansehen. Hängt er, einmal aus- und wieder einschalten.',
       haMoves:
         'Warten: Gäste mit Hochverfügbarkeit starten nach etwa zwei Minuten auf einem anderen Server. `ha-manager status` zeigt, wo. Sie nicht von Hand verschieben.',
@@ -465,6 +467,8 @@ export const report: Translation<typeof en> = {
     restore: {
       tested: (day) =>
         `Zuletzt wurde am ${day} zum Test ein Backup wiederhergestellt, und es funktionierte.`,
+      testedByHand: (note) =>
+        `Ob sich Daten daraus zurückholen lassen: Jemand hat es versucht und sagt, dass es geht${note ? ` (${note})` : ''}.`,
       untested:
         'Ob sich Daten daraus wiederherstellen lassen: Dazu ist noch kein Test festgehalten.',
       planned: {
@@ -493,6 +497,11 @@ export const report: Translation<typeof en> = {
       'Was die Anschaffung kostet, ist noch nicht bekannt: Auf der Bestellliste sind keine Preise eingetragen.',
     missing: (n, all) =>
       `${n} von ${all} Posten haben noch keinen Preis, die Summe wird also höher.`,
+    vat: {
+      without: 'Alle Preise sind ohne MwSt.',
+      with: 'Alle Preise sind mit MwSt.',
+      open: 'Ob die MwSt. in diesen Preisen steckt, hat niemand gesagt.',
+    },
     notIncluded: (windows, offsite) =>
       `Nicht enthalten: Strom, Installation durch andere${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
     today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
@@ -999,6 +1008,7 @@ export const report: Translation<typeof en> = {
       docs: 'Dokumentation: technisches Konzept und vollständiger Plan',
       project: 'Projektdatei und Konfigurationsdateien',
       projectOnly: 'Projektdatei',
+      passwordsRoot: 'Passwörter der Server (root)',
       passwords: 'Passwörter der Server (root) und ihrer Fernwartung',
       accounts: 'Administratorkonten mit zweitem Faktor',
       backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',

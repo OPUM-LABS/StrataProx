@@ -1,3 +1,4 @@
+import { plannedHearers } from './notifications.ts';
 import { offNow } from './offNow.ts';
 import { netAddress } from './networkGenerator.ts';
 import { unplannedNets } from './serverNets.ts';
@@ -687,12 +688,17 @@ export function verifyServers(
         // One that is off may be out of the cluster already, as while it is replaced.
         (f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !offHosts.has(n.hostname) && !f.cluster!.nodes.includes(n.hostname)), // prettier-ignore
       );
-    if (wrong.length > 0)
+    /** Of the design, and in no cluster yet: the others are where they belong. */
+    const outside = nodes.filter((n) => !offHosts.has(n.hostname) && !read.some((f) => f.host === n.hostname || f.cluster?.nodes.includes(n.hostname))); // prettier-ignore
+    const named = wrong.filter((f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !offHosts.has(n.hostname) && !outside.includes(n) && !f.cluster!.nodes.includes(n.hostname))); // prettier-ignore
+    if (wrong.length > 0 && named.length === 0)
+      add(cluster, 'cluster.verify', 'fail', t.notJoinedYet(outside.map((n) => n.hostname).join(', '), name)); // prettier-ignore
+    else if (wrong.length > 0)
       add(
         cluster,
         'cluster.verify',
         'fail',
-        t.clusterWrong(name, nodes.length, wrong.map((f) => f.host).join(', ')),
+        t.clusterWrong(name, nodes.length, named.map((f) => f.host).join(', ')),
       );
     else add(cluster, 'cluster.verify', 'pass', t.clusterOk(name, nodes.length));
     // What one server knows to be wrong counts, whatever another one did not tell.
@@ -712,6 +718,11 @@ export function verifyServers(
     else if (broken === null) add(cluster, 'cluster.verify', 'unknown', t.corosyncUnknown);
     else add(cluster, 'cluster.verify', 'pass', t.corosyncOk);
   }
+  // One file for the whole cluster: the newest read of it counts.
+  const heard = read.filter((f) => !offHosts.has(f.host) && f.setup?.hearers !== undefined).toSorted((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0]?.setup?.hearers; // prettier-ignore
+  const wanted = plannedHearers(config);
+  if (heard !== undefined && wanted !== null && wanted !== '')
+    add(cluster, 'alerts.target', heard === wanted ? 'pass' : 'fail', heard === wanted ? t.hearersOk : heard === '' ? t.hearersNone : t.hearersOther, { step: 'operations', field: 'notifications.channel' }); // prettier-ignore
   if (hasCeph(config) && read.length > 0) {
     const health = worstHealth(read);
     const problems = read.map((f) => f.cephCluster?.problems ?? []).find((p) => p.length > 0) ?? [];

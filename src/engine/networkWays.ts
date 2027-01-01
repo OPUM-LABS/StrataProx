@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../model/noCable.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
@@ -12,7 +13,7 @@ import { evaluate, type Finding } from './rulesEngine.ts';
 import { serverPorts } from './cables.ts';
 import { plannedServersJack } from '../model/jacks.ts';
 import { asOneOpen } from './haveAnswers.ts';
-import { loosened, switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
+import { slowPorts, loosened, switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
 
 /**
  * The start of the Networking page: whole ways to cable the servers, each worked out with what is
@@ -181,24 +182,34 @@ function storageApart(plan: NetworkPlan): boolean | null {
 }
 
 /** Of a pair where one takes over from the other, one works at a time. */
-function vmPorts(plan: NetworkPlan): NetworkWay['vms'] {
+function vmPorts(
+  plan: NetworkPlan,
+  config?: ProjectConfig,
+  node = 0,
+  slow?: ReadonlyMap<string, NicSpeed>,
+): NetworkWay['vms'] {
   const home = plan.links.find((l) => l.name === plan.bridges[0]?.port);
-  return home
-    ? {
-        count: home.bondMode === 'active-backup' ? 1 : home.members.length,
-        speed: home.members[0]!.speed,
-      }
-    : null;
+  // Of one server: without the ports that have no cable, and as fast as the ports they are in.
+  const cabled = home?.members.filter((m) => !config || !isWithoutCable(config, node, m.ref)) ?? [];
+  if (!home || cabled.length === 0) return null;
+  return {
+    count: home.bondMode === 'active-backup' ? 1 : cabled.length,
+    speed: cabled
+      .map((m) => slow?.get(`server-${node}/${m.ref}`) ?? m.speed)
+      .reduce((a, b) => (NIC_SPEED_GBPS[b] < NIC_SPEED_GBPS[a] ? b : a)),
+  };
 }
 
 /** What is not so on servers with other ports; those that are alike together. */
 function differing(config: ProjectConfig, plan: NetworkPlan): NetworkWay['unlike'] {
   const usual = JSON.stringify([storageApart(plan), vmPorts(plan)]);
   const out = new Map<string, NetworkWay['unlike'][number]>();
+  /** Cables in a port of the switch that is slower than the one of the server. */
+  const slow = new Map(slowPorts(switchFaces(config, plan)).map(({ port }) => [port.cable!.key, port.speed])); // prettier-ignore
   for (const { index, hostname } of allNodes(config)) {
     if (!config.network.nodePorts?.[String(index)]) continue;
     const own = planForNode(config, index, plan);
-    const [apart, vms] = [storageApart(own), vmPorts(own)];
+    const [apart, vms] = [storageApart(own), vmPorts(own, config, index, slow)];
     const key = JSON.stringify([apart, vms]);
     if (key === usual) continue;
     out.set(key, { hosts: [...(out.get(key)?.hosts ?? []), hostname], apart, vms });

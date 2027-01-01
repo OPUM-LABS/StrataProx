@@ -42,12 +42,16 @@ function setup(initial: Record<string, string> = {}) {
 }
 
 describe('project library', () => {
-  it('turns the single saved project into the first entry, without moving it', () => {
-    const first = setup();
-    first.store.getState().updateMeta({ name: 'Lab' });
-    const saved = first.storage.data[STORAGE_KEY]!;
-    // Start again with only that project saved (as before the list existed).
-    const { lib, store } = setup({ [STORAGE_KEY]: saved });
+  it('turns the single saved project into the first entry, in a place of its own', () => {
+    // Only that project saved, as before the list existed.
+    const before = memory();
+    createProjectStore(before, () => NOW)
+      .getState()
+      .updateMeta({ name: 'Lab' });
+    const saved = before.data[STORAGE_KEY]!;
+    const { lib, store, storage } = setup({ [STORAGE_KEY]: saved });
+    expect(storage.data[STORAGE_KEY]).toBeUndefined();
+    expect(storage.data[projectKey('p1')]).toContain('Lab');
     expect(store.getState().config.meta.name).toBe('Lab');
     expect(lib.list().map((p) => [p.id, p.name])).toEqual([['p1', 'Lab']]);
     expect(lib.getIndex().activeId).toBe('p1');
@@ -169,7 +173,7 @@ describe('project library', () => {
     lib.create();
     storage.fill(true);
     store.getState().updateMeta({ name: 'Typed while full' });
-    expect(storage.data[STORAGE_KEY]).not.toContain('Typed while full');
+    expect(storage.data[projectKey('p2')]).not.toContain('Typed while full');
     // A deleted project makes room.
     const { removeItem } = storage;
     storage.removeItem = (k: string) => {
@@ -179,7 +183,7 @@ describe('project library', () => {
     const { setItem } = storage;
     storage.setItem = (k: string, v: string) => (k === LIBRARY_KEY ? void (storage.data[k] = v) : setItem(k, v)); // prettier-ignore
     expect(lib.remove('p1').ok).toBe(true);
-    expect(storage.data[STORAGE_KEY]).toContain('Typed while full');
+    expect(storage.data[projectKey('p2')]).toContain('Typed while full');
   });
   it('copies a project that is not open, without opening the copy', () => {
     const { lib, store } = setup();
@@ -249,40 +253,100 @@ describe('project library', () => {
         .list()
         .map((p) => p.id)
         .sort(),
-    ).toEqual(['new', 'p1', 'p2']);
-    // The open project gets a new entry; both saved copies stay listed, none overwritten.
-    expect(again.getIndex().activeId).toBe('new');
+    ).toEqual(['p1', 'p2']);
+    // Each is there once, with what was in it, and one of them is open.
+    expect(['p1', 'p2']).toContain(again.getIndex().activeId);
+    expect(again.read('p1')!.config.cluster.nodeCount).toBe(5);
   });
 
-  it('keeps two tabs from overwriting each other', async () => {
-    const storage = memory();
-    let n = 0;
-    const id = () => `p${++n}`;
-    // Two tabs: each its own store and library over the same storage.
-    const storeA = createProjectStore(storage, () => NOW);
-    const tabA = createProjectLibrary(storeA, storage, id, () => NOW);
-    storeA.getState().updateCluster({ nodeCount: 4 });
-    storeA.getState().updateMeta({ name: 'X' });
-    const storeB = createProjectStore(storage, () => NOW);
-    const tabB = createProjectLibrary(storeB, storage, id, () => NOW);
-    expect(tabB.getIndex()).toEqual(tabA.getIndex());
+  describe('two tabs', () => {
+    /** Each its own store, library and tab storage over the same storage. */
+    function tabs() {
+      const storage = memory();
+      let n = 0;
+      let ms = 0;
+      const now = () => new Date(NOW.getTime() + ++ms);
+      const open = () => {
+        const store = createProjectStore(storage, now);
+        return { store, lib: createProjectLibrary(store, storage, () => `p${++n}`, now, memory()) };
+      };
+      const a = open();
+      a.store.getState().updateCluster({ nodeCount: 4 });
+      a.store.getState().updateMeta({ name: 'X' });
+      const b = open();
+      expect(b.store.getState().config.meta.name).toBe('X');
+      return { storage, a, b, open };
+    }
 
-    // Tab A opens a new project Y; the browser tells tab B.
-    tabA.create();
-    storeA.getState().updateMeta({ name: 'Y' });
-    tabB.externalChange(LIBRARY_KEY);
-    tabB.externalChange(STORAGE_KEY);
-    await Promise.resolve();
-    expect(tabB.getIndex().activeId).toBe('p2');
-    expect(storeB.getState().config.meta.name).toBe('Y');
+    it('show the same project when both have it open', () => {
+      const { a, b } = tabs();
+      a.store.getState().updateCluster({ nodeCount: 6 });
+      b.lib.externalChange(projectKey('p1'));
+      expect(b.store.getState().config.cluster.nodeCount).toBe(6);
+    });
 
-    // An edit in tab B now goes to Y, and X is untouched.
-    storeB.getState().updateCluster({ nodeCount: 5 });
-    tabA.externalChange(STORAGE_KEY);
-    await Promise.resolve();
-    expect(storeA.getState().config.cluster.nodeCount).toBe(5);
-    expect(tabA.read('p1')!.config.meta.name).toBe('X');
-    expect(tabA.read('p1')!.config.cluster.nodeCount).not.toBe(5);
+    it('keep their own project when the other one opens another', () => {
+      const { a, b, storage } = tabs();
+      a.lib.create();
+      a.store.getState().updateMeta({ name: 'Y' });
+      for (const k of Object.keys(storage.data)) b.lib.externalChange(k);
+      expect(b.lib.getIndex().activeId).toBe('p1');
+      expect(b.lib.list().map((p) => p.name)).toEqual(['X', 'Y']);
+      // What is typed there stays in X, and Y is untouched, also as the first tab sees them.
+      b.store.getState().updateMeta({ name: 'X renamed' });
+      for (const k of Object.keys(storage.data)) a.lib.externalChange(k);
+      expect(a.store.getState().config.meta.name).toBe('Y');
+      expect(a.lib.read('p1')!.config.meta.name).toBe('X renamed');
+      expect(b.lib.read('p2')!.config.meta.name).toBe('Y');
+    });
+
+    it('take nothing of the deleted one along, nor of a change that was finished in the other one', () => {
+      const { a, open } = tabs();
+      a.store.getState().updateMeta({ name: 'Plain' });
+      a.lib.create();
+      a.store.getState().updateMeta({ name: 'Changed' });
+      a.store.getState().startChange('More RAM');
+      const b = open();
+      expect(b.store.getState().change?.name).toBe('More RAM');
+      a.store.getState().cancelChange();
+      b.lib.externalChange(projectKey(b.lib.getIndex().activeId));
+      expect(b.store.getState().change).toBeUndefined();
+      a.store.getState().startChange('Again');
+      b.lib.externalChange(projectKey(b.lib.getIndex().activeId));
+      a.lib.remove(a.lib.getIndex().activeId);
+      b.lib.externalChange(LIBRARY_KEY);
+      expect(b.store.getState().config.meta.name).toBe('Plain');
+      expect(b.store.getState().change).toBeUndefined();
+    });
+
+    it('say so when their project was deleted in the other one', () => {
+      const { a, b, storage } = tabs();
+      a.lib.create();
+      const told: string[] = [];
+      b.lib.whenTaken((name) => {
+        // Half typed: it still belongs to the one that is gone.
+        expect(b.store.getState().config.meta.name).toBe('X');
+        told.push(name);
+      });
+      expect(a.lib.remove('p1').ok).toBe(true);
+      for (const k of [LIBRARY_KEY, ...Object.keys(storage.data)]) b.lib.externalChange(k);
+      expect(told).toEqual(['X']);
+      expect(b.lib.getIndex().activeId).toBe('p2');
+      b.store.getState().updateMeta({ name: 'Second' });
+      expect(storage.data[projectKey('p1')]).toBeUndefined();
+    });
+
+    it('lose nothing when the storage is cleared while one is open', () => {
+      const { b, storage, open } = tabs();
+      for (const k of Object.keys(storage.data)) delete storage.data[k];
+      b.lib.externalChange(null);
+      const c = open();
+      b.lib.externalChange(LIBRARY_KEY);
+      expect(b.store.getState().config.meta.name).toBe('X');
+      expect(b.lib.list().map((p) => p.name)).toContain('X');
+      c.lib.externalChange(LIBRARY_KEY);
+      expect(c.lib.read('p1')!.config.cluster.nodeCount).toBe(4);
+    });
   });
 
   it('keeps the state before a change as its own project when the change is finished', () => {
