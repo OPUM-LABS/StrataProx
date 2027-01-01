@@ -1,5 +1,5 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useProject } from '../../store/projectStore.ts';
-import { outNow } from '../../lib/operation.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { useMemo } from 'react';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -11,9 +11,9 @@ export function useVerifyReport(): VerifyReport {
   const locale = useLocale();
   const { config, servers } = useShown();
   const network = useNetworkPlan();
-  const out = useProject((s) => outNow(s.updateRound ?? s.nicRound));
+  const known = useProject(useShallow(({ updateRound, nicRound, history, change }) => ({ updateRound, nicRound, history, change }))); // prettier-ignore
   return useMemo(
-    () => verifyServers(config, network, servers, locale, { out }),
-    [config, network, servers, locale, out],
+    () => verifyServers(config, network, servers, locale, known),
+    [config, network, servers, locale, known],
   );
 }

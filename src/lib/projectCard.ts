@@ -1,6 +1,5 @@
-import { straysOf } from './strays.ts';
+import { unfinished } from './unfinished.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
-import { leftKey } from '../engine/changeLog.ts';
 import { byUrgency } from './verdict.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isInUse } from './inUse.ts';
@@ -35,7 +34,7 @@ export interface ProjectCard {
   progress: { done: number; total: number };
   /** What the last read found wrong, and the tasks that are due; once the cluster stands. */
   problems: number;
-  /** Cancelled changes with steps still done on the servers, in words. */
+  /** What was begun on the servers and not finished, in words. */
   left: string[];
   /** The worst of them in words; '' = nothing is wrong. */
   worst: string;
@@ -92,9 +91,18 @@ export function projectCard(
   const health = operationOf(project, now.getTime(), locale);
   const wrong = byUrgency(problemsOf(health));
   const t = MESSAGES[locale].home.open;
-  const strays = project.updateRound ? null : straysOf(project);
-  /** Given up, and part of it is on the servers: it waits for somebody, however long ago. */
-  const left = (project.history ?? []).filter((h) => h.left && !project.handover?.points?.[leftKey(h)]?.settled).map((h) => t.left(h.name, h.left!)); // prettier-ignore
+  const left = unfinished(project).map((u): string => {
+    switch (u.kind) {
+      case 'strays':
+        return t.strays(u.strays.guests.length, u.strays.host);
+      case 'leaves':
+        return MESSAGES[locale].engine.report.handover.leaves(u.host);
+      case 'left':
+        return t.left(u.entry.name, u.entry.left);
+      case 'undone':
+        return t.undone(u.entry.name, u.entry.steps.length);
+    }
+  });
   return {
     state,
     inUse,
@@ -108,7 +116,7 @@ export function projectCard(
     problems: inUse ? wrong.length + liveWarnings(findings).length : 0,
     // The text of a line can hold a command, which is of no use here.
     worst: inUse ? [...wrong.map(plain), ...liveWarnings(findings).map((f) => f.title), ''][0]! : '', // prettier-ignore
-    left: [...(strays ? [t.strays(strays.guests.length, strays.host)] : []), ...left],
+    left,
     never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
     due: inUse
       ? dueNow([

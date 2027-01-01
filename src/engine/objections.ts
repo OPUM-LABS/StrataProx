@@ -1,7 +1,8 @@
 import { dataPools } from './poolRepair.ts';
 import { wasSwapped } from './diskSwap.ts';
+import { swapNews } from './diskRoles.ts';
 import { haMissing, liveGuests } from './guestCompare.ts';
-import { offNow } from './offNow.ts';
+import { offNow } from './serverState.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Guest } from '../model/guests.ts';
@@ -79,7 +80,7 @@ export function objections(
     if (part && s.id === lastOfRepair) {
       const f = reads[String(change.repair!.node)];
       const ill = change.repair!.kind === 'pool-disk' && f ? dataPools([f]).find((p) => (!change.repair!.pool || p.name === change.repair!.pool) && !p.well) : undefined; // prettier-ignore
-      say(s, [...(ill ? [t.poolStillIll(ill.name)] : []), ...(wasSwapped(change, f) === false ? [t.sameDisks(part)] : [])]); // prettier-ignore
+      say(s, [...(ill ? [t.poolStillIll(ill.name)] : []), ...(wasSwapped(change, f) === false ? [t.sameDisks(part)] : swapNews(change, f, locale).wrong)]); // prettier-ignore
     }
     if (/(^|\.)ha\.resources$/.test(s.id)) {
       const noHa = haMissing(guests, liveGuests(reads, target.cluster.nodeCount)?.guests ?? []);

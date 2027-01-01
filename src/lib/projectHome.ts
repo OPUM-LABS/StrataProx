@@ -1,6 +1,6 @@
-import { onlineNow, unreadYet } from './onlineNow.ts';
+import { countStates, isTold } from '../engine/serverState.ts';
 import { namedNics } from '../model/nicNames.ts';
-import { isUndone, leavingHost, leftKey } from '../engine/changeLog.ts';
+import { unfinished } from './unfinished.ts';
 import { fullestOf } from '../engine/storageFill.ts';
 import { stillToCome } from '../engine/moves.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
@@ -9,14 +9,14 @@ import type { OpenItem } from '../engine/openItems.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { waitingChanges } from './pausedChange.ts';
-import { straysOf, type Strays } from './strays.ts';
+import type { Strays } from './strays.ts';
 import type { Urgency } from '../engine/lineHelp.ts';
 import { serviceViews } from '../engine/services.ts';
 import { liveGuests } from '../engine/guestCompare.ts';
 import { guestTotals } from '../engine/guestList.ts';
 import { isTestCopy } from '../engine/testCopy.ts';
 import { currentReads } from '../model/serverFacts.ts';
-import { runningState } from './operation.ts';
+import { runningState, statesOf } from './operation.ts';
 import type { ProjectState } from './projectCard.ts';
 import type { OpenRound } from './openRounds.ts';
 import { localDay } from './routines.ts';
@@ -104,18 +104,18 @@ const quiet = (i: HomeItem): boolean =>
   i.kind === 'loss' ||
   (i.kind === 'round' && !!i.round.waits);
 
-/** What was begun with a change and is not finished, though none is open. */
-export function halfDone(p: ProjectData): HomeItem[] {
-  const points = p.handover?.points ?? {};
-  const strays = p.updateRound ? null : straysOf(p);
-  const host = leavingHost(p);
-  return [
-    ...(strays ? [{ kind: 'strays', strays } as const] : []),
-    ...(host ? [{ kind: 'leaves', host } as const] : []),
-    ...(p.history ?? []).flatMap((h): HomeItem[] => (h.left && !points[leftKey(h)]?.settled ? [{ kind: 'left', change: h.name, steps: h.left }] : [])), // prettier-ignore
-    ...(p.history ?? []).flatMap((h): HomeItem[] => (isUndone(h) && !points[leftKey(h)]?.settled ? [{ kind: 'undone', change: h.name, steps: h.steps! }] : [])), // prettier-ignore
-  ];
-}
+/** What was begun and is not finished, though nothing is open (lib/unfinished.ts). */
+export const halfDone = (p: ProjectData): HomeItem[] =>
+  unfinished(p).map((u): HomeItem => {
+    switch (u.kind) {
+      case 'left':
+        return { kind: 'left', change: u.entry.name, steps: u.entry.left };
+      case 'undone':
+        return { kind: 'undone', change: u.entry.name, steps: u.entry.steps };
+      default:
+        return u;
+    }
+  });
 
 /** The one thing to do next, and the rest. */
 export function homeOfProject(p: HomeInput): Home {
@@ -334,6 +334,7 @@ function fewerPorts(config: ProjectData['config'], reads: ReturnType<typeof curr
 /** What the last read tells about the cluster as it runs. */
 export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const { config, servers } = runningState(project);
+  const states = statesOf(project);
   const reads = currentReads(servers);
   const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   // The copy of a restore test is none of the guests.
@@ -344,8 +345,8 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
   const services = serviceViews(project, now);
   return {
     servers: count,
-    online: onlineNow(config, servers, project.updateRound),
-    unread: unreadYet({ config, servers, history: project.history }),
+    online: isTold(states) ? countStates(states).on : null,
+    unread: countStates(states).new,
     guests: {
       planned: totals.count + coming.length,
       memoryGb: totals.memoryGb + coming.reduce((sum, m) => sum + m.memoryGb, 0),

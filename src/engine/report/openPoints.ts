@@ -1,10 +1,9 @@
+import { unfinished } from '../../lib/unfinished.ts';
 import { localDay, routinesOf } from '../../lib/routines.ts';
-import { straysOf } from '../../lib/strays.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { onceSteps } from '../../lib/handover.ts';
 import type { OpenPointNote } from '../../model/schema.ts';
-import { leavingHost, isUndone } from '../changeLog.ts';
 import { isDone, isTest } from '../deploymentPlan.ts';
 import { SAID_BY_READ, type Finding } from '../rulesEngine.ts';
 import type { Context } from './context.ts';
@@ -91,10 +90,21 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(at));
 
   // Nobody sees on the servers' side that these belong to something that was given up.
-  for (const h of project.history ?? [])
-    if (h.left) add('change', t.changeLeft(h.name, day(h.finishedAt), h.left, (h.steps ?? []).join('; ')), { id: h.startedAt }); // prettier-ignore
-  for (const h of project.history ?? [])
-    if (isUndone(h)) add('change', t.changeUndone(h.name, day(h.finishedAt), h.steps!.join('; ')), { id: h.startedAt }); // prettier-ignore
+  for (const u of unfinished(project))
+    switch (u.kind) {
+      case 'strays':
+        add('broken', MESSAGES[locale].home.open.strays(u.strays.guests.length, u.strays.host));
+        break;
+      case 'leaves':
+        add('change', t.leaves(u.host), { id: 'leaves' });
+        break;
+      case 'left':
+        add('change', t.changeLeft(u.entry.name, day(u.entry.finishedAt), u.entry.left, (u.entry.steps ?? []).join('; ')), { id: u.entry.startedAt }); // prettier-ignore
+        break;
+      case 'undone':
+        add('change', t.changeUndone(u.entry.name, day(u.entry.finishedAt), u.entry.steps.join('; ')), { id: u.entry.startedAt }); // prettier-ignore
+        break;
+    }
   const points = evaluation.findings.filter(
     (f) => f.status === 'accepted' || f.severity !== 'info',
   );
@@ -111,10 +121,6 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
       });
     }
   if (nobodyHears(c)) add('nobody', s.nobodyHears);
-  const old = leavingHost(project);
-  if (old) add('change', t.leaves(old), { id: 'leaves' });
-  const strays = project.updateRound ? null : straysOf(project);
-  if (strays) add('broken', MESSAGES[locale].home.open.strays(strays.guests.length, strays.host));
   for (const x of notAway(c)) add('missing', t.notAway(t.away[x]), { id: `away:${x}` });
   for (const x of neverDone(c)) add('missing', t.neverDone(x.title), { id: `never:${x.key}` });
   const tests = c.deployment().verify.filter(isTest);

@@ -7,6 +7,7 @@ import { planNetwork } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 import { oobPlan } from './oobPlan.ts';
 import { rackPlan } from './rackPlan.ts';
+import { serverStates, type Known, type ServerIs } from './serverState.ts';
 import { serverUpdates, type ServerUpdates } from './updateRound.ts';
 
 /**
@@ -25,8 +26,8 @@ export interface ServerView {
   /** Of its remote maintenance; only planned, as no server tells it. */
   bmc: string | null;
   facts: ServerFacts | null;
-  /** The others see it; null = no read tells. */
-  online: boolean | null;
+  /** How it is, as every page and paper says it. */
+  is: ServerIs;
   guests: LiveGuest[] | null;
   /** RAM its running guests may take, in GB. */
   guestGb: number | null;
@@ -39,14 +40,12 @@ export function serverViews(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
   locale: Locale,
+  known: Known = {},
 ): ServerView[] {
   const reads = currentReads(servers);
   const plan = planNetwork(config);
   const guests = readGuests(config, servers)?.guests ?? null;
-  const online = Object.values(reads)
-    .sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
-    .find((f) => f.live.online !== null)?.live.online;
-  const inside = new Set(Object.values(reads).flatMap((f) => f.cluster?.nodes ?? []));
+  const states = new Map(serverStates({ ...known, config, servers }).map((s) => [s.node, s.is]));
   const updates = serverUpdates(config, servers);
   const bmc = oobPlan(config, locale).ports;
   const racks = rackPlan(config, locale)?.racks ?? [];
@@ -63,8 +62,7 @@ export function serverViews(
       address: own ?? roleIp(plan, 'management', n) ?? null,
       addressRead: own !== undefined,
       bmc: bmc.find((p) => p.cabled && p.device === n.hostname && p.address)?.address ?? null,
-      // One that joined after the read was not off then: nobody has looked at it yet.
-      online: online ? (online.includes(host) ? true : inside.size > 0 && !inside.has(host) && !facts ? null : false) : facts ? true : null, // prettier-ignore
+      is: states.get(n.index)!,
       guestGb: mine && mine.filter((g) => g.running).reduce((sum, g) => sum + g.memoryGb, 0),
       updates: updates.find((u) => u.node === n.index)?.updates ?? null,
       rack:

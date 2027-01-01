@@ -1,3 +1,4 @@
+import { diskRulesOf } from './diskRoles.ts';
 import { otherPorts } from './designOnly.ts';
 import { notThere } from './notThere.ts';
 import { stepsFor } from './scriptFor.ts';
@@ -59,7 +60,7 @@ import {
   type TrafficRole,
   type Vlan,
 } from '../model/schema.ts';
-import { configForNode } from '../model/nicNames.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout, cephRelease, formatTb } from './cephCapacity.ts';
@@ -1243,6 +1244,8 @@ export function buildChangePlan(
   const mtu = mtuSteps();
   const coro = corosyncSteps();
   const stages = stagesOf(before, target, locale);
+  /** Servers whose network step cannot be given yet: the ports the design has are not in them. */
+  const unmoved = nodes.filter((n) => Object.values(stages.get(n.index) ?? {}).some((file) => typeof file === 'string') && missingCards(n).length > 0).map((n) => n.hostname); // prettier-ignore
   const q = t.qdevice;
   // The command refuses while a server is off: then the entry goes by hand.
   const qdeviceByHand = [
@@ -1348,7 +1351,13 @@ export function buildChangePlan(
     ...(lastNetwork.length > 0 && hadHa && isCluster(target)
       ? [pause('net-last', t.corosync.whyNetwork), ...lastNetwork, resume('net-last')]
       : lastNetwork),
-    ...trunks.remove,
+    // Without its new network a server still uses the old VLANs: nobody takes them off before (round 28).
+    ...(unmoved.length > 0
+      ? trunks.remove.map((s) => ({
+          ...step(s.id, s.phase, s.title, ''),
+          detail: t.vlans.switchRemoveWaits(unmoved.join(', ')),
+        }))
+      : trunks.remove),
     ...firewallLast,
     ...updates,
     ...(newUps ? fromChecklist('validate.power') : []),
@@ -2045,6 +2054,16 @@ export function buildChangePlan(
     });
   }
 
+  function missingCards(n: NodeInfo): string[] {
+    const there = currentReads(reads)[String(n.index)]?.live.ifaces ?? [];
+    if (there.length === 0 || hardwareChange(before, target, n.index)?.cards.length) return [];
+    const names = new Set(there.map((i) => i.name));
+    return planForNode(target, n.index, plan)
+      .links.filter((l) => !(l.purposes.length === 1 && l.purposes[0] === 'unused'))
+      .flatMap((l) => l.members.map((m) => m.name))
+      .filter((name) => !names.has(name));
+  }
+
   function trunkSteps(): { add: PlanStep[]; remove: PlanStep[] } {
     const x = t.vlans;
     const was = switchPortPlan(before, planNetwork(before), locale);
@@ -2505,7 +2524,10 @@ export function buildChangePlan(
             stage === 'first' ? `change.net.${h}` : `change.net-last.${h}`,
             'network',
             x.cardsTitle(h),
-            x.cards(h, missing.join(', ')),
+            (currentReads(reads)[String(n.index)]?.nics.length ?? 99) <
+              namedNics(target, n.index).length
+              ? x.cardsFew(h, missing.join(', '))
+              : x.cards(h, missing.join(', ')),
             [`ip -br link   ${x.cardsList}`],
           ),
         ];
@@ -2560,15 +2582,6 @@ export function buildChangePlan(
     });
 
     /** Cards the new file names, but the server does not have as last read; new ones do not count. */
-    function missingCards(n: NodeInfo): string[] {
-      const there = currentReads(reads)[String(n.index)]?.live.ifaces ?? [];
-      if (there.length === 0 || hardwareChange(before, target, n.index)?.cards.length) return [];
-      const names = new Set(there.map((i) => i.name));
-      return planForNode(target, n.index, plan)
-        .links.filter((l) => !(l.purposes.length === 1 && l.purposes[0] === 'unused'))
-        .flatMap((l) => l.members.map((m) => m.name))
-        .filter((name) => !names.has(name));
-    }
 
     /** After the reload: each bond of the server, with its mode and every member up. */
     function bondChecks(n: NodeInfo): string[] {
@@ -2655,6 +2668,8 @@ export function buildChangePlan(
     const copies = before.storage.ceph.replicas;
     const cephHosts = cephNodes(before);
     const disks = real.disksOf(h);
+    const rules = diskRulesOf(change, h, reads);
+    const ruled = rules ? { diskRules: rules } : {};
     const known = disks.length > 0 ? [x.disksRead(h), ...disks.map((d) => `#   ${d}`)] : [];
     if (r.kind === 'osd') {
       // The only disk of its server, and no other server without a copy: nowhere to go.
@@ -2664,6 +2679,7 @@ export function buildChangePlan(
       const id = down.length === 1 ? String(down[0]!.id) : '<ID>';
       // `<ID>` stands for one that has to be looked up: the read does not say which failed.
       // By the serial number only: the new one can get the short name of the old.
+      const fresh = change.had?.length ? (rules?.now ?? []).filter((d) => d.what === 'free' && d.serial.length > 3 && !change.had!.includes(d.serial)) : []; // prettier-ignore
       const keep = (change.had ?? []).map((serial): KeptDisk => ({ name: '–', serial, label: serial })); // prettier-ignore
       return [
         {
@@ -2686,40 +2702,46 @@ export function buildChangePlan(
                 : [`ceph pg stat   ${x.allActive}`]),
               x.onHost(h),
               // One that still runs is in use: it has to be stopped first, and that harms no dead one.
-              `${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}${stopOsd(id)} && pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
+              `ceph osd ls-tree ${h} | grep -qx ${id} && ${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}${stopOsd(id)} && pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
               x.swap,
               `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
-              ...createOsds(n.index, 1, x.osdCreate).map((l) =>
-                l.replace('/dev/<disk>', '/dev/disk/by-id/<NEW-DISK>'),
-              ),
+              // Between “destroy” and the swap the old disk is the free one: only one that came since is new.
+              fresh.length === 1
+                ? `pveceph osd create /dev/${fresh[0]!.name}${osdFlags(target)}   # ${t.names.disk(fresh[0]!.label)}`
+                : `pveceph osd create /dev/disk/by-id/<NEW-DISK>${osdFlags(target)}   ${x.osdCreate}`,
               `ceph -s   ${t.cephAdd.watch}`,
             ],
           ),
           ...(keep.length > 0 && { keep }),
+          ...ruled,
         },
       ];
     }
     if (r.kind === 'pool-disk')
-      return poolSteps(failedPool(), locale).map((s) =>
-        step(`change.repair.${h}.pool.${s.id}`, 'storage', s.title, s.detail, s.commands),
+      return poolSteps(failedPool(), locale).map(
+        (s) =>
+        ({ ...step(`change.repair.${h}.pool.${s.id}`, 'storage', s.title, s.detail, s.commands), ...ruled }), // prettier-ignore
       );
     if (r.kind === 'boot-disk')
       return [
-        step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
-          x.onHost(h),
-          `zpool status rpool   ${x.bootFind}`,
-          `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
-          ...known,
-          x.swap,
-          `sgdisk ${BY_ID}<HEALTHY-DISK> -R ${BY_ID}<NEW-DISK>   ${x.bootCopy}`,
-          `sgdisk -G ${BY_ID}<NEW-DISK>   ${x.bootGuids}`,
-          `zpool replace -f rpool <OLD-PARTITION> ${BY_ID}<NEW-DISK>-part3   ${x.bootReplace}`,
-          `zpool status rpool   ${x.bootResilver}`,
-          `proxmox-boot-tool format ${BY_ID}<NEW-DISK>-part2   ${x.bootEsp}`,
-          `proxmox-boot-tool init ${BY_ID}<NEW-DISK>-part2   ${x.bootInit}`,
-          `proxmox-boot-tool clean   ${x.bootClean}`,
-          'proxmox-boot-tool status',
-        ]),
+        {
+          ...step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
+            x.onHost(h),
+            `zpool status rpool   ${x.bootFind}`,
+            `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
+            ...known,
+            x.swap,
+            `sgdisk ${BY_ID}<HEALTHY-DISK> -R ${BY_ID}<NEW-DISK>   ${x.bootCopy}`,
+            `sgdisk -G ${BY_ID}<NEW-DISK>   ${x.bootGuids}`,
+            `zpool replace -f rpool <OLD-PARTITION> ${BY_ID}<NEW-DISK>-part3   ${x.bootReplace}`,
+            `zpool status rpool   ${x.bootResilver}`,
+            `proxmox-boot-tool format ${BY_ID}<NEW-DISK>-part2   ${x.bootEsp}`,
+            `proxmox-boot-tool init ${BY_ID}<NEW-DISK>-part2   ${x.bootInit}`,
+            `proxmox-boot-tool clean   ${x.bootClean}`,
+            'proxmox-boot-tool status',
+          ]),
+          ...ruled,
+        },
       ];
 
     // A whole server.

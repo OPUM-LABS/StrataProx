@@ -1,6 +1,7 @@
 import { Button } from '../ui/Button.tsx';
 import { useId } from 'react';
-import { useT } from '../../i18n/index.ts';
+import { againstDisk, type DiskRules } from '../../engine/diskRoles.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import type { KeptDisk } from '../../engine/checklistGenerator.ts';
 import { exampleDisk, isUnclear, keptDisk, valuesOf, type Blank } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
@@ -11,6 +12,7 @@ export function Blanks({
   of,
   scope,
   keep,
+  rules,
   listed,
   planned,
 }: {
@@ -18,12 +20,15 @@ export function Blanks({
   scope: string;
   /** Disks with data on them: none of them may be erased. */
   keep: readonly KeptDisk[];
+  /** Of a repair: which disk each field may take. */
+  rules: DiskRules | undefined;
   /** The disks the step names itself. */
   listed: readonly string[];
   /** So many Ceph disks the design has there. */
   planned: number;
 }) {
   const t = useT().output.view.blanks;
+  const locale = useLocale();
   const given = useBlanks((s) => s.given);
   const [old, neu] = [given[`${scope} OLD-DISK`]?.trim(), given[`${scope} NEW-DISK`]?.trim()];
   return (
@@ -36,6 +41,7 @@ export function Blanks({
             blank={b}
             at={`${scope} ${b}`}
             keep={keep}
+            against={rules ? againstDisk(b, given[`${scope} ${b}`] ?? '', rules, Object.fromEntries(of.map((x) => [x, given[`${scope} ${x}`] ?? ''])), locale) : ''} // prettier-ignore
             listed={listed}
             planned={planned}
           />
@@ -54,12 +60,15 @@ function OneBlank({
   blank,
   at,
   keep,
+  against,
   listed,
   planned,
 }: {
   blank: Blank;
   at: string;
   keep: readonly KeptDisk[];
+  /** Why this disk cannot be the one; '' = it may. */
+  against: string;
   listed: readonly string[];
   planned: number;
 }) {
@@ -69,7 +78,9 @@ function OneBlank({
   const set = useBlanks((s) => s.set);
   const kept = blank === 'CEPH-DISK' || (blank === 'NEW-DISK' && keep.length > 0) ? value.split(/[\s,]+/).map((x) => (x ? keptDisk(x, keep) : undefined)).find(Boolean) : undefined; // prettier-ignore
   const wrong =
-    kept !== undefined || (value.trim() !== '' && valuesOf(blank, value, keep) === null);
+    against !== '' ||
+    kept !== undefined ||
+    (value.trim() !== '' && valuesOf(blank, value, keep) === null);
   const entered = blank === 'CEPH-DISK' && !wrong ? (valuesOf(blank, value, keep)?.length ?? 0) : 0;
   return (
     <div className="min-w-0 text-sm">
@@ -103,14 +114,16 @@ function OneBlank({
       {wrong && (
         <p
           id={`${id}-wrong`}
-          role={kept && 'alert'}
+          role={against || kept ? 'alert' : undefined}
           className="mt-1 text-[13px] text-red-700 dark:text-red-400"
         >
-          {kept
-            ? t.keep(kept.label)
-            : blank === 'CEPH-DISK' && isUnclear(value, keep)
-              ? t.unclear(exampleDisk(keep))
-              : t.wrong}
+          {against
+            ? against
+            : kept
+              ? t.keep(kept.label)
+              : blank === 'CEPH-DISK' && isUnclear(value, keep)
+                ? t.unclear(exampleDisk(keep))
+                : t.wrong}
         </p>
       )}
     </div>

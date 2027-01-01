@@ -26,7 +26,7 @@ import { whatChanged } from '../src/engine/whatChanged.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { withDeviceCable } from '../src/model/order.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
-import { ChangeSchema, type ProjectData } from '../src/model/schema.ts';
+import { ChangeSchema, UpdateRoundSchema, type ProjectData } from '../src/model/schema.ts';
 import { cleanConfig } from './helpers.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
 
@@ -106,9 +106,13 @@ describe('a tick nobody has earned', () => {
     expect(mine.map((l) => l.text).join()).toContain('pve2');
   });
   it('and a server that is out for the work is no fault', () => {
-    const lines = healthLines(p.config, reads(true), 'en', { during: change, out: 2, round: true });
+    const updateRound = UpdateRoundSchema.parse({ startedAt: at(0), for: 'maintenance', order: [2], done: {}, skipped: [], part: 'update', since: at(0), guests: [] }); // prettier-ignore
+    const lines = healthLines(p.config, reads(true), 'en', {
+      during: change,
+      known: { updateRound },
+    });
     expect(lines.filter((l) => l.state === 'fail').map((l) => l.text)).toEqual([]);
-    const v = verifyServers(p.config, planNetwork(p.config), reads(true), 'en', { out: 2 });
+    const v = verifyServers(p.config, planNetwork(p.config), reads(true), 'en', { updateRound });
     expect(v.cluster.filter((l) => l.state === 'fail').map((l) => l.text)).toEqual([]);
     expect(v.cluster.map((l) => l.text).join()).toContain('pve2 is off, as it is out');
   });

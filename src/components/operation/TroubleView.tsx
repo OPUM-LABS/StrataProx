@@ -83,9 +83,8 @@ export function TroubleView({
   const { readAt } = useClusterState();
   const all = useServerViews();
   const servers = all.filter((x) => x.address);
-  const away = useProject((x) => x.updateRound?.away);
   /** As last read; one that is out for maintenance is no emergency. */
-  const off = away ? [] : all.filter((x) => x.online === false);
+  const off = all.filter((x) => x.is === 'off' || x.is === 'dead');
   const sheet = useSheet();
   const ill = useServices().some(notWell) && guest === undefined;
   const { help } = t.output.docs;

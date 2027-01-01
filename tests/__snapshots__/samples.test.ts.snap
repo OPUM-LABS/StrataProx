@@ -15253,7 +15253,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
 - [ ] **5. Add the NFS storage** (script) — Add once at datacenter level; it is mounted on every server automatically.
 
   \`\`\`sh
-  pvesm add nfs nas-vm --server <NAS-IP> --export /export/pve --content images,rootdir
+  pvesm add nfs nas-vm --server <NAS-IP> --export /export/pve --content images,rootdir   # --export: the path as the NAS shows it; this one is only a suggestion. Make the share there first, for the addresses of the servers
   \`\`\`
 
 - [ ] **6. Set the HA shutdown policy** (script) — With "migrate", HA guests are live-migrated away when a server is shut down or rebooted for maintenance.

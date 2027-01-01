@@ -188,7 +188,7 @@ describe('what the twentieth round of testers found', () => {
       f.live.online = ['pve1'];
     }
     const helps = (replacing: number) =>
-      healthLines(r.project.config, servers, 'en', { daily: true, replacing }).flatMap((l) => (l.help?.startsWith('offline') ? [[l.help, l.text]] : [])); // prettier-ignore
+      healthLines(r.project.config, servers, 'en', { daily: true, known: replacing ? { change: { repair: { kind: 'server', node: replacing } } as never } : {} }).flatMap((l) => (l.help?.startsWith('offline') ? [[l.help, l.text]] : [])); // prettier-ignore
     expect(helps(0)).toHaveLength(1);
     expect(helps(2).map((h) => h[0])).toEqual(['offlineOut', 'offline']);
     expect(helps(2)[0]![1]).toContain('pve2');

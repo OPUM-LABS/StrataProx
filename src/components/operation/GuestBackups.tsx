@@ -1,3 +1,4 @@
+import { readBeforeChange } from '../../lib/readBefore.ts';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { guestBackups } from '../../engine/backupServerView.ts';
@@ -9,8 +10,6 @@ import { useShown } from '../../store/asItRuns.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { Banner } from '../ui/Banner.tsx';
-import { lastFinished } from '../../model/schema.ts';
-import { currentReads } from '../../model/serverFacts.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
@@ -37,12 +36,8 @@ export function GuestBackups({
   const { config, servers } = useShown(true);
   const guests = useProject((x) => x.guests);
   const cover = useGuestCover();
-  const stale = useProject((x) => {
-    // A disk or a server that was replaced has changed no job.
-    const last = lastFinished((x.history ?? []).filter((h) => !h.replaced));
-    const at = Math.max(0, ...Object.values(currentReads(x.servers)).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
-    return last && at > 0 && Date.parse(last.finishedAt) > at ? last.name : null;
-  });
+  // A disk or a server that was replaced has changed no job.
+  const stale = useProject((x) => readBeforeChange({ ...x, history: x.history?.filter((h) => !h.replaced) })); // prettier-ignore
   const [all, setAll] = useState(false);
   const gone = useMemo(
     () => (guestBackups(config, guests, servers) ?? []).filter((r) => r.gone),

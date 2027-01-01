@@ -47,6 +47,8 @@ export const documentProject = <
   project: T,
 ): T => ({
   ...project,
+  // What the open change wants: a step of it that is done is no deviation.
+  ...(project.change && { target: project.config }),
   config: documentConfig(project.config, project.change, project.asRuns),
   ...(project.guests && project.change && { guests: guestsBack(project.guests, project.change.guests).guests }), // prettier-ignore
   servers: project.change

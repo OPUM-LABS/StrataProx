@@ -71,6 +71,8 @@ export interface GuestCover {
   days: number | null;
   /** The last run on its server failed, and its newest backup is from before that. */
   missed: boolean;
+  /** The server whose run missed it: it can run on another one by now. '' = none did. */
+  missedOn: string;
   /** Disks its job leaves out. */
   without: readonly string[];
 }
@@ -115,7 +117,7 @@ export function nightRun(read: ServerFacts, cover: readonly GuestCover[]): Night
     here.flatMap((c) => (c.job ? [c.guest.id] : [])),
   );
   if (!run) return null;
-  const missed = here.filter((c) => c.missed);
+  const missed = cover.filter((c) => c.missedOn === read.host);
   const mine = here.filter((c) => c.job);
   const later = (read.backups ?? []).some((b) => b.guest !== null && b.result !== 'failed' && b.end > run.end); // prettier-ignore
   const caughtUp = run.result === 'failed' && missed.length === 0 && later && mine.length > 0 && mine.every((c) => c.newest !== null); // prettier-ignore
@@ -145,15 +147,35 @@ export function coverOf(
   };
   const runs = new Map(reads.map((f) => [f.host, lastRun(f, inJobs(guests, f.host))]));
   const begins = new Map([...runs].map(([host, r]) => [host, r?.result === 'failed' ? beganAt(host, r.end) : null])); // prettier-ignore
+  /**
+   * Guests are moved for maintenance: the server they run on now ended its night well, and had nothing
+   * to do with them. Another one failed since their newest backup, and that one is as old as the night
+   * before it: then they are the ones it missed (round 28).
+   */
+  const missedElsewhere = (guest: LiveGuest, newest: number): string => {
+    const own = runs.get(guest.node);
+    const savedHere = own && own.guest === null && newest >= own.end - RUN_HOURS * 3600;
+    if (savedHere) return '';
+    return (
+      [...runs].find(([host, r]) => {
+        if (host === guest.node || r?.result !== 'failed' || r.guest !== null) return false;
+        const since = (begins.get(host) ?? r.end - RUN_HOURS * 3600) - newest;
+        const ofDay = since % DAY;
+        return since > 0 && since <= 7 * DAY && Math.min(ofDay, DAY - ofDay) <= RUN_HOURS * 3600;
+      })?.[0] ?? ''
+    );
+  };
   return guests.map((guest) => {
     const newest = stored && newestBackup(stored, guest.id);
     const last = runs.get(guest.node);
     const failed = last?.result === 'failed' && (last.guest === null || last.guest === guest.id);
+    const here = Boolean(failed && guest.check?.backup && newest && newest.newest < (begins.get(guest.node) ?? last!.end - RUN_HOURS * 3600)); // prettier-ignore
+    const missedOn = here ? guest.node : guest.check?.backup && newest ? missedElsewhere(guest, newest.newest) : ''; // prettier-ignore
     return {
       ...{ guest, job: guest.check?.backup ?? null, newest },
       worth: worthOf(stored, guest.id, now, daily),
       days: newest ? Math.max(0, Math.floor((now / 1000 - newest.newest) / DAY)) : null,
-      missed: Boolean(failed && guest.check?.backup && newest && newest.newest < (begins.get(guest.node) ?? last!.end - RUN_HOURS * 3600)), // prettier-ignore
+      ...{ missed: missedOn !== '', missedOn },
       without: guest.check?.noBackup ?? [],
     };
   });

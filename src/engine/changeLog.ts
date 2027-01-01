@@ -94,6 +94,7 @@ export function logLines(
     ...(entry.added.length ? [t.added(entry.added.join(', '))] : []),
     ...(entry.removed.length ? [t.removed(entry.removed.join(', '))] : []),
     ...(entry.replaced ? [t.replaced(entry.replaced.kind, entry.replaced.host)] : []),
+    ...(entry.disks ? [t.disks(entry.disks.out.join('; '), entry.disks.in.join('; '))] : []),
     ...(entry.version ? [t.version(entry.version.from, entry.version.to)] : []),
     ...(entry.facts ?? []),
     ...(entry.areas.length && !entry.facts

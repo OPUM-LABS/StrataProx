@@ -12,6 +12,7 @@ import {
   CircleHelp,
   CircleX,
   ExternalLink,
+  type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { diskState } from '../../engine/measuredWear.ts';
@@ -23,7 +24,8 @@ import { serverPlace } from '../../lib/filePlace.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { LineBox } from '../ui/Lines.tsx';
-import { liveWarnings, outNow, problemsOf } from '../../lib/operation.ts';
+import { liveWarnings, problemsOf } from '../../lib/operation.ts';
+import type { ServerIs } from '../../engine/serverState.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
@@ -43,41 +45,37 @@ const th = 'py-1.5 pr-4 text-left text-xs font-medium text-slate-600 dark:text-s
 const td = 'py-2 pr-4 align-top';
 const row = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
 
-const STATE = {
-  online: { icon: CircleCheck, className: 'text-emerald-700 dark:text-emerald-400' },
-  offline: { icon: CircleX, className: 'text-red-700 dark:text-red-400' },
-  unknown: { icon: CircleHelp, className: muted },
-} as const;
+/** Every way a server can be has its sign here; the compiler asks for one that is missing. */
+const STATE: Record<ServerIs, { icon: LucideIcon; className: string }> = {
+  on: { icon: CircleCheck, className: 'text-emerald-700 dark:text-emerald-400' },
+  off: { icon: CircleX, className: 'text-red-700 dark:text-red-400' },
+  dead: { icon: CircleX, className: 'text-red-700 dark:text-red-400' },
+  // Switched off on purpose: no fault, and no riddle either when StrataProx reads through it.
+  out: { icon: Wrench, className: muted },
+  new: { icon: CircleHelp, className: muted },
+  outside: { icon: CircleHelp, className: muted },
+  unread: { icon: CircleHelp, className: muted },
+};
 
 function State({ s }: { s: ServerView }) {
   const t = useT().servers;
   const dates = useDateLocale();
   const { at, doubt } = useDoubt();
-  const out = useProject((p) => p.updateRound?.away !== undefined && outNow(p.updateRound) === s.node && !(s.facts && s.facts.collectedAt > p.updateRound.away)); // prettier-ignore
-  const id = s.online === null ? 'unknown' : s.online ? 'online' : 'offline';
-  // Switched off on purpose: no fault, and no riddle either when StrataProx reads through it.
-  if (out)
-    return (
-      <span className={`inline-flex items-start gap-1.5 font-medium ${muted}`}>
-        <Wrench className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {t.outForWork}
-      </span>
-    );
   // Green is for what holds now. After a failed or old read nobody knows.
-  if (doubt && s.online !== null) {
+  if (doubt && (s.is === 'on' || s.is === 'off')) {
     const when = new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
     return (
       <span className={`inline-flex items-start gap-1.5 font-medium ${muted}`}>
         <CircleHelp className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {t.was[id === 'online' ? 'online' : 'offline'](when)}
+        {t.was[s.is === 'on' ? 'online' : 'offline'](when)}
       </span>
     );
   }
-  const { icon: Icon, className } = STATE[id];
+  const { icon: Icon, className } = STATE[s.is];
   return (
-    <span className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${className}`}>
-      <Icon className="h-4 w-4 shrink-0" aria-hidden />
-      {t.states[id]}
+    <span className={`inline-flex items-start gap-1.5 font-medium ${className}`}>
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      {t.states[s.is]}
     </span>
   );
 }
@@ -127,7 +125,7 @@ function Load({ s }: { s: ServerView }) {
 function Updates({ s }: { s: ServerView }) {
   const t = useT().servers;
   // One that is away tells nothing: what it had then is no longer of use.
-  if (!s.updates || s.online === false) return <span className={muted}>{t.notKnown}</span>;
+  if (!s.updates || s.is !== 'on') return <span className={muted}>{t.notKnown}</span>;
   const { total, restart } = s.updates;
   const open = [total > 0 && t.packages(total), restart && t.restart].filter(Boolean);
   return open.length === 0 ? (

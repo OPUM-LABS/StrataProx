@@ -564,7 +564,7 @@ export const output = {
     priceAria: (item: string) => `Price of one: ${item}`,
     cost: {
       title: 'What it costs',
-      text: 'The prices you enter above, for you and the summary on one page. They are not on the order document and never in a shared link. StrataProx adds no VAT: enter all of them without it, or all with it.',
+      text: 'The prices you enter above, for you and the summary on one page. They are not on the order document, in the package for the new team or in a shared link; the project file and the ZIP with all files hold them. StrataProx adds no VAT: enter all of them without it, or all with it.',
       vat: 'VAT',
       vatIs: { open: 'Not said', without: 'Without VAT', with: 'With VAT' },
       currency: 'Currency',

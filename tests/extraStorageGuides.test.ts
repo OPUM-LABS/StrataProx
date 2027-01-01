@@ -34,8 +34,8 @@ describe('extra storages in the checklist (v1.13 item 5)', () => {
     ]);
     const all = steps(c);
     const at = all.findIndex((s) => s.id === 'storage.extra.nas');
-    expect(all[at]!.commands).toBe(
-      'pvesm add nfs nas --server <NAS-IP> --export /export/nas --content iso,vztmpl,backup',
+    expect(all[at]!.commands).toMatch(
+      /^pvesm add nfs nas --server <NAS-IP> --export \/export\/nas --content iso,vztmpl,backup {3}# --export: the path as the NAS shows it/,
     );
     expect(all[at]!.detail).toContain('ISO');
     expect(all[at - 1]!.phase).toBe('storage');

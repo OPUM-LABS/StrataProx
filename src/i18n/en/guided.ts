@@ -510,6 +510,10 @@ export const guided = {
       title: 'Give the round up',
       text: 'The servers that are done stay updated. This puts the cluster back as it was:',
       nothing: 'The servers that are done stay updated. Nothing has to be put back.',
+      one: 'What was done to the server stays as it is. This puts the cluster back as it was:',
+      oneNothing: 'What was done to the server stays as it is. Nothing has to be put back.',
+      isOff: (host: string) =>
+        `${host} is off: nothing can go back to it yet, and its guests go on where they are. Once it is on and read again, Home, Today and its own page offer to bring them back.`,
       go: 'Give it up',
       goBack: 'It is all put back: give it up',
       goLeave: 'Leave it as it is and give up',

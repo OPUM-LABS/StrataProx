@@ -1,5 +1,5 @@
 import { followsMissing } from '../changeChecks.ts';
-import { offNow } from '../offNow.ts';
+import { offNow } from '../serverState.ts';
 import { plannedJobs } from '../../model/backupTargets.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';

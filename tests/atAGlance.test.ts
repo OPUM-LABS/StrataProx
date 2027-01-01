@@ -80,7 +80,7 @@ describe('a server in one place', () => {
   it('has its address, state, guests and machine from the read', () => {
     const { config, servers } = read();
     const [one] = serverViews(config, servers, 'en');
-    expect(one).toMatchObject({ node: 1, host: 'pve1', online: true, addressRead: true });
+    expect(one).toMatchObject({ node: 1, host: 'pve1', is: 'on', addressRead: true });
     expect(one!.address).toBe(servers['1']!.management!.cidr.split('/')[0]);
     expect(one!.guests!.every((g) => g.node === 'pve1')).toBe(true);
     expect(one!.guestGb).toBe(
@@ -91,7 +91,7 @@ describe('a server in one place', () => {
   it('says what is only planned or not known, instead of zero', () => {
     const [one] = serverViews(createDefaultConfig(), {}, 'en');
     expect(one).toMatchObject({
-      ...{ addressRead: false, online: null, guests: null, guestGb: null, updates: null },
+      ...{ addressRead: false, is: 'unread', guests: null, guestGb: null, updates: null },
       facts: null,
     });
     expect(one!.address).toMatch(/^10\.10\.10\./);

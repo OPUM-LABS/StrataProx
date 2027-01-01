@@ -5,6 +5,7 @@ import type { KnownDead, ProjectConfig } from '../model/schema.ts';
 import type { ChangeNames } from './changeNames.ts';
 import { diskLabel } from './changeNames.ts';
 import { coverOf } from './guestCover.ts';
+import { powers } from './serverState.ts';
 import { allNodes } from './networkRenderer.ts';
 
 /**
@@ -265,7 +266,7 @@ export function livedOn(
   const newest = reads.find((f) => f.guests.list !== null);
   if (!newest) return null;
   const host = servers[String(node)]?.host || allNodes(config).find((n) => n.index === node)?.hostname; // prettier-ignore
-  if (newest.live.online?.includes(host ?? '') !== false)
+  if (powers(servers).of(host ?? '').is !== 'off')
     return newest.guests.list!.filter((g) => g.node === host);
   return knownDead(config, servers, node)?.guests ?? [];
 }

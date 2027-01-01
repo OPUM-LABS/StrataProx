@@ -1,7 +1,7 @@
 import { doneSteps } from '../lib/pausedChange.ts';
 import { installedRamGb } from './collector.ts';
 import { guestStorageIds } from './guestList.ts';
-import { offNow } from './offNow.ts';
+import { goneSince, offNow, powers } from './serverState.ts';
 import { buildChangePlan } from './changePlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -342,11 +342,6 @@ export function guestsBackHome(
   const away = mine.filter((g) => now.get(g.id)?.node !== g.node || !now.get(g.id)?.running);
   return { back: mine.length - away.length, away: away.map((g) => `${g.name || g.id} (${g.id})`), guests: away.map(({ id, name }) => ({ id, name })) }; // prettier-ignore
 }
-
-/** It takes a moment until a server that was told to switch off is off: a read before that says nothing. */
-const GOING_MS = 60_000;
-export const goneSince = (r: Pick<UpdateRound, 'away' | 'since'>): string =>
-  new Date(Date.parse(r.away ?? r.since) + GOING_MS).toISOString();
 
 /** The round after the part at hand is done. */
 export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R {
@@ -691,8 +686,6 @@ export function giveUpBlocks(r: UpdateRound, config: ProjectConfig, servers: Ser
  */
 export function anyServer(config: ProjectConfig, servers: Servers) {
   const list = serverUpdates(config, servers);
-  const online = Object.values(currentReads(servers))
-    .sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
-    .find((f) => f.live.online !== null)?.live.online;
-  return list.find((s) => online?.includes(s.host)) ?? list[0];
+  const { of } = powers(servers);
+  return list.find((s) => of(s.host).is === 'on') ?? list[0];
 }

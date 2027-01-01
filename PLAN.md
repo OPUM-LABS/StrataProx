@@ -1131,6 +1131,24 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **One place that knows, and what round twenty-eight found** (asked 2027-01-01). About two thirds of the
+  findings of four rounds were pages and papers that contradict each other, as each worked out the same fact
+  for itself. Now one place decides and all others ask it: how each server is (`serverStates` in
+  `src/engine/serverState.ts`: on, off, out for work, dead, new, outside, unread; the side with the majority is
+  right), what was begun and not finished (`unfinished` in `src/lib/unfinished.ts`), whether the read is from
+  before the last change (`readBeforeChange`), the servers beside the design (`besideDesign`, `besideOf` in
+  `src/lib/operation.ts`), and what each disk carries (`src/engine/diskRoles.ts`). Whoever shows a server handles
+  every state; the compiler asks for one that is missing. `tests/contradictions.test.ts` plays what happens to a
+  cluster in random order and compares Home, Today, Servers, “Servers vs. design”, the drawing, the handover and
+  the papers after each step, also with what is true; `RUNS=500` plays more, and the number of a run plays it
+  again. Disks: the fields of a repair refuse a disk that carries something else, is in another server or was
+  there before; a wrong one that was pulled is named; a boot disk is replaced once the new one carries the
+  system; the history names both. Also: VLANs stay while a server lacks its new ports, no prices in the package
+  for the new team, a guest without last night's backup keeps its name when it moves, memory half typed is not how
+  the cluster runs, guests of several given-up maintenances. Tests in `tests/diskRoles.test.ts` and
+  `tests/roundTwentyNine.test.ts`. Left for the next step: prices and “ordered” for a change, names and days of
+  the handover in Tasks, the cable between two switches, several people at one computer, and the texts the
+  testers named (REVIEW-UX/round-28, not in git).
 - ✅ **What round twenty-seven found** (asked 2027-01-01). Eight testers; the pretend Ceph refuses to give
   up a disk too early now. Ceph disk: the block stops a disk that still runs, a number of another server does
   nothing, and the step is done only when a disk with another serial number is in the server (`had` in the

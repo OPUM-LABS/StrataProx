@@ -28,7 +28,7 @@ export const lineHelp = {
     },
     offline: {
       means:
-        'The others do not see this server. Its guests stand still, unless HA has started them elsewhere.',
+        'The others do not see this server. What ran on it stands still, unless HA has started it elsewhere; the page of the server names it.',
       todo: 'Look at its screen or its remote maintenance, then at power and network cables. If it hangs, switch it off and on again once.',
     },
     offlineOut: {

@@ -1365,6 +1365,9 @@ export const projects: Translation<typeof en> = {
       earlier: 'Schon vor dieser Änderung anders',
       ticked: (n) => (n === 1 ? 'Ein Schritt ist abgehakt' : `${n} Schritte sind abgehakt`),
       tickedNone: 'Gelesen, aber kein weiterer Schritt ist nachweislich erledigt',
+      offFirst:
+        'Hol ihn zuerst zurück oder ersetz ihn. Nimm bis dahin keinen anderen Server heraus und ändere nichts am Netzwerk.',
+      swapWrong: 'Mit den Disks stimmt noch etwas nicht',
     },
     history: {
       title: 'Abgeschlossene Änderungen',

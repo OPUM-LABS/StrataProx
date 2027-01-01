@@ -7,7 +7,7 @@ import {
   startMaintenance,
 } from '../src/engine/updateRound.ts';
 import { verifyServers } from '../src/engine/verifyServers.ts';
-import { offNow } from '../src/engine/offNow.ts';
+import { offNow } from '../src/engine/serverState.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { whatChanged } from '../src/engine/whatChanged.ts';
 import { portGroups } from '../src/engine/portList.ts';

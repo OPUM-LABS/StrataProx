@@ -1,3 +1,4 @@
+import type { DiskRules } from './diskRoles.ts';
 import { wayOutOfMaintenance } from './billOfMaterials.ts';
 import { plannedServersJack } from '../model/jacks.ts';
 import { portInWords } from './installSheet.ts';
@@ -196,6 +197,8 @@ export interface ChecklistStep {
   erase?: string;
   /** Disks with data to keep: a command that erases takes none of them. */
   keep?: KeptDisk[];
+  /** Of a repair: which disk each field of the commands may take. */
+  diskRules?: DiskRules;
   /** Those it is about, by name, where they are known. */
   disks?: string[];
   /** So many of them are planned: with fewer entered, some are missing. */
@@ -1154,7 +1157,7 @@ const STEPS: StepDef[] = [
       detail: x.t['storage.nas'].detail,
       commands:
         x.c.storage.sharedFileProtocol === 'nfs'
-          ? `pvesm add nfs ${mainStorageId(x.c)} --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --export /export/${nasShare(mainStorageId(x.c))} --content ${mainContent(x.c).join(',')}`
+          ? `pvesm add nfs ${mainStorageId(x.c)} --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --export /export/${nasShare(mainStorageId(x.c))} --content ${mainContent(x.c).join(',')}   ${x.t['storage.extra'].nasPath}`
           : `pvesm add cifs ${mainStorageId(x.c)} --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --share ${nasShare(mainStorageId(x.c))} --username <user> --password --content ${mainContent(x.c).join(',')}`,
     }),
   },
@@ -2397,7 +2400,7 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
         title: t.nasTitle(p.id, nfs ? 'NFS' : 'SMB/CIFS'),
         detail: t.nasDetail(holds),
         commands: nfs
-          ? `pvesm add nfs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --export /export/${nasShare(p.id)} --content ${content}`
+          ? `pvesm add nfs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --export /export/${nasShare(p.id)} --content ${content}   ${t.nasPath}`
           : `pvesm add cifs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --share ${nasShare(p.id)} --username <user> --password --content ${content}`,
       };
     }

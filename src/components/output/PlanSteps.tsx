@@ -4,7 +4,7 @@ import { customerNameOf } from '../../lib/paperCustomer.ts';
 import { fileFor } from '../../engine/scriptFor.ts';
 import { fileSlug } from '../../lib/fileSlug.ts';
 import { reachedByOthers } from '../../engine/serverLoss.ts';
-import { offNow } from '../../engine/offNow.ts';
+import { offNow } from '../../engine/serverState.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { useGuestCover } from '../operation/useGuestCover.ts';
@@ -24,6 +24,7 @@ import { StepsLocked } from './stepsLocked.ts';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useExpert } from '../../lib/expert.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
+import { againstDisk } from '../../engine/diskRoles.ts';
 import { blanksIn, fillBlanks, valuesOf, type Blank } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
 import { Blanks } from './Blanks.tsx';
@@ -197,6 +198,10 @@ export function StepBody({ step: given }: { step: PlanStep }) {
     b === 'CEPH-DISK' &&
     (given.disksPlanned ?? 0) > 0 &&
     (valuesOf(b, values[`${scope} ${b}`] ?? '', given.keep)?.length ?? 0) > given.disksPlanned!;
+  /** A disk that cannot be the one never gets into a command. */
+  const isWrong = (b: Blank) =>
+    given.diskRules !== undefined &&
+    againstDisk(b, values[`${scope} ${b}`] ?? '', given.diskRules, Object.fromEntries(blanks.map((x) => [x, values[`${scope} ${x}`] ?? ''])), locale) !== ''; // prettier-ignore
   const step =
     blanks.length === 0
       ? given
@@ -206,7 +211,10 @@ export function StepBody({ step: given }: { step: PlanStep }) {
             given.commands!,
             // More disks than are missing: one of them is another's, and nobody here can tell which.
             Object.fromEntries(
-              blanks.map((b) => [b, tooMany(b) ? '' : (values[`${scope} ${b}`] ?? '')]),
+              blanks.map((b) => [
+                b,
+                tooMany(b) || isWrong(b) ? '' : (values[`${scope} ${b}`] ?? ''),
+              ]),
             ),
             given.keep,
           ),
@@ -219,6 +227,7 @@ export function StepBody({ step: given }: { step: PlanStep }) {
           of={blanks}
           scope={scope}
           keep={given.keep ?? []}
+          rules={given.diskRules}
           listed={given.disks ?? []}
           planned={given.disksPlanned ?? 0}
         />

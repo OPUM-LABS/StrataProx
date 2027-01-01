@@ -25,7 +25,7 @@ export const lineHelp: Translation<typeof en> = {
     },
     offline: {
       means:
-        'Die anderen sehen diesen Server nicht. Seine Gäste stehen still, ausser HA hat sie anderswo gestartet.',
+        'Die anderen sehen diesen Server nicht. Was darauf lief, steht still, ausser HA hat es anderswo gestartet; die Seite des Servers nennt es.',
       todo: 'Schau auf seinen Bildschirm oder in seine Fernwartung, dann nach Strom und Netzwerkkabeln. Falls er hängt, schalte ihn einmal aus und wieder ein.',
     },
     offlineOut: {

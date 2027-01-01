@@ -512,6 +512,10 @@ export const guided: Translation<typeof en> = {
       title: 'Runde aufgeben',
       text: 'Die fertigen Server bleiben aktualisiert. Das stellt den Cluster zurück, wie er war:',
       nothing: 'Die fertigen Server bleiben aktualisiert. Es muss nichts zurückgestellt werden.',
+      one: 'Was am Server gemacht wurde, bleibt so. Das stellt den Cluster zurück, wie er war:',
+      oneNothing: 'Was am Server gemacht wurde, bleibt so. Es muss nichts zurückgestellt werden.',
+      isOff: (host) =>
+        `${host} ist aus: Noch kann nichts dorthin zurück, und seine Gäste laufen weiter, wo sie sind. Sobald er an ist und neu gelesen wurde, bieten Home, Heute und seine eigene Seite an, sie zurückzuholen.`,
       go: 'Aufgeben',
       goBack: 'Alles ist zurückgestellt: aufgeben',
       goLeave: 'So lassen und aufgeben',

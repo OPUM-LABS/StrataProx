@@ -529,6 +529,8 @@ export const checklist: Translation<typeof en> = {
       'Einmal auf Rechenzentrumsebene hinzufügen; er wird automatisch auf jedem Server eingebunden.',
   },
   'storage.extra': {
+    nasPath:
+      '# --export: der Pfad, wie ihn das NAS zeigt; dieser ist nur ein Vorschlag. Leg die Freigabe zuerst dort an, für die Adressen der Server',
     nasTitle: (id, protocol) => `${id} hinzufügen, die ${protocol}-Freigabe`,
     nasDetail: (holds) =>
       `Darauf liegen ${holds}. Einmal für den ganzen Cluster hinzufügen (Rechenzentrum → Storage); jeder Server bindet sie automatisch ein.`,

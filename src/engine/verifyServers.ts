@@ -1,5 +1,5 @@
 import { plannedHearers } from './notifications.ts';
-import { offNow } from './offNow.ts';
+import { powers, quorateNow, serverStates, type Known } from './serverState.ts';
 import { netAddress } from './networkGenerator.ts';
 import { unplannedNets } from './serverNets.ts';
 import { timeServers } from './timeServers.ts';
@@ -131,18 +131,8 @@ export function verifyServers(
   base: NetworkPlan,
   allReads: Record<string, ServerFacts>,
   locale: Locale = 'en',
-  {
-    out = 0,
-    replacing = 0,
-    newer = [],
-  }: {
-    /** The server a round has taken out on purpose: that it is off is no difference. */
-    out?: number;
-    /** The server an open change puts in place of a dead one: its disks are a later step of it. */
-    replacing?: number;
-    /** Servers that came with a change after that read (lib/onlineNow.ts). */
-    newer?: readonly number[];
-  } = {},
+  /** The project they belong to: which server is out for work, replaced, or newer than the read. */
+  known: Known = {},
 ): VerifyReport {
   const servers = currentReads(allReads);
   const t = MESSAGES[locale].engine.verify;
@@ -175,7 +165,15 @@ export function verifyServers(
   const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
   const cabling = checkCabling(config, base, servers);
   /** Off by now: one line says so, and the rest that follows from it is no difference. */
-  const offHosts = offNow(servers);
+  const states = serverStates({ ...known, config, servers: allReads });
+  const isOf = new Map(states.map((s) => [s.node, s.is]));
+  /** Which reads tell nothing any more: also of a server that was switched off from here since. */
+  const offHosts: ReadonlySet<string> = new Set([
+    ...powers(allReads).off,
+    ...states.filter((s) => s.is === 'out').map((s) => s.host),
+  ]);
+  /** The server an open change puts in place of a dead one: its disks are a later step of it. */
+  const replacing = known.change?.repair?.kind === 'server' ? known.change.repair.node : 0;
   const offIps = new Set([
     ...read.filter((f) => offHosts.has(f.host)).flatMap((f) => f.live.ifaces.flatMap((i) => i.addrs.map((a) => a.split('/')[0]!))), // prettier-ignore
     ...nodes.filter((n) => offHosts.has(n.hostname)).flatMap((n) => base.assignments.flatMap((a) => roleIp(base, a.role, n)?.split('/')[0] ?? [])), // prettier-ignore
@@ -713,14 +711,14 @@ export function verifyServers(
       .filter((f) => !offHosts.has(f.host))
       .filter(
         // One that is off may be out of the cluster already, as while it is replaced.
-        (f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !newer.includes(n.index) && !offHosts.has(n.hostname) && !f.cluster!.nodes.includes(n.hostname)), // prettier-ignore
+        (f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => isOf.get(n.index) !== 'new' && !offHosts.has(n.hostname) && !f.cluster!.nodes.includes(n.hostname)), // prettier-ignore
       );
     /** Of the design, and in no cluster yet: the others are where they belong. */
     /** Added after that read, which cannot know them. */
-    const isNewer = (n: NodeInfo) => newer.includes(n.index);
+    const isNewer = (n: NodeInfo) => isOf.get(n.index) === 'new';
     if (nodes.some(isNewer)) add(cluster, 'cluster.verify', 'unknown', t.notReadYet(nodes.filter(isNewer).map((n) => n.hostname).join(', '))); // prettier-ignore
     const outside = nodes.filter((n) => !isNewer(n) && !offHosts.has(n.hostname) && !read.some((f) => f.host === n.hostname || f.cluster?.nodes.includes(n.hostname))); // prettier-ignore
-    const named = wrong.filter((f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !newer.includes(n.index) && !offHosts.has(n.hostname) && !outside.includes(n) && !f.cluster!.nodes.includes(n.hostname))); // prettier-ignore
+    const named = wrong.filter((f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !isNewer(n) && !offHosts.has(n.hostname) && !outside.includes(n) && !f.cluster!.nodes.includes(n.hostname))); // prettier-ignore
     if (wrong.length > 0 && named.length === 0)
       add(cluster, 'cluster.verify', 'fail', t.notJoinedYet(outside.map((n) => n.hostname).join(', '), name)); // prettier-ignore
     else if (wrong.length > 0)
@@ -732,17 +730,17 @@ export function verifyServers(
       );
     else add(cluster, 'cluster.verify', 'pass', t.clusterOk(name, nodes.length));
     // What one server knows to be wrong counts, whatever another one did not tell.
-    const quorum = read.map((f) => f.live.quorate);
-    if (quorum.includes(false)) add(cluster, 'cluster.verify', 'fail', t.notQuorate);
-    else if (quorum.includes(null)) add(cluster, 'cluster.verify', 'unknown', t.quorumUnknown);
+    const quorum = quorateNow(servers);
+    if (quorum === false) add(cluster, 'cluster.verify', 'fail', t.notQuorate);
+    else if (quorum === null) add(cluster, 'cluster.verify', 'unknown', t.quorumUnknown);
     else add(cluster, 'cluster.verify', 'pass', t.quorate);
-    const lists = read.flatMap((f) => (f.live.online ? [f.live.online] : []));
-    const away = nodes.filter((n) => !isNewer(n) && lists.some((l) => !l.includes(n.hostname)));
-    const off = away.filter((n) => n.index !== out);
-    for (const n of away.filter((x) => x.index === out))
+    const off = nodes.filter((n) => ['off', 'dead'].includes(isOf.get(n.index)!));
+    for (const n of nodes.filter((x) => isOf.get(x.index) === 'out'))
       add(cluster, 'cluster.verify', 'unknown', MESSAGES[locale].engine.change.checks.outNow(n.hostname)); // prettier-ignore
-    if (lists.length === 0) add(cluster, 'cluster.verify', 'unknown', t.onlineUnknown);
-    else if (away.length === 0) add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
+    if (powers(allReads).members === null)
+      add(cluster, 'cluster.verify', 'unknown', t.onlineUnknown); // prettier-ignore
+    else if (states.every((s) => s.is === 'on'))
+      add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
     else if (off.length > 0) {
       add(cluster, 'cluster.verify', 'fail', t.offline(off.map((n) => n.hostname).join(', ')));
       cluster.at(-1)!.offline = true;

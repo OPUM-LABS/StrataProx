@@ -123,8 +123,12 @@ export function cableTables(
           .filter(Boolean)
           .join(' '),
       };
+      // The network of a NAS can be the port's own as well: both its links have to take the same.
+      const untagged = Number(v?.untagged);
+      const nets = [...(v?.tagged ?? []), ...(untagged > 0 ? [untagged] : [])];
+      const mtu = /^(?:nas|san)-/.test(c.key) ? Math.max((c.row ?? usual).mtu, largest(nets)) : (c.row ?? usual).mtu; // prettier-ignore
       return {
-        row: { ...(c.row ?? usual), ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: word.spare }), cable: real ? '' : [!f.guessed && !port && word.noPort, cableWords(config, c, port ?? null, locale)].filter(Boolean).join('; ') }, // prettier-ignore
+        row: { ...(c.row ?? usual), mtu, ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: word.spare }), cable: real ? '' : [!f.guessed && !port && word.noPort, cableWords(config, c, port ?? null, locale)].filter(Boolean).join('; ') }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
         rank: f.guessed && real ? ORDER[c.of] : (port?.number ?? 999),
       };

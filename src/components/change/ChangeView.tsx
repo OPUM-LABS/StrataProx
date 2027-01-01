@@ -1,3 +1,4 @@
+import { OffNote } from './OffNote.tsx';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToElement } from '../../lib/focusField.ts';
@@ -85,6 +86,7 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
         )}
         {!change && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>}
       </header>
+      <OffNote />
       {finished && (
         <Banner
           tone="success"

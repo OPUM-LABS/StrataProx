@@ -9,9 +9,11 @@ const JUST_NOW_MS = 2 * 60_000;
 export function readBeforeChange({
   history,
   servers,
-}: Pick<ProjectData, 'history' | 'servers'>): string | null {
+}: Pick<ProjectData, 'history'> & Partial<Pick<ProjectData, 'servers'>>): string | null {
   const last = lastFinished(history);
-  const reads = Object.values(currentReads(servers)).map((f) => Date.parse(f.collectedAt) || 0);
+  const reads = Object.values(currentReads(servers ?? {})).map(
+    (f) => Date.parse(f.collectedAt) || 0,
+  );
   if (!last || reads.length === 0) return null;
   // Every step was done, and the read that showed it was made a moment before the end.
   const read = Math.max(...reads);

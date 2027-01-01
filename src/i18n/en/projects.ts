@@ -1367,6 +1367,9 @@ export const projects = {
       earlier: 'Different before this change already',
       ticked: (n: number) => (n === 1 ? 'One step is ticked' : `${n} steps are ticked`),
       tickedNone: 'Read, but no further step is proven done',
+      offFirst:
+        'Bring it back or replace it first. Until then take no other server out and change nothing in the network.',
+      swapWrong: 'Something is not right with the disks yet',
     },
     history: {
       title: 'Finished changes',

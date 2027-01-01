@@ -1,13 +1,12 @@
 import { pbsStorageId } from '../../model/backupTargets.ts';
 import { useShown } from '../../store/asItRuns.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { provenKeys, stepsDoneIn, tellsSteps } from '../../engine/scriptSteps.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { verifyServers, type VerifyReport } from '../../engine/verifyServers.ts';
-import { useLocale } from '../../i18n/index.ts';
+import type { VerifyReport } from '../../engine/verifyServers.ts';
 import { runOutput } from '../../lib/serviceApi.ts';
 import type { Deployment } from '../../lib/serviceTypes.ts';
+import { useVerifyReport } from './useVerifyReport.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 
 /**
@@ -21,13 +20,8 @@ export function usePlanTicks(
   const tick = useProject((s) => s.tickSteps);
   const ticks = useProject((s) => s.checklistState);
   const acceptances = useProject((s) => s.riskAcceptances);
-  const network = useNetworkPlan();
   const plan = useDeploymentPlan();
-  const locale = useLocale();
-  const report = useMemo(
-    () => verifyServers(config, network, servers, locale),
-    [config, network, servers, locale],
-  );
+  const report = useVerifyReport();
 
   /** The steps each finished run did, from its output; a new deployment counts from 1 again. */
   const [read, setRead] = useState<{ of: string; steps: ReadonlyMap<number, string[]> }>({

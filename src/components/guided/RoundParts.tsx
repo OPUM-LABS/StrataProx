@@ -1,3 +1,4 @@
+import { serverStates } from '../../engine/serverState.ts';
 import { mostGuestsGone } from '../../lib/operation.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { ArrowLeft, Check } from 'lucide-react';
@@ -240,8 +241,12 @@ export function GiveUp({
   const t = useT().guided.updates.giveUp;
   const servers = useProject((s) => s.servers);
   const [open, setOpen] = useState(false);
-  const blocks = giveUpBlocks(round, config, servers);
+  const all = giveUpBlocks(round, config, servers);
   const node = currentServer(round);
+  const one = round.for === 'maintenance';
+  /** Nobody brings guests back to a server that is off. */
+  const isOff = node !== null && serverStates({ config, servers, updateRound: round }).some((s) => s.node === node && (s.is === 'off' || s.is === 'out')); // prettier-ignore
+  const blocks = isOff ? all.filter((b) => b.on === '') : all;
   const at = { kind, config, node: node ?? round.order[0]!, host: hostOf(node ?? round.order[0]!) };
   if (!open)
     return (
@@ -254,7 +259,10 @@ export function GiveUp({
   return (
     <section className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-4 dark:border-slate-700">
       <h2 className="text-sm font-semibold">{t.title}</h2>
-      <p className="text-sm">{text ?? (blocks.length > 0 ? t.text : t.nothing)}</p>
+      <p className="text-sm">
+        {text ?? (blocks.length > 0 ? (one ? t.one : t.text) : one ? t.oneNothing : t.nothing)}
+      </p>
+      {isOff && <p className="text-sm">{t.isOff(hostOf(node))}</p>}
       {node !== null && blocks.some((b) => b.on !== '') && (
         <RunStep kind={kind} step="back" node={node} host={hostOf(node)}>
           <Blocks blocks={blocks.filter((b) => b.on !== '')} />

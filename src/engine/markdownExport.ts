@@ -11,7 +11,7 @@ import { billOfMaterials, lineText } from './billOfMaterials.ts';
 import { APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL, isHomelab } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
-import type { ProjectData } from '../model/schema.ts';
+import type { ProjectData, ProjectConfig } from '../model/schema.ts';
 import { COLLECTOR_FILENAME } from './collectorScript.ts';
 import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
@@ -57,6 +57,8 @@ export type ExportProject = Pick<
 > & {
   /** The customer the scripts are called after (lib/paperCustomer.ts). */
   whose?: string;
+  /** What an open change wants; only put in by `documentProject`. */
+  target?: ProjectConfig;
 } & Partial<
     Pick<
       ProjectData,
@@ -76,6 +78,7 @@ export type ExportProject = Pick<
       | 'routinesDone'
       | 'ready'
       | 'updateRound'
+      | 'nicRound'
       | 'leftRound'
     >
   >;

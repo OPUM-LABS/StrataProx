@@ -8,7 +8,9 @@ import { documentProject } from '../engine/report/documentProject.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
 import { serviceViews } from '../engine/services.ts';
 import { fillLines } from '../engine/storageFill.ts';
-import type { CheckLine } from '../engine/verifyServers.ts';
+import { verifyServers, type CheckLine, type VerifyReport } from '../engine/verifyServers.ts';
+import { serverStates, type ServerState } from '../engine/serverState.ts';
+import { planNetwork } from '../engine/networkGenerator.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Change, ProjectConfig, ProjectData, Service } from '../model/schema.ts';
@@ -36,6 +38,7 @@ interface Running {
   guests?: ProjectData['guests'];
   updateRound?: ProjectData['updateRound'];
   nicRound?: ProjectData['nicRound'];
+  history?: ProjectData['history'];
   riskAcceptances?: ProjectData['riskAcceptances'];
 }
 
@@ -43,10 +46,7 @@ interface Running {
  * The cluster as it runs. The design may already be ahead of it: an open change, or edits nobody
  * has said anything about, are no fault of the cluster.
  */
-export const runningState = (project: Running) =>
-  documentProject(
-    project.change || !project.asRuns ? project : { ...project, config: project.asRuns },
-  );
+export const runningState = (project: Running) => documentProject(project);
 
 /** The pool the installer of Proxmox VE makes. */
 const SYSTEM_POOL = 'rpool';
@@ -133,8 +133,16 @@ const asAccepted =
   };
 
 /** How the cluster is, from the last read of its servers. Pure. */
-export function operationOf(project: Running, now: number, locale: Locale): Operation {
-  const state = runningState(project);
+export const operationOf = (project: Running, now: number, locale: Locale): Operation =>
+  operationAt(runningState(project), project, now, locale);
+
+/** The same where `state` is the cluster as it runs already, such as in a document. */
+export function operationAt(
+  state: Running,
+  project: Running,
+  now: number,
+  locale: Locale,
+): Operation {
   const reads = currentReads(state.servers);
   const readAt =
     Object.values(reads)
@@ -155,10 +163,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
       ? [
           ...healthLines(state.config, reads, locale, {
             daily: true,
-            replacing: project.change?.repair?.kind === 'server' ? project.change.repair.node : 0,
-            round: !!(project.updateRound ?? project.nicRound),
-            out: outNow(project.updateRound ?? project.nicRound),
-            planOpen: project.change !== undefined,
+            known: project,
           }),
           // Taken down with a dead server and not back yet: no read names them any more.
           ...(project.change?.repair?.kind === 'server'
@@ -179,6 +184,48 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
   };
 }
 
+/**
+ * The servers beside the design, as every page and paper says it: the cluster as it runs, and with
+ * what the project knows of a server that is out, replaced or new.
+ */
+export const besideDesign = (project: Running, locale: Locale): VerifyReport => {
+  const { config, servers } = runningState(project);
+  return besideOf(config, servers, project, project.change ? project.config : null, locale);
+};
+/** The same where `config` is the cluster as it runs already; `target`: what the open change wants. */
+export function besideOf(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  project: Running,
+  target: ProjectConfig | null,
+  locale: Locale,
+): VerifyReport {
+  const report = verifyServers(config, planNetwork(config), servers, locale, project);
+  if (!target || !project.change) return report;
+  // A step that is done is as the change wants it: no deviation, and nothing to take back (round 28).
+  const wanted = verifyServers(target, planNetwork(target), servers, locale, project);
+  const t = MESSAGES[locale].engine.change.checks;
+  return {
+    ...report,
+    servers: report.servers.map((s) => {
+      const there = wanted.servers.find((w) => w.node.hostname === s.node.hostname);
+      if (!there) return s;
+      const lines = s.lines.map((l): CheckLine => {
+        const field = l.go?.field;
+        const still = l.state !== 'fail' || !field || there.lines.some((w) => w.state === 'fail' && w.go?.field === field); // prettier-ignore
+        return still ? l : { state: 'unknown', text: t.byChange(l.text, project.change!.name) };
+      });
+      return { ...s, lines };
+    }),
+  };
+}
+/** How each server of the running cluster is, as every page and paper says it. */
+export function statesOf(project: Running): ServerState[] {
+  const { config, servers } = runningState(project);
+  return serverStates({ ...known(project), config, servers });
+}
+const known = ({ history, change, updateRound, nicRound }: Running) => ({ history, change, updateRound, nicRound }); // prettier-ignore
+
 /** So many missing at once is no clean-up: they are gone, or the read is not whole. */
 const MANY = 3;
 export function mostGuestsGone({
@@ -195,12 +242,6 @@ export function mostGuestsGone({
 function guestsAway(project: Running, locale: Locale): CheckLine[] {
   const x = mostGuestsGone(project);
   return x ? [{ state: 'fail', help: 'guestsGone', text: MESSAGES[locale].output.operation.guestsAway(x.gone, x.there) }] : []; // prettier-ignore
-}
-
-/** The server whose turn it is in an open round, from when its guests have left it; 0 = none. */
-export function outNow(r: ProjectData['updateRound'] | ProjectData['nicRound']): number {
-  if (!r || r.part === 'empty') return 0;
-  return r.order.find((n) => !r.done[String(n)] && !r.skipped.includes(n)) ?? 0;
 }
 
 /** What a read could not tell. */

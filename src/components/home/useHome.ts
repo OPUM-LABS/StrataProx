@@ -6,8 +6,6 @@ import { countReady } from '../../engine/readiness.ts';
 import { useMemo } from 'react';
 import { provenKeys } from '../../engine/scriptSteps.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { useDeployMode } from '../../lib/deployMode.ts';
 import { goToElement } from '../../lib/focusField.ts';
@@ -22,6 +20,7 @@ import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { useToday } from '../operation/useToday.ts';
 import { usePlanTask, type GoToPlan } from '../output/usePlanTask.ts';
+import { useVerifyReport } from '../output/useVerifyReport.ts';
 import { useDeployments } from '../projects/useDeployments.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 
@@ -33,15 +32,10 @@ const goToPlan: GoToPlan = (tab, section) => {
 
 /** Where the deployment plan stands, with what the last read proves: the plan ticks it when it is opened. */
 function useWherePlanStands(deploying: boolean) {
-  const { config, servers } = useShown();
+  const { config } = useShown();
   const ticked = useProject((s) => s.checklistState);
-  const network = useNetworkPlan();
   const plan = useDeploymentPlan();
-  const locale = useLocale();
-  const report = useMemo(
-    () => verifyServers(config, network, servers, locale),
-    [config, network, servers, locale],
-  );
+  const report = useVerifyReport();
   const ticks = useMemo(() => {
     const keys = [...plan.perNode.flat(), ...plan.cluster].map((s) => s.key);
     const proven = provenKeys(keys, report.passing, null, new Map());

@@ -1,3 +1,4 @@
+import { osdId } from '../engine/diskRoles.ts';
 import type { KeptDisk } from '../engine/checklistGenerator.ts';
 
 /**
@@ -63,7 +64,8 @@ export function valuesOf(b: Blank, text: string, keep: readonly KeptDisk[] = [])
   if (b !== 'CEPH-DISK') {
     // The disks that were in the server before are none of them the new one.
     if (b === 'NEW-DISK' && keptDisk(text, keep)) return null;
-    const one = blankValue(text);
+    // The app itself calls it `osd.5`; the commands want the number.
+    const one = b === 'ID' ? (osdId(text)?.toString() ?? null) : blankValue(text);
     return one === null ? null : [one];
   }
   if (isUnclear(text, keep)) return null;

@@ -184,7 +184,7 @@ export async function handoverPackage(
   );
   for (const [path, data] of words) add(path, data);
   if (scan) add(scan.name, scan.data);
-  add(file, serializeProject(project, now));
+  add(file, serializeProject(withoutOwnPrices(project), now));
   for (const f of tables)
     add(`${t.network}/${f.download}`, fileFor(f.download, f.code, whose, locale));
   for (const [path, code] of configuration)
@@ -194,3 +194,11 @@ export async function handoverPackage(
 
 export const packageName = (name: string, locale: Locale): string =>
   `${fileSlug(name)}-${MESSAGES[locale].engine.markdown.package.folder}.zip`;
+
+/** What the company paid, and whom it asked, is not for the new team. */
+function withoutOwnPrices<T extends ProjectData>(project: T): T {
+  const order = { ...project.config.order };
+  delete order.prices;
+  delete order.delivery;
+  return { ...project, config: { ...project.config, order } };
+}

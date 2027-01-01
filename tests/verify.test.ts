@@ -211,15 +211,17 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
   it('reports the cluster: membership, quorum, servers online, Corosync links, Ceph', () => {
     const config = named('ceph-3-node');
     const servers = allRead(config);
-    servers['3']!.live.online = ['pve1', 'pve2'];
+    for (const f of Object.values(servers)) f.live.online = ['pve1', 'pve2'];
     servers['1']!.live.corosyncDown = 2;
     servers['1']!.live.cephHealth = 'HEALTH_WARN';
     const r = check(config, servers);
     expect(r.cluster.filter((l) => l.state === 'fail').map((l) => l.text)).toEqual([
       'Not online: pve3',
-      '1 Corosync link is not connected',
-      'Ceph: HEALTH_WARN',
     ]);
+    // What follows from it is said, and is no fault of its own.
+    const follows = r.cluster.filter((l) => l.state === 'unknown').map((l) => l.text).join('\n'); // prettier-ignore
+    expect(follows).toContain('1 Corosync link is not connected');
+    expect(follows).toContain('Ceph: HEALTH_WARN');
     expect(r.failing).toContain('cluster.verify');
     // Beside the step it says why it is not ticked.
     expect(r.reasons['cluster.verify']!.length).toBeGreaterThan(0);

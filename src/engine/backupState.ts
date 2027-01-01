@@ -1,4 +1,4 @@
-import { offNow } from './offNow.ts';
+import { offNow } from './serverState.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';

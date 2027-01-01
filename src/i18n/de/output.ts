@@ -572,7 +572,7 @@ export const output: Translation<typeof en> = {
     priceAria: (item) => `Stückpreis: ${item}`,
     cost: {
       title: 'Was es kostet',
-      text: 'Die Preise, die du oben einträgst, für dich und die Zusammenfassung auf einer Seite. Sie stehen nicht auf dem Bestelldokument und nie in einem geteilten Link. StrataProx rechnet keine Mehrwertsteuer dazu: Trag alle ohne ein, oder alle mit.',
+      text: 'Die Preise, die du oben einträgst, für dich und die Zusammenfassung auf einer Seite. Sie stehen nicht auf dem Bestelldokument, im Paket für das neue Team oder in einem geteilten Link; die Projektdatei und das ZIP mit allen Dateien enthalten sie. StrataProx rechnet keine Mehrwertsteuer dazu: Trag alle ohne ein, oder alle mit.',
       vat: 'MwSt.',
       vatIs: { open: 'Nicht gesagt', without: 'Ohne MwSt.', with: 'Mit MwSt.' },
       currency: 'Währung',

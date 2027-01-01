@@ -15,7 +15,7 @@ import { hearersSum, plannedHearers, readNotifications } from '../src/engine/not
 import { pointKey } from '../src/engine/report/openPoints.ts';
 import { believed } from '../src/lib/changeNext.ts';
 import { stepOfSetting } from '../src/lib/designSteps.ts';
-import { onlineNow } from '../src/lib/onlineNow.ts';
+import { countStates, serverStates } from '../src/engine/serverState.ts';
 import { orderOfChange } from '../src/lib/orderOfChange.ts';
 import { repairNeeds } from '../src/lib/repairNeeds.ts';
 import { withModel, withPrice } from '../src/model/order.ts';
@@ -286,8 +286,9 @@ describe('a server that was switched off here', () => {
     const p = project();
     const all = Object.keys(p.servers).length;
     const round = { startedAt: '2026-12-19T09:00:00Z', for: 'maintenance', order: [1], done: {}, skipped: [], part: 'update', since: '2026-12-19T09:30:00Z', guests: [] } as never; // prettier-ignore
-    expect(onlineNow(p.config, p.servers, round)).toBe(all);
+    const on = (updateRound: never) => countStates(serverStates({ ...p, updateRound })).on;
+    expect(on(round)).toBe(all);
     const off = { ...(round as object), away: '2099-01-01T00:00:00Z' } as never;
-    expect(onlineNow(p.config, p.servers, off)).toBe(all - 1);
+    expect(on(off)).toBe(all - 1);
   });
 });

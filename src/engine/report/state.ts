@@ -1,14 +1,12 @@
-import { unreadNodes } from '../../lib/onlineNow.ts';
-import { leftKey } from '../changeLog.ts';
+import { readBeforeChange } from '../../lib/readBefore.ts';
+import { unfinished } from '../../lib/unfinished.ts';
 import { haMissing, liveGuests } from '../guestCompare.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
-import { liveWarnings, operationOf, problemsOf } from '../../lib/operation.ts';
+import { besideOf, liveWarnings, operationAt, problemsOf } from '../../lib/operation.ts';
 import { waitingChanges } from '../../lib/pausedChange.ts';
-import { lastFinished } from '../../model/schema.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { hearsFailures, targetsOf } from '../notifications.ts';
-import { verifyServers } from '../verifyServers.ts';
 import { heading, list, note, text, type Context } from './context.ts';
 import type { Block } from './model.ts';
 
@@ -32,7 +30,7 @@ export function brokenNow(c: Context, now: number): string[] {
   const { project, config, locale } = c;
   // The text of a line can hold a command; a paper has no button for it.
   return [
-    ...problemsOf(operationOf({ ...project, config, change: undefined }, now, locale)).map((l) =>
+    ...problemsOf(operationAt({ ...project, config }, project, now, locale)).map((l) =>
       l.text.replace(/ `[^`]+`$/, ''),
     ),
     // Worn disks and the like: the page shows them in the same place.
@@ -62,7 +60,7 @@ export const notOnServers = (c: Context): string[] => differences(c).map((d) => 
 /** The same with the key of each: its text with the addresses, which a short paper does not show. */
 export function differences(c: Context): { text: string; full: string; what: string }[] {
   if (!c.running || newest(c) === 0) return [];
-  const v = verifyServers(c.config, c.plan, readsOf(c), c.locale, { newer: unreadNodes({ config: c.config, servers: c.project.servers ?? {}, history: c.project.history }) }); // prettier-ignore
+  const v = besideOf(c.config, readsOf(c), c.project, c.project.target ?? null, c.locale); // prettier-ignore
   // The same on several servers is one line, also where each has an address of its own.
   const by = new Map<string, { hosts: string[]; texts: string[]; dns: boolean }>();
   const add = (line: string, host?: string, dns = false) => {
@@ -74,7 +72,8 @@ export function differences(c: Context): { text: string; full: string; what: str
       dns,
     });
   };
-  for (const l of v.cluster) if (l.state === 'fail') add(l.text);
+  // That a server is off stands among what is broken already.
+  for (const l of v.cluster) if (l.state === 'fail' && !l.offline) add(l.text);
   for (const s of v.servers)
     for (const l of s.lines) if (l.state === 'fail') add(l.text, s.node.hostname, l.go?.field === 'network.addressing.dnsServer'); // prettier-ignore
   const live = liveGuests(readsOf(c), c.config.cluster.nodeCount)?.guests ?? [];
@@ -109,32 +108,29 @@ const PLANNED_ONLY = 4;
 /** Why this paper is not how the cluster is: an open change, an older state, a read from before. */
 export function stateNotes(c: Context): Block[] {
   const t = MESSAGES[c.locale].engine.report.state;
-  const { change, history } = c.project;
+  const { change } = c.project;
   const day = (at: number | string) =>
     new Intl.DateTimeFormat(TEXT_DATES[c.locale], { dateStyle: 'medium' }).format(new Date(at));
-  const last = lastFinished(history);
+  const before = readBeforeChange(c.project);
   const read = newest(c);
   return [
     ...(c.config.meta.kept ? [note(t.kept(day(c.config.meta.updatedAt)))] : []),
     ...(change ? [note(t.open(change.name, day(change.startedAt)))] : []),
-    // Given up, and part of it is on the servers: nobody sees there what it belongs to.
-    ...(history ?? [])
-      .filter((h) => h.left && !c.project.handover?.points?.[leftKey(h)]?.settled)
-      .map((h) => note(MESSAGES[c.locale].engine.report.handover.changeLeft(h.name, day(h.finishedAt), h.left!, (h.steps ?? []).join('; ')))), // prettier-ignore
+    ...unfinished(c.project).map((u) => {
+      const h = MESSAGES[c.locale].engine.report.handover;
+      switch (u.kind) {
+        case 'strays':
+          return note(MESSAGES[c.locale].home.open.strays(u.strays.guests.length, u.strays.host));
+        case 'leaves':
+          return note(h.leaves(u.host));
+        case 'left':
+          return note(h.changeLeft(u.entry.name, day(u.entry.finishedAt), u.entry.left, (u.entry.steps ?? []).join('; '))); // prettier-ignore
+        case 'undone':
+          return note(t.leftOpen(u.entry.name, u.entry.open, u.entry.steps.join('; ')));
+      }
+    }),
     ...waitingChanges(change).map((w) => note(t.waits(w.change.name, day(w.change.startedAt)))),
-    ...(last && read > 0 && Date.parse(last.finishedAt) > read
-      ? [note(t.readBefore(last.name, day(read)))]
-      : []),
-    // Also the one before, as long as nobody has read the servers since.
-    ...(history ?? [])
-      .filter(
-        (h) =>
-          h.open > 0 &&
-          h.left === undefined &&
-          !c.project.handover?.points?.[leftKey(h)]?.settled &&
-          (h === last || Date.parse(h.finishedAt) > read),
-      ) // prettier-ignore
-      .map((h) => note(t.leftOpen(h.name, h.open, (h.steps ?? []).join('; ')))),
+    ...(before !== null ? [note(t.readBefore(before, day(read)))] : []),
   ];
 }
 

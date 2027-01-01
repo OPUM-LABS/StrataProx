@@ -122,11 +122,11 @@ describe('a maintenance that is given up', () => {
   it('goes on with the same server, or forgets them on purpose', () => {
     const store = moved();
     store.getState().giveUpRound();
-    store.getState().resumeLeft();
+    store.getState().resumeLeft(2);
     expect(store.getState().updateRound).toMatchObject({ for: 'maintenance', part: 'check', order: [2] }); // prettier-ignore
     expect(store.getState().leftRound).toBeUndefined();
     store.getState().giveUpRound();
-    store.getState().forgetLeft();
+    store.getState().forgetLeft(2);
     expect(store.getState().leftRound).toBeUndefined();
   });
 });

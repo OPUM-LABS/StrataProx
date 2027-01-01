@@ -1,6 +1,8 @@
 import { changedSince } from './changeGuests.ts';
 import { wasSwapped } from './diskSwap.ts';
-import { offNow } from './offNow.ts';
+import { swapOf } from './diskRoles.ts';
+import { dataPools } from './poolRepair.ts';
+import { offNow, powers, quorateNow, serverStates, type Known } from './serverState.ts';
 import type { Guest } from '../model/guests.ts';
 import {
   checkGuest,
@@ -104,7 +106,7 @@ export function backupLines(
   // A job runs on the server where the guest is.
   const cover = coverOf(list, all, now);
   for (const f of [...all].sort((a, b) => a.host.localeCompare(b.host))) {
-    if (!list.some((g) => g.node === f.host && g.check?.backup)) continue;
+    if (!list.some((g) => g.node === f.host && g.check?.backup) && !cover.some((c) => c.missedOn === f.host)) continue; // prettier-ignore
     if (!f.backups) {
       lines.push({ state: 'unknown', help: 'oldKey', text: t.backupsUnread(f.host) });
       continue;
@@ -184,12 +186,13 @@ export function healthLines(
     daily = false,
     round = false,
     replaced = false,
-    replacing = 0,
-    out = 0,
-    planOpen = false,
+    known = {},
   }: {
-    /** A change is open, whose steps ask Ceph to hold still. */
-    planOpen?: boolean;
+    /**
+     * The project they belong to: which server is out for work or newer than the read, and, where
+     * `change` is given, which one is being replaced and that its steps ask Ceph to hold still.
+     */
+    known?: Known;
     failed?: Repair | undefined;
     during?: Change;
     /** How the cluster is, not whether a change went well: a server may be still to join. */
@@ -198,24 +201,28 @@ export function healthLines(
     round?: boolean;
     /** The dead server was taken out: the one that answers is the new one. */
     replaced?: boolean;
-    /** The server a round has taken out on purpose: that it is off is no fault. */
-    out?: number;
-    /** The server an open change replaces: nobody may switch it on again. */
-    replacing?: number;
   } = {},
 ): CheckLine[] {
+  const states = new Map(
+    serverStates({ ...known, config, servers: reads }).map((s) => [s.node, s.is]),
+  );
+  /** Nobody may switch it on again. */
+  const replacing = known.change?.repair?.kind === 'server' ? known.change.repair.node : 0;
+  const isRound = round || !!(known.updateRound ?? known.nicRound);
+  const isOut = [...states.values()].includes('out');
+  const planOpen = known.change !== undefined;
   const t = MESSAGES[locale].engine.change.checks;
   const nodes = allNodes(config);
   const dead = failed?.kind === 'server' ? failed.node : 0;
   const all = newestFirst(reads);
   const members = all[0]?.cluster?.nodes ?? [];
-  const known = during && new Set(allNodes(during.before).map((n) => n.hostname));
+  const met = during && new Set(allNodes(during.before).map((n) => n.hostname));
   const gone = during?.repair?.kind === 'server' ? during.repair.node : 0;
   const expected = nodes.filter((n) =>
-    known
+    met
       ? n.index === gone
         ? reads[String(n.index)] !== undefined
-        : known.has(n.hostname) || members.includes(n.hostname)
+        : met.has(n.hostname) || members.includes(n.hostname)
       : n.index !== dead,
   );
   if (all.length === 0) return [{ state: 'unknown', text: t.notRead }];
@@ -227,15 +234,14 @@ export function healthLines(
   const lost = during?.repair?.kind === 'server' ? gone : dead;
   const old = nodes.find((n) => n.index === lost)?.hostname;
   // Up to the step that takes it out this is the old one: then there is nothing to replace.
-  if (old && !replaced && all[0]!.live.online?.includes(old))
+  if (old && !replaced && powers(reads).members?.includes(old))
     lines.push({ state: 'unknown', text: t.answersAgain(old) });
   if (nodes.length > 1) {
-    const quorum = all.map((f) => f.live.quorate);
-    if (quorum.some((q) => q === false))
-      lines.push({ state: 'fail', help: 'notQuorate', text: t.notQuorate });
-    else if (quorum.includes(null)) lines.push({ state: 'unknown', text: t.quorumUnknown });
+    const quorum = quorateNow(reads);
+    if (quorum === false) lines.push({ state: 'fail', help: 'notQuorate', text: t.notQuorate });
+    else if (quorum === null) lines.push({ state: 'unknown', text: t.quorumUnknown });
     else lines.push({ state: 'pass', text: t.quorate });
-    const online = all.map((f) => f.live.online).find((o) => o !== null);
+    const online = powers(reads).members;
     // One that never joined is not offline: the cluster is still being built.
     const inside = new Set(all.flatMap((f) => f.cluster?.nodes ?? []));
     const outside = daily && inside.size > 0 ? expected.filter((n) => !inside.has(n.hostname)) : [];
@@ -245,14 +251,18 @@ export function healthLines(
         text: t.notJoined(outside.map((n) => n.hostname).join(', ')),
       });
     const away = online
-      ? expected.filter((n) => !online.includes(n.hostname) && !outside.includes(n))
+      ? expected.filter(
+          (n) => !['on', 'new'].includes(states.get(n.index)!) && !outside.includes(n),
+        )
       : [];
     // With a server off, the links to it are down as well: that is no other fault.
     missing = away.length;
-    const off = away.filter((n) => n.index !== replacing && n.index !== out);
-    for (const { hostname: host } of away.filter((n) => n.index === out))
+    const off = away.filter((n) => n.index !== replacing && states.get(n.index) !== 'out');
+    for (const { hostname: host } of away.filter((n) => states.get(n.index) === 'out'))
       lines.push({ state: 'unknown', aside: true, host, text: t.outNow(host) });
-    for (const { hostname: host } of away.filter((n) => n.index === replacing))
+    for (const { hostname: host } of away.filter(
+      (n) => n.index === replacing && states.get(n.index) !== 'out',
+    ))
       lines.push({ state: 'fail', help: 'offlineOut', host, text: t.offline(host) });
     if (off.length > 0)
       lines.push({
@@ -281,15 +291,14 @@ export function healthLines(
   if (hasCeph(config)) {
     // Disks of the plan that are not in Ceph: nothing gets well by waiting for it.
     const osds = all.find((f) => f.cephCluster)?.cephCluster?.osds;
-    const there = all.map((f) => f.live.online).find((o) => o !== null);
     const lacks =
       !osds || !(daily || (during?.repair?.kind === 'server' && replaced))
         ? []
         : expected.flatMap((n) => {
-            if (there?.includes(n.hostname) === false || !reads[String(n.index)]) return [];
+            if (states.get(n.index) !== 'on' || !reads[String(n.index)]) return [];
             const has = osds.filter((o) => o.host === n.hostname).length;
             const want = osdLayout(config, n.index).osdsPerNode;
-            return has < want ? [{ host: n.hostname, has, want, next: n.index === replacing }] : [];
+            return has < want ? [{ host: n.hostname, has, want, next: n.index === replacing || (known.change?.repair?.kind === 'osd' && known.change.repair.node === n.index) }] : []; // prettier-ignore
           });
     /** The plan of the repair puts them in: that they are not there yet is its next step. */
     const next = during?.repair?.kind === 'server';
@@ -314,16 +323,19 @@ export function healthLines(
     // The disks and the monitor of that server are missing with it: one fault, not two.
     else if (
       // With a server off for the work on it this is so during a change as well.
-      (daily || (out > 0 && missing > 0)) &&
+      (daily || (isOut && missing > 0)) &&
       (missing > 0 || replacing > 0) &&
       !failed &&
-      (!during || out > 0) &&
+      (!during || isOut) &&
       followsMissing(health, problems)
-    )
+    ) {
       lines.push({ state: 'unknown', aside: true, text: (missing > 0 ? t.cephFollows : t.cephFollowsNew)(`${health}${what}`) }); // prettier-ignore
-    else if (onlyNoout)
+      // It does not go by itself once the server is back.
+      if (told.includes(NOOUT) && !isRound && !planOpen)
+        lines.push({ state: 'fail', help: 'noout', text: t.cephNooutLeft });
+    } else if (onlyNoout)
       lines.push(
-        round
+        isRound
           ? { state: 'pass', text: t.cephNoout }
           : { state: 'fail', help: 'noout', text: t.cephNooutLeft },
       );
@@ -426,6 +438,11 @@ export function provenSteps(
       return !live || (host !== undefined && live.node !== host) || netsApart(g, live, networks).length === 0; // prettier-ignore
     });
 
+  /** The right disk went out, and no other one. */
+  const swapWell = (host: string): boolean => {
+    const swap = swapOf(change, reads[String(indexOf(host))]);
+    return !swap || (swap.lost.length === 0 && swap.missed === null);
+  };
   const proves = (s: PlanStep): boolean => {
     const m = /^change\.(.+)$/.exec(s.id)?.[1] ?? '';
     const part = (re: RegExp) => re.exec(m)?.[1];
@@ -476,9 +493,20 @@ export function provenSteps(
       const moved = [...ids, ...idsOf(/^(?:qm|pct) migrate (\d+) /)];
       return back(host) && moved.length > 0 && moved.every((id) => everybody.some((g) => g.id === id && g.node === host)) && runs(idsOf(/^(?:qm|pct) start (\d+)/)); // prettier-ignore
     }
+    host = part(/^repair\.(.+)\.boot$/);
+    // The system runs from one disk as well: that the new one carries it is the proof.
+    if (host) return swapOf(change, reads[String(indexOf(host))])?.inUse === true && swapWell(host);
+    const pool = /^repair\.(.+)\.pool\.(find|swap|replace|wait)$/.exec(m);
+    if (pool) {
+      const f = reads[String(indexOf(pool[1]!))];
+      const swap = swapOf(change, f);
+      if (!swap || swap.in.length === 0 || !swapWell(pool[1]!)) return false;
+      if (pool[2] === 'replace') return swap.inUse;
+      return pool[2] !== 'wait' || (swap.inUse && dataPools([f!]).some((p) => p.name === change.repair?.pool && p.well === true)); // prettier-ignore
+    }
     host = part(/^repair\.(.+)\.osd$/);
     // As many as before run before it as well: only another disk in the server proves it.
-    if (host) return wasSwapped(change, reads[String(indexOf(host))]) === true && osdsUp(host) === planned(host) && newest.live.cephHealth === 'HEALTH_OK'; // prettier-ignore
+    if (host) return wasSwapped(change, reads[String(indexOf(host))]) === true && swapWell(host) && osdsUp(host) === planned(host) && newest.live.cephHealth === 'HEALTH_OK'; // prettier-ignore
     host = part(/^upgrade\.(pve\S*|.+)$/);
     const upgraded = host && indexOf(host) ? reads[String(indexOf(host))] : undefined;
     if (upgraded) return Number(upgraded.pveVersion.split('.')[0]) === target.meta.pveVersion;
@@ -575,13 +603,13 @@ export function notAsPlanned(
   servers: Reads,
   planned: readonly Guest[],
   locale: Locale,
-  /** The server a round has taken out on purpose. */
-  out = 0,
+  /** The project it belongs to. */
+  known: Known = {},
 ): { mine: CheckLine[]; earlier: CheckLine[] } {
   const reads = readsSince(servers, startOf(change));
   if (Object.keys(reads).length === 0) return { mine: [], earlier: [] };
   const wrong = (c: ProjectConfig) => {
-    const v = verifyServers(c, planNetwork(c), reads, locale, { out });
+    const v = verifyServers(c, planNetwork(c), reads, locale, known);
     return [...v.cluster, ...v.servers.flatMap((s) => s.lines.map((l) => ({ ...l, text: `${s.node.hostname}: ${l.text}` })))].filter((l) => l.state === 'fail'); // prettier-ignore
   };
   // What the failed part had is what a repair brings back: missing after it, it is not done. Only what

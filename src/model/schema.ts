@@ -2348,6 +2348,20 @@ const PlainChangeSchema = z.object({
    * them proves that it was replaced. Missing = not read, or begun before this was kept.
    */
   had: z.array(z.string().max(128)).max(512).optional(),
+  /** What each of them carried (engine/diskRoles.ts): a wrong one that was pulled is noticed. */
+  disksWere: z
+    .array(
+      z.object({
+        name: z.string().max(64),
+        serial: z.string().max(128),
+        label: z.string().max(400),
+        what: z.enum(['system', 'ceph', 'pool', 'data', 'unclear', 'free']),
+        of: z.string().max(255),
+        ill: z.literal(true).optional(),
+      }),
+    )
+    .max(512)
+    .optional(),
   /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the
    * target. Cancelling puts it back in its place.
@@ -2431,6 +2445,8 @@ export const ChangeLogSchema = z.object({
   added: z.array(z.string().max(64)).max(MAX_NODES),
   removed: z.array(z.string().max(64)).max(MAX_NODES),
   replaced: z.object({ kind: RepairSchema.shape.kind, host: z.string().max(64) }).optional(),
+  /** Of a disk that was replaced: which went out and which came in, as their labels say. */
+  disks: z.object({ out: z.array(z.string().max(400)).max(64), in: z.array(z.string().max(400)).max(64) }).optional(), // prettier-ignore
   version: z.object({ from: z.number(), to: z.number() }).optional(),
   areas: z.array(z.enum(CHANGE_AREAS)).max(CHANGE_AREAS.length),
   /** What was different afterwards, `VLANs: 30 → 30, 230`, in the language of that day. */

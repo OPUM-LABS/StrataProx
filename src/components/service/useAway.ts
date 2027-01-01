@@ -1,6 +1,7 @@
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useEffect, useMemo } from 'react';
-import { currentServer, goneSince } from '../../engine/updateRound.ts';
+import { currentServer } from '../../engine/updateRound.ts';
+import { goneSince, powers } from '../../engine/serverState.ts';
 import { serverAddress } from '../../engine/roundScript.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { runningState } from '../../lib/operation.ts';
@@ -41,7 +42,8 @@ export function useAway({ cluster, failed, busy, read }: Reading): string {
     if (work?.for !== 'maintenance' || work.part !== 'update') return '';
     if (host !== '') return attempt;
     const name = allNodes(config).find((n) => n.index === currentServer(work))?.hostname ?? '';
-    return Object.values(servers).filter((f) => f.host !== name && f.collectedAt > work.since && f.live.online?.includes(name) === false).map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
+    const now = powers(servers).of(name);
+    return now.is === 'off' && now.at > work.since ? now.at : '';
   }, [work, host, attempt, servers, config]);
   useEffect(() => {
     if (!canEdit || !work || seen === '' || seen <= (work.away ?? '') || seen <= work.since) return;

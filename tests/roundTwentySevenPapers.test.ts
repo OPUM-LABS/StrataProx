@@ -10,7 +10,7 @@ import { reportMarkdown } from '../src/engine/report/markdown.ts';
 import { withServerPortOn } from '../src/engine/serverCabling.ts';
 import { whatChanged } from '../src/engine/whatChanged.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
-import { unreadYet } from '../src/lib/onlineNow.ts';
+import { countStates, serverStates } from '../src/engine/serverState.ts';
 import { groupActivity } from '../src/lib/activityGroups.ts';
 import { halfDone } from '../src/lib/projectHome.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -138,6 +138,7 @@ describe('the pages about servers', () => {
   it('do not call a new server down that nobody has read', () => {
     const p = cluster();
     for (const f of Object.values(p.servers)) f.collectedAt = '2027-01-01T07:00:00.000Z';
+    const unreadYet = (x: typeof p) => countStates(serverStates(x)).new;
     expect(unreadYet(p)).toBe(0);
     p.config.cluster.nodeCount++;
     expect(unreadYet(p)).toBe(0);

@@ -2,7 +2,6 @@ import { ArrowDown } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   offBefore,
-  goneSince,
   changeStepFor,
   afterUpdate,
   guestsBackHome,
@@ -29,6 +28,7 @@ import {
   type ServerUpdates,
   type RoundGuest,
 } from '../../engine/updateRound.ts';
+import { goneSince } from '../../engine/serverState.ts';
 import { serverAddress } from '../../engine/roundScript.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useExpert } from '../../lib/expert.ts';
@@ -789,7 +789,9 @@ function After({
       record('maintenance', localDay(), { title, who: who.trim() });
       say(title);
     }
-    setRound(undefined);
+    // Finished with guests elsewhere: that is remembered, as when it is given up.
+    if (out && home && home.away.length > 0) projectStore.getState().giveUpRound();
+    else setRound(undefined);
     // It was a step of the change: there it goes on, and there the next server waits.
     if (out && changeStepFor(projectStore.getState(), round.order[0]!, 'en')) return void (window.location.hash = toHash({ view: 'change' })); // prettier-ignore
     onDone();

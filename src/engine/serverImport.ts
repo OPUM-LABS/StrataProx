@@ -372,7 +372,15 @@ export function takeFromServer(
   } else if (what === 'serverNets') {
     return withServerNets(next, node, facts);
   } else {
-    const comp = computeOf(facts, sharing(config, node, known));
+    const others = sharing(config, node, known);
+    const comp = computeOf(facts, others);
+    // Of a cluster that runs, one unlike the others is written down as what it is: the smallest of
+    // all would leave everything as it was, and the button did nothing (round 28).
+    if (config.meta.running && others.length > 0 && comp.differ && facts.cpu && facts.memGib) {
+      const own = hardwareOf(facts.cpu, facts.memGib);
+      next.cluster.compute.nodes = { ...next.cluster.compute.nodes, [String(node)]: own };
+      return next;
+    }
     const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;
     if (comp.coresPerSocket) compute.coresPerSocket = comp.coresPerSocket;
     if (comp.sockets) compute.socketsPerNode = comp.sockets;

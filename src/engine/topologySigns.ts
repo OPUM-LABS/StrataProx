@@ -1,3 +1,4 @@
+import { serverStates, type Known } from './serverState.ts';
 import { switchFaces } from './switchFaces.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -240,6 +241,8 @@ export function liveState(
   plan: NetworkPlan,
   servers: Record<string, ServerFacts>,
   locale: Locale = 'en',
+  /** The project they belong to. */
+  known: Known = {},
 ): LiveState | null {
   const reads = currentReads(servers);
   const facts = Object.values(reads);
@@ -250,24 +253,23 @@ export function liveState(
   const unread: string[] = [];
   let down = 0;
   const away = new Set<number>();
+  const states = new Map(serverStates({ ...known, config, servers }).map((s) => [s.node, s.is]));
   let links = 0;
   const inactive = new Map<string, string[]>();
   for (const n of allNodes(config)) {
     const own = reads[String(n.index)];
     const host = own?.host || n.hostname;
-    // The other members say whether it is there; the newest one that knows it counts.
-    const witness = facts
-      .filter((f) => f.live.online && f.cluster?.nodes.includes(host))
-      .sort((a, b) => at(b) - at(a))[0];
-    if (witness && !witness.live.online!.includes(host)) {
+    const is = states.get(n.index)!;
+    if (is === 'off' || is === 'dead' || is === 'out') {
       down++;
       away.add(n.index);
-      signs.push({ kind: 'down', text: t.server(host), place: { on: 'server', node: n.index } });
+      const text = is === 'out' ? MESSAGES[locale].engine.change.checks.outNow(host) : t.server(host); // prettier-ignore
+      signs.push({ kind: 'down', text, place: { on: 'server', node: n.index } });
       // Its links and storages went with it, and its own read is from before.
       continue;
     }
     if (!own) {
-      if (!witness) unread.push(host);
+      if (is !== 'on') unread.push(host);
       continue;
     }
     for (const link of planForNode(config, n.index, plan).links) {

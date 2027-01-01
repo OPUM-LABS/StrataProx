@@ -1,12 +1,13 @@
+import { useRunning } from './useRunning.ts';
 import { StraysNote } from './StraysNote.tsx';
-import { onlineNow, unreadYet } from '../../lib/onlineNow.ts';
+import { countStates, isTold } from '../../engine/serverState.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { countReady, withoutBackups } from '../../engine/readiness.ts';
 import { ArrowRight, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
-import { problemsOf } from '../../lib/operation.ts';
+import { problemsOf, statesOf } from '../../lib/operation.ts';
 import { hasService } from '../../lib/service.ts';
 import { goToPart, type Part } from '../../lib/places.ts';
 import { urgencyOf, type Level } from '../../lib/verdict.ts';
@@ -53,12 +54,10 @@ function Glance({ day }: { day: Day }) {
   const dates = useDateLocale();
   const n = day.counts;
   const { readAt } = day.state;
-  const servers = useProject((s) => s.servers);
-  const config = useProject((s) => s.config);
-  const round = useProject((s) => s.updateRound);
-  const online = useMemo(() => onlineNow(config, servers, round), [config, servers, round]);
-  const history = useProject((s) => s.history);
-  const unread = useMemo(() => unreadYet({ config, servers, history }), [config, servers, history]);
+  const known = useRunning();
+  const states = useMemo(() => statesOf(known), [known]);
+  const online = isTold(states) ? countStates(states).on : null;
+  const unread = countStates(states).new;
   const wrong = problemsOf(day.state);
   const health = wrong.filter((l) => day.state.health.includes(l));
   /** As the list below counts them: with what the design check says of the servers. */

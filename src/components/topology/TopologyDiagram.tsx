@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { onServers } from '../../engine/onServers.ts';
 import { useNotThere } from '../wizard/useNotThere.ts';
 import { SideScroll } from '../ui/SideScroll.tsx';
@@ -166,9 +167,10 @@ export function TopologyDiagram({
     return () => observer.disconnect();
   }, [layoutWidth]);
   const layout = layoutWidth ?? width;
+  const project = useProject(useShallow(({ updateRound, nicRound, history, change }) => ({ updateRound, nicRound, history, change }))); // prettier-ignore
   const live = useMemo(
-    () => liveState(config, plan, servers, locale),
-    [config, plan, servers, locale],
+    () => liveState(config, plan, servers, locale, project),
+    [config, plan, servers, locale, project],
   );
   const backupServer = useProject((s) => s.backupServer);
   const topo = useMemo(

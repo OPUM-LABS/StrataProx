@@ -442,6 +442,7 @@ export const change: Translation<typeof en> = {
     stillOut: (host) =>
       `${host} ist noch draussen: Seine Gäste sind anderswo, und Ceph soll stillhalten. Beende zuerst seine Wartung.`,
     poolStillIll: (pool) => `Dem Pool ${pool} fehlt noch eine Disk, oder er hat Fehler`,
+    byChange: (what, change) => `${what}: so will es die offene Änderung „${change}“`,
     sameDisks: (host) => `${host} hat noch dieselben Disks wie zu Beginn, keine davon ist neu`,
     readSays: (what) => `Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
     osdsNext: (host, has, want) =>
@@ -461,6 +462,36 @@ export const change: Translation<typeof en> = {
     ha: 'Hochverfügbarkeit',
     onboot: 'beim Booten starten',
   },
+  disks: {
+    use: (what, pool) =>
+      ({
+        system: 'auf ihr lag das System',
+        ceph: 'sie ist in Ceph',
+        pool: `sie ist im Pool ${pool}`,
+        data: 'auf ihr liegen Daten',
+        unclear: 'niemand weiss, was darauf ist',
+        free: 'sie war frei',
+      })[what],
+    lost: (disk, host, use) =>
+      `${disk} ist nicht mehr in ${host}, und sie war nicht die, die ersetzt wird (${use}): Setz sie wieder ein`,
+    missed: (ill, host, gone) =>
+      `${ill} meldet Probleme und ist noch in ${host}; stattdessen kam ${gone} heraus`,
+    empty: (disks, host) =>
+      `Die neue Disk in ${host} trägt noch nicht, was die alte trug: ${disks}`,
+    swapNow: (host) =>
+      `Beim Lesen war noch keine neue Disk in ${host}. Sobald die alte nicht mehr gebraucht wird, tausch sie aus und lies neu.`,
+    onlyNumber: 'Nur die Nummer, etwa 5',
+    noOsd: (id) => `Beim letzten Lesen gab es kein osd.${id}.`,
+    otherOsd: (id, host) => `osd.${id} ist eine Disk von ${host}, und dort läuft sie.`,
+    byId: 'Gib ihren Namen aus /dev/disk/by-id an, mit der Seriennummer: Ein kurzer Name kann nach dem nächsten Start der einer anderen Disk sein.',
+    carries: (disk, use) => `Nicht diese: ${disk}. Beim letzten Lesen: ${use}.`,
+    wasThere: (disk, use) =>
+      `Diese war schon im Server, als die Reparatur begann, ist also nicht die neue: ${disk} (${use}).`,
+    inOther: (serial, host) => `Beim letzten Lesen war ${serial} in ${host}.`,
+    twice: 'In beiden Feldern steht dieselbe Disk: Eine davon läuft, die andere ist ausgefallen.',
+    works: (disk, ill) =>
+      `Diese läuft: ${disk}. Dem Pool fehlt schon eine Disk, und Probleme meldet ${ill}.`,
+  },
   log: {
     added: (hosts) => `Hinzugefügt: ${hosts}`,
     removed: (hosts) => `Entfernt: ${hosts}`,
@@ -472,6 +503,7 @@ export const change: Translation<typeof en> = {
           : kind === 'osd'
             ? `Ceph-Disk auf ${host} ersetzt`
             : `Boot-Disk auf ${host} ersetzt`,
+    disks: (out, come) => `Heraus: ${out || 'nicht gelesen'}. Hinein: ${come}`,
     version: (from, to) => `Proxmox VE ${from} → ${to}`,
     also: (areas) => `Geändert: ${areas}`,
     areas: {
@@ -1255,6 +1287,8 @@ export const change: Translation<typeof en> = {
       `# ${sw}${port ? `, Port ${port}` : ''}${what ? ` (${what})` : ''}: ${vlans}`,
     portNone: 'kein VLAN mehr eingestellt',
     switchRemoveTitle: 'Die alten VLANs von den Switch-Trunks entfernen',
+    switchRemoveWaits: (hosts) =>
+      `Noch nicht: ${hosts} kann das neue Netzwerk nicht bekommen, wie der Schritt dafür sagt, und nutzt die alten VLANs weiter. Sobald jener Schritt eine Datei hat, nennt dieser die Ports.`,
     switchRemoveDetail:
       'Zuletzt: sobald kein Server und kein Gast diese VLANs mehr nutzt, sie von den Trunks zu den Servern nehmen.',
     sdnTitle: 'Die SDN-Zone und ihre VNets anlegen',
@@ -1323,6 +1357,8 @@ export const change: Translation<typeof en> = {
     cardsTitle: (host) => `Die Namen der Netzwerkkarten von ${host} berichtigen`,
     cards: (host, names) =>
       `Laut letztem Lesen hat ${host} kein ${names}: Seine Karten heissen anders als in der Planung. Mit dieser Datei verlöre er sein Netzwerk, darum gibt StrataProx keine. Trag die Namen, die er hat, unter Netzwerk → Namen der Netzwerkports ein, oder lies die Server neu aus, falls die Karten seither umbenannt wurden.`,
+    cardsFew: (host, names) =>
+      `Laut letztem Lesen hat ${host} weniger Netzwerkports als die Planung: ${names} fehlt darin. Bestell die Karte und bau sie zuerst ein, dann lies die Server neu. Oder nimm diese Ports unter Netzwerk → Serverports aus der Planung. Bis dahin gibt StrataProx keine Datei, denn damit verlöre ${host} sein Netzwerk.`,
     cardsList: '# die Namen, die die Karten haben',
     minutesLabel: 'Sicherheitsnetz: altes Netzwerk zurücklegen nach (Minuten)',
     pending:

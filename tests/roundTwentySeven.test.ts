@@ -136,7 +136,7 @@ describe('a flag the plan sets itself', () => {
       f.live.cephHealth = 'HEALTH_WARN';
       f.cephCluster!.problems = ['norebalance flag(s) set'];
     }
-    const state = (planOpen: boolean) => healthLines(p.config, p.servers, 'en', { daily: true, planOpen }).find((l) => /norebalance/.test(l.text))?.state; // prettier-ignore
+    const state = (planOpen: boolean) => healthLines(p.config, p.servers, 'en', { daily: true, known: planOpen ? { change: {} as never } : {} }).find((l) => /norebalance/.test(l.text))?.state; // prettier-ignore
     expect([state(true), state(false)]).toEqual(['unknown', 'fail']);
   });
 });

@@ -1,9 +1,5 @@
-import { unreadNodes } from '../../lib/onlineNow.ts';
 import { halfDone } from '../../lib/projectHome.ts';
 import { readBeforeChange } from '../../lib/readBefore.ts';
-import { planNetwork } from '../../engine/networkGenerator.ts';
-import { verifyServers } from '../../engine/verifyServers.ts';
-import { outNow, runningState } from '../../lib/operation.ts';
 import { checkSummary } from '../output/checkSummary.ts';
 import { useMemo } from 'react';
 import { readiness } from '../../engine/readiness.ts';
@@ -11,7 +7,7 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { useT } from '../../i18n/index.ts';
 import { endsDue } from '../../lib/fileEnds.ts';
-import { liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
+import { besideDesign, liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
 import { openRounds } from '../../lib/openRounds.ts';
 import { reviewDue } from '../../lib/risks.ts';
 import { dueNow, localDay } from '../../lib/routines.ts';
@@ -30,6 +26,7 @@ import {
   useRoutines,
 } from './useOperation.ts';
 import { useOperationCounts } from './useOperationCounts.ts';
+import { useRunning } from './useRunning.ts';
 import { useThen } from './useThen.ts';
 
 /** Everything that decides how the day begins, worked out once for the sentence and the list. */
@@ -47,16 +44,10 @@ export function useToday() {
   const t = useT();
   const counts = useOperationCounts('operation');
   const attacked = counts.security?.attacked ?? 0;
-  const { config, servers, change, asRuns, history } = project;
   /** What of the design is not like that on the servers, each once, as “Servers vs. design” says. */
-  const out = outNow(project.updateRound ?? project.nicRound);
-  const differs = useMemo(() => {
-    const runs = runningState({ config, servers, change, asRuns });
-    const replacing = change?.repair?.kind === 'server' ? change.repair.node : 0;
-    const report = verifyServers(runs.config, planNetwork(runs.config), runs.servers, 'en', { out, replacing, newer: unreadNodes({ config: runs.config, servers: runs.servers, history }) }); // prettier-ignore
-    // That a server is off stands on top already, as what it is.
-    return checkSummary(report, 0).differs.filter((l) => !l.offline).length;
-  }, [config, servers, change, asRuns, out, history]);
+  const known = useRunning();
+  // That a server is off stands on top already, as what it is.
+  const differs = useMemo(() => checkSummary(besideDesign(known, 'en'), 0).differs.filter((l) => !l.offline).length, [known]); // prettier-ignore
   return useMemo(() => {
     const today = localDay(new Date(now));
     const due = dueNow(routines);

@@ -1,5 +1,8 @@
+import { allNodes } from '../engine/networkRenderer.ts';
+import { nodeCompute } from '../model/derive.ts';
 import { serialsOf } from '../engine/diskSwap.ts';
-import { leftRoundOf } from '../lib/strays.ts';
+import { diskRoles, swapOf } from '../engine/diskRoles.ts';
+import { leftPart, leftRoundOf, withoutLeft } from '../lib/strays.ts';
 import { type Place, startPlace, projectKey, asState, asFile, OLD_KEY } from './place.ts';
 import { RESTORE_TEST } from '../engine/asRead.ts';
 import { omit } from '../lib/omit.ts';
@@ -97,7 +100,7 @@ import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
-import { lastFinished } from '../model/schema.ts';
+import { lastFinished, type ChangeLog } from '../model/schema.ts';
 import { knownDead } from '../engine/deadServer.ts';
 import { canWait, doneSteps, pausedOf, resumed, tickedSteps } from '../lib/pausedChange.ts';
 import { withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
@@ -495,9 +498,9 @@ export interface ProjectState extends ProjectData {
   /** Ends the round where it is; guests that are still elsewhere are remembered. */
   giveUpRound: () => void;
   /** Goes on with the server whose guests are still elsewhere. */
-  resumeLeft: () => void;
+  resumeLeft: (node: number) => void;
   /** They stay where they are. */
-  forgetLeft: () => void;
+  forgetLeft: (node: number) => void;
   setNicRound: (round: NicRound | undefined) => void;
   /** The cards of a server have new names now: the design follows, which is no edit of it. */
   cardsRenamed: (node: number, renames: readonly Rename[]) => void;
@@ -596,7 +599,27 @@ export function pickProjectData(
 function knownOf(s: Pick<ProjectState, 'servers'>, repair: Repair, before: Config) {
   const known = repair.kind === 'server' ? knownDead(before, s.servers, repair.node) : null;
   const had = repair.kind === 'server' ? [] : serialsOf(s.servers[String(repair.node)]);
-  return { ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had }) };
+  const disksWere = had.length > 0 ? diskRoles(s.servers[String(repair.node)]).slice(0, 512) : [];
+  return { ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had, disksWere }) }; // prettier-ignore
+}
+
+/** Which disk went out and which came in, for the history. */
+function swapped(
+  change: Change,
+  servers: ProjectState['servers'],
+): Partial<Pick<ChangeLog, 'disks'>> {
+  const swap = swapOf(change, servers[String(change.repair?.node)]);
+  const labels = (list: readonly { label: string }[]) => list.slice(0, 64).map((d) => d.label);
+  return swap && swap.in.length > 0 ? { disks: { out: labels(swap.out), in: labels(swap.in) } } : {}; // prettier-ignore
+}
+
+/** A size somebody has just emptied to type another one: the servers did not lose their memory. */
+function withSizesKept(now: Config, known: Config): Config {
+  const emptied = allNodes(known).some((n) => {
+    const [a, b] = [nodeCompute(known, n.index), nodeCompute(now, n.index)];
+    return (a.ramPerNodeGb > 0 && b.ramPerNodeGb === 0) || (a.cores > 0 && b.cores === 0);
+  });
+  return emptied ? { ...now, cluster: { ...now.cluster, compute: known.cluster.compute } } : now;
 }
 
 function withoutChangeTicks(state: Record<string, boolean>): Record<string, boolean> {
@@ -761,7 +784,8 @@ export function createProjectStore(
           // What is no work on the servers, such as how much data there will be, is so at once: the
           // papers show it, and taking back another edit does not take it along (round 25).
           const waits = s.asRuns !== undefined && isWork(s.asRuns, s.config);
-          const asRuns = !waits ? s.config : isWork(s.config, own) ? s.asRuns : fn(s.asRuns!);
+          const ran = s.asRuns ?? s.config;
+          const asRuns = !waits ? withSizesKept(s.config, ran) : isWork(s.config, own) ? s.asRuns : fn(s.asRuns!); // prettier-ignore
           return { config, asRuns, ...touched(s) };
         };
         /**
@@ -772,6 +796,8 @@ export function createProjectStore(
           const { config } = get();
           return setConfig(fn, isInUse(get()) && !isWork(config, fn(config)) ? 'drawn' : false);
         };
+        /** What is bought for an open change goes with it when it is cancelled (round 28). */
+        const ofOrder = () => (get().change ? 'drawn' : true);
         /**
          * Tasks are about looking after the cluster, not about how it is built: they are no part
          * of an open change, and no edit that has to be explained.
@@ -1170,29 +1196,30 @@ export function createProjectStore(
                 : withAutoPorts(withPortSettings(c, { portLayout })),
             ),
           // The order list says nothing about how the cluster runs, so it is no edit of it.
-          setOrderModel: (line, model) => setConfig((c) => withLineModel(c, line, model), true),
-          setOrderPrice: (line, price) => setConfig((c) => withPrice(c, line, price), true),
-          setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), true),
-          setVat: (vat) => setConfig((c) => withOrder(c, { vat } as OrderConfig), true),
+          setOrderModel: (line, model) =>
+            setConfig((c) => withLineModel(c, line, model), ofOrder()),
+          setOrderPrice: (line, price) => setConfig((c) => withPrice(c, line, price), ofOrder()),
+          setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), ofOrder()),
+          setVat: (vat) => setConfig((c) => withOrder(c, { vat } as OrderConfig), ofOrder()),
           setOrderThere: (line, there, usual) =>
-            setConfig((c) => withThere(c, line, there, usual), true),
-          changeOrder: (edit) => setConfig(edit, true),
+            setConfig((c) => withThere(c, line, there, usual), ofOrder()),
+          changeOrder: (edit) => setConfig(edit, ofOrder()),
           setOrdered: (ordered) =>
-            setConfig((c) => withOrder(c, { ordered: ordered ?? undefined }), true),
+            setConfig((c) => withOrder(c, { ordered: ordered ?? undefined }), ofOrder()),
           setServerThere: (node, there) =>
             setConfig(
               (c) => withServerThere(c, node, there, there ? heldBy(c, planNetwork(c), node) : undefined), // prettier-ignore
               true,
             ),
-          saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), true),
-          removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), true),
+          saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), ofOrder()),
+          removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), ofOrder()),
           // What a switch is called changes nothing on the servers; a server's own name does.
           setDeviceName: (key, name) =>
             setConfig(
               (c) => withDeviceName(c, key, name),
               key.startsWith('server-') ? false : 'drawn',
             ),
-          setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
+          setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), ofOrder()),
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), 'drawn'),
           changeSwitches: (edit, quiet = false) => setConfig(edit, quiet && 'drawn'),
@@ -1917,6 +1944,7 @@ export function createProjectStore(
                 ...(s.history ?? []),
                 {
                   ...changeLog(s.config, s.change, at, open, facts, undone),
+                  ...swapped(s.change, s.servers),
                   // What was filed describes the cluster before it.
                   ...(s.recordSigned || isDone(s.checklistState, FILED)
                     ? { unfiled: true as const }
@@ -1934,6 +1962,13 @@ export function createProjectStore(
                   }
                 : { change: undefined, checklistState: ticks },
             );
+            // The read is from before the repair: what it says of that pool holds no more, and how it is
+            // now is not known until the next one. Else a paper calls its next failure “known”.
+            const repair = open === 0 ? s.change.repair : undefined;
+            const f = repair && get().servers[String(repair.node)];
+            const pool = repair?.kind === 'pool-disk' ? repair.pool : repair?.kind === 'boot-disk' ? 'rpool' : undefined; // prettier-ignore
+            if (f?.zfs && pool && Date.parse(f.collectedAt) < Date.parse(s.change.startedAt))
+              set((x) => ({ servers: { ...x.servers, [String(repair!.node)]: { ...f, zfs: f.zfs!.filter((z) => z.name !== pool) } } })); // prettier-ignore
             // The ports it needed are on the switches now: no later change has to buy them.
             if (get().config.network.switch.drawn)
               set(({ config: c }) => {
@@ -2081,13 +2116,14 @@ export function createProjectStore(
           setDevices: (devices) => set({ devices: devices.length > 0 ? devices : undefined }),
           setUpdateRound: (updateRound) => set({ updateRound }),
           giveUpRound: () => set((s) => ({ updateRound: undefined, leftRound: leftRoundOf(s) })),
-          resumeLeft: () =>
-            set((s) =>
-              s.leftRound && !s.updateRound
-                ? { leftRound: undefined, updateRound: { ...s.leftRound, part: 'check', since: now().toISOString() } } // prettier-ignore
-                : {},
-            ),
-          forgetLeft: () => set({ leftRound: undefined }),
+          resumeLeft: (node) =>
+            set((s) => {
+              const part = leftPart(s, node);
+              return part && !s.updateRound
+                ? { leftRound: withoutLeft(s, node), updateRound: { ...part, part: 'check', since: now().toISOString() } } // prettier-ignore
+                : {};
+            }),
+          forgetLeft: (node) => set((s) => ({ leftRound: withoutLeft(s, node) })),
           setNicRound: (nicRound) => set({ nicRound }),
           cardsRenamed: (node, renames) => {
             const { config, asRuns } = get();

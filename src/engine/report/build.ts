@@ -1,3 +1,4 @@
+import { readBeforeChange } from '../../lib/readBefore.ts';
 import { rackOpen } from '../openItems.ts';
 import { orderGaps } from '../orderDocument.ts';
 import { designOnly } from '../designOnly.ts';
@@ -55,7 +56,6 @@ import {
 import { PRICES_AS_OF, TIER_NAME, formatEuro, licensing } from '../../model/licensing.ts';
 import {
   type TrafficRole,
-  lastFinished,
   REPORT_CHAPTERS,
   type ProjectConfig,
   type ReportChapter,
@@ -1357,9 +1357,8 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
   // Beside guests that run, one that is only planned must not look as if it was there.
   const ahead = new Set(live ? known.filter((g) => guestStatus(g, live).status === 'planned') : []);
   const { plannedName } = MESSAGES[locale].engine.report.guests;
-  const last = lastFinished(project.history);
-  const newest = Math.max(0, ...Object.values(currentReads(project.servers ?? {})).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
-  const unread = last !== undefined && newest > 0 && Date.parse(last.finishedAt) > newest;
+  const changed = readBeforeChange(project);
+  const unread = changed !== null;
   const saved = known.map((g) => {
     if (ahead.has(g)) return { ...g, name: plannedName(g.name) };
     const real = live?.guests.find((l) => l.id === g.id && sameKind(g, l));
@@ -1394,7 +1393,7 @@ function guestsHere({ project, config, plan, locale, level, running }: Context):
       : []),
     ...(ahead.size > 0 ? [text(t.aheadText(ahead.size))] : []),
     ...(later.length > 0 ? [note(t.otherSize(later.join('; ')))] : []),
-    ...(unread && live ? [note(t.sinceRead(last.name))] : []),
+    ...(unread && live ? [note(t.sinceRead(changed))] : []),
   ];
   const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(guestDiskGb(g))];
   if (level === 'overview')

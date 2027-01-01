@@ -533,6 +533,8 @@ export const checklist = {
     detail: 'Add once at datacenter level; it is mounted on every server automatically.',
   },
   'storage.extra': {
+    nasPath:
+      '# --export: the path as the NAS shows it; this one is only a suggestion. Make the share there first, for the addresses of the servers',
     nasTitle: (id: string, protocol: string) => `Add ${id}, the ${protocol} share`,
     nasDetail: (holds: string) =>
       `It holds ${holds}. Add it once at datacenter level; every server mounts it automatically.`,

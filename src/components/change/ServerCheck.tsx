@@ -1,4 +1,5 @@
-import { outNow } from '../../lib/operation.ts';
+import { swapNews } from '../../engine/diskRoles.ts';
+import { useShallow } from 'zustand/react/shallow';
 import { useMemo, useState } from 'react';
 import {
   backupLines,
@@ -52,9 +53,8 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     Object.entries(s.checklistState).some(([k, v]) => v && /^change\.repair\..+\.leave$/.test(k)),
   );
   const guests = useProject((s) => s.guests);
-  const round = useProject((s) => s.updateRound ?? s.nicRound);
-  /** Switched off on purpose, for the work on it. */
-  const out = outNow(round);
+  /** One can be off on purpose, for the work on it. The change itself is what is looked at here. */
+  const known = useProject(useShallow(({ updateRound, nicRound, history }) => ({ updateRound, nicRound, history }))); // prettier-ignore
   // A read from before the repair may be from before the failure: it would say that all is well.
   const since = repair?.kind === 'server' ? Date.parse(change.startedAt) || 0 : 0;
   const fresh = useMemo(
@@ -65,6 +65,11 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     .map((f) => f.collectedAt)
     .sort()
     .at(-1);
+  /** Of a disk that is replaced: where that stands, and whether the right one went out. */
+  const swap = useMemo(
+    () => swapNews(change, fresh[String(repair?.node)], locale),
+    [change, fresh, repair, locale],
+  );
   const groups = useMemo(() => {
     if (!newest) return [];
     if (at === 'target' || at === 'before')
@@ -72,7 +77,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
         { title: c.backups, lines: backupLines(before, fresh, now, locale) },
         {
           title: c.health,
-          lines: healthLines(before, fresh, locale, { failed: repair, out, round: !!round }),
+          lines: healthLines(before, fresh, locale, { failed: repair, known }),
         },
       ];
     if (at === 'change')
@@ -82,16 +87,15 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
           lines: healthLines(config, fresh, locale, {
             during: change,
             replaced,
-            out,
-            round: !!round,
+            known,
           }),
         },
       ];
     const health = {
       title: c.health,
-      lines: healthLines(config, fresh, locale, { out, round: !!round }),
+      lines: healthLines(config, fresh, locale, { known }),
     };
-    const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale, out);
+    const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale, known);
     return [
       health,
       {
@@ -100,22 +104,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
       },
       ...(earlier.length > 0 ? [{ title: c.earlier, lines: earlier }] : []),
     ];
-  }, [
-    at,
-    before,
-    c,
-    change,
-    config,
-    fresh,
-    guests,
-    locale,
-    newest,
-    now,
-    repair,
-    replaced,
-    out,
-    round,
-  ]);
+  }, [at, before, c, change, config, fresh, guests, locale, newest, now, repair, replaced, known]);
 
   return (
     <FormSection
@@ -135,6 +124,14 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
             title={ticked.length > 0 ? c.ticked(ticked.length) : c.tickedNone}
           >
             {ticked.length > 0 && <p>{ticked.join(' · ')}</p>}
+            {swap.next && at === 'change' && <p>{swap.next}</p>}
+          </Banner>
+        )}
+        {swap.wrong.length > 0 && (
+          <Banner tone="warning" title={c.swapWrong}>
+            {swap.wrong.map((x) => (
+              <p key={x}>{x}.</p>
+            ))}
           </Banner>
         )}
       </div>
