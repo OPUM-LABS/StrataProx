@@ -172,6 +172,8 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
   const known = !hasService || status !== 'starting' || waited;
+  /** Just signed in, and the projects are still on their way: an empty one would look like a loss. */
+  const filling = hasService && status === 'starting' && first;
   useEffect(() => {
     if (!arriving || !known) return;
     const ids = projects
@@ -364,7 +366,7 @@ export default function App() {
     !backAgain &&
     (fromTab.what === 'deleted' || fromTab.id === activeId) && ( // prettier-ignore
       // On top, where somebody looks whose page has just become another one.
-      <div className="sticky top-[var(--header-h,4rem)] z-10 mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6">
+      <div className="sticky top-[var(--header-h,4rem)] z-[15] mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6">
         {/* It lies over the page: what scrolls by must not show through it. */}
         <div className="rounded-lg bg-white shadow-lg dark:bg-slate-950">
           <Banner
@@ -560,161 +562,168 @@ export default function App() {
               </Banner>
             )}
 
-            <PageGuard about={`${activeId} ${window.location.hash}`}>
-              {withHealth && <HealthLine route={route} />}
-              {step && StepComponent ? (
-                <StepLayout
-                  step={step}
-                  onNavigate={goToStep}
-                  onFinish={() => navigate({ view: 'output', tab: 'overview' })}
-                >
-                  <StepComponent />
-                </StepLayout>
-              ) : route.view === 'output' ? (
-                <OutputView
-                  tab={route.tab}
-                  onTabChange={(tab) => navigate({ view: 'output', tab })}
-                  onPlanChange={() => navigate({ view: 'change' })}
-                />
-              ) : route.view === 'home' ? (
-                <HomeView key={activeId} />
-              ) : route.view === 'docs' ? (
-                <DocsView />
-              ) : route.view === 'files' ? (
-                <FilesView />
-              ) : route.view === 'snippets' ? (
-                <SnippetsView key={activeId} />
-              ) : route.view === 'operation' ? (
-                <OperationView key={activeId} />
-              ) : route.view === 'trouble' ? (
-                <TroubleView
-                  key={`${activeId} ${route.guest} ${route.node}`}
-                  guest={route.guest}
-                  node={route.node}
-                />
-              ) : route.view === 'bring-back' ? (
-                <BringBackView key={`${activeId} ${route.guest}`} guest={route.guest} />
-              ) : route.view === 'maintenance' ? (
-                <UpdatesView key={activeId} only={route.node} />
-              ) : route.view === 'servers' ? (
-                <ServersView key={activeId} node={route.node} />
-              ) : route.view === 'tasks' ? (
-                <TasksView key={activeId} />
-              ) : route.view === 'ceph' ? (
-                <CephView key={activeId} />
-              ) : route.view === 'loss' ? (
-                <LossView key={`${activeId} ${route.guest}`} guest={route.guest} />
-              ) : route.view === 'connections' ? (
-                <ConnectionsView key={activeId} />
-              ) : route.view === 'check' ? (
-                built ? (
-                  <DesignCheckView key={activeId} />
-                ) : (
-                  <NotYet view="check" />
-                )
-              ) : route.view === 'restore-test' ? (
-                <RestoreTestView key={activeId} onBack={() => navigate({ view: 'loss' })} />
-              ) : route.view === 'security' ? (
-                <SecurityView key={activeId} />
-              ) : route.view === 'nic-names' ? (
-                <NicNamesView key={activeId} onBack={() => navigate({ view: 'change' })} />
-              ) : !built && route.view === 'updates' ? (
-                <NotYet view="updates" />
-              ) : route.view === 'updates' ? (
-                <UpdatesView key={activeId} />
-              ) : route.view === 'rebuild' ? (
-                <RebuildView
-                  key={activeId}
-                  onCreate={(project) => {
-                    if (openNew(project).ok) navigate({ view: 'output', tab: 'overview' });
-                  }}
-                  onBack={() => navigate({ view: 'loss' })}
-                />
-              ) : route.view === 'health' ? (
-                <HealthView key={activeId} />
-              ) : route.view === 'guests' ? (
-                <GuestsView />
-              ) : route.view === 'moves' ? (
-                <MovesView key={activeId} />
-              ) : route.view === 'services' ? (
-                <ServicesView key={activeId} />
-              ) : route.view === 'change' ? (
-                <ChangeView
-                  key={activeId}
-                  onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
-                  onDone={(r) => setLibraryError(r.ok ? null : r.error)}
-                  repair={route.repair}
-                  removing={route.remove}
-                />
-              ) : route.view === 'start' ? (
-                <StartView
-                  chosen={route.with}
-                  first={first}
-                  suggestedName={projectLibrary().freeName(newProject().config.meta.name)}
-                  onChoose={(what) => navigate({ view: 'start', with: what })}
-                  onRunning={() => navigate({ view: 'import' })}
-                  onCreate={createProject}
-                  onSample={pickSample}
-                  onFiles={startWithFiles}
-                  onBack={() => navigate({ view: 'projects' })}
-                />
-              ) : route.view === 'projects' ? (
-                <ProjectsView
-                  onOpen={navigate}
-                  onCreate={() => navigate({ view: 'start' })}
-                  onImport={() => navigate({ view: 'import' })}
-                  onCompare={(a, b) => navigate({ view: 'compare', a: { id: a }, b: { id: b } })}
-                  onResult={(r) => setLibraryError(r.ok ? null : r.error)}
-                />
-              ) : route.view === 'customers' ? (
-                <CustomersView
-                  id={route.customer}
-                  onOpen={navigate}
-                  onCreate={() => navigate({ view: 'start' })}
-                  onResult={(r) => setLibraryError(r.ok ? null : r.error)}
-                />
-              ) : route.view === 'compare' ? (
-                <CompareView
-                  a={route.a ?? null}
-                  b={route.b ?? null}
-                  onChange={(a, b) => navigate({ view: 'compare', a, b })}
-                  onOpened={(r, home) => {
-                    setLibraryError(r.ok ? null : r.error);
-                    if (r.ok) navigate(home);
-                  }}
-                  onBack={() => navigate({ view: 'projects' })}
-                />
-              ) : route.view === 'import' ? (
-                <ImportClusterView
-                  onCreate={openNew}
-                  onProjectFile={(text) => {
-                    if (openProject(text)) showOpenProject();
-                  }}
-                  onFiles={toImport}
-                  onOpenOperation={() => navigate({ view: 'operation' })}
-                  onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}
-                  onOpenGuests={() => navigate({ view: 'guests' })}
-                  onBack={() => navigate({ view: first ? 'start' : 'projects' })}
-                />
-              ) : route.view === 'ups' ? (
-                <UpsView onBack={() => navigate({ view: 'wizard', step: 'rooms' })} />
-              ) : route.view === 'access' ? (
-                <AccessView />
-              ) : route.view === 'log' ? (
-                <JournalView />
-              ) : route.view === 'backups' ? (
-                <BackupView />
-              ) : route.view === 'open' ? (
-                <OpenShared
-                  key={route.payload}
-                  payload={route.payload}
-                  onDone={(r) => {
-                    if (r && !r.ok) setLibraryError(r.error);
-                    navigate({ view: 'home' });
-                  }}
-                />
-              ) : null}
-            </PageGuard>
+            {filling && (
+              <p role="status" className="mx-auto w-full max-w-6xl text-sm">
+                {t.projects.versions.loading}
+              </p>
+            )}
+            {!filling && (
+              <PageGuard about={`${activeId} ${window.location.hash}`}>
+                {withHealth && <HealthLine route={route} />}
+                {step && StepComponent ? (
+                  <StepLayout
+                    step={step}
+                    onNavigate={goToStep}
+                    onFinish={() => navigate({ view: 'output', tab: 'overview' })}
+                  >
+                    <StepComponent />
+                  </StepLayout>
+                ) : route.view === 'output' ? (
+                  <OutputView
+                    tab={route.tab}
+                    onTabChange={(tab) => navigate({ view: 'output', tab })}
+                    onPlanChange={() => navigate({ view: 'change' })}
+                  />
+                ) : route.view === 'home' ? (
+                  <HomeView key={activeId} />
+                ) : route.view === 'docs' ? (
+                  <DocsView />
+                ) : route.view === 'files' ? (
+                  <FilesView />
+                ) : route.view === 'snippets' ? (
+                  <SnippetsView key={activeId} />
+                ) : route.view === 'operation' ? (
+                  <OperationView key={activeId} />
+                ) : route.view === 'trouble' ? (
+                  <TroubleView
+                    key={`${activeId} ${route.guest} ${route.node}`}
+                    guest={route.guest}
+                    node={route.node}
+                  />
+                ) : route.view === 'bring-back' ? (
+                  <BringBackView key={`${activeId} ${route.guest}`} guest={route.guest} />
+                ) : route.view === 'maintenance' ? (
+                  <UpdatesView key={activeId} only={route.node} />
+                ) : route.view === 'servers' ? (
+                  <ServersView key={activeId} node={route.node} />
+                ) : route.view === 'tasks' ? (
+                  <TasksView key={activeId} />
+                ) : route.view === 'ceph' ? (
+                  <CephView key={activeId} />
+                ) : route.view === 'loss' ? (
+                  <LossView key={`${activeId} ${route.guest}`} guest={route.guest} />
+                ) : route.view === 'connections' ? (
+                  <ConnectionsView key={activeId} />
+                ) : route.view === 'check' ? (
+                  built ? (
+                    <DesignCheckView key={activeId} />
+                  ) : (
+                    <NotYet view="check" />
+                  )
+                ) : route.view === 'restore-test' ? (
+                  <RestoreTestView key={activeId} onBack={() => navigate({ view: 'loss' })} />
+                ) : route.view === 'security' ? (
+                  <SecurityView key={activeId} />
+                ) : route.view === 'nic-names' ? (
+                  <NicNamesView key={activeId} onBack={() => navigate({ view: 'change' })} />
+                ) : !built && route.view === 'updates' ? (
+                  <NotYet view="updates" />
+                ) : route.view === 'updates' ? (
+                  <UpdatesView key={activeId} />
+                ) : route.view === 'rebuild' ? (
+                  <RebuildView
+                    key={activeId}
+                    onCreate={(project) => {
+                      if (openNew(project).ok) navigate({ view: 'output', tab: 'overview' });
+                    }}
+                    onBack={() => navigate({ view: 'loss' })}
+                  />
+                ) : route.view === 'health' ? (
+                  <HealthView key={activeId} />
+                ) : route.view === 'guests' ? (
+                  <GuestsView />
+                ) : route.view === 'moves' ? (
+                  <MovesView key={activeId} />
+                ) : route.view === 'services' ? (
+                  <ServicesView key={activeId} />
+                ) : route.view === 'change' ? (
+                  <ChangeView
+                    key={activeId}
+                    onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
+                    onDone={(r) => setLibraryError(r.ok ? null : r.error)}
+                    repair={route.repair}
+                    removing={route.remove}
+                  />
+                ) : route.view === 'start' ? (
+                  <StartView
+                    chosen={route.with}
+                    first={first}
+                    suggestedName={projectLibrary().freeName(newProject().config.meta.name)}
+                    onChoose={(what) => navigate({ view: 'start', with: what })}
+                    onRunning={() => navigate({ view: 'import' })}
+                    onCreate={createProject}
+                    onSample={pickSample}
+                    onFiles={startWithFiles}
+                    onBack={() => navigate({ view: 'projects' })}
+                  />
+                ) : route.view === 'projects' ? (
+                  <ProjectsView
+                    onOpen={navigate}
+                    onCreate={() => navigate({ view: 'start' })}
+                    onImport={() => navigate({ view: 'import' })}
+                    onCompare={(a, b) => navigate({ view: 'compare', a: { id: a }, b: { id: b } })}
+                    onResult={(r) => setLibraryError(r.ok ? null : r.error)}
+                  />
+                ) : route.view === 'customers' ? (
+                  <CustomersView
+                    id={route.customer}
+                    onOpen={navigate}
+                    onCreate={() => navigate({ view: 'start' })}
+                    onResult={(r) => setLibraryError(r.ok ? null : r.error)}
+                  />
+                ) : route.view === 'compare' ? (
+                  <CompareView
+                    a={route.a ?? null}
+                    b={route.b ?? null}
+                    onChange={(a, b) => navigate({ view: 'compare', a, b })}
+                    onOpened={(r, home) => {
+                      setLibraryError(r.ok ? null : r.error);
+                      if (r.ok) navigate(home);
+                    }}
+                    onBack={() => navigate({ view: 'projects' })}
+                  />
+                ) : route.view === 'import' ? (
+                  <ImportClusterView
+                    onCreate={openNew}
+                    onProjectFile={(text) => {
+                      if (openProject(text)) showOpenProject();
+                    }}
+                    onFiles={toImport}
+                    onOpenOperation={() => navigate({ view: 'operation' })}
+                    onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}
+                    onOpenGuests={() => navigate({ view: 'guests' })}
+                    onBack={() => navigate({ view: first ? 'start' : 'projects' })}
+                  />
+                ) : route.view === 'ups' ? (
+                  <UpsView onBack={() => navigate({ view: 'wizard', step: 'rooms' })} />
+                ) : route.view === 'access' ? (
+                  <AccessView />
+                ) : route.view === 'log' ? (
+                  <JournalView />
+                ) : route.view === 'backups' ? (
+                  <BackupView />
+                ) : route.view === 'open' ? (
+                  <OpenShared
+                    key={route.payload}
+                    payload={route.payload}
+                    onDone={(r) => {
+                      if (r && !r.ok) setLibraryError(r.error);
+                      navigate({ view: 'home' });
+                    }}
+                  />
+                ) : null}
+              </PageGuard>
+            )}
             {first && notice && <div className="mx-auto w-full max-w-6xl">{notice}</div>}
           </main>
 

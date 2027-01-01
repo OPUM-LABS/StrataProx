@@ -8,7 +8,8 @@ import {
   type Locale,
 } from '../../i18n/index.ts';
 import { toHash } from '../../lib/routes.ts';
-import { hasService, isAdmin, signOut } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { signOut, useSigningOut } from '../../store/signOut.ts';
 import { setExpert, useExpert, useExpertUnsaved } from '../../lib/expert.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { Button } from '../ui/Button.tsx';
@@ -26,6 +27,7 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
   const [theme, toggleTheme] = useTheme();
   const expert = useExpert();
   const unsaved = useExpertUnsaved();
+  const leaving = useSigningOut();
   const { open, close, panel, panelId, toggle } = useMenu();
   const Look = theme === 'dark' ? Sun : Moon;
   return (
@@ -96,9 +98,14 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
                   {t.journal.title}
                 </a>
               )}
-              <button type="button" className={ITEM} onClick={() => void signOut()}>
+              <button
+                type="button"
+                className={ITEM}
+                disabled={leaving}
+                onClick={() => void signOut()}
+              >
                 <LogOut className="h-4 w-4" aria-hidden />
-                {t.service.signOut}
+                {leaving ? t.service.leaving.busy : t.service.signOut}
               </button>
             </>
           )}

@@ -198,6 +198,7 @@ export function createProjectSync({
   onGone = () => undefined,
   onAccess = () => undefined,
   customerForNew = () => null,
+  wasOpen = () => null,
 }: {
   library: ProjectLibrary;
   storage: StateStorage;
@@ -214,6 +215,8 @@ export function createProjectSync({
   onAccess?: (access: Access) => void;
   /** For whom a new project is; null = as the service has it, or nobody. */
   customerForNew?: () => string | null;
+  /** The project that was open here when somebody signed out; it is told once. */
+  wasOpen?: () => string | null;
   /** A VM of this browser got another number. */
   onRenumbered?: (x: Renumbered) => void;
 }) {
@@ -473,6 +476,7 @@ export function createProjectSync({
       }
       take(s, stored);
     }
+    goBack(s);
     for (const id of drop) library.drop(id);
     writeState(s);
     return s;
@@ -684,6 +688,12 @@ export function createProjectSync({
     writeState(s);
   }
 
+  /** Whoever signed out and in again goes on where they were, not with the first of the list. */
+  function goBack(s: SyncState) {
+    const was = wasOpen();
+    if (was && s.known[was] && was !== library.getIndex().activeId) library.switchTo(was);
+  }
+
   /** An empty one that only stood in while no other was there: with others it goes again. */
   function noStandIn(s: SyncState) {
     const { activeId } = library.getIndex();
@@ -751,12 +761,34 @@ export function createProjectSync({
     s.owners = {};
   }
 
+  /** Somebody signed out here. */
+  let left = false;
+  /**
+   * The copies in this browser that are nowhere else for sure: never sent, changed since, or of a
+   * service that did not answer just now (`there` = what it says it has, by revision).
+   */
+  function onlyHere(there: ReadonlyMap<string, number> | null): { id: string; name: string }[] {
+    const s = readState();
+    return library.copies().flatMap((id) => {
+      const entry = library.list().find((p) => p.id === id);
+      const now = current(id);
+      const data = now?.data();
+      if (data && !s?.known[id] && isUntouched(data)) return [];
+      const k = s?.known[id];
+      const has = k && !s.local.includes(id) ? there?.get(id) : undefined;
+      // One that cannot be read here is taken from the service anyway, where that has it.
+      const safe = has !== undefined && has >= k!.revision && (!now || now.hash === k!.hash);
+      return safe ? [] : [{ id, name: data?.config.meta.name ?? entry?.name ?? id }];
+    });
+  }
+
   /** The list this page has worked through, with what it could not take. */
   let looked = '';
   let running: Promise<void> | null = null;
   let again = false;
   /** One pass: send what changed here, then take what changed elsewhere. */
   function pass(): Promise<void> {
+    if (left) return Promise.resolve();
     if (running) {
       again = true;
       return running;
@@ -783,6 +815,7 @@ export function createProjectSync({
         takeAway(s, list);
         await send(s, list.deleted ?? []);
         await fetchChanges(s);
+        goBack(s);
         noStandIn(s);
         showProblems();
         show({ status: 'synced', problem: '' });
@@ -859,6 +892,43 @@ export function createProjectSync({
       const r = library.drop(id);
       if (r.ok) writeState({ ...s, local: s.local.filter((l) => l !== id) });
       return r;
+    },
+    /**
+     * Somebody wants to sign out: sends what is not sent yet, and then says what the service does not
+     * have. `forget` takes the copies of all others out of this browser, looking once more at that
+     * moment; it returns what stayed.
+     */
+    async leaving() {
+      await pass();
+      while (running) await running;
+      const list = await listed().catch(() => null);
+      const ours = list !== null && readState()?.service === list.service;
+      const there = ours ? new Map(list.projects.map((p) => [p.id, p.revision])) : null;
+      return {
+        /** False = the service did not answer, or is another one: nobody can say what it has. */
+        reached: there !== null,
+        stays: () => onlyHere(there).map((p) => p.name),
+        forget(): string[] {
+          const stay = onlyHere(there);
+          const ids = stay.map((p) => p.id);
+          const s = readState();
+          left = true;
+          library.leave(ids);
+          if (s && ids.length > 0) {
+            const mine = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([id]) => ids.includes(id))); // prettier-ignore
+            writeState({ ...s, known: mine(s.known), local: s.local.filter((id) => ids.includes(id)), owners: mine(s.owners ?? {}), version: '' }); // prettier-ignore
+          } else {
+            remembered = null;
+            storage.removeItem(SYNC_KEY);
+          }
+          return stay.map((p) => p.name);
+        },
+      };
+    },
+    /** Signed out in another tab: this one writes nothing any more. */
+    close() {
+      left = true;
+      library.close();
     },
     dismissNotices(which: (n: SyncNotice) => boolean = () => true) {
       show({ notices: view.notices.filter((n) => !which(n)) });

@@ -4,9 +4,16 @@ import type { ChannelErrorKind, ChannelKind, MailErrorKind } from '../../lib/ser
 /** English texts — namespace "service": the self-hosted edition, its login page and log. */
 export const service = {
   signOut: 'Sign out',
+  leaving: {
+    busy: 'Storing the last changes …',
+    stays: (names: readonly string[]) =>
+      `StrataProx does not have this yet, only this browser:\n\n${names.map((n) => `• ${n}`).join('\n')}\n\nIt stays in this browser, where others who use it can read it. Sign in here again yourself to go on with it: if somebody else signs in first, it is deleted. All other projects are taken out of this browser.\n\nSign out all the same?`,
+    noAnswer:
+      'StrataProx does not answer, so you cannot be signed out now. You are still signed in, and your projects are still in this browser. Try again once it answers.',
+  },
   signedOut: {
     title: 'You are signed out',
-    text: 'You signed out in another tab, the login has expired, StrataProx was restarted, or an administrator changed your access. Nothing is saved any more until you sign in again; what was not sent yet is still in this browser.',
+    text: 'The login has expired, StrataProx was restarted, or an administrator changed your access. Nothing is saved any more until you sign in again; what was not sent yet is still in this browser.',
     again: 'Sign in again',
   },
   /** The panel over every page. */

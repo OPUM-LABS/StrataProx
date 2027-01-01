@@ -7,7 +7,8 @@ import { calledNow } from '../lib/recordedBy.ts';
 import { customerForNew, setAccess } from './access.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
-import { projectStore } from './projectStore.ts';
+import { WAS_OPEN_KEY } from './browserKeys.ts';
+import { projectStore, tabStorage } from './projectStore.ts';
 import {
   createProjectSync,
   Offline,
@@ -128,6 +129,11 @@ export function serviceProjects(): ProjectSync | null {
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
     onAccess: setAccess,
     customerForNew: () => customerForNew(library.getIndex().activeId),
+    wasOpen: () => {
+      const id = tabStorage()?.getItem(WAS_OPEN_KEY) ?? null;
+      tabStorage()?.removeItem(WAS_OPEN_KEY);
+      return id;
+    },
     onRenumbered: ({ from, to }) => {
       // Whoever is on its page stays with it.
       if (window.location.hash === toHash({ view: 'guests', guest: from }))

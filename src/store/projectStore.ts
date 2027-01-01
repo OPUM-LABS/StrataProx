@@ -2229,6 +2229,7 @@ function careful(
       }
     },
     setItem: (key, value) => {
+      if (place.closed) return;
       try {
         const at = place.key ?? key;
         const text = place.key ? asFile(value) : value;

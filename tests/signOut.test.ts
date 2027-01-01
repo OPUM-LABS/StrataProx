@@ -1,0 +1,176 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Projects } from '../service/projects.ts';
+import {
+  FORGET,
+  FORGET_IN_TAB,
+  PROJECT_KEYS,
+  STAYS,
+  WAS_OPEN_KEY,
+} from '../src/store/browserKeys.ts';
+import { startPlace } from '../src/store/place.ts';
+import { createProjectLibrary, projectKey } from '../src/store/projectLibrary.ts';
+import { createProjectStore } from '../src/store/projectStore.ts';
+import { createProjectSync, Offline, type ProjectApi } from '../src/store/projectSync.ts';
+
+const dirs: string[] = [];
+afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+function setup() {
+  const dir = mkdtempSync(join(tmpdir(), 'spx-signout-'));
+  dirs.push(dir);
+  const projects = new Projects(dir);
+  const net = { down: false };
+  const up = <T>(v: () => T): T => {
+    if (net.down) throw new Offline();
+    return v();
+  };
+  const api: ProjectApi = {
+    list: async () => up(() => projects.list()),
+    get: async (id) => up(() => projects.get(id)),
+    save: async (id, base, text, tag) =>
+      up(() => {
+        const r = projects.save(id, base, text, { tag });
+        return 'conflict' in r ? { conflict: r.conflict } : r;
+      }),
+    remove: async (id, base) => up(() => projects.remove(id, base)),
+    restore: async (id, base, revision) => up(() => projects.restore(id, base, revision)),
+    undelete: async (key) => up(() => projects.undelete(key)),
+  };
+  return { projects, net, api };
+}
+/** A browser; with `data` of another one, the same browser after the page was loaded again. */
+function browser(api: ProjectApi, data: Record<string, string> = {}, was: string | null = null) {
+  const storage = {
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => void (data[k] = v),
+    removeItem: (k: string) => void delete data[k],
+    keys: () => Object.keys(data),
+  };
+  let tick = Date.parse('2027-01-01T12:00:00Z');
+  const now = () => new Date((tick += 1000));
+  const store = createProjectStore(storage, now);
+  const lib = createProjectLibrary(store, storage, () => crypto.randomUUID(), now);
+  const sync = createProjectSync({ library: lib, storage, api, variantName: (n) => `${n} (here)`, wasOpen: () => [was, (was = null)][0]! }); // prettier-ignore
+  return { data, store, lib, sync };
+}
+/** Two projects the service has, both also in this browser; “Second” is open. */
+async function two() {
+  const s = setup();
+  const a = browser(s.api);
+  a.store.getState().updateMeta({ name: 'First' });
+  await a.sync.pass();
+  a.sync.moveIn(a.sync.view().local[0]!);
+  await a.sync.pass();
+  a.lib.create();
+  a.store.getState().updateMeta({ name: 'Second' });
+  await a.sync.pass();
+  return { ...s, a };
+}
+const text = (b: { data: Record<string, string> }) => JSON.stringify(b.data);
+
+describe('signing out', () => {
+  it.each(['First', 'Second'])(
+    'takes every project out of the browser, and %s is open again afterwards',
+    async (name) => {
+      const { projects, api, a } = await two();
+      const open = a.lib.list().find((p) => p.name === name)!.id;
+      a.lib.switchTo(open);
+      const leaving = await a.sync.leaving();
+      expect([leaving.reached, leaving.stays()]).toEqual([true, []]);
+      expect(leaving.forget()).toEqual([]);
+      expect(a.data).toEqual({});
+      expect(projects.list().projects).toHaveLength(2);
+      expect(projects.list().deleted).toEqual([]);
+
+      const b = browser(api, a.data, open);
+      await b.sync.pass();
+      expect(b.lib.list().map((p) => p.name).sort()).toEqual(['First', 'Second']); // prettier-ignore
+      expect(b.store.getState().config.meta.name).toBe(name);
+      expect(b.sync.view().notices).toEqual([]);
+      expect(projects.list().projects).toHaveLength(2);
+    },
+  );
+
+  it('sends what was typed a moment before', async () => {
+    const { projects, a } = await two();
+    a.store.getState().updateCluster({ nodeCount: 7 });
+    const leaving = await a.sync.leaving();
+    expect(leaving.forget()).toEqual([]);
+    const all = projects.list().projects.map((p) => projects.get(p.id).text);
+    expect(all.some((x) => /"nodeCount":\s*7/.test(x))).toBe(true);
+  });
+
+  it('takes nothing away that StrataProx may not have', async () => {
+    const { net, a } = await two();
+    a.store.getState().updateCluster({ nodeCount: 7 });
+    net.down = true;
+    const kept = () => Object.entries(a.data).filter(([k]) => k.startsWith('strataprox:projects'));
+    const before = kept();
+    const leaving = await a.sync.leaving();
+    expect(leaving.reached).toBe(false);
+    expect(leaving.stays().sort()).toEqual(['First', 'Second']);
+    expect(kept()).toEqual(before);
+  });
+
+  it('keeps a project that is only here, and edits made at the last moment', async () => {
+    const { projects, api, a } = await two();
+    a.lib.keep({ ...a.lib.read(a.lib.getIndex().activeId)! }, a.lib.getIndex().activeId);
+    await a.sync.pass();
+    const leaving = await a.sync.leaving();
+    a.store.getState().updateCluster({ nodeCount: 9 });
+    expect(leaving.forget()).toEqual(['Second']);
+    expect(text(a)).not.toContain('\\"First\\"');
+    // Signed in again, the edit is sent; nothing is there twice.
+    const b = browser(api, a.data);
+    await b.sync.pass();
+    await b.sync.pass();
+    const open = projects.list().projects.find((p) => /"nodeCount":\s*9/.test(projects.get(p.id).text)); // prettier-ignore
+    expect(open?.name).toBe('Second');
+    expect(b.lib.list().map((p) => p.name)).toContain('First');
+    // The tab that comes second finds them fetched already, and its own by the number it kept.
+    const first = b.lib.list().find((p) => p.name === 'First')!.id;
+    const session = { getItem: (k: string) => (k === WAS_OPEN_KEY ? first : null), setItem() {}, removeItem() {} }; // prettier-ignore
+    const storage = { getItem: (k: string) => b.data[k] ?? null, setItem() {}, removeItem() {} };
+    expect(startPlace(storage, session)).toBe(first);
+    expect(projects.list().projects).toHaveLength(3);
+  });
+
+  it('writes nothing any more afterwards, here and in another tab', async () => {
+    const { a } = await two();
+    (await a.sync.leaving()).forget();
+    a.store.getState().updateCluster({ nodeCount: 4 });
+    a.lib.externalChange(null);
+    a.lib.externalChange(projectKey(a.lib.getIndex().activeId));
+    await a.sync.pass();
+    expect(a.data).toEqual({});
+
+    const other = (await two()).a;
+    other.sync.close();
+    for (const k of Object.keys(other.data)) delete other.data[k];
+    other.lib.externalChange(null);
+    other.store.getState().updateCluster({ nodeCount: 4 });
+    expect(other.data).toEqual({});
+  });
+
+  it('knows every name under which the browser keeps something', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((f) => {
+        const path = join(dir, f);
+        return statSync(path).isDirectory()
+          ? files(path)
+          : /(?<!test)\.tsx?$/.test(f)
+            ? [path]
+            : [];
+      });
+    const known = [...PROJECT_KEYS, ...FORGET, ...FORGET_IN_TAB, ...STAYS];
+    const used = files('src').flatMap(
+      (f) =>
+      [...readFileSync(f, 'utf8').matchAll(/(?:\$\{STORAGE_PREFIX\}|'strataprox):([a-z-]+)/g)].map((m) => `strataprox:${m[1]}`), // prettier-ignore
+    );
+    expect(used.length).toBeGreaterThan(20);
+    expect([...new Set(used)].filter((k) => !known.includes(k))).toEqual([]);
+  });
+});

@@ -44,12 +44,8 @@ export function useSignedOut(): boolean {
   const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
     if (!hasService) return;
-    /** In another tab somebody signed out or in: both tabs have the same session. */
-    const told = (e: StorageEvent) => {
-      if (e.key === SESSION_KEY) check(true);
-    };
-    const check = (now: unknown = false) => {
-      if (now !== true && document.visibilityState !== 'visible') return;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
       fetch('./api/session', { cache: 'no-store' }).then(
         (r) => setSignedOut(r.status === 401),
         () => {
@@ -59,9 +55,7 @@ export function useSignedOut(): boolean {
     };
     const timer = window.setInterval(check, CHECK_MS);
     document.addEventListener('visibilitychange', check);
-    window.addEventListener('storage', told);
     return () => {
-      window.removeEventListener('storage', told);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', check);
     };
@@ -77,12 +71,25 @@ export function toLogin(): void {
 /** Told to the page before it goes: what one person did is nothing for the next. */
 export const SIGNED_OUT = 'strataprox:signed-out';
 
-export async function signOut(): Promise<void> {
-  window.dispatchEvent(new Event(SIGNED_OUT));
+/** Ends the login; false = StrataProx was not reached. What goes before and after: store/signOut.ts. */
+export async function logout(): Promise<boolean> {
   try {
-    await fetch('./api/logout', { method: 'POST' });
-    localStorage.setItem(SESSION_KEY, new Date().toISOString());
-  } finally {
-    toLogin();
+    const r = await fetch('./api/logout', { method: 'POST' });
+    return r.ok || r.status === 401;
+  } catch {
+    return false;
   }
+}
+
+/** Said to the other tabs of this browser, which have the same login. */
+export const tellTabs = (): void => localStorage.setItem(SESSION_KEY, new Date().toISOString());
+export function onSignedOutElsewhere(then: () => void): void {
+  if (!hasService) return;
+  window.addEventListener('storage', (e) => {
+    if (e.key === SESSION_KEY && e.newValue) then();
+  });
+  // The browser can keep the page for “Back”, with all that stood on it.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) window.location.reload();
+  });
 }

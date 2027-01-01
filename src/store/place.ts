@@ -1,5 +1,6 @@
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
+import { WAS_OPEN_KEY } from './browserKeys.ts';
 
 /**
  * Where the projects lie in the browser. Each has a place of its own, and each tab knows by itself
@@ -17,6 +18,8 @@ export const OPENED_KEY = `${STORAGE_PREFIX}:opened`;
 /** Which place the store writes to; null = not told yet, then the old one. */
 export interface Place {
   key: string | null;
+  /** Somebody signed out: this page writes nothing any more. */
+  closed?: true;
 }
 
 /** What the store keeps, as a project file. The same content gives the same text. */
@@ -91,7 +94,8 @@ export function startPlace(storage: StateStorage, tab?: StateStorage): string | 
     const index = typeof raw === 'string' ? (JSON.parse(raw) as { activeId?: unknown; projects?: { id: string }[] }) : null; // prettier-ignore
     if (!index || typeof index.activeId !== 'string' || !Array.isArray(index.projects)) return null;
     if (!moveOut(storage, index.activeId)) return null;
-    const mine = tab?.getItem(TAB_KEY);
+    // After signing in again, where another tab has fetched the projects already.
+    const mine = tab?.getItem(TAB_KEY) ?? tab?.getItem(WAS_OPEN_KEY);
     return index.projects.some((p) => p.id === mine) ? String(mine) : index.activeId;
   } catch {
     return null;

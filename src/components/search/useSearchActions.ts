@@ -1,7 +1,8 @@
 import { paperName } from '../../lib/paperCustomer.ts';
 import { useLocale, setLocale, useT, MESSAGES, type Messages } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
-import { hasService, signOut } from '../../lib/service.ts';
+import { hasService } from '../../lib/service.ts';
+import { signOut } from '../../store/signOut.ts';
 import { setExpert, useExpert } from '../../lib/expert.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { useTheme } from '../../lib/theme.ts';

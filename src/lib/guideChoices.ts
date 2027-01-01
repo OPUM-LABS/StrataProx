@@ -1,3 +1,4 @@
+import { omit } from './omit.ts';
 import type { SameAnswers } from './sameWay.ts';
 import { STORAGE_PREFIX } from './appInfo.ts';
 
@@ -47,5 +48,16 @@ export function keepChoices(of: string, choices: GuideChoices): void {
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...last, [of, choices]])));
   } catch {
     // Storage blocked or full: chosen again after a reload.
+  }
+}
+
+/** At sign-out: a network of somebody's servers is nothing for the next person at this browser. */
+export function forgetNetworks(): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, GuideChoices>;
+    const kept = Object.entries(all).map(([of, c]) => [of, omit(c, 'otherNetwork')]);
+    if (kept.length > 0) localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Storage blocked, or something else stands there.
   }
 }

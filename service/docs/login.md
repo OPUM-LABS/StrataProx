@@ -121,6 +121,10 @@ Or put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox`, with
 - **All sign-ins show the same address?** With Docker Desktop every browser shows up with the address of
   Docker's own network. Nothing is wrong, but StrataProx cannot tell computers apart, and five wrong
   tries make everyone wait. The page says so when it sees it.
+- **Signing out takes the projects out of the browser,** in every tab, once StrataProx has the last
+  changes. What it does not have yet is named first and stays; StrataProx deletes it when somebody else signs in
+  there. Only closing the page, or a login that has run out, leaves the copies in the browser: on a
+  computer you share, sign out.
 - **Behind a reverse proxy,** pass the `Host` header on unchanged. All visitors then have the address of
   the proxy, so failed attempts count for all of them together.
 

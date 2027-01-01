@@ -336,6 +336,7 @@ export function createProjectLibrary(
      * other tab has the same one open. Every change is saved at once, so nothing of this tab is lost.
      */
     externalChange(key: string | null) {
+      if (store.place.closed) return;
       const mine = index.activeId;
       if (key === null || key === LIBRARY_KEY) {
         const stored = readIndex();
@@ -411,6 +412,31 @@ export function createProjectLibrary(
       if (!index.damaged) return;
       commit(omit(index, 'damaged'));
     },
+    /** Somebody signed out, here or in another tab: from now on this page writes nothing. */
+    close() {
+      store.place.closed = true;
+    },
+    /** Every project this browser has a copy of, also one that is in no list. */
+    copies: (): string[] => [
+      ...new Set([
+        ...index.projects.map((p) => p.id),
+        ...keysOf(storage).flatMap((k) => (k.startsWith(projectKey('')) ? [k.slice(projectKey('').length)] : [])), // prettier-ignore
+      ]),
+    ],
+    /**
+     * Takes the copies out of this browser, all but those in `stay`. Nothing is deleted anywhere else:
+     * that is `remove`.
+     */
+    leave(stay: readonly string[]) {
+      this.close();
+      const projects = withLive(index).filter((p) => stay.includes(p.id));
+      for (const id of this.copies()) if (!stay.includes(id)) storage.removeItem(projectKey(id));
+      for (const key of [OPENED_KEY, OLD_KEY]) storage.removeItem(key);
+      if (projects.length === 0) return storage.removeItem(LIBRARY_KEY);
+      const activeId = projects.find((p) => p.id === index.activeId)?.id ?? projects[0]!.id;
+      writeIndex({ activeId, projects, ...(index.removed && { removed: index.removed }) });
+    },
+
     /** Every project, the open one with its live name. */
     list: () => withLive(index),
 
