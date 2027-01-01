@@ -34,6 +34,55 @@ const ONE_PLACE: { what: string; raw: RegExp; ask: string; allowed: string[] }[]
     allowed: ['lib/routines.ts'],
   },
   {
+    what: 'whether the guests fit on the storage, with those still to come',
+    raw: /(?<![\w.])(?:stillToCome|cephFill)\(/,
+    ask: 'guestSpace (engine/guestSpace.ts)',
+    allowed: [
+      'engine/guestSpace.ts',
+      'engine/moves.ts',
+      'engine/storageFill.ts',
+      // How many they are, and how much memory and backup they need; not whether they fit.
+      ...['engine/guestLoad.ts', 'engine/backupGuests.ts', 'engine/compareWords.ts'],
+      ...['lib/projectHome.ts', 'engine/report/build.ts'],
+      ...['components/guests/GuestList.tsx', 'engine/rules/cluster.rules.ts'],
+      // A light in the drawing: how full it is.
+      'engine/topologyLive.ts',
+    ],
+  },
+  {
+    what: 'how much data the guests are, all of them together',
+    raw: /(?<![\w.])(?:guestDataTb|allGuestsTb)\(/,
+    ask: '`compute.counted` of the design (engine/guestLoad.ts), or backupDataTb for what the backups hold',
+    allowed: [
+      ...['engine/guestLoad.ts', 'engine/guestSpace.ts'],
+      // Asks whether the number somebody typed in is too small for the list.
+      'engine/rules/storage.rules.ts',
+    ],
+  },
+  {
+    what: 'the data a paper names for a storage',
+    raw: /counted\?\.mainTb/,
+    ask: 'dataSaid (engine/storageCapacity.ts)',
+    // The button that takes the number over into the design.
+    allowed: ['engine/storageCapacity.ts', 'components/wizard/GuestData.tsx'],
+  },
+  {
+    what: 'whether a step of a disk is done',
+    raw: /(?<![\w.])swapOf\(change/,
+    ask: 'repairProof (engine/repairProof.ts)',
+    allowed: [
+      ...['engine/repairProof.ts', 'engine/diskRoles.ts'],
+      // The names and serial numbers of the disks, for the commands and for the history.
+      ...['engine/changePlan.ts', 'store/projectStore.ts'],
+    ],
+  },
+  {
+    what: 'whether a change that was given up is settled',
+    raw: /(?<![\w.])putBack\(|points\?\.\[leftKey\(\w+\)\]\?\.settled/,
+    ask: 'leftStand or isLeftOver (engine/changeLog.ts)',
+    allowed: ['engine/changeLog.ts', 'engine/putBack.ts'],
+  },
+  {
     what: 'the clock of a paper',
     raw: /Date\.now\(\)/,
     ask: 'the `now` of its context (engine/report/context.ts)',

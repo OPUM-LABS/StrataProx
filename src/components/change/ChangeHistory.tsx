@@ -1,6 +1,5 @@
-import { putBack } from '../../engine/putBack.ts';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { isUndone, leftKey, logLines } from '../../engine/changeLog.ts';
+import { isUndone, leftKey, leftStand, logLines } from '../../engine/changeLog.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeLog } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -18,7 +17,7 @@ export function ChangeHistory() {
   const servers = useProject((s) => s.servers);
   const history = useProject((s) => s.history ?? NONE);
   const setNote = useProject((s) => s.setHistoryNote);
-  const points = useProject((s) => s.handover?.points);
+  const handover = useProject((s) => s.handover);
   const setPoint = useProject((s) => s.setOpenPoint);
   const locale = useLocale();
   const dates = useDateLocale();
@@ -32,7 +31,8 @@ export function ChangeHistory() {
         {history
           .map((h, i) => ({ h, i }))
           .reverse()
-          .map(({ h, i }) => (
+          .map(({ h, i }) => ({ h, i, stand: leftStand(h, { servers, handover, history }) }))
+          .map(({ h, i, stand }) => (
             <li key={`${h.startedAt} ${i}`} className="flex flex-col gap-2 py-3 first:pt-0">
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
                 <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
@@ -41,35 +41,23 @@ export function ChangeHistory() {
                 <span className="font-semibold">{h.name}</span>
               </p>
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {logLines(
-                  h,
-                  locale,
-                  putBack(h, servers) === true
-                    ? { who: '', until: null, ...points?.[leftKey(h)], settled: true }
-                    : points?.[leftKey(h)],
-                ).join(' · ')}
+                {logLines(h, locale, { servers, handover, history }).join(' · ')}
               </p>
-              {putBack(h, servers) === true && <p className="text-sm">{c.putBack}</p>}
-              {putBack(h, servers) === false && points?.[leftKey(h)]?.settled && (
-                <p className="text-sm font-medium">{c.notBack}</p>
-              )}{' '}
-              {/* prettier-ignore */}
-              {!!h.left &&
-                h.undo &&
-                putBack(h, servers) !== true &&
-                !points?.[leftKey(h)]?.settled && (
-                  <CodeBlock title={c.undo} code={h.undo.join('\n')} />
-                )}
+              {stand === 'back' && <p className="text-sm">{c.putBack}</p>}
+              {stand === 'out' && <p className="text-sm font-medium">{c.notBack}</p>}
+              {!!h.left && h.undo && (stand === 'out' || stand === 'open') && (
+                <CodeBlock title={c.undo} code={h.undo.join('\n')} />
+              )}
               {/* What is still done on the servers, or was said to be settled by mistake. */}
-              {(!!h.left || isUndone(h)) && putBack(h, servers) === null && (
+              {(!!h.left || isUndone(h)) && (stand === 'settled' || stand === 'open') && (
                 <Button
                   className="w-fit"
                   onClick={
                     () =>
-                    setPoint(leftKey(h), { settled: points?.[leftKey(h)]?.settled ? undefined : new Date().toISOString() }) // prettier-ignore
+                    setPoint(leftKey(h), { settled: stand === 'settled' ? undefined : new Date().toISOString() }) // prettier-ignore
                   }
                 >
-                  {points?.[leftKey(h)]?.settled ? c.notSettled : c.settled}
+                  {stand === 'settled' ? c.notSettled : c.settled}
                   <span className="sr-only">: {h.name}</span>
                 </Button>
               )}

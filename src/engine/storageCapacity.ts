@@ -228,3 +228,19 @@ export function zpoolCreate(layout: ZfsConfig['layout'], count: number, pool: st
       : [[layout, ...disks].join(' ')];
   return `zpool create -o ashift=12 ${pool} \\\n  ${vdevs.join(' \\\n  ')}`;
 }
+
+/**
+ * How much data a paper names for a storage. Of a cluster that runs it is the disks there are; what
+ * somebody typed in as planned is no fact about them. Two papers each did this on their own, and told
+ * 112 GB and 2.3 TB of the same cluster (round 30).
+ */
+export function dataSaid(
+  config: ProjectConfig,
+  typed: number | null,
+  /** The storage is the main one: only of that the guests' disks are counted. */
+  main: boolean,
+): { tb: number; counted: boolean } | null {
+  const counted = config.meta.running && main ? config.cluster.compute.counted?.mainTb : undefined;
+  if (counted) return { tb: counted, counted: true };
+  return typed === null ? null : { tb: typed, counted: false };
+}

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { guestDataTb, guestLoad, readGuests, serversRun } from '../../engine/guestLoad.ts';
+import { guestLoad, readGuests, serversRun } from '../../engine/guestLoad.ts';
 import { useProject } from '../../store/projectStore.ts';
 
-/** What the guests of the project need, and whether its servers run. */
+/** The memory and CPU the guests of the project need, and whether its servers run. */
 export function useGuestLoad() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
@@ -12,7 +12,6 @@ export function useGuestLoad() {
     const live = readGuests(config, servers);
     return {
       load: guestLoad(guests, live, moves),
-      dataTb: guestDataTb(guests, config, live, moves),
       run: serversRun(config, servers),
       readAt: live?.readAt,
     };

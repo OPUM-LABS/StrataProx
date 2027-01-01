@@ -1,7 +1,6 @@
 import { bothHavePorts, hasTwoControllers } from '../../model/nasControllers.ts';
 import { portsOfDevice } from '../devicePorts.ts';
-import { sizeGb, stillToCome } from '../moves.ts';
-import { mainSpace } from '../storageCapacity.ts';
+import { guestSpace } from '../guestSpace.ts';
 import { guestStorageIds } from '../guestList.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { guestDataTb } from '../guestLoad.ts';
@@ -592,23 +591,22 @@ export const storageRules: Rule[] = [
     field: 'storage.plannedDataTb',
     docs: DOCS.storage,
     evaluate: ({ config, guests, moves, live, t }) => {
-      const known = new Set([...guests.map((g) => g.id), ...(live?.guests ?? []).map((g) => g.id)]);
-      const coming = stillToCome(moves, known);
-      const space = mainSpace(config);
-      if (coming.length === 0 || !space || space.usableTb <= 0) return undefined;
-      const tb = (gb: number) => (gb * 2 ** 30) / 1e12;
-      const need = tb(coming.reduce((n, m) => n + sizeGb(m), 0));
-      // The disks can fill up: what is used today is not what has to fit.
-      const own = Math.max(0, guestDataTb(guests, config, live, moves) - need);
-      const all = own + need;
-      if (all <= space.recommendedTb) return null;
+      const space = guestSpace(
+        config,
+        guests,
+        Object.fromEntries((live?.servers ?? []).map((f, i) => [String(i + 1), f])),
+        moves,
+      );
+      if (!space || space.moves.count === 0) return undefined;
+      if (space.fits === 'well') return null;
       const r = t.storage['storage.moves-room'];
+      const rest = Math.max(0, space.usedTb + space.comesTb - space.moves.tb);
       return {
-        severity: all > space.usableTb ? 'critical' : 'warning',
-        title: r.title(coming.length),
-        detail: r.detail(formatTb(need), formatTb(own), formatTb(space.recommendedTb), formatTb(space.usableTb)), // prettier-ignore
+        severity: space.fits === 'full' ? 'critical' : 'warning',
+        title: r.title(space.moves.count),
+        detail: r.detail(formatTb(space.moves.tb), formatTb(rest), formatTb(space.limitTb), formatTb(space.totalTb)), // prettier-ignore
         ...(hasCeph(config) && { field: 'storage.ceph.plannedDataTb' }),
-        inputs: { vms: coming.length, all: Math.round(all * 10) / 10 },
+        inputs: { vms: space.moves.count, all: Math.round((rest + space.moves.tb) * 10) / 10 },
       };
     },
   },

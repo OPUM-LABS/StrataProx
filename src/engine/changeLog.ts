@@ -1,3 +1,4 @@
+import { putBack } from './putBack.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -75,14 +76,29 @@ export const leftKey = (h: Pick<ChangeLog, 'startedAt'>): string =>
 export const isUndone = (h: Pick<ChangeLog, 'open' | 'left' | 'steps'>): boolean =>
   h.open > 0 && h.left === undefined && (h.steps?.length ?? 0) > 0;
 
+/** What tells whether something of a change is left: the reads, and what somebody noted. */
+export type LogOf = Partial<Pick<ProjectData, 'servers' | 'handover' | 'history'>>;
+/**
+ * How a change that was given up, or finished without all of its steps, stands today. `back`, `out`:
+ * the servers show it, which counts more than what somebody has said. `settled`: somebody said so.
+ */
+export type LeftStand = 'back' | 'out' | 'settled' | 'open';
+export function leftStand(h: ChangeLog, p: LogOf): LeftStand {
+  // Begun again for the same server and given up once more: the last one says how it stands.
+  const later = h.replaced?.kind === 'osd' && p.history?.some((x) => x.left && x.replaced?.kind === 'osd' && x.replaced.host === h.replaced!.host && x.startedAt > h.startedAt); // prettier-ignore
+  const back = later ? true : putBack(h, p.servers);
+  if (back !== null) return back ? 'back' : 'out';
+  return p.handover?.points?.[leftKey(h)]?.settled ? 'settled' : 'open';
+}
+/** Nobody has to do anything about it any more. */
+export const isLeftOver = (h: ChangeLog, p: LogOf): boolean => ['out', 'open'].includes(leftStand(h, p)); // prettier-ignore
+
 /** The same in words, without its name and note. */
-export function logLines(
-  entry: ChangeLog,
-  locale: Locale,
-  /** What was noted of its open point (report/openPoints.ts). */
-  note?: OpenPointNote,
-): string[] {
+export function logLines(entry: ChangeLog, locale: Locale, p: LogOf = {}): string[] {
   const t = MESSAGES[locale].engine.change.log;
+  const stand = leftStand(entry, p);
+  const noted = p.handover?.points?.[leftKey(entry)];
+  const note: Pick<OpenPointNote, 'who' | 'settled'> | undefined = stand === 'back' ? { who: noted?.who ?? '', settled: noted?.settled ?? true } : stand === 'out' ? undefined : noted; // prettier-ignore
   // What it was about stands in its name; nothing of it is said to be done.
   if (entry.left !== undefined) {
     const what = `${t.left(entry.left, note?.settled !== undefined)}${entry.steps?.length ? `: ${entry.steps.join('; ')}` : ''}`; // prettier-ignore

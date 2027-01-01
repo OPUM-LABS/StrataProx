@@ -81,7 +81,7 @@ import { guestNetworks, networkCalled, plannedFiles } from '../guestGuide.ts';
 import { guestOs } from '../guestOs.ts';
 import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
-import { storageCapacity } from '../storageCapacity.ts';
+import { dataSaid, storageCapacity } from '../storageCapacity.ts';
 import { COLLECTOR_FILENAME } from '../collectorScript.ts';
 import { computeSizing, formatGb } from '../computeSizing.ts';
 import {
@@ -159,7 +159,7 @@ import {
 import { footerOf, lookOf, type Brand } from './brand.ts';
 import * as emergency from './emergency.ts';
 import { serviceTable } from './services.ts';
-import { leftKey, logLines } from '../changeLog.ts';
+import { logLines } from '../changeLog.ts';
 import { inventory } from './inventory.ts';
 import { overviewSvg } from './overviewPicture.ts';
 import { rich, type Block, type Chapter, type Report, type Rich } from './model.ts';
@@ -488,9 +488,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
             return [
               date.format(new Date(h.finishedAt)),
               [{ text: h.then ? t.half(h.name) : h.name, bold: true }],
-              [...logLines(h, locale, project.handover?.points?.[leftKey(h)]), h.note.trim()]
-                .filter(Boolean)
-                .join('. '),
+              [...logLines(h, locale, project), h.note.trim()].filter(Boolean).join('. '),
             ];
           }),
       ),
@@ -1013,13 +1011,12 @@ function failures(c: Context): Block[] {
 }
 
 function capacity(c: Context): Block[] {
-  const { config, plan, locale, running } = c;
+  const { config, plan, locale } = c;
   const M = MESSAGES[locale];
   const t = M.engine.report.capacity;
   const tb = (x: number) => M.common.num(formatTb(x));
   const gb = (x: number) => M.common.num(formatGb(x));
   const s = computeSizing(config);
-  const planned = running ? M.engine.report.running.stored : t.planned;
   const rows: [string, string][] = [[t.servers, String(plan.derived.nodeCount)]];
   if (allCompute(config).some((c) => c.cores || c.ramPerNodeGb))
     rows.push([
@@ -1038,15 +1035,10 @@ function capacity(c: Context): Block[] {
     s.guestRoom.vcpus,
   );
   if (room) rows.push([t.room, s.ha ? `${room}. ${t.roomHa}` : room]);
-  // Of a cluster that runs, the disks there are; what somebody once typed in as planned is no fact
-  // about them (round 29).
-  const counted = running ? config.cluster.compute.counted?.mainTb : undefined;
-  const stored = (typed: number | null, main: boolean): [string, number] | null =>
-    main && counted
-      ? [planned, counted]
-      : typed === null
-        ? null
-        : [running ? t.planned : planned, typed];
+  const stored = (typed: number | null, main: boolean): [string, number] | null => {
+    const said = dataSaid(config, typed, main);
+    return said && [said.counted ? M.engine.report.running.stored : t.planned, said.tb];
+  };
   const own = storageCapacity(config);
   if (own) {
     rows.push([t.storage, `${tb(own.usableTb)}, ${t.storageReserve(tb(own.recommendedTb))}`]);

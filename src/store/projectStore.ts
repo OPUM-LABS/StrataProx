@@ -2285,7 +2285,7 @@ export function createProjectStore(
             }),
           setServices: (fn) => set((s) => ({ services: fn(s.services ?? []) })),
           // They are about the way here, not about how the cluster is built.
-          setMoves: (fn, whole = false) =>
+          setMoves: (fn, whole = false) => {
             set((s) => {
               const had = s.moves ?? [];
               const moves = fn(had);
@@ -2310,7 +2310,10 @@ export function createProjectStore(
                   },
                 }),
               };
-            }),
+            });
+            // The design, how the cluster runs beside it, and the state before an open change: all of them.
+            followGuests();
+          },
           storeBackupServer: (backupServer) => set({ backupServer }),
           takeServerSettings: (settings) => setConfig((c) => withServerSettings(c, settings), true),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),

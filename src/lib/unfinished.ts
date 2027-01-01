@@ -1,5 +1,4 @@
-import { isUndone, leavingHost, leftKey } from '../engine/changeLog.ts';
-import { putBack } from '../engine/putBack.ts';
+import { isLeftOver, isUndone, leavingHost } from '../engine/changeLog.ts';
 import type { ChangeLog, ProjectData } from '../model/schema.ts';
 import { allStrays, type Strays } from './strays.ts';
 
@@ -28,11 +27,7 @@ export function unfinished(p: Of): Unfinished[] {
   // While a round is open, it says itself who is out.
   const strays = p.updateRound ? [] : allStrays(p);
   const host = leavingHost(p);
-  // What the servers show counts more than what somebody has said of it, either way.
-  const open = (p.history ?? []).filter((h) => {
-    const back = putBack(h, p.servers);
-    return back === null ? !p.handover?.points?.[leftKey(h)]?.settled : !back;
-  });
+  const open = (p.history ?? []).filter((h) => isLeftOver(h, p));
   return [
     ...strays.map((x) => ({ kind: 'strays', strays: x }) as const),
     ...(host ? [{ kind: 'leaves', host } as const] : []),

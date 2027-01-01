@@ -1,6 +1,6 @@
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { useT } from '../../i18n/index.ts';
-import { useGuestLoad } from '../guests/useGuestLoad.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 
 /**
@@ -9,7 +9,7 @@ import { Button } from '../ui/Button.tsx';
  */
 export function GuestData({ value, onTake }: { value: number; onTake: (tb: number) => void }) {
   const t = useT();
-  const { dataTb } = useGuestLoad();
+  const dataTb = useProject((s) => s.config.cluster.compute.counted?.mainTb ?? 0);
   if (dataTb === 0 || dataTb === value) return null;
   return (
     <div>

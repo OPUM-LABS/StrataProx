@@ -49,7 +49,10 @@ export function powers(servers: Reads): Powers {
   // Reads of a service before v2 may lack the part.
   const told = reads.filter((f) => (f.live as ServerFacts['live'] | undefined)?.online != null);
   const last = newestOf(told);
-  const newest = newestOf(told.filter((f) => f.live.quorate !== false && time(last!.collectedAt) - time(f.collectedAt) <= ONE_GO_MS)) ?? last; // prettier-ignore
+  // The last one to answer has no majority. A read that had one is right only where it does not count
+  // that server: one that still does is from before, and in it all is well that is gone (round 30).
+  const before = (f: ServerFacts) => last?.live.quorate === false && f.live.online!.includes(last.host); // prettier-ignore
+  const newest = newestOf(told.filter((f) => f.live.quorate !== false && !before(f) && time(last!.collectedAt) - time(f.collectedAt) <= ONE_GO_MS)) ?? last; // prettier-ignore
   const online = new Set(newest?.live.online);
   // One that was taken out while it was off stands in no list any more: its old read names the cluster.
   const mine = new Set([

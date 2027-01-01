@@ -1,4 +1,5 @@
-import { sizeGb, stillToCome } from '../../engine/moves.ts';
+import { useMemo } from 'react';
+import { guestSpace } from '../../engine/guestSpace.ts';
 import { offNow } from '../../engine/serverState.ts';
 import {
   computeSizing,
@@ -8,8 +9,6 @@ import {
   VCPU_NOTE,
 } from '../../engine/computeSizing.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import { cephFill, cephLimit } from '../../engine/storageFill.ts';
-import { mainSpace } from '../../engine/storageCapacity.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { liveCluster } from '../../engine/liveCluster.ts';
 import { guestsWithoutRoom } from '../../engine/guestRoom.ts';
@@ -43,9 +42,8 @@ export function GuestUsage() {
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const moves = useProject((s) => s.moves);
-  const there = new Set(liveCluster(servers, config.cluster.nodeCount)?.guests.map((g) => g.id));
   const updateCompute = useProject((s) => s.updateCompute);
-  const { load, dataTb, run, readAt } = useGuestLoad();
+  const { load, run, readAt } = useGuestLoad();
   const num = t.common.num;
   const { compute } = config.cluster;
   // The guests themselves, whatever number the design counts with.
@@ -57,13 +55,9 @@ export function GuestUsage() {
     },
   });
   const { vcpus } = s.guestRoom;
-  const space = mainSpace(config);
-  const limit = cephLimit(config);
-  const real = run && limit !== null ? cephFill(servers) : null;
+  const space = useMemo(() => guestSpace(config, guests, servers, moves), [config, guests, servers, moves]); // prettier-ignore
+  const real = space?.from === 'servers' ? space : null;
   const noRoom = guestsWithoutRoom(guests, config, liveCluster(servers, config.cluster.nodeCount));
-  /** The planned disks on it, as a share of the whole. */
-  const coming = stillToCome(moves ?? [], new Set([...there, ...guests.map((g) => g.id)]));
-  const comes = real ? (coming.reduce((n, m) => n + sizeGb(m) * 2 ** 30, 0) + guests.filter((g) => !g.draft && !g.seen && !there.has(g.id)).flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks]).filter((d) => (d.storage || real.id) === real.id).reduce((n, d) => n + d.sizeGb * 2 ** 30, 0)) / real.totalBytes : 0; // prettier-ignore
   const follows = compute.loadFrom === 'guests';
   const own = compute.plannedRamGb > 0 || compute.plannedVcpu > 0;
   const differs =
@@ -92,26 +86,27 @@ export function GuestUsage() {
     // What is on the storage tells more than the disks of the guests, which are never quite known.
     real && {
       name: u.disk,
-      used: u.realFull(real.id, Math.round(real.share * 100)),
-      of: comes > 0 ? u.realComes(num(formatTb((comes * real.totalBytes) / 1e12))) : '',
+      used: u.realFull(real.id, Math.round((real.usedTb / real.totalTb) * 100)),
+      of: real.comesTb > 0 ? u.realComes(num(formatTb(real.comesTb))) : '',
       // With what is planned to come: it has to fit as well.
-      share: (real.share + comes) / limit!,
+      share: (real.usedTb + real.comesTb) / real.limitTb,
       tight: 0.9,
-      note: u.realLimit(Math.round(limit! * 100)),
+      note: u.realLimit(Math.round((real.limitTb / real.totalTb) * 100)),
       // The number the servers show as well, not its share of the limit.
-      shown: Math.round(real.share * 100),
+      shown: Math.round((real.usedTb / real.totalTb) * 100),
     },
     !real &&
       space && {
         name: u.disk,
-        used: num(formatTb(dataTb)),
+        used: num(formatTb(space.usedTb + space.comesTb)),
         // One number to go by: what it should be filled to, not all there is.
-        of: num(formatTb(space.recommendedTb)),
-        share: dataTb / space.recommendedTb,
+        of: num(formatTb(space.limitTb)),
+        share: (space.usedTb + space.comesTb) / space.limitTb,
         tight: 0.9,
         note: [
-          dataTb < space.recommendedTb && u.diskFree(num(formatTb(space.recommendedTb - dataTb))),
-          u.diskOf(num(formatTb(space.usableTb))),
+          space.fits === 'well' &&
+            u.diskFree(num(formatTb(space.limitTb - space.usedTb - space.comesTb))),
+          u.diskOf(num(formatTb(space.totalTb))),
         ]
           .filter(Boolean)
           .join(' · '),

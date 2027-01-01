@@ -29,6 +29,7 @@ import {
   mainStorageLabel,
   spaceOf,
   storageCapacity,
+  dataSaid,
 } from './storageCapacity.ts';
 import {
   contentOf,
@@ -320,7 +321,7 @@ export function confirmedFacts(
   const L = M.summary.labels;
   const open = new Set(openQuestions(config));
   const label = new Map([
-    [L.plannedData, M.report.running.stored],
+    ...(dataSaid(config, null, true)?.counted ? [[L.plannedData, M.report.running.stored] as const] : []), // prettier-ignore
     [L.plannedLoad, M.report.running.load],
   ]);
   // Pools of one server, by the name of their storage.
@@ -380,8 +381,12 @@ function capacityFacts(config: ProjectConfig, locale: Locale): [string, string][
         cap.replicated,
       ),
     ]);
-  if (cap?.plannedTb && cap.plannedFill !== null)
-    out.push([t.labels.plannedData, t.values.plannedData(tb(cap.plannedTb), pct(cap.plannedFill))]);
+  const said = cap && dataSaid(config, cap.plannedTb, true);
+  if (cap && said?.tb)
+    out.push([
+      t.labels.plannedData,
+      t.values.plannedData(tb(said.tb), pct(said.tb / cap.usableTb)),
+    ]);
   return out;
 }
 
@@ -390,6 +395,7 @@ function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {
   const t = m.engine.summary;
   const tb = (x: number) => m.common.num(formatTb(x));
   const cap = cephCapacity(config);
+  const said = dataSaid(config, cap.plannedTb, config.storage.primary === 'ceph');
   return [
     [
       t.labels.cephOsds,
@@ -413,10 +419,10 @@ function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {
         cap.strandedTb > 0.01 ? tb(cap.strandedTb) : null,
       ),
     ],
-    ...(cap.plannedTb === null || cap.plannedFill === null
+    ...(said === null || cap.usableTb === 0
       ? []
       : ([
-          [t.labels.plannedData, t.values.plannedData(tb(cap.plannedTb), pct(cap.plannedFill))],
+          [t.labels.plannedData, t.values.plannedData(tb(said.tb), pct(said.tb / cap.usableTb))],
         ] as [string, string][])),
   ];
 }

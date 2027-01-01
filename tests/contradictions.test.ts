@@ -28,6 +28,12 @@ import { besideDesign, operationOf, runningState, statesOf } from '../src/lib/op
 import { projectCard } from '../src/lib/projectCard.ts';
 import { halfDone, homeFacts } from '../src/lib/projectHome.ts';
 import { unfinished } from '../src/lib/unfinished.ts';
+import { formatTb } from '../src/engine/cephCapacity.ts';
+import { logLines } from '../src/engine/changeLog.ts';
+import { guestSpace } from '../src/engine/guestSpace.ts';
+import { repairProof } from '../src/engine/repairProof.ts';
+import { MoveSchema } from '../src/model/schema.ts';
+import { currentReads } from '../src/model/serverFacts.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { ProjectDataSchema, type ProjectData } from '../src/model/schema.ts';
 import type { ServerFacts } from '../src/model/serverFacts.ts';
@@ -41,7 +47,7 @@ import { fakeCluster } from './clusterFixture.ts';
  * can be played again with its number. `RUNS=500` plays more of them.
  */
 
-const RUNS = Number(process.env.RUNS ?? 24);
+const RUNS = Number(process.env.RUNS ?? 28);
 const FROM = Number(process.env.FROM ?? 1);
 const STEPS = 14;
 /** So the runs begin, in turn: chance alone rarely gets to where it hurts. The rest is chance. */
@@ -50,6 +56,10 @@ const BEGINS = [
   ['maintenance begins', 'its guests leave', 'it is switched off from here', 'somebody reads all'],
   ['a change begins', 'a step of it is done', 'it is cancelled'],
   ['a server fails', 'somebody reads all', 'a dead server is replaced'],
+  ['two servers fail, and a read'],
+  ['a change begins', 'it is finished'],
+  ['a Ceph disk is to be replaced', 'its disk is taken out', 'somebody reads all', 'it is cancelled', 'somebody reads all', 'it goes back in', 'somebody reads all'], // prettier-ignore
+  ['VMs of an old platform are put on the list', 'VMs of an old platform are put on the list'],
 ];
 const MINUTE = 60_000;
 
@@ -97,6 +107,9 @@ class World {
   saved = new Map(this.guests.filter((g) => g.check?.backup).map((g) => [g.id, 0]));
   missed = new Set<number>();
   nights = new Map<string, { end: number; result: 'ok' | 'failed' }>();
+  /** The disks of Ceph, by number: where each is, and whether it is in. */
+  osds = new Map([0, 1, 2, 3, 4, 5, 6, 7, 8].map((id) => [id, { host: `pve${Math.floor(id / 3) + 1}`, in: true }])); // prettier-ignore
+  nextOsd = 9;
   log: string[] = [];
   /** Somebody has read all that answers, and nothing happened since. */
   fresh = false;
@@ -145,9 +158,12 @@ class World {
       const night = this.nights.get(host);
       f.backups = night ? [{ guest: null, ...night }] : [];
       f.stored = [{ storage: 'backup1', type: 'pbs', guests: [...this.saved].flatMap(([id, newest]) => (newest ? [{ id, count: 7, newest, verified: null, lastGood: null, damaged: 0 }] : [])) }] as never; // prettier-ignore
+      f.cephCluster = { ...f.cephCluster!, osds: [...this.osds].map(([id, o]) => ({ id, host: o.host, up: this.on.get(o.host)!, in: o.in })) }; // prettier-ignore
+      // Ceph says itself how large it is and how full.
+      f.live.storageStatus = [{ id: 'ceph_vms', type: 'rbd', active: true, totalBytes: 2e12, usedBytes: this.guests.reduce((n, g) => n + g.diskGb, 0) * 2 ** 30 }] as never; // prettier-ignore
       servers[key] = f;
     }
-    this.store.setState({ servers });
+    for (const [node, f] of Object.entries(servers)) if (some.includes(f.host)) this.store.getState().storeServer(Number(node), f); // prettier-ignore
     this.fresh = some.length === this.up.length && some.length > 0;
   }
   /** The jobs run where the guests are; with `failing` they miss one of that server. */
@@ -206,6 +222,29 @@ class World {
         s.answerQuestion(id, this.random() < 0.5 ? 'yes' : 'no');
       }], // prettier-ignore
       ['a server fails', this.up.length > 1, () => this.off(this.pick(this.up)!)],
+      ['two servers fail, and a read', this.up.length === 3 && this.cut.size === 0, () => {
+        // Minutes after a read in which all was well: the older one must not win (round 30).
+        this.read();
+        this.off('pve2');
+        this.off('pve3');
+        this.now += 4 * MINUTE;
+        this.read();
+      }], // prettier-ignore
+      ['VMs of an old platform are put on the list', !s.change, () => s.setMoves((all) => [...all, ...[1, 2].map((k) => MoveSchema.parse({ id: `m${all.length + k}`, name: `old${all.length + k}`, disks: [this.pick([40, 200, 900])!] }))])], // prettier-ignore
+      ['a Ceph disk is to be replaced', !s.change && !round && this.up.length === 3, () => s.startRepair('Replace a disk', { kind: 'osd', node: Math.ceil(this.random() * 3) })], // prettier-ignore
+      ['its disk is taken out', s.change?.repair?.kind === 'osd' && [...this.osds.values()].every((o) => o.in), () => { // prettier-ignore
+        const host = `pve${s.change!.repair!.node}`;
+        [...this.osds.values()].find((o) => o.host === host)!.in = false;
+        s.setChecklistStep(`change.repair.${host}.osd.out`, true);
+        this.fresh = false;
+      }], // prettier-ignore
+      ['it goes back in', [...this.osds.values()].some((o) => !o.in), () => {
+        const [id, o] = [...this.osds].find(([, x]) => !x.in)!;
+        // As it was, or destroyed and made anew: then it has another number.
+        if (this.random() < 0.5) this.osds.delete(id);
+        this.osds.set(this.osds.has(id) ? id : this.nextOsd++, { host: o.host, in: true });
+        this.fresh = false;
+      }], // prettier-ignore
       ['a server is cut off', this.inside.length > 1, () => {
         this.cut.add(this.pick(this.inside)!);
         this.fresh = false;
@@ -382,6 +421,9 @@ function contradictions(w: World): string[] {
             found.push(`the paper “${level}” calls ${host} off`);
     }
 
+  // Nobody is cut off: then whoever does not answer is off, also where too few are left for a majority.
+  if (w.fresh && w.cut.size === 0)
+    same('who is off', { world: w.hosts.filter((h) => !w.on.get(h)), app: hostsThat('off', 'dead', 'out') }); // prettier-ignore
   // Right after a read of everything that answers, by the side with the majority, it is the truth.
   if (w.fresh && w.inside.length * 2 > w.hosts.length) {
     same('what is true', { world: w.hosts.filter((h) => !w.inside.includes(h)), app: hostsThat('off', 'dead', 'out') }); // prettier-ignore
@@ -438,6 +480,40 @@ function counted(w: World): string[] {
   const open = neverDone(tasksOf(p, paper.deployment().operate, localDay(now)), p.checklistState);
   same('routines nobody has done', { tasks: open.length, handover: points.filter((x) => x.key.startsWith('missing:never:')).length }); // prettier-ignore
 
+  // How much data there is, with the VMs still to come: the design, the backups and the papers.
+  const gb = w.guests.reduce((n, g) => n + g.diskGb, 0) + (p.moves ?? []).reduce((n, m) => n + m.disks.reduce((x, d) => x + d, 0), 0); // prettier-ignore
+  const size = (n: number) => Math.round((n * 2 ** 30) / 1e9) / 1000;
+  const sizes = runs.config.cluster.compute.counted;
+  same('the data of the guests', { world: size(gb), design: sizes?.allTb ?? 0 }); // prettier-ignore
+  const full = JSON.stringify(buildReport({ ...paper.project, config: { ...paper.config, report: { ...paper.config.report, level: 'full' } } }, { now }).report.chapters); // prettier-ignore
+  const overview = JSON.stringify(buildReport({ ...paper.project, config: { ...paper.config, report: { ...paper.config.report, level: 'overview' } } }, { now }).report.chapters); // prettier-ignore
+  const stored = T.engine.report.running.stored;
+  const row = (text: string) => new RegExp(`"${stored}[^"]*"\\}\\],\\[\\{"text":"([\\d.]+ .B)`).exec(text)?.[1]; // prettier-ignore
+  same('the data in the papers', { design: formatTb(sizes!.mainTb), overview: row(overview), full: row(full) }); // prettier-ignore
+  // Whether it fits: the page of the guests, and the design check.
+  const space = guestSpace(runs.config, p.guests, runs.servers, p.moves ?? []);
+  const roomless = check.findings.some(
+    (f) => f.ruleId === 'storage.moves-room' && f.status === 'open',
+  );
+  const accepted = check.findings.some((f) => f.ruleId === 'storage.moves-room' && f.status === 'accepted'); // prettier-ignore
+  same('the VMs to move fit', { page: !space || space.moves.count === 0 || space.fits === 'well', check: !roomless && !accepted }); // prettier-ignore
+
+  // A disk that was taken out for a change that was given up: the page, Home and the papers.
+  for (const h of p.history ?? []) {
+    if (!h.left || h.replaced?.kind !== 'osd') continue;
+    const [line] = logLines(h, 'en', p);
+    const open = unfinished(p).some((u) => u.kind === 'left' && u.entry.startedAt === h.startedAt);
+    same('a cancelled change is left over', { home: open, page: line!.includes('still'), paper: full.includes(line!) ? line!.includes('still') : 'another line' }); // prettier-ignore
+    const back = [...w.osds.values()].every((o) => o.in);
+    if (w.fresh && w.up.length === 3 && w.cut.size === 0) same('the disk is back', { world: back, app: !open }); // prettier-ignore
+  }
+  // No step of a disk counts as done that the servers have not done.
+  if (p.change?.repair?.kind === 'osd') {
+    const proof = repairProof(p.change, p.config, currentReads(p.servers), `change.repair.pve${p.change.repair.node}.osd.out`); // prettier-ignore
+    const out = [...w.osds.values()].some((o) => !o.in);
+    if (w.fresh && w.up.length === 3) same('the disk is out', { world: out, app: proof === true });
+  }
+
   // Who would be lost: the case of a loss, and the papers.
   const cover = guestCover(runs.config, runs.servers, w.now, p) ?? [];
   const told = cover.some((c) => c.worth !== 'unknown');
@@ -489,7 +565,8 @@ describe('pages and papers', () => {
         }
       }
       // What no run has met, nothing was said about.
-      expect([...met].sort()).toEqual(expect.arrayContaining(['dead', 'left', 'off', 'on', 'out', 'strays', 'undone'])); // prettier-ignore
+      if (RUNS >= 24)
+        expect([...met].sort()).toEqual(expect.arrayContaining(['dead', 'left', 'off', 'on', 'out', 'strays', 'undone'])); // prettier-ignore
       expect(all.slice(0, 12).join('\n\n'), `${all.length} of ${RUNS} runs`).toBe('');
     },
     process.env.RUNS ? 3_600_000 : 300_000,
