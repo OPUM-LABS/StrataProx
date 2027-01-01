@@ -139,9 +139,9 @@ export const checklist: Translation<typeof en> = {
     workedOut: 'aus der Planung abgeleitet, nicht gelesen: Prüf es am Switch',
     placeWorkedOut:
       'Der Port wurde auf dem Server gelesen; an welchen Switch und Port er geht, ist aus der Planung gerechnet: dort prüfen',
-    csvNotes: (running: boolean) => [
+    csvNotes: (settled: boolean) => [
       '„ohne Nummer“: Frames ohne VLAN-Nummer. Der Switch-Port gibt sie in das VLAN, das dort als ungetaggtes oder natives eingestellt ist.',
-      ...(running
+      ...(settled
         ? []
         : [
             'Ein Switch-Port ist ein Vorschlag, bis jemand „Diese Ports behalten“ klickt, und kann sich mit einer Änderung an der Planung verschieben. Nimm die neuste Datei.',

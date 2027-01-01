@@ -45,8 +45,8 @@ export const health: Translation<typeof en> = {
     buy: 'Zu kaufen',
     spare: 'Nicht mehr nötig',
     more: (euro) => `${euro} mehr im Jahr für Proxmox-Abos`,
-    once: (from, to, missing) =>
-      `Einmalig: ${from} → ${to}${missing > 0 ? `, ${missing} ${missing === 1 ? 'Zeile hat' : 'Zeilen haben'} noch keinen Preis` : ''}`,
+    once: (from, to, missing, before) =>
+      `Einmalig: ${from} → ${to}${missing + before > 0 ? `. Noch nicht vergleichbar: Zeilen ohne Preis, ${before} vorher und ${missing} nachher` : ''}`,
     less: (euro) => `${euro} weniger im Jahr für Proxmox-Abos`,
     done: (what) => `Erledigt: ${what}`,
     undo: 'Rückgängig',

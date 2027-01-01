@@ -79,8 +79,28 @@ export const bom = {
     'The dealer needs the make and model of the one that is there: enter it under Networking → What do you have?',
   askClass: 'which class, consumer or enterprise with power-loss protection?',
   askModules: 'do the network cards of the servers take these modules?',
+  askDeviceModule: 'does this device take these modules?',
+  /** Where a module goes that is not in a server: `2 into the firewall`. */
+  moduleAt: {
+    pbs: 'the backup server',
+    veeam: 'the Veeam server',
+    pdm: 'the machine with the Datacenter Manager',
+    qdevice: 'the witness',
+    nas: 'the NAS',
+    san: 'the SAN',
+    router: 'the firewall or router',
+    ups: 'the UPS',
+  },
   askWhichSwitch: (title: string) =>
     `which make and model is ${title}? The module has to be approved for it.`,
+  modelFollows: 'make and model follow',
+  modelOfFollows: (title: string) =>
+    `we still have to tell you the make and model of ${title}: the module has to be approved for it`,
+  switchCalled: (title: string) => `in our plan it is called “${title}”`,
+  switchPortPlain: 'port',
+  pbsFast:
+    '10 GbE, as the backups of all servers arrive at the same time; 1 GbE works as well and takes longer',
+  pbsWaits: 'its ports can still change with the answer whether the two switches act as one',
   switchMust: (ports: string) => `Must have: ${ports}.`,
   switchUsed: (what: string) => `Of these in use: ${what}.`,
   askJack: 'which sockets do the network cards have, SFP+ or RJ45?',
@@ -206,6 +226,9 @@ export const bom = {
   /** As Proxmox recommends it. */
   pbsNeeds: (ram: string) =>
     `at least 4 cores and ${ram} GB RAM; SSDs, or hard disks with two SSDs beside them for the index; no RAID controller`,
+  notThere: (storages: string) => `no server has the storage ${storages}`,
+  designOnly: (what: string) =>
+    `Counted from the design. The last read of the servers says otherwise: ${what}.`,
   othersHave: (ports: string) => `the servers that run have ${ports}`,
   pbsBmc: 'remote maintenance (iDRAC, iLO or IPMI) with screen and virtual CD',
   veeam: 'Veeam Backup & Replication server',

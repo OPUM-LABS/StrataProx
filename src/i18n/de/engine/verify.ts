@@ -80,6 +80,9 @@ export const verify: Translation<typeof en> = {
   pingsOk: (n) => (n === 1 ? '1 Adresse antwortet' : `${n} Adressen antworten`),
   dnsUnknown: 'DNS-Server nicht gelesen',
   dns: (ip) => `DNS-Server ${ip}`,
+  dnsSelf: (ip) =>
+    `DNS-Server: Der Server fragt einen eigenen Dienst (${ip}); wen dieser fragt, wurde nicht gelesen`,
+  dnsDiffers: (planned, found) => `DNS-Server: geplant ${planned}, der Server verwendet ${found}`,
   dnsWrong: (planned, found) =>
     `DNS-Server: geplant ${planned}, der Server verwendet ${found}. Das Einrichtungsskript ändert es`,
   timeServers: (list) => `Zeitserver ${list}`,

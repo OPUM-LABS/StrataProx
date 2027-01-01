@@ -1,3 +1,4 @@
+import { isUntouched } from '../../lib/emptyProject.ts';
 import { Building2, Check, FolderOpen, History, LayoutGrid, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -7,7 +8,7 @@ import { hasService, isAdmin } from '../../lib/service.ts';
 import { mayMake, useAccess } from '../../store/access.ts';
 import { projectCode } from '../../lib/ownNumbers.ts';
 import { customerName } from '../../lib/rightsText.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import { ProjectVersionsDialog } from '../projects/ProjectVersionsDialog.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -56,14 +57,21 @@ export function ProjectMenu({
   const dates = useDateLocale();
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
 
-  const recent = index.projects
+  const untouched = useProject((s) => isUntouched(pickProjectData(s)));
+  // Nobody made that one: it is open because one has to be.
+  const made = index.projects.filter((e) => !e.standsIn || (e.id === index.activeId && !untouched));
+  const recent = made
     .map((e) => (e.id === index.activeId ? { ...e, name: liveName, updatedAt: liveUpdated } : e))
     .sort(
       (a, b) =>
         Number(b.id === index.activeId) - Number(a.id === index.activeId) ||
         b.updatedAt.localeCompare(a.updatedAt),
     )
-    .slice(0, RECENT);
+    .reduce<typeof index.projects>((list, e) => {
+      // How a cluster was before a change is nothing somebody works on. Read only as far as needed.
+      const ours = open && list.length < RECENT && (e.id === index.activeId || projectLibrary().read(e.id)?.config.meta.kept === undefined); // prettier-ignore
+      return ours ? [...list, e] : list;
+    }, []);
 
   return (
     <div className="relative">
@@ -153,7 +161,7 @@ export function ProjectMenu({
             )}
             <a href={toHash({ view: 'projects' })} className={ITEM} onClick={() => close(false)}>
               <LayoutGrid className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
-              {p.all(index.projects.length)}
+              {p.all(made.length)}
             </a>
             {hasService && (isAdmin || access.customers.length > 1) && (
               <a href={toHash({ view: 'customers' })} className={ITEM} onClick={() => close(false)}>

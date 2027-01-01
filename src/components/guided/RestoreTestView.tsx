@@ -391,18 +391,21 @@ function Restore({ test, onNext, back }: PartProps) {
           <p className="text-sm font-medium">{t.check}</p>
         </div>
       </RunStep>
-      <Field label={t.minutes} hint={t.minutesHint}>
-        {(id) => (
-          <input
-            id={id}
-            inputMode="numeric"
-            value={minutes}
-            maxLength={5}
-            onChange={(e) => setMinutes(e.target.value)}
-            className={`${inputClass} max-w-32`}
-          />
-        )}
-      </Field>
+      {/* Where StrataProx restores it, it looks at the clock itself. */}
+      {(!jobs || done || failed) && (
+        <Field label={t.minutes} hint={t.minutesHint}>
+          {(id) => (
+            <input
+              id={id}
+              inputMode="numeric"
+              value={minutes}
+              maxLength={5}
+              onChange={(e) => setMinutes(e.target.value)}
+              className={`${inputClass} max-w-32`}
+            />
+          )}
+        </Field>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant={jobs && !done ? 'secondary' : 'primary'}

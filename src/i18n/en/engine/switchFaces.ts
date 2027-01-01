@@ -5,6 +5,7 @@ export const switchFaces = {
   cable: (n: number) => `cable ${n}`,
   /** A device with two cables of which one is a spare. */
   spare: 'none (spare)',
+  noPort: 'NO PORT of this switch fits this cable: settle that in the design first',
   cableIn: {
     both: (module: string) => `a ${module} module at each end`,
     there: (module: string) => `a ${module} module at the server`,

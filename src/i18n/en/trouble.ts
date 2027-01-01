@@ -181,10 +181,10 @@ export const trouble = {
       `Only when ${host} is off and unplugged, or a guest runs twice and destroys its disk. In the shell of ${to}:`,
     stuckBare: (guests: string) =>
       `There is no backup of ${guests}: the disks in this server are all there is. Keep them, whatever happens to it.`,
-    takeOff: (host: string) =>
-      `Only if ${host} is dead for good: the commands below, run on one of the others, take these guests away from ${host}. Then restore them from the backup there, under the same VM ID.`,
-    stuckText:
-      'Those that do not come back: repair the server, or restore them from a backup on another one.',
+    stuckText: (host: string) =>
+      `Those that do not come back: repair ${host}. If you cannot wait, restore them from a backup on another server, under a new VM ID and with the old one named in the notes. Leave their files of ${host} where they are: with them, replacing ${host} brings back the disks that are still good.`,
+    noRoom: (guests: string, most: string) =>
+      `No room on the other servers for: ${guests}. The most that is free there is ${most}.`,
     page: (host: string) => `To the page of ${host}`,
     replace: (host: string) => `${host} is broken for good: replace it`,
   },

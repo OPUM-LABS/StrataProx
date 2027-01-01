@@ -78,7 +78,7 @@ function Effect({ fix }: { fix: Fix }) {
   const facts = [
     expert ? '' : f.score(fix.score.from, fix.score.to),
     from === to ? '' : (to > from ? f.more : f.less)(formatEuro(Math.abs(to - from), locale)),
-    fix.once && (fix.once.from !== fix.once.to || fix.once.missing > 0) ? f.once(money(fix.once.from, fix.once.currency, locale), money(fix.once.to, fix.once.currency, locale), fix.once.missing) : '', // prettier-ignore
+    fix.once && (fix.once.from !== fix.once.to || fix.once.missing + fix.once.before > 0) ? f.once(money(fix.once.from, fix.once.currency, locale), money(fix.once.to, fix.once.currency, locale), fix.once.missing, fix.once.before) : '', // prettier-ignore
   ].filter(Boolean);
   const parts = (list: Fix['buy']) => list.map((p) => `${p.count} × ${p.item}`).join('; ');
   const findings = (list: Finding[]) => (

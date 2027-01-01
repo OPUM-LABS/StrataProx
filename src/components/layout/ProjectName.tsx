@@ -1,5 +1,5 @@
 import { Eye, Pencil, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { projectCode } from '../../lib/ownNumbers.ts';
@@ -37,6 +37,16 @@ export function ProjectName() {
     if (r.value !== name) updateMeta({ name: r.value });
     setDraft(null);
   };
+  // Every other field keeps what was typed when the page is loaded again or closed: this one too.
+  useEffect(() => {
+    if (draft === null) return;
+    const leave = () => {
+      const r = parseName(draft);
+      if (r.ok && r.value !== name) updateMeta({ name: r.value });
+    };
+    window.addEventListener('beforeunload', leave);
+    return () => window.removeEventListener('beforeunload', leave);
+  }, [draft, name, updateMeta]);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {customer && (

@@ -22,6 +22,14 @@
   }
 }
 
+/* `>-` in `<NEW-DISK>-part3` drawn as one sign is no sign anybody finds on a keyboard. */
+code,
+pre,
+kbd,
+.font-mono {
+  font-variant-ligatures: none;
+}
+
 @theme {
   --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

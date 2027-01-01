@@ -18,6 +18,7 @@ export const servers: Translation<typeof en> = {
     online: (at) => `war am ${at} online; jetzt nicht bekannt`,
     offline: (at) => `war am ${at} offline; jetzt nicht bekannt`,
   },
+  outForWork: 'aus, weil daran gearbeitet wird',
   states: { online: 'Online', offline: 'Offline', unknown: 'Nicht bekannt' },
   planned: 'geplant, nicht gelesen',
   notRead: 'Dieser Server wurde nicht gelesen. Was hier steht, kommt aus der Planung.',

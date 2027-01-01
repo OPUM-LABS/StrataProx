@@ -13,6 +13,8 @@ export const admin: Translation<typeof en> = {
     add: 'Person hinzufügen',
     goneNow: (name) => `Jemand anders hat ${name} gerade entfernt oder umbenannt.`,
     nameAria: 'Namen der neuen Personen',
+    fullName: (name, short) =>
+      `„${name}“ hat einen Leerschlag, ein Name zum Anmelden hat keinen. Eine Person: ${short}. Zwei Personen: ein Komma dazwischen.`,
     badName: (name) => `„${name}“ geht nicht: Buchstaben, Ziffern, Punkte und Striche.`,
     there: (name) => `${name} ist schon in der Liste.`,
     full: (n) => `Höchstens ${n} Personen. Für mehr nimm Gruppen aus deinem Verzeichnis.`,

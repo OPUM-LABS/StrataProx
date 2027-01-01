@@ -81,8 +81,8 @@ export function OpenChange({
   // What the target has on another server as well stays.
   const only = leaves ? onlyThere(change.before, leaves.index).filter((id) => onlyThere(config, leaves.index).includes(id)) : []; // prettier-ignore
   const against = useMemo(
-    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale), // prettier-ignore
-    [plan, ticks, change, config, servers, locale],
+    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests), // prettier-ignore
+    [plan, ticks, change, config, servers, locale, guests],
   );
   // A step of these two stages is what StrataProx can look at itself.
   const [opened] = useState(() => Date.now());
@@ -128,9 +128,12 @@ export function OpenChange({
     // Whoever says that it runs already has to see what all is in it.
     const all = facts.slice(0, NAMED).map((f) => `• ${f}`);
     const more = facts.length > NAMED ? [`… (${facts.length})`] : [];
+    // What was to be looked at before it began is of no use any more: those are not named or counted.
+    const seen = believed(ticks, against);
+    const undone = next.stages.filter((s) => s.id === 'change' || s.id === 'after').flatMap((s) => s.steps.filter((x) => !isDone(seen, x.key)).map((x) => x.title)); // prettier-ignore
     const ask =
-      next.open > 0
-        ? [c.finishOpen(next.open), ...(all.length > 0 ? [[c.finishAll, ...all, ...more].join('\n')] : [])] // prettier-ignore
+      undone.length > 0
+        ? [c.finishOpen(undone.length), ...(all.length > 0 ? [[c.finishAll, ...all, ...more].join('\n')] : [])] // prettier-ignore
         : [c.finishConfirm];
     // Every step can be ticked, and a server still be as it was.
     const { mine } = notAsPlanned(change, config, servers, guests, locale);
@@ -138,9 +141,7 @@ export function OpenChange({
     if (left.length > 0) ask.unshift([c.finishDiffers, ...left, ...(mine.length > NAMED ? [`… (${mine.length})`] : [])].join('\n')); // prettier-ignore
     if (out) ask.unshift(c.finishOut(out.name));
     if (!window.confirm(ask.join('\n\n'))) return;
-    const seen = believed(ticks, against);
-    const undone = next.stages.filter((s) => s.id === 'change' || s.id === 'after').flatMap((s) => s.steps.filter((x) => !isDone(seen, x.key)).map((x) => x.title)); // prettier-ignore
-    const r = projectLibrary().finishChange(name, next.open, facts, undone);
+    const r = projectLibrary().finishChange(name, undone.length, facts, undone);
     onFinished(r);
     if (r.ok) {
       const now = pickProjectData(projectStore.getState());
@@ -178,11 +179,13 @@ export function OpenChange({
             text:
               s.id !== 'change' && !checked
                 ? g.canCheck
-                : g.inStage(
-                    c.stages[s.id as 'before'].title,
-                    s.steps.findIndex((x) => x.key === next.step?.key) + 1 || s.done + 1,
-                    s.steps.length,
-                  ),
+                : next.step && ticks[next.step.key] && against[next.step.key]
+                  ? g.objected(against[next.step.key]!)
+                  : g.inStage(
+                      c.stages[s.id as 'before'].title,
+                      s.steps.findIndex((x) => x.key === next.step?.key) + 1 || s.done + 1,
+                      s.steps.length,
+                    ),
             go: () =>
               s.id !== 'change' && !checked
                 ? goToSection('change-check')

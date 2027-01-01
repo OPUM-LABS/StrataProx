@@ -30,6 +30,19 @@ function Paths({ text }: { text: string }) {
   );
 }
 
+/** An option such as `--apply` is not broken after its dashes: read aloud or typed it is one word. */
+export function WholeWords({ text }: { text: string }) {
+  return text.split(/(\s+)/).map((word, i) =>
+    word.length <= 24 && word.includes('-') ? (
+      <span key={i} className="whitespace-nowrap">
+        {word}
+      </span>
+    ) : (
+      word
+    ),
+  );
+}
+
 /** Renders text with `backtick` spans as inline code, and paths through the GUI as such. */
 export function InlineCode({ text }: { text: string }) {
   const parts = text.split(/`([^`]+)`/);
@@ -42,7 +55,7 @@ export function InlineCode({ text }: { text: string }) {
             key={i}
             className="rounded bg-slate-100 px-1 py-px font-mono text-[0.92em] wrap-anywhere dark:bg-slate-800"
           >
-            {p}
+            <WholeWords text={p} />
           </code>
         ) : (
           <GuiPaths key={i} text={p} />

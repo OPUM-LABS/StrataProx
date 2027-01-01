@@ -1,6 +1,9 @@
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { nodeCompute } from '../../model/derive.ts';
 import {
+  Wrench,
   ArrowLeft,
   ArrowRight,
   CircleCheck,
@@ -10,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { diskState } from '../../engine/measuredWear.ts';
-import { diskPurpose } from '../../engine/realStorage.ts';
+import { purposeOf } from '../../engine/realStorage.ts';
 import type { ServerView } from '../../engine/serverView.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -18,7 +21,7 @@ import { serverPlace } from '../../lib/filePlace.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { PhoneTable } from '../ui/PhoneTable.tsx';
 import { LineBox } from '../ui/Lines.tsx';
-import { problemsOf } from '../../lib/operation.ts';
+import { liveWarnings, outNow, problemsOf } from '../../lib/operation.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
@@ -48,7 +51,16 @@ function State({ s }: { s: ServerView }) {
   const t = useT().servers;
   const dates = useDateLocale();
   const { at, doubt } = useDoubt();
+  const out = useProject((p) => p.updateRound?.away !== undefined && outNow(p.updateRound) === s.node && !(s.facts && s.facts.collectedAt > p.updateRound.away)); // prettier-ignore
   const id = s.online === null ? 'unknown' : s.online ? 'online' : 'offline';
+  // Switched off on purpose: no fault, and no riddle either when StrataProx reads through it.
+  if (out)
+    return (
+      <span className={`inline-flex items-start gap-1.5 font-medium ${muted}`}>
+        <Wrench className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        {t.outForWork}
+      </span>
+    );
   // Green is for what holds now. After a failed or old read nobody knows.
   if (doubt && s.online !== null) {
     const when = new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
@@ -122,7 +134,12 @@ export function ServersView({ node }: { node?: number | undefined }) {
   const list = useServerViews();
   const one = list.find((s) => s.node === node);
   const problems = problemsOf(useClusterState());
-  const wrongOn = (host: string) => problems.filter((l) => l.host === host);
+  const { findings } = useEvaluation();
+  /** Warnings name the server and the part: a worn disk waits here as well as on Today. */
+  const wrongOn = (host: string): CheckLine[] => [
+    ...problems.filter((l) => l.host === host),
+    ...liveWarnings(findings).flatMap((f) => f.items.filter((i) => i.name.startsWith(`${host} `)).map((i): CheckLine => ({ state: 'fail', text: [i.name.slice(host.length + 1), i.note].filter(Boolean).join(': ') }))), // prettier-ignore
+  ];
   return one ? (
     <One s={one} alone={list.length === 1} wrong={wrongOn(one.host)} />
   ) : (
@@ -202,6 +219,8 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
   const t = T.servers;
   const dates = useDateLocale();
   const f = s.facts;
+  const servers = useProject((x) => x.servers);
+  const config = useProject((x) => x.config);
   const num = (n: number) => T.common.num(String(Math.round(n * 10) / 10));
   const bytes = (n: number) =>
     n >= 1e12
@@ -402,7 +421,11 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
                 : d.rotational && (d.wear || d.asleep)
                   ? T.storage.step.ssdWear.states[diskState(d)]
                   : '–',
-              diskPurpose(f, d.name, T.storage.disks.system) || (d.used ? t.used : t.free),
+              purposeOf(config, Object.values(currentReads(servers ?? {})), f, d.name, {
+                system: T.storage.disks.system,
+                cephOdd: T.engine.report.inventory.cephOdd,
+                cephLike: T.engine.report.inventory.cephLike,
+              }) || (d.used ? t.used : t.free),
               d.model || '–',
               <span className="font-mono text-xs">{d.serial || '–'}</span>,
             ])}

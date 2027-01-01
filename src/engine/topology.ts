@@ -1,3 +1,4 @@
+import { simulateReal } from './onServers.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import { portLost } from './lostParts.ts';
 import { productAway, storageTargets } from '../model/backupTargets.ts';
@@ -42,7 +43,6 @@ import { allNodes, roleIp } from './networkRenderer.ts';
 import {
   failureOptions,
   scenarioFits,
-  simulateFailure,
   type FailureOption,
   type FailureScenario,
   type FailureSim,
@@ -2354,7 +2354,7 @@ export function buildTopology(
   // Only a scenario this plan has (a stale one, e.g. Switch B after going single, is ignored).
   const failure =
     failureScenario && scenarioFits(config, plan, failureScenario)
-      ? simulateFailure(real.config, real.plan, failureScenario, locale)
+      ? simulateReal(config, plan, real, failureScenario, locale)
       : undefined;
   const sc = failure?.scenario;
   // The switches the failure takes down: the one simulated, or those in the failed room.

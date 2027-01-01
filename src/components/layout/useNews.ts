@@ -6,7 +6,7 @@ import { useActivity, forgetMarks } from '../../store/activity.ts';
 import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
-import { useAway } from '../service/useAway.ts';
+import { useAwayHost, useAway } from '../service/useAway.ts';
 import { useReading } from '../service/useReading.ts';
 import { useActivityGroups } from './useActivityGroups.ts';
 
@@ -20,7 +20,11 @@ export function useNews(making: boolean) {
   const devices = useProject((s) => s.devices);
   const through = state?.servers.find((s) => s.id === follows);
   // Here, as the bell is on every page: it goes on asking whichever of them is open.
-  const away = useAway(useReading('state')) ? (follows ?? '') : '';
+  const reading = useReading('state');
+  const asking = useAway(reading);
+  // While it is asked again the last attempt still counts: else the fault was red for that moment.
+  const before = useAwayHost(reading.cluster, reading.cluster?.error ? reading.cluster : undefined);
+  const away = asking || before ? (follows ?? '') : '';
   const groups = useActivityGroups(making, away);
   const today = useClusterState();
   const of = useProject((s) => s.config.meta.createdAt);

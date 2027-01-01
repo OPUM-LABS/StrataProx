@@ -74,6 +74,8 @@ export interface HomeInput {
   before?: string | null;
   /** The last attempt to read did not work. */
   failed?: boolean;
+  /** The server it is read through is off for the work on it: StrataProx asks again by itself. */
+  waits?: boolean;
   due: number;
   warnings: readonly Finding[];
   /** The steps of the plan are not all done, and it is this cluster that is set up with it. */
@@ -96,7 +98,9 @@ export interface Home {
 
 /** What a running cluster can live with: named, but never the next step, or it would be for ever. */
 const quiet = (i: HomeItem): boolean =>
-  i.kind === 'findings' || i.kind === 'loss' || (i.kind === 'round' && !!i.round.waits);
+  (i.kind === 'findings' && i.critical === 0) ||
+  i.kind === 'loss' ||
+  (i.kind === 'round' && !!i.round.waits);
 
 /** What was begun with a change and is not finished, though none is open. */
 export function halfDone(p: ProjectData): HomeItem[] {
@@ -150,7 +154,7 @@ function homeItems(p: HomeInput): HomeItem[] {
     ...(p.doubt ? [] : lines('now')),
     ...repairs.map(round),
     ...begun.map(round),
-    ...(p.doubt || p.before
+    ...((p.doubt && !p.waits) || p.before
       ? [
           {
             kind: 'read',
@@ -164,6 +168,8 @@ function homeItems(p: HomeInput): HomeItem[] {
     // Something half done on the servers is not below what is due every month.
     ...(p.half ?? []),
     ...lines('today'),
+    // What the design check calls critical is no warning among others.
+    ...(critical > 0 ? [{ kind: 'findings', critical, warnings } as const] : []),
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
     ...changes.filter((r) => !r.repair).map(round),
     ...behind.map(round),
@@ -171,7 +177,7 @@ function homeItems(p: HomeInput): HomeItem[] {
     ...(p.refile === undefined ? [] : [{ kind: 'refile', change: p.refile } as const]),
     ...lines('week'),
     ...(p.doubt ? [] : p.warnings.map((finding): HomeItem => ({ kind: 'warning', finding }))),
-    ...(critical + warnings > 0 ? [{ kind: 'findings', critical, warnings } as const] : []),
+    ...(critical === 0 && warnings > 0 ? [{ kind: 'findings', critical, warnings } as const] : []),
     ...p.design
       .filter((i) => i.kind !== 'finding')
       .map((item): HomeItem => ({ kind: 'design', item })),

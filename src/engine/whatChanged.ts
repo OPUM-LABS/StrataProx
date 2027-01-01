@@ -1,3 +1,5 @@
+import { guestDiskGb } from './guestList.ts';
+import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { deviceLabel } from './deviceList.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -5,7 +7,7 @@ import { switchKey, networkSwitches } from '../model/switches.ts';
 import { uplinksOf, serverCablings } from './switchFailure.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
-import { portCable } from './cables.ts';
+import { cableRuns, portCable } from './cables.ts';
 import { nicSummary } from './inventory.ts';
 import { allNodes } from './networkRenderer.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
@@ -180,7 +182,7 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
     if (!there(after, n)) return [];
     const isNew = !there(before, n);
     const [a, b] = [before, after].map((c) => {
-      if (!there(c, n)) return { ports: '', out: '', cables: new Map(), to: new Map() };
+      if (!there(c, n)) return { ports: '', out: '', cables: new Map(), to: new Map(), chosen: new Set<string>() }; // prettier-ignore
       const nics = namedNics(c, n);
       const without = c.network.noCable?.[String(n)] ?? [];
       return {
@@ -188,15 +190,16 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
         out: nics.filter((x) => without.includes(`${x.group}.${x.position}`)).map((x) => x.name).join(', '), // prettier-ignore
         cables: new Map(nics.map((x) => [x.name, kindText(c, `${x.group}.${x.position}`, x.speed, n)])), // prettier-ignore
         to: switchOfPorts(c, n, locale),
+        chosen: new Set(nics.filter((x) => configForNode(c, n).network.cables?.[`${x.group}.${x.position}`]?.kind).map((x) => x.name)), // prettier-ignore
       };
     }) as [PortFacts, PortFacts];
     if (isNew) return b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', from: '–', to: b.out }] : []; // prettier-ignore
-    const other = [...b.cables].filter(([name, kind]) => a.cables.has(name) && a.cables.get(name) !== kind); // prettier-ignore
+    const other = [...b.cables].filter(([name, kind]) => (a.cables.has(name) ? a.cables.get(name) !== kind : b.chosen.has(name))); // prettier-ignore
     const moved = [...b.to].filter(([name, sw]) => a.to.has(name) && a.to.get(name) !== sw);
     return [
       ...(a.ports !== b.ports ? [{ label: w.portsOf(host), field: 'network.nicGroups', server: n, from: a.ports, to: b.ports }] : []), // prettier-ignore
       ...(a.out !== b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', server: n, from: a.out || '–', to: b.out || '–' }] : []), // prettier-ignore
-      ...other.map(([name, kind]) => ({ label: w.cableOf(`${host} ${name}`), field: 'network.nicGroups', server: n, from: a.cables.get(name) ?? '', to: kind })), // prettier-ignore
+      ...other.map(([name, kind]) => ({ label: w.cableOf(`${host} ${name}`), field: 'network.nicGroups', server: n, from: a.cables.get(name) ?? '–', to: kind })), // prettier-ignore
       ...moved.map(([name, sw]) => ({ label: w.switchOf(`${host} ${name}`), field: 'network.nicGroups', server: n, from: a.to.get(name)!, to: sw })), // prettier-ignore
     ];
   });
@@ -225,18 +228,57 @@ function orderChanges(before: ProjectConfig, after: ProjectConfig, t: Messages):
       .filter((k) => of(a)?.[k] !== of(b)?.[k])
       .map((k) => ({ label: label(nameOf(k)), from: say(of(a)?.[k]), to: say(of(b)?.[k]) }));
   const { yes, no } = t.engine.report;
-  const rest = (o: typeof a) => omit(o, 'models', 'there', 'prices', 'serversHold', 'serversThere');
+  const rest = (o: typeof a) => omit(o, 'models', 'there', 'prices', 'serversHold', 'serversThere', 'cables'); // prettier-ignore
+  const nameOfRun = (key: string): string => {
+    const r = [...runs[1]!, ...runs[0]!].find((x) => x.key === key);
+    const m = t.engine.bom;
+    return !r ? key : r.use === 'device' ? m.device[r.device!](r.storage ?? '') : m.use[r.use as 'oob' | 'peer' | 'link']; // prettier-ignore
+  };
+  /** A cable of a device: its kind, its length and how fast. */
+  const runs = [before, after].map((c) => cableRuns(c, planNetwork(c)));
+  const cableSays = (i: 0 | 1, key: string): string => {
+    const r = runs[i]!.find((x) => x.key === key);
+    return r ? [t.wizard.cable.row[r.cable.kind] + (r.cable.module ? t.projects.whatChanged.withModule : ''), `${t.common.num(NIC_SPEED_LABEL[r.speed])}`, r.cable.lengthM ? `${t.common.num(String(r.cable.lengthM))} m` : ''].filter(Boolean).join(', ') : '–'; // prettier-ignore
+  };
+  const cabled = [...new Set([...Object.keys(a.cables ?? {}), ...Object.keys(b.cables ?? {})])].filter((k) => stable(a.cables?.[k]) !== stable(b.cables?.[k])); // prettier-ignore
   const servers = (o: typeof a) => (o.serversThere ?? []).map((n) => allNodes(after)[n - 1]?.hostname ?? String(n)).join(', ') || '–'; // prettier-ignore
   return [
     ...each((o) => o.models, w.model, (v) => v || '–'), // prettier-ignore
     ...each((o) => o.there, w.there, (v) => (v ? yes : no)), // prettier-ignore
     ...(servers(a) !== servers(b) ? [{ label: w.there(t.engine.bom.groups.servers), from: servers(a), to: servers(b) }] : []), // prettier-ignore
     ...each((o) => o.prices, w.price, (v) => (v === undefined ? '–' : t.common.num(String(v)))), // prettier-ignore
+    ...cabled.map((k) => ({ label: t.projects.whatChanged.cableOf(nameOfRun(k)), from: cableSays(0, k), to: cableSays(1, k) })), // prettier-ignore
     ...(stable(rest(a)) !== stable(rest(b)) ? [{ label: w.other, from: '', to: '' }] : []),
   ];
 }
 
-type PortFacts = { ports: string; out: string; cables: Map<string, string>; to: Map<string, string> }; // prettier-ignore
+type PortFacts = { ports: string; out: string; cables: Map<string, string>; to: Map<string, string>; chosen: Set<string> }; // prettier-ignore
+
+/** The guests that are in both and say something else, each with what it was and is. */
+function guestEdits(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
+  const w = t.projects.whatChanged;
+  const says = (g: ProjectData['guests'][number]): string[] => [
+    g.name,
+    `${g.cores} vCPU`,
+    `${t.common.num(String(g.memoryGb))} GB RAM`,
+    `${t.common.num(String(guestDiskGb(g)))} GB`,
+    g.storage,
+    [g.network, ...g.nets.map((n) => n.network)].join(' + '),
+    g.ha ? 'HA' : '', // prettier-ignore
+  ];
+  return after.guests.flatMap((b) => {
+    const a = before.guests.find((g) => g.id === b.id);
+    if (!a || stable(a) === stable(b)) return [];
+    const [x, y] = [says(a), says(b)];
+    const other = x.map((v, i) => [v, y[i]!] as const).filter(([v, n]) => v !== n);
+    return [{
+      label: w.guest(`${a.name || b.name} (${b.id})`),
+      // Something else on its page, such as a start order: that it changed is all that can be said here.
+      from: other.map(([v]) => v || '–').join(', '),
+      to: other.map(([, n]) => n || '–').join(', '),
+    }]; // prettier-ignore
+  });
+}
 
 export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
   const all: { path: Path; a: unknown; b: unknown }[] = [];
@@ -284,6 +326,12 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     }
     const { label: plain, field } = pathLabel(path, t);
     // A part of the project that is no setting: a number from deep inside it would be read as how many.
+    if (path[0] === 'guests') {
+      for (const g of guestEdits(before, after, t)) out.set(g.label, g);
+      // Those that came or went are named beside this list, each by name.
+      if (before.guests.length !== after.guests.length && !out.has(plain)) out.set(plain, { label: plain, from: String(before.guests.length), to: String(after.guests.length) }); // prettier-ignore
+      continue;
+    }
     if (path[0] !== 'config' && path.length > 1) {
       if (!out.has(plain)) out.set(plain, { label: plain, from: '', to: '' });
       continue;

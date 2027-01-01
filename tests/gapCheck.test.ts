@@ -38,7 +38,7 @@ describe('gaps on a running cluster', () => {
     for (const s of Object.values(p.servers)) s.nics.forEach((n, i) => (n.name = `nic${i}`));
     const { findings, passed } = check(p);
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(22);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(23);
   });
 
   it('recommends fixed names for the network cards, from Proxmox VE 9 on', () => {

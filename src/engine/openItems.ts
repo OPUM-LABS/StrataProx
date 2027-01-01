@@ -38,6 +38,7 @@ export type MissingId =
   | 'backupAddress'
   | 'roomLink'
   | 'ssdClass'
+  | 'bootClass'
   | 'vmGateway'
   | 'roomDistance';
 
@@ -188,7 +189,7 @@ export function openItems(
       config.storage.bootDiskGb > 0
     )
       // prettier-ignore
-      out.push({ kind: 'missing', step: 'storage', id: 'ssdClass', field: 'storage.bootSsd' });
+      out.push({ kind: 'missing', step: 'storage', id: 'bootClass', field: 'storage.bootSsd' });
     if (disks && !meta.confirmed?.includes('disks'))
       out.push({ kind: 'confirm', step: 'storage', id: 'disks', field: disks });
     if (

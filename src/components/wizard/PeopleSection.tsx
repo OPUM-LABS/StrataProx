@@ -122,8 +122,11 @@ function AddPerson() {
   const [error, setError] = useState('');
   const a = useT().admin.people;
   const add = () => {
-    const names = [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
+    const names = [...new Set(text.split(/[,;\n]+/).map((n) => n.trim()).filter(Boolean))]; // prettier-ignore
     if (names.length === 0) return;
+    // “Ann Example” is one person, and became two with every right.
+    const full = names.find((n) => /\s/.test(n));
+    if (full) return setError(a.fullName(full, full.toLowerCase().replace(/\s+/g, '.')));
     const bad = names.find((n) => !UserNameSchema.safeParse(n).success);
     const there = names.find((n) => config.security.admins.includes(n));
     if (bad) return setError(a.badName(bad));

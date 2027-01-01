@@ -243,7 +243,7 @@ export function ProjectsView({
                   </h2>
                   <OwnNumber kind="customers" number={c.number} />
                   <span className="text-sm text-slate-600 dark:text-slate-400">
-                    {cs.projects(own.length)}
+                    {cs.projects(own.filter((e) => !isKept(e)).length)}
                   </span>
                   <span className="ml-auto flex flex-wrap gap-1">
                     {c.right === 'edit' && (

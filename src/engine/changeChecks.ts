@@ -1,3 +1,4 @@
+import { offNow } from './offNow.ts';
 import type { Guest } from '../model/guests.ts';
 import { haMissing, liveGuests, netName, netsApart, sameKind, wasThere } from './guestCompare.ts';
 import { guestNetworks } from './guestGuide.ts';
@@ -293,10 +294,11 @@ export function healthLines(
     else if (health === 'HEALTH_OK') lines.push({ state: 'pass', text: t.cephOk });
     // The disks and the monitor of that server are missing with it: one fault, not two.
     else if (
-      daily &&
+      // With a server off for the work on it this is so during a change as well.
+      (daily || (out > 0 && missing > 0)) &&
       (missing > 0 || replacing > 0) &&
       !failed &&
-      !during &&
+      (!during || out > 0) &&
       followsMissing(health, problems)
     )
       lines.push({ state: 'unknown', aside: true, text: (missing > 0 ? t.cephFollows : t.cephFollowsNew)(`${health}${what}`) }); // prettier-ignore
@@ -501,7 +503,8 @@ export function provenSteps(
       if (
         s.id === 'change.after.verify' &&
         nodes.every((n) => fresh[String(n.index)]) &&
-        guestsLost(change, reads, vms, nodes.length, locale).length === 0 &&
+        // What the page shows as not done is not done: HA that is missing, a VM on another bridge.
+        notAsPlanned(change, target, servers, vms, locale).mine.length === 0 &&
         [...verify.cluster, ...verify.servers.flatMap((x) => x.lines)].every(
           (l) => l.state !== 'fail',
         )
@@ -552,11 +555,13 @@ export function notAsPlanned(
   servers: Reads,
   planned: readonly Guest[],
   locale: Locale,
+  /** The server a round has taken out on purpose. */
+  out = 0,
 ): { mine: CheckLine[]; earlier: CheckLine[] } {
   const reads = readsSince(servers, startOf(change));
   if (Object.keys(reads).length === 0) return { mine: [], earlier: [] };
   const wrong = (c: ProjectConfig) => {
-    const v = verifyServers(c, planNetwork(c), reads, locale);
+    const v = verifyServers(c, planNetwork(c), reads, locale, { out });
     return [...v.cluster, ...v.servers.flatMap((s) => s.lines.map((l) => ({ ...l, text: `${s.node.hostname}: ${l.text}` })))].filter((l) => l.state === 'fail'); // prettier-ignore
   };
   // What the failed part had is what a repair brings back: missing after it, it is not done. Only what
@@ -571,10 +576,13 @@ export function notAsPlanned(
       : [],
   );
   const isPart = (text: string) => part !== undefined && text.startsWith(`${part.hostname}: `) && !livedSo.has(text); // prettier-ignore
+  // Both are asked about the servers of now: that one is off now says nothing of how it was before.
+  const off = [...offNow(reads)];
+  const isOff = (text: string) => off.length > 0 && text === MESSAGES[locale].engine.verify.offline(nodesOf(change).filter((n) => off.includes(n.hostname)).map((n) => n.hostname).join(', ')); // prettier-ignore
   const was = new Set(
     wrong(change.before)
       .map((l) => l.text)
-      .filter((x) => !isPart(x)),
+      .filter((x) => !isPart(x) && !isOff(x)),
   );
   const now = wrong(target);
   const networks = guestNetworks(target, planNetwork(target), locale);

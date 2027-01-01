@@ -365,21 +365,24 @@ export default function App() {
     (fromTab.what === 'deleted' || fromTab.id === activeId) && ( // prettier-ignore
       // On top, where somebody looks whose page has just become another one.
       <div className="sticky top-[var(--header-h,4rem)] z-10 mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6">
-        <Banner
-          tone={fromTab.what === 'deleted' ? 'warning' : 'info'}
-          title={
-            fromTab.what === 'deleted'
-              ? t.app.taken(fromTab.name, projectName)
-              : t.app.changedElsewhere(fromTab.name)
-          }
-          onDismiss={() => sayFromTab(null)}
-        >
-          {fromTab.what === 'deleted' && hasService && (
-            <Button onClick={() => goToElement('#/projects', ['[data-part="deleted"]'])}>
-              {t.projects.versions.deletedTitle}
-            </Button>
-          )}
-        </Banner>
+        {/* It lies over the page: what scrolls by must not show through it. */}
+        <div className="rounded-lg bg-white shadow-lg dark:bg-slate-950">
+          <Banner
+            tone={fromTab.what === 'deleted' ? 'warning' : 'info'}
+            title={
+              fromTab.what === 'deleted'
+                ? t.app.taken(fromTab.name, projectName)
+                : t.app.changedElsewhere(fromTab.name)
+            }
+            onDismiss={() => sayFromTab(null)}
+          >
+            {fromTab.what === 'deleted' && hasService && (
+              <Button onClick={() => goToElement('#/projects', ['[data-part="deleted"]'])}>
+                {t.projects.versions.deletedTitle}
+              </Button>
+            )}
+          </Banner>
+        </div>
       </div>
     );
 

@@ -11,6 +11,8 @@ export const admin = {
     add: 'Add a person',
     goneNow: (name: string) => `Somebody else has removed or renamed ${name} just now.`,
     nameAria: 'Names of the new people',
+    fullName: (name: string, short: string) =>
+      `“${name}” has a space, and a name to sign in has none. One person: ${short}. Two people: a comma between them.`,
     badName: (name: string) => `“${name}” does not work: letters, digits, dots and dashes.`,
     there: (name: string) => `${name} is in the list already.`,
     full: (n: number) => `At most ${n} people. For more, use groups of your directory.`,

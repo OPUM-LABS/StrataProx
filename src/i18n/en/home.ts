@@ -55,7 +55,9 @@ export const home = {
     title: 'Still open',
     none: 'Nothing else.',
     sizes: (n: number) =>
-      n === 1 ? '1 thing on the order list is open' : `${n} things on the order list are open`,
+      n === 1
+        ? '1 line of the order list has no size or kind yet'
+        : `${n} lines of the order list have no size or kind yet`,
     asOf: (when: string) => `As of the last read, ${when}. It may have changed since.`,
     more: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
     toDesign: 'All of the design check',

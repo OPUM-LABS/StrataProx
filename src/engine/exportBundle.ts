@@ -1,3 +1,4 @@
+import { fileFor } from './scriptFor.ts';
 import { orderOfChange } from '../lib/orderOfChange.ts';
 import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -71,7 +72,7 @@ export function exportFiles(
   const add = (path: string, data: string, executable = false) => {
     // Two steps can carry the same file; keep it once.
     if (!out.some((e) => e.path === `${root}/${path}`))
-      out.push({ path: `${root}/${path}`, data, executable });
+      out.push({ path: `${root}/${path}`, data: fileFor(path, data, whose, locale), executable }); // prettier-ignore
   };
   const stepFiles = (dir: string, steps: PlanStep[]) => {
     for (const s of steps)

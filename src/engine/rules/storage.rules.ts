@@ -1,3 +1,4 @@
+import { guestStorageIds } from '../guestList.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { guestDataTb } from '../guestLoad.ts';
 import { withoutServers } from '../../model/serverEdit.ts';
@@ -963,7 +964,7 @@ export const storageRules: Rule[] = [
     step: 'storage',
     field: 'storage.extra',
     docs: DOCS.storageTypes,
-    evaluate: ({ config, d, t }) => {
+    evaluate: ({ config, d, t, guests }) => {
       const local = planStorages(config).filter((p) => !p.main && isLocal(p) && holdsDisks(p));
       if (!local.length) return null;
       // Without HA nobody expects them elsewhere; in order it is not either.
@@ -975,6 +976,7 @@ export const storageRules: Rule[] = [
         detail: t.storage['storage.extra-local-ha'].detail(
           local.some((p) => p.kind === 'local-zfs'),
         ),
+        items: guests.filter((g) => !g.draft && guestStorageIds(g).some((id) => local.some((p) => p.id === id))).map((g) => ({ name: g.name || String(g.id) })), // prettier-ignore
         inputs: { ids },
       };
     },

@@ -197,7 +197,7 @@ function guestsAway(project: Running, locale: Locale): CheckLine[] {
 }
 
 /** The server whose turn it is in an open round, from when its guests have left it; 0 = none. */
-function outNow(r: ProjectData['updateRound'] | ProjectData['nicRound']): number {
+export function outNow(r: ProjectData['updateRound'] | ProjectData['nicRound']): number {
   if (!r || r.part === 'empty') return 0;
   return r.order.find((n) => !r.done[String(n)] && !r.skipped.includes(n)) ?? 0;
 }

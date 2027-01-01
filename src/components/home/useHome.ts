@@ -1,3 +1,5 @@
+import { useReading } from '../service/useReading.ts';
+import { useAwayHost } from '../service/useAway.ts';
 import { filedBefore, isHandedOver } from '../../lib/inUse.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { countReady } from '../../engine/readiness.ts';
@@ -71,6 +73,9 @@ export function useHome() {
     [project, now, locale, deploying, day.ends.length],
   );
   const facts = useMemo(() => homeFacts(project, now), [project, now]);
+  const reading = useReading('state');
+  /** The server it reads through is out for the work on it: nobody can read now. */
+  const away = useAwayHost(reading.cluster, reading.cluster?.error ? reading.cluster : undefined);
   const { task } = plan;
   // Its routines are tasks of Operation, which count once they have a date.
   const routine = task.kind === 'step' && !!(task.step.every || task.step.own);
@@ -80,6 +85,7 @@ export function useHome() {
     ...{ readAt: day.state.readAt, doubt: day.doubt, design },
     counts: day.evaluation.counts,
     failed: day.failedAt !== undefined,
+    waits: away !== '',
     before: day.before,
     due: day.due.length + day.risks.length + day.ends.length,
     planLeft:

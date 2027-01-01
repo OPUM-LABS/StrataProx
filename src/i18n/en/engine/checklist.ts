@@ -146,9 +146,9 @@ export const checklist = {
     notThere: 'not on the server at the last read',
     placeWorkedOut:
       'the port was read on the server; which switch and port it goes to is worked out from the design: check it there',
-    csvNotes: (running: boolean) => [
+    csvNotes: (settled: boolean) => [
       '“no number”: frames without a VLAN number. The switch port puts them into the VLAN that is set there as its untagged or native one.',
-      ...(running
+      ...(settled
         ? []
         : [
             'A switch port is proposed until somebody has pressed “Keep these ports”, and can move with an edit of the design. Use the newest file.',

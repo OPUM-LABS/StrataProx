@@ -348,7 +348,12 @@ function Front({
   /** What the network of the storages leads to holds backups and ISOs, but no disk of a VM. */
   const onNet = planStorages(config).filter((p) => onEthernet(p));
   const onlyFiles = onNet.length > 0 && !onNet.some(holdsDisks);
-  const effects = pullEffects(drawn, pulled, !onlyFiles);
+  // A port that has no cable anyway is no other way.
+  const bare = plan.nics.filter((n) => at.nodes.every((x) => isWithoutCable(config, x, n.ref))).map((n) => n.ref); // prettier-ignore
+  const cut = new Set([...pulled, ...bare]);
+  // What is down without a pulled cable is not said here: it is so already.
+  const already = pullEffects(drawn, new Set(bare), !onlyFiles);
+  const effects = pullEffects(drawn, cut, !onlyFiles).filter((e) => !already.includes(e));
   const choose = (c: PortCard, more: boolean) => {
     const mine = placesOf(c);
     const there = mine.every((p) => places.includes(p));
@@ -461,7 +466,7 @@ function Front({
                     !c.link
                       ? l.meshCables(plan.derived.nodeCount - 1)
                       : bond
-                        ? l.lanes.pair(c.link.name, c.ports.filter((p) => !pulled.has(p.ref)).length < 2 ? l.lanes.oneCable : c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
+                        ? l.lanes.pair(c.link.name, c.ports.filter((p) => !pulled.has(p.ref) && !bare.includes(p.ref)).length < 2 ? l.lanes.oneCable : c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
                         : ''
                   }
                   runs={runs}
@@ -560,7 +565,10 @@ function Front({
                       : l.lanes.effects[e],
                   )),
               ...drawn.lanes
-                .filter((x) => laneState(x, pulled) === 'less' && x.card.link)
+                .filter(
+                  (x) =>
+                    laneState(x, pulled) === 'less' && laneState(x, cut) !== 'down' && x.card.link,
+                ) // prettier-ignore
                 .slice(0, effects.length === 0 ? 0 : 1)
                 .map((x) => l.lanes.goesOn(x.card.link!.name, linkGbps(x.card, pulled, ends))),
             ].join(' ')

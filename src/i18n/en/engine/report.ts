@@ -75,6 +75,7 @@ export const report = {
 
   state: {
     title: 'How it is today',
+    asRead: (day: string) => `As last read, on ${day}`,
     fewerRead: 'as designed; fewer were read on the servers',
     without: (names: string) => `without ${names}, switched off`,
     anAddress: 'one of the planned addresses',
@@ -227,7 +228,9 @@ export const report = {
       slowGuest:
         'Does one guest take everything? `pvesh get /cluster/resources --type vm` shows the CPU of each. Ask whoever looks after it before you stop it.',
       stuckWith: (host: string, guests: string) =>
-        `Without ${host}, these do not come back, as their disks or devices are in it: ${guests}. Restore them from a backup on another server, or bring ${host} back.`,
+        `Without ${host}, these do not come back, as their disks or devices are in it: ${guests}. Bring ${host} back; if nobody can wait, restore them from a backup on another server, under a new VM ID.`,
+      noRoom: (guests: string, most: string) =>
+        `The other servers have no room for: ${guests}. The most that is free there is ${most}.`,
       stuckBare: (host: string, guests: string) =>
         `Without ${host}, these do not come back, and there is no backup of them: ${guests}. The disks in ${host} are all there is: keep them.`,
       offWith: (host: string, guests: string) =>
@@ -322,6 +325,8 @@ export const report = {
     nvme: 'NVMe SSD',
     hdd: 'Hard disk',
     inUse: 'in use, for what was not read',
+    cephLike: 'Ceph, by its size',
+    cephOdd: 'Ceph; one of these belongs to another Ceph',
     free: 'free',
     ports: 'Network ports',
     portsHead: ['Server', 'Port', 'MAC address', 'Speed', 'Driver, firmware'],
@@ -556,7 +561,7 @@ export const report = {
     planned: (what: string) =>
       `This is worked out from the design. The last read found differences: ${what}. What is not there cannot fail either.`,
     replicaLoss: 'Changes made since the last copy, usually a few minutes, are lost.',
-    ifAsOne: 'if the two switches can act as one',
+    ifAsOne: 'assumed that the two switches act as one, which nobody has confirmed',
     switchAsOne:
       'That takes two switches that can act as one (stacking or MLAG): nobody has said yet whether these do.',
     localDisks: (names: string) =>
@@ -592,8 +597,9 @@ export const report = {
     wayOutOpen: 'The way to the internet',
     wayOutOpenText:
       'Nobody has said yet what leads to the internet and from one network to another. If it fails, the virtual machines run on, but nobody reaches them from outside.',
+    switchIf: (name: string, what: string) => `If ${name} fails: ${what}`,
     switchNowhere: (bridge: string, names: string) =>
-      `Planned on ${bridge}, which no server has: ${names}. Look on the servers which bridge they use.`,
+      `Not known for ${names}: the bridge planned for them, ${bridge}, is on no server. Look there which bridge they use.`,
     switchVms: (bridge: string, names: string) =>
       `On ${bridge}, so without a network if its switch fails: ${names}.`,
     switchStop: 'Connections are lost: some or all systems cannot be reached until it is replaced.',
@@ -989,6 +995,13 @@ export const report = {
     testFailed: (title: string) => `Test not passed: ${title}`,
     elsewhere: (tips: number, open: number) =>
       `Not in this list: ${[tips > 0 && (tips === 1 ? '1 recommendation' : `${tips} recommendations`), open > 0 && (open === 1 ? '1 thing nobody has confirmed' : `${open} things nobody has confirmed`)].filter(Boolean).join(' and ')}. The complete documentation names them.`,
+    away: {
+      sheet: 'the emergency sheet on paper',
+      notes: 'the passwords and notes',
+      key: 'the key of the backups',
+    },
+    notAway: (what: string) => `Not confirmed yet as kept outside the cluster: ${what}.`,
+    neverDone: (what: string) => `Routines nobody has done yet: ${what}.`,
     signedBefore: (day: string) =>
       `A record was signed on ${day}. This is not that one: it says how things are today, and nobody has signed it.`,
     ownPoints: 'Further open points, with who settles them and by when:',
@@ -1002,6 +1015,7 @@ export const report = {
       passwordsRoot: 'Passwords of the servers (root)',
       passwords: 'Passwords of the servers (root) and of their remote management',
       accounts: 'Administrator accounts with a second factor',
+      accountsPlain: 'Administrator accounts (a second factor is not confirmed)',
       backupKey: 'Key of the encrypted backups, kept outside the installation',
       licences: 'Subscription keys and their expiry dates',
       windows: 'Proof of the Windows Server licences and CALs, with their keys',

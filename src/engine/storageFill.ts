@@ -86,10 +86,11 @@ export interface PlaceFill {
 export const fillsBeside = (servers: Record<string, ServerFacts>): PlaceFill[] =>
   Object.values(currentReads(servers)).flatMap((f) =>
     (f.diskUse ?? []).flatMap((u): PlaceFill[] => {
-      const told = (f.live.storageStatus ?? []).some(
-        (s) => u.storages.includes(s.id) && s.active && s.usedBytes !== undefined && s.totalBytes,
-      );
       const share = shareOf(u);
+      // A storage can have a part of the pool only: with the pool full, that part is full as well.
+      const told = (f.live.storageStatus ?? []).some(
+        (s) => u.storages.includes(s.id) && s.active && s.usedBytes !== undefined && s.totalBytes && s.usedBytes / s.totalBytes > (share ?? 0) - 0.05, // prettier-ignore
+      );
       if (u.kind === 'system' || u.kind === 'ceph' || told || share === null) return [];
       return [{ host: f.host, name: u.path ?? u.name, key: u.name, kind: u.kind, share }];
     }),

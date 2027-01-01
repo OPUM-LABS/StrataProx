@@ -70,6 +70,7 @@ export const report: Translation<typeof en> = {
 
   state: {
     title: 'Wie es heute steht',
+    asRead: (day) => `Stand beim Lesen am ${day}`,
     fewerRead: 'laut Planung; auf den Servern wurden weniger gelesen',
     without: (names) => `ohne ${names}, ausgeschaltet`,
     anAddress: 'eine der geplanten Adressen',
@@ -232,7 +233,9 @@ export const report: Translation<typeof en> = {
       slowGuest:
         'Nimmt ein Gast alles für sich? `pvesh get /cluster/resources --type vm` zeigt die CPU von jedem. Vor dem Stoppen fragen, wer für ihn zuständig ist.',
       stuckWith: (host, guests) =>
-        `Ohne ${host} kommen diese nicht zurück, weil ihre Disks oder Geräte darin sind: ${guests}. Stell sie auf einem anderen Server aus einem Backup wieder her, oder bring ${host} zurück.`,
+        `Ohne ${host} kommen diese nicht zurück, weil ihre Disks oder Geräte darin sind: ${guests}. Bring ${host} zurück; falls niemand warten kann, stell sie auf einem anderen Server aus einem Backup wieder her, unter einer neuen VM ID.`,
+      noRoom: (guests, most) =>
+        `Die anderen Server haben keinen Platz für: ${guests}. Am meisten frei ist dort ${most}.`,
       stuckBare: (host, guests) =>
         `Ohne ${host} kommen diese nicht zurück, und es gibt kein Backup von ihnen: ${guests}. Die Disks in ${host} sind alles, was es gibt: behalte sie.`,
       offWith: (host, guests) => `Auf ${host}, und beim Lesen ausgeschaltet: ${guests}.`,
@@ -338,6 +341,8 @@ export const report: Translation<typeof en> = {
     nvme: 'NVMe-SSD',
     hdd: 'Festplatte',
     inUse: 'in Gebrauch, wofür wurde nicht gelesen',
+    cephLike: 'Ceph, nach der Grösse',
+    cephOdd: 'Ceph; eine von diesen gehört zu einem anderen Ceph',
     free: 'frei',
     ports: 'Netzwerkports',
     portsHead: ['Server', 'Port', 'MAC-Adresse', 'Geschwindigkeit', 'Treiber, Firmware'],
@@ -574,7 +579,7 @@ export const report: Translation<typeof en> = {
     planned: (what) =>
       `Das ist aus der Planung berechnet. Das letzte Lesen fand Unterschiede: ${what}. Was es nicht gibt, kann auch nicht ausfallen.`,
     replicaLoss: 'Änderungen seit der letzten Kopie, meist wenige Minuten, gehen verloren.',
-    ifAsOne: 'wenn die beiden Switches als einer arbeiten können',
+    ifAsOne: 'angenommen, dass die beiden Switches als einer arbeiten, was niemand bestätigt hat',
     switchAsOne:
       'Dazu müssen die beiden Switches als einer arbeiten können (Stacking oder MLAG): Ob diese das tun, hat noch niemand gesagt.',
     localDisks: (names) =>
@@ -610,8 +615,9 @@ export const report: Translation<typeof en> = {
     wayOutOpen: 'Der Weg ins Internet',
     wayOutOpenText:
       'Noch hat niemand gesagt, was ins Internet und von einem Netz ins andere führt. Fällt es aus, laufen die virtuellen Maschinen weiter, aber von aussen erreicht sie niemand.',
+    switchIf: (name, what) => `Fällt ${name} aus: ${what}`,
     switchNowhere: (bridge, names) =>
-      `Auf ${bridge} geplant, die kein Server hat: ${names}. Schau auf den Servern, welche Bridge sie brauchen.`,
+      `Nicht bekannt für ${names}: Die Bridge, die für sie geplant ist (${bridge}), gibt es auf keinem Server. Schau dort nach, welche Bridge sie nutzen.`,
     switchVms: (bridge, names) =>
       `An ${bridge}, also ohne Netzwerk, wenn dessen Switch ausfällt: ${names}.`,
     switchStop:
@@ -1021,6 +1027,14 @@ export const report: Translation<typeof en> = {
     testFailed: (title) => `Test nicht bestanden: ${title}`,
     elsewhere: (tips, open) =>
       `Nicht in dieser Liste: ${[tips > 0 && (tips === 1 ? '1 Empfehlung' : `${tips} Empfehlungen`), open > 0 && (open === 1 ? '1 Punkt, den niemand bestätigt hat' : `${open} Punkte, die niemand bestätigt hat`)].filter(Boolean).join(' und ')}. Die vollständige Dokumentation nennt sie.`,
+    away: {
+      sheet: 'das Notfallblatt auf Papier',
+      notes: 'die Passwörter und Notizen',
+      key: 'der Schlüssel der Backups',
+    },
+    notAway: (what) =>
+      `Noch nicht bestätigt, dass es ausserhalb des Clusters aufbewahrt ist: ${what}.`,
+    neverDone: (what) => `Routinen, die noch niemand gemacht hat: ${what}.`,
     signedBefore: (day) =>
       `Am ${day} wurde ein Protokoll unterschrieben. Dies ist nicht jenes: Es sagt, wie es heute ist, und niemand hat es unterschrieben.`,
     ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',
@@ -1034,6 +1048,7 @@ export const report: Translation<typeof en> = {
       passwordsRoot: 'Passwörter der Server (root)',
       passwords: 'Passwörter der Server (root) und ihrer Fernwartung',
       accounts: 'Administratorkonten mit zweitem Faktor',
+      accountsPlain: 'Administratorkonten (ein zweiter Faktor ist nicht bestätigt)',
       backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',
       licences: 'Subscription-Schlüssel und ihre Ablaufdaten',
       windows: 'Nachweis der Windows-Server-Lizenzen und CALs, mit ihren Schlüsseln',

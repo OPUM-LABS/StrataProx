@@ -1,3 +1,5 @@
+import { routinesOf, localDay } from '../../lib/routines.ts';
+import { designOnly } from '../designOnly.ts';
 import { namedNics } from '../../model/nicNames.ts';
 import { asOneOpen } from '../haveAnswers.ts';
 import { hearsFailures, targetsOf } from '../notifications.ts';
@@ -299,7 +301,9 @@ export function buildReport(
   const t = M.engine.report;
   const available: ReportChapter[] = [];
   const real = state(ctx, now.getTime());
-  const chapters: Chapter[] = real.length > 0 ? [{ id: 'state', title: t.state.title, blocks: real }] : []; // prettier-ignore
+  /** A sheet hangs on the wall for months: the day of the read belongs to it. */
+  const lastRead = Math.max(0, ...Object.values(reads).map((f) => Date.parse(f.collectedAt) || 0));
+  const chapters: Chapter[] = real.length > 0 ? [{ id: 'state', title: lastRead > 0 ? t.state.asRead(new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(lastRead)) : t.state.title, blocks: real }] : []; // prettier-ignore
   for (const id of chaptersOf(level)) {
     // Not a chapter of its own: it puts the files' contents into the steps.
     if (id === 'files') {
@@ -664,7 +668,7 @@ export const switchTakes = (config: ProjectConfig, plan: NetworkPlan, locale: Lo
   networkSwitches(config).flatMap((index) => {
     const { effects } = simulateFailure(config, plan, { kind: 'switch', index }, locale);
     const texts = [...new Set(effects.filter((e) => e.cuts).map((e) => e.text))];
-    return texts.length > 0 ? [`${deviceLabel(config, switchKey(index), locale)}: ${texts.join(' ')}`] : []; // prettier-ignore
+    return texts.length > 0 ? [MESSAGES[locale].engine.report.failures.switchIf(deviceLabel(config, switchKey(index), locale), texts.join(' '))] : []; // prettier-ignore
   });
 
 /** Why two switches are not enough here, in the words of the failure simulation. */
@@ -676,7 +680,7 @@ const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale)
       // Also the one that stops no VM can be the one nobody administers the servers without.
       const cut = management !== undefined && s.links[management] === 'down';
       const texts = [...new Set(s.effects.filter((e) => e.severity === 'critical' || (cut && e.severity === 'warning')).map((e) => e.text))]; // prettier-ignore
-      return texts.length > 0 ? [`${deviceLabel(config, switchKey(index), locale)}: ${texts.join(' ')}`] : []; // prettier-ignore
+      return texts.length > 0 ? [MESSAGES[locale].engine.report.failures.switchIf(deviceLabel(config, switchKey(index), locale), texts.join(' '))] : []; // prettier-ignore
     })
     .join(' ');
 
@@ -1519,13 +1523,22 @@ function handover(c: Context): Block[] {
     // The package has them only as long as they are what will be set up.
     running || project.deployed?.complete ? t.given.projectOnly : t.given.project,
     noRemote(c) ? t.given.passwordsRoot : t.given.passwords,
-    ...(config.security.admins.length ? [t.given.accounts] : []),
+    // Nobody signs for a second factor that no read has found.
+    ...(config.security.admins.length ? [securityConcept(config, plan, evaluation, locale).some((x) => x.planned.includes(MESSAGES[locale].engine.report.security.planned.secondFactor)) ? t.given.accounts : t.given.accountsPlain] : []), // prettier-ignore
     ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
     ...(licences ? [t.given.licences] : []),
     ...(config.windows.vms ? [t.given.windows] : []),
     plan.derived.hasBackup ? t.given.routines : t.given.routinesOnly,
     t.given.contacts,
   ];
+  /** StrataProx asks about these when the record is signed: then whoever signs reads them as well. */
+  const ready = project.ready ?? {};
+  const away = !running ? [] : [
+    ...(!ready.sheet ? [t.away.sheet] : []),
+    ...(!ready.notes ? [t.away.notes] : []),
+    ...(plan.derived.usesPbs && config.backup.encrypt && !ready.key ? [t.away.key] : []),
+  ]; // prettier-ignore
+  const never = !running ? [] : routinesOf(c.deployment().operate, project.routinesDone, localDay(), project.taskLog).filter((x) => x.every && !x.last && x.state !== 'waits' && !isDone(project.checklistState, x.step.key)).map((x) => x.step.title); // prettier-ignore
   return [
     text(running ? r.handover : t.intro),
     ...(project.recordSigned
@@ -1572,6 +1585,8 @@ function handover(c: Context): Block[] {
         )
       : text(running ? r.noOpen : t.noOpen),
     ...(tips + c.open.size > 0 ? [text(t.elsewhere(tips, c.open.size))] : []),
+    ...(away.length > 0 ? [text(t.notAway(away.join(', ')))] : []),
+    ...(never.length > 0 ? [text(t.neverDone(never.join(', ')))] : []),
     ...(running && !nobodyHears(c) ? [text(t.messagesTo(hearers(c)))] : []),
     text(t.ownPoints),
     table(t.ownHead, [
@@ -1741,7 +1756,7 @@ function parts({ config, project, plan, locale, level, running, imported }: Cont
     if (same) same.count += l.count;
     else lines.push({ group: l.group, count: l.count, item, reason });
   }
-  const intro = imported ? [text(M.engine.report.running.parts)] : [];
+  const intro = imported ? [text(M.engine.report.running.parts), ...[designOnly(config, plan, project.servers ?? {}, locale)].filter(Boolean).map((x) => note(x))] : []; // prettier-ignore
   const groups = BOM_GROUPS.flatMap((g) => {
     const rows = lines.filter((l) => l.group === g);
     if (!rows.length) return [];

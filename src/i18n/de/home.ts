@@ -57,8 +57,8 @@ export const home: Translation<typeof en> = {
     none: 'Sonst nichts.',
     sizes: (n) =>
       n === 1
-        ? '1 Punkt auf der Bestellliste ist offen'
-        : `${n} Punkte auf der Bestellliste sind offen`,
+        ? '1 Zeile der Bestellliste hat noch keine Grösse oder Art'
+        : `${n} Zeilen der Bestellliste haben noch keine Grösse oder Art`,
     asOf: (when) => `Stand des letzten Lesens, ${when}. Seither kann es sich geändert haben.`,
     more: (n) => (n === 1 ? 'und 1 weiterer Punkt' : `und ${n} weitere Punkte`),
     toDesign: 'Die ganze Prüfung der Planung',

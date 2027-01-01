@@ -5,7 +5,7 @@ import { formatTb } from '../cephCapacity.ts';
 import { installedRamGb } from '../collector.ts';
 import { formatGb } from '../computeSizing.ts';
 import { diskState, plausible } from '../measuredWear.ts';
-import { diskPurpose } from '../realStorage.ts';
+import { purposeOf } from '../realStorage.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { heading, note, table, text, type Context } from './context.ts';
 import type { Block } from './model.ts';
@@ -82,7 +82,13 @@ export function inventory({ config, project, locale }: Context): Block[] {
               d.serial || '–',
               size(d.sizeBytes),
               kind(d),
-              diskPurpose(facts, d.name, M.storage.disks.system) || (d.used ? t.inUse : t.free),
+              purposeOf(
+                config,
+                read.map((r) => r.facts),
+                facts,
+                d.name,
+                { system: M.storage.disks.system, cephOdd: t.cephOdd, cephLike: t.cephLike },
+              ) || (d.used ? t.inUse : t.free),
               ...(worn ? [wear?.used == null ? '–' : `${num(String(wear.used))} %`] : []),
               ...(ill ? [M.storage.step.ssdWear.states[diskState(d)]] : []),
             ]),

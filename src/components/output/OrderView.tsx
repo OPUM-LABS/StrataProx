@@ -1,3 +1,4 @@
+import { designOnly } from '../../engine/designOnly.ts';
 import { orderGaps } from '../../engine/orderDocument.ts';
 import { orderOfChange, failedDisks } from '../../lib/orderOfChange.ts';
 import { Info } from '../ui/Info.tsx';
@@ -82,6 +83,12 @@ export function OrderView() {
   const b = t.engine.bom;
   const o = t.output.order;
   const lines = useMemo(() => billOfMaterials(config, plan, locale), [config, plan, locale]);
+  const reads = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  /** What is counted here though the servers were read otherwise. */
+  const onlyPlanned = designOnly(config, plan, reads, locale);
+  /** The files of a change stand beside its list, where it has one. */
+  const ofChange = useMemo(() => change !== undefined && orderOfChange(change, { config: target, servers: reads, guests }, locale).length > 0, [change, target, reads, guests, locale]); // prettier-ignore
   /** Most people first want to know what it takes; the fields for prices come when asked for. */
   const [asked, setAsked] = useState(false);
   const prices = asked || config.order?.prices !== undefined;
@@ -125,6 +132,7 @@ export function OrderView() {
         <p className="min-w-0 flex-1 basis-72 text-sm">
           {wanted.length > 0 && ordered ? o.isOrdered : o.count(wanted.length)}
           {config.meta.running && ` ${o.running}${change ? '' : ` ${o.runningChange}`}`}
+          {onlyPlanned && ` ${onlyPlanned}`}
         </p>
         {config.meta.mode === 'existing' && wanted.length > 0 && !ordered && (
           <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={() => say(true)}>
@@ -212,9 +220,7 @@ export function OrderView() {
       {groups(rest)}
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
-      {(wanted.length > 0 || change) && (
-        <OrderDocumentSection lines={lines} above={change !== undefined} />
-      )}
+      {(wanted.length > 0 || change) && <OrderDocumentSection lines={lines} above={ofChange} />}
       <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">

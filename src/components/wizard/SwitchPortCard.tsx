@@ -15,7 +15,7 @@ import {
 import { staysHere, withPairCables } from '../../engine/plugIn.ts';
 import { switchLags } from '../../engine/switchLags.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { cableKinds } from '../../engine/cables.ts';
+import { takesModule, cableKinds } from '../../engine/cables.ts';
 import { isBlocked, misfitOf, onlySlots, plugName, plugOf } from '../../engine/plugs.ts';
 import { deviceOfItem } from '../../engine/switchItems.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -35,6 +35,8 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { CableVlans } from './CableVlans.tsx';
 import { PlugIn } from './PlugIn.tsx';
 import { PortSpeed } from './PortSpeed.tsx';
+
+const MODULE_CHOICE = 'module';
 
 const parseName = zodParser(SwitchItemSchema.shape.name);
 const parseNote = zodParser(SwitchItemSchema.shape.note.unwrap());
@@ -187,8 +189,8 @@ export function SwitchPortCard({
               {(id) => (
                 <select
                   id={id}
-                  value={c.order!.kind}
-                  onChange={(e) => setCable(c.order!.key, { kind: e.target.value as CableKind })}
+                  value={c.order!.module ? MODULE_CHOICE : c.order!.kind}
+                  onChange={(e) => setCable(c.order!.key, e.target.value === MODULE_CHOICE ? { kind: 'copper', module: true } : { kind: e.target.value as CableKind })} // prettier-ignore
                   className={inputClass}
                 >
                   {cableKinds(c.speed!).map((k) => (
@@ -196,6 +198,12 @@ export function SwitchPortCard({
                       {plugName(plugOf(k), c.speed!)}, {T.wizard.cable.row[k]}
                     </option>
                   ))}
+                  {/* Its own port is a slot, and the switch has a jack. */}
+                  {c.of === 'device' && takesModule(c.speed!) && (
+                    <option value={MODULE_CHOICE}>
+                      {plugName('sfp', c.speed!)}, {T.wizard.cable.withModule}
+                    </option>
+                  )}
                 </select>
               )}
             </Field>

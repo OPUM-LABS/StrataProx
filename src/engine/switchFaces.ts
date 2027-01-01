@@ -74,7 +74,7 @@ export interface Plugged {
   plug?: SwitchPlug;
   kind?: CableKind;
   /** Of a device beside the servers, or between two switches: chosen on the card of its port. */
-  order?: { key: string; kind: CableKind; chosen: boolean };
+  order?: { key: string; kind: CableKind; chosen: boolean; module?: true };
   /** VLANs and LACP, for what the plan sets up on the port. */
   row?: SwitchPortRow;
   note: string;
@@ -241,12 +241,12 @@ function cablesOf(
   const one = (run: CableRun, k: number): CableRun => ({ ...run, cable: run.each?.[k]?.cable ?? run.cable }); // prettier-ignore
   const ofRun = ({
     key,
-    cable: { kind },
+    cable: { kind, module },
   }: Pick<CableRun, 'key' | 'cable'>): Pick<Plugged, 'plug' | 'kind' | 'order'> => ({
     plug: plugOf(kind),
     kind,
-    order: { key: key!, kind, chosen: config.order?.cables?.[key!]?.kind !== undefined },
-  });
+    order: { key: key!, kind, chosen: config.order?.cables?.[key!]?.kind !== undefined, ...(module && { module }) },
+  }); // prettier-ignore
   const { plugs, order } = readPlugs(config, plan, servers);
   const portPlan = switchPortPlan(config, plan, locale, true);
   for (const row of portPlan.management)

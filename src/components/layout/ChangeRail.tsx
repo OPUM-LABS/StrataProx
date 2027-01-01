@@ -107,8 +107,8 @@ function Stages({ change }: { change: Change }) {
     [config, change, locale, servers, backupServer, guests],
   );
   const against = useMemo(
-    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale), // prettier-ignore
-    [plan, ticks, change, config, servers, locale],
+    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests), // prettier-ignore
+    [plan, ticks, change, config, servers, locale, guests],
   );
   if (plan.blockers.length > 0) return null;
   const go = (id: ChangeStage) => {

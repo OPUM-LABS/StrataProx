@@ -1,3 +1,4 @@
+import { fileFor } from './scriptFor.ts';
 import { localDay } from '../lib/routines.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -83,7 +84,8 @@ export function signedRecord(
  * No script: whoever takes over a cluster in use must not find one that sets it up again.
  */
 export async function handoverPackage(
-  project: ProjectData,
+  /** With the customer its files are for (lib/paperCustomer.ts). */
+  project: ProjectData & { whose?: string },
   {
     locale,
     now = new Date(),
@@ -126,7 +128,8 @@ export async function handoverPackage(
     ['record', signedRecord(project) ?? handoverRecord(project, { locale, now, brand })],
   ];
   const plan = planNetwork(config, undefined, locale);
-  const dp = buildDeploymentPlan(config, plan, locale, servers);
+  const whose = project.whose ?? '';
+  const dp = buildDeploymentPlan(config, plan, locale, servers, false, whose);
   const tables = dp.prepare.flatMap((s) => s.files.filter((f) => f.download.endsWith('.csv')));
   // Neither a script nor the template of a file that holds a password.
   const files = (steps: PlanStep[]) =>
@@ -152,7 +155,7 @@ export async function handoverPackage(
     ...files(dp.cluster).map((f) => [f.download, f.code] as const),
   ];
 
-  const file = projectFileName(config.meta.name);
+  const file = projectFileName(name || config.meta.name);
   const line = (name: string, what: string) => `- ${name}: ${what}`;
   add(
     `${t.readme}.txt`,
@@ -181,8 +184,10 @@ export async function handoverPackage(
   for (const [path, data] of words) add(path, data);
   if (scan) add(scan.name, scan.data);
   add(file, serializeProject(project, now));
-  for (const f of tables) add(`${t.network}/${f.download}`, f.code);
-  for (const [path, code] of configuration) add(`${t.configuration}/${path}`, code);
+  for (const f of tables)
+    add(`${t.network}/${f.download}`, fileFor(f.download, f.code, whose, locale));
+  for (const [path, code] of configuration)
+    add(`${t.configuration}/${path}`, fileFor(path, code, whose, locale));
   return out;
 }
 

@@ -208,6 +208,16 @@ export const live = {
     detail:
       'Proxmox VE 8 gets no more updates since August 2026, security fixes included. Upgrade to Proxmox VE 9: first to the latest 8.4, then follow the upgrade guide and run `pve8to9 --full` on every server.',
   },
+  'live.unknown-disks': {
+    label: 'Every disk in use has a known purpose',
+    title: (n: number) =>
+      n === 1 ? 'Nobody knows what is on 1 disk' : `Nobody knows what is on ${n} disks`,
+    detail:
+      'The servers say that these disks are in use, and not for what. What is on them may be there only once, and it is easily erased when a server is repaired or replaced. Look on that server with `lsblk -f`, for Ceph with `ceph-volume lvm list`. Free those nobody needs; for the others, accept this with a note of what they are for.',
+    one: (host: string) => `One Ceph disk of ${host}`,
+    otherCeph: (disks: string) => `carries something of another Ceph; it is one of these: ${disks}`,
+    unknown: 'in use, for what was not read',
+  },
   'live.versions': {
     label: 'All servers have the same version',
     title: 'The servers have different versions',

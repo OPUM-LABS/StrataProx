@@ -1,3 +1,5 @@
+import { useProject } from '../../store/projectStore.ts';
+import { outNow } from '../../lib/operation.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { useMemo } from 'react';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -9,8 +11,9 @@ export function useVerifyReport(): VerifyReport {
   const locale = useLocale();
   const { config, servers } = useShown();
   const network = useNetworkPlan();
+  const out = useProject((s) => outNow(s.updateRound ?? s.nicRound));
   return useMemo(
-    () => verifyServers(config, network, servers, locale),
-    [config, network, servers, locale],
+    () => verifyServers(config, network, servers, locale, { out }),
+    [config, network, servers, locale, out],
   );
 }

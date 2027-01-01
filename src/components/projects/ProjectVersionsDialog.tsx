@@ -262,7 +262,11 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                       busy={busy === `r${r.revision}`}
                       disabled={busy !== null}
                       onClick={() => {
-                        if (window.confirm(t.restoreConfirm(date.format(new Date(r.savedAt)))))
+                        if (
+                          window.confirm(
+                            t.restoreConfirm(date.format(new Date(r.savedAt)), r.label ?? ''),
+                          )
+                        )
                           restore(r);
                       }}
                     >

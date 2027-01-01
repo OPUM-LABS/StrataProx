@@ -15,6 +15,7 @@ export const servers = {
     online: (at: string) => `was online on ${at}; now not known`,
     offline: (at: string) => `was offline on ${at}; now not known`,
   },
+  outForWork: 'off, out for the work on it',
   states: {
     online: 'Online',
     offline: 'Offline',

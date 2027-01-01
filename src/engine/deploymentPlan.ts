@@ -214,10 +214,11 @@ export function buildDeploymentPlan(
     if (s.id === 'prep.switches') {
       step.embed = 'network-matrix';
       const sw = ct['prep.switches'];
+      const tables = cableTables(config, plan, servers, locale);
       step.files.push({
         name: 'switch-ports.csv',
         code: cableTablesCsv(
-          cableTables(config, plan, servers, locale),
+          tables,
           sw.csvHeader,
           sw.ports.native,
           // Whoever opens only the table has to see what no read found.
@@ -234,7 +235,9 @@ export function buildDeploymentPlan(
             },
           },
           sw.cable,
-          sw.csvNotes(config.meta.running === true),
+          sw.csvNotes(
+            config.meta.running === true || tables.every((x) => !x.proposed && !x.assumed),
+          ),
         ),
         download: 'strataprox-switch-ports.csv',
       });

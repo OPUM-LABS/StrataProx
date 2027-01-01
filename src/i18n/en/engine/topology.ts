@@ -190,6 +190,9 @@ export const topology = {
       restart: 'Short interruption: the guests of the failed servers start again on the others.',
       outage: 'Outage: some services stop until the failed part is back.',
     },
+    verdictUnknown: 'Not known for all guests; the others keep running.',
+    bridgeUnknown: (bridges: string) =>
+      `Not known for the guests planned on ${bridges}: no server has that bridge. Planned as it is, they would have no network here. Look on the servers which bridge they use.`,
     verdictAll: 'Outage: the whole cluster stands still until the failed part is back.',
     noSpareCable: (host: string, link: string) =>
       `${host}: ${link} is down, as its other port has no cable.`,

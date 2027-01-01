@@ -712,6 +712,10 @@ export const wizard = {
           title: 'Which class are the SSDs of the VMs?',
           text: 'Ceph and ZFS need enterprise SSDs with power-loss protection. Without the class a supplier offers any.',
         },
+        bootClass: {
+          title: 'Which class are the SSDs the servers start from?',
+          text: 'Proxmox VE writes to them all day. Without the class a supplier offers any.',
+        },
         roomDistance: {
           title: 'How far apart are the rooms?',
           text: 'The cables that go from one to the other have no length yet, and nobody can order them like this.',

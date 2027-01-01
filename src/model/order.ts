@@ -109,7 +109,7 @@ type DeviceCable = NonNullable<OrderConfig['cables']>[string];
 
 /** The cable of a device beside the servers. */
 export const withDeviceCable = (c: ProjectConfig, key: string, patch: DeviceCable): ProjectConfig =>
-  withOrder(c, { cables: { ...c.order?.cables, [key]: { ...c.order?.cables?.[key], ...patch } } });
+  withOrder(c, { cables: { ...c.order?.cables, [key]: { ...withCable(c.order?.cables?.[key], patch), ...(patch.speed ?? c.order?.cables?.[key]?.speed ? { speed: patch.speed ?? c.order!.cables![key]!.speed! } : {}) } } }); // prettier-ignore
 
 /** What was chosen before, with this; the module belongs to the kind it was chosen with. */
 export const withCable = (was: CableChoice | undefined, patch: CableChoice): CableChoice => ({

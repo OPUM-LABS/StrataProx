@@ -130,8 +130,8 @@ export const projects: Translation<typeof en> = {
       'Vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder anderen Servern',
     openCopy: 'Als Kopie hinzufügen',
     restore: 'Wiederherstellen',
-    restoreConfirm: (at) =>
-      `Die Version vom ${at} zur aktuellen machen? Die aktuelle Version bleibt in der Liste.`,
+    restoreConfirm: (at, label) =>
+      `Die Version${label ? ` „${label}“` : ''} vom ${at} zur aktuellen machen? Die aktuelle Version bleibt in der Liste.`,
     restored: (at) => `Die Version vom ${at} ist jetzt die aktuelle.`,
     changedMeanwhile:
       'Das Projekt wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; nichts wurde wiederhergestellt.',
@@ -293,6 +293,7 @@ export const projects: Translation<typeof en> = {
       changed: 'geändert',
     },
     withModule: ' mit einem RJ45-Modul',
+    guest: (name) => `VM oder Container ${name}`,
     switchOf: (port) => `Switch von ${port}`,
     areas: {
       manager: 'Proxmox Datacenter Manager',
@@ -720,7 +721,7 @@ export const projects: Translation<typeof en> = {
         title: 'Das Notfallblatt auf Papier',
         ok: (at) => `Gedruckt am ${at}. Druck es neu, wenn Server oder Adressen ändern.`,
         missing:
-          'Ist alles aus, ist auch StrataProx nicht da. Eine Seite neben den Servern sagt, wo man sich anmeldet und was zuerst zu tun ist.',
+          'Ist alles aus, ist auch StrataProx nicht da. Ein Notfallblatt auf Papier neben den Servern sagt, wo man sich anmeldet und was zuerst zu tun ist.',
         old: (at) => `Gedruckt am ${at}, vor mehr als einem Jahr. Stimmt es noch?`,
       },
       rehearsal: {
@@ -1061,7 +1062,7 @@ export const projects: Translation<typeof en> = {
         [create > 0 ? `${create} zu erstellen` : '', change > 0 ? `${change} zu ändern` : '']
           .filter(Boolean)
           .join(', '),
-      text: 'Sie stehen nicht in den Schritten unten: Jeder hat seine Befehle auf seiner eigenen Seite.',
+      text: 'Jeder hat seine Befehle auf seiner eigenen Seite.',
       create: 'erstellen',
       change: 'auf dem Server ändern',
     },
@@ -1320,6 +1321,8 @@ export const projects: Translation<typeof en> = {
       now: (step) => `Jetzt: ${step}`,
       inStage: (stage, n, total) =>
         `„${stage}“, Schritt ${n} von ${total}. Hake ihn ab, sobald er erledigt ist; dann öffnet sich der nächste.`,
+      objected: (why) =>
+        `Du hast ihn abgehakt, und die späteren Schritte bleiben gesperrt: ${why} Mach ihn, und lies die Server dann neu.`,
       count: (done, total) => `${done} von ${total}`,
       canCheck:
         'StrataProx kann selbst nachsehen: die Server lesen, und was in Ordnung ist, wird abgehakt.',
@@ -1376,7 +1379,7 @@ export const projects: Translation<typeof en> = {
         new: 'neu',
         gone: 'geht',
         replaced: 'ersetzt',
-        changed: 'wird daran gearbeitet',
+        changed: 'Teil der Änderung',
       },
     },
     stages: {

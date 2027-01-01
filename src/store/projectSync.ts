@@ -269,9 +269,14 @@ export function createProjectSync({
     listeners.forEach((l) => l());
   };
 
+  /**
+   * What this page wrote last. Somebody can empty the browser's storage while the page stands: an edit
+   * made then was taken for the copy of another browser, and the project put back to before it.
+   */
+  let remembered: string | null = null;
   function readState(): SyncState | null {
     try {
-      const raw = storage.getItem(SYNC_KEY);
+      const raw = storage.getItem(SYNC_KEY) ?? remembered;
       const s = typeof raw === 'string' ? (JSON.parse(raw) as SyncState) : null;
       return s && typeof s.known === 'object' && Array.isArray(s.local) ? s : null;
     } catch {
@@ -279,7 +284,8 @@ export function createProjectSync({
     }
   }
   function writeState(s: SyncState) {
-    storage.setItem(SYNC_KEY, JSON.stringify(s));
+    remembered = JSON.stringify(s);
+    storage.setItem(SYNC_KEY, remembered);
     if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
   }
 
@@ -739,6 +745,7 @@ export function createProjectSync({
   /** Somebody else signed in here: the copies of the one before are none of their business. */
   function forgetOther(s: SyncState) {
     for (const id of ids()) library.drop(id);
+    remembered = null;
     storage.removeItem(SYNC_KEY);
     s.known = {};
     s.owners = {};

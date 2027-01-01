@@ -25,7 +25,7 @@ const BY: Record<Consequence, readonly string[]> = {
       'power.ups-small',
       'power.room-without-ups',
     ],
-    ...['live.ceph-copies'],
+    ...['live.ceph-copies', 'live.unknown-disks'],
   ],
   /** Guests or the whole cluster stop. */
   outage: [

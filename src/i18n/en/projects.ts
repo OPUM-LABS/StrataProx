@@ -128,8 +128,8 @@ export const projects = {
     marked: 'Before a reset, a restore, the end of a change or other servers',
     openCopy: 'Add as a copy',
     restore: 'Restore',
-    restoreConfirm: (at: string) =>
-      `Make the version of ${at} the current one? The current version stays in the list.`,
+    restoreConfirm: (at: string, label: string) =>
+      `Make the version${label ? ` “${label}”` : ''} of ${at} the current one? The current version stays in the list.`,
     restored: (at: string) => `The version of ${at} is the current one now.`,
     changedMeanwhile:
       'The project was changed in another browser meanwhile. It now shows that version; nothing was restored.',
@@ -294,6 +294,7 @@ export const projects = {
       changed: 'changed',
     },
     withModule: ' with an RJ45 module',
+    guest: (name: string) => `VM or container ${name}`,
     switchOf: (port: string) => `Switch of ${port}`,
     areas: {
       manager: 'Proxmox Datacenter Manager',
@@ -721,7 +722,7 @@ export const projects = {
         title: 'The emergency sheet on paper',
         ok: (at: string) => `Printed on ${at}. Print it again when servers or addresses change.`,
         missing:
-          'If everything is off, StrataProx is not there either. One page next to the servers says where to sign in and what to do first.',
+          'If everything is off, StrataProx is not there either. A sheet on paper next to the servers says where to sign in and what to do first.',
         old: (at: string) => `Printed on ${at}, more than a year ago. Is it still right?`,
       },
       rehearsal: {
@@ -1061,7 +1062,7 @@ export const projects = {
         [create > 0 ? `${create} to create` : '', change > 0 ? `${change} to change` : '']
           .filter(Boolean)
           .join(', '),
-      text: 'They are not among the steps below: each has its commands on its own page.',
+      text: 'Each has its commands on its own page.',
       create: 'create it',
       change: 'change it on the server',
     },
@@ -1323,6 +1324,8 @@ export const projects = {
       now: (step: string) => `Now: ${step}`,
       inStage: (stage: string, n: number, total: number) =>
         `“${stage}”, step ${n} of ${total}. Tick it once it is done; the next one then opens.`,
+      objected: (why: string) =>
+        `You have ticked it, and the later steps stay locked: ${why} Do it and read the servers again.`,
       count: (done: number, total: number) => `${done} of ${total}`,
       canCheck: 'StrataProx can look for itself: read the servers, and what is fine is ticked.',
       target: 'Now: edit the design',
@@ -1378,7 +1381,7 @@ export const projects = {
         new: 'new',
         gone: 'leaves',
         replaced: 'replaced',
-        changed: 'being worked on',
+        changed: 'part of this change',
       },
     },
     stages: {

@@ -5,9 +5,9 @@ import type { ProjectConfig } from '../../model/schema.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { formatTb } from '../cephCapacity.ts';
-import { usesOf } from '../realStorage.ts';
+import { strangeDisks, usesOf } from '../realStorage.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
-import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
+import type { ServerDisk, LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredDisks, writesPerDay } from '../measuredWear.ts';
 import { mainWriters, writerShares } from '../ssdWriters.ts';
@@ -713,6 +713,32 @@ export const liveRules: Rule[] = [
         detail: t.live['live.pve-eol'].detail,
         items: old.map((s) => ({ name: s.host, note: s.pveVersion })),
         inputs: { servers: old.map((s) => s.host).join(',') },
+      };
+    },
+  },
+  {
+    // Found out while a server is replaced it is too late: the disks are in somebody's hand then.
+    id: 'live.unknown-disks',
+    category: 'storage',
+    step: 'storage',
+    live: 'servers',
+    docs: DOCS.diskHealth,
+    evaluate: ({ config, live, t }) => {
+      const found = strangeDisks(config, live?.servers ?? []);
+      if (!found) return undefined;
+      if (found.length === 0) return null;
+      const x = t.live['live.unknown-disks'];
+      const names = (d: ServerDisk) => `${d.name}${d.serial ? ` (${d.serial})` : ''}`;
+      return {
+        severity: 'warning',
+        title: x.title(found.reduce((n, f) => n + (f.ceph ? 1 : f.disks.length), 0)),
+        detail: x.detail,
+        items: found.flatMap((f) =>
+          f.ceph
+            ? [{ name: x.one(f.host), note: x.otherCeph(f.disks.map(names).join(', ')) }]
+            : f.disks.map((d) => ({ name: `${f.host} ${names(d)}`, note: x.unknown })),
+        ),
+        inputs: { disks: found.map((f) => `${f.host}:${f.disks.map((d) => d.serial || d.name).join('+')}`).join(';') }, // prettier-ignore
       };
     },
   },

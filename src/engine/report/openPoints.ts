@@ -38,6 +38,9 @@ export const pointKey = (kind: string, text: string): string =>
 const oldKey = (kind: string, text: string): string =>
   `${kind}:${text.replace(/\d+([.,]\d+)?(?=\s?(%|[KMGT]i?B\b|\p{L}+ ago|hour|day|year|Stunde|Tag|Jahr))/gu, '#')}`.slice(0, 200); // prettier-ignore
 
+/** What stood behind the line about the DNS server until January 2027, also where no script is. */
+const WITH_SCRIPT = ['. The setup script changes it', '. Das Einrichtungsskript ändert es'];
+
 export function openPoints(c: Context, now: number): OpenPoint[] {
   const { project, evaluation, locale } = c;
   const { handover: t, state: s } = MESSAGES[locale].engine.report;
@@ -51,7 +54,7 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   ) => {
     // prettier-ignore
     const key = own.id ? `${kind}:${own.id}`.slice(0, 200) : pointKey(kind, own.full ?? text);
-    const note = notes[key] ?? (own.id ? undefined : notes[oldKey(kind, text)]);
+    const note = notes[key] ?? (own.id ? undefined : (notes[oldKey(kind, text)] ?? WITH_SCRIPT.map((x) => notes[`${key}${x}`]).find(Boolean))); // prettier-ignore
     if (note?.settled || out.some((o) => o.key === key)) return;
     out.push({ key, kind, text, who: note?.who || own.who || '', until: note?.until ?? own.until ?? null, ...(own.finding && { finding: own.finding }) }); // prettier-ignore
   };

@@ -69,9 +69,11 @@ export function withoutSpareCables(
     const usual = switchCabling(config, own);
     const fails = failsIn(scenario, node, lost.switches);
     const ways = uplinksOf(own).map((l) => {
+      // The cable that fails is one that is there: a port left empty cannot lose anything.
+      const end = l.members.findLastIndex((m) => !isWithoutCable(config, node, m.ref));
       const ports = l.members.map((m, i) => ({
         there: !isWithoutCable(config, node, m.ref),
-        left: !fails({ switch: cabling[l.name]?.[i] ?? -1, link: l.name, last: i === l.members.length - 1 }), // prettier-ignore
+        left: !fails({ switch: cabling[l.name]?.[i] ?? -1, link: l.name, last: i === end }), // prettier-ignore
         planned: !fails({ switch: usual[l.name]?.[i] ?? -1, link: l.name, last: i === l.members.length - 1 }), // prettier-ignore
       }));
       return {
@@ -143,7 +145,9 @@ export function withoutSpareCables(
   // What the plan says of a pair of ports is not true of a server that has it otherwise.
   const hosts = allNodes(config).filter((n) => !lost.servers.includes(n.index)).map((n) => n.hostname); // prettier-ignore
   let changed = false;
-  const told = sim.effects.flatMap((e): FailureEffect[] => {
+  /** The bond has no other cable on this server: that it goes on over one is not true. */
+  const bondGone = scenario.kind === 'bond-cable' && more.length > 0;
+  const told = (bondGone ? [] : sim.effects).flatMap((e): FailureEffect[] => {
     const l = uplinksOf(plan).find((x) => sim.links[x.name] === 'degraded' && e.text === t.degraded(x.name, sim.left[x.name]!, x.members.length, x.bondMode !== 'active-backup')); // prettier-ignore
     if (!l) return [e];
     const there = hosts.filter((h) => !differing.has(h) || thinner.get(l.name)?.includes(h));

@@ -47,7 +47,8 @@ export function onceEach(reports: readonly SecurityReport[]): SecurityReport[] {
   const ids = new Map<CheckedMachine, number>();
   for (const r of reports)
     for (const m of r.machines) {
-      const id = m.kind === 'device' && !m.unknown ? guestOf(m, guests) : null;
+      // A backup server is read as a server, and can be a VM as well.
+      const id = (m.kind === 'device' || m.kind === 'server') && !m.unknown ? guestOf(m, guests) : null; // prettier-ignore
       if (id === null) continue;
       const read = reports
         .flatMap((x) => x.machines)
@@ -56,7 +57,7 @@ export function onceEach(reports: readonly SecurityReport[]): SecurityReport[] {
       if (read) twice.add(r);
       else {
         inside.add(id);
-        ids.set(m, id);
+        if (m.kind === 'device') ids.set(m, id);
       }
     }
   return reports.map((r) =>

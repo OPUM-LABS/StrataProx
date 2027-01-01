@@ -1,5 +1,7 @@
+import { osdLayout } from './cephCapacity.ts';
 import type { DiskFacts } from './bareDisks.ts';
 import {
+  hasCeph,
   disksOn,
   isLocal,
   planStorages,
@@ -179,9 +181,93 @@ export function withRealDisks(config: ProjectConfig, servers: Servers): ProjectC
 }
 
 /** What one disk of a server is for, in few words; '' = nobody tells. */
-export function diskPurpose(f: ServerFacts, disk: string, system: string): string {
+/** `odd`: how a disk of Ceph is called where more carry it than it uses there: one is another's. */
+export function diskPurpose(
+  f: ServerFacts,
+  disk: string,
+  system: string,
+  odd = '',
+  osds: number | null = null,
+): string {
   const u = f.diskUse?.find((x) => x.disks.includes(disk));
   if (!u) return '';
   if (u.kind === 'system') return system;
+  if (u.kind === 'ceph' && odd && osds && u.disks.length > osds) return odd;
   return u.storages.join(', ') || placeName(u);
 }
+
+/** Reached over a network, or plugged in from outside: not a disk of this server. */
+const OUTSIDE = ['iscsi', 'fc', 'usb'];
+
+/**
+ * Disks with something on them that nothing the servers told explains: more of them carry Ceph than
+ * Ceph uses there, or they are in use for what nobody knows. What is on one may be the only copy, and
+ * it must be known before a server dies, not while it is replaced. null = no read tells. Pure.
+ */
+export function strangeDisks(
+  config: ProjectConfig,
+  reads: readonly ServerFacts[],
+): { host: string; disks: ServerDisk[]; ceph: boolean }[] | null {
+  const all = reads.filter((f) => f.diskUse);
+  if (all.length === 0) return null;
+  const serials = reads.flatMap((f) => f.disks.map((d) => d.serial)).filter(Boolean);
+  return all.flatMap((f) => {
+    const use = f.diskUse!;
+    const osds = osdsOn(reads, f.host) ?? 0;
+    const told = f.disks.filter((d) =>
+      use.some((u) => u.kind === 'ceph' && u.disks.includes(d.name)),
+    );
+    const known = new Set(use.flatMap((u) => u.disks));
+    const rest = f.disks.filter((d) => d.used && !known.has(d.name) && !OUTSIDE.includes(d.transport) && serials.filter((s) => s === d.serial).length < 2); // prettier-ignore
+    // Nor can they where the read does not say which one the system is on.
+    if (!use.some((u) => u.kind === 'system')) return [];
+    if (told.length === 0 && hasCeph(config) && osdsOn(reads, f.host) === null) return [];
+    // Older reads do not say which ones Ceph is on: as many of their size as it uses are its own.
+    const ceph = told.length > 0 || osds === 0 ? told : likeOsds(config, f, rest);
+    if (ceph.length < osds) return [];
+    const other = rest.filter((d) => !ceph.includes(d));
+    return [
+      ...(osds > 0 && ceph.length > osds ? [{ host: f.host, disks: ceph, ceph: true }] : []),
+      ...(other.length > 0 ? [{ host: f.host, disks: other, ceph: false }] : []),
+    ];
+  });
+}
+
+/** Disks in use as large as those the design gives Ceph on this server. */
+function likeOsds(
+  config: ProjectConfig,
+  f: ServerFacts,
+  among: readonly ServerDisk[],
+): ServerDisk[] {
+  const node = allNodes(config).find((n) => n.hostname === f.host)?.index;
+  const size = node ? osdLayout(config, node).osdSizeTb : 0;
+  return size > 0 ? among.filter((d) => Math.abs(d.sizeBytes / 1e12 / size - 1) < 0.08) : [];
+}
+
+/**
+ * What a disk is for, in words, where somebody reads a list of them: as told, and where an older
+ * read does not tell the disks of Ceph, by their size when there are as many as it uses; '' = open.
+ */
+export function purposeOf(
+  config: ProjectConfig,
+  reads: readonly ServerFacts[],
+  f: ServerFacts,
+  disk: string,
+  words: { system: string; cephOdd: string; cephLike: string },
+): string {
+  const osds = osdsOn(reads, f.host);
+  const said = diskPurpose(f, disk, words.system, words.cephOdd, osds);
+  if (said || !f.diskUse || !osds || f.diskUse.some((u) => u.kind === 'ceph')) return said;
+  const known = new Set(f.diskUse.flatMap((u) => u.disks));
+  const like = likeOsds(
+    config,
+    f,
+    f.disks.filter((d) => d.used && !known.has(d.name)),
+  );
+  if (like.length < osds || !like.some((d) => d.name === disk)) return '';
+  return like.length > osds ? words.cephOdd : words.cephLike;
+}
+
+/** So many Ceph disks run on this server, as any of them tells; null = nobody does. */
+export const osdsOn = (servers: readonly ServerFacts[], host: string): number | null =>
+  servers.find((f) => f.cephCluster)?.cephCluster?.osds.filter((o) => o.host === host).length ?? null; // prettier-ignore

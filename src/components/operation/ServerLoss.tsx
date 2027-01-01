@@ -1,10 +1,12 @@
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { currentReads } from '../../model/serverFacts.ts';
 import { dataPools } from '../../engine/poolRepair.ts';
 import { useMemo, useState } from 'react';
 import { guestCover } from '../../engine/guestCover.ts';
 import {
-  takeOffCommands,
   serverLoss,
   takeOverCommands,
+  withoutRoom,
   type LostGuest,
 } from '../../engine/serverLoss.ts';
 import { livedOn } from '../../engine/deadServer.ts';
@@ -22,6 +24,7 @@ const link =
 /** Which guests of a server come back without it, by themselves or by hand, and which do not. */
 export function ServerLoss({ node, commands = false }: { node: number; commands?: boolean }) {
   const t = useT().trouble.server;
+  const { num } = useT().common;
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const views = useServerViews();
@@ -49,6 +52,8 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
   /** Nothing brings them back but their disks. */
   const bare = loss.stuck.filter((g) => cover?.find((c) => c.guest.id === g.id)?.worth === 'none');
   const saved = loss.stuck.filter((g) => !bare.includes(g));
+  const tight = withoutRoom(saved, guests, currentReads(servers), s.host);
+  const size = (gb: number) => num(formatTb(gb / 1000));
   const rows = [
     ['stuck', loss.stuck],
     ['byHand', loss.byHand],
@@ -88,9 +93,15 @@ export function ServerLoss({ node, commands = false }: { node: number; commands?
       )}
       {commands && saved.length > 0 && (
         <div>
-          <p>{t.stuckText}</p>
-          <p className="mt-1 font-medium">{t.takeOff(s.host)}</p>
-          <Commands text={takeOffCommands(s.host, saved)} />
+          <p>{t.stuckText(s.host)}</p>
+          {tight.length > 0 && (
+            <p className="mt-1 font-medium">
+              {t.noRoom(
+                tight.map((g) => `${g.name}, ${size(g.gb)}`).join('; '),
+                size(tight[0]!.most),
+              )}
+            </p>
+          )}
         </div>
       )}
       {commands && bare.length > 0 && <p className="font-medium">{t.stuckBare(names(bare))}</p>}

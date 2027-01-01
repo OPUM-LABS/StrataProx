@@ -10,7 +10,8 @@ export const LINE_HELP = {
   notQuorate: 'now',
   offline: 'now',
   offlineOut: 'now',
-  guestGone: 'now',
+  // Said only while a dead server is replaced, and a step of that brings the guest back.
+  guestGone: 'today',
   guestsGone: 'now',
   serviceOff: 'now',
   linksDown: 'today',

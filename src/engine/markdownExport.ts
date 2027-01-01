@@ -74,6 +74,7 @@ export type ExportProject = Pick<
       | 'handover'
       | 'recordSigned'
       | 'routinesDone'
+      | 'ready'
     >
   >;
 

@@ -57,7 +57,7 @@ export function knownDead(
     templates: templates ?? [],
     osds: osds.find((x) => x.length > 0) ?? osds[0] ?? null,
     mon: mons ? mons.includes(host) : null,
-    unsaved: coverOf(guests, all, at(all[0]!)).flatMap((c) => (c.worth === 'none' ? [c.guest.id] : [])), // prettier-ignore
+    unsaved: coverOf(guests, all, at(all[0]!)).flatMap((c) => (c.worth === 'none' || c.missed ? [c.guest.id] : [])), // prettier-ignore
   };
 }
 

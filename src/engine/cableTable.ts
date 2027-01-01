@@ -124,7 +124,7 @@ export function cableTables(
           .join(' '),
       };
       return {
-        row: { ...(c.row ?? usual), ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: word.spare }), cable: real ? '' : cableWords(config, c, port ?? null, locale) }, // prettier-ignore
+        row: { ...(c.row ?? usual), ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: word.spare }), cable: real ? '' : [!f.guessed && !port && word.noPort, cableWords(config, c, port ?? null, locale)].filter(Boolean).join('; ') }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
         rank: f.guessed && real ? ORDER[c.of] : (port?.number ?? 999),
       };
@@ -195,7 +195,7 @@ function cableWords(
       ? w.wizard.cable.copperCat(NIC_SPEED_GBPS[speed] >= 10 ? '6A' : '6')
       : w.wizard.cable.row[kind],
     both && t.both(both),
-    mine?.module && t.there(copperModule(speed)),
+    (mine?.module || c.order?.module) && t.there(copperModule(speed)),
     port?.misfit === 'module' && t.here(copperModule(speed)),
   ]
     .filter(Boolean)

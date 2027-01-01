@@ -338,6 +338,15 @@ describe('several connections of one project', () => {
     expect(onceEach([read, device([mac(1)])])[0]!.machines).toEqual([]);
   });
 
+  it('know a backup server that is a VM of the cluster', () => {
+    const cluster = report([m({ macs: [mac(8)] })], [guest(105, [mac(1)]), guest(106, [mac(3)])]);
+    const pbs = report([m({ node: 'pbs1', name: 'pbs1', macs: [mac(1)] })]);
+    const [a, b] = onceEach([cluster, pbs]);
+    expect(a!.unread.map((g) => g.id)).toEqual([106]);
+    expect(a!.machines).toHaveLength(1);
+    expect(b!.machines.map((x) => [x.kind, x.name])).toEqual([['server', 'pbs1']]);
+  });
+
   it('do not guess when two guests share an address, or it is no guest at all', () => {
     const cluster = report([m({})], [guest(105, [mac(1)]), guest(106, [mac(1)])]);
     for (const macs of [[mac(1)], [mac(7)], []]) {

@@ -88,7 +88,9 @@ export function storedLines(
   // A damaged one can be old as well.
   const old = aged(covered.filter((c) => c.days !== null && now / 1000 - c.newest!.newest > OLD_DAYS * DAY)); // prettier-ignore
   // One missed night is seen the day after, not a week later.
-  const late = aged(covered.filter((c) => c.worth === 'late'));
+  const lateAll = covered.filter((c) => c.worth === 'late');
+  // That its last run failed is said already, and that no newer one is there.
+  const late = aged(lateAll.filter((c) => !c.missed));
   if (none.length > 0)
     lines.push({
       state: 'fail',
@@ -113,7 +115,7 @@ export function storedLines(
       text: t.late(list(late)),
       ...brief(late, t.many.late),
     });
-  if (none.length + old.length + late.length + soon.length === 0)
+  if (none.length + old.length + lateAll.length + soon.length === 0)
     lines.push({
       state: 'pass',
       text: t.fresh(

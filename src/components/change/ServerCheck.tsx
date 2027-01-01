@@ -1,3 +1,4 @@
+import { outNow } from '../../lib/operation.ts';
 import { useMemo, useState } from 'react';
 import {
   backupLines,
@@ -51,6 +52,9 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     Object.entries(s.checklistState).some(([k, v]) => v && /^change\.repair\..+\.leave$/.test(k)),
   );
   const guests = useProject((s) => s.guests);
+  const round = useProject((s) => s.updateRound ?? s.nicRound);
+  /** Switched off on purpose, for the work on it. */
+  const out = outNow(round);
   // A read from before the repair may be from before the failure: it would say that all is well.
   const since = repair?.kind === 'server' ? Date.parse(change.startedAt) || 0 : 0;
   const fresh = useMemo(
@@ -66,17 +70,28 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     if (at === 'target' || at === 'before')
       return [
         { title: c.backups, lines: backupLines(before, fresh, now, locale) },
-        { title: c.health, lines: healthLines(before, fresh, locale, { failed: repair }) },
+        {
+          title: c.health,
+          lines: healthLines(before, fresh, locale, { failed: repair, out, round: !!round }),
+        },
       ];
     if (at === 'change')
       return [
         {
           title: c.health,
-          lines: healthLines(config, fresh, locale, { during: change, replaced }),
+          lines: healthLines(config, fresh, locale, {
+            during: change,
+            replaced,
+            out,
+            round: !!round,
+          }),
         },
       ];
-    const health = { title: c.health, lines: healthLines(config, fresh, locale) };
-    const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale);
+    const health = {
+      title: c.health,
+      lines: healthLines(config, fresh, locale, { out, round: !!round }),
+    };
+    const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale, out);
     return [
       health,
       {
@@ -85,7 +100,22 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
       },
       ...(earlier.length > 0 ? [{ title: c.earlier, lines: earlier }] : []),
     ];
-  }, [at, before, c, change, config, fresh, guests, locale, newest, now, repair, replaced]);
+  }, [
+    at,
+    before,
+    c,
+    change,
+    config,
+    fresh,
+    guests,
+    locale,
+    newest,
+    now,
+    repair,
+    replaced,
+    out,
+    round,
+  ]);
 
   return (
     <FormSection

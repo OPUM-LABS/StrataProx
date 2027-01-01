@@ -1131,6 +1131,17 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Look before anything is destroyed, and what round twenty-five found** (asked 2027-01-01). Three
+  points were dangerous: a server's own pool was destroyed before the step that saves what lies in
+  it, a disk of another Ceph cluster was offered with one click once a replacement was finished, and
+  the failure of a bond's only cable read as “everything goes on”. A tick the last read speaks
+  against stays open while its server is off (`objections`), and a server that is out for the work is
+  no fault on the change page or beside the design. The rule `live.unknown-disks`
+  (`strangeDisks` in `src/engine/realStorage.ts`) names disks nobody can place before a server dies.
+  `simulateReal` says what is not known where guests are planned on a bridge no server has. Edits
+  that are no work on the servers count at once, so papers keep what they said and “Undo the edits”
+  takes back only the work. A backup server that is a VM of the cluster counts once in the security
+  check. Every file for a customer says inside whose it is. Tests in `tests/roundTwentySix.test.ts`.
 - ✅ **No promise nobody has read, and what round twenty-four found** (asked 2027-01-01). One function
   (`afterLoss` in `src/model/extraStorage.ts`) says what becomes of a storage without its server:
   reached, copied, gone or unknown. Papers, emergency sheet, maintenance, the plan of a dead server

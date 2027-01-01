@@ -402,7 +402,7 @@ export const network = {
     detail: (fences: boolean) =>
       `There is more than one switch, but all cables of these links go to one of them. If that switch fails, this traffic stops on every server${fences ? ', and without Corosync HA restarts all servers at once' : ''}. Give each of these links a second port of the same speed, or plug one of its cables into another switch.`,
     detailLeftOut:
-      'On these servers the second cable of the link was left out, so one switch takes all of it along. Plug it in again under Networking → Switches & cables, “Each port by itself”, or accept it.',
+      'On these servers the second cable of the link was left out, so one switch takes all of it along. Plug it in again under Networking → Server ports: click the link there, then “Each port by itself”. Or accept it.',
     detailApart:
       'On these servers all cables of the link go to one switch, unlike on the others. If that switch fails, this traffic stops there. Plug one of the cables into another switch.',
   },

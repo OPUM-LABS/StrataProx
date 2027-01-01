@@ -747,8 +747,12 @@ export function createProjectStore(
               ...(s.asRuns ? { asRuns: fn(s.asRuns) } : {}),
               ...(s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}),
             };
-          const first = s.config.meta.running && !s.change && !s.asRuns;
-          return { config, ...(first ? { asRuns: s.config } : {}), ...touched(s) };
+          if (!s.config.meta.running || s.change) return { config, ...touched(s) };
+          // What is no work on the servers, such as how much data there will be, is so at once: the
+          // papers show it, and taking back another edit does not take it along (round 25).
+          const waits = s.asRuns !== undefined && isWork(s.asRuns, s.config);
+          const asRuns = !waits ? s.config : isWork(s.config, own) ? s.asRuns : fn(s.asRuns!);
+          return { config, asRuns, ...touched(s) };
         };
         /**
          * An edit that can be a number for the documents alone, such as the VLAN the switch gives a

@@ -71,6 +71,10 @@ export const change: Translation<typeof en> = {
     secureTitle: (host) => `${host} wie die anderen Server absichern`,
     secureDetail:
       'Die Sicherheitseinstellungen, die der Cluster schon hat, für den neuen Server. Jede Zeile auf ihm ausführen; die SSH-Schlüssel der Admins kamen mit dem Cluster.',
+    bridgesOnly: (bridges) =>
+      `Bevor du sein Skript ausführst: Es richtet ${bridges} ein, was keiner der laufenden Server hat. Eine VM daran könnte auf keinen anderen Server verschoben werden. Richt es auf allen ein, oder nimm es zuerst aus der Planung.`,
+    portsOnly: (ports) =>
+      `Die laufenden Server haben andere Ports, als die Planung sagt: ${ports}. Vergleich den neuen mit ihnen, bevor du ihn verkabelst.`,
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
       `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Einrichtungsskript anwenden: Es steht unten, zusammen mit den Antworten für eine automatische Installation. Kopier es auf den Server und führ es einmal ohne und einmal mit \`--apply\` aus. Er tritt dem Cluster leer bei: keine Gäste darauf.`,
@@ -182,6 +186,9 @@ export const change: Translation<typeof en> = {
     cephDf: (pool) => `# ${pool}: STORED 0`,
     cephStays: '# Ceph selbst (OSDs, Monitore) bleibt',
     unmap: '# danach die LUN auf dem Array freigeben',
+    saveTitle: (id) => `Retten, was sonst noch in ${id} liegt`,
+    saveDetail: (hosts) =>
+      `Proxmox VE zeigt nur seine eigenen Disks und Dateien. Was jemand daneben abgelegt hat, etwa einen freigegebenen Ordner, liegt auf ${hosts} und sonst nirgends, und der nächste Schritt löscht es endgültig. Schau nach, frag, wem es gehört, kopier auf einen anderen Speicher, was noch gebraucht wird, und schau die Kopie an. Hak das erst ab, wenn niemand mehr etwas davon braucht.`,
     unmounts: '# die Dateien bleiben auf der Disk',
     freesDisks: '# gibt seine Disks frei',
     removeDetail: {
@@ -607,7 +614,7 @@ export const change: Translation<typeof en> = {
     restoreEach:
       'jeden Gast, den du jetzt brauchst, auf diesem Server aus einem Backup wiederherstellen; die anderen kommen in einem späteren Schritt mit ihren Disks zurück',
     fromBackup: (guest, storage) =>
-      `Gast ${guest} lag auf ${storage}, auf den eigenen Disks: Stell ihn aus einem Backup wieder her, falls du nicht warten kannst, und verschieb seine Konfiguration nicht`,
+      `Gast ${guest} lag auf ${storage}, auf den eigenen Disks: Falls du nicht warten kannst, stell ihn aus einem Backup unter einer neuen VM ID wieder her, und verschieb seine Konfiguration nicht`,
     noBackup: (guest, storage) =>
       `Gast ${guest} lag auf ${storage}, auf den eigenen Disks, und kein Backup davon ist bekannt: Es gibt nur diese Disks. Behalt sie: Ein späterer Schritt holt ihn zurück.`,
     wasOff: (guest) => `${guest} war aus: aus lassen`,
@@ -651,6 +658,10 @@ export const change: Translation<typeof en> = {
       'Bleibt, wie sie ist: Nichts darauf gehört zu diesem Ceph. Mach nur mit ihr weiter, wenn sie leer ist',
     zapOdd: (there, had) =>
       `ZUERST NACHSEHEN: ${there} Disks tragen etwas von Ceph, aber dieses Ceph hatte hier nur ${had}. Eine, die nicht dazugehört, kann die einzige Kopie von etwas sein: Die Liste oben nennt zu jeder die „cluster fsid“, und ceph fsid die von diesem Cluster`,
+    oneOdd:
+      'eine von diesen gehört zu einem anderen Ceph; `ceph-volume lvm list` auf dem Server sagt welche:',
+    oddToo: (there, had, disks) =>
+      `Noch eine ist zu behalten, bis du sie kennst: ${there} Disks tragen etwas von Ceph, und dieses Ceph hatte hier ${had}. Nimm keine davon für das System: ${disks}.`,
     zapList: '# die Disks, die noch ein altes OSD tragen: nur diese',
     zapGuess: 'nach Grösse und Anzahl waren es diese, vergleich sie mit der Liste:',
     newBoot: (size) =>

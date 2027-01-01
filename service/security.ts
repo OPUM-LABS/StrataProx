@@ -388,7 +388,8 @@ export class Security {
           ...(until && until < localDay(new Date(this.now())) ? { ended: until } : {}),
           ...(stale ? { stale } : {}),
           ...(server && cpu ? { cpu } : {}),
-          ...(server && device ? { macs: arr(root.macs).map(str) } : {}),
+          // A backup server can be a VM of this very cluster: then it is looked at from the inside.
+          ...(server ? { macs: device ? arr(root.macs).map(str) : arr(obj(root.network).nics).map((n) => str(obj(n).permMac) || str(obj(n).mac)).filter(Boolean) } : {}), // prettier-ignore
           ...(l.id && !l.app && macs.has(l.id) ? { macs: macs.get(l.id)! } : {}),
         });
       }

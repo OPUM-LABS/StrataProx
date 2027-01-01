@@ -56,7 +56,7 @@ export const output = {
     notConnected: 'No server is connected yet.',
     unreachable: (hosts: string) => `Could not be read just now: ${hosts}.`,
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
-    weights: { stops: 'Does not work like this', fix: 'Put it right', note: 'Simply different' },
+    weights: { stops: 'Look at this first', fix: 'Put it right', note: 'Simply different' },
     toStep: 'Correct it on the server',
     stateWas: 'passed at the last read',
     backupServer: (host: string) => `${host}: what the backup server says about itself is here now`,
@@ -316,6 +316,8 @@ export const output = {
     notYet: 'After the steps before it',
     /** Names in the commands that only a server tells (lib/blanks.ts). */
     blanks: {
+      more: (n: number, planned: number) =>
+        `${n} disks, and ${planned} are planned: one of them may belong to another Ceph, or hold something else. Look at the list on the server first, and leave that one out.`,
       fewer: (n: number, planned: number) =>
         `${n} of ${planned} planned disks: with the others still missing, Ceph stays smaller than designed.`,
       unclear: (example: string) =>
@@ -583,7 +585,7 @@ export const output = {
         : `Since you ordered, the design needs more of ${n} parts`,
     allOrdered: 'All of it is ordered or already there',
     allThere: 'Everything is there already',
-    have: 'Already there',
+    have: 'We have it already',
     serversThere: 'Already there, with all that is in them:',
     orderIt: 'Order it',
     there: (n: number) => `Already there or not needed (${n})`,
@@ -1077,6 +1079,7 @@ export const output = {
       untick: 'Take back',
       getRecord: 'Download the record',
       resolve: 'Resolve or accept them',
+      repair: 'To the repairs, on Today',
       testsRest: (done: number, all: number) =>
         `${done} of ${all} passed. The others have a result and are open points above.`,
       getSigned: 'Download the signed text',

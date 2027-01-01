@@ -50,7 +50,7 @@ export const output: Translation<typeof en> = {
     notConnected: 'Noch ist kein Server verbunden.',
     unreachable: (hosts) => `Liess sich gerade nicht lesen: ${hosts}.`,
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
-    weights: { stops: 'So geht es nicht', fix: 'Richtigstellen', note: 'Einfach anders' },
+    weights: { stops: 'Zuerst ansehen', fix: 'Richtigstellen', note: 'Einfach anders' },
     toStep: 'Auf dem Server berichtigen',
     stateWas: 'beim letzten Lesen bestanden',
     backupServer: (host) => `${host}: Was der Backup-Server über sich sagt, ist jetzt hier`,
@@ -323,6 +323,8 @@ export const output: Translation<typeof en> = {
     filedLater: 'Später: abgehakt mit der Übergabe, sobald das Protokoll unterschrieben ist',
     notYet: 'Nach den Schritten davor',
     blanks: {
+      more: (n, planned) =>
+        `${n} Disks, und ${planned} sind geplant: Eine davon kann zu einem anderen Ceph gehören oder etwas anderes enthalten. Schau zuerst die Liste auf dem Server an und lass diese weg.`,
       fewer: (n, planned) =>
         `${n} von ${planned} geplanten Disks: Solange die anderen fehlen, bleibt Ceph kleiner als geplant.`,
       unclear: (example) =>
@@ -591,7 +593,7 @@ export const output: Translation<typeof en> = {
         : `Seit der Bestellung braucht die Planung von ${n} Teilen mehr`,
     allOrdered: 'Alles ist bestellt oder schon da',
     allThere: 'Alles ist schon vorhanden',
-    have: 'Schon vorhanden',
+    have: 'Haben wir schon',
     serversThere: 'Schon da, mit allem, was drin ist:',
     orderIt: 'Bestellen',
     there: (n) => `Schon vorhanden oder nicht nötig (${n})`,
@@ -1099,6 +1101,7 @@ export const output: Translation<typeof en> = {
       untick: 'Zurücknehmen',
       getRecord: 'Protokoll herunterladen',
       resolve: 'Beheben oder akzeptieren',
+      repair: 'Zu den Reparaturen, auf „Heute“',
       testsRest: (done, all) =>
         `${done} von ${all} bestanden. Die anderen haben ein Ergebnis und sind oben offene Punkte.`,
       getSigned: 'Unterschriebenen Text herunterladen',

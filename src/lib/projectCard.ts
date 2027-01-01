@@ -1,3 +1,7 @@
+import type { CheckLine } from '../engine/verifyServers.ts';
+import { leftKey } from '../engine/changeLog.ts';
+import { byUrgency, urgencyOf } from './verdict.ts';
+import { MESSAGES } from '../i18n/messages.ts';
 import { isInUse } from './inUse.ts';
 import { builtConfig } from '../engine/asBuilt.ts';
 import { isBuilt } from '../engine/changePicture.ts';
@@ -83,6 +87,10 @@ export function projectCard(
         ? 'building'
         : 'planned';
   const health = operationOf(project, now.getTime(), locale);
+  const wrong = byUrgency(problemsOf(health));
+  const t = MESSAGES[locale].home.open;
+  /** Given up, and part of it is on the servers: it waits for somebody, however long ago. */
+  const left = (project.history ?? []).filter((h) => h.left && !project.handover?.points?.[leftKey(h)]?.settled).map((h) => t.left(h.name, h.left!)); // prettier-ignore
   return {
     state,
     inUse,
@@ -93,9 +101,9 @@ export function projectCard(
     warnings: counts.warning,
     progress: shownProgress(plan, checklistState),
     // Also from an old read: what was broken then is broken until somebody has seen it repaired.
-    problems: inUse ? problemsOf(health).length + liveWarnings(findings).length : 0,
+    problems: inUse ? wrong.length + liveWarnings(findings).length + left.length : 0,
     // The text of a line can hold a command, which is of no use here.
-    worst: inUse ? (problemsOf(health)[0]?.text.replace(/ `[^`]+`$/, '') ?? liveWarnings(findings)[0]?.title ?? '') : '', // prettier-ignore
+    worst: inUse ? [...wrong.filter((l) => urgencyOf(l) === 'now').map(plain), ...left, ...wrong.map(plain), ...liveWarnings(findings).map((f) => f.title), ''][0]! : '', // prettier-ignore
     never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
     due: inUse
       ? dueNow([
@@ -109,6 +117,8 @@ export function projectCard(
     rounds: openRounds(project).filter((r) => r.kind !== 'change' && r.kind !== 'waits'),
   };
 }
+
+const plain = (l: CheckLine): string => l.text.replace(/ `[^`]+`$/, '');
 
 /** `name`, with a number when another project has it already. */
 export function freeName(name: string, taken: Iterable<string>): string {

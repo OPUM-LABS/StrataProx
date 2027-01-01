@@ -183,10 +183,10 @@ export const trouble: Translation<typeof en> = {
       `Nur wenn ${host} aus und ausgesteckt ist, sonst läuft ein Gast doppelt und zerstört seine Disk. In der Shell von ${to}:`,
     stuckBare: (guests) =>
       `Von ${guests} gibt es kein Backup: Die Disks in diesem Server sind alles, was es gibt. Behalte sie, was auch mit ihm geschieht.`,
-    takeOff: (host) =>
-      `Nur wenn ${host} endgültig kaputt ist: Die Befehle unten, auf einem der anderen ausgeführt, nehmen diese Gäste von ${host} weg. Stell sie danach dort unter derselben VM ID aus dem Backup wieder her.`,
-    stuckText:
-      'Die, die nicht zurückkommen: Reparier den Server, oder stell sie aus einem Backup auf einem anderen wieder her.',
+    stuckText: (host) =>
+      `Die, die nicht zurückkommen: Reparier ${host}. Falls du nicht warten kannst, stell sie aus einem Backup auf einem anderen Server wieder her, unter einer neuen VM ID und mit der alten in den Notizen. Lass ihre Dateien von ${host}, wo sie sind: Mit ihnen bringt das Ersetzen von ${host} die Disks zurück, die noch gut sind.`,
+    noRoom: (guests, most) =>
+      `Kein Platz auf den anderen Servern für: ${guests}. Am meisten frei ist dort ${most}.`,
     page: (host) => `Zur Seite von ${host}`,
     replace: (host) => `${host} ist endgültig kaputt: ersetzen`,
   },

@@ -1,3 +1,4 @@
+import { simulateReal } from './onServers.ts';
 import { switchWord } from './switchNames.ts';
 import { siteName, siteOf, siteRoom, switchRoom } from '../model/derive.ts';
 import { nameableDevices } from '../model/naming.ts';
@@ -29,6 +30,8 @@ export function failoverTests(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  /** With what no server has, which cannot be tested, but is not well either. */
+  whole: { config: ProjectConfig; plan: NetworkPlan } = { config, plan },
 ): ChecklistStep[] {
   const t = MESSAGES[locale].engine.checklist['validate.failover'];
   const nodes = allNodes(config);
@@ -49,7 +52,7 @@ export function failoverTests(
     watch: string[],
     recover: string,
   ) => {
-    const sim = simulateFailure(config, plan, s, locale);
+    const sim = simulateReal(whole.config, whole.plan, { config, plan }, s, locale);
     if (sim.verdict === 'outage') return;
     const expect = sim.effects.map((e) => e.text).join(' ') || t.nothing;
     steps.push({

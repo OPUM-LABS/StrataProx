@@ -6,6 +6,7 @@ export const switchFaces: Translation<typeof en> = {
   port: (n) => `Port ${n}`,
   cable: (n) => `Kabel ${n}`,
   spare: 'keine (Reserve)',
+  noPort: 'KEIN PORT dieses Switches passt zu diesem Kabel: klär das zuerst in der Planung',
   cableIn: {
     both: (module) => `an jedem Ende ein Modul ${module}`,
     there: (module) => `am Server ein Modul ${module}`,

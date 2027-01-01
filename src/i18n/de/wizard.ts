@@ -695,6 +695,10 @@ export const wizard: Translation<typeof en> = {
           title: 'Welche Klasse haben die SSDs der VMs?',
           text: 'Ceph und ZFS brauchen Enterprise-SSDs mit Schutz bei Stromausfall. Ohne die Klasse bietet ein Lieferant irgendwelche an.',
         },
+        bootClass: {
+          title: 'Welche Klasse sind die SSDs, von denen die Server starten?',
+          text: 'Proxmox VE schreibt den ganzen Tag darauf. Ohne die Klasse bietet ein Lieferant irgendeine an.',
+        },
         roomDistance: {
           title: 'Wie weit sind die Räume auseinander?',
           text: 'Die Kabel vom einen zum anderen haben noch keine Länge, so kann sie niemand bestellen.',

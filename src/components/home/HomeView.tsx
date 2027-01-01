@@ -227,7 +227,7 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
       }
       case 'findings':
         return {
-          tone: 'warn',
+          tone: item.critical > 0 ? 'bad' : 'warn',
           title: o.open.design(item.critical, item.warnings),
           ...{ go: to({ view: 'health' }), label: next.show },
         };

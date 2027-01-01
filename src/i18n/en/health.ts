@@ -47,8 +47,8 @@ export const health = {
     buy: 'To buy',
     spare: 'No longer needed',
     more: (euro: string) => `${euro} more a year for Proxmox subscriptions`,
-    once: (from: string, to: string, missing: number) =>
-      `Paid once: ${from} → ${to}${missing > 0 ? `, ${missing} ${missing === 1 ? 'line has' : 'lines have'} no price yet` : ''}`,
+    once: (from: string, to: string, missing: number, before: number) =>
+      `Paid once: ${from} → ${to}${missing + before > 0 ? `. Not to be compared yet: lines without a price, ${before} before and ${missing} after` : ''}`,
     less: (euro: string) => `${euro} less a year for Proxmox subscriptions`,
     done: (what: string) => `Done: ${what}`,
     undo: 'Undo',

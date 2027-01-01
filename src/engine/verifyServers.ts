@@ -70,6 +70,8 @@ export interface CheckLine {
   step?: string;
   /** What the design can take over from the server. */
   take?: Taken;
+  /** Says only that servers are off. */
+  offline?: true;
   /** Nothing but ports without a link: they may have no cable on purpose. */
   noLink?: string[];
 }
@@ -129,6 +131,15 @@ export function verifyServers(
   base: NetworkPlan,
   allReads: Record<string, ServerFacts>,
   locale: Locale = 'en',
+  {
+    out = 0,
+    replacing = 0,
+  }: {
+    /** The server a round has taken out on purpose: that it is off is no difference. */
+    out?: number;
+    /** The server an open change puts in place of a dead one: its disks are a later step of it. */
+    replacing?: number;
+  } = {},
 ): VerifyReport {
   const servers = currentReads(allReads);
   const t = MESSAGES[locale].engine.verify;
@@ -552,11 +563,19 @@ export function verifyServers(
     const { dnsServer } = config.network.addressing;
     if (f.dns === null) add(lines, null, 'unknown', t.dnsUnknown);
     else if (f.dns === dnsServer) add(lines, null, 'pass', t.dns(dnsServer));
+    // It asks a service of its own, such as systemd-resolved, and that one whoever it was told.
+    else if (/^127\.|^::1$/.test(f.dns)) add(lines, null, 'unknown', t.dnsSelf(f.dns));
     else
-      add(lines, null, 'fail', t.dnsWrong(dnsServer, f.dns), {
-        step: 'network',
-        field: 'network.addressing.dnsServer',
-      });
+      add(
+        lines,
+        null,
+        'fail',
+        (config.meta.running ? t.dnsDiffers : t.dnsWrong)(dnsServer, f.dns),
+        {
+          step: 'network',
+          field: 'network.addressing.dnsServer',
+        },
+      );
 
     // Time and repository.
     const time = timeServers(config);
@@ -625,6 +644,8 @@ export function verifyServers(
       const up = osds?.filter((o) => o.host === f.host && o.up && o.in).length;
       if (up === undefined) add(lines, 'storage.ceph-osd', 'unknown', t.osdsUnknown);
       else if (up >= want) add(lines, 'storage.ceph-osd', 'pass', t.osds(up, want));
+      else if (node.index === replacing)
+        add(lines, 'storage.ceph-osd', 'unknown', MESSAGES[locale].engine.change.checks.osdsNext(f.host, up, want)); // prettier-ignore
       else
         add(lines, 'storage.ceph-osd', 'fail', t.osdsFewer(up, want), {
           step: 'storage',
@@ -707,10 +728,16 @@ export function verifyServers(
     else if (quorum.includes(null)) add(cluster, 'cluster.verify', 'unknown', t.quorumUnknown);
     else add(cluster, 'cluster.verify', 'pass', t.quorate);
     const lists = read.flatMap((f) => (f.live.online ? [f.live.online] : []));
-    const off = nodes.filter((n) => lists.some((l) => !l.includes(n.hostname)));
+    const away = nodes.filter((n) => lists.some((l) => !l.includes(n.hostname)));
+    const off = away.filter((n) => n.index !== out);
+    for (const n of away.filter((x) => x.index === out))
+      add(cluster, 'cluster.verify', 'unknown', MESSAGES[locale].engine.change.checks.outNow(n.hostname)); // prettier-ignore
     if (lists.length === 0) add(cluster, 'cluster.verify', 'unknown', t.onlineUnknown);
-    else if (off.length === 0) add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
-    else add(cluster, 'cluster.verify', 'fail', t.offline(off.map((n) => n.hostname).join(', ')));
+    else if (away.length === 0) add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
+    else if (off.length > 0) {
+      add(cluster, 'cluster.verify', 'fail', t.offline(off.map((n) => n.hostname).join(', ')));
+      cluster.at(-1)!.offline = true;
+    }
     const broken = brokenLinks(read);
     if (broken && offHosts.size > 0)
       add(cluster, 'cluster.verify', 'unknown', t.followsOff(t.corosyncDown(broken))); // prettier-ignore
@@ -727,6 +754,8 @@ export function verifyServers(
     const health = worstHealth(read);
     const problems = read.map((f) => f.cephCluster?.problems ?? []).find((p) => p.length > 0) ?? [];
     if (!health) add(cluster, null, 'unknown', t.cephUnknown);
+    else if (health === 'HEALTH_WARN' && replacing > 0)
+      add(cluster, null, 'unknown', MESSAGES[locale].engine.change.checks.cephFollowsNew(health));
     else if (health !== 'HEALTH_OK' && offHosts.size > 0)
       add(cluster, null, 'unknown', t.followsOff(t.ceph(health))); // prettier-ignore
     // Somebody has asked for it while a server is out: that is no difference to put right.

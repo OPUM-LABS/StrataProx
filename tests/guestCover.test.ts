@@ -160,7 +160,10 @@ describe('how full something is', () => {
         { kind: 'zfs', name: 'media', storages: [], disks: [], sizeBytes: 100, usedBytes: 60 },
       ],
     });
-    // Of a storage Proxmox VE knows, its own number counts.
+    // The storage may have a part of the pool only: once that is full, the part is as well.
+    expect(fullestOf(s)).toEqual({ id: 'tank', share: 0.99 });
+    // Else the number of Proxmox VE counts, and the pool is not named a second time.
+    s['1']!.diskUse![0]!.usedBytes = 40;
     expect(fullestOf(s)).toEqual({ id: 'media', share: 0.6 });
   });
 });

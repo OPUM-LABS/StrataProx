@@ -1,7 +1,7 @@
 import { readBeforeChange } from '../../lib/readBefore.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
-import { runningState } from '../../lib/operation.ts';
+import { outNow, runningState } from '../../lib/operation.ts';
 import { checkSummary } from '../output/checkSummary.ts';
 import { useMemo } from 'react';
 import { readiness } from '../../engine/readiness.ts';
@@ -47,11 +47,14 @@ export function useToday() {
   const attacked = counts.security?.attacked ?? 0;
   const { config, servers, change, asRuns } = project;
   /** What of the design is not like that on the servers, each once, as “Servers vs. design” says. */
+  const out = outNow(project.updateRound ?? project.nicRound);
   const differs = useMemo(() => {
     const runs = runningState({ config, servers, change, asRuns });
-    const report = verifyServers(runs.config, planNetwork(runs.config), runs.servers, 'en');
-    return checkSummary(report, 0).differs.length;
-  }, [config, servers, change, asRuns]);
+    const replacing = change?.repair?.kind === 'server' ? change.repair.node : 0;
+    const report = verifyServers(runs.config, planNetwork(runs.config), runs.servers, 'en', { out, replacing }); // prettier-ignore
+    // That a server is off stands on top already, as what it is.
+    return checkSummary(report, 0).differs.filter((l) => !l.offline).length;
+  }, [config, servers, change, asRuns, out]);
   return useMemo(() => {
     const today = localDay(new Date(now));
     const due = dueNow(routines);
@@ -96,7 +99,13 @@ export function useToday() {
       undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
       rounds: openRounds(project),
       verdict: verdictOf({
-        ...{ problems, warnings: warnings.length, unknown, doubt },
+        ...{
+          problems,
+          warnings: warnings.length,
+          critical: evaluation.counts.critical,
+          unknown,
+          doubt,
+        },
         due: due.length + risks.length + ends.length,
       }),
     };

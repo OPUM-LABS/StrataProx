@@ -82,8 +82,28 @@ export const bom: Translation<typeof en> = {
     'Der Händler braucht Marke und Modell des vorhandenen Switches: Trag sie unter Netzwerk → Was hast du? ein.',
   askClass: 'Welche Klasse, Consumer oder Enterprise mit Power-Loss Protection?',
   askModules: 'Nehmen die Netzwerkkarten der Server diese Module?',
+  askDeviceModule: 'Nimmt dieses Gerät diese Module?',
+  moduleAt: {
+    pbs: 'den Backup-Server',
+    veeam: 'den Veeam-Server',
+    pdm: 'die Maschine mit dem Datacenter Manager',
+    qdevice: 'den Zeugen',
+    nas: 'das NAS',
+    san: 'das SAN',
+    router: 'die Firewall oder den Router',
+    ups: 'die USV',
+  },
   askWhichSwitch: (title) =>
     `Welche Marke und welches Modell ist ${title}? Das Modul muss dafür freigegeben sein.`,
+  modelFollows: 'Marke und Modell folgen',
+  modelOfFollows: (title) =>
+    `Marke und Modell von ${title} müssen wir noch nennen: Das Modul muss dafür freigegeben sein`,
+  switchCalled: (title) => `in unserem Plan heisst er „${title}“`,
+  switchPortPlain: 'Port',
+  pbsFast:
+    '10 GbE, weil die Backups aller Server gleichzeitig ankommen; mit 1 GbE geht es auch und dauert länger',
+  pbsWaits:
+    'seine Anschlüsse können sich noch ändern, je nachdem ob die beiden Switches als einer arbeiten können',
   switchMust: (ports) => `Muss haben: ${ports}.`,
   switchUsed: (what) => `Davon belegt: ${what}.`,
   askJack: 'Welche Anschlüsse haben die Netzwerkkarten, SFP+ oder RJ45?',
@@ -206,6 +226,9 @@ export const bom: Translation<typeof en> = {
   pbsRemote: 'am entfernten Standort',
   pbsNeeds: (ram) =>
     `mindestens 4 Kerne und ${ram} GB RAM; SSDs, oder Festplatten mit zwei SSDs daneben für das Verzeichnis; kein RAID-Controller`,
+  notThere: (storages) => `den Speicher ${storages} hat kein Server`,
+  designOnly: (what) =>
+    `Gezählt nach der Planung. Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
   othersHave: (ports) => `die laufenden Server haben ${ports}`,
   pbsBmc: 'Fernwartung (iDRAC, iLO oder IPMI) mit Bildschirm und virtueller CD',
   veeam: 'Veeam-Backup-&-Replication-Server',

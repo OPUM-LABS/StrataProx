@@ -191,6 +191,9 @@ export const topology: Translation<typeof en> = {
       restart: 'Kurzer Unterbruch: Die Gäste der ausgefallenen Server starten auf den anderen neu.',
       outage: 'Ausfall: Einige Dienste stehen, bis das ausgefallene Teil wieder läuft.',
     },
+    verdictUnknown: 'Nicht für alle Gäste bekannt; die anderen laufen weiter.',
+    bridgeUnknown: (bridges) =>
+      `Nicht bekannt für die Gäste, die auf ${bridges} geplant sind: Kein Server hat diese Bridge. So wie geplant hätten sie hier kein Netz. Schau auf den Servern nach, welche Bridge sie nutzen.`,
     verdictAll: 'Ausfall: Der ganze Cluster steht still, bis das ausgefallene Teil wieder läuft.',
     noSpareCable: (host, link) => `${host}: ${link} ist weg, denn der andere Port hat kein Kabel.`,
     allOnIt: (host, link) => `${host}: ${link} ist weg, denn alle seine Kabel gehen dorthin.`,

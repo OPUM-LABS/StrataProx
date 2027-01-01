@@ -178,6 +178,8 @@ const RAM = [64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096]
 function withModules(c: Config, cables: readonly Plugged[]): Config {
   return cables.reduce((x, k) => {
     // Between the switches the module goes into the one with the slot.
+    if (k.of === 'device')
+      return withDeviceCable(x, k.order!.key, { kind: 'copper', module: true });
     if (k.of !== 'server') return withDeviceCable(x, 'peer', { kind: 'copper' });
     const ref = k.key.split('/')[1]!;
     const node = k.row!.node;
@@ -355,9 +357,13 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
       },
     });
   },
-  datastore: (c) => {
+  datastore: (c, solved) => {
     const size = backupSize(c);
-    return size ? withBackup(c, { pbsDiskTb: Math.ceil(size.diskTb) }) : null;
+    if (!size) return null;
+    const next = (pbsDiskTb: number): Config => withBackup(c, { pbsDiskTb });
+    // The guests in the jobs can hold more than the data somebody has entered.
+    const tb = first([1, 1.5, 2, 3, 4, 6, 8, 12, 20, 40].map((x) => Math.ceil(size.diskTb * x)), (n) => solved(next(n))); // prettier-ignore
+    return tb ? next(tb) : null;
   },
   encrypt: (c) => withBackup(c, { encrypt: true }),
   mail: (c) => ({
@@ -428,7 +434,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   /** SFP+ at the servers, RJ45 at a switch: a module at the server's end of each such cable. */
   serverModules: (c) => {
     const unfit = switchFaces(c, planNetwork(c)).flatMap((f) => f.unfit);
-    const fits = unfit.filter((k) => (k.of === 'server' || k.key.startsWith('peer/')) && k.plug === 'sfp' && k.speed === '10G'); // prettier-ignore
+    const fits = unfit.filter((k) => (k.of === 'server' || k.key.startsWith('peer/') || (k.of === 'device' && k.order)) && k.plug === 'sfp' && k.speed === '10G'); // prettier-ignore
     if (fits.length === 0) return null;
     const next = withModules(c, fits);
     return fits.length === unfit.length ? next : null;
@@ -574,7 +580,13 @@ export interface Fix {
   /** Proxmox subscriptions, EUR a year. */
   perYear: { from: number; to: number };
   /** With the prices that are entered, and how many of the lines then have none; null = no prices. */
-  once: { from: number; to: number; missing: number; currency: Currency } | null;
+  once: {
+    from: number;
+    to: number;
+    missing: number;
+    /** Lines without a price as it is now. */ before: number;
+    currency: Currency;
+  } | null;
   /** On a cluster that runs, it is work on the servers: a change is planned. */
   asChange: boolean;
 }
@@ -590,6 +602,7 @@ function onceOf(before: Config, after: Config, locale: Locale): Fix['once'] {
     from: a!.onceTotal,
     to: b!.onceTotal,
     missing: b!.missing.length,
+    before: a!.missing.length,
     currency: b!.currency,
   };
 }

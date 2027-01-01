@@ -1,9 +1,10 @@
+import { storageFills } from './storageFill.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Guest } from '../model/guests.ts';
-import type { LiveGuest } from '../model/serverFacts.ts';
+import type { ServerFacts, LiveGuest } from '../model/serverFacts.ts';
 import { afterLoss, planStorages, storageNodes } from '../model/extraStorage.ts';
 import { usesHardware } from './changeNames.ts';
-import { guestStorageIds } from './guestList.ts';
+import { guestDiskGb, guestStorageIds } from './guestList.ts';
 
 /**
  * What becomes of the guests of a server that is gone: which start by themselves, which somebody
@@ -108,10 +109,21 @@ export const takeOverCommands = (host: string, to: string, guests: readonly Lost
     .join('\n');
 
 /**
- * Takes guests off a server that is dead for good, so that they can be restored elsewhere under the
- * number they had. Their files stay, for whoever needs to look.
+ * Those whose disks fit into no storage of the other servers, with the most room there is, in GB:
+ * a backup cannot be restored where there is no room for it. Empty also where no read tells.
  */
-export const takeOffCommands = (host: string, guests: readonly LostGuest[]): string =>
-  guests
-    .map((g) => `mv /etc/pve/nodes/${host}/${folder(g)}/${g.id}.conf /root/   # ${g.name}`)
-    .join('\n');
+export function withoutRoom(
+  lost: readonly LostGuest[],
+  guests: readonly Guest[],
+  servers: Record<string, ServerFacts>,
+  host: string,
+): { name: string; gb: number; most: number }[] {
+  const rooms = storageFills(servers).filter((s) => s.host !== host && s.type !== 'pbs').map((s) => (s.totalBytes - s.usedBytes) / 1e9); // prettier-ignore
+  if (rooms.length === 0) return [];
+  const most = Math.max(...rooms);
+  return lost.flatMap((g) => {
+    const own = guests.find((x) => x.id === g.id);
+    const gb = own ? guestDiskGb(own) : 0;
+    return gb > most ? [{ name: `${g.name} (${g.id})`, gb, most }] : [];
+  });
+}

@@ -28,6 +28,7 @@ export const byUrgency = (lines: readonly CheckLine[]): CheckLine[] =>
 export function verdictOf({
   problems,
   warnings,
+  critical = 0,
   due,
   unknown,
   doubt,
@@ -35,6 +36,8 @@ export function verdictOf({
   problems: readonly CheckLine[];
   /** Warnings about the running servers, such as a worn SSD: none of them is for this minute. */
   warnings: number;
+  /** Critical findings of the design that nobody has accepted. */
+  critical?: number;
   /** Tasks that are due. */
   due: number;
   /** Things the last read could not tell. */
@@ -42,7 +45,7 @@ export function verdictOf({
   /** Not read, too long ago, or the last attempt failed. */
   doubt: boolean;
 }): Verdict {
-  const counts = { now: 0, today: 0, week: warnings };
+  const counts = { now: 0, today: critical, week: warnings };
   for (const l of problems) counts[urgencyOf(l)] += 1;
   const of = (level: Level, says: Verdict['says']): Verdict => ({ level, says, counts, due });
   if (doubt) return of('unknown', 'unknown');

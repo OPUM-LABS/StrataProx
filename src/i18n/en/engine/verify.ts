@@ -84,6 +84,10 @@ export const verify = {
   pingsOk: (n: number) => (n === 1 ? '1 address answers' : `${n} addresses answer`),
   dnsUnknown: 'DNS server not read',
   dns: (ip: string) => `DNS server ${ip}`,
+  dnsSelf: (ip: string) =>
+    `DNS server: the server asks a service of its own (${ip}); which one that asks was not read`,
+  dnsDiffers: (planned: string, found: string) =>
+    `DNS server: planned ${planned}, the server uses ${found}`,
   dnsWrong: (planned: string, found: string) =>
     `DNS server: planned ${planned}, the server uses ${found}. The setup script changes it`,
   timeServers: (list: string) => `Time servers ${list}`,

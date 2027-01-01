@@ -1,3 +1,5 @@
+import { otherPorts } from './designOnly.ts';
+import { notThere } from './notThere.ts';
 import { stepsFor } from './scriptFor.ts';
 import { zpoolCreate } from './storageCapacity.ts';
 import { nicSummary, nicSpeed } from './inventory.ts';
@@ -32,6 +34,7 @@ import {
   siteOf,
 } from '../model/derive.ts';
 import {
+  isLocal,
   afterLoss,
   zfsReplication,
   storageDetails,
@@ -2566,7 +2569,12 @@ export function buildChangePlan(
     const a = t.addServer;
     const h = n.hostname;
     const viaIp = roleIp(plan, 'management', via) ?? via.fqdn;
-    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), a.prepareDetail(h));
+    // What the design has and no server: the new one would be the only one with it.
+    const planned = planNetwork(before);
+    const lacking = before.meta.running ? [...notThere(before, planned, reads).bridges] : [];
+    const ports = before.meta.running ? otherPorts(before, reads, locale) : '';
+    const apart = [...(lacking.length > 0 ? [a.bridgesOnly(lacking.join(', '))] : []), ...(ports ? [a.portsOnly(ports)] : [])].join(' '); // prettier-ignore
+    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), [apart, a.prepareDetail(h)].filter(Boolean).join(' ')); // prettier-ignore
     /** A server that is set up again under its name: its cables hang there, and its ports were read. */
     const again = change.repair?.kind === 'server' && change.repair.node === n.index;
     const cards = again ? dead?.own?.nics.map((c) => c.name) : undefined;
@@ -2715,8 +2723,9 @@ export function buildChangePlan(
     const others = otherDisksOf(n);
     const never = neverErase(own, others);
     /** The disks Ceph had in it; one more that carries something of Ceph is from another cluster. */
-    const had = dead?.osds?.length ?? real.osdsOf(h)?.length;
-    const odd = had !== undefined && had > 0 && others.ceph.length > had;
+    // Once the change is finished nobody knows any more how many there were: then as many as planned.
+    const had = dead?.osds?.length || real.osdsOf(h)?.length || osdLayout(before, n.index).osdsPerNode; // prettier-ignore
+    const odd = cephBefore && others.ceph.length > had;
     const config = keepConfigCommands(h, own, locale);
     /** The guests that are started elsewhere by hand; null = not read. */
     const moved = real.guestsOf(h)?.filter((g) => !(ha && g.check?.ha === true) && onItsDisks(g).length === 0 && !usesHardware(g)) ?? null; // prettier-ignore
@@ -2807,7 +2816,8 @@ export function buildChangePlan(
             ? {
                 ...s,
                 ...(touched && { detail: `${x.asBefore(waits, h, touched)} ${s.detail}` }),
-                ...((never.length > 0 || others.boot.length > 0) && { detail: `${touched ? `${x.asBefore(waits, h, touched)} ` : ''}${s.detail} ${systemOn(others, never)}` }), // prettier-ignore
+                ...((never.length > 0 || others.boot.length > 0) && { detail: `${systemOn(others, never)} ${touched ? `${x.asBefore(waits, h, touched)} ` : ''}${s.detail}` }), // prettier-ignore
+                ...(odd && { detail: `${systemOn(others, never)} ${x.oddToo(others.ceph.length, had, others.ceph.join('; '))} ${s.detail}` }), // prettier-ignore
                 keep: never,
                 files: s.files.map((f) => ({ ...f, code: withBootDisks(f.code, h, others, never) })), // prettier-ignore
               }
@@ -2833,7 +2843,7 @@ export function buildChangePlan(
                   l,
                   `ceph-volume lvm list   ${x.zapList}`,
                   ...(others.guessed ? [`# ${x.zapGuess}`] : []),
-                  ...(odd ? [`# ${x.zapOdd(others.ceph.length, had!)}`] : []),
+                  ...(odd ? [`# ${x.zapOdd(others.ceph.length, had)}`] : []),
                   ...others.ceph.map((d) => `#   ${d}`),
                   ...(never.length > 0 ? [`# ${x.zapNever}`, ...never.map(keptLine)] : []),
                   // The names can be others after the installation: the server looks at the disk itself,
@@ -2852,12 +2862,13 @@ export function buildChangePlan(
             ),
           ]
         : []),
-      ...(others.unknown.length > 0
+      ...(others.unknown.length > 0 || odd
         ? [
             of('unknown', {
-              title: x.lastTitle(h),
+              // In the history only its title is left: then it has to say which disks.
+              title: `${x.lastTitle(h)}: ${[...others.unknown, ...(odd ? others.ceph : [])].map((d) => byDisk(d)).join(', ')}`, // prettier-ignore
               detail: x.lastDetail,
-              commands: others.unknown.map((d) => `#   ${d}`),
+              commands: [...others.unknown.map((d) => `#   ${d}`), ...(odd ? [`# ${x.oneOdd}`, ...others.ceph.map((d) => `#   ${d}`)] : [])], // prettier-ignore
             }),
           ]
         : []),
@@ -3032,9 +3043,15 @@ export function buildChangePlan(
     // What lies on its own disks goes with it, and nobody but this step says so.
     for (const h of hosts) {
       const read = Object.values(currentReads(reads)).find((f) => f.host === h.hostname);
-      const pools = read ? dataPools([read]).map((p) => p.name) : [];
+      // A storage that goes with it had a step of its own, before its pool was destroyed.
+      const goes = planStorages(before)
+        .filter((p) => leavesWith(p))
+        .map((p) => p.id);
+      const pools = read ? dataPools([read]).filter((p) => !p.storages.some((id) => goes.includes(id))).map((p) => p.name) : []; // prettier-ignore
       const folders = (read?.diskUse ?? []).filter((u) => u.kind === 'folder' || u.kind === 'volume').map((u) => u.name); // prettier-ignore
-      const ids = onlyThere(before, h.index).filter((id) => !pools.includes(id));
+      const ids = onlyThere(before, h.index).filter(
+        (id) => !pools.includes(id) && !goes.includes(id),
+      );
       const told = new Set((read?.diskUse ?? []).flatMap((u) => u.disks));
       // Those of Ceph are emptied by a step of their own.
       const free = (read?.disks ?? []).filter((d) => d.used && !told.has(d.name));
@@ -3715,6 +3732,12 @@ export function buildChangePlan(
         ]),
       );
     }
+    // Proxmox VE lists its own volumes only: what somebody put beside them goes with the pool. So it
+    // is looked at before anything is destroyed (round 25: three steps later it was gone).
+    if (isLocal(p)) {
+      const look = p.kind === 'local-zfs' ? [`zfs list -r ${poolOf(id)}   ${t.removeServer.localPool}`, `ls -la /${poolOf(id)}`] : p.kind === 'local-dir' ? [`ls -la /mnt/pve/${id}`] : [`lvs ${sanVolumeGroup(id)}`]; // prettier-ignore
+      out.push(step(`change.extra.${id}.save`, 'storage', x.saveTitle(id), x.saveDetail(hosts.join(', ')), onEvery(look.join('\n')))); // prettier-ignore
+    }
     const vg = sanVolumeGroup(id);
     const commands =
       p.kind === 'ceph'
@@ -3734,7 +3757,7 @@ export function buildChangePlan(
                   : onEvery(`multipath -f <${id}-mpath>   ${x.unmap}`)),
               ]
             : p.kind === 'local-zfs'
-              ? [`pvesm remove ${id}`, ...onEvery(`zpool destroy ${id}   ${x.freesDisks}`)]
+              ? [`pvesm remove ${id}`, ...onEvery(`zpool destroy ${poolOf(id)}   ${x.freesDisks}`)]
               : p.kind === 'local-dir'
                 ? [
                     `pvesm remove ${id}`,
@@ -3761,6 +3784,16 @@ export function buildChangePlan(
       ]),
     );
     return out;
+  }
+
+  /** `sdc (WD-WXEX001)`: a disk in a title. */
+  function byDisk(label: string): string {
+    const d = Object.values(currentReads(reads)).concat(dead?.own ?? []).flatMap((f) => f.disks).find((x) => diskLabel(x) === label); // prettier-ignore
+    return d ? `${d.name}${d.serial ? ` (${d.serial})` : ''}` : label;
+  }
+  /** The pool under a storage, as read: it can have another name. */
+  function poolOf(id: string): string {
+    return dataPools(Object.values(currentReads(reads))).find((x) => x.storages.includes(id))?.name ?? id; // prettier-ignore
   }
 
   /** The Ceph disks of these servers by ID, or the placeholder for them. */
@@ -3802,8 +3835,9 @@ export function buildChangePlan(
     const lines = guestMoves(guests, stays, {
       localDisks: primary === 'local' || primary === 'zfs-replication',
       onlyHere: onlyOn,
-      reaches: (g, to) => localOf(g).every((p) => storageNodes(target, p).some((i) => nodeInfo(target, i).hostname === to)), // prettier-ignore
-      takesDisks: (g) => localOf(g).length > 0,
+      // What its disks leave before the server goes is no reason any more.
+      reaches: (g, to) => localOf(g).filter((p) => !leavesWith(p)).every((p) => storageNodes(target, p).some((i) => nodeInfo(target, i).hostname === to)), // prettier-ignore
+      takesDisks: (g) => localOf(g).some((p) => !leavesWith(p)),
       locale,
     });
     if (!lines) return [t.removeServer.migrate];
@@ -3901,7 +3935,10 @@ export function buildChangePlan(
   /** Which disks the system goes onto, in the step itself: whoever has only the file open, or only the step. */
   function systemOn({ boot, holds }: ReturnType<typeof otherDisksOf>, never: KeptDisk[]): string {
     // Once the old ones are out, the new ones can get their names.
-    const called = never.map((d) => `${d.name}${d.serial ? `, ${t.repair.serial(d.serial)}` : ''} (${d.why})`).join('; ') + (never.some((d) => d.serial) ? `. ${t.repair.bySerial}` : ''); // prettier-ignore
+    // Eight disks of one pool have one reason: said once, with all of them behind it.
+    const why = new Map<string, string[]>();
+    for (const d of never) why.set(d.why ?? '', [...(why.get(d.why ?? '') ?? []), `${d.name}${d.serial ? ` ${d.serial}` : ''}`]); // prettier-ignore
+    const called = [...why].map(([w, disks]) => `${disks.join(', ')} (${w})`).join('; ') + (never.some((d) => d.serial) ? `. ${t.repair.bySerial}` : ''); // prettier-ignore
     return holds ? t.repair.systemNew(called) : t.repair.systemAsBefore(boot.map((d) => d.name).join(', '), called); // prettier-ignore
   }
   /** The answers for the installer, with the disks as they were instead of an example. */

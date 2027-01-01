@@ -133,11 +133,11 @@ describe('a switch that fails', () => {
 describe('the record of the handover', () => {
   it('knows a point again that the short paper words without its addresses', () => {
     const p = project();
-    for (const f of Object.values(p.servers)) f.dns = '127.0.0.11';
+    for (const f of Object.values(p.servers)) f.dns = '192.0.2.53';
     const of = (level: 'overview' | 'full') =>
       openPoints(contextOf({ ...p, config: { ...p.config, report: { ...p.config.report, level } } }, 'en'), Date.now()).filter((x) => x.kind === 'missing'); // prettier-ignore
     const [short, full] = [of('overview'), of('full')];
-    expect(full.some((x) => x.text.includes('the server uses 127.0.0.11'))).toBe(true);
+    expect(full.some((x) => x.text.includes('the server uses 192.0.2.53'))).toBe(true);
     expect(short.some((x) => x.text.endsWith('DNS server: another one than planned'))).toBe(true);
     expect(short.map((x) => x.key)).toEqual(full.map((x) => x.key));
     // Two addresses in one sentence: the comma after the first is none of it.
@@ -211,7 +211,7 @@ describe('the files of a change', () => {
     expect(s!.files.map((f) => f.download)).toEqual(['strataprox-praxis-nordlicht-pve4.sh', 'answer-praxis-nordlicht-pve4.toml', 'interfaces']); // prettier-ignore
     expect(s!.files[0]!.code).toContain('# For: Praxis Nordlicht');
     expect(s!.files[1]!.code).toMatch(/^# For: Praxis Nordlicht\n/);
-    expect(s!.files[2]!.code).toBe('auto lo\n');
+    expect(s!.files[2]!.code).toBe('# For: Praxis Nordlicht\nauto lo\n');
     expect(s!.commands).toContain('strataprox-praxis-nordlicht-pve4.sh');
     expect(s!.listing!.download).toBe('strataprox-praxis-nordlicht-ports-pve4.txt');
     expect(stepsFor([step], '', 'en')).toEqual([step]);

@@ -1,3 +1,4 @@
+import { formatTb } from '../cephCapacity.ts';
 import { notThere } from '../notThere.ts';
 import { powerProof } from '../asRead.ts';
 import { plannedOnly } from './state.ts';
@@ -5,7 +6,7 @@ import { currentReads } from '../../model/serverFacts.ts';
 import { liveGuests } from '../guestCompare.ts';
 import { guestCover } from '../guestCover.ts';
 import { livedOn } from '../deadServer.ts';
-import { serverLoss } from '../serverLoss.ts';
+import { withoutRoom, serverLoss } from '../serverLoss.ts';
 import { dataPools } from '../poolRepair.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { afterLoss, hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
@@ -202,8 +203,10 @@ function lostWith(c: Context): string[] {
     );
     const bare = stuck.filter((g) => cover?.find((x) => x.guest.id === g.id)?.worth === 'none');
     const saved = stuck.filter((g) => !bare.includes(g));
+    const tight = withoutRoom(saved, project.guests ?? [], currentReads(servers), host);
+    const size = (gb: number) => MESSAGES[c.locale].common.num(formatTb(gb / 1000));
     return [
-      ...(saved.length > 0 ? [t.stuckWith(host, saved.map(name).join(', '))] : []),
+      ...(saved.length > 0 ? [[t.stuckWith(host, saved.map(name).join(', ')), ...(tight.length > 0 ? [t.noRoom(tight.map((g) => `${g.name}, ${size(g.gb)}`).join('; '), size(tight[0]!.most))] : [])].join(' ')] : []), // prettier-ignore
       ...(bare.length > 0 ? [t.stuckBare(host, bare.map(name).join(', '))] : []),
       ...(byHand.length > 0 ? [t.startWithout(host, byHand.map(name).join(', '))] : []),
       ...(off.length > 0 ? [t.offWith(host, off.map(name).join(', '))] : []),

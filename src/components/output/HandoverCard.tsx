@@ -1,9 +1,10 @@
+import { useAccess } from '../../store/access.ts';
 import { omit } from '../../lib/omit.ts';
-import { projectLibrary } from '../../store/projectLibrary.ts';
+import { useLibraryIndex, projectLibrary } from '../../store/projectLibrary.ts';
 import { paperName, customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
 import { filedBefore } from '../../lib/inUse.ts';
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { handoverPackage, handoverRecord, packageName, packRecord, signedRecord } from '../../engine/handoverPackage.ts'; // prettier-ignore
 import { describedProject } from '../../engine/asBuilt.ts';
 import { contextOf } from '../../engine/report/build.ts';
@@ -51,6 +52,8 @@ import { PlanSteps } from './PlanSteps.tsx';
 import type { GoToPlan } from './usePlanTask.ts';
 
 /** What a person says is done; everything else is read from the project. */
+/** What was opened, by project, as long as the page stands. */
+const opened = new Map<string, Partial<Record<HandoverId, boolean>>>();
 const BY_HAND: readonly HandoverId[] = ['record', 'filed'];
 
 /** Whether the installation can be handed over, and where to go for what is left. */
@@ -119,24 +122,33 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const left = list.filter((i) => !i.done).length;
   const next = list.find((i) => !i.done && !i.after)?.id;
   /** What somebody has opened, or works in, stays open: also when the last field of it is filled. */
-  const [shown, setShown] = useState<Partial<Record<HandoverId, boolean>>>({});
+  const project0 = project.config.meta.createdAt;
+  const [shown, setShown] = useState<Partial<Record<HandoverId, boolean>>>(() => opened.get(project0) ?? {}); // prettier-ignore
+  // Each of them sends to another page: whoever comes back finds open what they had opened.
+  useEffect(() => {
+    opened.set(project0, shown);
+  }, [project0, shown]);
   /** The next one opens by itself when one is done, and not when something before it opens again. */
   const at = list.findIndex((i) => i.id === next);
   const [auto, setAuto] = useState({ at, id: next });
   if (at > auto.at) setAuto({ at, id: next });
   /** What was downloaded is what gets signed; since then the project may say something else. */
   const draft = project.handover?.kept;
+  const access = useAccess();
+  const { activeId } = useLibraryIndex();
+  const customer = customerOfProject(activeId, access);
   const moved = useMemo(() => {
     if (!draft) return false;
     try {
       const say = (r: { chapters: unknown }) => JSON.stringify(r.chapters).replace(/\d+/g, '#');
       // Without the line that it is signed: that is no change of what it says.
-      const rest = omit(pickProjectData(project), 'recordSigned');
+      // And with the name of the customer, as it was downloaded.
+      const rest = withPaperCustomer(omit(pickProjectData(project), 'recordSigned'), customer);
       return say(JSON.parse(draft.text)) !== say(handoverRecord(rest, { locale, brand }));
     } catch {
       return false;
     }
-  }, [draft, project, locale, brand]);
+  }, [draft, project, locale, brand, customer]);
   const [working, setWorking] = useState<'record' | 'package' | null>(null);
   const [failed, setFailed] = useState(false);
   const save = (what: 'record' | 'package', work: () => Promise<void>) => {
@@ -208,7 +220,22 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     tests: running ? <TestRuns steps={plan.verify.filter(isTest)} inside /> : <OpenSteps onGo={onGo} tests />, // prettier-ignore
     once: <PlanSteps steps={onceSteps(plan)} level={3} logged />,
     ready: <HandoverReady onLeave={rememberTrip} />,
-    broken: <OpenPoints points={points} />,
+    broken: (
+      <div className="flex flex-col items-start gap-3">
+        <Button
+          icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+          onClick={() => {
+            rememberTrip();
+            goToElement(toHash({ view: 'operation' }), []);
+          }}
+        >
+          {t.repair}
+        </Button>
+        <div className="w-full">
+          <OpenPoints points={points} />
+        </div>
+      </div>
+    ),
     findings: (
       <div className="flex flex-col items-start gap-3">
         <Button

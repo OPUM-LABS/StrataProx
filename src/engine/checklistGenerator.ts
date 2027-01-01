@@ -2341,7 +2341,11 @@ export function generateChecklist(
   );
   // The failover tests open the validate phase, before the restore test.
   const at = steps.findIndex((s) => s.phase === 'validate');
-  steps.splice(at < 0 ? steps.length : at, 0, ...failoverTests(real.config, real.plan, locale));
+  steps.splice(
+    at < 0 ? steps.length : at,
+    0,
+    ...failoverTests(real.config, real.plan, locale, { config, plan }),
+  );
   return steps;
 }
 

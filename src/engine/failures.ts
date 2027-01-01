@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../model/noCable.ts';
 import {
   contentOf,
   disksStay,
@@ -82,6 +83,8 @@ export interface FailureSim {
   verdict: Verdict;
   /** The whole cluster stands still, not only some services. */
   everything?: true;
+  /** Guests are planned on a bridge that no server has: what they do nobody can tell. */
+  unknown?: true;
   effects: FailureEffect[];
   /** State of every uplink, cluster-wide (only a switch failure changes these). */
   links: Record<string, LinkState>;
@@ -681,7 +684,7 @@ export function failureOptions(
   for (const l of uplinksOf(plan))
     if (l.kind === 'bond' && l.members.length > 1) {
       // The first server that has it: an imported one can use its ports in another way.
-      const at = nodes.filter((n) => hasBond(config, plan, n.index, l.name));
+      const at = nodes.filter((n) => hasBond(config, plan, n.index, l.name) && l.members.some((m) => !isWithoutCable(config, n.index, m.ref))); // prettier-ignore
       // In the drawing also each server that is cabled in another way: it loses something else.
       const { noCable = {}, nodeSwitches = {}, nodePorts = {} } = config.network;
       const own = { ...noCable, ...nodeSwitches, ...nodePorts };

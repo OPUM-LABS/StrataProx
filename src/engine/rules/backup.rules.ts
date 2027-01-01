@@ -1,3 +1,4 @@
+import { backupGuests } from '../backupGuests.ts';
 import { productAway } from '../../model/backupTargets.ts';
 import { withName } from '../../model/naming.ts';
 import { deviceLabel } from '../deviceList.ts';
@@ -320,9 +321,13 @@ export const backupRules: Rule[] = [
     step: 'backup',
     field: 'backup.pbsDiskTb',
     docs: DOCS.pbsGc,
-    evaluate: ({ config, d, t }) => {
+    evaluate: ({ config, d, t, live, guests }) => {
       const disk = config.backup.pbsDiskTb;
-      const size = d.usesPbs && disk > 0 ? backupSize(config) : null;
+      // Somebody has said how much data there is. In a cluster that runs, the disks of the guests in
+      // the jobs count, as on the page of the backups: one number for one question.
+      const given = d.usesPbs && disk > 0 ? backupSize(config) : null;
+      const inJobs = given && live ? backupGuests({ config, guests, servers: Object.fromEntries(live.servers.entries()) })?.dataTb : 0; // prettier-ignore
+      const size = given && backupSize(config, inJobs);
       if (!size || size.diskTb <= disk) return null;
       const r = t.backup['backup.datastore-size'];
       const tb = (n: number) => (n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));

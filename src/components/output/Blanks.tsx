@@ -90,6 +90,11 @@ function OneBlank({
           {t.listed(listed.join(', '))}
         </Button>
       )}
+      {planned > 0 && entered > planned && (
+        <p role="alert" className="mt-1 text-[13px] text-red-700 dark:text-red-400">
+          {t.more(entered, planned)}
+        </p>
+      )}
       {entered > 0 && entered < planned && (
         <p role="status" className="mt-1 text-[13px] text-amber-800 dark:text-amber-300">
           {t.fewer(entered, planned)}

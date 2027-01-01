@@ -13,6 +13,8 @@ import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import {
+  socketOf,
+  plainLinks,
   peerLinks,
   peerCable,
   peerCables,
@@ -540,7 +542,13 @@ export function billOfMaterials(
     /** The cables to the switches it acts as one with take ports, too. */
     const between = (i: number | undefined): string[] => {
       const links = i === undefined ? [] : peerLinks(config).filter((l) => l.pair.includes(i));
-      if (links.length === 0) return [];
+      if (links.length === 0) {
+        // Two that do not act as one have a plain cable between them: its port is taken all the same.
+        const plain = plainLinks(config).filter((l) => l.pair.includes(i ?? -1)).length;
+        if (plain === 0) return [];
+        const label = faceOf(i!)?.ports.filter((p) => p.cable?.of === 'peer' || p.cable?.key.startsWith('own/')).map((p) => `${speed(p.speed)} ${plugName(p.plug, p.speed)}`)[0]; // prettier-ignore
+        return [t.switchBetween(plain, label ?? t.switchPortPlain)];
+      }
       // As the switch has them: a slot with a module in it is ordered as a slot.
       const face = faceOf(i!);
       const mine = face?.guessed ? [] : (face?.ports.filter((p) => p.cable?.of === 'peer') ?? []);
@@ -557,7 +565,7 @@ export function billOfMaterials(
     };
     /** The switch that is there, for a supplier who has never seen the design. */
     const there = (sw: SwitchPorts) =>
-      [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)), modelOfSwitch(config, sw.index), ...entered(sw.index, false)].filter(Boolean).join(', '); // prettier-ignore
+      [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)), modelOfSwitch(config, sw.index) || (forSales && t.modelFollows), ...entered(sw.index, false)].filter(Boolean).join(', '); // prettier-ignore
     /**
      * What it has to have, what goes into it, and what it has to work with. In one list, somebody
      * who buys one adds up ports that are the same ones.
@@ -625,7 +633,8 @@ export function billOfMaterials(
         1,
         acts ? t.switchesRedundant : t.switch,
         switchSays(
-          [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)), ...entered(sw.index, false)], // prettier-ignore
+          // What we call it is nothing it must have.
+          [...(forSales && !owned(sw.index) && entered(sw.index, false).length > 0 ? [] : [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false))]), ...entered(sw.index, false)], // prettier-ignore
           [],
           [
             ...(mine.size > 0 ? [t.switchPorts(listed(mine), 1)] : []),
@@ -635,7 +644,10 @@ export function billOfMaterials(
             ...between(sw.index),
             t.switchUplinks,
           ],
-          oneThere && !ownsSwitch(config, sw.index) ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : [], // prettier-ignore
+          [
+            ...(forSales && !owned(sw.index) && entered(sw.index, false).length > 0 ? [t.switchCalled(switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)))] : []), // prettier-ignore
+            ...(oneThere && !ownsSwitch(config, sw.index) ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : []), // prettier-ignore
+          ],
           entered(sw.index, false).length > 0,
         ),
         sw.index < 2 ? { ...(owned(sw.index) ? {} : { as: socketsAre(sw.index) }), switch: sw.index, ports: entered(sw.index, false).join('; '), there: isThereAlready(config, 'network') || ownsSwitch(config, sw.index), ...(ownsSwitch(config, sw.index) ? {} : asOneUnknown) } : {}, // prettier-ignore
@@ -698,8 +710,10 @@ export function billOfMaterials(
   }
   // An RJ45 cable at a slot of a server: that one needs a module, too; between two servers, both.
   for (const at of NIC_SPEEDS) {
-    const slots = runs.filter((r) => r.cable.module && r.speed === at).reduce((sum, r) => sum + r.count * (r.use === 'mesh' ? 2 : 1), 0); // prettier-ignore
+    const its = runs.filter((r) => r.cable.module && r.speed === at);
+    const slots = its.filter((r) => r.use !== 'device').reduce((sum, r) => sum + r.count * (r.use === 'mesh' ? 2 : 1), 0); // prettier-ignore
     if (slots > 0) optics(copperModule(at), slots, t.serverModuleReason(slots), t.askModules);
+    for (const r of its.filter((x) => x.use === 'device')) optics(copperModule(at), r.count, t.copperModuleReason(r.count, r.device ? t.moduleAt[r.device] : ''), t.askDeviceModule); // prettier-ignore
   }
   // An RJ45 cable in a slot of a switch: the module goes there.
   for (const f of drawn)
@@ -710,7 +724,7 @@ export function billOfMaterials(
       const index = switchIndex(f.id);
       const model = modelOfSwitch(config, index);
       const unknown = ownsSwitch(config, index) && model === '';
-      optics(copperModule(at), here, t.copperModuleReason(here, model ? `${f.title} (${model})` : f.title), unknown ? t.askWhichSwitch(f.title) : ''); // prettier-ignore
+      optics(copperModule(at), here, t.copperModuleReason(here, model ? `${f.title} (${model})` : f.title), unknown ? (forSales ? t.modelOfFollows : t.askWhichSwitch)(f.title) : ''); // prettier-ignore
     }
   const fabrics = fibreChannel(config);
   // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.
@@ -831,7 +845,8 @@ export function billOfMaterials(
   /** One in an RJ45 port and one in a slot are two sockets of the same machine. */
   const socketsOf = (its: readonly BoughtRun[]) => {
     const by = new Map<string, number>();
-    for (const r of its) by.set(`${speed(r.speed)} ${connector(r.cable.kind, r.speed)}`, (by.get(`${speed(r.speed)} ${connector(r.cable.kind, r.speed)}`) ?? 0) + r.count); // prettier-ignore
+    // With a module in it, its port is still a slot.
+    for (const r of its) by.set(`${speed(r.speed)} ${socketOf(r.cable, r.speed)}`, (by.get(`${speed(r.speed)} ${socketOf(r.cable, r.speed)}`) ?? 0) + r.count); // prettier-ignore
     const said = by.size > 0 && t.hostPorts([...by].map(([k, n]) => `${n} × ${k}`).join(', '));
     // Taken from the switches they go into; nobody builds many devices with one of each.
     return said && by.size > 1 ? `${said} (${t.mixedPorts})` : said;
@@ -872,13 +887,18 @@ export function billOfMaterials(
     : { open: { step: 'backup', field: 'backup.pbsDiskTb' } };
   /** It has a cable, a port and an address for it: then it has to have the socket. */
   const pbsBmc = pbsPlacement === 'dedicated' && oobPlan(config, locale).ports.some((p) => p.cabled && p.id === 'bmc-pbs'); // prettier-ignore
+  const sends = plan.assignments.find((a) => a.role === 'backup') ?? plan.assignments.find((a) => a.role === 'management'); // prettier-ignore
+  const slowSenders = NIC_SPEED_GBPS[plan.links.find((l) => l.name === sends?.link)?.members[0]?.speed ?? '10G'] < 10; // prettier-ignore
+  const pbsPorts = runs.filter((r) => r.use === 'device' && r.device === 'pbs');
+  /** The servers send over their own ports, often slower ones: then nobody sees why it has faster ones. */
+  const pbsFast = pbsPlacement === 'dedicated' && pbsPorts.some((r) => r.speed === '10G') && config.order?.cables?.pbs?.speed === undefined && slowSenders ? `; ${t.pbsFast}` : ''; // prettier-ignore
   if (d.usesPbs && pbsPlacement !== 'vm') {
     add(
       'pbs',
       'other',
       1,
       `${t.pbs}, ${datastore}`,
-      `${pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated)}; ${t.pbsNeeds(num(pbsRamGb(pbsDiskTb || size?.diskTb || 0)))}${pbsBmc ? `; ${t.pbsBmc}` : ''}`,
+      `${pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated)}; ${t.pbsNeeds(num(pbsRamGb(pbsDiskTb || size?.diskTb || 0)))}${pbsBmc ? `; ${t.pbsBmc}` : ''}${pbsFast}${asOneOpen(config) && pbsPlacement === 'dedicated' ? `; ${t.pbsWaits}` : ''}`,
       { ...datastoreOpen, as: pbsDiskTb ? String(pbsDiskTb) : 'open' },
     );
   }

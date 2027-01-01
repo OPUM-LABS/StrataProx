@@ -25,6 +25,24 @@ export function scriptFor<T extends SetupScript | null>(
   return { ...script, filename, code };
 }
 
+/**
+ * A file with whom it is for inside: alone on a stick or in a mail, `interfaces.pve1` tells nobody
+ * which of two customers has that pve1. Files nobody can write a line into stay as they are.
+ */
+export function fileFor(file: string, code: string, whose: string, locale: Locale): string {
+  const name = whose.replace(/\s+/g, ' ').trim();
+  const says = MESSAGES[locale].engine.script.forWhom(name);
+  if (name === '' || code.includes(says)) return code;
+  if (/\.sh$/.test(file))
+    return scriptFor({ filename: file, code } as SetupScript, name, locale).code;
+  if (/\.svg$/.test(file)) return code.replace(/^<svg[^>]*>/, (top) => `${top}<desc>${says.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</desc>`); // prettier-ignore
+  // Under the table: what reads it finds its columns where they always are.
+  if (/\.csv$/.test(file)) return `${code}\r\n${csvFile([says], [])}`;
+  if (/\.txt$/.test(file)) return `${says}\n\n${code}`;
+  if (/\.(toml|cfg|fw)$|(^|\/)(hosts|interfaces)[^/]*$/.test(file)) return `# ${says}\n${code}`;
+  return code;
+}
+
 /** Names of files that say nothing of the customer: `strataprox-pve4.sh`, `answer-pve5.toml`. */
 const OURS = /^(strataprox|answer)-(?=.*\.(?:sh|toml|txt|csv)$)/;
 
@@ -42,18 +60,10 @@ export function stepsFor<
   const name = whose.replace(/\s+/g, ' ').trim();
   if (name === '') return [...steps];
   const slug = fileSlug(name);
-  const says = MESSAGES[locale].engine.script.forWhom(name);
   const called = (file: string) =>
     file.includes(slug) ? file : file.replace(OURS, (_, kind: string) => `${kind}-${slug}-`);
-  const inside = (file: string, code: string): string => {
-    if (code.includes(says)) return code;
-    if (/\.sh$/.test(file)) return scriptFor({ filename: file, code } as SetupScript, name, locale).code; // prettier-ignore
-    if (/\.toml$/.test(file)) return `# ${says}\n${code}`;
-    // Under the table: what reads it finds its columns where they always are.
-    return /\.csv$/.test(file) ? `${code}\r\n${csvFile([says], [])}` : code;
-  };
   return steps.map((s) => {
-    const files = s.files.map((f) => ({ ...f, download: called(f.download), code: inside(f.download, f.code) })); // prettier-ignore
+    const files = s.files.map((f) => ({ ...f, download: called(f.download), code: fileFor(f.download, f.code, name, locale) })); // prettier-ignore
     let { commands } = s;
     s.files.forEach((f, i) => {
       if (files[i]!.download !== f.download)

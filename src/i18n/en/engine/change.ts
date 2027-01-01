@@ -73,6 +73,10 @@ export const change = {
     secureTitle: (host: string) => `Secure ${host} like the other servers`,
     secureDetail:
       'The security settings the cluster already has, for the new server. Run every line on it; the SSH keys of the admins came with the cluster.',
+    bridgesOnly: (bridges: string) =>
+      `Before you run its script: it sets up ${bridges}, which none of the running servers has. A VM on it could move to no other server. Set it up on all of them, or take it out of the design first.`,
+    portsOnly: (ports: string) =>
+      `The running servers have other ports than the design says: ${ports}. Compare the new one with them before you plug it in.`,
     prepareTitle: (host: string) => `Prepare ${host}`,
     prepareDetail: (host: string) =>
       `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE (same version, name and address as in the plan) and apply its setup script: it is below, with the answers for an automatic installation. Copy it to the server, run it once without and once with \`--apply\`. It joins the cluster empty: no guests on it.`,
@@ -184,6 +188,9 @@ export const change = {
     cephDf: (pool: string) => `# ${pool}: STORED 0`,
     cephStays: '# Ceph itself (OSDs, monitors) stays',
     unmap: '# then unmap the LUN on the array',
+    saveTitle: (id: string) => `Save what else lies in ${id}`,
+    saveDetail: (hosts: string) =>
+      `Proxmox VE only lists its own disks and files. What somebody put beside them, such as a shared folder, is on ${hosts} and nowhere else, and the next step deletes it for good. Look, ask whom it belongs to, copy what is still needed to another storage and look at the copy. Tick it only when nobody needs any of it any more.`,
     unmounts: '# the files stay on the disk',
     freesDisks: '# frees its disks',
     removeDetail: {
@@ -613,7 +620,7 @@ export const change = {
     restoreEach:
       'restore every guest you need now from a backup, on this server; the others come back with their disks in a later step',
     fromBackup: (guest: string, storage: string) =>
-      `Guest ${guest} was on ${storage}, on its own disks: restore it from a backup if you cannot wait, and do not move its configuration`,
+      `Guest ${guest} was on ${storage}, on its own disks: if you cannot wait, restore it from a backup under a new VM ID, and do not move its configuration`,
     noBackup: (guest: string, storage: string) =>
       `Guest ${guest} was on ${storage}, on its own disks, and no backup of it is known: its disks are all there is. Keep them, a later step brings it back`,
     wasOff: (guest: string) => `${guest} was off: leave it off`,
@@ -657,6 +664,10 @@ export const change = {
       'Left as it is: nothing on it belongs to this Ceph. Only go on with it when it is empty',
     zapOdd: (there: number, had: number) =>
       `LOOK FIRST: ${there} disks carry something of Ceph, but this Ceph had only ${had} here. One that is not its own may be the only copy of something: the list above names the “cluster fsid” of each, and ceph fsid that of this cluster`,
+    oneOdd:
+      'one of these belongs to another Ceph; `ceph-volume lvm list` on the server tells which:',
+    oddToo: (there: number, had: number, disks: string) =>
+      `One more to keep until you know it: ${there} disks carry something of Ceph, and this Ceph had ${had} here. Use none of these for the system: ${disks}.`,
     zapList: '# the disks that still carry an old OSD: only these',
     zapGuess: 'by their size and number these were, compare them with the list:',
     newBoot: (size: string) =>

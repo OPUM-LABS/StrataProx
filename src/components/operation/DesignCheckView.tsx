@@ -3,7 +3,7 @@ import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { openPage } from '../../lib/hashNav.ts';
-import { runningState } from '../../lib/operation.ts';
+import { outNow, runningState } from '../../lib/operation.ts';
 import { lastFinished } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { usePendingEdits } from '../change/usePendingEdits.ts';
@@ -32,9 +32,11 @@ export function DesignCheckView() {
     [config, servers, change, asRuns],
   );
   const network = useMemo(() => planNetwork(state.config), [state.config]);
+  const out = useProject((s) => outNow(s.updateRound ?? s.nicRound));
+  const replacing = change?.repair?.kind === 'server' ? change.repair.node : 0;
   const report = useMemo(
-    () => verifyServers(state.config, network, state.servers, locale),
-    [state, network, locale],
+    () => verifyServers(state.config, network, state.servers, locale, { out, replacing }),
+    [state, network, locale, out, replacing],
   );
   const read = report.oldest !== '';
   const last = useProject((s) => lastFinished(s.history));

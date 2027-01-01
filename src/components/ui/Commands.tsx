@@ -1,3 +1,4 @@
+import { WholeWords } from './InlineCode.tsx';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -33,7 +34,9 @@ export function Commands({
         {lines
           ? lines.map((line, i) => (
               <span key={i} className="block">
-                <span className="block">{line.code}</span>
+                <span className="block">
+                  <WholeWords text={line.code} />
+                </span>
                 {line.note && (
                   <span className="mb-1 block font-sans text-xs whitespace-normal text-slate-600 select-none dark:text-slate-400">
                     {line.note}
@@ -46,7 +49,7 @@ export function Commands({
                 key={i}
                 className={`block ${/^\s*#/.test(line) ? 'text-slate-600 dark:text-slate-400' : ''}`}
               >
-                {line || ' '}
+                {line ? <WholeWords text={line} /> : ' '}
               </span>
             ))}
       </pre>
