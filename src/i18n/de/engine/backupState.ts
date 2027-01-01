@@ -4,6 +4,8 @@ import type { Translation } from '../../types.ts';
 export const backupState: Translation<typeof en> = {
   withDay: (guest, day) => `${guest}: ${day}`,
   none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
+  noneOff: (guests) =>
+    `Auf einem Server, der aus ist, und ganz ohne Backup: ${guests}. Ihre Disks darin sind alles, was es gibt.`,
   soon: (guests) =>
     `Seit Kurzem in einem Backup-Job, das erste Backup kommt mit dem nächsten Lauf: ${guests}`,
   old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,

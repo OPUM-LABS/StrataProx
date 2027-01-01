@@ -18,6 +18,8 @@ import {
   usesHba,
 } from '../../model/derive.ts';
 import {
+  holdsDisks,
+  storageNodes,
   CONTENT_BY_KIND,
   isLocal,
   storageDetails,
@@ -132,6 +134,8 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
           </span>
         ) : (
           p.index !== undefined &&
+          // One for ISO images or backups is no place for a VM: whoever wants that says so there first.
+          holdsDisks(p) &&
           (noMain ? (
             noMain === 'metro' && <span className={muted}>{l.noMain.metro}</span>
           ) : (
@@ -420,11 +424,11 @@ function OnServers({ p }: { p: PlanStorage }) {
               onChange={(nodes) => change((x) => withServers(x, p, nodes))}
             />
           )}
-          {several && p.kind === 'zfs-replication' && (
+          {several && p.kind === 'zfs-replication' && storageNodes(config, p).length > 1 && (
             <Toggle
               label={t.list.copies}
               description={t.list.copiesHint}
-              checked={zfsReplication(config) !== 'no'}
+              checked={zfsReplication(config) === 'yes'}
               onChange={(on) => change((x) => withCopies(x, on))}
             />
           )}

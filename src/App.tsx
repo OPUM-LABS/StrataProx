@@ -1,4 +1,6 @@
-import { sayTaken, useTaken } from './store/taken.ts';
+import { customerName } from './lib/rightsText.ts';
+import { keepPlaces, rememberPlace } from './store/historyPlace.ts';
+import { sayFromTab, useFromTab } from './store/taken.ts';
 import { PassingBanner } from './components/ui/PassingBanner.tsx';
 import type { FreeStart } from './model/freeStart.ts';
 import type { StartValues } from './model/startValues.ts';
@@ -78,7 +80,7 @@ import { ClusterStep } from './components/wizard/ClusterStep.tsx';
 import { NetworkStep } from './components/wizard/NetworkStep.tsx';
 import { ServersStep } from './components/wizard/ServersStep.tsx';
 import { STEP_META } from './components/wizard/steps.ts';
-import { showField } from './lib/focusField.ts';
+import { goToElement, showField } from './lib/focusField.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { RoomsStep } from './components/wizard/RoomsStep.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
@@ -130,8 +132,11 @@ export default function App() {
   const [route, navigate] = useRoute();
   const imports = useImportSession();
   const { activeId, projects } = useLibraryIndex();
-  const goneHere = useTaken();
+  const fromTab = useFromTab();
   const projectName = useProject((x) => x.config.meta.name);
+  useEffect(keepPlaces, []);
+  const hash = window.location.hash;
+  useEffect(() => rememberPlace(activeId), [hash, activeId]);
   const printing = usePrintMode();
   const restoreError = useProject((s) => s.restoreError);
   const restoredFrom = useProject((s) => s.restoredFrom);
@@ -353,13 +358,34 @@ export default function App() {
     </Banner>
   );
 
-  const taken = goneHere !== null && (
-    <Banner
-      tone="warning"
-      title={t.app.taken(goneHere, projectName)}
-      onDismiss={() => sayTaken(null)}
-    />
-  );
+  // Once it is back, nobody has to hear any more that it is gone.
+  const backAgain = fromTab?.what === 'deleted' && projects.some((p) => p.id === fromTab.id);
+  const other = fromTab !== null &&
+    !backAgain &&
+    (fromTab.what === 'deleted' || fromTab.id === activeId) && ( // prettier-ignore
+      // On top, where somebody looks whose page has just become another one.
+      <div className="sticky top-[var(--header-h,4rem)] z-10 mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6">
+        <Banner
+          tone={fromTab.what === 'deleted' ? 'warning' : 'info'}
+          title={
+            fromTab.what === 'deleted'
+              ? t.app.taken(fromTab.name, projectName)
+              : t.app.changedElsewhere(fromTab.name)
+          }
+          onDismiss={() => sayFromTab(null)}
+        >
+          {fromTab.what === 'deleted' && hasService && (
+            <Button onClick={() => goToElement('#/projects', ['[data-part="deleted"]'])}>
+              {t.projects.versions.deletedTitle}
+            </Button>
+          )}
+        </Banner>
+      </div>
+    );
+
+  /** On the page of a customer, the header must not show the cluster of another one. */
+  const theirs = route.view === 'customers' && route.customer !== undefined && access.projects[activeId]?.customer !== route.customer ? access.customers.find((c) => c.id === route.customer) : undefined; // prettier-ignore
+  const foreign = theirs ? customerName(theirs, t) : '';
 
   if (arriving) return <p className="p-6 text-sm">{t.projects.versions.loading}</p>;
   return (
@@ -380,6 +406,7 @@ export default function App() {
           built={built}
           view={route.view}
           making={making || unborn}
+          foreign={foreign}
           onOpenProject={first ? null : showOpenProject}
           onShowProject={showOpenProject}
           onViewChange={(v) =>
@@ -398,6 +425,7 @@ export default function App() {
           onPlanChange={() => navigate({ view: 'change' })}
           onAccess={() => navigate({ view: 'access' })}
         />
+        {other}
 
         <div
           className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : !beside ? 'lg:grid-cols-[220px_minmax(0,1fr)]' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
@@ -684,7 +712,6 @@ export default function App() {
                 />
               ) : null}
             </PageGuard>
-            {taken && <div className="mx-auto mb-4 w-full max-w-6xl">{taken}</div>}
             {first && notice && <div className="mx-auto w-full max-w-6xl">{notice}</div>}
           </main>
 

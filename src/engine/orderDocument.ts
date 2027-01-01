@@ -1,3 +1,6 @@
+import { isHomelab } from '../model/derive.ts';
+import { asksDataSsd, ssdClasses } from './ssdWear.ts';
+import { rackOpen, vmsOpen } from './openItems.ts';
 import { SERVERS_LINE } from '../model/hardware.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
@@ -40,6 +43,23 @@ export interface OrderDocument {
   open: string[];
   blocks: { title: string; rows: OrderRow[] }[];
 }
+
+/** What no line of the list says, and whoever orders has to know: on the page and in every file. */
+export function orderGaps(config: ProjectConfig, locale: Locale): string[] {
+  const t = MESSAGES[locale].engine.bom.document.gaps;
+  return [
+    // The servers cost the most, and nobody knows whether they are large enough.
+    ...(vmsOpen(config) ? [t.load] : []),
+    ...(asksDataSsd(config) && !ssdClasses(config).data && !config.meta.running && !isHomelab(config) ? [t.dataClass] : []), // prettier-ignore
+    ...(rackOpen(config) ? [t.rack] : []),
+  ];
+}
+
+/** The top of the order as rows for a table: whom it is for, and what is open. */
+export const orderHead = (d: OrderDocument): string[][] => [
+  ...d.facts.map(([k, v]) => [k, v]),
+  ...d.open.map((x) => [MESSAGES[d.locale].engine.bom.document.open, x]),
+];
 
 export function orderDocument(
   config: ProjectConfig,
@@ -133,7 +153,8 @@ export function orderDocument(
     ).flatMap(([k, v]) => (v ? [[k, v]] : [])),
     open: [
       ...critical.map((x) => t.critical(x)),
-      ...wanted.filter((l) => l.open).map((l) => `${M.common.num(l.item)}${l.ask ? `: ${l.ask}` : ''}`), // prettier-ignore
+      ...wanted.filter((l) => l.open || l.ask).map((l) => `${M.common.num(l.item)}${l.ask ? `: ${l.ask}` : ''}`), // prettier-ignore
+      ...orderGaps(config, locale),
     ],
   };
 }

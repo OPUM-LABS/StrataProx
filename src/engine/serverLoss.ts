@@ -1,7 +1,7 @@
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Guest } from '../model/guests.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
-import { planStorages, storageNodes } from '../model/extraStorage.ts';
+import { afterLoss, planStorages, storageNodes } from '../model/extraStorage.ts';
 import { usesHardware } from './changeNames.ts';
 import { guestStorageIds } from './guestList.ts';
 
@@ -30,8 +30,6 @@ export interface ServerLoss {
   off: LostGuest[];
 }
 
-const SHARED = new Set<string>(['ceph', 'shared-file', 'shared-block', 'zfs-replication']);
-
 export function serverLoss(
   config: ProjectConfig,
   /** Of the project: they say where the disks are. */
@@ -39,7 +37,7 @@ export function serverLoss(
   /** Those on the server, as last read. */
   there: readonly LiveGuest[],
 ): ServerLoss {
-  const kinds = new Map(planStorages(config).map((s) => [s.id, s.kind as string]));
+  const then = new Map(planStorages(config).map((s) => [s.id, afterLoss(config, s)]));
   const out: ServerLoss = { again: [], byHand: [], stuck: [], unclear: [], off: [] };
   for (const g of there) {
     if (!g.running) {
@@ -47,10 +45,11 @@ export function serverLoss(
       continue;
     }
     const ids = guests.filter((x) => x.id === g.id).flatMap(guestStorageIds);
-    const on = ids.filter((id) => kinds.has(id) && !SHARED.has(kinds.get(id)!));
+    const on = ids.filter((id) => then.get(id) === 'gone');
     const one: LostGuest = { id: g.id, name: g.name || String(g.id), type: g.type, on };
     if (on.length > 0 || usesHardware(g)) out.stuck.push(one);
-    else if (ids.length === 0 || ids.some((id) => !kinds.has(id))) out.unclear.push(one);
+    else if (ids.length === 0 || ids.some((id) => (then.get(id) ?? 'unknown') === 'unknown'))
+      out.unclear.push(one);
     else if (g.check?.ha) out.again.push(one);
     else out.byHand.push(one);
   }
@@ -63,7 +62,10 @@ export function boundTo(config: ProjectConfig, guest: Guest | undefined): string
   const ids = guestStorageIds(guest);
   return planStorages(config)
     .filter(
-      (p) => !SHARED.has(p.kind) && ids.includes(p.id) && storageNodes(config, p).length === 1,
+      (p) =>
+        afterLoss(config, p) !== 'reached' &&
+        ids.includes(p.id) &&
+        storageNodes(config, p).length === 1,
     )
     .map((p) => p.id);
 }
@@ -73,9 +75,9 @@ export function boundTo(config: ProjectConfig, guest: Guest | undefined): string
  * the like have the same name on all of them, and on each other disks: that counts as not reached.
  */
 export function reachedByOthers(config: ProjectConfig, guest: Guest | undefined): boolean {
-  const kinds = new Map(planStorages(config).map((s) => [s.id, s.kind as string]));
+  const then = new Map(planStorages(config).map((s) => [s.id, afterLoss(config, s)]));
   const ids = guest ? guestStorageIds(guest) : [];
-  return ids.length > 0 && ids.every((id) => SHARED.has(kinds.get(id) ?? '') && kinds.get(id) !== 'zfs-replication'); // prettier-ignore
+  return ids.length > 0 && ids.every((id) => then.get(id) === 'reached');
 }
 
 /** Guests of the project with a disk on a storage that is in one server only. */
@@ -85,7 +87,7 @@ export function guestsOnOne(
 ): { name: string; on: string[] }[] {
   const own = new Set(
     planStorages(config)
-      .filter((s) => !SHARED.has(s.kind))
+      .filter((s) => afterLoss(config, s) === 'gone')
       .map((s) => s.id),
   );
   return guests.flatMap((g) => {

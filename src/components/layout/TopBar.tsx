@@ -43,6 +43,8 @@ interface TopBarProps {
    * it would look like the project in the making.
    */
   making: boolean;
+  /** The page is about this customer, and the open project is another one's: '' = it is not so. */
+  foreign: string;
   /** Back to the open project, from a page that makes a new one; null = nobody has one yet. */
   onOpenProject: (() => void) | null;
   /** To the first page of the open project. */
@@ -63,6 +65,7 @@ export function TopBar({
   built,
   view,
   making,
+  foreign,
   onOpenProject,
   onShowProject,
   onViewChange,
@@ -178,12 +181,14 @@ export function TopBar({
                 {t.projects.start.notYet}
               </span>
             </p>
+          ) : foreign ? (
+            <p className="min-w-0 truncate font-semibold">{foreign}</p>
           ) : (
             <ProjectName />
           )}
         </div>
 
-        {making ? (
+        {making || foreign ? (
           onOpenProject && (
             <Button
               variant="ghost"

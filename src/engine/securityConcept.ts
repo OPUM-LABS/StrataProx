@@ -5,7 +5,7 @@ import { answerOf, openQuestions, questionTopic, type QuestionId } from './confi
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro, isTwoSites, siteName } from '../model/derive.ts';
-import { hasCeph } from '../model/extraStorage.ts';
+import { disksStay, zfsReplication, hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, SecurityFramework } from '../model/schema.ts';
 import { simulateFailure, worstServer, type FailureScenario } from './failures.ts';
 import { firewallPlan } from './firewall.ts';
@@ -182,6 +182,10 @@ export function securityConcept(
   someHa = false,
   /** Those of a running cluster no backup brings back, by name. */
   without: readonly string[] = [],
+  /** As it is on the servers, without what only the design has: that is what can fail. */
+  real: { config: ProjectConfig; plan: NetworkPlan } = { config, plan },
+  /** What was restored last, and when; '' = nothing is on record. */
+  tested = '',
 ): SecurityRow[] {
   const t = MESSAGES[locale].engine.report.security;
   const p = t.planned;
@@ -192,11 +196,19 @@ export function securityConcept(
   const ok = (scenario: FailureScenario) =>
     simulateFailure(config, plan, scenario).verdict !== 'outage';
 
+  const zfsNotUnknown =
+    storage.primary !== 'zfs-replication' || zfsReplication(config) !== 'unknown';
   const server =
-    d.isCluster && storage.primary !== 'local' && ok({ kind: 'server', node: worstServer(config) });
-  const switches = networkSwitches(config)
-    .map((index) => ok({ kind: 'switch', index }))
-    .every(Boolean);
+    d.isCluster &&
+    !disksStay(config) &&
+    zfsNotUnknown &&
+    ok({ kind: 'server', node: worstServer(config) });
+  const verdicts = networkSwitches(real.config).map(
+    (index) => simulateFailure(real.config, real.plan, { kind: 'switch', index }).verdict,
+  );
+  const switches = !verdicts.includes('outage');
+  /** The virtual machines run on, and something else does not. */
+  const partly = switches && verdicts.includes('partly');
   const rooms = isTwoSites(config);
   const room = rooms && ([0, 1] as const).every((site) => ok({ kind: 'site', site }));
   const central = storage.primary === 'shared-block' || storage.primary === 'shared-file';
@@ -273,7 +285,9 @@ export function securityConcept(
         d.usesPbs && has('backupChecked') && p.backupVerified,
         d.hasBackup &&
           has('restoreTest') &&
-          p.restoreTest(MESSAGES[locale].engine.report.backup.every[operations.restoreTestEvery]),
+          (tested
+            ? p.restoreTested(tested, t.every[operations.restoreTestEvery])
+            : p.restoreTest(t.every[operations.restoreTestEvery])),
       ],
       open: [
         d.usesPbs && lacks('backupRights') && o.backupRights,
@@ -285,7 +299,10 @@ export function securityConcept(
       planned: [
         server &&
           (!config.cluster.haRequired ? p.serverManual : someHa ? p.serverHaSome : p.serverHa),
-        told('switches') && switches && switchCount(config) > 1 && p.switches,
+        told('switches') &&
+          switches &&
+          switchCount(config) > 1 &&
+          (partly ? p.switchesPart : p.switches),
         told('bootDisk') && storage.bootDisk !== 'single' && p.bootDisks,
         ceph && p.copies,
         mirrored && p.mirrored,
@@ -295,6 +312,7 @@ export function securityConcept(
       open: [
         !server && (d.isCluster ? o.server : o.single),
         told('switches') && !switches && o.switch,
+        told('switches') && partly && o.switchPart,
         central && !mirrored && o.centralStorage,
         told('bootDisk') && storage.bootDisk === 'single' && o.bootDisk,
         rooms && !room && o.room,

@@ -56,29 +56,38 @@ export const nobodyHears = ({ config, running }: Context): boolean => {
 };
 
 /** What the design has and the servers do not, one line per matter with the servers it is about. */
-export function notOnServers(c: Context): string[] {
+export const notOnServers = (c: Context): string[] => differences(c).map((d) => d.text);
+
+/** The same with the key of each: its text with the addresses, which a short paper does not show. */
+export function differences(c: Context): { text: string; full: string }[] {
   if (!c.running || newest(c) === 0) return [];
   const v = verifyServers(c.config, c.plan, readsOf(c), c.locale);
   // The same on several servers is one line, also where each has an address of its own.
-  const by = new Map<string, { hosts: string[]; texts: string[] }>();
-  const add = (line: string, host?: string) => {
+  const by = new Map<string, { hosts: string[]; texts: string[]; dns: boolean }>();
+  const add = (line: string, host?: string, dns = false) => {
     const key = line.replace(ADDRESS, '#');
-    const { hosts, texts } = by.get(key) ?? { hosts: [], texts: [] };
+    const { hosts, texts } = by.get(key) ?? { hosts: [] as string[], texts: [] as string[] };
     by.set(key, {
       hosts: host && !hosts.includes(host) ? [...hosts, host] : hosts,
       texts: [...texts, line],
+      dns,
     });
   };
   for (const l of v.cluster) if (l.state === 'fail') add(l.text);
   for (const s of v.servers)
-    for (const l of s.lines) if (l.state === 'fail') add(l.text, s.node.hostname);
+    for (const l of s.lines) if (l.state === 'fail') add(l.text, s.node.hostname, l.go?.field === 'network.addressing.dnsServer'); // prettier-ignore
   const live = liveGuests(readsOf(c), c.config.cluster.nodeCount)?.guests ?? [];
   const noHa = haMissing(c.project.guests ?? [], live);
   if (noHa.length > 0) add(MESSAGES[c.locale].engine.verify.haMissing(noHa.join(', ')));
-  return [...by.values()].map(({ hosts, texts }) => {
+  return [...by.values()].map(({ hosts, texts, dns }) => {
+    const t = MESSAGES[c.locale].engine.report.state;
+    const where = hosts.length > 0 ? `${hosts.join(', ')}: ` : '';
+    const planned = [...new Set(texts.map((x) => ADDRESS.exec(x)?.[0] ?? ''))].join(', ');
+    const full = `${where}${texts[0]!.replace(ADDRESS, planned)}`;
     // For the customer and whoever decides there is no address on the paper.
-    const all = c.level === 'overview' || c.level === 'page' ? MESSAGES[c.locale].engine.report.state.anAddress : [...new Set(texts.map((x) => ADDRESS.exec(x)?.[0] ?? ''))].join(', '); // prettier-ignore
-    return `${hosts.length > 0 ? `${hosts.join(', ')}: ` : ''}${texts[0]!.replace(ADDRESS, all)}`;
+    const short = c.level === 'overview' || c.level === 'page';
+    const text = !short ? full : `${where}${dns ? t.dnsOther : texts[0]!.replace(ADDRESS, t.anAddress)}`; // prettier-ignore
+    return { text, full };
   });
 }
 
@@ -117,9 +126,12 @@ export function stateNotes(c: Context): Block[] {
     ...(history ?? [])
       .filter(
         (h) =>
-          h.open > 0 && h.left === undefined && (h === last || Date.parse(h.finishedAt) > read),
+          h.open > 0 &&
+          h.left === undefined &&
+          !c.project.handover?.points?.[leftKey(h)]?.settled &&
+          (h === last || Date.parse(h.finishedAt) > read),
       ) // prettier-ignore
-      .map((h) => note(t.leftOpen(h.name, h.open))),
+      .map((h) => note(t.leftOpen(h.name, h.open, (h.steps ?? []).join('; ')))),
   ];
 }
 
@@ -131,10 +143,14 @@ export function state(c: Context, now: number): Block[] {
     // One or two more take no more room than the line that says so.
     lines.length > max + 2 ? [...lines.slice(0, max), t.more(lines.length - max)] : lines;
   const broken = brokenNow(c, now);
+  // What the design check calls critical stops nothing today, but nobody may learn of it too late.
+  const critical = c.evaluation.findings.filter((f) => f.severity === 'critical' && f.status === 'open' && !broken.some((x) => x.startsWith(f.title))).map((f) => `${f.title}. ${f.detail}`); // prettier-ignore
   const missing = c.level === 'emergency' ? [] : notOnServers(c);
   const out: Block[] = [
     ...stateNotes(c),
-    ...(broken.length > 0 ? [heading(2, t.broken), list(some(broken))] : []),
+    ...(broken.length + critical.length > 0
+      ? [heading(2, t.broken), list(some([...critical, ...broken]))]
+      : []),
     ...(missing.length > 0
       ? [heading(2, t.missing), text(t.missingText), list(some(missing))]
       : []),

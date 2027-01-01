@@ -397,7 +397,8 @@ arrives() {
 home() {
   local at
   if ! at=$(node_of "$2"); then ${say(m.gone, '"$2"')}; return 0; fi
-  [ "$at" != "$HOST" ] || return 0
+  # Never moved, but shut down meanwhile to make room: it ran before, so it has to run again.
+  if [ "$at" = "$HOST" ]; then on "$1" "$2"; return 0; fi
   ${say(m.comesBack, '"$2"', '"$at"')}
   if [ "$1" = qm ]; then pvesh create "/nodes/$at/qemu/$2/migrate" --target "$HOST" --online 1${shared ? '' : ' --with-local-disks 1'}
   else pvesh create "/nodes/$at/lxc/$2/migrate" --target "$HOST" --restart 1; fi

@@ -8,7 +8,7 @@ import { livedOn } from '../deadServer.ts';
 import { serverLoss } from '../serverLoss.ts';
 import { dataPools } from '../poolRepair.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
-import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
+import { afterLoss, hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { HELPERS, type HelpPlace, type ProjectConfig } from '../../model/schema.ts';
 import { hasBackup } from '../../model/backupTargets.ts';
@@ -188,9 +188,13 @@ function lostWith(c: Context): string[] {
   const servers = project.servers ?? {};
   if (!liveGuests(currentReads(servers), allNodes(config).length)) return [];
   const cover = guestCover(config, servers, Date.now(), project);
+  const members = Object.values(currentReads(servers)).toSorted((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0]?.cluster?.nodes ?? []; // prettier-ignore
   const name = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
   return allNodes(config).flatMap((n) => {
     const host = servers[String(n.index)]?.host || n.hostname;
+    // It came with a change, and nobody has read the servers since: what runs on it is not known.
+    if (!servers[String(n.index)] && members.length > 0 && !members.includes(host))
+      return [t.unreadOne(host)];
     const { stuck, byHand, off } = serverLoss(
       config,
       project.guests ?? [],
@@ -238,8 +242,12 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   if (!cluster)
     add(f.theServer, [t.smoke, look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
   else {
+    const then = afterLoss(config, planStorages(config)[0]!);
+    // Those on a storage every server reaches start there, whatever the main one is.
     const place =
-      storage.primary === 'local' ? 'local' : storage.primary === 'zfs-replication' ? 'replica' : 'shared'; // prettier-ignore
+      then === 'gone' && planStorages(config).some((p) => holdsDisks(p) && afterLoss(config, p) === 'reached')
+        ? 'some'
+        : ({ reached: 'shared', copied: 'replica', gone: 'local', unknown: 'unknown' } as const)[then]; // prettier-ignore
     add(f.server, [
       t.smoke,
       look,
@@ -248,7 +256,7 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
       // Guests outside of HA stay off until someone acts.
       (!ha || someHa(c) !== null) && t.byHand[place],
       ceph && t.cephBack,
-      t.broken,
+      t.broken(ceph),
     ]);
   }
 

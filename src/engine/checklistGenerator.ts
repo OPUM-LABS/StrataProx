@@ -24,6 +24,8 @@ import { oobPlan, type OobPort } from './oobPlan.ts';
 import { letterOf, onlyForMaintenance, allSwitches, THIRD_SWITCH } from '../model/switches.ts';
 import { switchWord } from './switchNames.ts';
 import {
+  afterLoss,
+  holdsDisks,
   cephStorage,
   hasCeph,
   planStorages,
@@ -2116,6 +2118,10 @@ const STEPS: StepDef[] = [
       const t = x.t['operate.updates'];
       const ha = x.d.isCluster && x.c.cluster.haRequired;
       const host = x.first.hostname;
+      /** On disks only one server has: its guests cannot go anywhere meanwhile. */
+      const bound = planStorages(x.c)
+        .filter((p) => holdsDisks(p) && afterLoss(x.c, p) !== 'reached' && storageNodes(x.c, p).length === 1)
+        .map((p) => `${p.id} (${x.nodes[storageNodes(x.c, p)[0]! - 1]?.hostname})`); // prettier-ignore
       const lines = [
         t.eachServer,
         ...(x.ceph ? [`ceph osd set noout   ${t.nooutComment}`] : []),
@@ -2129,7 +2135,7 @@ const STEPS: StepDef[] = [
       ];
       return {
         title: t.title,
-        detail: !x.d.isCluster ? t.detailSingle : ha ? t.detailHa : t.detailCluster,
+        detail: !x.d.isCluster ? t.detailSingle : `${ha ? t.detailHa : t.detailCluster}${bound.length > 0 ? ` ${t.bound(bound.join(', '))}` : ''}`, // prettier-ignore
         commands: lines.join('\n'),
         every: x.c.operations.updateEvery,
       };

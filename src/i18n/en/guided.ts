@@ -340,6 +340,8 @@ export const guided = {
       changeOther: (name: string) =>
         `The change “${name}” is open, and this maintenance is none of its steps. Look whether the two get into each other's way.`,
       change: 'A change to the cluster is open. Finish it first.',
+      changeWaits: (name: string, what: string) =>
+        `The change “${name}” is open and waits${what ? ` for: ${what}` : ''}. Updates can go in meanwhile.`,
       short: (host: string, gb: number) =>
         `Without ${host} there is too little RAM: about ${gb} GB are missing for its guests. Switch some off for the time.`,
       room: 'The guests of each server find room on the others.',
@@ -463,6 +465,7 @@ export const guided = {
       updated: 'No update waits any more.',
       left: (n: number) => (n === 1 ? '1 update still waits.' : `${n} updates still wait.`),
       updatesUnknown: 'Whether updates still wait is not known.',
+      hasNow: (gb: number, cores: number) => `It has ${gb} GB RAM and ${cores} cores.`,
       restarted: 'It runs its newest kernel.',
       restart: (kernel: string) => `It has to restart to run its new kernel, ${kernel}.`,
       services: 'No service failed.',
@@ -490,6 +493,8 @@ export const guided = {
       read: 'Read the servers once more: the guests moved since the last read.',
       home: (n: number) =>
         `As read just now: ${n === 1 ? 'the guest is' : `all ${n} guests are`} back and running.`,
+      start: (name: string) => `Start ${name}`,
+      sure: (names: string) => `These ran before and do not now: ${names}. Finish all the same?`,
       notHome: (names: string) => `As read just now, not back or not running: ${names}`,
       others: (pbs: boolean, third: boolean) =>
         `${pbs && third ? 'The backup server and the third vote get' : pbs ? 'The backup server gets' : 'The third vote gets'} updates too: run apt update and apt full-upgrade there as well.`,

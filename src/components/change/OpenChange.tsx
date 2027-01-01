@@ -1,3 +1,5 @@
+import { customerNameOf } from '../../lib/paperCustomer.ts';
+import { isDone } from '../../engine/deploymentPlan.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/routes.ts';
 import { openRounds } from '../../lib/openRounds.ts';
@@ -10,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { changedSince, guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
 import { changePicture } from '../../engine/changePicture.ts';
-import { buildChangePlan } from '../../engine/changePlan.ts';
+import { changePlanFor, buildChangePlan } from '../../engine/changePlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { believed, changeNext, type ChangeStage } from '../../lib/changeNext.ts';
 import { canWait, doneSteps, tickedSteps, waitingChanges } from '../../lib/pausedChange.ts';
@@ -65,9 +67,13 @@ export function OpenChange({
   const prepared = useProject((s) => s.prepared?.length ?? 0);
   const backupServer = useProject((s) => s.backupServer);
   const guests = useProject((s) => s.guests);
+  const access = useAccess();
+  const { activeId, projects } = useLibraryIndex();
+  /** In its files: two customers often have a pve1. */
+  const whose = customerNameOf(activeId, access);
   const plan = useMemo(
-    () => buildChangePlan(config, change, locale, servers, backupServer, guests),
-    [config, change, locale, servers, backupServer, guests],
+    () => changePlanFor(buildChangePlan(config, change, locale, servers, backupServer, guests), whose, locale), // prettier-ignore
+    [config, change, locale, servers, backupServer, guests, whose],
   );
   /** The old one of a replacement while it runs: it goes in a second change. */
   const leaves =
@@ -90,8 +96,6 @@ export function OpenChange({
   /** Guests to create or to change have pages of their own. */
   const guestWork = useGuestWork().length > 0;
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
-  const access = useAccess();
-  const { activeId, projects } = useLibraryIndex();
   const others = access.projects[activeId]?.open ?? [];
   const waits = useMemo(
     () =>
@@ -134,7 +138,9 @@ export function OpenChange({
     if (left.length > 0) ask.unshift([c.finishDiffers, ...left, ...(mine.length > NAMED ? [`… (${mine.length})`] : [])].join('\n')); // prettier-ignore
     if (out) ask.unshift(c.finishOut(out.name));
     if (!window.confirm(ask.join('\n\n'))) return;
-    const r = projectLibrary().finishChange(name, next.open, facts);
+    const seen = believed(ticks, against);
+    const undone = next.stages.filter((s) => s.id === 'change' || s.id === 'after').flatMap((s) => s.steps.filter((x) => !isDone(seen, x.key)).map((x) => x.title)); // prettier-ignore
+    const r = projectLibrary().finishChange(name, next.open, facts, undone);
     onFinished(r);
     if (r.ok) {
       const now = pickProjectData(projectStore.getState());

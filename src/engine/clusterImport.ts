@@ -1004,7 +1004,14 @@ class Importer {
       this.add(
         'found',
         'storage',
-        t.osds(osds.length, usual.osdsPerNode, this.num(usual.osdSizeTb), t.media[usual.media]),
+        t.osds(
+          osds.length,
+          Object.keys(differ).length > 0
+            ? layouts.map((l) => l?.layout.osdsPerNode ?? 0).join('/')
+            : String(usual.osdsPerNode),
+          this.num(usual.osdSizeTb),
+          t.media[usual.media],
+        ),
         to,
       );
       if (layouts.some((l) => l?.mixed)) this.add('unclear', 'storage', t.mixedOsds, to);

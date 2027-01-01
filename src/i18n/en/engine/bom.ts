@@ -45,8 +45,8 @@ export const bom = {
   powerCableRoomReason:
     'one per power supply; often in the box of the device; above 2000 W a server may need C19',
   powerCable: 'Power cable C13 to C14, about 1.5 m',
-  powerCableReason:
-    'one per power supply, counted with two for each server, switch and backup server; above 2000 W a server may need C19',
+  powerCableReason: (without: boolean) =>
+    `one per power supply, counted with two for each server, switch and backup server${without ? ', without those that are there already' : ''}; above 2000 W a server may need C19`,
   cpu: (cores: number) => `CPU with ${cores} cores`,
   ram: (gb: string) => `${gb} GB RAM`,
   ramMore: (more: string, from: string, to: string) =>
@@ -77,6 +77,12 @@ export const bom = {
   askAsOne: 'may the two switches act as one (stacking or MLAG)?',
   askModel:
     'The dealer needs the make and model of the one that is there: enter it under Networking → What do you have?',
+  askClass: 'which class, consumer or enterprise with power-loss protection?',
+  askModules: 'do the network cards of the servers take these modules?',
+  askWhichSwitch: (title: string) =>
+    `which make and model is ${title}? The module has to be approved for it.`,
+  switchMust: (ports: string) => `Must have: ${ports}.`,
+  switchUsed: (what: string) => `Of these in use: ${what}.`,
   askJack: 'which sockets do the network cards have, SFP+ or RJ45?',
   switchPorts: (ports: string, switches: number) =>
     `${switches === 1 ? '' : 'each '}${ports} for the servers (see the port plan)`,
@@ -243,6 +249,7 @@ export const bom = {
     notEntered: 'not decided yet',
     switchPorts: (ports: string, switches: number) =>
       `${switches === 1 ? '' : 'each '}${ports} for the servers`,
+    mixedPorts: 'two alike are fine too, and easier to buy: then ask us',
     bootMirror: 'for the operating system; mirrored by software, no RAID controller',
     bootSingle: 'for the operating system',
     bootKitReason: 'for the operating system; mirrored by its own controller',
@@ -315,6 +322,12 @@ export const bom = {
       any: 'anything that matches',
       equivalent: 'equivalent is fine',
       exact: 'exactly this',
+    },
+    gaps: {
+      load: 'Nobody has said yet which VMs are to run, so nobody knows whether the servers are large enough.',
+      dataClass:
+        'The class of the SSDs for the VMs is open: consumer, or enterprise with power-loss protection?',
+      rack: 'Rails, power cables and power strips are not in this order: nobody has said whether there is a rack.',
     },
     page: 'Page',
     disclaimer: 'Counts and descriptions come from the plan; no warranty that they are complete.',

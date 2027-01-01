@@ -21,11 +21,12 @@ const LOOKS = [
   /^pvenode task list\b/,
   /^pvesh get\b/,
   /^pvesm (list|path|status)\b/,
+  /^pvesr list\b/,
   /^qm list\b/,
   /^vmstat\b/,
   /^zpool status\b/,
 ];
-const ACTS = [/^ceph osd (un)?set noout$/, /^mkdir /, /^mv /, /^shutdown /, /^tar /, /^zpool replace\b/]; // prettier-ignore
+const ACTS = [/^ceph mon remove\b/, /^ceph osd (un)?set noout$/, /^ceph osd purge\b/, /^mkdir /, /^mv /, /^proxmox-boot-tool /, /^pvecm (add|delnode)\b/, /^sgdisk /, /^shutdown /, /^tar /, /^zpool replace\b/]; // prettier-ignore
 
 const is = (kinds: readonly RegExp[]) => (code: string) => kinds.some((k) => k.test(code));
 

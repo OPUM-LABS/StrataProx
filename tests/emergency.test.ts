@@ -42,7 +42,7 @@ describe('the emergency sheet', () => {
         ]);
         for (const text of [reportMarkdown(r), reportHtml(r)]) {
           expect(text).not.toMatch(/undefined|NaN|\[object/);
-          expect(text.split(/\s+/).length).toBeLessThan(1500);
+          expect(text.split(/\s+/).length).toBeLessThan(1600);
         }
         expect(reportDocx(r).length).toBeGreaterThan(1000);
       }

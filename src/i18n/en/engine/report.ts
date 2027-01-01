@@ -78,6 +78,7 @@ export const report = {
     fewerRead: 'as designed; fewer were read on the servers',
     without: (names: string) => `without ${names}, switched off`,
     anAddress: 'one of the planned addresses',
+    dnsOther: 'DNS server: another one than planned',
     broken: 'Broken, or to be looked at soon',
     missing: 'In this document, but not on the servers',
     missingText:
@@ -91,8 +92,8 @@ export const report = {
       `The servers were read on ${day}, before the change **${change}** was finished. What this document says of what was read is from before it.`,
     kept: (day: string) =>
       `This is an older state, kept from ${day}, before a change. It does not show the cluster as it is today: do not sign it, and do not work by it.`,
-    leftOpen: (change: string, n: number) =>
-      `The change **${change}** was finished with ${n === 1 ? '1 step' : `${n} steps`} not ticked.`,
+    leftOpen: (change: string, n: number, steps: string) =>
+      `The change **${change}** was finished with ${n === 1 ? '1 step' : `${n} steps`} not ticked${steps ? `: ${steps}` : ''}.`,
     nobodyHears: 'Nobody is entered who gets the messages about failures.',
   },
   taskLog: {
@@ -163,7 +164,7 @@ export const report = {
       smoke:
         'Smoke or a burnt smell: pull all its power cables and do not switch it on again. Without that:',
       lookScreen:
-        'Look at its screen: it has no remote maintenance, so somebody has to stand before it. If it hangs, switch it off and on again once.',
+        'Look at its screen. No remote maintenance is entered for it: try whether it has one (iDRAC, iLO, IPMI), else somebody has to stand before it. If it hangs, switch it off and on again once.',
       look: 'Look at its screen or its remote maintenance. If it hangs, switch it off and on again once.',
       haMoves:
         'Wait: guests under high availability start on another server after about two minutes. `ha-manager status` shows where. Do not move them by hand.',
@@ -173,10 +174,15 @@ export const report = {
         replica:
           'If it stays down, start its other guests from their last copy. First unplug it: a guest must never run twice. Then on the server with the copy, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it. Changes since the last copy are lost.',
         local: 'If it stays down, restore its guests from the backup on another server.',
+        some: 'If it stays down, start the guests that another server reaches there. First unplug it: a guest that runs twice destroys its disk. Then on the other server, for each: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it. Those with their disks in this server only come back with it, or from the backup.',
+        unknown:
+          'If it stays down: whether its guests are copied to another server is not known. `pvesr list` on a server that runs shows it. First unplug it: a guest must never run twice. With a copy, on the server that has it: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start the guest. Without one, restore it from the backup.',
       },
+      unreadOne: (host: string) =>
+        `${host}: which guests run on it is not known, as the servers were not read since it joined. Read them in StrataProx and print this sheet again.`,
       cephBack: 'Once it is back, wait until `ceph -s` says HEALTH_OK before anything else.',
-      broken:
-        'If it is broken for good, leave it off and unplugged, and replace it with the steps in StrataProx under “Change”.',
+      broken: (ceph: boolean) =>
+        `If it is broken for good, leave it off and unplugged, and replace it with the steps in StrataProx under “Change”. Without StrataProx, on a server that runs: ${ceph ? '`ceph osd purge <ID> --yes-i-really-mean-it` for each of its disks, `ceph mon remove <OLD>`, then ' : ''}\`pvecm delnode <OLD>\`. On the new one, with the same version: \`pvecm add <ADDRESS OF A SERVER THAT RUNS>\`.`,
       reinstall: 'If it is broken for good: repair it, or install Proxmox VE again.',
       restoreAll: 'Add the backup storage again and restore the guests from it.',
       osdFind:
@@ -192,7 +198,7 @@ export const report = {
       bootFind:
         'Find the disk: `zpool status rpool` names it, the inventory has its serial number.',
       bootReplace:
-        'Replace it with the steps in StrataProx under “Change”: the new disk also has to be made bootable.',
+        'Replace it with the steps in StrataProx under “Change”: the new disk also has to be made bootable. Without StrataProx, with the names from /dev/disk/by-id/: `sgdisk <GOOD-DISK> -R <NEW-DISK>`, `sgdisk -G <NEW-DISK>`, `zpool replace -f rpool <OLD-PARTITION> <NEW-DISK>-part3`. Once `zpool status rpool` says it is through: `proxmox-boot-tool format <NEW-DISK>-part2`, `proxmox-boot-tool init <NEW-DISK>-part2`.',
       switchPower: 'Check its power supply and lights, and switch it off and on again once.',
       switchCables: 'Check the cables between the switches and to the servers.',
       switchSwap: 'If it is broken, replace it and load its saved configuration.',
@@ -315,7 +321,7 @@ export const report = {
     health: 'Health',
     nvme: 'NVMe SSD',
     hdd: 'Hard disk',
-    inUse: 'in use',
+    inUse: 'in use, for what was not read',
     free: 'free',
     ports: 'Network ports',
     portsHead: ['Server', 'Port', 'MAC address', 'Speed', 'Driver, firmware'],
@@ -428,7 +434,10 @@ export const report = {
       `The networks are kept apart, and only the firewall connects them: ${names}.`,
     onOne: (guests: string) =>
       `Not so for these: they lie on the disks of one server only, and stand still or are lost if it fails: ${guests}.`,
+    reached: (ids: string) => `Not so for those on ${ids}: every server reaches them there.`,
     storage: {
+      zfsUnknown:
+        'Each server stores the data on its own disks. Whether it is copied to another server is not known.',
       ceph: (copies: number) =>
         `The data is stored ${copies} times, on different servers, without a separate storage system.`,
       zfsCluster:
@@ -526,6 +535,7 @@ export const report = {
     effect: {
       none: 'Keeps running',
       short: 'Short interruption',
+      part: 'Partly out of reach',
       stop: 'Outage',
       unknown: 'Not confirmed',
       restore: 'Restore from backup',
@@ -540,6 +550,8 @@ export const report = {
       'The virtual machines of this server stop. They are started on another server by hand.',
     serverLocal:
       'The virtual machines of this server stop until it is repaired, or are restored from the backup on another server.',
+    serverUnknown:
+      'The virtual machines of this server stop. Whether another server has a copy of them is not known: without one they stand still until it is repaired, or are restored from the backup.',
     serverStop: 'Some or all systems stop until the server is repaired.',
     planned: (what: string) =>
       `This is worked out from the design. The last read found differences: ${what}. What is not there cannot fail either.`,
@@ -560,7 +572,7 @@ export const report = {
     dataDiskCeph: (pools: string) =>
       `A disk of Ceph: no data is lost, because more copies exist, and it is replaced while everything keeps running. The pools beside it (${pools}) have only what is on their own server.`,
     dataDiskSick: (pool: string, spare: number) =>
-      `At the last read a disk was missing or had errors in ${pool}: ${spare > 0 ? `${spare === 1 ? 'one more may fail there; with a second one' : `${spare} more may fail there; with one beyond that`} everything on it is lost` : 'one more there can cost everything on it'}.`,
+      `At the last read a disk was missing or had errors in ${pool}: ${spare > 0 ? `${spare === 1 ? 'one more may fail there; if two more fail,' : `${spare} more may fail there; with one beyond that`} everything on it is lost` : 'one more there can cost everything on it'}.`,
     dataDiskText:
       'No data is lost, because more copies exist. The disk is replaced while everything keeps running.',
     systemDisk: 'One boot disk',
@@ -568,9 +580,9 @@ export const report = {
     systemDiskSingle: 'The whole server fails, with the effects described above.',
     switch: 'One network switch',
     onlySwitch: 'The network switch',
+    switchPart:
+      'The virtual machines run on over the second switch. Until the repair, this is missing:',
     switchNone: 'The second switch takes over. Until the repair, speed and protection are reduced.',
-    switchManagement:
-      'If it is the one with the management network, nobody can administer the servers until it is replaced; the virtual machines are not affected.',
     switchOwn: (names: string) =>
       `Connected to one switch only, so without a network if that one fails: ${names}.`,
     wayOut: { router: 'The internet router', firewall: 'The firewall' },
@@ -690,7 +702,12 @@ export const report = {
       logging: 'Logs and alerts',
       updates: 'Updates',
     } satisfies Record<SecurityTopic, string>,
-    every: { week: 'every week', month: 'every month', quarter: 'every quarter' },
+    every: {
+      week: 'every week',
+      month: 'every month',
+      quarter: 'every quarter',
+      year: 'every year',
+    },
     planned: {
       admins: 'Every administrator has an account of their own.',
       fewerRights: 'Whoever only looks after VMs, or only looks, has no more rights than that.',
@@ -714,12 +731,15 @@ export const report = {
       remote: 'The backups are kept in another place.',
       backupRights: 'The servers can write backups, but not delete them.',
       backupVerified: 'Stored backups are checked for damage.',
-      restoreTest: (every: string) => `Restoring is tested: ${every.toLowerCase()}.`,
+      restoreTest: (every: string) => `Restoring is to be tested ${every}.`,
+      restoreTested: (last: string, every: string) =>
+        `Restoring was tested (${last}), and is to be tested ${every}.`,
       serverHa: 'If a server fails, its virtual machines restart on the others.',
       serverHaSome:
         'If a server fails, those of its virtual machines that are under high availability restart on the others. The rest is started by hand.',
       serverManual: 'If a server fails, its virtual machines are started on another one by hand.',
       switches: 'One network switch can fail.',
+      switchesPart: 'One network switch can fail, and the virtual machines run on.',
       bootDisks: 'The system disks of the servers are mirrored.',
       copies: 'Ceph stores the data several times, on different servers.',
       mirrored: 'Two central storage systems mirror each other.',
@@ -748,6 +768,8 @@ export const report = {
       server: 'If a server fails, some or all systems stop.',
       single: 'There is only one server: if it fails, all systems stop.',
       switch: 'If a network switch fails, connections are lost.',
+      switchPart:
+        'If a network switch fails, something beside the virtual machines is out of reach until it is replaced, such as the web interface or the backups.',
       centralStorage: 'If the whole central storage fails, the virtual machines on it stop.',
       bootDisk: 'The system disk of each server is not mirrored.',
       room: 'If one of the two rooms fails, some or all systems stop.',
@@ -961,6 +983,8 @@ export const report = {
     },
     changeLeft: (name: string, day: string, n: number, steps: string) =>
       `The change “${name}” was cancelled on ${day}; ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers${steps ? `: ${steps}` : ''}`,
+    changeUndone: (name: string, day: string, steps: string) =>
+      `The change “${name}” was finished on ${day} without these steps: ${steps}`,
     testSkipped: (title: string) => `Test not done: ${title}`,
     testFailed: (title: string) => `Test not passed: ${title}`,
     elsewhere: (tips: number, open: number) =>

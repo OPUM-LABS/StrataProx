@@ -273,13 +273,13 @@ export function healthLines(
             if (there?.includes(n.hostname) === false || !reads[String(n.index)]) return [];
             const has = osds.filter((o) => o.host === n.hostname).length;
             const want = osdLayout(config, n.index).osdsPerNode;
-            return has < want ? [{ host: n.hostname, has, want }] : [];
+            return has < want ? [{ host: n.hostname, has, want, next: n.index === replacing }] : [];
           });
     /** The plan of the repair puts them in: that they are not there yet is its next step. */
     const next = during?.repair?.kind === 'server';
-    for (const { host, has, want } of lacks)
+    for (const { host, has, want, next: soon } of lacks)
       lines.push(
-        next
+        next || soon
           ? { state: 'unknown', host, text: t.osdsNext(host, has, want) }
           : { state: 'fail', help: 'osdsMissing', host, text: t.osdsMissing(host, has, want) },
       );
@@ -299,7 +299,7 @@ export function healthLines(
       !during &&
       followsMissing(health, problems)
     )
-      lines.push({ state: 'unknown', aside: true, text: t.cephFollows(`${health}${what}`) });
+      lines.push({ state: 'unknown', aside: true, text: (missing > 0 ? t.cephFollows : t.cephFollowsNew)(`${health}${what}`) }); // prettier-ignore
     else if (onlyNoout)
       lines.push(
         round

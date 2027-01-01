@@ -9,6 +9,9 @@ import { portCable } from './cables.ts';
 import { nicSummary } from './inventory.ts';
 import { allNodes } from './networkRenderer.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
+import { TIER_NAME } from '../model/licensing.ts';
+import { omit } from '../lib/omit.ts';
+import { billOfMaterials } from './billOfMaterials.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import { deviceAreaOf, deviceChanges } from './changedDevices.ts';
@@ -74,7 +77,7 @@ function wordsFor(path: Path, v: unknown, t: Messages): string | null {
   if (/^network\.jacks/.test(at)) {
     const w = t.netStart.have;
     if (!isObj(v)) return plug(v);
-    const said = [v.servers ? `${w.servers}: ${plug(v.servers) ?? ''}` : '', isObj(v.switches) ? `${w.switches}: ${Object.entries(v.switches).map(([id, x]) => `${id.toUpperCase()} ${plug(x) ?? ''}`).join(', ')}` : '']; // prettier-ignore
+    const said = [v.servers ? `${w.servers}: ${plug(v.servers) ?? ''}` : '', isObj(v.switches) ? `${w.switches}: ${Object.entries(v.switches).map(([id, x]) => `${/^\d+$/.test(id) ? String.fromCharCode(65 + Number(id)) : id.toUpperCase()}: ${plug(x) ?? ''}`).join(', ')}` : '']; // prettier-ignore
     return said.filter(Boolean).join(', ') || '–';
   }
   if (/^network\.router/.test(at)) {
@@ -84,6 +87,10 @@ function wordsFor(path: Path, v: unknown, t: Messages): string | null {
   }
   if (at === 'storage.extra' && Array.isArray(v))
     return v.map((x) => (isObj(x) ? String(x.id) : '')).join(', ') || '–';
+  if (/(?:^|\.)media$/.test(at)) return (t.engine.bom.media as Record<string, string>)[String(v)] ?? null; // prettier-ignore
+  if (/^backup\.(?:subscription|pbsSubscription)$/.test(at)) return v === 'none' ? '–' : (TIER_NAME[v as keyof typeof TIER_NAME] ?? null); // prettier-ignore
+  if (at === 'backup.repository')
+    return v === 'enterprise' ? t.engine.report.yes : t.engine.report.no;
   if (/ssdClass$/i.test(at)) return (t.common.labels.ssdClass as Record<string, string>)[String(v)] ?? null; // prettier-ignore
   return null;
 }
@@ -194,6 +201,41 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
     ];
   });
 }
+/** What somebody said on the order list, with the name of the line it is about. */
+function orderChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): Changed[] {
+  const locale = t === MESSAGES.de ? 'de' : 'en';
+  const w = t.projects.whatChanged.order;
+  const [a, b] = [before.order ?? {}, after.order ?? {}];
+  const lines = [after, before].flatMap((c) => billOfMaterials(c, planNetwork(c), locale));
+  const nameOf = (key: string) => {
+    const own = /^switch-(?:own-)?(\d+)$/.exec(key);
+    return (
+      (t.engine.bom.groups as Record<string, string>)[key] ??
+      lines.find((l) => l.key === key || l.id === key)?.item ??
+      (own ? deviceLabel(after, switchKey(Number(own[1])), locale) : key)
+    );
+  };
+  const each = <V>(
+    of: (o: typeof a) => Record<string, V> | undefined,
+    label: (x: string) => string,
+    say: (v: V | undefined) => string,
+  ) =>
+    // prettier-ignore
+    [...new Set([...Object.keys(of(a) ?? {}), ...Object.keys(of(b) ?? {})])]
+      .filter((k) => of(a)?.[k] !== of(b)?.[k])
+      .map((k) => ({ label: label(nameOf(k)), from: say(of(a)?.[k]), to: say(of(b)?.[k]) }));
+  const { yes, no } = t.engine.report;
+  const rest = (o: typeof a) => omit(o, 'models', 'there', 'prices', 'serversHold', 'serversThere');
+  const servers = (o: typeof a) => (o.serversThere ?? []).map((n) => allNodes(after)[n - 1]?.hostname ?? String(n)).join(', ') || '–'; // prettier-ignore
+  return [
+    ...each((o) => o.models, w.model, (v) => v || '–'), // prettier-ignore
+    ...each((o) => o.there, w.there, (v) => (v ? yes : no)), // prettier-ignore
+    ...(servers(a) !== servers(b) ? [{ label: w.there(t.engine.bom.groups.servers), from: servers(a), to: servers(b) }] : []), // prettier-ignore
+    ...each((o) => o.prices, w.price, (v) => (v === undefined ? '–' : t.common.num(String(v)))), // prettier-ignore
+    ...(stable(rest(a)) !== stable(rest(b)) ? [{ label: w.other, from: '', to: '' }] : []),
+  ];
+}
+
 type PortFacts = { ports: string; out: string; cables: Map<string, string>; to: Map<string, string> }; // prettier-ignore
 
 export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
@@ -202,11 +244,14 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
   const out = new Map<string, Changed>();
   const ports = all.some(({ path }) => path[0] === 'config' && path[1] === 'network' && PORTS.has(String(path[2]))) ? portChanges(before.config, after.config, t) : []; // prettier-ignore
   for (const x of ports) out.set(x.label, x);
+  if (all.some(({ path }) => path[0] === 'config' && path[1] === 'order'))
+    for (const x of orderChanges(before.config, after.config, t)) out.set(x.label, x);
   /** Areas that say it device by device, once each; false = nothing could be said there. */
   const areas = new Map<number, boolean>();
   for (const { path, a, b } of all) {
     if (QUIET.has(String(path.at(-1))) || isGuestSum(path, after)) continue;
     if (ports.length > 0 && path[0] === 'config' && path[1] === 'network' && PORTS.has(String(path[2]))) continue; // prettier-ignore
+    if (path[0] === 'config' && path[1] === 'order') continue;
     const area = path[0] === 'config' ? deviceAreaOf(path.slice(1)) : -1;
     if (area >= 0) {
       if (!areas.has(area)) {
@@ -238,6 +283,11 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
       continue;
     }
     const { label: plain, field } = pathLabel(path, t);
+    // A part of the project that is no setting: a number from deep inside it would be read as how many.
+    if (path[0] !== 'config' && path.length > 1) {
+      if (!out.has(plain)) out.set(plain, { label: plain, from: '', to: '' });
+      continue;
+    }
     // Which of the further storages, and in what a disk is counted.
     const of = path.slice(0, 3).join('.') === 'config.storage.extra' && typeof path[3] !== 'undefined' ? [after, before].map((p) => p.config.storage.extra[Number(path[3])]?.id).find(Boolean) : undefined; // prettier-ignore
     const label = of ? `${plain}: ${of}` : plain;

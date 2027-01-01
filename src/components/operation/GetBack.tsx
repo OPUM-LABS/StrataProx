@@ -115,6 +115,7 @@ function LastTests() {
                 new Date(`${d.day}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' }),
                 d.result === 'ok' ? t.ok : t.problem,
                 d.minutes !== null && t.took(d.minutes),
+                d.note,
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -184,7 +184,7 @@ export const trouble: Translation<typeof en> = {
     stuckBare: (guests) =>
       `Von ${guests} gibt es kein Backup: Die Disks in diesem Server sind alles, was es gibt. Behalte sie, was auch mit ihm geschieht.`,
     takeOff: (host) =>
-      `Nur wenn ${host} endgültig kaputt ist: Nimm sie auf einem der anderen von ihm weg und stell sie dort unter derselben VM ID wieder her.`,
+      `Nur wenn ${host} endgültig kaputt ist: Die Befehle unten, auf einem der anderen ausgeführt, nehmen diese Gäste von ${host} weg. Stell sie danach dort unter derselben VM ID aus dem Backup wieder her.`,
     stuckText:
       'Die, die nicht zurückkommen: Reparier den Server, oder stell sie aus einem Backup auf einem anderen wieder her.',
     page: (host) => `Zur Seite von ${host}`,

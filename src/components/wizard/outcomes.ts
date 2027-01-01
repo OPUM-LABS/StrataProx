@@ -10,7 +10,7 @@ import { channelsOf } from '../../engine/notifications.ts';
 import { rackPlan } from '../../engine/rackPlan.ts';
 import { simulateFailure } from '../../engine/failures.ts';
 import { isTwoSites, ramSpan } from '../../model/derive.ts';
-import { disksStay } from '../../model/extraStorage.ts';
+import { zfsReplication, disksStay } from '../../model/extraStorage.ts';
 import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
@@ -145,11 +145,15 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   if (storage.primary === 'ceph') {
     const cap = cephCapacity(config);
     primary.push({ tone: 'neutral', text: o.cephCopies(cap.size) });
-  } else if (storage.primary === 'zfs-replication' && d.isCluster && !disksStay(config)) {
+  } else if (
+    storage.primary === 'zfs-replication' &&
+    d.isCluster &&
+    zfsReplication(config) === 'yes'
+  ) {
     primary.push({ tone: 'neutral', text: o.replicationCopies });
     if (cluster.haRequired) primary.push({ tone: 'warn', text: o.replicationLoss });
   } else if (storage.primary === 'local' || storage.primary === 'zfs-replication') {
-    if (d.isCluster) primary.push({ tone: 'warn', text: o.localDown });
+    if (d.isCluster) primary.push({ tone: 'warn', text: disksStay(config) ? o.localDown : o.copiesUnknown }); // prettier-ignore
   } else if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
     primary.push({ tone: 'neutral', text: o.sharedSpof });
   }

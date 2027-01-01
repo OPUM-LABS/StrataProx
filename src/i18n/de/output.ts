@@ -163,6 +163,8 @@ export const output: Translation<typeof en> = {
       skip: 'Nicht gemacht',
       skipWhy:
         'Einen Test, den hier niemand machen kann: Schreib oben den Grund, dann „Nicht gemacht“.',
+      neverOff: (host, days) =>
+        `Beim letzten Lesen lief ${host} seit ${days} Tagen: Für diesen Test war er nicht aus. Lösch das Ergebnis, oder mach den Test.`,
       whichRestore:
         'Hier ist keine Wiederherstellung festgehalten. Hast du etwas von Hand wiederhergestellt, schreib in die Notiz, was es war und dass es geklappt hat. Sonst teste es zuerst: Betrieb → Backup & Verlust → „Wiederherstellung testen“.',
       notKept: 'Die Notiz wird behalten, sobald du eines davon wählst.',
@@ -550,7 +552,7 @@ export const output: Translation<typeof en> = {
     show: 'Liste zeigen',
     fileName: 'bestellung',
     open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
-    openText: 'Das kann niemand bestellen, bevor es entschieden ist.',
+    openText: 'Zu entscheiden oder nachzufragen, bevor jemand bestellt.',
     decide: 'Entscheiden',
     inEach: (total) => `in jedem Server; ${total} insgesamt`,
     model: 'Modell (freiwillig)',
@@ -571,7 +573,8 @@ export const output: Translation<typeof en> = {
       perYear: 'Pro Jahr',
       listPrice: (sum) => `dazu ${sum} pro Jahr für die Subscriptions, Listenpreis in Euro`,
       none: 'Noch kein Preis eingetragen.',
-      missing: (n, all) => `${n} von ${all} Zeilen haben noch keinen Preis.`,
+      missing: (n, all, names) =>
+        `${n} von ${all} Zeilen haben noch keinen Preis${names ? `: ${names}` : ''}.`,
       page: 'Zur Zusammenfassung auf einer Seite',
     },
     filesAbove:
@@ -894,7 +897,7 @@ export const output: Translation<typeof en> = {
         updates: (host) =>
           `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo, und Ceph repariert vielleicht nicht.`,
         maintenance: (host) =>
-          `${host}: Seine Gäste sind anderswo, und Ceph repariert vielleicht nicht.`,
+          `${host} ist für die Arbeit daran herausgenommen. Seine Gäste sind vielleicht anderswo oder aus, und Ceph repariert vielleicht nicht.`,
         nicNames: (host) => `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo.`,
         restore: (guest, begun) =>
           begun === false
@@ -962,6 +965,7 @@ export const output: Translation<typeof en> = {
         'Diese Angaben verraten die Server nicht. Deine Antwort kommt ins Dokument; ohne Antwort steht dort „nicht bestätigt“. Gefragt wird nur, was die gewählten Kapitel erwähnen.',
       setting: 'Zur Einstellung',
       planned: (value) => `In der Planung: ${value}`,
+      seen: 'Aus dem letzten Lesen bekannt.',
     },
     help: {
       title: 'Wer hilft',
@@ -1105,6 +1109,7 @@ export const output: Translation<typeof en> = {
         until: 'Bis wann',
         settled: 'Ist erledigt',
         accepted: 'akzeptiert',
+        unchecked: 'Noch nicht geprüft:',
         past: 'Dieser Tag ist vorbei: Trag einen ein, der noch kommt.',
         forAll: (n) => `Bei den ${n} eintragen, denen es fehlt`,
       },
@@ -1120,6 +1125,12 @@ export const output: Translation<typeof en> = {
         `Das ist noch offen, und wer unterschreibt, sollte es wissen:\n\n${what}\n\nTrotzdem unterschreiben?`,
       isSigned: 'Ist unterschrieben',
       signedOn: (day) => `Unterschrieben am ${day}.`,
+      unsign:
+        'Die Unterschrift zurücknehmen? StrataProx vergisst dann den unterschriebenen Text, und der nächste ist der von seinem Tag. Lade den unterschriebenen Text vorher herunter, wenn du ihn behalten willst.',
+      movedDraft: (at) =>
+        `Seit dieses Protokoll heruntergeladen wurde (${at}), hat sich das Projekt geändert. Unterschrieben wird das heruntergeladene: Lade es neu herunter, wenn es noch nicht unterschrieben ist.`,
+      movedSigned: (at) =>
+        `Seit der unterschriebene Text entstand (${at}), hat sich das Projekt geändert. Er bleibt, wie er ist; „von heute“ zeigt, wie es jetzt ist.`,
       items: {
         change: {
           title: 'Offene Änderung',

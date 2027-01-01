@@ -80,7 +80,7 @@ describe('the order document', () => {
       ['1.3', 3, 1, '256 GB RAM'],
       ['1.4', 6, 2, '1 GbE network port, RJ45'],
       ['1.5', 12, 4, '10 GbE network port, SFP+'],
-      ['1.6', 6, 2, 'Boot SSD, 480 GB'],
+      ['1.6', 6, 2, 'Boot SSD, 480 GB, enterprise class with power-loss protection'],
       ['1.7', 18, 6, 'SATA/SAS SSD, 3.84 TB, enterprise class with power-loss protection'],
     ]);
   });
@@ -174,7 +174,7 @@ describe('the order document', () => {
     const doc = orderDocument(target, changeOrder(before, target, 'en', true), 'en', NOW);
     expect(doc.blocks[0]!.title).toBe('Servers and parts');
     expect(doc.blocks[0]!.rows.map((r) => [r.count, r.item])).toEqual(
-      expect.arrayContaining([[1, 'Server'], [2, 'Boot SSD, 480 GB'], [6, 'SATA/SAS SSD, 3.84 TB, enterprise class with power-loss protection']]), // prettier-ignore
+      expect.arrayContaining([[1, 'Server'], [2, 'Boot SSD, 480 GB, enterprise class with power-loss protection'], [6, 'SATA/SAS SSD, 3.84 TB, enterprise class with power-loss protection']]), // prettier-ignore
     );
     for (const r of doc.blocks.flatMap((b) => b.rows)) expect(r.purpose).not.toMatch(/\d+ ×/);
   });

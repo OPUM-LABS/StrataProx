@@ -137,6 +137,16 @@ export const checklist: Translation<typeof en> = {
     statusTitle: 'Status',
     unread: 'sein Server wurde noch nicht gelesen',
     workedOut: 'aus der Planung abgeleitet, nicht gelesen: Prüf es am Switch',
+    placeWorkedOut:
+      'Der Port wurde auf dem Server gelesen; an welchen Switch und Port er geht, ist aus der Planung gerechnet: dort prüfen',
+    csvNotes: (running: boolean) => [
+      '„ohne Nummer“: Frames ohne VLAN-Nummer. Der Switch-Port gibt sie in das VLAN, das dort als ungetaggtes oder natives eingestellt ist.',
+      ...(running
+        ? []
+        : [
+            'Ein Switch-Port ist ein Vorschlag, bis jemand „Diese Ports behalten“ klickt, und kann sich mit einer Änderung an der Planung verschieben. Nimm die neuste Datei.',
+          ]),
+    ],
     notThere: 'beim letzten Lesen nicht auf dem Server',
     suggested:
       'Ein Port in Klammern ist ein Vorschlag von StrataProx, wie im Bild: Noch niemand hat eingetragen, welche Ports der Switch wirklich hat. Hol das unter Netzwerk → Switches & Kabel nach, bevor du die Kabel einsteckst.',
@@ -1164,6 +1174,8 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
       'Die Gäste von einem Server wegschieben (Live-Migration), ihn aktualisieren und neu starten, dann den nächsten. Ohne HA bewegt sich nichts von selbst.',
     detailSingle:
       'Ein Wartungsfenster einplanen: Die Gäste stehen, während der Server nach einem Kernel-Update neu startet.',
+    bound: (storages) =>
+      `Gäste mit einer Disk auf ${storages} können nicht umziehen: Sag es denen, die damit arbeiten, fahr sie vor dem Neustart herunter und starte sie danach wieder.`,
     eachServer: '# auf jedem Server der Reihe nach',
     nooutComment: '# einmal, vor dem ersten Server: kein Umverteilen während eines Neustarts',
     rebootComment: '# nur, wenn ein neuer Kernel installiert wurde',

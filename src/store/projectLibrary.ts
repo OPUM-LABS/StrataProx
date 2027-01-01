@@ -1,4 +1,4 @@
-import { sayTaken } from './taken.ts';
+import { sayFromTab } from './taken.ts';
 import { omit } from '../lib/omit.ts';
 import { asTemplate } from '../lib/inUse.ts';
 import { useSyncExternalStore } from 'react';
@@ -65,7 +65,8 @@ export function createProjectLibrary(
 ) {
   const listeners = new Set<() => void>();
   /** The project of this tab was deleted elsewhere: whoever is typing has to be told. */
-  let taken: (name: string) => void = () => undefined;
+  let taken: (name: string, id: string) => void = () => undefined;
+  let changed: (name: string, id: string) => void = () => undefined;
   /** Whose a new project is; `of`: the one it is a copy of. Undefined = nobody can tell yet. */
   let whose: (of?: string) => string | undefined = () => undefined;
   let index: LibraryIndex = load();
@@ -342,7 +343,7 @@ export function createProjectLibrary(
         if (stored?.projects.some((p) => p.id === mine)) index = { ...stored, activeId: mine };
         else if (stored?.away?.includes(mine)) {
           // What is half typed belongs to the one that is gone, and to no other.
-          taken(store.getState().config.meta.name);
+          taken(store.getState().config.meta.name, mine);
           storage.removeItem(projectKey(mine));
           index = stored;
           store.place.key = projectKey(stored.activeId);
@@ -374,12 +375,20 @@ export function createProjectLibrary(
         index.activeId === mine &&
         (key === projectKey(mine) || (key === null && storage.getItem(projectKey(mine)) !== null))
       )
-        // prettier-ignore
-        void store.persist.rehydrate();
+      // prettier-ignore
+      {
+          const text = storage.getItem(projectKey(mine));
+          if (text !== compact(pickProjectData(store.getState()))) changed(store.getState().config.meta.name, mine);
+          void store.persist.rehydrate();
+        }
     },
     /** Who tells it when the project of this tab was deleted in another one. */
     whenTaken(tell: typeof taken) {
       taken = tell;
+    },
+    /** Who tells it when another tab has changed the project that is open here. */
+    whenChanged(tell: typeof changed) {
+      changed = tell;
     },
 
     subscribe(listener: () => void) {
@@ -494,8 +503,14 @@ export function createProjectLibrary(
      * Ends the open change (v1.8 item 4): the target stays the open project, and the project
      * as it was before is kept as its own entry under `beforeName`.
      */
-    finishChange(beforeName: string, open = 0, facts: string[] = []): LibraryResult {
-      const before = store.getState().finishChange(beforeName, open, facts);
+    finishChange(
+      beforeName: string,
+      open = 0,
+      facts: string[] = [],
+      undone: string[] = [],
+    ): LibraryResult {
+      // prettier-ignore
+      const before = store.getState().finishChange(beforeName, open, facts, undone);
       if (!before) return { ok: false, error: 'No change is open' };
       return this.keep(before, index.activeId);
     },
@@ -653,11 +668,13 @@ export function projectLibrary(): ProjectLibrary {
     window.addEventListener('storage', (e) => {
       if (e.storageArea === localStorage) lib.externalChange(e.key);
     });
-    lib.whenTaken((name) => {
+    lib.whenChanged((name, id) => sayFromTab({ what: 'changed', id, name }));
+    lib.whenTaken((name, id) => {
       // What stands in a field is still about the one that is gone, so it goes there.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.location.hash = '#/projects';
-      sayTaken(name);
+      window.scrollTo({ top: 0 });
+      sayFromTab({ what: 'deleted', id, name });
     });
     instance = lib;
   }

@@ -2,10 +2,11 @@ import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { onceSteps } from '../../lib/handover.ts';
 import type { OpenPointNote } from '../../model/schema.ts';
+import { isUndone } from '../changeLog.ts';
 import { isDone, isTest } from '../deploymentPlan.ts';
 import { SAID_BY_READ, type Finding } from '../rulesEngine.ts';
 import type { Context } from './context.ts';
-import { brokenNow, nobodyHears, notOnServers } from './state.ts';
+import { brokenNow, differences, nobodyHears } from './state.ts';
 
 /**
  * What is open when an installation is handed over, each with who sees to it and until when. The
@@ -30,7 +31,7 @@ export const isSeenTo = (p: Pick<OpenPoint, 'who' | 'until'>, today: string): bo
 
 /** Its text without what changes from read to read: how full, how long ago. */
 /** Any address in it, or the words that stand for one in a paper. */
-const ADDRESSES = new RegExp(`(?:\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d+)?(?:, )?)+|${Object.values(MESSAGES).map((m) => m.engine.report.state.anAddress).join('|')}`, 'g'); // prettier-ignore
+const ADDRESSES = new RegExp(`\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d+)?(?:, \\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d+)?)*|${[...Object.values(MESSAGES).map((m) => m.engine.report.state.anAddress)].join('|')}`, 'g'); // prettier-ignore
 export const pointKey = (kind: string, text: string): string =>
   oldKey(kind, text.replace(ADDRESSES, '@'));
 /** As it was kept before 2027. */
@@ -45,10 +46,11 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   const add = (
     kind: OpenPoint['kind'],
     text: string,
-    own: Partial<OpenPointNote> & { id?: string; finding?: Finding } = {},
+    /** `full`: the text that says which point it is, where a short paper words it in another way. */
+    own: Partial<OpenPointNote> & { id?: string; finding?: Finding; full?: string } = {},
   ) => {
     // prettier-ignore
-    const key = own.id ? `${kind}:${own.id}`.slice(0, 200) : pointKey(kind, text);
+    const key = own.id ? `${kind}:${own.id}`.slice(0, 200) : pointKey(kind, own.full ?? text);
     const note = notes[key] ?? (own.id ? undefined : notes[oldKey(kind, text)]);
     if (note?.settled || out.some((o) => o.key === key)) return;
     out.push({ key, kind, text, who: note?.who || own.who || '', until: note?.until ?? own.until ?? null, ...(own.finding && { finding: own.finding }) }); // prettier-ignore
@@ -59,12 +61,15 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   // Nobody sees on the servers' side that these belong to something that was given up.
   for (const h of project.history ?? [])
     if (h.left) add('change', t.changeLeft(h.name, day(h.finishedAt), h.left, (h.steps ?? []).join('; ')), { id: h.startedAt }); // prettier-ignore
+  for (const h of project.history ?? [])
+    if (isUndone(h)) add('change', t.changeUndone(h.name, day(h.finishedAt), h.steps!.join('; ')), { id: h.startedAt }); // prettier-ignore
   const points = evaluation.findings.filter(
     (f) => f.status === 'accepted' || f.severity !== 'info',
   );
   const known = points.map((f) => f.title);
   for (const x of brokenNow(c, now)) if (!known.some((k) => x.startsWith(k))) add('broken', x);
-  for (const x of notOnServers(c)) if (!known.some((k) => x.startsWith(k))) add('missing', x);
+  for (const { text, full } of differences(c))
+    if (!known.some((k) => text.startsWith(k))) add('missing', text, { full });
   if (nobodyHears(c)) add('nobody', s.nobodyHears);
   const tests = c.deployment().verify.filter(isTest);
   for (const x of tests)
@@ -80,11 +85,15 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   // What the read says already stands above, with the names.
   for (const f of points)
     if (f.status !== 'accepted' && !SAID_BY_READ.has(f.ruleId))
-      add('warning', `${f.title}${itemNames(f)}`, { id: f.ruleId, finding: f });
+      add(
+        'warning',
+        `${f.title}${itemNames(f)}${f.severity === 'critical' ? `. ${f.detail}` : ''}`,
+        { id: f.ruleId, finding: f },
+      );
   for (const f of points)
     if (f.status === 'accepted')
-      // Whoever was to see to it before it was accepted still does; else it is who accepted it.
-      add('accepted', `${f.title}${itemNames(f)}`, { id: f.ruleId, finding: f, who: notes[`warning:${f.ruleId}`]?.who || f.acceptance?.by || '', until: notes[`warning:${f.ruleId}`]?.until ?? f.acceptance?.review ?? null }); // prettier-ignore
+      // Whoever decided it stands for it, and looks at it again on the day they chose.
+      add('accepted', `${f.title}${itemNames(f)}`, { id: f.ruleId, finding: f, who: f.acceptance?.by || notes[`warning:${f.ruleId}`]?.who || '', until: f.acceptance?.review ?? notes[`warning:${f.ruleId}`]?.until ?? null }); // prettier-ignore
   if (!c.imported)
     for (const x of onceSteps(c.deployment()))
       if (!isDone(project.checklistState, x.key)) add('step', x.title, { id: x.key });

@@ -298,7 +298,7 @@ describe('the check', () => {
     const { hit } = run(p);
     expect(hit?.severity).toBe('warning');
     expect(named(hit)).toMatch(
-      /^pve3 sda \(reports a problem, 1 % of its life used\), pve2 sda \(85 % of its life used\), pve1 sda \(30 % of its life used, about 2\.3 years left/,
+      /^pve3 sda \(reports a problem, 1 % of its life used\), pve2 sda \(85 % of its life used, about 0\.8 years left if it goes on like this\), pve1 sda \(30 % of its life used, about 2\.3 years left/,
     );
     expect(named(run(p, 'de').hit)).toContain('noch etwa 2,3 Jahre');
     expect(run(project(() => on('sda', nvme(30, 8766)))).hit?.severity).toBe('info');

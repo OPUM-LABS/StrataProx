@@ -1,4 +1,4 @@
-import { hasCeph } from '../model/extraStorage.ts';
+import { storageNodes, hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { derive, isTwoSites, qdeviceSetupCommand } from '../model/derive.ts';
@@ -84,7 +84,8 @@ export function qdeviceGuide(
     .filter((ip): ip is string => !!ip);
   const corosyncIps = nodes.map((n) => roleIp(plan, 'corosync0', n) ?? '?');
   const pbsHost = d.usesPbs && config.backup.pbsPlacement !== 'vm';
-  const replication = config.storage.primary === 'zfs-replication';
+  const replication =
+    config.storage.primary === 'zfs-replication' && storageNodes(config).length > 1;
   const pve9 = config.meta.pveVersion === 9;
 
   const sections: GuideSection[] = [

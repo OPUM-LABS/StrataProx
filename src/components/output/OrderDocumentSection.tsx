@@ -1,15 +1,12 @@
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
-import { paperName, customerOfProject } from '../../lib/paperCustomer.ts';
-import { bomCsv, billOfMaterials, toOrder, type BomLine } from '../../engine/billOfMaterials.ts';
-import { fileSlug } from '../../engine/markdownExport.ts';
+import { customerOfProject } from '../../lib/paperCustomer.ts';
+import { billOfMaterials, toOrder, type BomLine } from '../../engine/billOfMaterials.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { LOCALES, LOCALE_LABEL, useLocale, useT } from '../../i18n/index.ts';
-import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { OrderDeliverySchema, ReportSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -134,22 +131,9 @@ export function OrderDocumentSection({
       {none && <p className="text-sm">{above ? o.filesAbove : o.nothing}</p>}
       {!none && (
         <OrderDownloads
+          csv
           lines={(l) => billOfMaterials(config, plan, l, { prices: false, forSales: true })}
-        >
-          <Button
-            variant="ghost"
-            onClick={() =>
-              downloadText(
-                `${fileSlug(paperName(config.meta.name))}-${o.fileName}.csv`,
-                // It goes to the same people as the other two: no word that needs StrataProx.
-                bomCsv(billOfMaterials(config, plan, ui, { prices: false, forSales: true }), ui),
-                'text/csv',
-              )
-            }
-          >
-            {t.engine.bom.download}
-          </Button>
-        </OrderDownloads>
+        />
       )}
     </FormSection>
   );

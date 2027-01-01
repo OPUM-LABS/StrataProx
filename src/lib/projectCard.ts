@@ -3,7 +3,7 @@ import { builtConfig } from '../engine/asBuilt.ts';
 import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan, planProgress, shownProgress } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
-import { evaluate } from '../engine/rulesEngine.ts';
+import { rulesDuring, evaluate } from '../engine/rulesEngine.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import { openRounds, type OpenRound } from './openRounds.ts';
@@ -30,6 +30,8 @@ export interface ProjectCard {
   progress: { done: number; total: number };
   /** What the last read found wrong, and the tasks that are due; once the cluster stands. */
   problems: number;
+  /** The worst of them in words; '' = nothing is wrong. */
+  worst: string;
   due: number;
   /** When the servers were last read, '' = never; an old read tells no problems. */
   readAt: string;
@@ -62,7 +64,7 @@ export function projectCard(
     ...([
       builtConfig(config, project),
       riskAcceptances,
-      undefined,
+      rulesDuring(project.change),
       locale,
       servers,
       guests,
@@ -92,6 +94,8 @@ export function projectCard(
     progress: shownProgress(plan, checklistState),
     // Also from an old read: what was broken then is broken until somebody has seen it repaired.
     problems: inUse ? problemsOf(health).length + liveWarnings(findings).length : 0,
+    // The text of a line can hold a command, which is of no use here.
+    worst: inUse ? (problemsOf(health)[0]?.text.replace(/ `[^`]+`$/, '') ?? liveWarnings(findings)[0]?.title ?? '') : '', // prettier-ignore
     never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
     due: inUse
       ? dueNow([

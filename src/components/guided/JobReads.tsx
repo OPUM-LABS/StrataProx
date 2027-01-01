@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { currentServer } from '../../engine/updateRound.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { forgetRoundJob, roundJob, roundRead } from '../../lib/serviceApi.ts';
 import type { RoundJob, RoundKind } from '../../lib/serviceTypes.ts';
@@ -7,7 +8,12 @@ import { projectStore, useProject } from '../../store/projectStore.ts';
 import { useServerReads } from '../output/useServerReads.ts';
 
 /** Steps that need nobody once they went through, by the page they are of. */
-const TAKEN: Partial<Record<RoundKind, RoundJob['step']>> = { backups: 'save', restore: 'restore' };
+const TAKEN: Partial<Record<RoundKind, RoundJob['step']>> = {
+  backups: 'save',
+  restore: 'restore',
+  // Somebody looks at Home while the server goes down: it has to know there as well.
+  updates: 'off',
+};
 /** Their own page takes them first, as it says a word to it. */
 const WAIT_MS = 4000;
 
@@ -38,6 +44,11 @@ export function JobReads() {
             const job = await roundJob([kind]);
             if (!job || job.result !== 'ok' || job.kind !== kind || job.step !== TAKEN[kind])
               return;
+            if (job.step === 'off') {
+              const { updateRound: r, setUpdateRound } = projectStore.getState();
+              if (r?.for === 'maintenance' && !r.away && currentServer(r) === job.server)
+                setUpdateRound({ ...r, away: job.startedAt });
+            }
             const text = job.read ? await roundRead([kind]) : null;
             await forgetRoundJob([kind]);
             if (kind === 'restore') {

@@ -47,7 +47,8 @@ export function MovedPorts() {
     (f) =>
     f.cables.filter((c) => now.has(c.key) && was.places.has(c.key) && now.get(c.key) !== was.places.get(c.key)), // prettier-ignore
   );
-  if (moved.length === 0) return null;
+  // Before anything is there, nobody has plugged a cable in that could be in the wrong port.
+  if (moved.length === 0 || (config.meta.mode === 'new' && !config.meta.running && !config.install.done)) return null; // prettier-ignore
   const names = moved.slice(0, NAMED).map(cableName).join(', ');
   return (
     <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">

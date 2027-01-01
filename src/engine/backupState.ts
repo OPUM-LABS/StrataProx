@@ -80,7 +80,11 @@ export function storedLines(
   };
   const soon = named(covered.filter(early));
   if (soon.length > 0) lines.push({ state: 'pass', text: t.soon(list(soon)), ...brief(soon, t.many.soon) }); // prettier-ignore
-  const none = named(covered.filter((c) => c.worth === 'none' && !early(c)));
+  const bare = covered.filter((c) => c.worth === 'none' && !early(c));
+  const none = named(bare.filter((c) => !off.has(c.guest.node)));
+  // No job can run there, so nobody is sent to start one.
+  const noneOff = named(bare.filter((c) => off.has(c.guest.node)));
+  if (noneOff.length > 0) lines.push({ state: 'fail', key: 'stored:none-off', text: t.noneOff(list(noneOff)) }); // prettier-ignore
   // A damaged one can be old as well.
   const old = aged(covered.filter((c) => c.days !== null && now / 1000 - c.newest!.newest > OLD_DAYS * DAY)); // prettier-ignore
   // One missed night is seen the day after, not a week later.

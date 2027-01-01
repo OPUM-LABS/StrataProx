@@ -162,6 +162,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
 
   // ---------------------------------------------------------------- title
   h(1, config.meta.name);
+  if (project.whose) p(MESSAGES[locale].engine.script.forWhom(project.whose));
   p(t.generated(config.meta.pveVersion, APP_NAME, localDay(now)));
   p(t.status(evaluation.score, ha.label, ha.detail, progress.done, progress.total));
   if (!files) p(`> ${t.filesLeftOut}`);

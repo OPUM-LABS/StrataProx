@@ -1,3 +1,4 @@
+import { useOnOldDisks } from './useOnOldDisks.ts';
 import { readGuests } from '../../engine/guestLoad.ts';
 import { stillToCome } from '../../engine/moves.ts';
 import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Table2, Trash2 } from 'lucide-react';
@@ -247,11 +248,15 @@ function Row({
   const way = useGuestWay();
   const Icon = g.kind === 'container' ? Box : Monitor;
   const hash = toHash({ view: 'guests', guest: g.id });
+  const old = useOnOldDisks(g.id);
   const next = {
     gone: () => open(g.id),
     different: () => open(g.id),
     incomplete: () => open(g.id),
-    unread: () => goToElement('#/guests', ['[data-section="guests-check"]']),
+    unread: () =>
+      old
+        ? goToElement('#/change', [])
+        : goToElement('#/guests', ['[data-section="guests-check"]']),
     planned: way !== 'later' ? () => goToElement(hash, ['[data-section="guest-commands"]']) : null,
     draft: () => saveGuest({ ...g, draft: false }),
     matches: null,
@@ -259,7 +264,9 @@ function Row({
   const label =
     status === 'planned' && way !== 'later'
       ? s.create[way]
-      : status !== 'matches' && s.next[status];
+      : status === 'unread' && old
+        ? s.onOldDisksGo
+        : status !== 'matches' && s.next[status];
   const td = 'px-2 py-2 align-top';
   const node = check?.live && s.on(check.live.node, check.live.running);
   return (
@@ -289,7 +296,7 @@ function Row({
         ))}
       </td>
       <td className={td}>
-        <GuestStatusTag status={status} />
+        <GuestStatusTag status={status} {...(old && { name: s.onNoServerName })} />
         {node && (
           <p className="text-xs whitespace-nowrap text-slate-600 dark:text-slate-400">{node}</p>
         )}

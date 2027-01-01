@@ -85,7 +85,7 @@ export const cluster = {
     label: 'VMs start on another server by themselves',
     title: 'High availability is off',
     detail:
-      'When a server fails, its VMs stand still until somebody starts them on another one by hand. The storage of this design would let them start there by themselves within minutes: switch it on for the important ones, or accept this if somebody is always reachable.',
+      'When a server fails, its VMs stand still until somebody starts them on another one by hand. The storage of this design would let them start there by themselves within minutes, except those with a disk in one server only: switch it on for the important ones, or accept this if somebody is always reachable.',
   },
   'windows.edition': {
     label: 'The edition of Windows Server fits the number of VMs',

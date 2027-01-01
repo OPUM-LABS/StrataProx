@@ -375,6 +375,8 @@ export const network: Translation<typeof en> = {
         .join(', '),
     detail: (fences) =>
       `Es gibt mehr als einen Switch, aber alle Kabel dieser Links gehen an einen davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Gib jedem dieser Links einen zweiten Port gleicher Geschwindigkeit, oder steck eines seiner Kabel an einen anderen Switch.`,
+    detailLeftOut:
+      'Auf diesen Servern wurde das zweite Kabel des Links weggelassen, also nimmt ein Switch alles davon mit. Steck es unter Netzwerk → Switches & Kabel, „Jeder Port für sich“ wieder ein, oder akzeptier es.',
     detailApart:
       'Auf diesen Servern gehen alle Kabel des Links an einen Switch, anders als auf den übrigen. Fällt dieser Switch aus, steht dieser Verkehr dort still. Eines der Kabel an einen anderen Switch stecken.',
   },

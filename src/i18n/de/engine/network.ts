@@ -130,6 +130,7 @@ export const network: Translation<typeof en> = {
     qdevice: 'QDevice (Witness)',
     portal: (san, n) => `${san}, Portal${n === null ? '' : ` ${n}`}`,
     gateway: 'Gateway',
+    notEntered: 'noch nicht eingetragen: die Adresse der Firewall in diesem Netz',
     vnetGateway: (id) => `Gateway von ${id}`,
     oob: 'Fernwartung',
     elsewhere: 'Anderer Standort',

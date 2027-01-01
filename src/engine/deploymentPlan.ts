@@ -1,4 +1,4 @@
-import { scriptFor } from './scriptFor.ts';
+import { stepsFor, scriptFor } from './scriptFor.ts';
 import { onServers } from './onServers.ts';
 import { planForNode } from './networkGenerator.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -229,10 +229,12 @@ export function buildDeploymentPlan(
               // Of a device nobody has read anything: neither its ports nor where its cables go.
               if (r.node <= 0) return sw.workedOut;
               if (!f) return sw.unread;
-              return f.nics.some((n) => n.name === r.port) ? '' : sw.notThere;
+              // Its port was read; where the other end of the cable is, no server tells.
+              return f.nics.some((n) => n.name === r.port) ? sw.placeWorkedOut : sw.notThere;
             },
           },
           sw.cable,
+          sw.csvNotes(config.meta.running === true),
         ),
         download: 'strataprox-switch-ports.csv',
       });
@@ -459,7 +461,17 @@ export function buildDeploymentPlan(
     switchedOff: tasks.off,
   });
   // Building the ISO and starting from it are parts of the deployment, which knows how far it is.
-  return viaService ? { ...done, prepare: done.prepare.filter((s) => !PREPARE.has(s.id)) } : done;
+  const called = {
+    ...done,
+    prepare: stepsFor(done.prepare, whose, locale),
+    perNode: done.perNode.map((x) => stepsFor(x, whose, locale)),
+    cluster: stepsFor(done.cluster, whose, locale),
+    verify: stepsFor(done.verify, whose, locale),
+    operate: stepsFor(done.operate, whose, locale),
+  };
+  return viaService
+    ? { ...called, prepare: called.prepare.filter((s) => !PREPARE.has(s.id)) }
+    : called;
 }
 
 /** Proxmox VE is on server `n`: said so in the Servers step, or read from the server. */

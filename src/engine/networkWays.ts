@@ -13,7 +13,14 @@ import { evaluate, type Finding } from './rulesEngine.ts';
 import { serverPorts } from './cables.ts';
 import { plannedServersJack } from '../model/jacks.ts';
 import { asOneOpen } from './haveAnswers.ts';
-import { slowPorts, loosened, switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
+import {
+  slowSlots,
+  slowPorts,
+  loosened,
+  switchFaces,
+  type Plugged,
+  type SwitchFace,
+} from './switchFaces.ts';
 
 /**
  * The start of the Networking page: whole ways to cable the servers, each worked out with what is
@@ -158,6 +165,8 @@ export interface NetworkWay {
   asOne: boolean;
   /** Cables that find no port, by speed. */
   missing: { speed: NicSpeed; count: number }[];
+  /** The cards also run in the slower slots of these switches: none of them has to be faster. */
+  slots: NicSpeed | null;
   /** What speaks against it and not against each of the ways. */
   against: Finding[];
 }
@@ -215,6 +224,18 @@ function differing(config: ProjectConfig, plan: NetworkPlan): NetworkWay['unlike
     out.set(key, { hosts: [...(out.get(key)?.hosts ?? []), hostname], apart, vms });
   }
   return [...out.values()];
+}
+
+/** As fast as the ports of the switches its cables are in. */
+function atPorts(
+  vms: NetworkWay['vms'],
+  faces: readonly SwitchFace[],
+  plan: NetworkPlan,
+): NetworkWay['vms'] {
+  const home = plan.links.find((l) => l.name === plan.bridges[0]?.port)?.name;
+  const slow = faces.flatMap((f) => f.ports.filter((p) => p.slow && p.cable?.of === 'server' && p.cable.row?.link === home)); // prettier-ignore
+  const speed = slow.map((p) => p.speed).sort((a, b) => gbps(a) - gbps(b))[0];
+  return vms && speed && gbps(speed) < gbps(vms.speed) ? { ...vms, speed } : vms;
 }
 
 /** The ways there are for this design, the best one first. */
@@ -312,7 +333,7 @@ export function networkWays(
             ? { speed: behind[0]!.speed!, names: [...new Set(behind.map((k) => k.device))] }
             : null,
         others: [...others].map(([name, count]) => ({ name, count })),
-        vms: vmPorts(plan),
+        vms: atPorts(vmPorts(plan), faces, plan),
         unlike: differing(config, plan),
         better:
           extra > 0
@@ -327,6 +348,7 @@ export function networkWays(
           );
           return count > 0 ? [{ speed: s, count }] : [];
         }),
+        slots: faces.some((f) => f.homeless.length > 0) && faces.every((f) => f.homeless.length === 0 || slowSlots(f)) ? '10G' : null, // prettier-ignore
         missing: [...missing]
           .map(([s, count]) => ({ speed: s, count }))
           .sort((a, b) => gbps(b.speed) - gbps(a.speed)),

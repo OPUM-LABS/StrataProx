@@ -193,7 +193,8 @@ export const clusterImport = {
   addressByName: (id: string, host: string) =>
     `“${id}” is reached by name (${host}). Enter the IP address.`,
   noOsds: 'The Ceph disks (OSDs) were not found in the file. Enter them.',
-  osds: (all: number, per: number, size: string, media: string) =>
+  /** `per`: `3`, or `4/3/3` where the servers differ. */
+  osds: (all: number, per: string, size: string, media: string) =>
     `${all} Ceph disks (OSDs), ${per} per server with ${size} TB ${media}`,
   mixedOsds: 'Ceph disks of different size or type in one server. The plan shows the usual one.',
   withoutOsds: (hosts: string) =>

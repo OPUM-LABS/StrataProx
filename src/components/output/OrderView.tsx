@@ -1,3 +1,4 @@
+import { orderGaps } from '../../engine/orderDocument.ts';
 import { orderOfChange, failedDisks } from '../../lib/orderOfChange.ts';
 import { Info } from '../ui/Info.tsx';
 import { withSwitchOwned } from '../../model/order.ts';
@@ -96,7 +97,9 @@ export function OrderView() {
   };
   const more = ordered ? [] : beyondOrder(wanted, config.order?.ordered);
   const there = lines.filter((l) => l.there);
-  const open = wanted.filter((l) => l.open);
+  const open = wanted.filter((l) => l.open || l.ask);
+  /** Of no single line; the rack has a banner of its own. */
+  const gaps = orderGaps(config, locale).filter((x) => x !== t.engine.bom.document.gaps.rack);
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
   /** The servers with everything in them are one thing to buy. */
   const servers = [...of('servers'), ...of('disks')];
@@ -166,9 +169,18 @@ export function OrderView() {
         </Banner>
       )}
 
-      {open.length > 0 && (
-        <FormSection id="order-open" title={o.open(open.length)} description={o.openText}>
+      {open.length + gaps.length > 0 && (
+        <FormSection
+          id="order-open"
+          title={o.open(open.length + gaps.length)}
+          description={o.openText}
+        >
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+            {gaps.map((x) => (
+              <li key={x} className="py-1.5 text-sm">
+                {x}
+              </li>
+            ))}
             {open.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-1.5">
                 <span className="min-w-0 flex-1 text-sm">
@@ -201,7 +213,7 @@ export function OrderView() {
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
       {(wanted.length > 0 || change) && (
-        <OrderDocumentSection lines={lines} above={change !== undefined && !change.repair} />
+        <OrderDocumentSection lines={lines} above={change !== undefined} />
       )}
       <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
@@ -363,7 +375,11 @@ function Costs({ lines }: { lines: BomLine[] }) {
           b.once.length === 0
             ? c.none
             : b.missing.length
-              ? c.missing(b.missing.length, b.lines)
+              ? c.missing(
+                  b.missing.length,
+                  b.lines,
+                  b.missing.length <= 4 ? b.missing.map((l) => l.item).join('; ') : '',
+                )
               : '',
           b.listEuro > 0 ? c.listPrice(money(b.listEuro, 'EUR', locale)) : '',
         ]

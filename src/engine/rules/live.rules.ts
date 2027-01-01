@@ -568,7 +568,7 @@ export const liveRules: Rule[] = [
           wear?.errors ? r.errors(wear.errors) : '',
           wear?.pending ? r.pending(wear.pending) : '',
           wear?.moved ? r.moved(wear.moved) : '',
-          (state === 'soon' || state === 'watch') && years !== null
+          ['worn', 'soon', 'watch'].includes(state) && years !== null && !disk.rotational
             ? r.left(num(years), now === null ? '' : num(now / 1e9))
             : '',
           writers.length > 0

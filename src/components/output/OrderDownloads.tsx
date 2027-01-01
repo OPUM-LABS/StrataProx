@@ -3,12 +3,12 @@ import { projectLibrary } from '../../store/projectLibrary.ts';
 import { customerOfProject, withPaperCustomer, paperName } from '../../lib/paperCustomer.ts';
 import { FileSpreadsheet, FileType } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { BomLine } from '../../engine/billOfMaterials.ts';
+import { bomCsv, type BomLine } from '../../engine/billOfMaterials.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
-import { orderDocument, orderDocx, orderXlsx } from '../../engine/orderDocument.ts';
+import { orderDocument, orderHead, orderDocx, orderXlsx } from '../../engine/orderDocument.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { Locale } from '../../i18n/types.ts';
-import { downloadBytes } from '../../lib/download.ts';
+import { downloadBytes, downloadText } from '../../lib/download.ts';
 import { useBrand } from '../../store/branding.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -19,8 +19,11 @@ const OFFICE = 'application/vnd.openxmlformats-officedocument';
 export function OrderDownloads({
   lines,
   disabled = false,
+  csv = false,
   children,
 }: {
+  /** As CSV too: the same words, and the same questions above the table. */
+  csv?: boolean;
   /** Worded for them, in the language of the documents. */
   lines: (locale: Locale) => BomLine[];
   disabled?: boolean;
@@ -31,7 +34,10 @@ export function OrderDownloads({
   const brand = useBrand();
   const { findings } = useEvaluation();
   const critical = findings.filter((f) => f.severity === 'critical' && f.status === 'open').map((f) => f.title); // prettier-ignore
-  const o = useT().output.order;
+  const {
+    output: { order: o },
+    engine: { bom },
+  } = useT();
   const locale = config.report.language ?? ui;
   const document = () => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical); // prettier-ignore
   const name = (ext: string) => `${fileSlug(paperName(config.meta.name))}-${o.fileName}.${ext}`;
@@ -64,6 +70,21 @@ export function OrderDownloads({
       >
         {o.word}
       </Button>
+      {csv && (
+        <Button
+          variant="ghost"
+          disabled={disabled}
+          onClick={() =>
+            downloadText(
+              name('csv'),
+              bomCsv(lines(locale), locale, orderHead(document())),
+              'text/csv',
+            )
+          }
+        >
+          {bom.download}
+        </Button>
+      )}
       {children}
     </div>
   );

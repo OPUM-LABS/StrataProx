@@ -9,7 +9,7 @@ export const netStart: Translation<typeof en> = {
         ? '1 Kabel geht jetzt an einen anderen Switch-Port'
         : `${n} Kabel gehen jetzt an andere Switch-Ports`,
     movedText: (names) =>
-      `Durch diese Eingabe: ${names}. Die Ports sind bisher nur ein Vorschlag. Stecken die Kabel schon, oder hast du den Portplan gedruckt, mach die Eingabe rückgängig, klick auf „Diese Ports behalten“ und gib sie nochmals ein.`,
+      `Durch diese Eingabe: ${names}. Die Ports sind bisher nur ein Vorschlag. Stecken die Kabel schon, oder hast du den Portplan gedruckt, mach die Eingabe rückgängig, klick unter Switches & Kabel auf „Diese Ports behalten“ und gib sie nochmals ein.`,
     keepNow: 'Die Ports so behalten, wie sie jetzt sind',
     title: 'Was hast du?',
     question:
@@ -33,7 +33,7 @@ export const netStart: Translation<typeof en> = {
     asOneNo: 'Nein',
     asOneText: {
       unknown:
-        'Schau im Datenblatt nach MLAG, MC-LAG oder Stacking. Geplant ist, als könnten sie es, bis du Nein sagst.',
+        'Schau im Datenblatt nach MLAG, MC-LAG oder Stacking. „Nein“ geht mit zwei beliebigen Switches und kostet einen Server nur Geschwindigkeit. Geplant ist, als könnten sie es, bis du Nein sagst.',
       yes: 'Beide Kabel eines Servers arbeiten gleichzeitig (MLAG oder Stacking).',
       no: 'Ein Kabel eines Servers arbeitet, das andere übernimmt, wenn sein Switch ausfällt. Das geht mit jedem Paar von Switches.',
     },
@@ -104,6 +104,8 @@ export const netStart: Translation<typeof en> = {
     noFew:
       '„So wenig Kabel wie möglich“ wird nur durchgerechnet, solange alle Server die gleichen Ports haben.',
     works: 'Geht',
+    missingSlots: (n, speed, slower) =>
+      `${n === 1 ? '1 Schacht' : `${n} Schächte`} für die Karten mit ${speed} ${n === 1 ? 'fehlt' : 'fehlen'}: Ein SFP+-Schacht mit ${slower} reicht`,
     missing: (n, speed) =>
       n === 1 ? `1 Port mit ${speed} fehlt` : `${n} Ports mit ${speed} fehlen`,
     ports: (used, of, speed) => `${used} von ${of} Switch-Ports ab ${speed} belegt`,

@@ -248,12 +248,15 @@ export const cableTablesCsv = (
   status?: { title: string; of: (row: CableRow) => string },
   /** The name of the column with the cable and its modules; '' = none. */
   cable = '',
+  /** Said under the table, for whoever has nothing else of the plan. */
+  notes: readonly string[] = [],
 ): string => {
   const rows = tables.flatMap((x) => x.rows.map((r) => ({ x, r, says: status?.of(r) ?? '' })));
   // Nothing to say of any: then there is no such column.
   const said = rows.some((r) => r.says !== '');
   const cabled = cable !== '' && rows.some((x) => x.r.cable !== '');
-  return csvFile(
+  const below = notes.length > 0 ? `\r\n${notes.map((n) => csvFile([n], [])).join('')}` : '';
+  return `${csvFile(
     [...header, ...(cabled ? [cable] : []), ...(said ? [status!.title] : [])],
     rows.map(({ x, r, says }) => {
       const cells = cableCells(r, native, '');
@@ -261,5 +264,5 @@ export const cableTablesCsv = (
       cells[7] = r.tagged.join(' ');
       return [x.title, ...cells, ...(cabled ? [r.cable] : []), ...(said ? [says] : [])];
     }),
-  );
+  )}${below}`;
 };

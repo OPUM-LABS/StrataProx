@@ -647,6 +647,7 @@ export const wizard: Translation<typeof en> = {
       replicationLoss: 'Fällt ein Server aus, können die letzten Minuten an Änderungen fehlen',
       replicationCopies: 'Kopiert alle paar Minuten auf einen anderen Server',
       localDown: 'VMs eines ausgefallenen Servers stehen, bis er zurück ist',
+      copiesUnknown: 'Ob sie auf einen anderen Server kopiert werden, ist nicht bekannt',
       sharedSpof: 'Braucht ein SAN/NAS mit redundanten Controllern',
       bootSurvives: 'Übersteht einen Boot-Disk-Ausfall',
       bootMonitor: 'RAID-Controller überwachen',
@@ -685,6 +686,10 @@ export const wizard: Translation<typeof en> = {
         backupAddress: {
           title: 'Trag die Adresse des Backup-Servers ein',
           text: 'Dann richtet StrataProx ihn zusammen mit dem Cluster ein. Ohne sie werden die Backups nachher von Hand verbunden.',
+        },
+        vmGateway: {
+          title: 'Welche Adresse hat die Firewall im Netz der VMs?',
+          text: 'Sie ist das Gateway der VMs. Bis dahin fehlt sie in der Liste der Adressen. Öffne dort das Netz und trag sie unter „Gateway“ ein.',
         },
         ssdClass: {
           title: 'Welche Klasse haben die SSDs der VMs?',
@@ -1449,6 +1454,8 @@ export const wizard: Translation<typeof en> = {
         'An welchem Switch jedes Kabel steckt, ist angenommen: Die Server sagen es nicht. Trag es unter Switches ein, bevor du dich darauf verlässt.',
       morePorts: 'Weitere Ports rechts',
       pair: (link, how, gbps) => `${link}: ${how}, ${gbps} Gbit/s`,
+      oneCable: 'nur eines der Kabel ist da',
+      without: (ports) => `Ohne Kabel, mit Absicht: ${ports}`,
       goesTo: 'Kabel geht zu',
       router: 'Internet-Router, kein Switch',
       routerNot: (nets) => `Internet-Router: Leg zuerst ${nets} auf einen anderen Port`,
@@ -1562,7 +1569,7 @@ export const wizard: Translation<typeof en> = {
     vni: 'VNI',
     vlanTag: 'VLAN-Tag',
     gateway: 'Gateway',
-    gatewayIpamOnly: 'Gateway (nur IPAM)',
+    gatewayIpamOnly: 'Gateway (nur für die Liste der Adressen)',
     removeVnetAria: (n) => `VNet ${n} entfernen`,
   },
   backup: {

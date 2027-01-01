@@ -8,7 +8,7 @@ import { documentConfig } from '../../engine/report/documentProject.ts';
 import { useLocale, type Locale } from '../../i18n/index.ts';
 import type { Brand } from '../../engine/report/brand.ts';
 import { useBrand } from '../../store/branding.ts';
-import { projectStore, useProject } from '../../store/projectStore.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 
 type Inputs = readonly unknown[];
@@ -22,25 +22,10 @@ function reportOf(
   brand: Brand | null,
   customer: string,
 ): ReportResult {
-  const inputs = [
-    project.config,
-    project.change,
-    project.riskAcceptances,
-    project.checklistState,
-    project.testResults,
-    project.servers,
-    project.guests,
-    project.history,
-    project.taskLog,
-    project.approval,
-    project.deployed,
-    project.restoreTests,
-    project.backupServer,
-    locale,
-    brand,
-    customer,
-  ];
-  if (!last || inputs.some((x, i) => x !== last!.inputs[i]))
+  // All of it: what a chapter takes from the project is nobody's to remember here. A handover point
+  // that was settled stayed on the paper until the page was loaded again (round 24).
+  const inputs = [...Object.entries(pickProjectData(project)).flat(), locale, brand, customer];
+  if (!last || inputs.length !== last.inputs.length || inputs.some((x, i) => x !== last!.inputs[i]))
     last = {
       inputs,
       result: buildReport(describedProject(withPaperCustomer(project, customer)), {

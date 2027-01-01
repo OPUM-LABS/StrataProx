@@ -217,6 +217,7 @@ describe('what is to run', () => {
     config.meta.confirmed = ['disks'];
     expect(ids()).toContain('ssdClass');
     config.storage.dataSsd = 'enterprise';
+    config.storage.bootSsd = 'enterprise';
     expect(ids()).not.toContain('ssdClass');
   });
 });
@@ -239,7 +240,7 @@ describe('two switches', () => {
     expect(line(c)).toMatchObject({ count: 2, there: false });
     c = withSwitchOwned(c, 0, true);
     expect(line(c)).toMatchObject({ count: 1, there: false });
-    expect(line(c).reason).toContain('the other one is there already');
+    expect(line(c).reason).toContain('The other one is there already');
     c = withSwitchOwned(c, 1, true);
     expect(line(c)).toMatchObject({ count: 2, there: true });
     expect(ownsSwitch(withSwitchOwned(c, 0, false), 1)).toBe(true);

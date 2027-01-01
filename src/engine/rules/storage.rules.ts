@@ -44,6 +44,7 @@ import {
 import { spaceOf } from '../storageCapacity.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import {
+  zfsReplication,
   bootDiskGb,
   disksStay,
   hasCeph,
@@ -417,7 +418,7 @@ export const storageRules: Rule[] = [
     docs: DOCS.replicationSchedule,
     evaluate: ({ config, d, t }) =>
       config.storage.primary === 'zfs-replication' &&
-      !disksStay(config) &&
+      zfsReplication(config) === 'yes' &&
       d.isCluster &&
       config.cluster.haRequired
         ? {
@@ -435,7 +436,9 @@ export const storageRules: Rule[] = [
     field: 'storage.primary',
     docs: DOCS.replicationNetwork,
     evaluate: ({ config, d, t }) =>
-      config.storage.primary === 'zfs-replication' && !disksStay(config) && d.nodeCount > 4
+      config.storage.primary === 'zfs-replication' &&
+      zfsReplication(config) === 'yes' &&
+      d.nodeCount > 4
         ? {
             severity: 'warning',
             title: t.storage['storage.zfs-replication-scale'].title(d.nodeCount),

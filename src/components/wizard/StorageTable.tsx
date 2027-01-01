@@ -295,6 +295,7 @@ function Looks({
   const say = (x: Look): string => {
     if (x.what === 'full') return r.isFull(x.percent);
     if (x.what === 'pool') return r.poolBad;
+    if (x.what === 'odd') return r.oddCeph(x.carry, x.used);
     const { disk, state, years } = x;
     const why =
       state === 'failing'

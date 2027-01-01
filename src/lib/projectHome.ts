@@ -1,7 +1,7 @@
 import { onlineNow } from './onlineNow.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { nodeInfo } from '../engine/networkRenderer.ts';
-import { leftKey } from '../engine/changeLog.ts';
+import { isUndone, leftKey } from '../engine/changeLog.ts';
 import { fullestOf } from '../engine/storageFill.ts';
 import { stillToCome } from '../engine/moves.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
@@ -46,6 +46,8 @@ export type HomeItem =
   | { kind: 'refile'; change: string }
   /** A change was cancelled, and some of its steps are still done on the servers. */
   | { kind: 'left'; change: string; steps: number }
+  /** Finished without these steps. */
+  | { kind: 'undone'; change: string; steps: string[] }
   /** The new server is in, and the one it replaces is still there. */
   | { kind: 'leaves'; host: string }
   /** The design lacks it. */
@@ -105,6 +107,7 @@ export function halfDone(p: ProjectData): HomeItem[] {
   return [
     ...(host ? [{ kind: 'leaves', host } as const] : []),
     ...(p.history ?? []).flatMap((h): HomeItem[] => (h.left && !points[leftKey(h)]?.settled ? [{ kind: 'left', change: h.name, steps: h.left }] : [])), // prettier-ignore
+    ...(p.history ?? []).flatMap((h): HomeItem[] => (isUndone(h) && !points[leftKey(h)]?.settled ? [{ kind: 'undone', change: h.name, steps: h.steps! }] : [])), // prettier-ignore
   ];
 }
 

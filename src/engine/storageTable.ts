@@ -44,6 +44,8 @@ export type Look = {
   | { what: 'full'; percent: number }
   /** A pool with errors, or without one of its disks. */
   | { what: 'pool' }
+  /** More disks carry something of Ceph than it uses there: one is left from another cluster. */
+  | { what: 'odd'; carry: number; used: number }
   | { what: 'disk'; disk: ServerDisk; state: WearState; years: number | null }
 );
 export interface StorageTable {
@@ -68,10 +70,14 @@ const BAD: readonly WearState[] = ['failing', 'worn', 'soon', 'errors'];
 function looksOf(uses: ReadonlyMap<number, RealUse[]>, servers: Servers): Look[] {
   const reads = currentReads(servers);
   const out: Look[] = [];
+  const osds = Object.values(reads).find((f) => f.cephCluster)?.cephCluster?.osds ?? [];
   for (const [node, list] of uses) {
     const f = reads[String(node)]!;
     for (const u of list) {
       const at = { row: keyOf(u), node, host: u.host };
+      const mine = osds.filter((o) => o.host === u.host).length;
+      if (u.kind === 'ceph' && mine > 0 && u.disks.length > mine)
+        out.push({ ...at, bad: true, what: 'odd', carry: u.disks.length, used: mine });
       const share = shareOf(u);
       if (share !== null && share >= fullAt(u.kind))
         out.push({ ...at, bad: true, what: 'full', percent: Math.round(share * 100) });

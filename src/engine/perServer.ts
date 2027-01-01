@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../model/noCable.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { guestVlans } from './guestVlans.ts';
@@ -160,6 +161,13 @@ export function portsOfNetwork(
 }
 
 /** The interface and the ports of every network of the plan, by server where they differ. */
+/** A link, and which of its ports have no cable on this server: they carry nothing. */
+function described(config: ProjectConfig, node: number, l: Link, locale: Locale): string {
+  const out = l.members.filter((m) => isWithoutCable(config, node, m.ref)).map((m) => m.name);
+  const { noCable } = MESSAGES[locale].engine.switchFaces;
+  return `${describeLink(l, locale)}${out.length > 0 ? `; ${out.join(', ')}: ${noCable}` : ''}`;
+}
+
 export function trafficPorts(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -168,19 +176,19 @@ export function trafficPorts(
 ): { a: RoleAssignment; iface: string; carrier: string }[] {
   const plans = new Map(allNodes(config).map((n) => [n.index, planForNode(config, n.index, plan)]));
   return plan.assignments.map((a) => {
-    const by = (text: (p: NetworkPlan, there: RoleAssignment) => string) =>
+    const by = (text: (p: NetworkPlan, there: RoleAssignment, node: number) => string) =>
       byServer(config, (node) => {
         const p = plans.get(node)!;
         const there = p.assignments.find((x) => x.role === a.role && x.vnet === a.vnet);
-        return there ? text(p, there) : '—';
+        return there ? text(p, there, node) : '—';
       });
     return {
       a,
       iface: by((_, there) => there.iface),
-      carrier: by((p, { link }) => {
+      carrier: by((p, { link }, node) => {
         if (link === 'mesh') return p.mesh ? meshText(p.mesh.ports.join(' + ')) : 'mesh';
         const l = p.links.find((x) => x.name === link);
-        return l ? describeLink(l, locale) : link;
+        return l ? described(config, node, l, locale) : link;
       }),
     };
   });
@@ -190,19 +198,19 @@ export function trafficPorts(
 export function netPorts(config: ProjectConfig, plan: NetworkPlan, locale: Locale) {
   const plans = new Map(allNodes(config).map((n) => [n.index, planForNode(config, n.index, plan)]));
   return plan.nets.map((n) => {
-    const by = (text: (p: NetworkPlan, there: PlanNet) => string) =>
+    const by = (text: (p: NetworkPlan, there: PlanNet, node: number) => string) =>
       byServer(config, (node) => {
         const p = plans.get(node)!;
         const there = p.nets.find((x) => x.id === n.id);
-        return there ? text(p, there) : '—';
+        return there ? text(p, there, node) : '—';
       });
     return {
       ...{ id: n.id, vlan: n.vlan, subnet: n.subnet || '—', mtu: 1500 },
       name: n.name || `VLAN ${n.vlan}`,
       iface: by((_, there) => there.iface),
-      carrier: by((p, { link }) => {
+      carrier: by((p, { link }, node) => {
         const l = p.links.find((x) => x.name === link);
-        return l ? describeLink(l, locale) : link;
+        return l ? described(config, node, l, locale) : link;
       }),
       addresses:
         rangeOf(allNodes(config).map((x) => netAddress(n, x)?.split('/')[0] ?? null)) ?? '—',

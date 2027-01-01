@@ -615,11 +615,14 @@ export const guests: Translation<typeof en> = {
     onNoServer: (host) =>
       `Zurzeit auf keinem Server: Er wurde von ${host} weggenommen. Seine Disks liegen auf einem Speicher, den es noch gibt. Ein Schritt der offenen Änderung holt ihn zurück. Leg ihn nicht neu an.`,
     onOldDisksGo: 'Zur Änderung',
+    onNoServerName: 'Jetzt auf keinem Server',
     text: {
       different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
       unread: 'Er sollte auf den Servern sein, aber seither wurden nicht alle gelesen.',
       draft: 'Nur eine Idee: Er zählt erst, wenn du ihn einplanst.',
       matches: 'Beim letzten Lesen entsprach der Server dem Projekt.',
+      matchesNoNet:
+        'Beim letzten Lesen entsprach der Server dem Projekt. Welches Netzwerk er nutzt, wurde nicht gelesen.',
     },
     planned: {
       later:

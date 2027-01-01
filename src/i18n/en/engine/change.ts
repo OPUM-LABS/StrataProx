@@ -80,7 +80,7 @@ export const change = {
     portsFree:
       'Nobody has entered which cable is in which port of the switch: take a free port of the right kind for each, note which one it is, and leave the cables that are there alone.',
     portsAbsent: (host: string, ports: string) =>
-      `The design has more ports than were read on ${host}: ${ports}. They are not in the table. If the new server does not have them either, take them out of the design first, else its script stops at them; if it has them, plug them in as the design says.`,
+      `Planned, and not read on ${host}: ${ports}. What is planned only is not in the table. If the new server does not have them either, take them out of the design first, else its script stops at them; if it has them, plug them in as the design says.`,
     portsBack:
       'Nobody has entered which cable is in which port of the switch: plug each one back where it was, and look at the labels before you pull one out.',
     title: (host: string) => `Join ${host} to the cluster`,
@@ -429,6 +429,8 @@ export const change = {
     outNow: (host: string) => `${host} is off, as it is out for the work on it.`,
     cephFollows: (what: string) =>
       `Ceph misses the disks of the server that is off: ${what}. It gets well once that one is back.`,
+    cephFollowsNew: (what: string) =>
+      `Ceph still misses the disks of the server that was replaced: ${what}. It gets well once the open change has put them in.`,
     readSays: (what: string) => `The last read of the servers says otherwise: ${what}.`,
     osdsNext: (host: string, has: number, want: number) =>
       `${has} of ${want} planned disks of ${host} are in Ceph: a step of this plan puts them in.`,

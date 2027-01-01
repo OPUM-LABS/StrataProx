@@ -65,6 +65,10 @@ export const home = {
       `“${change}” was cancelled, and ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers`,
     leftText:
       'Take it back by hand, or leave it on purpose. Then say on the page “Change” that it is settled.',
+    undone: (change: string, n: number) =>
+      `“${change}” was finished, and ${n === 1 ? '1 step of it was' : `${n} steps of it were`} not ticked`,
+    undoneText: (steps: string) =>
+      `${steps}. Once it is done, or not needed, say on the page “Change” that it is settled.`,
     refile: (change: string) => `File the documentation again: “${change}” changed the cluster`,
     refileText:
       'What was filed describes the cluster before it, and so does the emergency sheet on paper.',
@@ -72,7 +76,8 @@ export const home = {
     waits: (name: string, until: string) => `The change “${name}” waits until ${until}`,
   },
   facts: {
-    portsRead: (n: number) => `as designed; ${n} were read on a server`,
+    portsRead: (n: number) => `as designed; only ${n} per server were read`,
+    byDesign: (what: string) => `As designed: ${what}`,
     title: 'At a glance',
     planned: 'As it is designed',
     read: (at: string) => `Read on ${at}`,

@@ -1,3 +1,4 @@
+import { stepsFor } from './scriptFor.ts';
 import { zpoolCreate } from './storageCapacity.ts';
 import { nicSummary, nicSpeed } from './inventory.ts';
 import { onlyThere } from '../lib/onlyThere.ts';
@@ -31,6 +32,8 @@ import {
   siteOf,
 } from '../model/derive.ts';
 import {
+  afterLoss,
+  zfsReplication,
   storageDetails,
   disksOn,
   hasCeph,
@@ -42,7 +45,6 @@ import {
   planStorages,
   type PlanStorage,
   storageNodes,
-  isLocal,
 } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
@@ -827,6 +829,12 @@ const keptOf = (d: ServerFacts['disks'][number]): KeptDisk => ({
 });
 const keptLine = (d: KeptDisk): string => `#   ${d.label}${d.why ? ` (${d.why})` : ''}`;
 
+/** The plan with the customer in the names of its files and in them. */
+export function changePlanFor(plan: ChangePlan, whose: string, locale: Locale): ChangePlan {
+  const of = (steps: PlanStep[]) => stepsFor(steps, whose, locale);
+  return { ...plan, before: of(plan.before), change: of(plan.change), after: of(plan.after) };
+}
+
 export function buildChangePlan(
   design: ProjectConfig,
   change: Change,
@@ -864,7 +872,7 @@ export function buildChangePlan(
     if (!/^ha-manager add vm:100\b/.test(line)) return [line];
     const local = new Set(
       planStorages(target)
-        .filter((p) => isLocal(p))
+        .filter((p) => afterLoss(target, p) === 'gone')
         .map((p) => p.id),
     );
     const there = guests.filter((g) => !g.draft);
@@ -2696,9 +2704,13 @@ export function buildChangePlan(
     const where =
       before.storage.primary === 'local'
         ? 'local'
-        : before.storage.primary === 'zfs-replication'
-          ? 'replica'
-          : 'shared';
+        : before.storage.primary !== 'zfs-replication'
+          ? 'shared'
+          : zfsReplication(before) !== 'no'
+            ? 'replica'
+            : real.guestsOf(h)?.some((g) => onItsDisks(g).length === 0)
+              ? 'shared'
+              : 'local';
     const own = ownStorages(n);
     const others = otherDisksOf(n);
     const never = neverErase(own, others);
@@ -2802,6 +2814,10 @@ export function buildChangePlan(
             : s,
       ),
       ...(two && hadHa ? [resume('repair')] : []),
+      // Before Ceph: their disks need nothing of it, and new ones for it can take weeks to come.
+      ...(own.length > 0
+        ? [of('back', bringBack(h, stays.hostname, own, dead?.unsure === true, locale))]
+        : []),
       ...(cephBefore
         ? [cephStep([n], n.index <= 3 ? 0 : 3)].map((s) => ({
             ...s,
@@ -2827,9 +2843,6 @@ export function buildChangePlan(
               )
               .replaceAll('/dev/<disk>', '/dev/<CEPH-DISK>'),
           }))
-        : []),
-      ...(own.length > 0
-        ? [of('back', bringBack(h, stays.hostname, own, dead?.unsure === true, locale))]
         : []),
       ...(where !== 'local' && (moved?.length !== 0 || real.templatesOf(h).length > 0)
         ? [
@@ -2997,7 +3010,7 @@ export function buildChangePlan(
   function removeSteps(hosts: NodeInfo[]): PlanStep[] {
     const r = t.removeServer;
     const ha = isCluster(before) && before.cluster.haRequired;
-    const zfsRep = before.storage.primary === 'zfs-replication';
+    const zfsRep = before.storage.primary === 'zfs-replication' && zfsReplication(before) !== 'no'; // prettier-ignore
     const out: PlanStep[] = hosts.map((h) =>
       step(
         `change.remove.${h.hostname}.guests`,
@@ -3920,11 +3933,13 @@ export function buildChangePlan(
       return f && use ? f.disks.filter((d) => use.disks.includes(d.name)).map(diskLabel) : [];
     };
     const known = planStorages(before)
-      .filter((p) => isLocal(p) && (p.nodes ?? [n.index]).includes(n.index))
+      .filter((p) => afterLoss(before, p) === 'gone' && (p.nodes ?? [n.index]).includes(n.index))
       .map((p) => {
-        const place = p.main ? before.storage.local.place : before.storage.extra[p.index!]?.place;
+        const place = p.main
+          ? before.storage[p.kind === 'zfs-replication' ? 'zfs' : 'local'].place
+          : before.storage.extra[p.index!]?.place;
         const system = place === 'system';
-        const zfs = p.kind === 'local-zfs';
+        const zfs = p.kind === 'local-zfs' || p.kind === 'zfs-replication';
         const pool = pools.find((x) => x.storages.includes(p.id))?.name;
         return {
           id: p.id,
@@ -3994,7 +4009,7 @@ export function buildChangePlan(
   function onItsDisks(g: LiveGuest): string[] {
     const known = change.guests?.find((x) => x.id === g.id);
     const ids = known ? guestStorageIds(known) : [];
-    const own = planStorages(before).filter((p) => isLocal(p) || p.kind === 'local-zfs');
+    const own = planStorages(before).filter((p) => afterLoss(before, p) === 'gone');
     const on = own.filter((p) => ids.includes(p.id));
     // Without a word about it, a VM is on the main storage.
     return (on.length === 0 && ids.length === 0 ? own.filter((p) => p.main) : on).map((p) => p.id);
@@ -4012,11 +4027,14 @@ export function buildChangePlan(
   function localOf(g: LiveGuest): PlanStorage[] {
     const known = change.guests?.find((x) => x.id === g.id);
     const ids = known ? guestStorageIds(known) : [];
-    return planStorages(before).filter((p) => (isLocal(p) || p.kind === 'local-zfs') && ids.includes(p.id)); // prettier-ignore
+    return planStorages(before).filter((p) => afterLoss(before, p) === 'gone' && ids.includes(p.id)); // prettier-ignore
   }
   /** A storage only on servers that leave the cluster: it goes with them. */
   function leavesWith(p: PlanStorage): boolean {
-    return isLocal(p) && storageNodes(before, p).every((n) => gone.some((g) => g.index === n));
+    return (
+      afterLoss(before, p) === 'gone' &&
+      storageNodes(before, p).every((n) => gone.some((g) => g.index === n))
+    );
   }
 
   /** The guests that go elsewhere for a while and come back, and those that have to wait: by name. */

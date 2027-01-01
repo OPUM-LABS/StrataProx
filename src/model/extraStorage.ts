@@ -402,10 +402,25 @@ export function disksOn(config: ProjectConfig, p: PlanStorage, node: number): Di
  */
 export function zfsReplication(config: ProjectConfig): 'yes' | 'no' | 'unknown' {
   const { replicated } = config.storage.zfs;
+  // With the storage in one of several servers there is none it could be copied to.
+  if (nodeCountOf(config) > 1 && storageNodes(config).length === 1) return 'no';
   if (replicated !== undefined) return replicated ? 'yes' : 'no';
   return config.meta.running && config.meta.unread?.includes('read.replication')
     ? 'unknown'
     : 'yes';
+}
+
+/**
+ * Where the disks on a storage are when their server is gone: every server reaches them, another
+ * one has a copy, they were only there, or nobody knows. Only the first two let a guest start again.
+ */
+export function afterLoss(
+  config: ProjectConfig,
+  p: Pick<PlanStorage, 'kind'>,
+): 'reached' | 'copied' | 'gone' | 'unknown' {
+  if (isLocal(p)) return 'gone';
+  if (p.kind !== 'zfs-replication') return 'reached';
+  return ({ yes: 'copied', no: 'gone', unknown: 'unknown' } as const)[zfsReplication(config)];
 }
 
 /** The guests' disks are only on the server they run on. */

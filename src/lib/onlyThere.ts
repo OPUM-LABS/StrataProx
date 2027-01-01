@@ -1,11 +1,11 @@
-import { holdsDisks, isLocal, planStorages, storageNodes } from '../model/extraStorage.ts';
+import { afterLoss, holdsDisks, planStorages, storageNodes } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 
 /** Storages on disks that only this server has: when it leaves, they go with it. */
 export const onlyThere = (config: ProjectConfig, node: number): string[] =>
   planStorages(config)
-    .filter((p) => isLocal(p) || p.kind === 'local-zfs')
+    .filter((p) => afterLoss(config, p) === 'gone')
     .filter((p) => storageNodes(config, p).join() === String(node))
     .map((p) => p.id);
 

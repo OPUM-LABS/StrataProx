@@ -4,7 +4,7 @@ import { useShown } from '../store/asItRuns.ts';
 import { useProject } from '../store/projectStore.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { builtConfig } from './asBuilt.ts';
-import { evaluate, type Evaluation } from './rulesEngine.ts';
+import { evaluate, rulesDuring, type Evaluation } from './rulesEngine.ts';
 
 /** Live rule-engine result for the current project, in the UI language (recomputed only when inputs change). */
 export function useEvaluation(
@@ -22,8 +22,10 @@ export function useEvaluation(
   const locale = useLocale();
   const runs = useProject((s) => s.change?.before ?? s.asRuns);
   const before = other ? undefined : runs;
+  const change = useProject((s) => s.change);
+  const rules = useMemo(() => rulesDuring(change), [change]);
   return useMemo(
-    () => evaluate(config, acceptances, undefined, locale, servers, guests, moves, before),
-    [config, acceptances, locale, servers, guests, moves, before],
+    () => evaluate(config, acceptances, rules, locale, servers, guests, moves, before),
+    [config, acceptances, rules, locale, servers, guests, moves, before],
   );
 }

@@ -1,3 +1,4 @@
+import { Notice } from '../operation/Notice.tsx';
 import { ArrowRight, Building2, ChevronRight, Columns2, FolderInput, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -168,6 +169,7 @@ export function ProjectsView({
           </Button>
         </div>
       </header>
+      <Notice />
 
       <FirstStepsHint />
       {here.length > 0 && (

@@ -2,7 +2,7 @@ import { storageTargets } from '../../model/backupTargets.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { isMetro, isTwoSites, serversAt, siteName, SITE_LETTER } from '../../model/derive.ts';
-import { holdsDisks, planStorages } from '../../model/extraStorage.ts';
+import { zfsReplication, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { openQuestions } from '../confirm.ts';
 import { cephCapacity } from '../cephCapacity.ts';
@@ -229,7 +229,7 @@ export function overviewSvg(
             .filter(Boolean)
             .join('. '),
         }
-      : storage.primary === 'zfs-replication' && d.isCluster
+      : storage.primary === 'zfs-replication' && d.isCluster && zfsReplication(config) === 'yes'
         ? { title: t.ownTitle, text: t.replication }
         : storage.primary === 'local' || storage.primary === 'zfs-replication'
           ? {

@@ -142,14 +142,14 @@ export function UpdatesView({ only }: { only?: number }) {
       // Only its read is of use: that Ceph is as before.
       if (job.step === 'noout-off') return;
       // From now on it is off, and StrataProx asks until it is back.
-      if (job.step === 'off') return void (round && !round.away && setRound({ ...round, away: new Date().toISOString() })); // prettier-ignore
+      if (job.step === 'off') return void (round && !round.away && setRound({ ...round, away: job.startedAt })); // prettier-ignore
       if (!isPart(job)) return;
       if (job.step !== 'restart' && job.step !== 'update') return next();
       // What is read from its restart on is about the updated server.
       setFresh(job.read ? job.server : null);
       next(new Date(job.startedAt));
     },
-    (job) => job.step === 'noout-off' || ((job.step === 'empty' || job.step === 'back') && isPart(job)), // prettier-ignore
+    (job) => job.step === 'noout-off' || (job.step === 'off' && job.server === now) || ((job.step === 'empty' || job.step === 'back') && isPart(job)), // prettier-ignore
     (job) => {
       const part = job.at && PART_OF[job.at];
       if (!round || job.kind !== 'updates' || job.server !== now || !part) return;
@@ -781,6 +781,7 @@ function After({
   const still = out && nooutSet(servers);
   const finish = () => {
     if (still && !window.confirm(m.nooutStill)) return;
+    if (home && home.away.length > 0 && !window.confirm(t.finish.sure(home.away.join(', ')))) return; // prettier-ignore
     rememberRecordedBy(who.trim());
     if (count > 0 && !out)
       record('operate.updates', localDay(), {
@@ -812,6 +813,20 @@ function After({
             />
           ) : (
             <p className="text-sm">{t.finish.read}</p>
+          )}
+          {home && home.guests.length > 0 && (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {home.guests.map((g) => (
+                <li key={g.id}>
+                  <a
+                    href={toHash({ view: 'trouble', guest: g.id })}
+                    className="text-accent-700 underline underline-offset-2 dark:text-accent-400"
+                  >
+                    {t.finish.start(g.name || String(g.id))}
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
           <ReadLine primary={!home} />
         </>

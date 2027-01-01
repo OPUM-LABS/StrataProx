@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../../model/noCable.ts';
 import { TriangleAlert } from 'lucide-react';
 import { portCable, serversApart } from '../../engine/cables.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
@@ -114,6 +115,7 @@ export function PortSettings({
     ...plan.assignments.filter((a) => a.link === link.name && a.role !== 'vm' && !a.sharesAddressWith).map((a) => t.common.labels.trafficRole[a.role]), // prettier-ignore
     ...plan.nets.filter((n) => n.link === link.name).map((n) => n.name || `VLAN ${n.vlan}`),
   ];
+  const out = ports.filter((p) => isWithoutCable(config, node, p.ref)).map((p) => p.name);
   const byHand = apart || ports.some((p) => config.network.portSwitch?.[p.ref]);
   return (
     <>
@@ -153,6 +155,9 @@ export function PortSettings({
                 )}
               </select>
               {link.to && <p className={`mt-1 ${muted}`}>{s.lanes.routerText(servers)}</p>}
+              {out.length > 0 && (
+                <p className={`mt-1 ${muted}`}>{s.lanes.without(out.join(', '))}</p>
+              )}
             </>
           )}
         </Field>

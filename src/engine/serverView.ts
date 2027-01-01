@@ -46,6 +46,7 @@ export function serverViews(
   const online = Object.values(reads)
     .sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
     .find((f) => f.live.online !== null)?.live.online;
+  const inside = new Set(Object.values(reads).flatMap((f) => f.cluster?.nodes ?? []));
   const updates = serverUpdates(config, servers);
   const bmc = oobPlan(config, locale).ports;
   const racks = rackPlan(config, locale)?.racks ?? [];
@@ -62,7 +63,8 @@ export function serverViews(
       address: own ?? roleIp(plan, 'management', n) ?? null,
       addressRead: own !== undefined,
       bmc: bmc.find((p) => p.cabled && p.device === n.hostname && p.address)?.address ?? null,
-      online: online ? online.includes(host) : facts ? true : null,
+      // One that joined after the read was not off then: nobody has looked at it yet.
+      online: online ? (online.includes(host) ? true : inside.size > 0 && !inside.has(host) && !facts ? null : false) : facts ? true : null, // prettier-ignore
       guestGb: mine && mine.filter((g) => g.running).reduce((sum, g) => sum + g.memoryGb, 0),
       updates: updates.find((u) => u.node === n.index)?.updates ?? null,
       rack:

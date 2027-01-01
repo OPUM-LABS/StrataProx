@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../../model/noCable.ts';
 import { enteredAt, freeAddressIn, planDevices } from '../addressPlan.ts';
 import { networkLabel, routedNetworks } from '../router.ts';
 import { mtuDiffers } from '../perServer.ts';
@@ -192,6 +193,7 @@ export const networkRules: Rule[] = [
       const own = config.network.noCable;
       const found = new Map<string, { hosts: string[]; what: string; corosync: boolean; all: string }>(); // prettier-ignore
       const x = t.network['spof.single-uplink'];
+      let leftOut = true;
       for (const s of servers) {
         const same = s.plan === plan && !own?.[String(s.index)] && !config.network.nodeSwitches?.[String(s.index)]; // prettier-ignore
         const here = [
@@ -204,6 +206,10 @@ export const networkRules: Rule[] = [
           const key = `${link} (${what})`;
           const known = found.get(key) ?? { hosts: [], what, corosync, all: link };
           known.hosts.push(s.hostname);
+          // The other cable was left out: another switch for this one changes nothing.
+          const l = s.plan.links.find((y) => y.name === link);
+          const cabled = l?.members.filter((m) => !isWithoutCable(config, s.index, m.ref)).length;
+          if (!l || l.members.length < 2 || cabled !== 1) leftOut = false;
           found.set(key, known);
         }
       }
@@ -216,7 +222,9 @@ export const networkRules: Rule[] = [
         title: x.title(links),
         detail: list.some(everywhere)
           ? x.detail(config.cluster.haRequired && list.some((f) => f.corosync && everywhere(f)))
-          : x.detailApart,
+          : leftOut
+            ? x.detailLeftOut
+            : x.detailApart,
         inputs: {
           links: list.map((f) => (everywhere(f) ? f.all : `${f.hosts.join(', ')} ${f.all}`)).join(', '), // prettier-ignore
           redundantSwitches: true,

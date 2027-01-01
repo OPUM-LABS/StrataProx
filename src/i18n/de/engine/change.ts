@@ -78,7 +78,7 @@ export const change: Translation<typeof en> = {
     portsFree:
       'Niemand hat eingetragen, welches Kabel in welchem Port des Switches steckt: Nimm für jedes einen freien Port der richtigen Art, schreib auf, welcher es ist, und lass die Kabel, die schon stecken, in Ruhe.',
     portsAbsent: (host, ports) =>
-      `Die Planung hat mehr Ports, als auf ${host} gelesen wurden: ${ports}. Sie stehen nicht in der Tabelle. Hat der neue Server sie auch nicht, nimm sie zuerst aus der Planung, sonst bricht sein Skript bei ihnen ab; hat er sie, steck sie ein, wie die Planung es sagt.`,
+      `Geplant und auf ${host} nicht gelesen: ${ports}. Was nur geplant ist, steht nicht in der Tabelle. Hat der neue Server sie auch nicht, nimm sie zuerst aus der Planung, sonst bricht sein Skript bei ihnen ab; hat er sie, steck sie ein, wie die Planung es sagt.`,
     portsBack:
       'Niemand hat eingetragen, welches Kabel in welchem Port des Switches steckt: Steck jedes wieder dorthin, wo es war, und schau dir die Beschriftungen an, bevor du eines ziehst.',
     title: (host) => `${host} dem Cluster hinzufügen`,
@@ -425,6 +425,8 @@ export const change: Translation<typeof en> = {
     outNow: (host) => `${host} ist aus, weil daran gearbeitet wird.`,
     cephFollows: (what) =>
       `Ceph fehlen die Disks des Servers, der aus ist: ${what}. Sobald er zurück ist, wird es wieder gesund.`,
+    cephFollowsNew: (what) =>
+      `Ceph fehlen noch die Disks des ersetzten Servers: ${what}. Es wird gesund, sobald die offene Änderung sie eingesetzt hat.`,
     readSays: (what) => `Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
     osdsNext: (host, has, want) =>
       `${has} von ${want} geplanten Disks von ${host} sind in Ceph: Ein Schritt dieses Plans setzt sie ein.`,

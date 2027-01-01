@@ -1,4 +1,4 @@
-import { leftKey, logLines } from '../../engine/changeLog.ts';
+import { isUndone, leftKey, logLines } from '../../engine/changeLog.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeLog } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -41,7 +41,7 @@ export function ChangeHistory() {
                 {logLines(h, locale, points?.[leftKey(h)]).join(' · ')}
               </p>
               {/* What is still done on the servers, or was said to be settled by mistake. */}
-              {!!h.left && (
+              {(!!h.left || isUndone(h)) && (
                 <Button
                   className="w-fit"
                   onClick={

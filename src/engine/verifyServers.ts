@@ -633,7 +633,7 @@ export function verifyServers(
     }
 
     // The ZFS pool of the guests, and its storage in Proxmox VE.
-    if (primary === 'zfs-replication' && (zfs.place === 'own' || bootDisk === 'zfs-mirror')) {
+    if (zfsMain && storageNodes(config).includes(node.index)) {
       const step = 'storage.zfs-pools';
       const id = mainStorageId(config);
       const pools = f.setup?.zpools;

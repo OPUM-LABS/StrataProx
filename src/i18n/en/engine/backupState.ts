@@ -2,6 +2,8 @@
 export const backupState = {
   withDay: (guest: string, day: string) => `${guest}: ${day}`,
   none: (guests: string) => `In a backup job, but no backup is there: ${guests}`,
+  noneOff: (guests: string) =>
+    `On a server that is off, and without any backup: ${guests}. Their disks in it are all there is.`,
   soon: (guests: string) =>
     `In a backup job since a short while, the first backup comes with its next run: ${guests}`,
   old: (guests: string) => `The newest backup is too old: ${guests}`,

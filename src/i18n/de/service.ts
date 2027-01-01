@@ -5,7 +5,7 @@ export const service: Translation<typeof en> = {
   signOut: 'Abmelden',
   signedOut: {
     title: 'Du bist abgemeldet',
-    text: 'Die Anmeldung ist abgelaufen, StrataProx wurde neu gestartet, oder die Administration hat deinen Zugriff geändert. Bis du dich neu anmeldest, wird nichts mehr gespeichert; was noch nicht gesendet wurde, ist weiterhin in diesem Browser.',
+    text: 'Du hast dich in einem anderen Tab abgemeldet, die Anmeldung ist abgelaufen, StrataProx wurde neu gestartet, oder die Administration hat deinen Zugriff geändert. Bis du dich neu anmeldest, wird nichts mehr gespeichert; was noch nicht gesendet wurde, ist weiterhin in diesem Browser.',
     again: 'Neu anmelden',
   },
   activity: {

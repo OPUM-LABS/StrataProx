@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ArrowRight, CircleCheck, CircleHelp } from 'lucide-react';
 import {
   answerOf,
@@ -5,6 +6,7 @@ import {
   openQuestions,
   questionOptions,
   questionSetting,
+  withSeenAnswers,
   type Answer,
 } from '../../engine/confirm.ts';
 import { chapterOn } from '../../engine/report/build.ts';
@@ -22,7 +24,11 @@ import { useDocumentConfig } from './useReport.ts';
  * document; without an answer the document says that it is not confirmed.
  */
 export function OpenQuestions() {
-  const config = useDocumentConfig();
+  const asked0 = useDocumentConfig();
+  const servers = useProject((s) => s.servers);
+  const tests = useProject((s) => s.restoreTests);
+  // The document takes what the servers said for an answer: here it is none to be asked any more.
+  const config = useMemo(() => withSeenAnswers(asked0, servers, tests), [asked0, servers, tests]);
   const answer = useProject((s) => s.answerQuestion);
   const t = useT();
   const d = t.output.docs.questions;
@@ -30,6 +36,7 @@ export function OpenQuestions() {
   const asked = askedQuestions(config, (id) => chapterOn(config.report, id, true));
   const planned = plannedAnswers(config, t);
   const all = new Set(openQuestions(config));
+  const before = new Set(openQuestions(asked0));
   const left = asked.filter((id) => all.has(id)).length;
   if (asked.length === 0) return null;
   return (
@@ -56,6 +63,11 @@ export function OpenQuestions() {
                 />
                 <span>
                   {c.questions[id].question}
+                  {before.has(id) && !all.has(id) && (
+                    <span className="block text-xs text-slate-600 dark:text-slate-400">
+                      {d.seen}
+                    </span>
+                  )}
                   {planned[id] && (
                     <span className="block text-xs text-slate-600 dark:text-slate-400">
                       {d.planned(planned[id])}

@@ -22,11 +22,14 @@ export function EditsWindow({
   before,
   count,
   onDiscard,
+  onVersions,
   onClose,
 }: {
   before: ProjectConfig;
   count: number;
   onDiscard: () => void;
+  /** To what was before these edits; missing = StrataProx keeps none. */
+  onVersions?: () => void;
   onClose: () => void;
 }) {
   const s = useT().app.undo;
@@ -82,6 +85,11 @@ export function EditsWindow({
       <p className="text-sm">
         {settings.length + order.length === 0 ? s.noDifference : s.changesText}
       </p>
+      {onVersions && (
+        <Button variant="ghost" className="w-fit" onClick={onVersions}>
+          {s.versions}
+        </Button>
+      )}
       {settings.length > 0 && (
         <section className="text-sm">
           <h3 className="mb-1 font-semibold">{s.settings}</h3>

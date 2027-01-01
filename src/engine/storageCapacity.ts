@@ -165,9 +165,10 @@ export function mainSpace(
   return config.storage.primary === 'ceph' ? cephCapacity(config) : storageCapacity(config);
 }
 
-/** The main storage in words; a single server replicates to nobody. */
+/** The main storage in words; copies are only named where they are made. */
 export const mainStorageLabel = (config: ProjectConfig, m: Messages): string =>
-  config.storage.primary === 'zfs-replication' && config.cluster.deployment === 'standalone'
+  config.storage.primary === 'zfs-replication' &&
+  (config.cluster.deployment === 'standalone' || zfsReplication(config) !== 'yes')
     ? m.common.labels.zfsAlone
     : m.common.labels.primaryStorage[config.storage.primary];
 

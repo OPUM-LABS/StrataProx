@@ -83,7 +83,7 @@ export const cluster: Translation<typeof en> = {
     label: 'VMs starten von selbst auf einem anderen Server',
     title: 'Die Hochverfügbarkeit ist aus',
     detail:
-      'Fällt ein Server aus, stehen seine VMs still, bis sie jemand von Hand auf einem anderen startet. Mit dem Speicher dieser Planung könnten sie dort innert Minuten von selbst starten: Schalte sie für die wichtigen ein, oder nimm es in Kauf, wenn immer jemand erreichbar ist.',
+      'Fällt ein Server aus, stehen seine VMs still, bis sie jemand von Hand auf einem anderen startet. Mit dem Speicher dieser Planung könnten sie dort innert Minuten von selbst starten, ausser denen mit einer Disk in nur einem Server: Schalte sie für die wichtigen ein, oder nimm es in Kauf, wenn immer jemand erreichbar ist.',
   },
   'windows.edition': {
     label: 'Die Edition von Windows Server passt zur Zahl der VMs',

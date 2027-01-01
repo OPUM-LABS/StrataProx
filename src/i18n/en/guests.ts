@@ -612,11 +612,14 @@ export const guests = {
     onNoServer: (host: string) =>
       `On no server now: it was taken off ${host}. Its disks are on a storage that is still there. A step of the open change brings it back. Do not create it anew.`,
     onOldDisksGo: 'To the change',
+    onNoServerName: 'On no server now',
     text: {
       different: 'The project and the server do not say the same. Which one is right?',
       unread: 'It should be on the servers, but not all of them have been read since.',
       draft: 'Only an idea: it does not count until you plan it.',
       matches: 'As last read, the server has what the project says.',
+      matchesNoNet:
+        'As last read, the server has what the project says. Which network it uses was not read.',
     },
     planned: {
       later: 'Only in this project so far. It can be created once the servers are set up.',

@@ -78,6 +78,15 @@ const ONLY_NOW = new Set(['live.ceph-monitors']);
 export const scored = (f: Pick<Finding, 'ruleId'>): boolean =>
   !SAID_BY_READ.has(f.ruleId) && !ONLY_NOW.has(f.ruleId);
 
+/**
+ * While a dead server is replaced, its monitor is missing until a step of that change makes the new
+ * one: no fault of its own. Undefined = all rules.
+ */
+export const rulesDuring = (
+  change: { repair?: { kind: string } | undefined } | undefined,
+): readonly Rule[] | undefined =>
+  change?.repair?.kind === 'server' ? registry.filter((r) => !ONLY_NOW.has(r.id)) : undefined;
+
 /** An accepted risk costs half, in whole points, so the sum on the page adds up. */
 export const acceptedPenalty = (severity: Severity): number => Math.ceil(PENALTY[severity] / 2);
 

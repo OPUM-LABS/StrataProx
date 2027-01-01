@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { lineText, toOrder } from '../../engine/billOfMaterials.ts';
 import { orderOfChange } from '../../lib/orderOfChange.ts';
 import { changedSince } from '../../engine/changeGuests.ts';
 import { DEFAULT_SAFETY_MINUTES } from '../../engine/netback.ts';
@@ -44,6 +46,11 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const storage = plan.items.flatMap((i) => (i.kind === 'storage' ? [i] : []));
   /** Only what is really a step below is announced. */
   const perServer = plan.change.some((s) => /^change\.net(-last)?\./.test(s.id));
+  /** With the disks as they were read and the models somebody has entered: the same as in its files. */
+  const wanted = useMemo(
+    () => toOrder(orderOfChange(change, { config, servers, guests }, locale)),
+    [change, config, servers, guests, locale],
+  );
   return (
     <div>
       <p className="mt-3 text-sm">
@@ -141,15 +148,15 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
           ))}
         </>
       )}
-      {plan.order.length > 0 && (
+      {wanted.length > 0 && (
         <>
           <h3 id="change-order" className="mt-3 text-sm font-semibold">
             {c.order}
           </h3>
           <ul className="mt-1 list-disc pl-5 text-sm">
-            {plan.order.map((l) => (
+            {wanted.map((l) => (
               <li key={l.id}>
-                {l.count}× {l.item}
+                {l.count}× {lineText(l)}
               </li>
             ))}
           </ul>

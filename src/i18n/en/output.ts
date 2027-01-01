@@ -162,6 +162,8 @@ export const output = {
       pass: 'Passed',
       skip: 'Not done',
       skipWhy: 'A test that nobody can do here: write the reason above, then “Not done”.',
+      neverOff: (host: string, days: number) =>
+        `As last read, ${host} has been running for ${days} days: it was not off for this test. Delete the result, or do the test.`,
       whichRestore:
         'No restore is on record here. If you have restored something by hand, write in the note what it was and that it worked. Otherwise test one first: Operation → Backup & loss → “Test a restore”.',
       notKept: 'The note is kept once you choose one of these.',
@@ -542,7 +544,7 @@ export const output = {
     show: 'Show the list',
     fileName: 'order',
     open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
-    openText: 'Nobody can order these before they are decided.',
+    openText: 'To be decided or asked before anybody orders.',
     decide: 'Decide',
     inEach: (total: number) => `in each server; ${total} in all`,
     model: 'Model (optional)',
@@ -563,7 +565,8 @@ export const output = {
       perYear: 'Per year',
       listPrice: (sum: string) => `plus ${sum} per year for the subscriptions, list price in euros`,
       none: 'No price entered yet.',
-      missing: (n: number, all: number) => `${n} of ${all} lines have no price yet.`,
+      missing: (n: number, all: number, names: string) =>
+        `${n} of ${all} lines have no price yet${names ? `: ${names}` : ''}.`,
       page: 'To the summary on one page',
     },
     nothing: 'Nothing to order',
@@ -877,7 +880,7 @@ export const output = {
         updates: (host: string) =>
           `It is the turn of ${host}. Its guests may be elsewhere, and Ceph may be told not to repair.`,
         maintenance: (host: string) =>
-          `${host}: its guests are elsewhere, and Ceph may be told not to repair.`,
+          `${host} is out for the work on it. Its guests may be elsewhere or off, and Ceph may be told not to repair.`,
         nicNames: (host: string) => `It is the turn of ${host}. Its guests may be elsewhere.`,
         restore: (guest: string, begun?: false) =>
           begun === false
@@ -945,6 +948,7 @@ export const output = {
         'The servers do not tell these. Your answer goes into the document; without one, it says “not confirmed” there. Only what the chosen chapters mention is asked.',
       setting: 'Go to setting',
       planned: (value: string) => `In the design: ${value}`,
+      seen: 'Known from the last read.',
     },
     help: {
       title: 'Who helps',
@@ -1083,6 +1087,7 @@ export const output = {
         until: 'By when',
         settled: 'It is settled',
         accepted: 'accepted',
+        unchecked: 'Not checked yet:',
         past: 'This day is over: enter one that is still to come.',
         forAll: (n: number) => `Enter it for the ${n} that lack it`,
       },
@@ -1097,6 +1102,12 @@ export const output = {
         `This is still open, and whoever signs should know it:\n\n${what}\n\nSign all the same?`,
       isSigned: 'It is signed',
       signedOn: (day: string) => `Signed on ${day}.`,
+      unsign:
+        'Take the signature back? StrataProx then forgets the signed text, and the next one that is signed is that of its own day. Download the signed text first if you want to keep it.',
+      movedDraft: (at: string) =>
+        `The project has changed since this record was downloaded (${at}). What gets signed is the downloaded one: download it again if it is not signed yet.`,
+      movedSigned: (at: string) =>
+        `The project has changed since the signed text was made (${at}). The signed one stays as it is; “of today” shows how it is now.`,
       items: {
         change: {
           title: 'Open change',

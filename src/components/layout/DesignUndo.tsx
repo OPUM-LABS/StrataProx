@@ -112,6 +112,12 @@ export function DesignUndo({ current }: { current: DesignPage }) {
         <EditsWindow
           before={before}
           count={count}
+          {...(versions && {
+            onVersions: () => {
+              setBefore(null);
+              setOlder(true);
+            },
+          })}
           onDiscard={() => {
             designHistory.discard();
             setSaid(s.discarded);
@@ -119,6 +125,7 @@ export function DesignUndo({ current }: { current: DesignPage }) {
           onClose={() => setBefore(null)}
         />
       )}
+      <p className="px-2 text-[13px] text-slate-600 dark:text-slate-400">{s.saved}</p>
       <span aria-live="polite" className="sr-only">
         {said}
       </span>

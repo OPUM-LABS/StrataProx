@@ -48,6 +48,7 @@ function sample(
       config.security.admins = ['alice', 'bob'];
       // Ceph and ZFS need them, and a supplier has to read it.
       config.storage.dataSsd = 'enterprise';
+      config.storage.bootSsd = 'enterprise';
       config.security.sshKeysOnly = true;
       config.notifications.mailto = 'admin@example.com';
       // A finished sample asks nothing: its addresses are meant to be so.

@@ -440,7 +440,14 @@ function WithoutBackup() {
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const before = useProject((s) => s.change?.before ?? s.config);
-  const off = useMemo(() => offNow(servers), [servers]);
+  const change = useProject((s) => s.change);
+  const off = useMemo(() => {
+    const out = new Set(offNow(servers));
+    // The one a repair is about is dead, also where nobody has read the servers since.
+    const dead = change?.repair?.kind === 'server' ? servers[String(change.repair.node)] : undefined; // prettier-ignore
+    if (dead && dead.collectedAt < change!.startedAt) out.add(dead.host);
+    return out;
+  }, [servers, change]);
   // The last run that failed leaves a guest with an old backup only.
   const all = (cover ?? []).filter((c) => c.job === false || c.newest === null || c.missed);
   // Nobody can save what is on a server that is off.

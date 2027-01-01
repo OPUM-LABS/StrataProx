@@ -10,6 +10,7 @@ export const app = {
     nothing: 'Nothing to undo since the project was opened here.',
     /** In place of the edits, while there are none. */
     versions: 'Older versions',
+    saved: 'Every change is saved at once.',
     undoOf: (step: string) => `Undo the last change under ${step}`,
     redoOf: (step: string) => `Make the change under ${step} again`,
     discard: (n: number) => (n === 1 ? 'Discard 1 change' : `Discard ${n} changes`),
@@ -52,6 +53,8 @@ export const app = {
   },
   taken: (name: string, now: string) =>
     `“${name}” was deleted in another tab. This tab shows “${now}” now.`,
+  changedElsewhere: (name: string) =>
+    `“${name}” was changed in another tab. This page shows it as it is now.`,
   disclaimer: {
     title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
     data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',

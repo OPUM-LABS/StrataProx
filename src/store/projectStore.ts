@@ -473,7 +473,8 @@ export interface ProjectState extends ProjectData {
    * Ends the change: the target stays the project. Returns the project as it was before
    * (to keep as a variant), or null when no change is open.
    */
-  finishChange: (beforeName: string, open?: number, facts?: string[]) => ProjectData | null;
+  /** `undone`: the titles of steps nobody ticked. */
+  finishChange: (beforeName: string, open?: number, facts?: string[], undone?: string[]) => ProjectData | null; // prettier-ignore
   /** What the user writes about a finished change, by its place in the history. */
   setHistoryNote: (index: number, note: string) => void;
 
@@ -1820,6 +1821,10 @@ export function createProjectStore(
                       ].slice(-MAX_HISTORY),
                     }
                   : {};
+              // Nothing was done and the design is as before: the rescue file is as good as it was.
+              const file = s.ready?.file;
+              if (file && done.length === 0 && file >= before.meta.updatedAt)
+                Object.assign(back, { ready: { ...s.ready, file: meta.updatedAt } });
               const goesOn = resumed(back, s.change, done);
               if (goesOn) return { ...back, ...history, ...goesOn };
               // Prepared before it was started: so it is again, with what was edited since.
@@ -1842,7 +1847,7 @@ export function createProjectStore(
                 i === index ? { ...h, note: note.slice(0, 2000) } : h,
               ),
             })),
-          finishChange: (beforeName, open = 0, facts = []) => {
+          finishChange: (beforeName, open = 0, facts = [], undone = []) => {
             const s = get();
             if (!s.change || s.preparing) return null;
             const at = now().toISOString();
@@ -1896,7 +1901,7 @@ export function createProjectStore(
               history: [
                 ...(s.history ?? []),
                 {
-                  ...changeLog(s.config, s.change, at, open, facts),
+                  ...changeLog(s.config, s.change, at, open, facts, undone),
                   // What was filed describes the cluster before it.
                   ...(s.recordSigned || isDone(s.checklistState, FILED)
                     ? { unfiled: true as const }

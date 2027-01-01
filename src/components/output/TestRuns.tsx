@@ -1,3 +1,5 @@
+import { Banner } from '../ui/Banner.tsx';
+import { neverOff } from '../../lib/neverOff.ts';
 import { RESTORE_TEST } from '../../engine/asRead.ts';
 import { useState } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
@@ -95,6 +97,9 @@ function TestRun({
   const t = useT().output.view.tests;
   const record = useProject((s) => s.recordTest);
   const clear = useProject((s) => s.clearTest);
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const odd = result && neverOff(step.key, result.at, config, servers);
   const [note, setNote] = useState(result?.note ?? '');
   /** Of a restore StrataProx knows by itself: said by hand, it has to be said which one. */
   const restored = useProject((s) => (s.restoreTests?.done.length ?? 0) > 0);
@@ -129,6 +134,7 @@ function TestRun({
         </div>
       )}
       {step.test && part(t.recover, step.test.recover)}
+      {passed && odd && <Banner tone="warning" title={t.neverOff(odd.host, odd.days)} />}
       {!passed && result && <p className="text-sm font-medium">{t.again}</p>}
       <Field label={t.note} hint={t.noteHint}>
         {(id, hint) => (

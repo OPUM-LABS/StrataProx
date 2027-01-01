@@ -6,7 +6,7 @@ import { modelOfSwitch, oneSwitch, ownsSwitch } from '../model/order.ts';
 import { plugName } from './plugs.ts';
 import { portKinds, switchFaces } from './switchFaces.ts';
 import { ownModels, serverLine, SERVERS_LINE } from '../model/hardware.ts';
-import { ssdClasses } from './ssdWear.ts';
+import { asksBootSsd, ssdClasses } from './ssdWear.ts';
 import type { DiskSet, SsdClass } from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -124,7 +124,10 @@ export interface BomLine {
    * larger backup server is another article, and what was said of the first one is not true of it.
    */
   key?: string;
-  /** What is not decided about it, where its name does not say so. */
+  /**
+   * What is not decided about it, where its name does not say so. Without `open` it is a question
+   * for the dealer, which nothing in the design can answer.
+   */
   ask?: string;
   /** Something about it is not decided: the setting, or a cable on the page of the list. */
   open?: { step: WizardStep; field: string } | 'cable';
@@ -337,7 +340,7 @@ export function billOfMaterials(
       sum(perServer),
       rdma ? t.rdmaNicPorts(speed(s), plug) : t.nicPorts(speed(s), plug),
       [spread(perServer), jackOpen(config) && s === '10G' && t.jackOpen, slower.has(s) && t.alsoAt([...slower.get(s)!].map(speed).join(', '))].filter(Boolean).join('; '), // prettier-ignore
-      { perServer: perServer, ...(s === '10G' && openJack) },
+      { perServer: perServer, ...(s === '10G' && openJack), ...(slower.has(s) && { needs: t.alsoAt([...slower.get(s)!].map(speed).join(', ')) }) }, // prettier-ignore
     );
   const { bootDisk, local } = config.storage;
   /** LVM-thin or a directory on disks nobody has described: one line says that they are needed. */
@@ -357,15 +360,21 @@ export function billOfMaterials(
       ? {}
       : { open: { step: 'storage', field: onBoot?.main ? 'storage.zfs.systemDiskTb' : 'storage.bootDiskGb' } }; // prettier-ignore
   const bootIs = bootGb > 0 ? { is: `${bootGb}` } : {};
+  /** Without it a supplier offers any, as with the disks of the VMs. */
+  const bootAsk: Pick<BomLine, 'open' | 'ask'> =
+    asksBootSsd(config) && !ssd.boot && !isHomelab(config)
+      ? { open: bootOpen.open ?? { step: 'storage', field: 'storage.bootSsd' }, ask: t.askClass }
+      : {};
   const bootSsd = classed(t.bootSsd(bootSize), ssd.boot);
   if (bootDisk === 'zfs-mirror')
     add('boot', 'servers', 2 * n, bootSsd, t.bootMirror, {
       ...inServers(2),
       ...bootOpen,
+      ...bootAsk,
       ...bootIs,
     });
   else if (bootDisk === 'single')
-    add('boot', 'servers', n, bootSsd, t.bootSingle, { ...inServers(1), ...bootOpen, ...bootIs });
+    add('boot', 'servers', n, bootSsd, t.bootSingle, { ...inServers(1), ...bootOpen, ...bootAsk, ...bootIs }); // prettier-ignore
   else
     add('boot', 'servers', n, t.bootKit(bootSize), t.bootKitReason, {
       ...inServers(1),
@@ -549,6 +558,25 @@ export function billOfMaterials(
     /** The switch that is there, for a supplier who has never seen the design. */
     const there = (sw: SwitchPorts) =>
       [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)), modelOfSwitch(config, sw.index), ...entered(sw.index, false)].filter(Boolean).join(', '); // prettier-ignore
+    /**
+     * What it has to have, what goes into it, and what it has to work with. In one list, somebody
+     * who buys one adds up ports that are the same ones.
+     */
+    const switchSays = (
+      must: string[],
+      also: string[],
+      used: string[],
+      rest: string[],
+      known = must.length > 0,
+    ) =>
+      // prettier-ignore
+      known
+        ? [
+            t.switchMust([...must, ...also].map((x) => x.replace(/^(?:with|mit) /, '')).join('; ')),
+            t.switchUsed(used.map((x) => x.replace(/^(?:plus|dazu) /, '')).join('; ')),
+            ...rest.map((x) => `${x.charAt(0).toUpperCase()}${x.slice(1)}.`),
+          ].join(' ')
+        : [...must, used[0]!, ...also, ...used.slice(1), ...rest].join('; ');
     /** Two switches are bought for it or not: nobody can order them before that is known. */
     const asOneUnknown: Pick<BomLine, 'open' | 'ask'> = asOneOpen(config)
       ? {
@@ -563,21 +591,23 @@ export function billOfMaterials(
       'network',
       swCount,
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
-      [
+      switchSays(
         // What to buy comes first: whoever reads the paper stops there.
-        ...alike.flatMap((s) => entered(s.index, swCount > 1)),
-        t.switchPorts(listed(kinds), swCount),
+        alike.flatMap((s) => entered(s.index, swCount > 1)),
         // One that cannot route would be the wrong one, whatever ports it has.
-        ...(config.network.router?.kind === 'switch' ? [t.switchRoutes] : []),
-        // Where the ports are entered, each cable is looked at by itself.
-        ...(copper && fast && !alike.every((s) => config.switchFaces?.faces[switchId(s.index)]) ? [t.switchCopper(copper)] : []), // prettier-ignore
-        ...(others ? [t.switchOthers(others, swCount)] : []),
-        ...(devices(bought, true) ? [t.switchRouter(devices(bought, true), swCount)] : []), // prettier-ignore
-        ...(oobMost ? [t.oobPorts(oobMost)] : []),
-        ...(oneThere ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : []), // prettier-ignore
-        ...between(alike[0]?.index),
-        t.switchUplinks,
-      ].join('; '),
+        config.network.router?.kind === 'switch' ? [t.switchRoutes] : [],
+        [
+          t.switchPorts(listed(kinds), swCount),
+          // Where the ports are entered, each cable is looked at by itself.
+          ...(copper && fast && !alike.every((s) => config.switchFaces?.faces[switchId(s.index)]) ? [t.switchCopper(copper)] : []), // prettier-ignore
+          ...(others ? [t.switchOthers(others, swCount)] : []),
+          ...(devices(bought, true) ? [t.switchRouter(devices(bought, true), swCount)] : []), // prettier-ignore
+          ...(oobMost ? [t.oobPorts(oobMost)] : []),
+          ...between(alike[0]?.index),
+          t.switchUplinks,
+        ],
+        oneThere ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : [], // prettier-ignore
+      ),
       { ...asOneUnknown, as: [...new Set(alike.map((s) => socketsAre(s.index)))].join('|'), ports: [...new Set(alike.flatMap((s) => entered(s.index, false)))].join('; ') }, // prettier-ignore
     );
     // The one that is there keeps a line of its own: what is said of it is never said of the other.
@@ -594,17 +624,20 @@ export function billOfMaterials(
         'network',
         1,
         acts ? t.switchesRedundant : t.switch,
-        [
-          switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)),
-          ...entered(sw.index, false),
-          ...(mine.size > 0 ? [t.switchPorts(listed(mine), 1)] : []),
-          ...(devices((i) => i === sw.index) ? [t.switchOthers(devices((i) => i === sw.index), 1)] : []), // prettier-ignore
-          ...(devices((i) => i === sw.index, true) ? [t.switchRouter(devices((i) => i === sw.index, true), 1)] : []), // prettier-ignore
-          ...(sw.oob ? [t.oobPorts(sw.oob)] : []),
-          ...(oneThere && !ownsSwitch(config, sw.index) ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : []), // prettier-ignore
-          ...between(sw.index),
-          t.switchUplinks,
-        ].join('; '),
+        switchSays(
+          [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)), ...entered(sw.index, false)], // prettier-ignore
+          [],
+          [
+            ...(mine.size > 0 ? [t.switchPorts(listed(mine), 1)] : []),
+            ...(devices((i) => i === sw.index) ? [t.switchOthers(devices((i) => i === sw.index), 1)] : []), // prettier-ignore
+            ...(devices((i) => i === sw.index, true) ? [t.switchRouter(devices((i) => i === sw.index, true), 1)] : []), // prettier-ignore
+            ...(sw.oob ? [t.oobPorts(sw.oob)] : []),
+            ...between(sw.index),
+            t.switchUplinks,
+          ],
+          oneThere && !ownsSwitch(config, sw.index) ? [t.switchOther(there(both.find((s) => !missing.includes(s))!), switchesActAsOne(config) || asOneOpen(config))] : [], // prettier-ignore
+          entered(sw.index, false).length > 0,
+        ),
         sw.index < 2 ? { ...(owned(sw.index) ? {} : { as: socketsAre(sw.index) }), switch: sw.index, ports: entered(sw.index, false).join('; '), there: isThereAlready(config, 'network') || ownsSwitch(config, sw.index), ...(ownsSwitch(config, sw.index) ? {} : asOneUnknown) } : {}, // prettier-ignore
       );
     }
@@ -621,7 +654,7 @@ export function billOfMaterials(
 
   // Cables of one kind are one line, whatever they are for; so are the transceivers.
   const cables = new Map<string, { item: string; open: boolean; jack: boolean; uses: [number, string][] }>(); // prettier-ignore
-  const modules = new Map<string, { count: number; reason: string }>();
+  const modules = new Map<string, { count: number; reason: string; ask: string }>();
   const cable = (count: number, c: Cable, name: string, key: string, use: string) => {
     const length = c.lengthM > 0 ? `${num(c.lengthM)} m` : t.lengthOpen;
     const id = `cable-${key}-${c.lengthM}`;
@@ -632,8 +665,9 @@ export function billOfMaterials(
     else known.uses.push([count, use]);
     cables.set(id, known);
   };
-  const optics = (name: string, count: number, reason: string) =>
+  const optics = (name: string, count: number, reason: string, ask = '') =>
     modules.set(name, {
+      ask: [...new Set([modules.get(name)?.ask, ask].filter(Boolean))].join(' '),
       count: (modules.get(name)?.count ?? 0) + count,
       reason: [...new Set([modules.get(name)?.reason, reason].filter(Boolean))].join('; '),
     });
@@ -665,13 +699,18 @@ export function billOfMaterials(
   // An RJ45 cable at a slot of a server: that one needs a module, too; between two servers, both.
   for (const at of NIC_SPEEDS) {
     const slots = runs.filter((r) => r.cable.module && r.speed === at).reduce((sum, r) => sum + r.count * (r.use === 'mesh' ? 2 : 1), 0); // prettier-ignore
-    if (slots > 0) optics(copperModule(at), slots, t.serverModuleReason(slots));
+    if (slots > 0) optics(copperModule(at), slots, t.serverModuleReason(slots), t.askModules);
   }
   // An RJ45 cable in a slot of a switch: the module goes there.
   for (const f of drawn)
     for (const at of ['10G', '1G'] as const) {
       const here = f.ports.filter((p) => p.misfit === 'module' && (p.cable?.speed === '10G') === (at === '10G')).length; // prettier-ignore
-      if (here > 0) optics(copperModule(at), here, t.copperModuleReason(here, f.title));
+      if (here === 0) continue;
+      // The switch itself may be on no line any more: whoever sells the module has to know which it is.
+      const index = switchIndex(f.id);
+      const model = modelOfSwitch(config, index);
+      const unknown = ownsSwitch(config, index) && model === '';
+      optics(copperModule(at), here, t.copperModuleReason(here, model ? `${f.title} (${model})` : f.title), unknown ? t.askWhichSwitch(f.title) : ''); // prettier-ignore
     }
   const fabrics = fibreChannel(config);
   // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.
@@ -731,8 +770,8 @@ export function billOfMaterials(
       [...uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)), ...(jack ? [t.jackOpen] : []), ...(unfit(id) ? [t.cableUnfit(unfit(id))] : [])].join('; '), // prettier-ignore
       jack ? openJack : unfit(id) ? { open: { step: 'network', field: 'network.have' }, ask: t.askJack } : open ? { open: openAt } : {}, // prettier-ignore
     );
-  for (const [name, { count, reason }] of modules)
-    add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason); // prettier-ignore
+  for (const [name, { count, reason, ask }] of modules)
+    add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason, ask ? { ask } : {}); // prettier-ignore
 
   // ---- What goes from one room to the other: more than patch cables where these are buildings
   if (between?.lines.length && config.rooms.between?.way !== 'direct') {
@@ -756,7 +795,7 @@ export function billOfMaterials(
     const strips = racks.racks.map((r) => stripsOf(config, racks, r));
     const most = Math.max(0, ...strips.map((x) => x.outlets));
     add('pdu', 'rack', sum(strips.map((x) => x.count)), t.pdu(most), t.pduReason(strips.some((x) => x.count > 1), config.power.ups)); // prettier-ignore
-    add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key) && !isHere(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason); // prettier-ignore
+    add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key) && !isHere(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason(inRacks.some((x) => isHere(x.key)))); // prettier-ignore
   }
   // On a table the devices need power all the same.
   if (config.racks?.use === 'none')
@@ -795,7 +834,7 @@ export function billOfMaterials(
     for (const r of its) by.set(`${speed(r.speed)} ${connector(r.cable.kind, r.speed)}`, (by.get(`${speed(r.speed)} ${connector(r.cable.kind, r.speed)}`) ?? 0) + r.count); // prettier-ignore
     const said = by.size > 0 && t.hostPorts([...by].map(([k, n]) => `${n} × ${k}`).join(', '));
     // Taken from the switches they go into; nobody builds many devices with one of each.
-    return said && by.size > 1 && !forSales ? `${said} (${t.mixedPorts})` : said;
+    return said && by.size > 1 ? `${said} (${t.mixedPorts})` : said;
   };
   if (router?.kind === 'firewall' && isRouterDevice(router)) {
     const pair = isRouterPair(router);
@@ -995,9 +1034,15 @@ const pbsRamGb = (tb: number): number =>
   [8, 16, 32, 64, 128, 256].find((gb) => gb >= 4 + tb) ?? Math.ceil(4 + tb);
 
 /** What is to be ordered as CSV: group, count, count per server, item, model, reason. */
-export function bomCsv(lines: readonly BomLine[], locale: Locale = 'en'): string {
+export function bomCsv(
+  lines: readonly BomLine[],
+  locale: Locale = 'en',
+  /** What stands above the table: whom it is for, and what is open (orderDocument.ts). */
+  head: readonly string[][] = [],
+): string {
   const t = MESSAGES[locale].engine.bom;
-  return csvFile(
+  const above = head.length > 0 ? `${head.map((r) => csvFile(r, [])).join('')}\r\n` : '';
+  return `${above}${csvFile(
     t.csvHeader,
     toOrder(lines).map((l) => [
       ...[
@@ -1009,5 +1054,5 @@ export function bomCsv(lines: readonly BomLine[], locale: Locale = 'en'): string
         l.reason,
       ],
     ]),
-  );
+  )}`;
 }

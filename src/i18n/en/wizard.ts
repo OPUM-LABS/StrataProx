@@ -664,6 +664,7 @@ export const wizard = {
       replicationLoss: 'HA may lose the last minutes of writes',
       replicationCopies: 'Copies to another server every few minutes',
       localDown: 'VMs of a failed server are off until it is back',
+      copiesUnknown: 'Whether they are copied to another server is not known',
       sharedSpof: 'Needs a SAN/NAS with redundant controllers',
       bootSurvives: 'Survives a boot disk failure',
       bootMonitor: 'Monitor the RAID controller',
@@ -702,6 +703,10 @@ export const wizard = {
         backupAddress: {
           title: 'Enter the address of the backup server',
           text: 'Then StrataProx sets it up together with the cluster. Without it, the backups are connected by hand afterwards.',
+        },
+        vmGateway: {
+          title: 'Which address has the firewall in the network of the VMs?',
+          text: 'It is the gateway of the VMs. The list of addresses lacks it until then. Open the network there and enter it under “Gateway”.',
         },
         ssdClass: {
           title: 'Which class are the SSDs of the VMs?',
@@ -1474,6 +1479,8 @@ export const wizard = {
         'Which switch each cable goes to is assumed: the servers do not tell it. Say it under Switches before you rely on it.',
       morePorts: 'More ports to the right',
       pair: (link: string, how: string, gbps: number) => `${link}: ${how}, ${gbps} Gbit/s`,
+      oneCable: 'only one of its cables is there',
+      without: (ports: string) => `Without a cable, on purpose: ${ports}`,
       goesTo: 'Cable goes to',
       router: 'Internet router, not a switch',
       routerNot: (nets: string) => `Internet router: first move ${nets} to another port`,
@@ -1586,7 +1593,7 @@ export const wizard = {
     vni: 'VNI',
     vlanTag: 'VLAN tag',
     gateway: 'Gateway',
-    gatewayIpamOnly: 'Gateway (IPAM only)',
+    gatewayIpamOnly: 'Gateway (goes into the address list only)',
     removeVnetAria: (n: number) => `Remove VNet ${n}`,
   },
   backup: {

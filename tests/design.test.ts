@@ -36,6 +36,7 @@ const answered = (): ProjectConfig => {
   c.meta.confirmed = ['subscription', 'disks', 'ports', 'rack', 'vms', 'asOne'];
   c.network.jacks = { servers: 'sfp' };
   c.storage.dataSsd = 'enterprise';
+  c.storage.bootSsd = 'enterprise';
   Object.assign(c.cluster.compute, { coresPerSocket: 32, ramPerNodeGb: 256 });
   c.notifications.mailto = 'it@example.com';
   c.backup.pbsAddress = '192.0.2.60';

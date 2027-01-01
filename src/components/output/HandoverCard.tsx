@@ -1,3 +1,4 @@
+import { omit } from '../../lib/omit.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { paperName, customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
 import { filedBefore } from '../../lib/inUse.ts';
@@ -91,6 +92,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     state?.servers.some((s) => s.fingerprint) ?? false,
   );
   const project = useProject((s) => s);
+  const brand = useBrand();
   const now = useNow();
   // The same points as on Home and under Operation, so that all three say the same.
   const ready = useMemo<[number, number]>(() => {
@@ -116,7 +118,25 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   });
   const left = list.filter((i) => !i.done).length;
   const next = list.find((i) => !i.done && !i.after)?.id;
-  const brand = useBrand();
+  /** What somebody has opened, or works in, stays open: also when the last field of it is filled. */
+  const [shown, setShown] = useState<Partial<Record<HandoverId, boolean>>>({});
+  /** The next one opens by itself when one is done, and not when something before it opens again. */
+  const at = list.findIndex((i) => i.id === next);
+  const [auto, setAuto] = useState({ at, id: next });
+  if (at > auto.at) setAuto({ at, id: next });
+  /** What was downloaded is what gets signed; since then the project may say something else. */
+  const draft = project.handover?.kept;
+  const moved = useMemo(() => {
+    if (!draft) return false;
+    try {
+      const say = (r: { chapters: unknown }) => JSON.stringify(r.chapters).replace(/\d+/g, '#');
+      // Without the line that it is signed: that is no change of what it says.
+      const rest = omit(pickProjectData(project), 'recordSigned');
+      return say(JSON.parse(draft.text)) !== say(handoverRecord(rest, { locale, brand }));
+    } catch {
+      return false;
+    }
+  }, [draft, project, locale, brand]);
   const [working, setWorking] = useState<'record' | 'package' | null>(null);
   const [failed, setFailed] = useState(false);
   const save = (what: 'record' | 'package', work: () => Promise<void>) => {
@@ -229,7 +249,9 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     filed: () => (since === undefined ? setStep(FILED, true) : fileAgain()),
   };
   const undo: Partial<Record<HandoverId, () => void>> = {
-    record: () => setSigned(null),
+    record: () => {
+      if (window.confirm(t.unsign)) setSigned(null);
+    },
     filed: () => setStep(FILED, false),
   };
   return (
@@ -273,6 +295,13 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                       , {item.done ? t.isDone : waits ? t.isLater : t.isOpen}
                     </span>
                   </p>
+                  {item.id === 'record' && !waits && moved && draft && (
+                    <p className="text-[13px]">
+                      {(signed ? t.movedSigned : t.movedDraft)(
+                        new Date(draft.madeAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }), // prettier-ignore
+                      )}
+                    </p>
+                  )}
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     {waits
                       ? t.after(t.items[item.after!].title)
@@ -341,11 +370,20 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
               )}
               {(!item.done || HERE.includes(item.id)) && !waits && parts[item.id] && (
                 <details
-                  key={`${item.id} ${item.id === next}`}
                   className="basis-full pl-10 text-sm"
-                  open={item.id === next || undefined}
+                  open={shown[item.id] ?? item.id === auto.id}
+                  onFocus={(e) => {
+                    if (!(e.target instanceof HTMLElement && e.target.tagName === 'SUMMARY'))
+                      setShown((s) => (s[item.id] ? s : { ...s, [item.id]: true }));
+                  }}
                 >
-                  <summary className="cursor-pointer font-medium">
+                  <summary
+                    className="cursor-pointer font-medium"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setShown((s) => ({ ...s, [item.id]: !(s[item.id] ?? item.id === auto.id) }));
+                    }}
+                  >
                     {HERE.includes(item.id) ? t.doHere : t.whatIsOpen}
                   </summary>
                   <div className="mt-2">{parts[item.id]}</div>

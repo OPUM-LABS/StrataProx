@@ -194,6 +194,13 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         };
       case 'plan':
         return { tone: 'unknown', title: plan.title, text: plan.text, go: plan.go, label: next.goOn }; // prettier-ignore
+      case 'undone':
+        return {
+          ...{ tone: 'warn', title: open.undone(item.change, item.steps.length) },
+          text: open.undoneText(item.steps.join('; ')),
+          go: () => goToElement(toHash({ view: 'change' }), ['[data-section="change-history"]']),
+          label: next.show,
+        };
       case 'left':
       case 'leaves':
         return {
@@ -416,7 +423,8 @@ function Facts({ data }: { data: HomeData }) {
       ...{ title: t.common.steps.servers.title, route: read ? { view: 'servers' } : step('servers') }, // prettier-ignore
       lines: [
         read && online !== null && t.output.operation.glance.online(online, facts.servers),
-        rail.servers,
+        // It no longer holds while one of them is off.
+        read && online !== null && online < facts.servers ? f.byDesign(rail.servers) : rail.servers,
       ],
     },
     { title: t.common.steps.cluster.title, route: step('cluster'), lines: [rail.cluster] },

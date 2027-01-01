@@ -39,7 +39,7 @@ describe('a server on the order list', () => {
       [3, 1, '256 GB RAM'],
       [6, 2, '1 GbE network port, RJ45'],
       [12, 4, '10 GbE network port, SFP+'],
-      [6, 2, 'Boot SSD, 480 GB'],
+      [6, 2, 'Boot SSD, 480 GB, enterprise class with power-loss protection'],
       [18, 6, 'SATA/SAS SSD, 3.84 TB (ZFS pool), enterprise class with power-loss protection'],
     ]);
   });
@@ -58,12 +58,16 @@ describe('a server on the order list', () => {
   it('says the size of the boot disks, also when the VMs are on them', () => {
     const c = sample();
     c.storage.bootDiskGb = 960;
-    expect(line(c, 'boot')!.item).toBe('Boot SSD, 960 GB');
+    expect(line(c, 'boot')!.item).toBe(
+      'Boot SSD, 960 GB, enterprise class with power-loss protection',
+    );
     c.storage.bootDisk = 'hw-raid';
     expect(line(c, 'boot')!.item).toContain('2 × 960 GB');
     c.storage.zfs = { ...c.storage.zfs, place: 'system', systemDiskTb: 1.92 };
     c.storage.bootDisk = 'zfs-mirror';
-    expect(line(c, 'boot')!.item).toBe('Boot SSD, 1.92 TB');
+    expect(line(c, 'boot')!.item).toBe(
+      'Boot SSD, 1.92 TB, enterprise class with power-loss protection',
+    );
   });
 
   it('does not make up the boot disks of a cluster imported before they were asked for', () => {
@@ -278,7 +282,7 @@ describe('what is already there', () => {
       '3 × 256 GB RAM more, from 256 to 512 GB in a server',
     ]);
     expect(order((c) => void (c.cluster.nodeCount = 4))).toEqual(
-      expect.arrayContaining(['1 × Proxmox VE server', '1 × CPU with 16 cores', '2 × Boot SSD, 480 GB']), // prettier-ignore
+      expect.arrayContaining(['1 × Proxmox VE server', '1 × CPU with 16 cores', '2 × Boot SSD, 480 GB, enterprise class with power-loss protection']), // prettier-ignore
     );
   });
 });

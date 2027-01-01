@@ -408,6 +408,8 @@ export const storage: Translation<typeof en> = {
     },
     looks: (n) => (n === 1 ? '1 Sache ansehen' : `${n} Dinge ansehen`),
     on: (what, host) => `${what} auf ${host}`,
+    oddCeph: (carry, used) =>
+      `${carry} Disks tragen etwas von Ceph, und es nutzt ${used}: Der Rest ist von einem anderen Cluster. Schau ihn an, bevor ihn jemand löscht`,
     isFull: (percent) => `${percent} % voll`,
     poolBad: 'der Pool meldet Fehler, oder ihm fehlt eine Disk',
     look: 'ansehen',

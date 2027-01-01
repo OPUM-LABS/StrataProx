@@ -285,7 +285,7 @@ export const topology = {
         `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give ${ram ? 'the planned load' : 'RAM and the planned load'} under “Hardware & licences”.`,
       vcpuHigh: (ratio: string) => `CPU overcommit rises to ${ratio} on the remaining servers.`,
       noHaLocal: (host: string, ids: string) =>
-        `HA is off: ${host}'s guests stay down until somebody starts them on another server. Those with disks on ${ids} cannot start there: they come back with ${host} or, if there is one, from a backup.`,
+        `HA is off: ${host}'s guests stay down until somebody starts them on another server. Any with disks on ${ids} cannot start there: they come back with ${host} or, if there is one, from a backup.`,
       noHa: (host: string) =>
         `HA is off: ${host}'s guests stay down until somebody starts them on another server, or it is back.`,
       cephRecovers: (host: string) =>

@@ -40,6 +40,9 @@ import {
   isHomelab,
 } from '../../model/derive.ts';
 import {
+  afterLoss,
+  zfsReplication,
+  disksStay,
   hasCeph,
   holdsDisks,
   isLocal,
@@ -288,6 +291,7 @@ export function buildReport(
   }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ReportResult {
   const ctx = contextOf(project, locale);
+  const onThem = asOnServers(ctx);
   const { config, plan, level, running } = ctx;
   const { customer, company, intro } = config.report;
   const reads = currentReads(project.servers ?? {});
@@ -344,7 +348,9 @@ export function buildReport(
         level === 'overview' || level === 'page'
           ? overviewSvg(config, plan, locale, {
               reach: reachOf(ctx),
-              switchCovered: switchVerdict(config, plan) !== 'outage',
+              switchCovered: !['outage', 'partly'].includes(
+                switchVerdict(onThem.config, onThem.plan),
+              ),
               onOne: guestsOnOne(config, (project.guests ?? []).filter((g) => !g.draft)).length, // prettier-ignore
             })
           : exportTopologySvg(config, plan, locale, project.servers),
@@ -535,7 +541,7 @@ function restoreText({ config, project, locale, running }: Context): string {
     return t.tested(date.format(new Date(`${last.day}T00:00:00Z`)));
   }
   // Said by hand at the handover: the same as in the record.
-  const byHand = resultOf(project, RESTORE_TEST);
+  const byHand = resultOf(project, RESTORE_TEST, locale);
   if (running && byHand?.result === 'passed') return t.testedByHand(byHand.note.trim());
   return running ? t.untested : t.planned[config.operations.restoreTestEvery];
 }
@@ -562,10 +568,18 @@ function backupText({ config, project, locale, running }: Context): string {
   return t.read(cover.filter((x) => !needsBackup(x)).length, cover.length);
 }
 
+/** Beside a main storage in each server: what all of them reach. */
+const shared = (config: ProjectConfig, locale: Locale): string[] => {
+  const ids = planStorages(config).filter((p) => !p.main && holdsDisks(p) && afterLoss(config, p) === 'reached').map((p) => p.id); // prettier-ignore
+  return ids.length > 0 ? [MESSAGES[locale].engine.report.summary.reached(ids.join(', '))] : [];
+};
+
 /** Guests on the disks of one server, while the others are kept on several: never left unsaid. */
 function elsewhere({ config, locale, project }: Context): string[] {
   const { primary } = config.storage;
-  if (primary === 'local' || config.cluster.deployment !== 'cluster') return [];
+  if (config.cluster.deployment !== 'cluster') return [];
+  // Said of the main storage already, where it is like that.
+  if (primary === 'local' || disksStay(config)) return shared(config, locale);
   const on = guestsOnOne(
     config,
     (project.guests ?? []).filter((g) => !g.draft),
@@ -594,7 +608,11 @@ function summary(c: Context): Block[] {
       ? t.storage.ceph(cephCapacity(config).size)
       : storage.primary === 'zfs-replication'
         ? d.isCluster
-          ? t.storage.zfsCluster
+          ? {
+              yes: t.storage.zfsCluster,
+              no: t.storage.localCluster,
+              unknown: t.storage.zfsUnknown,
+            }[zfsReplication(config)]
           : t.storage.zfsSingle
         : storage.primary === 'local'
           ? d.isCluster
@@ -619,7 +637,7 @@ function apartNets({ config, plan, locale }: Context): string[] {
 }
 
 const worst = (verdicts: Verdict[]): Verdict =>
-  verdicts.includes('outage') ? 'outage' : verdicts.includes('degraded') ? 'degraded' : 'ok';
+  (['outage', 'partly', 'degraded'] as const).find((v) => verdicts.includes(v)) ?? 'ok';
 const verdictOf = (config: ProjectConfig, plan: NetworkPlan, s: FailureScenario): Verdict =>
   simulateFailure(config, plan, s).verdict;
 const serverVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
@@ -640,6 +658,14 @@ const serverReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale)
 /** What the worst failure of a switch does. */
 const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
   worst(networkSwitches(config).map((index) => verdictOf(config, plan, { kind: 'switch', index })));
+
+/** What each switch takes along though the virtual machines run on, in the words of the simulation. */
+export const switchTakes = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string[] =>
+  networkSwitches(config).flatMap((index) => {
+    const { effects } = simulateFailure(config, plan, { kind: 'switch', index }, locale);
+    const texts = [...new Set(effects.filter((e) => e.cuts).map((e) => e.text))];
+    return texts.length > 0 ? [`${deviceLabel(config, switchKey(index), locale)}: ${texts.join(' ')}`] : []; // prettier-ignore
+  });
 
 /** Why two switches are not enough here, in the words of the failure simulation. */
 const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
@@ -805,7 +831,8 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const add = (what: string, effect: keyof typeof t.effect, ...happens: (string | false)[]) =>
     rows.push([what, t.effect[effect], happens.filter(Boolean).join(' ')]);
 
-  const replica = storage.primary === 'zfs-replication' && d.isCluster && t.replicaLoss;
+  const copied = storage.primary === 'zfs-replication' ? zfsReplication(config) : null;
+  const replica = copied === 'yes' && d.isCluster && t.replicaLoss;
   const localIds = planStorages(config)
     .filter((p) => isLocal(p) && holdsDisks(p) && !p.main)
     .map((p) => p.id);
@@ -814,7 +841,8 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const unknown = !computeSizing(config).ramKnown && t.roomUnknown;
   const server = serverVerdict(config, plan);
   if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
-  else if (storage.primary === 'local') add(t.server, 'stop', t.serverLocal);
+  else if (disksStay(config)) add(t.server, 'stop', t.serverLocal, ...shared(config, locale));
+  else if (copied === 'unknown') add(t.server, 'stop', t.serverUnknown);
   else if (server === 'outage')
     add(t.server, 'stop', t.serverStop, serverReasons(config, plan, locale), local);
   else if (ha)
@@ -877,20 +905,14 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       ...nowhere,
     );
   else {
-    // What people would notice though the virtual machines run on.
-    const seen = networkSwitches(config).map((index) =>
-      simulateFailure(config, plan, { kind: 'switch', index }, locale),
-    );
-    const management = plan.assignments.find((a) => a.role === 'management')?.link;
-    const names = aloneItems(c);
+    // What people would notice though the virtual machines run on: the same as the simulation says.
+    const takes = switchTakes(config, plan, locale);
     add(
       what,
-      'none',
-      t.switchNone,
+      takes.length > 0 ? 'part' : 'none',
+      takes.length > 0 ? t.switchPart : t.switchNone,
       asOneOpen(config) && t.switchAsOne,
-      seen.some((s) => management !== undefined && s.links[management] === 'down') &&
-        t.switchManagement,
-      names.length > 0 && t.switchOwn(names.join(', ')),
+      ...takes,
       ...nowhere,
     );
   }
@@ -1152,6 +1174,8 @@ function security(c: Context): Block[] {
         locale,
         someHa(c) !== null,
         withoutBackups(c),
+        asOnServers(c),
+        lastTest(c),
       ).map((row) => [
         [{ text: t.topics[row.topic], bold: true }],
         row.planned.join(' ') || t.nothing,
@@ -1487,7 +1511,8 @@ function handover(c: Context): Block[] {
   // Filing the documents is no check; they are in the list of what is handed over.
   const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
   // What ends in an outage is no test to pass; whoever signs has to know it all the same.
-  const untested = failuresThatStop(config, plan, locale);
+  const real = asOnServers(c);
+  const untested = failuresThatStop(real.config, real.plan, locale);
   const licences = config.backup.repository === 'enterprise';
   const given = [
     running ? r.docs : t.given.docs,
@@ -1512,7 +1537,7 @@ function handover(c: Context): Block[] {
     table(
       t.checksHead,
       checks.map((s) => {
-        const r = resultOf(project, s.key);
+        const r = resultOf(project, s.key, locale);
         const passed = isDone(project.checklistState, s.key) || r?.result === 'passed';
         return [
           s.title,
@@ -1593,15 +1618,32 @@ const hearers = ({ config, locale }: Pick<Context, 'config' | 'locale'>): string
 const wide = (b: Block, widths: number[]): Block => (b.kind === 'table' ? { ...b, widths } : b);
 
 /** What came of a test; a restore that was tested with the round counts like one entered here. */
-function resultOf(project: ExportProject, key: string) {
+/** `erp-db, 1 Jan 2027`: the last restore that went well. */
+function lastTest({ project, locale }: Context): string {
+  const last = project.restoreTests?.done.findLast((x) => x.result === 'ok');
+  if (!last) return '';
+  const day = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(`${last.day}T12:00:00`)); // prettier-ignore
+  return `${last.name}, ${day}`;
+}
+
+const TESTS_NAMED = 6;
+function resultOf(project: ExportProject, key: string, locale: Locale) {
   const entered = project.testResults?.[key];
-  if (entered || key !== RESTORE_TEST) return entered;
-  const last = project.restoreTests?.done.at(-1);
-  if (!last) return undefined;
+  const done = project.restoreTests?.done ?? [];
+  const last = done.at(-1);
+  if (key !== RESTORE_TEST || !last) return entered;
+  // Whoever signs wants to see each of them, with what somebody noted: the last one says least.
+  const day = (d: string) =>
+    new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(`${d}T12:00:00`)); // prettier-ignore
+  const { testFailed } = MESSAGES[locale].engine.report.handover;
+  const all = done
+    .slice(-TESTS_NAMED)
+    .map((d) => `${d.result === 'ok' ? d.name : testFailed(d.name)} (${day(d.day)})${d.note ? `: ${d.note}` : ''}`); // prettier-ignore
+  const own = entered && !done.some((d) => d.name === entered.note) ? entered.note.trim() : '';
   return {
-    result: last.result === 'ok' ? ('passed' as const) : ('failed' as const),
-    at: `${last.day}T12:00:00.000Z`,
-    note: last.name,
+    result: entered?.result ?? (last.result === 'ok' ? ('passed' as const) : ('failed' as const)),
+    at: entered?.at ?? `${last.day}T12:00:00.000Z`,
+    note: [...all, own].filter(Boolean).join('; '),
   };
 }
 

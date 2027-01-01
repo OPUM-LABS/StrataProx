@@ -50,8 +50,8 @@ export const bom: Translation<typeof en> = {
   powerCableRoomReason:
     'eines pro Netzteil; liegt oft beim Gerät; über 2000 W braucht ein Server vielleicht C19',
   powerCable: 'Stromkabel C13 auf C14, etwa 1.5 m',
-  powerCableReason:
-    'eines pro Netzteil, gezählt mit zwei je Server, Switch und Backup-Server; über 2000 W braucht ein Server vielleicht C19',
+  powerCableReason: (without) =>
+    `eines pro Netzteil, gezählt mit zwei je Server, Switch und Backup-Server${without ? ', ohne die, die schon da sind' : ''}; über 2000 W braucht ein Server vielleicht C19`,
   cpu: (cores) => `CPU mit ${cores} Kernen`,
   ram: (gb) => `${gb} GB RAM`,
   ramMore: (more, from, to) => `${more} GB RAM mehr, von ${from} auf ${to} GB in einem Server`,
@@ -80,6 +80,12 @@ export const bom: Translation<typeof en> = {
   askAsOne: 'Sollen die beiden Switches als einer arbeiten (Stacking oder MLAG)?',
   askModel:
     'Der Händler braucht Marke und Modell des vorhandenen Switches: Trag sie unter Netzwerk → Was hast du? ein.',
+  askClass: 'Welche Klasse, Consumer oder Enterprise mit Power-Loss Protection?',
+  askModules: 'Nehmen die Netzwerkkarten der Server diese Module?',
+  askWhichSwitch: (title) =>
+    `Welche Marke und welches Modell ist ${title}? Das Modul muss dafür freigegeben sein.`,
+  switchMust: (ports) => `Muss haben: ${ports}.`,
+  switchUsed: (what) => `Davon belegt: ${what}.`,
   askJack: 'Welche Anschlüsse haben die Netzwerkkarten, SFP+ oder RJ45?',
   switchPorts: (ports, switches) =>
     `${switches === 1 ? '' : 'je '}${ports} für die Server (Port für Port auf der Seite „Switches & Kabel“ und im Dokument unter „Switch-Ports“)`,
@@ -243,6 +249,7 @@ export const bom: Translation<typeof en> = {
     shelfReason: 'für den Mini-PC',
     notEntered: 'noch nicht entschieden',
     switchPorts: (ports, switches) => `${switches === 1 ? '' : 'je '}${ports} für die Server`,
+    mixedPorts: 'zwei gleiche gehen auch und sind leichter zu bekommen: dann bitte nachfragen',
     bootMirror: 'für das Betriebssystem; per Software gespiegelt, kein RAID-Controller',
     bootSingle: 'für das Betriebssystem',
     bootKitReason: 'für das Betriebssystem; vom eigenen Controller gespiegelt',
@@ -313,6 +320,12 @@ export const bom: Translation<typeof en> = {
       any: 'alles, was passt',
       equivalent: 'Gleichwertiges geht',
       exact: 'genau dieses',
+    },
+    gaps: {
+      load: 'Noch niemand hat gesagt, welche VMs laufen sollen: Ob die Server gross genug sind, ist offen.',
+      dataClass:
+        'Die Klasse der SSDs für die VMs ist offen: Consumer oder Enterprise mit Power-Loss Protection?',
+      rack: 'Schienen, Stromkabel und Steckerleisten sind nicht in dieser Bestellung: Niemand hat gesagt, ob es ein Rack gibt.',
     },
     page: 'Seite',
     disclaimer:

@@ -1,4 +1,5 @@
-import { asksDataSsd, ssdClasses } from './ssdWear.ts';
+import { openGateways } from './addressPlan.ts';
+import { asksBootSsd, asksDataSsd, ssdClasses } from './ssdWear.ts';
 import { jackOpen } from '../model/jacks.ts';
 import { cableRuns } from './cables.ts';
 import { asOneOpen, isExampleNetwork, laterId } from './haveAnswers.ts';
@@ -37,6 +38,7 @@ export type MissingId =
   | 'backupAddress'
   | 'roomLink'
   | 'ssdClass'
+  | 'vmGateway'
   | 'roomDistance';
 
 const EXAMPLE_CONFIG = createDefaultConfig(new Date(0));
@@ -71,6 +73,10 @@ export const rackOpen = (config: ProjectConfig): boolean =>
   !config.meta.running &&
   !isHomelab(config) &&
   !config.meta.confirmed?.includes('rack');
+
+/** Nobody has said which VMs are to run, so nobody knows whether the servers are large enough. */
+export const vmsOpen = (config: ProjectConfig): boolean =>
+  !config.meta.running && config.meta.mode === 'new' && !config.cluster.compute.plannedRamGb;
 
 /** All that is open in the design, the most important first (pure; tested). */
 export function openItems(
@@ -160,6 +166,9 @@ export function openItems(
       ...{ kind: 'confirm', step: 'network', id: 'asOne', field: 'network.have.asOne' },
       ...(meta.confirmed?.includes(laterId('asOne')) && { later: true as const }),
     });
+  // Without it the firewall can be set up for everything but the network of the VMs.
+  if (openGateways(config).length > 0)
+    out.push({ kind: 'missing', step: 'network', id: 'vmGateway', field: 'network.sdn.vnets' });
   // What nobody has looked at is no answer; servers that were read have told it.
   if (!meta.running && read === 0) {
     const disks = exampleDisks(config);
@@ -172,6 +181,14 @@ export function openItems(
     )
       // prettier-ignore
       out.push({ kind: 'missing', step: 'storage', id: 'ssdClass', field: 'storage.dataSsd' });
+    else if (
+      asksBootSsd(config) &&
+      !ssdClasses(config).boot &&
+      !isHomelab(config) &&
+      config.storage.bootDiskGb > 0
+    )
+      // prettier-ignore
+      out.push({ kind: 'missing', step: 'storage', id: 'ssdClass', field: 'storage.bootSsd' });
     if (disks && !meta.confirmed?.includes('disks'))
       out.push({ kind: 'confirm', step: 'storage', id: 'disks', field: disks });
     if (

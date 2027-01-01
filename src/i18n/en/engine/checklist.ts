@@ -144,6 +144,16 @@ export const checklist = {
     unread: 'its server has not been read yet',
     workedOut: 'worked out from the design, not read: check it on the switch',
     notThere: 'not on the server at the last read',
+    placeWorkedOut:
+      'the port was read on the server; which switch and port it goes to is worked out from the design: check it there',
+    csvNotes: (running: boolean) => [
+      '“no number”: frames without a VLAN number. The switch port puts them into the VLAN that is set there as its untagged or native one.',
+      ...(running
+        ? []
+        : [
+            'A switch port is proposed until somebody has pressed “Keep these ports”, and can move with an edit of the design. Use the newest file.',
+          ]),
+    ],
     suggested:
       'A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.',
     assumedAll:
@@ -1167,6 +1177,8 @@ ${windows ? 'The Windows licences of the old hosts may be used on the new server
       'Move the guests off one server (live migration), update and reboot it, then the next. Without HA nothing moves by itself.',
     detailSingle:
       'Plan a maintenance window: the guests stop while the server reboots after a kernel update.',
+    bound: (storages: string) =>
+      `Guests with a disk on ${storages} cannot move: tell whoever works with them, shut them down before the restart, and start them again after it.`,
     eachServer: '# on each server in turn',
     nooutComment: '# once, before the first server: no rebalancing while one reboots',
     rebootComment: '# only when a new kernel was installed',

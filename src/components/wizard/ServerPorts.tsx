@@ -461,7 +461,7 @@ function Front({
                     !c.link
                       ? l.meshCables(plan.derived.nodeCount - 1)
                       : bond
-                        ? l.lanes.pair(c.link.name, c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
+                        ? l.lanes.pair(c.link.name, c.ports.filter((p) => !pulled.has(p.ref)).length < 2 ? l.lanes.oneCable : c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
                         : ''
                   }
                   runs={runs}

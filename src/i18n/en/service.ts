@@ -6,7 +6,7 @@ export const service = {
   signOut: 'Sign out',
   signedOut: {
     title: 'You are signed out',
-    text: 'The login has expired, StrataProx was restarted, or an administrator changed your access. Nothing is saved any more until you sign in again; what was not sent yet is still in this browser.',
+    text: 'You signed out in another tab, the login has expired, StrataProx was restarted, or an administrator changed your access. Nothing is saved any more until you sign in again; what was not sent yet is still in this browser.',
     again: 'Sign in again',
   },
   /** The panel over every page. */

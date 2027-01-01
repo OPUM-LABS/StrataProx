@@ -226,7 +226,7 @@ export const topology: Translation<typeof en> = {
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,
     managementDown: (link) => `Ohne ${link} sind Weboberfläche, SSH und API nicht erreichbar.`,
     migrationDown: (link) => `Ohne ${link} steht die Live-Migration.`,
-    backupNetworkDown: (link) => `Ohne ${link} stehen die Backups auf den Backup-Server.`,
+    backupNetworkDown: (link) => `Ohne ${link} stehen die Backups zum Backup-Server still.`,
     qdeviceNoWay:
       'Kein Server erreicht das QDevice mehr: Seine Stimme fehlt, bis der Switch zurück ist.',
     upsUnheard: (names) =>
@@ -281,7 +281,7 @@ export const topology: Translation<typeof en> = {
         `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: ${ram ? 'geplante Last' : 'RAM und geplante Last'} unter „Hardware & Lizenzen“ angeben.`,
       vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
       noHaLocal: (host, ids) =>
-        `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet. Die mit Disks auf ${ids} können dort nicht starten: Sie kommen erst mit ${host} zurück oder, wenn es eines gibt, aus einem Backup.`,
+        `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet. Hat einer Disks auf ${ids}, kann er dort nicht starten: Er kommt erst mit ${host} zurück oder, wenn es eines gibt, aus einem Backup.`,
       noHa: (host) =>
         `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet oder er zurück ist.`,
       cephRecovers: (host) =>

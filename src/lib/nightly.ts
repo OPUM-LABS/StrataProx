@@ -6,7 +6,7 @@ import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { isProvable, provenTasks } from '../engine/readTasks.ts';
 import { openReady, readiness, type ReadyItem } from '../engine/readiness.ts';
-import { evaluate } from '../engine/rulesEngine.ts';
+import { rulesDuring, evaluate } from '../engine/rulesEngine.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectData, TaskLog } from '../model/schema.ts';
@@ -114,7 +114,7 @@ export function nightReport(
   const state = operationOf(project, now.getTime(), locale);
   const runs = runningState(project);
   const { findings } = evaluate(
-    ...[builtConfig(runs.config, project), project.riskAcceptances, undefined, locale, runs.servers, project.guests] as const, // prettier-ignore
+    ...[builtConfig(runs.config, project), project.riskAcceptances, rulesDuring(project.change), locale, runs.servers, project.guests] as const, // prettier-ignore
   );
   const routines = routinesOf(
     planOf(project, locale).operate,

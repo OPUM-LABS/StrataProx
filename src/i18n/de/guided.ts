@@ -340,6 +340,8 @@ export const guided: Translation<typeof en> = {
       changeOther: (name) =>
         `Die Änderung „${name}“ ist offen, und diese Wartung ist keiner ihrer Schritte. Schau, ob sich die beiden in die Quere kommen.`,
       change: 'Eine Änderung am Cluster ist offen. Schliess sie zuerst ab.',
+      changeWaits: (name, what) =>
+        `Die Änderung „${name}“ ist offen und wartet${what ? ` auf: ${what}` : ''}. Updates gehen in der Zwischenzeit.`,
       short: (host, gb) =>
         `Ohne ${host} reicht der RAM nicht: Für seine Gäste fehlen etwa ${gb} GB. Schalte für diese Zeit einige aus.`,
       room: 'Die Gäste jedes Servers finden auf den anderen Platz.',
@@ -466,6 +468,7 @@ export const guided: Translation<typeof en> = {
       updated: 'Kein Update wartet mehr.',
       left: (n) => (n === 1 ? '1 Update wartet noch.' : `${n} Updates warten noch.`),
       updatesUnknown: 'Ob noch Updates warten, ist nicht bekannt.',
+      hasNow: (gb, cores) => `Er hat ${gb} GB RAM und ${cores} Kerne.`,
       restarted: 'Er läuft mit seinem neusten Kernel.',
       restart: (kernel) => `Er muss neu starten, damit sein neuer Kernel läuft, ${kernel}.`,
       services: 'Kein Dienst ist ausgefallen.',
@@ -491,6 +494,8 @@ export const guided: Translation<typeof en> = {
       noout: 'Ceph darf wieder Daten verschieben. Es sollte bald HEALTH_OK sein:',
       home: (n) =>
         `Eben gelesen: ${n === 1 ? 'Der Gast ist wieder da und läuft' : `Alle ${n} Gäste sind wieder da und laufen`}.`,
+      start: (name) => `${name} starten`,
+      sure: (names) => `Diese liefen vorher und jetzt nicht: ${names}. Trotzdem abschliessen?`,
       notHome: (names) => `Eben gelesen: nicht zurück, oder sie laufen nicht: ${names}`,
       read: 'Lies die Server noch einmal: Die Gäste sind seit dem letzten Lesen umgezogen.',
       others: (pbs, third) =>

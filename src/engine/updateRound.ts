@@ -1,3 +1,5 @@
+import { installedRamGb } from './collector.ts';
+import { guestStorageIds } from './guestList.ts';
 import { offNow } from './offNow.ts';
 import { buildChangePlan } from './changePlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -90,6 +92,14 @@ export const allUpToDate = (config: ProjectConfig, servers: Servers, now: number
 /** Bound to its server: a card, a USB device or a folder of it. */
 const staysThere = (g: LiveGuest) => (g.check?.devices ?? []).length > 0;
 
+/** The one server that has this storage, as all of them say themselves; null = several, or not told. */
+function onlyAt(reads: Servers, id: string): string | null {
+  const told = Object.values(reads).filter((f) => f.live.storageStatus?.length);
+  if (told.length < 2 || told.length < Object.keys(reads).length) return null;
+  const at = told.filter((f) => f.live.storageStatus!.some((s) => s.id === id));
+  return at.length === 1 ? at[0]!.host : null;
+}
+
 /** Running guests that have to leave each server, and where each finds room. */
 export function guestsOfRound(
   config: ProjectConfig,
@@ -122,13 +132,12 @@ export function guestsOfRound(
       .sort((a, b) => b.memoryGb - a.memoryGb || a.id - b.id)
       .map((g): RoundGuest => {
         const base = { id: g.id, name: g.name, type: g.type, node: host, memoryGb: g.memoryGb };
+        const guest = known.find((x) => x.id === g.id);
         if (
           free.size === 0 ||
           staysThere(g) ||
-          boundTo(
-            config,
-            known.find((x) => x.id === g.id),
-          ).length > 0
+          boundTo(config, guest).length > 0 ||
+          (guest && guestStorageIds(guest).some((id) => onlyAt(reads, id) === host))
         )
           return { ...base, how: 'stop', to: '' };
         // A copy is there already, so only what changed since has to move.
@@ -215,6 +224,9 @@ export function beforeRound(
     const step = only === undefined ? null : changeStepFor(project, only, locale);
     if (step) add('pass', t.changeThis(name, step));
     else if (only !== undefined) add('unknown', t.changeOther(name));
+    // One that waits for a part, until a day somebody has named, stops nothing else.
+    else if (project.change.waitUntil && Date.parse(project.change.waitUntil) > now)
+      add('unknown', t.changeWaits(name, project.change.waitFor ?? ''));
     else add('fail', t.change);
   }
 
@@ -317,7 +329,7 @@ export function guestsBackHome(
   round: UpdateRound,
   config: ProjectConfig,
   servers: Servers,
-): { back: number; away: string[] } | null {
+): { back: number; away: string[]; guests: { id: number; name: string }[] } | null {
   const since = Math.max(Date.parse(round.startedAt), ...Object.values(round.done).map((d) => Date.parse(d))); // prettier-ignore
   const fresh = Object.values(currentReads(servers)).filter((f) => Date.parse(f.collectedAt) > since); // prettier-ignore
   if (fresh.length === 0) return null;
@@ -325,7 +337,7 @@ export function guestsBackHome(
   const now = new Map(fresh.flatMap((f) => f.guests.list ?? []).map((g) => [g.id, g]));
   const mine = round.guests.filter((g) => hosts.has(g.node));
   const away = mine.filter((g) => now.get(g.id)?.node !== g.node || !now.get(g.id)?.running);
-  return { back: mine.length - away.length, away: away.map((g) => `${g.name || g.id} (${g.id})`) };
+  return { back: mine.length - away.length, away: away.map((g) => `${g.name || g.id} (${g.id})`), guests: away.map(({ id, name }) => ({ id, name })) }; // prettier-ignore
 }
 
 /** It takes a moment until a server that was told to switch off is off: a read before that says nothing. */
@@ -600,6 +612,8 @@ export function afterUpdate(
       'updatesLeft',
     );
   if (u) say(u.restart === '', t.restarted, t.restart(u.restart), '', 'updatesLeft');
+  // What the work was often about: whoever built in memory wants to see that all of it is there.
+  if (r.for === 'maintenance' && f.memGib && f.cpu) lines.push({ state: 'pass', text: t.hasNow(installedRamGb(f.memGib), f.cpu.coresPerSocket * Math.max(1, f.cpu.sockets)) }); // prettier-ignore
   return [...lines, ...serverWell(f, config, locale)];
 }
 

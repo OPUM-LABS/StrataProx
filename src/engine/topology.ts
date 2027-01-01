@@ -69,7 +69,7 @@ import { rackPlan } from './rackPlan.ts';
 import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
-import { disksOn, disksStay, storageDetails, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
+import { zfsReplication, disksOn, storageDetails, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
 import { fullAt } from './storageFill.ts';
 import { describeDisks, spaceOf, TARGET_FILL } from './storageCapacity.ts';
 import { slowPorts, cableName, switchFaces } from './switchFaces.ts';
@@ -1813,7 +1813,7 @@ export function buildTopology(
     y += 20;
   }
 
-  if (storage.primary === 'zfs-replication' && d.isCluster && !disksStay(config)) {
+  if (storage.primary === 'zfs-replication' && d.isCluster && zfsReplication(config) === 'yes') {
     const a = drawnNodes[0]!;
     // Within a group there is nothing to draw a line between.
     const others = grouped ? 1 : drawnNodes.length;

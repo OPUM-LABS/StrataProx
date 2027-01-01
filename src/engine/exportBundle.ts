@@ -11,7 +11,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
 import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
 import { changePicture } from './changePicture.ts';
-import { blockerText, buildChangePlan } from './changePlan.ts';
+import { changePlanFor, blockerText, buildChangePlan } from './changePlan.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
 import type { Change, ProjectData, ReportLevel } from '../model/schema.ts';
@@ -108,7 +108,7 @@ export function exportFiles(
     for (const s of dp.prepare)
       for (const x of s.files.filter((y) => y.download.endsWith('.csv')))
         add(`network/${x.download}`, x.code);
-    if (project.change) changeFiles(project, project.change, locale, add);
+    if (project.change) changeFiles(project, project.change, locale, add, whose);
     return out;
   }
 
@@ -166,12 +166,19 @@ function changeFiles(
   change: Change,
   locale: Locale,
   add: (path: string, data: string, executable?: boolean) => void,
+  whose: string,
 ): void {
   const M = MESSAGES[locale];
   const c = M.projects.change;
   const t = M.engine.markdown.inUse;
-  const plan = buildChangePlan(config, change, locale, servers, backupServer, guests);
-  const out = [`# ${config.meta.name}: ${change.name}`, '', `> ${t.changePlan}`, ''];
+  const plan = changePlanFor(buildChangePlan(config, change, locale, servers, backupServer, guests), whose, locale); // prettier-ignore
+  const out = [
+    `# ${config.meta.name}: ${change.name}`,
+    '',
+    ...(whose ? [M.engine.script.forWhom(whose), ''] : []),
+    `> ${t.changePlan}`,
+    '',
+  ];
   for (const b of plan.blockers) {
     const { text, ways } = blockerText(b, locale);
     const { title, wayOut } = M.engine.change.blocked;
@@ -197,6 +204,8 @@ function changeFiles(
     planNetwork(config, undefined, locale),
     locale,
     servers,
+    false,
+    whose,
   );
   const setups = new Set(target.scripts.map((s) => s.filename));
   const isSetup = (file: string) => setups.has(file);

@@ -10,6 +10,7 @@ export const app: Translation<typeof en> = {
     nothing: 'Nichts rückgängig zu machen, seit das Projekt hier geöffnet wurde.',
     /** In place of the edits, while there are none. */
     versions: 'Ältere Versionen',
+    saved: 'Jede Änderung wird sofort gespeichert.',
     undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,
     redoOf: (step) => `Änderung unter ${step} wiederholen`,
     discard: (n) => (n === 1 ? '1 Änderung verwerfen' : `${n} Änderungen verwerfen`),
@@ -55,6 +56,8 @@ export const app: Translation<typeof en> = {
   },
   taken: (name, now) =>
     `„${name}“ wurde in einem anderen Tab gelöscht. Dieser Tab zeigt jetzt „${now}“.`,
+  changedElsewhere: (name) =>
+    `„${name}“ wurde in einem anderen Tab geändert. Diese Seite zeigt es, wie es jetzt ist.`,
   disclaimer: {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
     data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',

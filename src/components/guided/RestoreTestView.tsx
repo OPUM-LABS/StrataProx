@@ -509,7 +509,10 @@ function Remove({
       note: [about, note].filter(Boolean).join('\n'),
     });
     setTests({
-      done: [...(tests?.done ?? []), { guest, name, day, result, minutes }].slice(-MAX_TESTS),
+      done: [
+        ...(tests?.done ?? []),
+        { guest, name, day, result, minutes, ...(note.trim() && { note: note.trim() }) },
+      ].slice(-MAX_TESTS),
     });
     onDone();
   };

@@ -404,6 +404,8 @@ export const storage = {
     },
     looks: (n: number) => (n === 1 ? '1 thing to look at' : `${n} things to look at`),
     on: (what: string, host: string) => `${what} on ${host}`,
+    oddCeph: (carry: number, used: number) =>
+      `${carry} disks carry something of Ceph, and it uses ${used}: the rest is from another cluster. Look at it before anybody erases it`,
     isFull: (percent: number) => `${percent} % full`,
     poolBad: 'the pool reports errors or lacks a disk',
     look: 'needs a look',

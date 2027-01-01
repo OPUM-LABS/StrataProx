@@ -126,7 +126,7 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
     const [wrong, due] = [sum((c) => c.problems), sum((c) => c.due)];
     const old = cards.some((c) => c.inUse && c.stale);
     return [
-      ...(wrong > 0 ? [(old ? p.problemsThen : p.problems)(wrong)] : []),
+      ...(wrong > 0 ? [(old ? p.problemsThen : p.problems)(wrong), mine.find((c) => c.worst)?.worst ?? ''] : []), // prettier-ignore
       ...(due > 0 ? [p.due(due)] : []),
       ...(mine.some((c) => c.rounds.length > 0) ? [c.begun] : []),
       ...(old ? [c.oldRead] : []),

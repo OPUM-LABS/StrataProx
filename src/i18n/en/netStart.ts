@@ -7,7 +7,7 @@ export const netStart = {
         ? '1 cable goes to another switch port now'
         : `${n} cables go to other switch ports now`,
     movedText: (names: string) =>
-      `By this edit: ${names}. The ports are only proposed so far. If they are plugged in already, or you have printed the port plan, undo the edit, press “Keep these ports” and do it again.`,
+      `By this edit: ${names}. The ports are only proposed so far. If they are plugged in already, or you have printed the port plan, undo the edit, press “Keep these ports” under Switches & cables, and do it again.`,
     keepNow: 'Keep the ports as they are now',
     title: 'What do you have?',
     question: 'Look at the devices or their data sheets. What you do not know yet can wait.',
@@ -30,7 +30,7 @@ export const netStart = {
     asOneNo: 'No',
     asOneText: {
       unknown:
-        'Look for MLAG, MC-LAG or stacking on the data sheet. It is planned as if they can, until you say no.',
+        'Look for MLAG, MC-LAG or stacking on the data sheet. “No” goes with any two switches and costs a server only speed. It is planned as if they can, until you say no.',
       yes: 'Both cables of a server work at the same time (MLAG or stacking).',
       no: 'One cable of a server works, the other takes over when its switch fails. This goes with any two switches.',
     },
@@ -99,6 +99,9 @@ export const netStart = {
     slower: (speed: string, who: string) => `With ${speed} only: ${who}`,
     noFew: '“As few cables as possible” is worked out only while all servers have the same ports.',
     works: 'Works',
+    /** The cards also go into slots that are slower. */
+    missingSlots: (n: number, speed: string, slower: string) =>
+      `${n === 1 ? '1 slot' : `${n} slots`} for the cards with ${speed} missing: an SFP+ slot with ${slower} will do`,
     missing: (n: number, speed: string) =>
       n === 1 ? `1 port with ${speed} is missing` : `${n} ports with ${speed} are missing`,
     ports: (used: number, of: number, speed: string) =>

@@ -95,7 +95,7 @@ function Way({
     w.mixed.length > 0
       ? [t.mixed(w.mixed.join(', '))]
       : w.missing.length > 0
-        ? w.missing.map((m) => t.missing(m.count, label(m.speed)))
+        ? w.missing.map((m) => w.slots && m.speed !== '10G' ? t.missingSlots(m.count, label(m.speed), label(w.slots)) : t.missing(m.count, label(m.speed))) // prettier-ignore
         : [
             ...(w.tone === 'yes' ? [w.ports.of === null ? t.works : t.fits] : []),
             ...(w.asOne ? [t.fitsAsOne] : []),
@@ -111,6 +111,7 @@ function Way({
   const servers10 = used - w.others.reduce((n, o) => n + o.count, 0);
   const lines = [
     used > 0 &&
+      !w.slots &&
       (of === null || w.missing.length > 0
         ? t.needs(w.needs.map((n) => `${n.count} × ${kind(n.speed)}`).join(' + '), switches)
         : `${t.ports(used, of, label(speed))}${others.length > 0 ? ` (${[t.portsServers(servers10), ...others].join(', ')})` : ''}`),

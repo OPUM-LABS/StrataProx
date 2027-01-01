@@ -55,6 +55,8 @@ export function withoutSpareCables(
     );
   };
   let ringsGone = false;
+  /** Left alone by Corosync, each with what is said of it. */
+  const alone: { node: number; text: string }[] = [];
   /** Of each link, the servers where it goes on with fewer ports. */
   const thinner = new Map<string, string[]>();
   for (const { index: node, hostname } of allNodes(config)) {
@@ -119,13 +121,25 @@ export function withoutSpareCables(
       !rings.some((w) => w.after)
     ) {
       ringsGone = true;
-      // HA does not leave a server alone: it restarts it, and its guests start on the others.
-      const { expectedVotes, quorum } = plan.derived;
-      const ha = config.cluster.haRequired && expectedVotes - cutOff.length - 1 >= quorum;
-      more.push({ severity: ha ? 'warning' : 'critical', text: `${(rings.every((w) => w.whole) ? t.ringsOnIt : t.noRingCable)(hostname)}${ha ? ` ${t.haFences}` : ''}`, ...(ha && { restarts: true as const }) }); // prettier-ignore
+      alone.push({ node, text: (rings.every((w) => w.whole) ? t.ringsOnIt : t.noRingCable)(hostname) }); // prettier-ignore
       if (!known) cutOff.push({ node, why: 'quorum' });
     }
   }
+  // Only all of them together tell whether the rest still has the majority: looked at one by one, two
+  // servers out of four seemed to be left to a cluster that in truth stood still (round 24).
+  const { expectedVotes, quorum } = plan.derived;
+  const votes = expectedVotes - new Set(cutOff.filter((c) => c.why === 'quorum').map((c) => c.node)).size - lost.servers.length; // prettier-ignore
+  const stands = alone.length > 0 && votes < quorum;
+  const ha = config.cluster.haRequired && !stands;
+  if (stands) {
+    more.unshift({ severity: 'critical', text: t.server.quorumLost(Math.max(0, votes), quorum, config.cluster.haRequired), all: true }); // prettier-ignore
+    for (const { index: node } of allNodes(config))
+      if (!lost.servers.includes(node) && !cutOff.some((c) => c.node === node))
+        cutOff.push({ node, why: 'quorum' });
+  }
+  for (const { text } of alone)
+    // HA does not leave a server alone: it restarts it, and its guests start on the others.
+    more.push({ severity: ha ? 'warning' : 'critical', text: `${text}${ha ? ` ${t.haFences}` : ''}`, ...(ha && { restarts: true as const }) }); // prettier-ignore
   // What the plan says of a pair of ports is not true of a server that has it otherwise.
   const hosts = allNodes(config).filter((n) => !lost.servers.includes(n.index)).map((n) => n.hostname); // prettier-ignore
   let changed = false;
@@ -142,6 +156,7 @@ export function withoutSpareCables(
   const effects = ringsGone ? told.filter((e) => !e.text.startsWith(t.corosyncOneLeft('').split('.')[0]!.trimEnd())) : told; // prettier-ignore
   return {
     ...sim,
+    ...(stands && { everything: true as const }),
     verdict: more.some((e) => e.severity === 'critical')
       ? 'outage'
       : more.some((e) => e.restarts) && ['ok', 'degraded', 'partly'].includes(sim.verdict)

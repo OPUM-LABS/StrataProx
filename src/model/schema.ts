@@ -2632,6 +2632,8 @@ export const RestoreTestsSchema = z.object({
         day: z.iso.date(),
         result: z.enum(['ok', 'problem']),
         minutes: z.number().int().min(0).nullable(),
+        /** What somebody noted about it. */
+        note: z.string().max(1000).optional(),
       }),
     )
     .max(200),

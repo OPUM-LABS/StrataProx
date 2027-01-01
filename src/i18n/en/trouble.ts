@@ -182,7 +182,7 @@ export const trouble = {
     stuckBare: (guests: string) =>
       `There is no backup of ${guests}: the disks in this server are all there is. Keep them, whatever happens to it.`,
     takeOff: (host: string) =>
-      `Only if ${host} is dead for good: take them off it on one of the others, then restore them there under the same VM ID.`,
+      `Only if ${host} is dead for good: the commands below, run on one of the others, take these guests away from ${host}. Then restore them from the backup there, under the same VM ID.`,
     stuckText:
       'Those that do not come back: repair the server, or restore them from a backup on another one.',
     page: (host: string) => `To the page of ${host}`,

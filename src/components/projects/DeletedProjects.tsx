@@ -1,3 +1,5 @@
+import { useFromTab } from '../../store/taken.ts';
+import { useNotice } from '../../store/notice.ts';
 import { customerLabel } from '../../lib/rightsText.ts';
 import { useAccess } from '../../store/access.ts';
 import { useEffect, useState } from 'react';
@@ -36,12 +38,16 @@ export function DeletedProjects() {
       gone = true;
     };
   }, []);
+  const say = useNotice((s) => s.say);
+  const lost = useFromTab();
+  const [gone] = useState(() => lost?.what === 'deleted' || undefined);
   const back = async (d: DeletedProject) => {
     setBusy(d.key);
     setFailed(false);
     try {
       // The list of projects grows by it, which draws this part anew.
       await serviceProjects()!.undelete(d.key);
+      say(t.broughtBack(d.name));
     } catch {
       setFailed(true);
     } finally {
@@ -49,7 +55,12 @@ export function DeletedProjects() {
     }
   };
   return (
-    <details className="border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
+    <details
+      data-part="deleted"
+      // Whoever comes from the notice that one is gone looks for it here.
+      open={gone}
+      className="border-t border-slate-200 pt-4 text-sm dark:border-slate-800"
+    >
       <summary className="cursor-pointer font-medium">
         {t.deletedTitle}
         {deleted && deleted.length > 0 && ` (${deleted.length})`}

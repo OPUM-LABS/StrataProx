@@ -73,6 +73,7 @@ export const report: Translation<typeof en> = {
     fewerRead: 'laut Planung; auf den Servern wurden weniger gelesen',
     without: (names) => `ohne ${names}, ausgeschaltet`,
     anAddress: 'eine der geplanten Adressen',
+    dnsOther: 'DNS-Server: ein anderer als geplant',
     broken: 'Defekt, oder bald anzuschauen',
     missing: 'In diesem Dokument, aber nicht auf den Servern',
     missingText:
@@ -86,8 +87,8 @@ export const report: Translation<typeof en> = {
       `Die Server wurden am ${day} gelesen, bevor die Änderung **${change}** abgeschlossen wurde. Was dieses Dokument vom Gelesenen sagt, ist von davor.`,
     kept: (day) =>
       `Das ist ein älterer Stand, aufbewahrt am ${day} vor einer Änderung. Er zeigt den Cluster nicht, wie er heute ist: nicht unterschreiben und nicht danach arbeiten.`,
-    leftOpen: (change, n) =>
-      `Die Änderung **${change}** wurde abgeschlossen, obwohl ${n === 1 ? '1 Schritt' : `${n} Schritte`} nicht abgehakt ${n === 1 ? 'war' : 'waren'}.`,
+    leftOpen: (change, n, steps) =>
+      `Die Änderung **${change}** wurde abgeschlossen, obwohl ${n === 1 ? '1 Schritt' : `${n} Schritte`} nicht abgehakt ${n === 1 ? 'war' : 'waren'}${steps ? `: ${steps}` : ''}.`,
     nobodyHears: 'Es ist niemand eingetragen, der die Meldungen über Ausfälle bekommt.',
   },
   taskLog: {
@@ -165,7 +166,7 @@ export const report: Translation<typeof en> = {
       smoke:
         'Rauch oder ein Geruch nach Verbranntem: Zieh alle Stromkabel und schalte ihn nicht wieder ein. Sonst:',
       lookScreen:
-        'Schau auf seinen Bildschirm: Er hat keine Fernwartung, also muss jemand davor stehen. Hängt er, schalt ihn einmal aus und wieder ein.',
+        'Schau auf seinen Bildschirm. Eine Fernwartung ist für ihn nicht eingetragen: Probier, ob er eine hat (iDRAC, iLO, IPMI), sonst muss jemand davor stehen. Hängt er, schalt ihn einmal aus und wieder ein.',
       look: 'Seinen Bildschirm oder die Fernwartung ansehen. Hängt er, einmal aus- und wieder einschalten.',
       haMoves:
         'Warten: Gäste mit Hochverfügbarkeit starten nach etwa zwei Minuten auf einem anderen Server. `ha-manager status` zeigt, wo. Sie nicht von Hand verschieben.',
@@ -176,10 +177,15 @@ export const report: Translation<typeof en> = {
           'Bleibt er aus, die übrigen Gäste aus ihrer letzten Kopie starten. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Dann auf dem Server mit der Kopie für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten. Änderungen seit der letzten Kopie sind verloren.',
         local:
           'Bleibt er aus, seine Gäste auf einem anderen Server aus dem Backup wiederherstellen.',
+        some: 'Bleibt er aus, die Gäste, an deren Disks ein anderer Server herankommt, dort starten. Zuerst seinen Stecker ziehen: Ein Gast, der doppelt läuft, zerstört seine Disk. Dann auf dem anderen Server für jeden: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten. Die mit Disks nur in diesem Server kommen mit ihm zurück oder aus dem Backup.',
+        unknown:
+          'Bleibt er aus: Ob seine Gäste auf einen anderen Server kopiert werden, ist nicht bekannt. `pvesr list` auf einem laufenden Server zeigt es. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Mit einer Kopie, auf dem Server, der sie hat: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und den Gast starten. Ohne Kopie ihn aus dem Backup wiederherstellen.',
       },
+      unreadOne: (host) =>
+        `${host}: Welche Gäste darauf laufen, ist nicht bekannt, denn seit seinem Beitritt wurden die Server nicht gelesen. Lies sie in StrataProx und druck dieses Blatt neu.`,
       cephBack: 'Ist er zurück, zuerst warten, bis `ceph -s` HEALTH_OK meldet.',
-      broken:
-        'Ist er endgültig defekt, ausgeschaltet und ohne Strom lassen und mit den Schritten in StrataProx unter „Änderung“ ersetzen.',
+      broken: (ceph) =>
+        `Ist er endgültig defekt, ausgeschaltet und ohne Strom lassen und mit den Schritten in StrataProx unter „Änderung“ ersetzen. Ohne StrataProx, auf einem laufenden Server: ${ceph ? '`ceph osd purge <ID> --yes-i-really-mean-it` für jede seiner Disks, `ceph mon remove <ALT>`, dann ' : ''}\`pvecm delnode <ALT>\`. Auf dem neuen, mit der gleichen Version: \`pvecm add <ADRESSE EINES LAUFENDEN SERVERS>\`.`,
       reinstall: 'Ist er endgültig defekt: reparieren oder Proxmox VE neu installieren.',
       restoreAll: 'Den Backup-Speicher wieder hinzufügen und die Gäste daraus wiederherstellen.',
       osdFind:
@@ -196,7 +202,7 @@ export const report: Translation<typeof en> = {
       bootFind:
         'Die Disk finden: `zpool status rpool` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       bootReplace:
-        'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden.',
+        'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden. Ohne StrataProx, mit den Namen aus /dev/disk/by-id/: `sgdisk <GUTE-DISK> -R <NEUE-DISK>`, `sgdisk -G <NEUE-DISK>`, `zpool replace -f rpool <ALTE-PARTITION> <NEUE-DISK>-part3`. Sagt `zpool status rpool`, dass es fertig ist: `proxmox-boot-tool format <NEUE-DISK>-part2`, `proxmox-boot-tool init <NEUE-DISK>-part2`.',
       switchPower: 'Stromversorgung und Lämpchen prüfen, einmal aus- und wieder einschalten.',
       switchCables: 'Die Kabel zwischen den Switches und zu den Servern prüfen.',
       switchSwap: 'Ist er defekt, ersetzen und seine gesicherte Konfiguration laden.',
@@ -331,7 +337,7 @@ export const report: Translation<typeof en> = {
     health: 'Zustand',
     nvme: 'NVMe-SSD',
     hdd: 'Festplatte',
-    inUse: 'in Gebrauch',
+    inUse: 'in Gebrauch, wofür wurde nicht gelesen',
     free: 'frei',
     ports: 'Netzwerkports',
     portsHead: ['Server', 'Port', 'MAC-Adresse', 'Geschwindigkeit', 'Treiber, Firmware'],
@@ -442,7 +448,10 @@ export const report: Translation<typeof en> = {
       `Die Netze sind voneinander getrennt, und nur die Firewall verbindet sie: ${names}.`,
     onOne: (guests) =>
       `Nicht so bei diesen: Sie liegen nur auf den Disks eines einzigen Servers und stehen still oder sind verloren, wenn er ausfällt: ${guests}.`,
+    reached: (ids) => `Nicht so bei denen auf ${ids}: Dort kommt jeder Server an sie heran.`,
     storage: {
+      zfsUnknown:
+        'Jeder Server speichert die Daten auf eigenen Disks. Ob sie auf einen anderen Server kopiert werden, ist nicht bekannt.',
       ceph: (copies) =>
         `Die Daten werden ${copies}-mal auf verschiedenen Servern gespeichert, ohne separates Speichersystem.`,
       zfsCluster:
@@ -544,6 +553,7 @@ export const report: Translation<typeof en> = {
     effect: {
       none: 'Läuft weiter',
       short: 'Kurzer Unterbruch',
+      part: 'Teilweise nicht erreichbar',
       stop: 'Ausfall',
       unknown: 'Nicht bestätigt',
       restore: 'Aus dem Backup',
@@ -558,6 +568,8 @@ export const report: Translation<typeof en> = {
       'Die virtuellen Maschinen dieses Servers stehen still. Sie werden von Hand auf einem anderen Server gestartet.',
     serverLocal:
       'Die virtuellen Maschinen dieses Servers stehen still, bis er repariert ist, oder werden auf einem anderen Server aus dem Backup wiederhergestellt.',
+    serverUnknown:
+      'Die virtuellen Maschinen dieses Servers stehen still. Ob ein anderer Server eine Kopie von ihnen hat, ist nicht bekannt: Ohne Kopie bleiben sie aus, bis er repariert ist, oder werden aus dem Backup wiederhergestellt.',
     serverStop: 'Einige oder alle Systeme stehen still, bis der Server repariert ist.',
     planned: (what) =>
       `Das ist aus der Planung berechnet. Das letzte Lesen fand Unterschiede: ${what}. Was es nicht gibt, kann auch nicht ausfallen.`,
@@ -577,7 +589,7 @@ export const report: Translation<typeof en> = {
     dataDiskCeph: (pools) =>
       `Eine Disk von Ceph: Es gehen keine Daten verloren, weil es weitere Kopien gibt, und sie wird im laufenden Betrieb ersetzt. Die Pools daneben (${pools}) haben nur, was auf ihrem eigenen Server liegt.`,
     dataDiskSick: (pool, spare) =>
-      `Beim letzten Lesen fehlte schon eine Disk in ${pool} oder hatte Fehler: ${spare > 0 ? `${spare === 1 ? 'Eine weitere darf dort ausfallen; mit der zweiten' : `${spare} weitere dürfen dort ausfallen; mit der nächsten`} ist alles darauf verloren` : 'Eine weitere kann dort alles kosten, was darauf liegt'}.`,
+      `Beim letzten Lesen fehlte schon eine Disk in ${pool} oder hatte Fehler: ${spare > 0 ? `${spare === 1 ? 'Noch eine darf dort ausfallen; fallen noch zwei aus,' : `${spare} weitere dürfen dort ausfallen; mit der nächsten`} ist alles darauf verloren` : 'Eine weitere kann dort alles kosten, was darauf liegt'}.`,
     dataDiskText:
       'Es gehen keine Daten verloren, weil es weitere Kopien gibt. Die Disk wird im laufenden Betrieb ersetzt.',
     systemDisk: 'Eine Boot-Disk',
@@ -585,10 +597,10 @@ export const report: Translation<typeof en> = {
     systemDiskSingle: 'Der ganze Server fällt aus, mit den oben beschriebenen Folgen.',
     switch: 'Ein Netzwerk-Switch',
     onlySwitch: 'Der Netzwerk-Switch',
+    switchPart:
+      'Die virtuellen Maschinen laufen über den zweiten Switch weiter. Bis zur Reparatur fehlt:',
     switchNone:
       'Der zweite Switch übernimmt. Bis zur Reparatur sind Geschwindigkeit und Ausfallschutz geringer.',
-    switchManagement:
-      'Ist es der mit dem Management-Netz, kann bis zum Ersatz niemand die Server verwalten; die virtuellen Maschinen betrifft das nicht.',
     switchOwn: (names) =>
       `Nur an einem Switch angeschlossen, also ohne Netz, wenn dieser ausfällt: ${names}.`,
     wayOut: { router: 'Der Internet-Router', firewall: 'Die Firewall' },
@@ -716,7 +728,12 @@ export const report: Translation<typeof en> = {
       logging: 'Protokolle und Meldungen',
       updates: 'Updates',
     },
-    every: { week: 'jede Woche', month: 'jeden Monat', quarter: 'jedes Quartal' },
+    every: {
+      week: 'jede Woche',
+      month: 'jeden Monat',
+      quarter: 'jedes Quartal',
+      year: 'jedes Jahr',
+    },
     planned: {
       admins: 'Jede Person in der Administration hat ein eigenes Konto.',
       fewerRights: 'Wer nur VMs betreut oder nur schaut, hat auch nicht mehr Rechte.',
@@ -740,14 +757,16 @@ export const report: Translation<typeof en> = {
       remote: 'Die Backups liegen an einem anderen Ort.',
       backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
       backupVerified: 'Gespeicherte Backups werden auf Schäden geprüft.',
-      restoreTest: (every) =>
-        `Die Wiederherstellung wird getestet: ${every.charAt(0).toLowerCase()}${every.slice(1)}.`,
+      restoreTest: (every) => `Die Wiederherstellung soll ${every} getestet werden.`,
+      restoreTested: (last, every) =>
+        `Die Wiederherstellung wurde getestet (${last}) und soll ${every} getestet werden.`,
       serverHa: 'Fällt ein Server aus, starten seine virtuellen Maschinen auf den anderen neu.',
       serverHaSome:
         'Fällt ein Server aus, starten seine virtuellen Maschinen mit Hochverfügbarkeit auf den anderen neu. Die übrigen werden von Hand gestartet.',
       serverManual:
         'Fällt ein Server aus, werden seine virtuellen Maschinen von Hand auf einem anderen gestartet.',
       switches: 'Ein Netzwerk-Switch darf ausfallen.',
+      switchesPart: 'Ein Netzwerk-Switch darf ausfallen, die virtuellen Maschinen laufen weiter.',
       bootDisks: 'Die Systemdisks der Server sind gespiegelt.',
       copies: 'Ceph speichert die Daten mehrfach, auf verschiedenen Servern.',
       mirrored: 'Zwei zentrale Speichersysteme spiegeln sich gegenseitig.',
@@ -778,6 +797,8 @@ export const report: Translation<typeof en> = {
       server: 'Fällt ein Server aus, stehen einige oder alle Systeme still.',
       single: 'Es gibt nur einen Server: Fällt er aus, stehen alle Systeme still.',
       switch: 'Fällt ein Netzwerk-Switch aus, gehen Verbindungen verloren.',
+      switchPart:
+        'Fällt ein Netzwerk-Switch aus, ist neben den virtuellen Maschinen etwas nicht erreichbar, bis er ersetzt ist, etwa die Weboberfläche oder die Backups.',
       centralStorage:
         'Fällt der zentrale Speicher ganz aus, stehen die virtuellen Maschinen darauf still.',
       bootDisk: 'Die Systemdisk jedes Servers ist nicht gespiegelt.',
@@ -994,6 +1015,8 @@ export const report: Translation<typeof en> = {
     },
     changeLeft: (name, day, n, steps) =>
       `Die Änderung „${name}“ wurde am ${day} abgebrochen; ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht${steps ? `: ${steps}` : ''}`,
+    changeUndone: (name, day, steps) =>
+      `Die Änderung „${name}“ wurde am ${day} ohne diese Schritte abgeschlossen: ${steps}`,
     testSkipped: (title) => `Test nicht gemacht: ${title}`,
     testFailed: (title) => `Test nicht bestanden: ${title}`,
     elsewhere: (tips, open) =>

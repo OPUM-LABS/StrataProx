@@ -24,7 +24,7 @@ const LOOK: Record<GuestStatus, { icon: LucideIcon; className: string }> = {
 };
 
 /** Where a guest stands, as an icon and a word. */
-export function GuestStatusTag({ status }: { status: GuestStatus }) {
+export function GuestStatusTag({ status, name }: { status: GuestStatus; name?: string }) {
   const t = useT().guests.status;
   const { icon: Icon, className } = LOOK[status];
   return (
@@ -32,7 +32,7 @@ export function GuestStatusTag({ status }: { status: GuestStatus }) {
       className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${className}`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      {t.name[status]}
+      {name ?? t.name[status]}
     </span>
   );
 }

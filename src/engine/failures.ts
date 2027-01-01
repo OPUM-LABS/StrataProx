@@ -681,11 +681,16 @@ export function failureOptions(
   for (const l of uplinksOf(plan))
     if (l.kind === 'bond' && l.members.length > 1) {
       // The first server that has it: an imported one can use its ports in another way.
-      const at = nodes.find((n) => hasBond(config, plan, n.index, l.name));
-      if (at)
+      const at = nodes.filter((n) => hasBond(config, plan, n.index, l.name));
+      // In the drawing also each server that is cabled in another way: it loses something else.
+      const { noCable = {}, nodeSwitches = {}, nodePorts = {} } = config.network;
+      const own = { ...noCable, ...nodeSwitches, ...nodePorts };
+      for (const n of each && nodes.length <= MAX_EACH
+        ? at.filter((x, i) => i === 0 || own[String(x.index)])
+        : at.slice(0, 1))
         out.push({
-          scenario: { kind: 'bond-cable', node: at.index, link: l.name },
-          label: t.cable.labelBond(l.name, at.hostname),
+          scenario: { kind: 'bond-cable', node: n.index, link: l.name },
+          label: t.cable.labelBond(l.name, n.hostname),
         });
     }
   if (plan.mesh && plan.mesh.cabling.length > 0) {

@@ -31,6 +31,8 @@ export function changeLog(
   finishedAt: string,
   open: number,
   facts: string[] = [],
+  /** The titles of the steps that were not ticked. */
+  undone: string[] = [],
 ): ChangeLog {
   const { before, repair } = change;
   const { items } = diffProjects(before, target);
@@ -58,6 +60,7 @@ export function changeLog(
     ...(facts.length > 0 ? { facts: facts.slice(0, 40).map((f) => f.slice(0, 300)) } : {}),
     ...(change.then ? { then: change.then } : {}),
     open,
+    ...(undone.length > 0 && { steps: undone.slice(0, 200).map((x) => x.slice(0, 200)) }),
     note: '',
   };
 }
@@ -65,6 +68,10 @@ export function changeLog(
 /** The key under which its open point is kept. */
 export const leftKey = (h: Pick<ChangeLog, 'startedAt'>): string =>
   `change:${h.startedAt}`.slice(0, 200);
+
+/** It was finished without some of its steps, which are known by name: somebody has to see to them. */
+export const isUndone = (h: Pick<ChangeLog, 'open' | 'left' | 'steps'>): boolean =>
+  h.open > 0 && h.left === undefined && (h.steps?.length ?? 0) > 0;
 
 /** The same in words, without its name and note. */
 export function logLines(
@@ -90,6 +97,6 @@ export function logLines(
     ...(entry.areas.length && !entry.facts
       ? [t.also(entry.areas.map((a) => t.areas[a]).join(', '))]
       : []),
-    ...(entry.open ? [t.open(entry.open)] : []),
+    ...(entry.open ? [`${t.open(entry.open)}${entry.steps?.length ? `: ${entry.steps.join('; ')}` : ''}`] : []), // prettier-ignore
   ];
 }

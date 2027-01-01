@@ -81,7 +81,9 @@ export function GuestNext({
                 ? s.planned[way]
                 : wanted && name
                   ? s.inChange(name)
-                  : s.text[status === 'gone' ? 'unread' : status]}
+                  : status === 'matches' && live && !live.check?.nets
+                    ? s.text.matchesNoNet
+                    : s.text[status === 'gone' ? 'unread' : status]}
           </p>
         </div>
         <span className="flex flex-wrap gap-2">

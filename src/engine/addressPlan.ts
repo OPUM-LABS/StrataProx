@@ -79,6 +79,14 @@ const netIp = (net: { subnet: string }, node: { hostId: number }): string | null
 const ownNetworks = (plan: NetworkPlan) =>
   plan.assignments.filter((a) => a.hostAddressed && !a.sharesAddressWith);
 
+/** Networks of VMs a firewall of its own routes, whose address in them nobody has entered. */
+export const openGateways = (config: ProjectConfig) =>
+  config.network.stack === 'sdn' &&
+  !config.meta.running &&
+  config.network.router?.kind === 'firewall'
+    ? config.network.sdn.vnets.filter((v) => !v.gateway && v.subnet && config.network.sdn.zoneType === 'vlan' && (config.network.router?.routes?.[`vnet:${v.id}`] ?? 'router') === 'router') // prettier-ignore
+    : [];
+
 /** SDN networks with a gateway address, when SDN is used. */
 const vnetGateways = (config: ProjectConfig) =>
   config.network.stack === 'sdn' ? config.network.sdn.vnets.filter((v) => v.gateway) : [];
@@ -459,15 +467,20 @@ export function addressCsv(
   const gone = real ? notThere(config, plan, servers).storages : new Set<string>();
   return csvFile(
     t.csvHeader,
-    addressList(config, plan, locale).map((r) => [
-      r.address,
-      r.device,
-      r.port,
-      networkName(r, locale),
-      r.vlan ?? '',
-      r.subnet ?? '',
-      r.suggested ? t.suggested : isMissing(r) ? t.notThere : isUnread(r) ? t.unread : gone.has(r.device) ? t.noStorage : '', // prettier-ignore
-    ]),
+    addressList(config, plan, locale)
+      .map((r) => [
+        r.address,
+        r.device,
+        r.port,
+        networkName(r, locale),
+        r.vlan ?? '',
+        r.subnet ?? '',
+        r.suggested ? t.suggested : isMissing(r) ? t.notThere : isUnread(r) ? t.unread : [...gone].some((id) => r.device === id || r.device.endsWith(` ${id}`)) ? t.noStorage : '', // prettier-ignore
+      ])
+      .concat(
+        // The firewall can be set up from this list: what it lacks has to stand in it.
+        openGateways(config).map((v) => ['', t.vnetGateway(v.id), '', v.id, config.network.sdn.zoneType === 'vlan' ? (v.tag ?? '') : '', v.subnet, t.notEntered]), // prettier-ignore
+      ),
   );
 }
 

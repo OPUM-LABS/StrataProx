@@ -61,6 +61,9 @@ export function OpenPoints({ points }: { points: readonly OpenPoint[] }) {
             className="flex flex-col gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950"
           >
             <p className="text-sm wrap-anywhere">
+              {p.kind === 'unchecked' && (
+                <span className="text-slate-600 dark:text-slate-400">{t.unchecked} </span>
+              )}
               <InlineCode text={p.text} />
               {p.kind === 'accepted' && (
                 <span className="text-slate-600 dark:text-slate-400"> · {t.accepted}</span>
