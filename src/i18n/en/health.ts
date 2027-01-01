@@ -49,6 +49,7 @@ export const health = {
     more: (euro: string) => `${euro} more a year for Proxmox subscriptions`,
     once: (from: string, to: string, missing: number, before: number) =>
       `Paid once: ${from} → ${to}${missing + before > 0 ? `. Not to be compared yet: lines without a price, ${before} before and ${missing} after` : ''}`,
+    noPrices: 'With prices on the order list, it also says here what each way costs',
     less: (euro: string) => `${euro} less a year for Proxmox subscriptions`,
     done: (what: string) => `Done: ${what}`,
     undo: 'Undo',
@@ -324,7 +325,7 @@ export const health = {
         : `${n} accepted risks, each at half its points`,
     floor: 'It does not go below 0.',
     noRead: (n: number) =>
-      `${n} more ${n === 1 ? 'was' : 'were'} found on the servers and ${n === 1 ? 'does' : 'do'} not count: the number is about the design.`,
+      `${n} more ${n === 1 ? 'warning was' : 'warnings were'} found on the servers and ${n === 1 ? 'does' : 'do'} not count: the number is about the design.`,
     noInfo: 'Recommendations cost nothing.',
     noUnknown: (n: number) =>
       n === 1

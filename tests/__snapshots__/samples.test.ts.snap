@@ -3131,7 +3131,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond0
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: HA restarts pve1's guests from the last ZFS replica: changes since the last replication are lost. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 75 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
+- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: HA restarts pve1's guests from the last ZFS replica: changes since the last replication are lost. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 75 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -7291,7 +7291,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: Ceph keeps serving with 2 of 3 copies, but cannot re-create the missing one until pve1 is back. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 72 % used. 2 of 3 Ceph monitors remain: Ceph keeps its own quorum. Power pve1 back on; it must rejoin the cluster and \`ceph -s\` must return to HEALTH_OK. Note how long HA took.
+- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: Ceph keeps serving with 2 of 3 copies, but cannot re-create the missing one until pve1 is back. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 72 % used. 2 of 3 Ceph monitors remain: Ceph keeps its own quorum. Power pve1 back on; it must rejoin the cluster and \`ceph -s\` must return to HEALTH_OK. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -11583,7 +11583,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: Ceph keeps serving with 2 of 3 copies, but cannot re-create the missing one until pve1 is back. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 69 % used. 2 of 3 Ceph monitors remain: Ceph keeps its own quorum. pve1's mesh cables carry nothing; the others keep their direct cables. Power pve1 back on; it must rejoin the cluster and \`ceph -s\` must return to HEALTH_OK. Note how long HA took.
+- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: Ceph keeps serving with 2 of 3 copies, but cannot re-create the missing one until pve1 is back. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 69 % used. 2 of 3 Ceph monitors remain: Ceph keeps its own quorum. pve1's mesh cables carry nothing; the others keep their direct cables. Power pve1 back on; it must rejoin the cluster and \`ceph -s\` must return to HEALTH_OK. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -15498,7 +15498,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 64 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
+- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 64 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -19347,7 +19347,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: HA restarts pve1's guests from the last ZFS replica: changes since the last replication are lost. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 64 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
+- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: HA restarts pve1's guests from the last ZFS replica: changes since the last replication are lost. 2 of 3 votes remain (quorum needs 2): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 64 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -24232,7 +24232,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: Room A fails** — In a maintenance window, power off everything in Room A at once: its servers hard through their BMC, its switch and its storage. Watch from the other room. Expect: Switch A stands in room A and goes down with it: the servers left run on Switch B alone, without redundancy. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Room A is down: pve1, pve2. 3 of 5 votes remain (quorum needs 3): the cluster keeps its majority. The array in room B carries on alone: the witness gives it the go-ahead, and the paths to it take over. HA restarts Room A's guests on the others; their RAM is then 71 % used. Power Room A back on, the switch first, then the servers; all must rejoin the cluster.
+- [ ] **3. Failover test: Room A fails** — In a maintenance window, power off everything in Room A at once: its servers hard through their BMC, its switch and its storage. Watch from the other room. Expect: Switch A stands in room A and goes down with it: the servers left run on Switch B alone, without redundancy. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Room A is down: pve1, pve2. 3 of 5 votes remain (quorum needs 3): the cluster keeps its majority. The array in room B carries on alone: the witness gives it the go-ahead, and the paths to it take over. HA restarts Room A's guests under HA on the others; their RAM is then 71 % used. Power Room A back on, the switch first, then the servers; all must rejoin the cluster.
 
   \`\`\`sh
   # on pve3
@@ -24241,7 +24241,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ha-manager status
   \`\`\`
 
-- [ ] **4. Failover test: Room B fails** — In a maintenance window, power off everything in Room B at once: its servers hard through their BMC, its switch and its storage. Watch from the other room. Expect: Switch B stands in room B and goes down with it: the servers left run on Switch A alone, without redundancy. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. The backup server stands in room B: no backups or restores until the room is back. Room B is down: pve3, pve4. 3 of 5 votes remain (quorum needs 3): the cluster keeps its majority. The array in room A carries on alone: the witness gives it the go-ahead, and the paths to it take over. HA restarts Room B's guests on the others; their RAM is then 71 % used. Power Room B back on, the switch first, then the servers; all must rejoin the cluster.
+- [ ] **4. Failover test: Room B fails** — In a maintenance window, power off everything in Room B at once: its servers hard through their BMC, its switch and its storage. Watch from the other room. Expect: Switch B stands in room B and goes down with it: the servers left run on Switch A alone, without redundancy. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. The backup server stands in room B: no backups or restores until the room is back. Room B is down: pve3, pve4. 3 of 5 votes remain (quorum needs 3): the cluster keeps its majority. The array in room A carries on alone: the witness gives it the go-ahead, and the paths to it take over. HA restarts Room B's guests under HA on the others; their RAM is then 71 % used. Power Room B back on, the switch first, then the servers; all must rejoin the cluster.
 
   \`\`\`sh
   # on pve1
@@ -24250,7 +24250,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ha-manager status
   \`\`\`
 
-- [ ] **5. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 4 of 5 votes remain (quorum needs 3): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 47 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
+- [ ] **5. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 4 of 5 votes remain (quorum needs 3): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 47 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
 
   \`\`\`sh
   # on pve2
@@ -29096,7 +29096,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 4 of 5 votes remain (quorum needs 3): the cluster keeps its majority. HA restarts pve1's guests on the others; their RAM is then 47 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
+- [ ] **3. Failover test: pve1 fails** — Power pve1 off hard through its BMC (not a clean shutdown), and watch from another server. Expect: 4 of 5 votes remain (quorum needs 3): the cluster keeps its majority. HA restarts pve1's guests under HA on the others; their RAM is then 47 % used. Power pve1 back on; it must rejoin the cluster. Note how long HA took.
 
   \`\`\`sh
   # on pve2

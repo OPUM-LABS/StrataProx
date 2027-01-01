@@ -84,9 +84,7 @@ describe('a network that is taken out', () => {
     expect(files(c).join()).not.toContain('10.10.40.');
     expect(renderDatacenterCfg(c, plan)).toBeNull();
     // Its ports carry nothing any more, and the plan says so.
-    expect(plan.links.filter((l) => l.purposes.includes('unused')).map((l) => l.name)).toEqual([
-      'bond1',
-    ]);
+    expect(plan.links.filter((l) => l.purposes.includes('unused')).map((l) => l.name)).toEqual(['nic4', 'nic5']); // prettier-ignore
   });
 
   it('works for every network, partner and sample, and comes back as it was', () => {

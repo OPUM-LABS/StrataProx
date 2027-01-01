@@ -49,6 +49,8 @@ export const markdown = {
       `The change “${name}” is still open. The documents show the cluster as it ran before it.`,
     signed: 'The record in here is not signed. Add the signed one.',
     scan: 'the signed record, as it was scanned',
+    wentOn:
+      'The project has changed since the signed text was made: the other documents in here show how it is now.',
     signedHere: (day: string) =>
       `The record was signed on ${day}: in here as text and as it was signed.`,
     signedElsewhere: (day: string) =>

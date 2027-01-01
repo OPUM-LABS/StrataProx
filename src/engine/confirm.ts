@@ -342,7 +342,13 @@ export function withSeenAnswers(
   const reads = Object.values(currentReads(servers));
   const seen: Partial<Record<QuestionId, Answer>> = {};
   const stored = reads.flatMap((f) => (f.stored ?? []).filter((s) => s.type === 'pbs').flatMap((s) => s.guests)); // prettier-ignore
-  if (open.has('backupChecked') && stored.length > 0 && stored.every((g) => g.verified === true))
+  // The newest ones wait for the next check: that most are checked and none is bad says that it runs.
+  const checked = stored.filter((g) => g.verified === true).length;
+  if (
+    open.has('backupChecked') &&
+    checked * 2 > stored.length &&
+    stored.every((g) => g.verified !== false)
+  )
     seen.backupChecked = 'yes';
   if (open.has('restoreTest') && tests?.done.some((x) => x.result === 'ok')) seen.restoreTest = 'yes'; // prettier-ignore
   const walls = reads.map((f) => f.firewall);

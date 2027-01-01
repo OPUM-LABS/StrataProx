@@ -175,7 +175,7 @@ export const network: Translation<typeof en> = {
     detail:
       'Sie gehen ungetaggt zu denselben Switches, und keines hat eine Nummer: Der Switch legt sie alle ins selbe VLAN, und VMs auf einer weiteren Bridge sind dann im Netz der Server. Gib jedem seine Nummer unter Netzwerk → Netze, damit sie getrennt bleiben, wenn jemand den Switch einrichtet.',
     unsaid:
-      'Sie gehen ungetaggt zu denselben Switches, und niemand hat ihre Nummern aufgeschrieben. Legt der Switch sie in verschiedene VLANs, trag diese unter Netzwerk → Netze ein; an den Servern ändert sich dadurch nichts. Liegen sie im selben VLAN, sind sie ein einziges Netz.',
+      'Sie verlassen die Server ungetaggt, und niemand hat ihre Nummern aufgeschrieben. Legt der Switch sie in verschiedene VLANs, trag diese unter Netzwerk → Netze ein; an den Servern ändert sich dadurch nichts. Liegen sie im selben VLAN, sind sie ein einziges Netz.',
   },
   'network.vms-moved': {
     label: 'Mit der Änderung behält jede VM ihr Netz',
@@ -377,6 +377,8 @@ export const network: Translation<typeof en> = {
       `Es gibt mehr als einen Switch, aber alle Kabel dieser Links gehen an einen davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Gib jedem dieser Links einen zweiten Port gleicher Geschwindigkeit, oder steck eines seiner Kabel an einen anderen Switch.`,
     detailLeftOut:
       'Auf diesen Servern wurde das zweite Kabel des Links weggelassen, also nimmt ein Switch alles davon mit. Steck es unter Netzwerk → Server-Ports wieder ein: Klick dort auf den Link, dann auf „Jeder Port für sich“. Oder akzeptier es.',
+    alone: (hosts, ha) =>
+      `Auf ${hosts} gehen alle Kabel von Corosync dorthin: Mit diesem Switch ${hosts.includes(',') ? 'verlieren diese Server' : 'verliert dieser Server'} den Cluster${ha ? `, und HA startet ${hosts.includes(',') ? 'sie' : 'ihn'} neu` : ''}.`,
     detailApart:
       'Auf diesen Servern gehen alle Kabel des Links an einen Switch, anders als auf den übrigen. Fällt dieser Switch aus, steht dieser Verkehr dort still. Eines der Kabel an einen anderen Switch stecken.',
   },

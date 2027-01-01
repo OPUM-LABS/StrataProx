@@ -13,10 +13,10 @@ const YEARLY: ReadonlySet<string> = new Set(['pve-subscription', 'pbs-subscripti
 export const isYearly = (l: Pick<BomLine, 'id'>): boolean => YEARLY.has(l.id);
 
 /** Servers with everything in them, then what stands beside them. */
-export type CostGroup = 'servers' | 'network' | 'rack' | 'other' | 'licences';
+export type CostGroup = 'servers' | 'network' | 'rack' | 'other' | 'own' | 'licences';
 const GROUP: Record<BomGroup, CostGroup> = {
   ...{ servers: 'servers', disks: 'servers', network: 'network', cables: 'network' },
-  ...{ rack: 'rack', other: 'other', own: 'other', licences: 'licences' },
+  ...{ rack: 'rack', other: 'other', own: 'own', licences: 'licences' },
 };
 
 export interface Budget {
@@ -29,6 +29,10 @@ export interface Budget {
   lines: number;
   /** Per year in the chosen currency; the part with list prices only when that is the euro. */
   perYear: number;
+  /** Some of the price per year is the list price of Proxmox, which has no VAT in it. */
+  netList: boolean;
+  /** Somebody gave one price for a server with everything in it. */
+  whole: boolean;
   /** List prices per year that are not in it, in euros. */
   listEuro: number;
 }
@@ -54,6 +58,7 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
   const { pve, pbs } = licensing(config);
   let perYear = 0;
   let listEuro = 0;
+  let netList = false;
   for (const [id, list] of [
     ['pve-subscription', pve.perYear],
     ['pbs-subscription', pbs?.perYear ?? 0],
@@ -61,13 +66,24 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
     const line = lines.find((l) => l.id === id);
     const own = prices[id];
     if (line && own !== undefined) perYear += own * line.count;
-    else if (currency === 'EUR') perYear += list;
-    else listEuro += list;
+    else if (currency === 'EUR') {
+      perYear += list;
+      netList ||= list > 0;
+    } else listEuro += list;
   }
   const once = [...groups].map(([group, sum]) => ({ group, sum }));
   return {
     // As many as the list has, those with a list price among them.
-    ...{ currency, once, missing, lines: wanted.length, perYear, listEuro },
+    ...{
+      currency,
+      once,
+      missing,
+      lines: wanted.length,
+      perYear,
+      listEuro,
+      netList: netList || listEuro > 0,
+      whole,
+    },
     onceTotal: Math.round(once.reduce((a, b) => a + b.sum, 0) * 100) / 100,
   };
 }

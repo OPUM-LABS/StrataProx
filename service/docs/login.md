@@ -122,9 +122,10 @@ Or put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox`, with
   Docker's own network. Nothing is wrong, but StrataProx cannot tell computers apart, and five wrong
   tries make everyone wait. The page says so when it sees it.
 - **Signing out takes the projects out of the browser,** in every tab, once StrataProx has the last
-  changes. What it does not have yet is named first and stays; StrataProx deletes it when somebody else signs in
-  there. Only closing the page, or a login that has run out, leaves the copies in the browser: on a
-  computer you share, sign out.
+  changes. What it does not have yet is named first and waits in the browser for whoever wrote it, also
+  when somebody else signs in first. Only closing the page, or a login that has run out, leaves the
+  copies in the browser. Then choose **Sign out and clear this browser** in the message that says you
+  are signed out: on a computer you share, do that.
 - **Behind a reverse proxy,** pass the `Host` header on unchanged. All visitors then have the address of
   the proxy, so failed attempts count for all of them together.
 

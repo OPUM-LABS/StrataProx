@@ -1,4 +1,4 @@
-import { onlineNow } from '../../lib/onlineNow.ts';
+import { onlineNow, unreadYet } from '../../lib/onlineNow.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { countReady, withoutBackups } from '../../engine/readiness.ts';
 import { ArrowRight, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
@@ -56,6 +56,8 @@ function Glance({ day }: { day: Day }) {
   const config = useProject((s) => s.config);
   const round = useProject((s) => s.updateRound);
   const online = useMemo(() => onlineNow(config, servers, round), [config, servers, round]);
+  const history = useProject((s) => s.history);
+  const unread = useMemo(() => unreadYet({ config, servers, history }), [config, servers, history]);
   const wrong = problemsOf(day.state);
   const health = wrong.filter((l) => day.state.health.includes(l));
   /** As the list below counts them: with what the design check says of the servers. */
@@ -78,7 +80,10 @@ function Glance({ day }: { day: Day }) {
         title={t.servers.title}
         level={status}
         lines={[
-          onServers > 0 ? g.wrong(onServers) : online !== null && g.online(online, n.servers),
+          onServers > 0
+            ? g.wrong(onServers)
+            : online !== null && g.online(online, n.servers - unread),
+          unread > 0 && g.unread(unread),
           readAt ? g.read(read) : g.neverRead,
         ]}
       />

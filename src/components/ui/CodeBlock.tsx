@@ -10,6 +10,8 @@ interface CodeBlockProps {
   code: string;
   /** Download file name; omit to hide the download button. */
   filename?: string;
+  /** What the file holds, where that is not just the code. */
+  saved?: string;
   description?: string;
   /** Limit the height and scroll inside (long previews). */
   scroll?: boolean;
@@ -56,6 +58,7 @@ export function CodeBlock({
   title,
   code,
   filename,
+  saved,
   description,
   scroll,
   foldable,
@@ -117,7 +120,7 @@ export function CodeBlock({
         {filename && (
           <button
             type="button"
-            onClick={() => downloadText(filename, code)}
+            onClick={() => downloadText(filename, saved ?? code)}
             className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 print:hidden"
           >
             <Download className="h-3.5 w-3.5" />

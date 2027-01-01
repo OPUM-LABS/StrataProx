@@ -8,7 +8,14 @@ import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 const names = <T extends string>(list: readonly T[]) => list.map((n) => `${STORAGE_PREFIX}:${n}`);
 
 /** The projects; these go through the library, which knows what is stored elsewhere. */
-export const PROJECT_KEYS = names(['project', 'project:backup', 'projects', 'opened', 'sync']);
+export const PROJECT_KEYS = names([
+  'project',
+  'project:backup',
+  'projects',
+  'opened',
+  'sync',
+  'waits',
+]);
 /** Of the browser: names somebody entered, and marks that hold the names of servers. */
 export const FORGET = names(['task-by', 'accepted-by', 'recorded-by', 'activity-hidden', 'activity-read']); // prettier-ignore
 /** Of the tab: the way back, a cancelled change, a prepared one. */

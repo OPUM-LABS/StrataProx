@@ -48,7 +48,7 @@ describe('failure simulations', () => {
     it('checks the HA headroom from the compute sizing', () => {
       const c = sample('ceph-3-node');
       expect(texts(c, { kind: 'server', node: 1 })).toContain(
-        "HA restarts pve1's guests on the others; their RAM is then 72 % used.",
+        "HA restarts pve1's guests under HA on the others; their RAM is then 72 % used.",
       );
       c.cluster.compute.plannedRamGb = 900;
       const r = sim(c, { kind: 'server', node: 1 });

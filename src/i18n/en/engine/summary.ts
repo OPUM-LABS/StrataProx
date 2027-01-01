@@ -101,6 +101,9 @@ export const summary = {
     bond: (name: string, ports: number, speed: string, mode: string) =>
       `${name} (${ports}× ${speed}, ${mode})`,
     timeDebian: 'those of Debian, on the internet',
+    dnsSelf: (ip: string) =>
+      `${ip} (only in the design: the servers ask a service of their own, and which one that asks was not read)`,
+    dnsOther: (ip: string, read: string) => `${ip} (the servers use ${read})`,
     timeOpen: 'not entered',
     none: 'none',
     noneUsed: 'none used',

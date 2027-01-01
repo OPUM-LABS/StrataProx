@@ -103,7 +103,7 @@ import {
   type FirstAnswers,
 } from './store/newProject.ts';
 import { useAccess, workFor } from './store/access.ts';
-import { useProjectSync } from './store/serviceProjects.ts';
+import { copiesOfOthers, useProjectSync } from './store/serviceProjects.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
 import {
   BACKUP_KEY,
@@ -173,6 +173,7 @@ export default function App() {
   }, []);
   const known = !hasService || status !== 'starting' || waited;
   /** Just signed in, and the projects are still on their way: an empty one would look like a loss. */
+  const [others] = useState(copiesOfOthers);
   const filling = hasService && status === 'starting' && first;
   useEffect(() => {
     if (!arriving || !known) return;
@@ -392,7 +393,9 @@ export default function App() {
   const theirs = route.view === 'customers' && route.customer !== undefined && access.projects[activeId]?.customer !== route.customer ? access.customers.find((c) => c.id === route.customer) : undefined; // prettier-ignore
   const foreign = theirs ? customerName(theirs, t) : '';
 
-  if (arriving) return <p className="p-6 text-sm">{t.projects.versions.loading}</p>;
+  // Somebody else signed in at this browser: what the one before left is never shown to them.
+  if (arriving || (others && status === 'starting'))
+    return <p className="p-6 text-sm">{t.projects.versions.loading}</p>;
   return (
     <AsItRuns value={asItRuns}>
       <div className="flex min-h-screen flex-col print:hidden">

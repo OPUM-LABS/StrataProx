@@ -27,9 +27,9 @@ export function groupActivity(
       : i.server === undefined || !!project?.connections.has(i.server);
   const own = items.filter(mine).filter((i) => {
     // Each try to read adds one: only how the last one went is of use to anybody.
-    if (i.state !== 'failed' || i.kind !== 'read') return true;
+    if (i.kind !== 'read' || i.end === undefined) return true;
     const later = items.some((x) => x.kind === 'read' && x.server === i.server && (x.end ?? '') > (i.end ?? '')); // prettier-ignore
-    return !later && i.server !== away;
+    return !later && (i.state !== 'failed' || i.server !== away);
   });
   return {
     waiting: own.filter((i) => i.state === 'waiting'),

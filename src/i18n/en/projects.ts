@@ -123,7 +123,7 @@ export const projects = {
     loading: 'Loading…',
     none: 'No older versions yet: they come with the next changes.',
     named: (name: string) => `named “${name}” then`,
-    byRead: 'Servers updated by the nightly read',
+    byRead: 'Servers updated by a read',
     withChange: (change: string) => `with the open change “${change}”`,
     marked: 'Before a reset, a restore, the end of a change or other servers',
     openCopy: 'Add as a copy',
@@ -322,7 +322,7 @@ export const projects = {
       'network.jackKept': 'Which switch a device is plugged into',
       'network.oneCorosyncLink': 'One Corosync link only',
       'network.oob': 'Remote maintenance',
-      'backup.joined': 'Backup storage in the cluster',
+      'backup.joined': 'Guests taken into the backup job',
       'backup.datastore': 'Datastore of the backup server',
       'backup.pbsStorage': 'Name of the backup storage',
       'backup.uplink': 'Switch of the backup server',
@@ -387,6 +387,8 @@ export const projects = {
       `You no longer have access to “${name}”, which was open here. An administrator can tell you why.`,
     cancelled: (name: string, change: string, who: string) =>
       `${who} has cancelled the change “${change}” of “${name}”: the project is as it was before it. What was in it is under Projects → “Versions of this project”.`,
+    waits: (user: string, n: string) =>
+      `Before you signed in, ${user} worked in this browser, and ${n === '1' ? 'a project was' : `${n} projects were`} not stored in StrataProx yet. That waits here until ${user} signs in again in this browser. You do not see what it is.`,
     notSaved: (name: string) => `You may only look at “${name}” now. This was not saved any more:`,
     notSavedText: 'What you had written',
     renumbered: (name: string, from: number, to: number) =>
@@ -1254,7 +1256,7 @@ export const projects = {
         'One disk of a ZFS boot mirror is swapped, and the new one is made bootable. The server keeps running.',
       'pool-disk': 'It is swapped on its server while the pool goes on. The design stays as it is.',
       server:
-        'The dead server is removed without its help, then installed again under its name. Its guests start elsewhere first.',
+        'The dead server is removed without its help, then installed again under its name. Before that, its guests start elsewhere, as far as their disks allow it.',
     },
     repairName: (
       kind: 'osd' | 'boot-disk' | 'pool-disk' | 'server',

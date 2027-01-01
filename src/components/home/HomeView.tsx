@@ -422,7 +422,10 @@ function Facts({ data }: { data: HomeData }) {
     {
       ...{ title: t.common.steps.servers.title, route: read ? { view: 'servers' } : step('servers') }, // prettier-ignore
       lines: [
-        read && online !== null && t.output.operation.glance.online(online, facts.servers),
+        read &&
+          online !== null &&
+          t.output.operation.glance.online(online, facts.servers - facts.unread),
+        read && facts.unread > 0 && t.output.operation.glance.unread(facts.unread),
         // It no longer holds while one of them is off.
         read && online !== null && online < facts.servers ? f.byDesign(rail.servers) : rail.servers,
       ],

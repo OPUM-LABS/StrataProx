@@ -11,6 +11,8 @@ export const app: Translation<typeof en> = {
     /** In place of the edits, while there are none. */
     versions: 'Ältere Versionen',
     saved: 'Jede Änderung wird sofort gespeichert.',
+    waits:
+      'StrataProx antwortet nicht. Deine Änderungen sind in diesem Browser und werden gesendet, sobald es wieder antwortet.',
     undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,
     redoOf: (step) => `Änderung unter ${step} wiederholen`,
     discard: (n) => (n === 1 ? '1 Änderung verwerfen' : `${n} Änderungen verwerfen`),
@@ -18,14 +20,13 @@ export const app: Translation<typeof en> = {
       n === 0 ? 'Was sich änderte' : `Was sich änderte (${n} ${n === 1 ? 'Schritt' : 'Schritte'})`,
     changesHint:
       'Zeigt, was deine Bearbeitungen aus der Planung gemacht haben. Dort kannst du sie auch alle verwerfen.',
-    opened: 'Beim Öffnen',
+    opened: 'Vorher',
     settings: 'Einstellungen, die anders sind',
-    noDifference: 'Deine Bearbeitungen heben sich auf: Die Planung ist wie beim Öffnen.',
+    noDifference: 'Deine Bearbeitungen heben sich auf: Die Planung ist, wie sie davor war.',
     changesText:
-      'Die Planung, als du sie geöffnet hast, und jetzt. Nur was anders ist, steht hier.',
+      'Die Planung vor deinen Bearbeitungen hier, und jetzt. Nur was anders ist, steht hier. Nach einer Änderung aus einem anderen Tab zählt es ab da.',
     order: 'Zu bestellen',
-    discardHint:
-      'Zurück zum Stand, als du die Planung geöffnet hast. „Rückgängig“ holt alles zurück.',
+    discardHint: 'Zurück zum Stand vor diesen Bearbeitungen. „Rückgängig“ holt alles zurück.',
     undone: (step) => `Rückgängig gemacht: eine Änderung unter ${step}`,
     redone: (step) => `Wiederholt: eine Änderung unter ${step}`,
     discarded: 'Alle Änderungen verworfen',
@@ -57,7 +58,7 @@ export const app: Translation<typeof en> = {
   taken: (name, now) =>
     `„${name}“ wurde in einem anderen Tab gelöscht. Dieser Tab zeigt jetzt „${now}“.`,
   changedElsewhere: (name) =>
-    `„${name}“ wurde in einem anderen Tab geändert. Diese Seite zeigt es, wie es jetzt ist.`,
+    `„${name}“ wurde in einem anderen Tab geändert. Diese Seite zeigt es, wie es jetzt ist, und „Rückgängig“ beginnt ab hier neu.`,
   disclaimer: {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
     data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',

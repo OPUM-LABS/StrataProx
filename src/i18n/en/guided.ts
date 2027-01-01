@@ -340,6 +340,8 @@ export const guided = {
       changeOther: (name: string) =>
         `The change “${name}” is open, and this maintenance is none of its steps. Look whether the two get into each other's way.`,
       change: 'A change to the cluster is open. Finish it first.',
+      changeBegun: (name: string) =>
+        `The change “${name}” is open, and nothing of it is done on the servers yet. It can wait until the updates are in.`,
       changeWaits: (name: string, what: string) =>
         `The change “${name}” is open and waits${what ? ` for: ${what}` : ''}. Updates can go in meanwhile.`,
       short: (host: string, gb: number) =>
@@ -756,7 +758,7 @@ export const guided = {
       minutesHint: 'Optional. Good to know for the day it counts.',
       doneByHand: 'I restored it by hand, and it is cut off',
       done: 'Restored and cut off',
-      there: 'The copy is there already and cut off from the network. Go on with the next step.',
+      there: 'The copy is there now and cut off from the network. Go on with the next step.',
     },
     look: {
       text: 'Start it, open its console in Proxmox VE and sign in.',

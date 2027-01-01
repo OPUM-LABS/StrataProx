@@ -219,6 +219,9 @@ export const topology = {
       `Cut off from Ceph: ${hosts}. The Ceph disks in there are away for the others, and the VMs on Ceph that run there stand still. Ceph goes on with the copies elsewhere, and ${mons} of ${all} monitors are left.`,
     cephCutStops: (hosts: string) =>
       `Cut off from Ceph: ${hosts}. What is left is not enough: Ceph stops, and with it every VM on it. Put one of the Ceph cables from there into another switch.`,
+    /** Others restart at the same time, so what is left is counted over both. */
+    cephWithRestart: (cut: string, restarts: string, mons: number, all: number, stops: boolean) =>
+      `${cut ? `Cut off from Ceph: ${cut}. At the same time ` : 'Ceph: '}${restarts} restart${restarts.includes(',') ? '' : 's'}, so ${mons} of ${all} monitors ${mons === 1 ? 'is' : 'are'} left${stops ? '. That is not enough: Ceph stands still, and with it every VM on it' : ', and part of the data has too few copies: the VMs with it stand still'} until ${restarts} ${restarts.includes(',') ? 'are' : 'is'} back. Spread the cables of Corosync there over two switches.`,
     cephClusterDown: (link: string) =>
       `Without ${link}, Ceph's cluster network is gone: OSDs cannot replicate and I/O stops.`,
     storageDown: (link: string, ids: string) =>
@@ -279,13 +282,13 @@ export const topology = {
       quorumLost: (votes: number, quorum: number, ha: boolean) =>
         `Only ${votes} vote${votes === 1 ? '' : 's'} remain, quorum needs ${quorum}: the cluster loses quorum, guests cannot be started or changed${ha ? ' and HA fences the remaining servers' : ''}.`,
       haRestarts: (host: string, use: string) =>
-        `HA restarts ${host}'s guests on the others; their RAM is then ${use} used.`,
+        `HA restarts ${host}'s guests under HA on the others; their RAM is then ${use} used.`,
       haTight: (host: string, use: string) =>
-        `HA restarts ${host}'s guests on the others, which then run at ${use} RAM: little headroom left.`,
+        `HA restarts ${host}'s guests under HA on the others, which then run at ${use} RAM: little headroom left.`,
       haNoRoom: (host: string, use: string) =>
         `${host}'s guests do not fit on the others (${use} of their RAM): HA cannot restart all of them.`,
       haUnknown: (host: string, ram: boolean) =>
-        `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give ${ram ? 'the planned load' : 'RAM and the planned load'} under “Hardware & licences”.`,
+        `HA restarts ${host}'s guests under HA on the others. Whether they fit is unknown: give ${ram ? 'the planned load' : 'RAM and the planned load'} under “Hardware & licences”.`,
       vcpuHigh: (ratio: string) => `CPU overcommit rises to ${ratio} on the remaining servers.`,
       noHaLocal: (host: string, ids: string) =>
         `HA is off: ${host}'s guests stay down until somebody starts them on another server. Any with disks on ${ids} cannot start there: they come back with ${host} or, if there is one, from a backup.`,

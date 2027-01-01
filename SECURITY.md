@@ -42,6 +42,7 @@ These are known and meant to be so:
 - The self-made certificate gives a warning in the browser until it is replaced.
 - The website keeps projects in the browser, where everybody who uses that browser can read them.
 - Your own StrataProx keeps a copy of the projects in the browser as long as somebody is signed in, so that no edit is lost
-  without a connection. Signing out removes it; closing the page or a login that has run out does not.
+  without a connection. Signing out removes it, also after a login has run out; closing the page does not. An edit
+  that was never sent stays until its owner signs in again.
 
 A hole in Proxmox VE itself goes to [Proxmox](https://pve.proxmox.com/wiki/Security_Reporting).

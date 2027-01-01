@@ -103,6 +103,8 @@ export const home = {
     deployed: 'StrataProx set the servers up',
     approved: 'The plan was checked and approved',
     changeBegun: (name: string) => `Change begun: ${name}`,
+    changeHalf: (name: string) =>
+      `First of two changes finished: ${name}. The old server still has to leave.`,
     changeDone: (name: string) => `Change finished: ${name}`,
     changeWaits: (name: string) => `Change begun, waits for a repair: ${name}`,
     changeLeft: (name: string, steps: number) =>

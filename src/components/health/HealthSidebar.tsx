@@ -149,14 +149,15 @@ export function HealthLine({ route }: { route: Route }) {
     counts.critical > 0 ? t.counts.critical(counts.critical) : '',
     counts.warning > 0 ? t.counts.warning(counts.warning) : '',
   ].filter(Boolean);
-  // Without the number, the colour is that of the worst finding.
-  const text = !expert
-    ? byScore
-    : counts.critical > 0
-      ? SEVERITY_STYLE.critical.text
-      : counts.warning > 0
-        ? SEVERITY_STYLE.warning.text
-        : 'text-emerald-700 dark:text-emerald-400';
+  // What is counted here has the colour of the worst of it: many warnings are still no red.
+  const text =
+    !expert && said.length === 0
+      ? byScore
+      : counts.critical > 0
+        ? SEVERITY_STYLE.critical.text
+        : counts.warning > 0
+          ? SEVERITY_STYLE.warning.text
+          : 'text-emerald-700 dark:text-emerald-400';
   const here = route.view === 'guests' ? open(findings).filter(ofGuests) : [];
   // Whoever works on a guest wants what concerns guests; the rest stands in the left column.
   if (expert && route.view === 'guests' && here.length === 0) return <FixedNote />;

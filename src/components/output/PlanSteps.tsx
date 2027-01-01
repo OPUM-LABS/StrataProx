@@ -1,3 +1,8 @@
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useAccess } from '../../store/access.ts';
+import { customerNameOf } from '../../lib/paperCustomer.ts';
+import { fileFor } from '../../engine/scriptFor.ts';
+import { fileSlug } from '../../lib/fileSlug.ts';
 import { reachedByOthers } from '../../engine/serverLoss.ts';
 import { offNow } from '../../engine/offNow.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -23,7 +28,7 @@ import { blanksIn, fillBlanks } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
 import { Blanks } from './Blanks.tsx';
 import { EraseCommands } from './EraseCommands.tsx';
-import { useT } from '../../i18n/index.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { keepInView, setFolded } from '../../lib/sections.ts';
 import { signedInAs } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
@@ -180,6 +185,9 @@ function PlanStepItem({
 /** Commands, files and views of a step. */
 export function StepBody({ step: given }: { step: PlanStep }) {
   const t = useT();
+  const locale = useLocale();
+  const { activeId } = useLibraryIndex();
+  const whose = customerNameOf(activeId, useAccess());
   const change = useProject((s) => s.change?.startedAt ?? '');
   const values = useBlanks((s) => s.given);
   // The steps of a repair are about one and the same disk.
@@ -225,7 +233,9 @@ export function StepBody({ step: given }: { step: PlanStep }) {
             foldable
             title={step.listing?.title ?? t.output.view.commands}
             code={step.commands}
-            filename={step.listing?.download ?? `${step.id.replace('.', '-')}.sh`}
+            // Commands for several servers, one after the other, with looks between them: no script.
+            filename={step.listing?.download ?? `${[whose && fileSlug(whose), step.id.replace(/\./g, '-')].filter(Boolean).join('-')}.txt`} // prettier-ignore
+            saved={step.listing ? fileFor('.txt', step.commands ?? '', whose, locale) : fileFor('.txt', `${step.title}\n${t.output.view.noScript}\n\n${step.commands}\n`, whose, locale)} // prettier-ignore
           />
         ) : (
           <StepCommands text={step.commands} />
@@ -452,14 +462,17 @@ function WithoutBackup() {
   const all = (cover ?? []).filter((c) => c.job === false || c.newest === null || c.missed);
   // Nobody can save what is on a server that is off.
   const away = all.filter((c) => off.has(c.guest.node) && c.newest === null);
+  /** There is an old one; it can be saved again once it runs elsewhere. */
+  const failed = all.filter((c) => off.has(c.guest.node) && c.newest !== null && c.missed);
   const lost = (c: (typeof all)[number]) => !reachedByOthers(before, guests.find((g) => g.id === c.guest.id)); // prettier-ignore
   const [bare, gone, later] = [all.filter((c) => !off.has(c.guest.node)), away.filter(lost), away.filter((c) => !lost(c))]; // prettier-ignore
   const names = (list: typeof all) => list.map((c) => `${c.guest.name || c.guest.id} (${c.guest.id})`).join(', '); // prettier-ignore
-  if (bare.length + away.length === 0) return null;
+  if (bare.length + away.length + failed.length === 0) return null;
   return (
     <div className="flex flex-col items-start gap-2 text-sm">
       {gone.length > 0 && <p>{t.gone(names(gone))}</p>}
       {later.length > 0 && <p>{t.later(names(later))}</p>}
+      {failed.length > 0 && <p>{t.failed(names(failed))}</p>}
       {bare.length > 0 && <p>{t.who(names(bare))}</p>}
       {bare.length > 0 && (
         <Button

@@ -8,6 +8,9 @@ export const ceph = {
   },
   none: 'This cluster has no Ceph',
   noneText: 'Its storages stand under Design → Storage, with how full they are.',
+  outNow: 'A server is out for maintenance',
+  outNowText:
+    'Its disks and its monitor are missing for that time: warnings of Ceph about them belong to it and go when it is back.',
   noNumbers: 'The last read has no numbers of the disks',
   noNumbersText:
     'Read the servers again. If StrataProx says that its script on the server is too old, set the connection up again once.',

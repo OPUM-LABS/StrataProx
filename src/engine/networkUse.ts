@@ -105,6 +105,17 @@ export function usesOf(c: ProjectConfig, plan: NetworkPlan, link: Link, locale: 
 
 const STORAGE: ReadonlySet<TrafficRole> = new Set(['storage', 'storage2', 'cephPublic', 'cephCluster', 'migration']); // prettier-ignore
 
+/** Servers whose storage shares its ports, where that is not so on all of them. */
+export function storageSharedOn(c: ProjectConfig, base: NetworkPlan): string[] {
+  const all = allNodes(c);
+  const on = all.filter((n) => {
+    const plan = planForNode(c, n.index, base);
+    const at = new Set(plan.assignments.filter((a) => STORAGE.has(a.role) && a.role !== 'migration').map((a) => a.link)); // prettier-ignore
+    return plan.assignments.some((a) => at.has(a.link) && !STORAGE.has(a.role) && !a.sharesAddressWith) || plan.bridges.some((b) => at.has(b.port)); // prettier-ignore
+  });
+  return on.length < all.length ? on.map((n) => n.hostname) : [];
+}
+
 /** What else runs on the ports of the storage, on whichever server; empty = they are its own. */
 export function besideStorage(c: ProjectConfig, base: NetworkPlan, locale: Locale): string[] {
   const label = MESSAGES[locale].common.labels.trafficRole;

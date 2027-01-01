@@ -1,3 +1,4 @@
+import { LEFT_BEHIND } from '../engine/objections.ts';
 import { isDone, type PlanStep } from '../engine/deploymentPlan.ts';
 import type { ChangePlan } from '../engine/changePlan.ts';
 
@@ -58,12 +59,15 @@ export function changeNext(
 
 /**
  * The ticks without those the last read says something against: what is not there is not done. That
- * the cluster is well is said beside its step only, as an older fault would hold up every change.
+ * the cluster is well is said beside its step only, as an older fault would hold up every change; what
+ * this one has left behind, such as `noout`, does.
  */
 export const believed = (
   ticks: Record<string, boolean>,
   against: Record<string, string>,
 ): Record<string, boolean> => {
-  const not = Object.keys(against).filter((k) => k !== 'change.after.health');
+  const not = Object.keys(against).filter(
+    (k) => k !== 'change.after.health' || LEFT_BEHIND in against,
+  );
   return not.length === 0 ? ticks : { ...ticks, ...Object.fromEntries(not.map((k) => [k, false])) };
 };

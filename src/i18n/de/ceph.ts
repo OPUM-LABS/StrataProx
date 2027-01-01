@@ -12,6 +12,9 @@ export const ceph: Translation<typeof en> = {
   },
   none: 'Dieser Cluster hat kein Ceph',
   noneText: 'Seine Speicher stehen unter „Planung → Storage“, mit ihrer Belegung.',
+  outNow: 'Ein Server ist in Wartung',
+  outNowText:
+    'Seine Disks und sein Monitor fehlen so lange: Warnungen von Ceph dazu gehören dazu und verschwinden, wenn er zurück ist.',
   noNumbers: 'Beim letzten Lesen fehlen die Zahlen der Disks',
   noNumbersText:
     'Lies die Server neu. Sagt StrataProx, dass sein Skript auf dem Server zu alt ist, richte die Verbindung einmal neu ein.',

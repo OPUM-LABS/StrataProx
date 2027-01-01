@@ -1,3 +1,4 @@
+import { currentServer } from '../../engine/updateRound.ts';
 import { customerNameOf } from '../../lib/paperCustomer.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { goToElement } from '../../lib/focusField.ts';
@@ -80,9 +81,11 @@ export function OpenChange({
     change.then && allNodes(change.before).find((n) => n.index === change.then!.remove);
   // What the target has on another server as well stays.
   const only = leaves ? onlyThere(change.before, leaves.index).filter((id) => onlyThere(config, leaves.index).includes(id)) : []; // prettier-ignore
+  /** Out for the work on it, by a maintenance that is still open. */
+  const away = useProject((s) => (s.updateRound?.for === 'maintenance' ? (currentServer(s.updateRound) ?? 0) : 0)); // prettier-ignore
   const against = useMemo(
-    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests), // prettier-ignore
-    [plan, ticks, change, config, servers, locale, guests],
+    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests, away), // prettier-ignore
+    [plan, ticks, change, config, servers, locale, guests, away],
   );
   // A step of these two stages is what StrataProx can look at itself.
   const [opened] = useState(() => Date.now());
@@ -180,7 +183,9 @@ export function OpenChange({
               s.id !== 'change' && !checked
                 ? g.canCheck
                 : next.step && ticks[next.step.key] && against[next.step.key]
-                  ? g.objected(against[next.step.key]!)
+                  ? next.step.maintenance === away && away > 0
+                    ? against[next.step.key]!
+                    : g.objected(against[next.step.key]!)
                   : g.inStage(
                       c.stages[s.id as 'before'].title,
                       s.steps.findIndex((x) => x.key === next.step?.key) + 1 || s.done + 1,

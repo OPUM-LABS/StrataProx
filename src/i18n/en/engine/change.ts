@@ -32,7 +32,7 @@ export const change = {
     /** Something is broken already, so the cluster cannot be healthy. */
     failed: {
       backup: (server: boolean, unsaved = ''): string =>
-        `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' Of the failed server, those that run elsewhere by now can be backed up again; for the others the last backup counts.' : ''}${unsaved && ` These have none at all, save them now: ${unsaved}.`}`,
+        `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' Of the failed server, those that run elsewhere by now can be backed up again; for the others the last backup counts.' : ''}${unsaved && ` These have none, or their last one failed: save them now: ${unsaved}.`}`,
       title: 'Check that nothing else is broken',
       detail:
         'The part that failed shows up here, so the cluster does not count as healthy. Everything else must be. Fix anything else that is wrong first.',
@@ -193,6 +193,7 @@ export const change = {
       `Proxmox VE only lists its own disks and files. What somebody put beside them, such as a shared folder, is on ${hosts} and nowhere else, and the next step deletes it for good. Look, ask whom it belongs to, copy what is still needed to another storage and look at the copy. Tick it only when nobody needs any of it any more.`,
     unmounts: '# the files stay on the disk',
     freesDisks: '# frees its disks',
+    stillUsed: 'STOP: disks of guests are still on it',
     removeDetail: {
       ceph: 'Only once nothing is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose.',
       local:
@@ -434,10 +435,14 @@ export const change = {
       `Ceph is not healthy at the moment. That is normal while it moves data: ${what}`,
     cephBad: (what: string) => `Ceph is not healthy: ${what}`,
     outNow: (host: string) => `${host} is off, as it is out for the work on it.`,
+    cephHeld:
+      'Ceph moves no data for the moment (norebalance), as a step of the open change asked it to. The last lines of that step end it.',
     cephFollows: (what: string) =>
       `Ceph misses the disks of the server that is off: ${what}. It gets well once that one is back.`,
     cephFollowsNew: (what: string) =>
       `Ceph still misses the disks of the server that was replaced: ${what}. It gets well once the open change has put them in.`,
+    stillOut: (host: string) =>
+      `${host} is still out: its guests are elsewhere, and Ceph is asked to hold still. End its maintenance first.`,
     readSays: (what: string) => `The last read of the servers says otherwise: ${what}.`,
     osdsNext: (host: string, has: number, want: number) =>
       `${has} of ${want} planned disks of ${host} are in Ceph: a step of this plan puts them in.`,
@@ -660,6 +665,11 @@ export const change = {
     disksGuests: (host: string) => `guests of ${host} may be on it`,
     disksNoGuests: 'no guest on it, as read',
     zapStop: 'STOP: this disk is to be kept',
+    zapInUse: 'Left as it is: this Ceph uses it already',
+    ofThis: 'this Ceph',
+    ofOther: 'ANOTHER Ceph: keep it',
+    disksForeign:
+      'One of its Ceph disks belongs to another Ceph, and may be the only copy of something: keep all of those below until you know which one it is.',
     zapOther:
       'Left as it is: nothing on it belongs to this Ceph. Only go on with it when it is empty',
     zapOdd: (there: number, had: number) =>
@@ -680,6 +690,8 @@ export const change = {
     bootNot: 'NEVER these, what is on them would be gone:',
     zapNever: 'NEVER these, what is on them would be gone:',
     keptMaybe: 'boot disk, guests may be on it',
+    notInUse:
+      'Those that run in this Ceph by now are not meant, leave them in: the command below says for each one which Ceph it belongs to.',
     lastTitle: (host: string) => `Decide about the disks of ${host} that nobody knows`,
     lastDetail:
       'Before the old server was replaced they were in use, and no read told for what. Look at them on another computer before they are erased or used again: what is on them is there only once.',

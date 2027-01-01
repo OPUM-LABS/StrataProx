@@ -317,9 +317,9 @@ export const output = {
     /** Names in the commands that only a server tells (lib/blanks.ts). */
     blanks: {
       more: (n: number, planned: number) =>
-        `${n} disks, and ${planned} are planned: one of them may belong to another Ceph, or hold something else. Look at the list on the server first, and leave that one out.`,
+        `${n} disks, and ${planned} ${planned === 1 ? 'is' : 'are'} still missing: the others are in Ceph already, belong to another one, or hold something else. Look at the list on the server first, and leave those out.`,
       fewer: (n: number, planned: number) =>
-        `${n} of ${planned} planned disks: with the others still missing, Ceph stays smaller than designed.`,
+        `${n} of ${planned} missing disks: with the others still missing, Ceph stays smaller than designed.`,
       unclear: (example: string) =>
         `Enter the short names, such as ${example}, or those of /dev/disk/by-id that end with the serial number: by any other name nobody can tell here whether it is one of the disks to keep.`,
       title: 'Fill in, and the commands below are complete',
@@ -346,6 +346,8 @@ export const output = {
     show: 'Show',
     hide: 'Hide',
     commands: 'Commands',
+    noScript:
+      'Run these line by line, each on the server named above it. This is no script: read what a line says before you go on with the next.',
     every: {
       day: 'daily',
       week: 'weekly',
@@ -390,6 +392,8 @@ export const output = {
       'Empties it, switches it off and brings everything back, with buttons. By hand it goes with the commands below.',
     byRoundGo: 'Take it out for maintenance',
     withoutBackup: {
+      failed: (names: string) =>
+        `${names}: the last backup failed, only an older one is there. Save them as soon as they run on another server.`,
       gone: (names: string) =>
         `${names}: no backup, and out of reach while its server is off. Its old disks are the only copy, so keep them.`,
       later: (names: string) =>
@@ -544,7 +548,7 @@ export const output = {
       `New disk of the same size: ${size}, such as ${model}`,
     like: (model: string, size: string, disk: string) => `like ${disk}: ${model}, ${size}`,
     show: 'Show the list',
-    fileName: 'order',
+    fileName: 'quotation-request',
     open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
     openText: 'To be decided or asked before anybody orders.',
     decide: 'Decide',
@@ -802,6 +806,7 @@ export const output = {
     },
     glance: {
       noBackups: 'without backups, as accepted',
+      unread: (n: number) => (n === 1 ? '1 more not read yet' : `${n} more not read yet`),
       online: (n: number, all: number) => `${n} of ${all} servers online`,
       ready: (open: number, all: number) =>
         open === 0 ? 'ready for a loss' : `${open} of ${all} points open for a loss`,
@@ -944,7 +949,8 @@ export const output = {
     },
     questions: {
       nav: 'Not confirmed',
-      title: (n: number) => `${n} ${n === 1 ? 'point is' : 'points are'} not confirmed`,
+      title: (n: number) =>
+        `${n} ${n === 1 ? 'question' : 'questions'} open for the chosen chapters`,
       done: 'Everything is confirmed',
       intro:
         'The servers do not tell these. Your answer goes into the document; without one, it says “not confirmed” there. Only what the chosen chapters mention is asked.',
@@ -1237,7 +1243,7 @@ export const output = {
         'Everything you entered, incl. accepted risks, ticks and the log. To open it again: Projects → New project → A project file.',
       file: 'Download project file',
       zipText:
-        'One folder per stage and server with the scripts, answer files and config files, plus the plan as README.md, the collector and the project file.',
+        'One folder per stage and server with the scripts and configuration files (answer files once they are made), plus the plan as README.md, the collector and the project file.',
       zipInUse:
         'The complete documentation, the emergency sheet, addresses and switch ports, the collector and the project file. The scripts for new servers are left out: here they would overwrite the network.',
       zipChange: (name: string) =>

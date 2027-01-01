@@ -27,7 +27,9 @@ export function DesignUndo({ current }: { current: DesignPage }) {
   const { activeId } = useLibraryIndex();
   const name = useProject((x) => x.config.meta.name);
   /** Where StrataProx keeps them. */
-  const { local } = useProjectSync();
+  const { local, status } = useProjectSync();
+  /** Not with StrataProx yet, and nobody may believe it is. */
+  const waits = hasService && (status === 'offline' || status === 'signedOut');
   const versions = hasService && !local.includes(activeId);
   const [older, setOlder] = useState(false);
   /** The design before the edits, while the window with them is open. */
@@ -125,7 +127,9 @@ export function DesignUndo({ current }: { current: DesignPage }) {
           onClose={() => setBefore(null)}
         />
       )}
-      <p className="px-2 text-[13px] text-slate-600 dark:text-slate-400">{s.saved}</p>
+      <p className="px-2 text-[13px] text-slate-600 dark:text-slate-400">
+        {waits ? s.waits : s.saved}
+      </p>
       <span aria-live="polite" className="sr-only">
         {said}
       </span>

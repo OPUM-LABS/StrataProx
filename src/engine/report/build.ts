@@ -1,3 +1,4 @@
+import { orderGaps } from '../orderDocument.ts';
 import { routinesOf, localDay } from '../../lib/routines.ts';
 import { designOnly } from '../designOnly.ts';
 import { namedNics } from '../../model/nicNames.ts';
@@ -61,7 +62,7 @@ import {
   type ReportConfig,
   type ReportLevel,
 } from '../../model/schema.ts';
-import { addressMissing, addressList, networkName } from '../addressPlan.ts';
+import { addressMissing, addressList, networkName, outsideDevices } from '../addressPlan.ts';
 import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { dedupOf, ownDatastore } from '../backupServerView.ts';
 import { retentionSpan } from '../backupSize.ts';
@@ -90,6 +91,7 @@ import { langOf, type ExportProject } from '../markdownExport.ts';
 import { approvedBy, validApproval } from '../approval.ts';
 import { numberOf } from '../plainVlans.ts';
 import {
+  netAddress,
   planForNode,
   planNetwork,
   roleLabel,
@@ -463,22 +465,36 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   },
   history: ({ project, locale }) => {
     const { history = [] } = project;
-    if (history.length === 0) return [];
+    // What StrataProx itself put into a job was no change of its own, but it was one on the cluster.
+    const joined = new Map<string, string[]>();
+    for (const [id, at] of Object.entries(project.config.backup.joined ?? {})) {
+      const g = project.guests?.find((x) => x.id === Number(id));
+      const day = at.slice(0, 10);
+      joined.set(day, [...(joined.get(day) ?? []), g?.name ? `${g.name} (${id})` : id]);
+    }
+    if (history.length === 0 && joined.size === 0) return [];
     const t = MESSAGES[locale].engine.report.history;
     const date = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' });
     return [
       text(t.intro),
       table(
         t.head,
-        [...history]
-          .reverse()
-          .map((h) => [
-            date.format(new Date(h.finishedAt)),
-            [{ text: h.name, bold: true }],
-            [...logLines(h, locale, project.handover?.points?.[leftKey(h)]), h.note.trim()]
-              .filter(Boolean)
-              .join('. '),
-          ]),
+        [
+          ...history.map((h) => ({ at: h.finishedAt, h })),
+          ...[...joined].map(([day, names]) => ({ at: `${day}T12:00:00.000Z`, h: null, names })),
+        ]
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .map((x) => {
+            if (x.h === null) return [date.format(new Date(x.at)), [{ text: t.joined, bold: true }], x.names.join(', ')]; // prettier-ignore
+            const { h } = x;
+            return [
+              date.format(new Date(h.finishedAt)),
+              [{ text: h.then ? t.half(h.name) : h.name, bold: true }],
+              [...logLines(h, locale, project.handover?.points?.[leftKey(h)]), h.note.trim()]
+                .filter(Boolean)
+                .join('. '),
+            ];
+          }),
       ),
     ];
   },
@@ -738,7 +754,7 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
     // Whoever decides by this sum has to know whether the tax comes on top.
-    ...(b.once.length > 0 ? [text(t.vat[config.order?.vat ?? 'open'])] : []),
+    ...(b.once.length > 0 ? [text([t.vat[config.order?.vat ?? 'open'], b.netList && t.netList, b.whole && !running && t.whole].filter(Boolean).join(' '))] : []), // prettier-ignore
     ...(running
       ? []
       : [
@@ -748,6 +764,8 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
               config.backup.offsiteCopy &&
                 usesPbs(config) &&
                 config.backup.pbsSubscription !== 'none',
+              // Somebody has entered it on the list: then it is in the sum.
+              !(config.order?.own ?? []).some((o) => /install|einbau|montage/i.test(`${o.item} ${o.reason}`)), // prettier-ignore
             ),
           ),
         ]),
@@ -769,7 +787,8 @@ function pageNext({ config, project, plan, locale, running, evaluation }: Contex
   const M = MESSAGES[locale];
   const t = M.engine.report.page;
   const wanted = toOrder(billOfMaterials(config, plan, locale, { prices: false }));
-  const open = wanted.filter((l) => l.open).length;
+  // Counted as the order list counts them itself.
+  const open = wanted.filter((l) => l.open || l.ask).length + orderGaps(config, locale).length;
   const ordered = isOrdered(wanted, project.checklistState ?? {}, config.order?.ordered);
   const { critical, warning } = evaluation.counts;
   const { vms, source } = config.migration;
@@ -916,17 +935,21 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       takes.length > 0 ? 'part' : 'none',
       takes.length > 0 ? t.switchPart : t.switchNone,
       asOneOpen(config) && t.switchAsOne,
-      ...takes,
+      // Each switch is named, also the one that takes nothing along: else it seems to be forgotten.
+      ...(takes.length > 0 ? networkSwitches(config).map((i) => takes.find((x) => x.startsWith(`${deviceLabel(config, switchKey(i), locale)}:`)) ?? t.switchIf(deviceLabel(config, switchKey(i), locale), t.switchNothing)) : []), // prettier-ignore
       ...nowhere,
+      takes.length > 0 && c.running && t.switchWorkedOut,
     );
   }
 
   // The virtual machines run on, but for whoever works with them everything stands still.
   const router = routerOf(config);
+  /** They have an address in another network than the servers. */
+  const beyond = outsideDevices(config, plan, locale).map((x) => x.label);
   if (router && isRouterDevice(router))
-    add(t.wayOut[router.kind], isRouterPair(router) ? 'none' : 'stop', isRouterPair(router) ? t.wayOutPair : t.wayOutText); // prettier-ignore
+    add(t.wayOut[router.kind], isRouterPair(router) ? 'none' : 'stop', isRouterPair(router) ? t.wayOutPair : t.wayOutText, !isRouterPair(router) && beyond.length > 0 && t.wayOutDevices(beyond.join(', '))); // prettier-ignore
   // Nobody has said what it is; that it can fail everybody should know.
-  else if (!router) add(t.wayOutOpen, 'stop', t.wayOutOpenText);
+  else if (!router) add(t.wayOutOpen, 'stop', t.wayOutOpenText, beyond.length > 0 && t.wayOutDevices(beyond.join(', '))); // prettier-ignore
 
   if (isMetro(storage))
     add(
@@ -1535,6 +1558,7 @@ function handover(c: Context): Block[] {
   const ready = project.ready ?? {};
   const away = !running ? [] : [
     ...(!ready.sheet ? [t.away.sheet] : []),
+    ...(!ready.file ? [t.away.file] : []),
     ...(!ready.notes ? [t.away.notes] : []),
     ...(plan.derived.usesPbs && config.backup.encrypt && !ready.key ? [t.away.key] : []),
   ]; // prettier-ignore
@@ -1568,7 +1592,7 @@ function handover(c: Context): Block[] {
       ? [text(t.untested), list(untested.map((x) => `${x.title}: ${x.effect}`))]
       : []),
     heading(2, t.openTitle),
-    points.length > 0
+    points.length + away.length + never.length > 0
       ? wide(
           table(
             t.openHead,
@@ -1579,14 +1603,17 @@ function handover(c: Context): Block[] {
                 t.kinds[p.kind],
                 p.who || blank,
                 p.until ? day(`${p.until}T12:00:00`) : blank,
-              ]),
+              ])
+              // With a line for who and until when, as every other open point has one.
+              .concat(
+                away.map((x) => [t.notAway(x), t.kinds.missing, blank, blank]),
+                never.map((x) => [t.neverDone(x), t.kinds.step, blank, blank]),
+              ),
           ),
           [60, 14, 14, 12],
         )
       : text(running ? r.noOpen : t.noOpen),
     ...(tips + c.open.size > 0 ? [text(t.elsewhere(tips, c.open.size))] : []),
-    ...(away.length > 0 ? [text(t.notAway(away.join(', ')))] : []),
-    ...(never.length > 0 ? [text(t.neverDone(never.join(', ')))] : []),
     ...(running && !nobodyHears(c) ? [text(t.messagesTo(hearers(c)))] : []),
     text(t.ownPoints),
     table(t.ownHead, [
@@ -1825,7 +1852,17 @@ function network(c: Context): Block[] {
   const asked = told.length > 0 ? [...new Set(told.flat())] : null;
   const out: Block[] = [
     heading(2, t.shared),
-    table(['', ''], addressFacts(config, locale, asked).facts),
+    table(
+      ['', ''],
+      addressFacts(
+        config,
+        locale,
+        asked,
+        running
+          ? Object.values(currentReads(project.servers ?? {})).flatMap((f) => f.dns ?? [])
+          : [],
+      ).facts,
+    ),
     ...portGroups(config, plan, true).flatMap((g) => [
       heading(2, groupTitle(t.ports, g)),
       table(
@@ -1876,6 +1913,12 @@ function network(c: Context): Block[] {
     const its = allNodes(config).filter((n) => currentReads(project.servers ?? {})[String(n.index)]).flatMap((n) => { const address = roleIp(plan, role, n); return address ? [{ address, device: n.hostname, network: role }] : []; }); // prettier-ignore
     return its.length > 0 && its.every(isMissing);
   };
+  /** The same of a network with a job of its own. */
+  const netMissing = (id: string): boolean => {
+    const net = plan.nets.find((x) => x.id === id);
+    const its = !running || !net ? [] : allNodes(config).filter((n) => currentReads(project.servers ?? {})[String(n.index)]).flatMap((n) => { const address = netAddress(net, n); return address ? [{ address, device: n.hostname, network: 'vm' as const }] : []; }); // prettier-ignore
+    return its.length > 0 && its.every(isMissing);
+  };
   out.push(
     heading(2, t.traffic),
     table(
@@ -1895,7 +1938,7 @@ function network(c: Context): Block[] {
         .concat(
           guestVlanRows(config, plan, locale).map((v) => [v.name, v.iface, v.carrier, `${v.vlan}`, v.subnet, '—', 1500]), // prettier-ignore
           netPorts(config, plan, locale).map((n) => [
-            n.name,
+            netMissing(n.id) ? absent(n.name, locale) : n.name,
             n.iface,
             n.carrier,
             `${n.vlan}`,

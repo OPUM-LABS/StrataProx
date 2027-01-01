@@ -197,7 +197,7 @@ export const network = {
     detail:
       'They go to the same switches untagged, and none has a number: the switch puts them all into one VLAN, and VMs on a further bridge are then in the network of the servers. Give each its number under Networking → Networks, so that whoever sets up the switch keeps them apart.',
     unsaid:
-      'They go to the same switches untagged, and nobody has written down their numbers. If the switch puts them into different VLANs, enter those under Networking → Networks: nothing changes on the servers by it. If not, they are one network.',
+      'They leave the servers untagged, and nobody has written down their numbers. If the switch puts them into different VLANs, enter those under Networking → Networks: nothing changes on the servers by it. If not, they are one network.',
   },
   'network.vms-moved': {
     label: 'The change leaves every VM its network',
@@ -403,6 +403,11 @@ export const network = {
       `There is more than one switch, but all cables of these links go to one of them. If that switch fails, this traffic stops on every server${fences ? ', and without Corosync HA restarts all servers at once' : ''}. Give each of these links a second port of the same speed, or plug one of its cables into another switch.`,
     detailLeftOut:
       'On these servers the second cable of the link was left out, so one switch takes all of it along. Plug it in again under Networking → Server ports: click the link there, then “Each port by itself”. Or accept it.',
+    alone: (hosts: string, ha: boolean) =>
+      `All cables of Corosync go there on ${hosts}: with that switch ${hosts.includes(',') ? 'these servers lose' : 'this server loses'} the cluster${ha ? ', and HA restarts it' : ''}.`.replace(
+        'restarts it.',
+        hosts.includes(',') ? 'restarts them.' : 'restarts it.',
+      ),
     detailApart:
       'On these servers all cables of the link go to one switch, unlike on the others. If that switch fails, this traffic stops there. Plug one of the cables into another switch.',
   },

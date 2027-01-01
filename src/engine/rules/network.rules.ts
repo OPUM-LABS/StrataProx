@@ -215,6 +215,12 @@ export const networkRules: Rule[] = [
       }
       if (found.size === 0) return null;
       const list = [...found.values()];
+      // Both cables of Corosync in one switch: that server is on its own then, not only slower.
+      const alone = servers.filter((s) => {
+        const at = s.plan.assignments.filter((a) => /^corosync/.test(a.role)).map((a) => s.plan.links.find((l) => l.name === a.link)); // prettier-ignore
+        const to = at.flatMap((l) => l?.members.flatMap((m, i) => (isWithoutCable(config, s.index, m.ref) ? [] : [s.cabling[l.name]?.[i]])) ?? []); // prettier-ignore
+        return to.length > 0 && new Set(to).size === 1;
+      });
       const everywhere = (f: (typeof list)[number]) => f.hosts.length === servers.length;
       const links = list.map((f) => `${everywhere(f) ? f.all : x.at(f.all, f.hosts.join(', '))} (${f.what})`).join('; '); // prettier-ignore
       return {
@@ -222,9 +228,7 @@ export const networkRules: Rule[] = [
         title: x.title(links),
         detail: list.some(everywhere)
           ? x.detail(config.cluster.haRequired && list.some((f) => f.corosync && everywhere(f)))
-          : leftOut
-            ? x.detailLeftOut
-            : x.detailApart,
+          : `${leftOut ? x.detailLeftOut : x.detailApart}${d.isCluster && alone.length > 0 ? ` ${x.alone(alone.map((s) => s.hostname).join(', '), config.cluster.haRequired)}` : ''}`, // prettier-ignore
         inputs: {
           links: list.map((f) => (everywhere(f) ? f.all : `${f.hosts.join(', ')} ${f.all}`)).join(', '), // prettier-ignore
           redundantSwitches: true,

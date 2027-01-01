@@ -11,18 +11,21 @@ export const app = {
     /** In place of the edits, while there are none. */
     versions: 'Older versions',
     saved: 'Every change is saved at once.',
+    waits:
+      'StrataProx does not answer. Your changes are kept in this browser and sent once it does.',
     undoOf: (step: string) => `Undo the last change under ${step}`,
     redoOf: (step: string) => `Make the change under ${step} again`,
     discard: (n: number) => (n === 1 ? 'Discard 1 change' : `Discard ${n} changes`),
     changes: (n: number) =>
       n === 0 ? 'What changed' : `What changed (${n} ${n === 1 ? 'edit' : 'edits'})`,
     changesHint: 'Shows what your edits made of the design. There you can also discard them all.',
-    opened: 'When opened',
-    noDifference: 'Your edits cancel each other out: the design is as it was when you opened it.',
-    changesText: 'The design when you opened it, and now. Only what differs is listed.',
+    opened: 'Before',
+    noDifference: 'Your edits cancel each other out: the design is as it was before them.',
+    changesText:
+      'The design before your edits here, and now. Only what differs is listed. After a change from another tab it counts from there.',
     settings: 'Settings that differ',
     order: 'To order',
-    discardHint: 'Back to how the design was when you opened it. Undo brings it all back.',
+    discardHint: 'Back to how the design was before these edits. Undo brings it all back.',
     undone: (step: string) => `Undone: a change under ${step}`,
     redone: (step: string) => `Made again: a change under ${step}`,
     discarded: 'All changes discarded',
@@ -54,7 +57,7 @@ export const app = {
   taken: (name: string, now: string) =>
     `“${name}” was deleted in another tab. This tab shows “${now}” now.`,
   changedElsewhere: (name: string) =>
-    `“${name}” was changed in another tab. This page shows it as it is now.`,
+    `“${name}” was changed in another tab. This page shows it as it is now, and “Undo” begins anew from here.`,
   disclaimer: {
     title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
     data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',

@@ -49,6 +49,7 @@ export function knownDead(
   const osds = all.flatMap((f) => (f.cephCluster ? [f.cephCluster.osds.filter((o) => o.host === host).map((o) => o.id)] : [])); // prettier-ignore
   // Only monitors that take part are told: of a dead one a read from then knows nothing.
   const mons = all.find((f) => sawIt(f) && f.cephCluster?.mons)?.cephCluster?.mons;
+  const cover = coverOf(guests, all, at(all[0]!));
   return {
     readAt: (lived ?? newest ?? all[0]!).collectedAt,
     ...(own && { own }),
@@ -57,7 +58,8 @@ export function knownDead(
     templates: templates ?? [],
     osds: osds.find((x) => x.length > 0) ?? osds[0] ?? null,
     mon: mons ? mons.includes(host) : null,
-    unsaved: coverOf(guests, all, at(all[0]!)).flatMap((c) => (c.worth === 'none' || c.missed ? [c.guest.id] : [])), // prettier-ignore
+    unsaved: cover.flatMap((c) => (c.worth === 'none' ? [c.guest.id] : [])),
+    missed: cover.flatMap((c) => (c.missed && c.worth !== 'none' ? [c.guest.id] : [])),
   };
 }
 
@@ -125,6 +127,8 @@ export function keepDisks(
   /** In use, and nothing read tells for what. */
   unknown: readonly string[],
   locale: Locale,
+  /** Lines about one that carries a part of another Ceph. */
+  foreign: readonly string[] = [],
 ) {
   const x = MESSAGES[locale].engine.change.repair;
   const ids = (list: readonly OwnStorage[]) => list.map((s) => s.id).join(', ');
@@ -134,6 +138,7 @@ export function keepDisks(
     detail: [
       own.length > 0 && x.disksDetail,
       unknown.length > 0 && x.disksUnknown,
+      foreign.length > 0 && x.disksForeign,
       data.length > 0 && x.disksData(ids(data)),
       system.length > 0 && x.disksSystem(ids(system)),
     ]
@@ -145,6 +150,7 @@ export function keepDisks(
         ...(s.disks.length > 0 ? s.disks.map((d) => `#   ${d}`) : [`#   ${x.disksNotRead}`]),
       ]),
       ...(unknown.length > 0 ? [`# ${x.disksUnknownList}`, ...unknown.map((d) => `#   ${d}`)] : []),
+      ...foreign,
     ],
   };
 }

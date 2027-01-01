@@ -30,7 +30,7 @@ export const change: Translation<typeof en> = {
     },
     failed: {
       backup: (server, unsaved = '') =>
-        `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Vom ausgefallenen Server lassen sich jene wieder sichern, die jetzt anderswo laufen; für die übrigen zählt das letzte Backup.' : ''}${unsaved && ` Diese haben gar keines, sichere sie jetzt: ${unsaved}.`}`,
+        `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Vom ausgefallenen Server lassen sich jene wieder sichern, die jetzt anderswo laufen; für die übrigen zählt das letzte Backup.' : ''}${unsaved && ` Diese haben keines, oder ihr letztes schlug fehl: Sichere sie jetzt: ${unsaved}.`}`,
       title: 'Prüfen, dass sonst nichts kaputt ist',
       detail:
         'Das ausgefallene Teil zeigt sich hier, der Cluster gilt also nicht als gesund. Alles andere muss es sein. Was sonst nicht stimmt, zuerst beheben.',
@@ -190,6 +190,7 @@ export const change: Translation<typeof en> = {
     saveDetail: (hosts) =>
       `Proxmox VE zeigt nur seine eigenen Disks und Dateien. Was jemand daneben abgelegt hat, etwa einen freigegebenen Ordner, liegt auf ${hosts} und sonst nirgends, und der nächste Schritt löscht es endgültig. Schau nach, frag, wem es gehört, kopier auf einen anderen Speicher, was noch gebraucht wird, und schau die Kopie an. Hak das erst ab, wenn niemand mehr etwas davon braucht.`,
     unmounts: '# die Dateien bleiben auf der Disk',
+    stillUsed: 'HALT: Darauf liegen noch Disks von Gästen',
     freesDisks: '# gibt seine Disks frei',
     removeDetail: {
       ceph: 'Erst wenn nichts mehr darauf liegt. Pool und Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst.',
@@ -430,10 +431,14 @@ export const change: Translation<typeof en> = {
       `Ceph ist im Moment nicht gesund. Das ist normal, solange es Daten verschiebt: ${what}`,
     cephBad: (what) => `Ceph ist nicht gesund: ${what}`,
     outNow: (host) => `${host} ist aus, weil daran gearbeitet wird.`,
+    cephHeld:
+      'Ceph verschiebt im Moment keine Daten (norebalance), weil ein Schritt der offenen Änderung es so verlangt. Die letzten Zeilen dieses Schritts beenden das.',
     cephFollows: (what) =>
       `Ceph fehlen die Disks des Servers, der aus ist: ${what}. Sobald er zurück ist, wird es wieder gesund.`,
     cephFollowsNew: (what) =>
       `Ceph fehlen noch die Disks des ersetzten Servers: ${what}. Es wird gesund, sobald die offene Änderung sie eingesetzt hat.`,
+    stillOut: (host) =>
+      `${host} ist noch draussen: Seine Gäste sind anderswo, und Ceph soll stillhalten. Beende zuerst seine Wartung.`,
     readSays: (what) => `Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
     osdsNext: (host, has, want) =>
       `${has} von ${want} geplanten Disks von ${host} sind in Ceph: Ein Schritt dieses Plans setzt sie ein.`,
@@ -654,6 +659,11 @@ export const change: Translation<typeof en> = {
     disksGuests: (host) => `darauf können Gäste von ${host} liegen`,
     disksNoGuests: 'kein Gast darauf, wie gelesen',
     zapStop: 'STOPP: Diese Disk muss bleiben',
+    zapInUse: 'Bleibt, wie sie ist: Dieses Ceph braucht sie schon',
+    ofThis: 'dieses Ceph',
+    ofOther: 'EIN ANDERES Ceph: behalten',
+    disksForeign:
+      'Eine seiner Ceph-Disks gehört zu einem anderen Ceph und ist vielleicht die einzige Kopie von etwas: Behalte alle unten genannten, bis du weisst, welche es ist.',
     zapOther:
       'Bleibt, wie sie ist: Nichts darauf gehört zu diesem Ceph. Mach nur mit ihr weiter, wenn sie leer ist',
     zapOdd: (there, had) =>
@@ -675,6 +685,8 @@ export const change: Translation<typeof en> = {
     bootNot: 'NIE diese, was darauf liegt, wäre weg:',
     zapNever: 'NIE diese, was darauf liegt, wäre weg:',
     keptMaybe: 'Boot-Disk, darauf können Gäste liegen',
+    notInUse:
+      'Die inzwischen in diesem Ceph laufen, sind nicht gemeint, lass sie drin: Der Befehl unten sagt zu jeder, zu welchem Ceph sie gehört.',
     lastTitle: (host) => `Über die Disks von ${host} entscheiden, die niemand kennt`,
     lastDetail:
       'Bevor der alte Server ersetzt wurde, waren sie in Gebrauch, und kein Lesen sagte wofür. Schau sie an einem anderen Computer an, bevor sie gelöscht oder wieder gebraucht werden: Was darauf ist, gibt es nur einmal.',

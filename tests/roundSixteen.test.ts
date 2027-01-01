@@ -170,9 +170,9 @@ describe('a repair that is cancelled half way', () => {
     expect(s().checklistState['change.add.pve4']).toBe(true);
     expect(goesOnAfter(repair, saved(), 'en')!.again.length).toBeGreaterThan(0);
     // It leaves a trace, which is no finished change.
-    expect(s().history!.at(-1)).toMatchObject({ name: 'Replace pve2', left: 5 });
+    expect(s().history!.at(-1)).toMatchObject({ name: 'Replace pve2', left: 4 });
     expect(lastFinished(s().history)).toBeUndefined();
-    expect(homeEvents(saved())).toContainEqual(expect.objectContaining({ kind: 'changeLeft', steps: 5 })); // prettier-ignore
+    expect(homeEvents(saved())).toContainEqual(expect.objectContaining({ kind: 'changeLeft', steps: 4 })); // prettier-ignore
     expect(parseProjectFile(serializeProject(saved(), new Date())).ok).toBe(true);
   });
 

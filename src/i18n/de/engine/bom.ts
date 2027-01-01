@@ -82,6 +82,8 @@ export const bom: Translation<typeof en> = {
     'Der Händler braucht Marke und Modell des vorhandenen Switches: Trag sie unter Netzwerk → Was hast du? ein.',
   askClass: 'Welche Klasse, Consumer oder Enterprise mit Power-Loss Protection?',
   askModules: 'Nehmen die Netzwerkkarten der Server diese Module?',
+  askAlsoAt: (card, port) =>
+    `Läuft die Karte mit ${card} auch mit ${port}, wie der Port des Switches?`,
   askDeviceModule: 'Nimmt dieses Gerät diese Module?',
   moduleAt: {
     pbs: 'den Backup-Server',
@@ -302,7 +304,7 @@ export const bom: Translation<typeof en> = {
     forStorage: (_id, reason) => reason,
   },
   document: {
-    title: 'Bestellung',
+    title: 'Anfrage für eine Offerte',
     project: 'Projekt',
     to: 'An',
     critical: (what) => `Noch nicht bestellen, die Planung wird noch geändert: ${what}`,

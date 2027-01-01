@@ -324,9 +324,9 @@ export const output: Translation<typeof en> = {
     notYet: 'Nach den Schritten davor',
     blanks: {
       more: (n, planned) =>
-        `${n} Disks, und ${planned} sind geplant: Eine davon kann zu einem anderen Ceph gehören oder etwas anderes enthalten. Schau zuerst die Liste auf dem Server an und lass diese weg.`,
+        `${n} Disks, und ${planned === 1 ? 'es fehlt noch 1' : `es fehlen noch ${planned}`}: Die anderen sind schon in Ceph, gehören zu einem anderen oder enthalten etwas anderes. Schau zuerst die Liste auf dem Server an und lass diese weg.`,
       fewer: (n, planned) =>
-        `${n} von ${planned} geplanten Disks: Solange die anderen fehlen, bleibt Ceph kleiner als geplant.`,
+        `${n} von ${planned} fehlenden Disks: Solange die anderen fehlen, bleibt Ceph kleiner als geplant.`,
       unclear: (example) =>
         `Trag die kurzen Namen ein, etwa ${example}, oder die aus /dev/disk/by-id, die mit der Seriennummer enden: Bei jedem anderen Namen kann hier niemand sagen, ob es eine der Disks ist, die du behalten musst.`,
       title: 'Ausfüllen, dann sind die Befehle unten vollständig',
@@ -353,6 +353,8 @@ export const output: Translation<typeof en> = {
     show: 'Anzeigen',
     hide: 'Ausblenden',
     commands: 'Befehle',
+    noScript:
+      'Führ das Zeile für Zeile aus, jeweils auf dem Server, der darüber steht. Das ist kein Skript: Lies, was eine Zeile sagt, bevor du mit der nächsten weitermachst.',
     every: {
       day: 'täglich',
       week: 'wöchentlich',
@@ -399,6 +401,8 @@ export const output: Translation<typeof en> = {
       'Leert ihn, schaltet ihn aus und holt alles zurück, mit Knöpfen. Von Hand geht es mit den Befehlen unten.',
     byRoundGo: 'Ihn für die Wartung herausnehmen',
     withoutBackup: {
+      failed: (names) =>
+        `${names}: Das letzte Backup schlug fehl, es gibt nur ein älteres. Sichere sie, sobald sie auf einem anderen Server laufen.`,
       gone: (names) =>
         `${names}: kein Backup, und nicht erreichbar, solange der Server aus ist. Die alten Disks sind die einzige Kopie: Heb sie auf.`,
       later: (names) =>
@@ -552,7 +556,7 @@ export const output: Translation<typeof en> = {
     likeFor: (model, size) => `Neue Disk der gleichen Grösse: ${size}, etwa ${model}`,
     like: (model, size, disk) => `wie ${disk}: ${model}, ${size}`,
     show: 'Liste zeigen',
-    fileName: 'bestellung',
+    fileName: 'anfrage',
     open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
     openText: 'Zu entscheiden oder nachzufragen, bevor jemand bestellt.',
     decide: 'Entscheiden',
@@ -808,6 +812,8 @@ export const output: Translation<typeof en> = {
     },
     glance: {
       noBackups: 'ohne Backups, wie akzeptiert',
+      unread: (n) =>
+        n === 1 ? '1 weiterer noch nicht gelesen' : `${n} weitere noch nicht gelesen`,
       online: (n, all) => `${n} von ${all} Servern online`,
       ready: (open, all) =>
         open === 0
@@ -961,7 +967,7 @@ export const output: Translation<typeof en> = {
     },
     questions: {
       nav: 'Nicht bestätigt',
-      title: (n) => `${n} ${n === 1 ? 'Punkt ist' : 'Punkte sind'} nicht bestätigt`,
+      title: (n) => `${n} ${n === 1 ? 'Frage' : 'Fragen'} zu den gewählten Kapiteln offen`,
       done: 'Alles ist bestätigt',
       intro:
         'Diese Angaben verraten die Server nicht. Deine Antwort kommt ins Dokument; ohne Antwort steht dort „nicht bestätigt“. Gefragt wird nur, was die gewählten Kapitel erwähnen.',
@@ -1258,7 +1264,7 @@ export const output: Translation<typeof en> = {
         'Alles, was du eingegeben hast, samt akzeptierten Risiken, Häkchen und Protokoll. Zum Wiederöffnen: Projekte → Neues Projekt → Eine Projektdatei.',
       file: 'Projektdatei herunterladen',
       zipText:
-        'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, das Sammelskript und die Projektdatei.',
+        'Ein Ordner pro Etappe und Server mit Skripten und Konfigurationsdateien (Antwortdateien, sobald sie gemacht sind), dazu der Plan als README.md, das Sammelskript und die Projektdatei.',
       zipInUse:
         'Die vollständige Dokumentation, das Notfallblatt, Adressen und Switch-Ports, das Sammelskript und die Projektdatei. Die Skripte für neue Server fehlen: Hier würden sie das Netzwerk überschreiben.',
       zipChange: (name) =>

@@ -1,10 +1,17 @@
+import { omit } from '../lib/omit.ts';
 import { sameWork } from '../lib/withoutReads.ts';
 import { shortHash } from '../lib/shortHash.ts';
 import { isUntouched } from '../lib/emptyProject.ts';
 import { isEmptyProject } from './newProject.ts';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
-import { mergeProjects, onlyPrepared, type Clash, type Renumbered } from '../lib/mergeProjects.ts';
+import {
+  stable,
+  mergeProjects,
+  onlyPrepared,
+  type Clash,
+  type Renumbered,
+} from '../lib/mergeProjects.ts';
 import type { ProjectInfo, StoredProject, User } from '../lib/serviceTypes.ts';
 import type { Access } from './access.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
@@ -28,6 +35,8 @@ import { projectKey, type ProjectLibrary } from './projectLibrary.ts';
  */
 
 export const SYNC_KEY = `${STORAGE_PREFIX}:sync`;
+/** Work of others that waits for them in this browser. */
+export const WAITS_KEY = `${STORAGE_PREFIX}:waits`;
 /** How often the page asks whether anything changed. */
 export const SYNC_EVERY_MS = 5_000;
 /** How long the page waits after a change before it sends it. */
@@ -89,12 +98,26 @@ export interface ProjectApi {
   undelete(key: string): Promise<{ id: string }>;
 }
 
+/** What was not sent when somebody else signed in here. */
+interface WaitingItem {
+  id: string;
+  text: string;
+  known?: Known;
+  owner?: string;
+}
+interface Waiting {
+  service: string;
+  items: WaitingItem[];
+}
+
 interface Known {
   revision: number;
   /** Of that revision; missing = the service does not tell. */
   tag?: string;
   /** Of the project as last sent or taken: a different one means changed here. */
   hash: string;
+  /** The same without the order its parts stand in: that is another one after the page was loaded. */
+  same?: string;
 }
 interface SyncState {
   known: Record<string, Known>;
@@ -140,6 +163,8 @@ export interface SyncNotice {
     | 'closed'
     /** Somebody else cancelled the open change, called `variant`. */
     | 'cancelled'
+    /** Somebody called `name` has work here that was not sent; `variant` says how many projects. */
+    | 'waits'
     /** They may only look now: `before` is what counts, `after` what they had typed. */
     | 'notSaved';
   name: string;
@@ -181,6 +206,14 @@ const endedBy = (before: ProjectData, now: ProjectData): boolean =>
 
 /** A short, stable fingerprint of a project. */
 export const hashOf = (project: ProjectData): string => shortHash(JSON.stringify(project));
+
+const sameOf = (project: ProjectData): string => shortHash(stable(project));
+/** Nothing of it is different from what the service has. */
+const isStored = (k: Known, now: { hash: string; data: () => ProjectData | null }): boolean => {
+  if (k.hash === now.hash) return true;
+  const data = k.same ? now.data() : null;
+  return data !== null && sameOf(data) === k.same;
+};
 
 export class Offline extends Error {}
 export class SignedOut extends Error {}
@@ -331,7 +364,7 @@ export function createProjectSync({
     const r = library.put(p.id, read.project);
     if (!r.ok) throw new Error(r.error);
     const tag = p.tags?.at(-1);
-    s.known[p.id] = { revision: p.revision, hash: current(p.id)!.hash, ...(tag && { tag }) };
+    s.known[p.id] = { revision: p.revision, hash: current(p.id)!.hash, same: sameOf(library.read(p.id)!), ...(tag && { tag }) }; // prettier-ignore
     if (p.id === library.getIndex().activeId) last.set(p.id, library.read(p.id)!);
     return true;
   }
@@ -414,7 +447,7 @@ export function createProjectSync({
     const copy = structuredClone(data);
     copy.config.meta.name = name;
     // Not a second cluster that runs: a copy to look at, folded below the project.
-    if (copy.config.meta.running) copy.config.meta.kept = { of: of.slice(0, 80) };
+    if (copy.config.meta.running) copy.config.meta.kept = { of: plain.slice(0, 80) };
     const before = new Set(ids());
     const r = library.keep(copy, of);
     if (!r.ok) throw new Error(r.error);
@@ -549,7 +582,7 @@ export function createProjectSync({
       if (!now) continue;
       const { hash } = now;
       const k = s.known[id];
-      if (k && k.hash === hash) continue;
+      if (k && isStored(k, now)) continue;
       if (k && looksOnly(id)) {
         await undo(s, id, now.hash);
         continue;
@@ -579,7 +612,7 @@ export function createProjectSync({
       // What was typed meanwhile counts too.
       const latest = () => current(id)?.data() ?? data;
       if ('revision' in r) {
-        s.known[id] = { revision: r.revision, hash, ...(r.tag && { tag: r.tag }) };
+        s.known[id] = { revision: r.revision, hash, same: sameOf(data), ...(r.tag && { tag: r.tag }) }; // prettier-ignore
         if (id === library.getIndex().activeId) last.set(id, data);
       } else if ('conflict' in r) {
         if (!(await merge(s, r.conflict))) {
@@ -632,7 +665,7 @@ export function createProjectSync({
       // Changed here as well: the next send finds out, and keeps this browser's copy.
       const untouched = () => {
         const now = current(p.id);
-        return now ? k !== undefined && now.hash === k.hash : true;
+        return now ? k !== undefined && isStored(k, now) : true;
       };
       if (!untouched()) {
         whole = false;
@@ -677,7 +710,7 @@ export function createProjectSync({
     for (const [id, k] of Object.entries(s.known)) {
       if (projects.some((p) => p.id === id)) continue;
       const now = current(id);
-      if (now && now.hash !== k.hash) continue;
+      if (now && !isStored(k, now)) continue;
       if (deleted.includes(id) || !now) dropGone(s, id);
       else if (!all) dropGone(s, id, 'closed');
       else keepHere(s, id);
@@ -752,14 +785,62 @@ export function createProjectSync({
     return list;
   }
 
-  /** Somebody else signed in here: the copies of the one before are none of their business. */
+  /** What waits in this browser for people who are not signed in here now, by their name. */
+  function waiting(): Record<string, Waiting> {
+    try {
+      const all: unknown = JSON.parse(String(storage.getItem(WAITS_KEY)));
+      return typeof all === 'object' && all !== null ? (all as Record<string, Waiting>) : {};
+    } catch {
+      return {};
+    }
+  }
+  function setWaiting(all: Record<string, Waiting>) {
+    if (Object.keys(all).length > 0) storage.setItem(WAITS_KEY, JSON.stringify(all));
+    else storage.removeItem(WAITS_KEY);
+  }
+
+  /**
+   * Somebody else signed in here: the copies of the one before are none of their business. What was
+   * never sent is there only once, so it is put aside until its owner signs in here again.
+   */
   function forgetOther(s: SyncState) {
+    const user = s.user ?? '';
+    const items = onlyHere(acknowledged(s)).flatMap(({ id }): WaitingItem[] => {
+      const text = storage.getItem(projectKey(id));
+      const known = s.known[id];
+      return typeof text === 'string' ? [{ id, text, ...(known && { known }), ...(s.owners?.[id] && { owner: s.owners[id] }) }] : []; // prettier-ignore
+    });
     for (const id of ids()) library.drop(id);
     remembered = null;
     storage.removeItem(SYNC_KEY);
     s.known = {};
     s.owners = {};
+    if (items.length > 0 && user) {
+      setWaiting({ ...waiting(), [user]: { service: s.service, items } });
+      notice({ kind: 'waits', name: user, variant: String(items.length) });
+    }
   }
+
+  /** Signed in here again: what was not sent then goes on its way now. */
+  function takeBack(s: SyncState) {
+    const all = waiting();
+    const mine = s.user ? all[s.user] : undefined;
+    if (!mine || mine.service !== s.service) return;
+    for (const { id, text, known, owner } of mine.items) {
+      const read = parseProjectFile(text);
+      if (!read.ok || !library.put(id, read.project).ok) continue;
+      // As it was then: the service puts it together with what others did meanwhile.
+      if (known) s.known[id] = known;
+      else if (!s.known[id] && !s.local.includes(id)) s.local.push(id);
+      if (owner) s.owners = { ...s.owners, [id]: owner };
+    }
+    setWaiting(omit(all, s.user!));
+    writeState(s);
+  }
+
+  /** What the service has said it stored, by revision, without asking it again. */
+  const acknowledged = (s: SyncState | null): Map<string, number> =>
+    new Map(Object.entries(s?.known ?? {}).map(([id, k]) => [id, k.revision]));
 
   /** Somebody signed out here. */
   let left = false;
@@ -777,7 +858,7 @@ export function createProjectSync({
       const k = s?.known[id];
       const has = k && !s.local.includes(id) ? there?.get(id) : undefined;
       // One that cannot be read here is taken from the service anyway, where that has it.
-      const safe = has !== undefined && has >= k!.revision && (!now || now.hash === k!.hash);
+      const safe = has !== undefined && has >= k!.revision && (!now || isStored(k!, now));
       return safe ? [] : [{ id, name: data?.config.meta.name ?? entry?.name ?? id }];
     });
   }
@@ -807,7 +888,12 @@ export function createProjectSync({
         const known = before?.service === list.service;
         if (known) await repair(before!, list);
         const s = known ? before! : await begin(list);
-        if (list.me) s.user = list.me.name;
+        if (list.me && s.user !== list.me.name) {
+          s.user = list.me.name;
+          // Whose the copies are has to be known however little happens after this.
+          writeState(s);
+        }
+        takeBack(s);
         const told = Object.entries(access.projects).filter(([, p]) => p.customer);
         s.owners = { ...s.owners, ...Object.fromEntries(told.map(([id, p]) => [id, p.customer])) };
         library.repaired();
@@ -901,9 +987,11 @@ export function createProjectSync({
     async leaving() {
       await pass();
       while (running) await running;
-      const list = await listed().catch(() => null);
+      // The login is over: then what the service has confirmed before counts.
+      const over = view.status === 'signedOut';
+      const list = over ? null : await listed().catch(() => null);
       const ours = list !== null && readState()?.service === list.service;
-      const there = ours ? new Map(list.projects.map((p) => [p.id, p.revision])) : null;
+      const there = over ? acknowledged(readState()) : ours ? new Map(list.projects.map((p) => [p.id, p.revision])) : null; // prettier-ignore
       return {
         /** False = the service did not answer, or is another one: nobody can say what it has. */
         reached: there !== null,

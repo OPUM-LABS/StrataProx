@@ -79,6 +79,8 @@ export const bom = {
     'The dealer needs the make and model of the one that is there: enter it under Networking → What do you have?',
   askClass: 'which class, consumer or enterprise with power-loss protection?',
   askModules: 'do the network cards of the servers take these modules?',
+  askAlsoAt: (card: string, port: string) =>
+    `does the card with ${card} run at ${port} as well, as the port of the switch does?`,
   askDeviceModule: 'does this device take these modules?',
   /** Where a module goes that is not in a server: `2 into the firewall`. */
   moduleAt: {
@@ -304,7 +306,7 @@ export const bom = {
   },
   /** The document for the sales department (src/engine/orderDocument.ts). */
   document: {
-    title: 'Order',
+    title: 'Request for a quotation',
     project: 'Project',
     to: 'To',
     critical: (what: string) => `Do not order yet, the plan is still to be changed: ${what}`,

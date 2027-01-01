@@ -1,6 +1,6 @@
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { leftKey } from '../engine/changeLog.ts';
-import { byUrgency, urgencyOf } from './verdict.ts';
+import { byUrgency } from './verdict.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isInUse } from './inUse.ts';
 import { builtConfig } from '../engine/asBuilt.ts';
@@ -34,6 +34,8 @@ export interface ProjectCard {
   progress: { done: number; total: number };
   /** What the last read found wrong, and the tasks that are due; once the cluster stands. */
   problems: number;
+  /** Cancelled changes with steps still done on the servers, in words. */
+  left: string[];
   /** The worst of them in words; '' = nothing is wrong. */
   worst: string;
   due: number;
@@ -101,9 +103,10 @@ export function projectCard(
     warnings: counts.warning,
     progress: shownProgress(plan, checklistState),
     // Also from an old read: what was broken then is broken until somebody has seen it repaired.
-    problems: inUse ? wrong.length + liveWarnings(findings).length + left.length : 0,
+    problems: inUse ? wrong.length + liveWarnings(findings).length : 0,
     // The text of a line can hold a command, which is of no use here.
-    worst: inUse ? [...wrong.filter((l) => urgencyOf(l) === 'now').map(plain), ...left, ...wrong.map(plain), ...liveWarnings(findings).map((f) => f.title), ''][0]! : '', // prettier-ignore
+    worst: inUse ? [...wrong.map(plain), ...liveWarnings(findings).map((f) => f.title), ''][0]! : '', // prettier-ignore
+    left,
     never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
     due: inUse
       ? dueNow([

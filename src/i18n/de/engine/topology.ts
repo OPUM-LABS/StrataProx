@@ -216,6 +216,8 @@ export const topology: Translation<typeof en> = {
       `Von Ceph abgeschnitten: ${hosts}. Die Ceph-Disks darin fehlen den anderen, und die VMs auf Ceph, die dort laufen, stehen still. Ceph läuft mit den Kopien auf den anderen weiter, und ${mons} von ${all} Monitoren bleiben.`,
     cephCutStops: (hosts) =>
       `Von Ceph abgeschnitten: ${hosts}. Was bleibt, reicht nicht: Ceph steht still und mit ihm jede VM darauf. Steck eines der Ceph-Kabel von dort in einen anderen Switch.`,
+    cephWithRestart: (cut, restarts, mons, all, stops) =>
+      `${cut ? `Von Ceph abgeschnitten: ${cut}. Gleichzeitig ${restarts.includes(',') ? 'starten' : 'startet'} ${restarts} neu` : `Ceph: ${restarts} ${restarts.includes(',') ? 'starten' : 'startet'} neu`}, damit ${mons === 1 ? 'bleibt' : 'bleiben'} ${mons} von ${all} Monitoren${stops ? '. Das reicht nicht: Ceph steht still und mit ihm jede VM darauf' : ', und ein Teil der Daten hat zu wenige Kopien: Die VMs damit stehen still'}, bis ${restarts} zurück ${restarts.includes(',') ? 'sind' : 'ist'}. Verteil die Kabel von Corosync dort auf zwei Switches.`,
     cephClusterDown: (link) =>
       `Ohne ${link} fehlt das Cluster-Netz von Ceph: OSDs können nicht replizieren, und I/O steht.`,
     storageDown: (link, ids) =>
@@ -275,13 +277,13 @@ export const topology: Translation<typeof en> = {
       quorumLost: (votes, quorum, ha) =>
         `Nur ${votes} Stimme${votes === 1 ? '' : 'n'} bleiben, das Quorum braucht ${quorum}: Der Cluster verliert das Quorum, Gäste lassen sich nicht starten oder ändern${ha ? ' und HA startet die übrigen Server neu' : ''}.`,
       haRestarts: (host, use) =>
-        `HA startet die Gäste von ${host} auf den anderen neu; deren RAM ist dann zu ${use} belegt.`,
+        `HA startet die Gäste von ${host}, die unter HA sind, auf den anderen neu; deren RAM ist dann zu ${use} belegt.`,
       haTight: (host, use) =>
-        `HA startet die Gäste von ${host} auf den anderen neu, die dann bei ${use} RAM laufen: kaum Reserve.`,
+        `HA startet die Gäste von ${host}, die unter HA sind, auf den anderen neu, die dann bei ${use} RAM laufen: kaum Reserve.`,
       haNoRoom: (host, use) =>
         `Die Gäste von ${host} passen nicht auf die anderen (${use} von deren RAM): HA kann nicht alle neu starten.`,
       haUnknown: (host, ram) =>
-        `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: ${ram ? 'geplante Last' : 'RAM und geplante Last'} unter „Hardware & Lizenzen“ angeben.`,
+        `HA startet die Gäste von ${host}, die unter HA sind, auf den anderen neu. Ob sie passen, ist offen: ${ram ? 'geplante Last' : 'RAM und geplante Last'} unter „Hardware & Lizenzen“ angeben.`,
       vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
       noHaLocal: (host, ids) =>
         `HA ist aus: Die Gäste von ${host} stehen, bis sie jemand auf einem anderen Server startet. Hat einer Disks auf ${ids}, kann er dort nicht starten: Er kommt erst mit ${host} zurück oder, wenn es eines gibt, aus einem Backup.`,

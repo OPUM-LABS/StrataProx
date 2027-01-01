@@ -6,6 +6,9 @@ export const trouble: Translation<typeof en> = {
   rail: 'Notfall',
   title: 'Notfall: Etwas funktioniert nicht',
   intro: 'Wonach du zuerst schaust, Schritt für Schritt, für genau diesen Cluster.',
+  offNow: (hosts) => `Beim letzten Lesen war dieser Server aus: ${hosts}`,
+  offNowText: 'Was aus seinen Gästen wird, und wie er ersetzt wird, wenn er nicht zurückkommt:',
+  offNowGo: (host) => `${host}: was zu tun ist`,
   notLive: {
     title: 'StrataProx überwacht nicht laufend',
     read: (at) =>
@@ -156,9 +159,9 @@ export const trouble: Translation<typeof en> = {
       restore:
         'Klick auf „Wiederherstellen (Restore)“. Es fragt nach, bevor es den Gast ersetzt. Starte ihn dann und schau, ob er funktioniert.',
       reallyGone:
-        'Schau nach, ob er wirklich weg ist: Links in der Liste steht er unter keinem Server, auch nicht unter einem, der aus ist. Ist sein Server nur aus, stell ihn nicht wieder her: Er kommt mit dem Server zurück, und zweimal würde er seine Daten zerstören. Ist sein Server für immer tot, geh zuerst zu „Ein Server“ unter Notfall: Dort wird der Gast von ihm weggenommen, bevor er wiederhergestellt wird.',
+        'Schau nach, ob er wirklich weg ist: Links in der Liste steht er unter keinem Server, auch nicht unter einem, der aus ist. Ist sein Server nur aus, stell ihn nicht wieder her: Er kommt mit dem Server zurück, und zweimal würde er seine Daten zerstören. Ist sein Server für immer tot und steht noch in der Liste, lass seine Dateien dort: Die Nummer bleibt vergeben, bis der Server ersetzt ist.',
       oldId: (id) =>
-        `Gib seine alte VM ID ein: ${id}. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und wähl den Speicher, auf dem seine Disks waren. Lag er nur im toten Server, nimm einen anderen, der genug Platz hat.`,
+        `Gib seine alte VM ID ein: ${id}. Solange sein toter Server noch in der Liste steht, ist sie vergeben: Gib dann eine freie ein und schreib die alte in seine Notizen. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und wähl den Speicher, auf dem seine Disks waren. Lag er nur im toten Server, nimm einen anderen, der genug Platz hat.`,
       startGone:
         'Klick auf „Wiederherstellen (Restore)“, warte auf TASK OK, starte dann den Gast und schau, ob er funktioniert.',
       jobsGone:

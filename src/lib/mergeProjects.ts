@@ -1,3 +1,4 @@
+import { sameWork } from './withoutReads.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import { peopleOf, withPeople } from '../model/people.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -136,6 +137,20 @@ const withoutDrafts = (p: ProjectData) =>
 export const onlyPrepared = (a: ProjectData, b: ProjectData): boolean =>
   withoutDrafts(a) === withoutDrafts(b);
 
+/** A project with what the other copy has read later of the same servers. */
+function withReads(work: ProjectData, read: ProjectData): ProjectData {
+  const later = (a?: { collectedAt: string }, b?: { collectedAt: string }) => (b?.collectedAt ?? '') > (a?.collectedAt ?? ''); // prettier-ignore
+  const servers = Object.entries(work.servers).map(([n, f]) => {
+    const other = Object.values(read.servers).find((x) => x.host === f.host);
+    return [n, later(f, other) ? other! : f] as const;
+  });
+  return {
+    ...work,
+    servers: Object.fromEntries(servers),
+    ...(read.backupServer && later(work.backupServer, read.backupServer) && { backupServer: read.backupServer }), // prettier-ignore
+  };
+}
+
 /** null = they cannot be put together: one of them is another project now, or nothing valid. */
 export function mergeProjects(
   base: ProjectData,
@@ -161,7 +176,12 @@ export function mergeProjects(
   }
   const count = (p: ProjectData) =>
     `${p.history?.length ?? 0} ${p.change ? p.change.startedAt : ''}`;
-  if (new Set([base, mine, theirs].map(count)).size > 1) return null;
+  if (new Set([base, mine, theirs].map(count)).size > 1) {
+    // StrataProx only read the servers while somebody finished a change, or the other way round: that
+    // is no other person's work, and nobody has to be told of one (round 26).
+    const whole = sameWork(base, theirs) ? withReads(mine, theirs) : sameWork(base, mine) ? withReads(theirs, mine) : null; // prettier-ignore
+    return whole && { project: whole, clashes: [] };
+  }
   const clashes: Clash[] = [];
   const renumbered: Renumbered[] = [];
   mine = { ...mine, guests: apart(base.guests, mine.guests, theirs.guests, renumbered) as ProjectData['guests'] }; // prettier-ignore

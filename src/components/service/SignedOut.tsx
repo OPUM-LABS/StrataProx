@@ -1,3 +1,4 @@
+import { signOut, useSigningOut } from '../../store/signOut.ts';
 import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { toLogin, useSignedOut } from '../../lib/service.ts';
@@ -13,6 +14,7 @@ export function SignedOut() {
   const ref = useRef<HTMLDialogElement>(null);
   const looked = useSignedOut();
   const { status } = useProjectSync();
+  const leaving = useSigningOut();
   const out = looked || status === 'signedOut';
   useEffect(() => {
     if (out && !ref.current?.open) ref.current?.showModal();
@@ -30,9 +32,15 @@ export function SignedOut() {
         {t.title}
       </h2>
       <p className="mt-2 text-sm">{t.text}</p>
-      <Button variant="primary" className="mt-4" onClick={toLogin}>
-        {t.again}
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="primary" onClick={toLogin}>
+          {t.again}
+        </Button>
+        {/* On a computer others use as well. */}
+        <Button disabled={leaving} onClick={() => void signOut()}>
+          {t.clear}
+        </Button>
+      </div>
     </dialog>
   );
 }

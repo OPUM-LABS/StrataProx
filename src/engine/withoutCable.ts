@@ -3,6 +3,8 @@ import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { FailureScenario, FailureSim } from './failures.ts';
+import { cephCapacity, cephLoss, cephMonitors } from './cephCapacity.ts';
+import { planStorages, storageNodes } from '../model/extraStorage.ts';
 import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchCabling, uplinksOf, type FailureEffect } from './switchFailure.ts';
@@ -23,6 +25,56 @@ function failsIn(scenario: FailureScenario, node: number, downSwitches: readonly
   if (scenario.kind === 'bond-cable')
     return (p) => scenario.node === node && p.link === scenario.link && p.last;
   return (p) => downSwitches.includes(p.switch);
+}
+
+/**
+ * What is left of Ceph when servers restart at the same time as others lose their way to it: counted
+ * one by one, two monitors out of three seemed to be left where it was one. Null = no Ceph.
+ */
+function cephBeside(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  scenario: FailureScenario,
+  lost: FailureSim['lost'],
+  restarts: readonly number[],
+  locale: Locale,
+): FailureEffect[] | null {
+  const pool = planStorages(config).find((p) => p.kind === 'ceph');
+  if (!pool) return null;
+  const t = MESSAGES[locale].engine.topology.failure;
+  const all = allNodes(config);
+  const cut = all
+    .filter(({ index: node }) => {
+      if (lost.servers.includes(node)) return false;
+      const own = planForNode(config, node, plan);
+      const link = own.links.find((l) => l.name === own.assignments.find((a) => a.role === 'cephPublic')?.link); // prettier-ignore
+      if (!link) return false;
+      const to = switchCabling(config, own, node)[link.name];
+      const fails = failsIn(scenario, node, lost.switches);
+      const end = link.members.findLastIndex((m) => !isWithoutCable(config, node, m.ref));
+      const ports = link.members.flatMap((m, i) => (isWithoutCable(config, node, m.ref) ? [] : [fails({ switch: to?.[i] ?? -1, link: link.name, last: i === end })])); // prettier-ignore
+      return ports.length > 0 && ports.every(Boolean);
+    })
+    .map((n) => n.index);
+  // Nobody reaches it any more: that is said already.
+  if (cut.length + lost.servers.length >= all.length) return null;
+  const gone = new Set([...lost.servers, ...cut, ...restarts]);
+  const mons = cephMonitors(config);
+  const left = mons.filter((n) => !gone.has(n)).length;
+  const cap = cephCapacity(config);
+  const disks = storageNodes(config, pool).filter((n) => gone.has(n)).length;
+  const part = cephLoss(cap.nodes, disks, cap.size, cap.minSize).stopped;
+  const names = (list: readonly number[]) =>
+    all.filter((n) => list.includes(n.index)).map((n) => n.hostname).join(', '); // prettier-ignore
+  const away = cut.filter((n) => !restarts.includes(n));
+  const stops = left * 2 <= mons.length || cap.nodes - disks < cap.minSize;
+  if (!stops && part === 0)
+    return away.length > 0
+      ? [{ severity: 'critical', text: t.cephCut(names(away), left, mons.length) }]
+      : left < mons.length
+        ? [{ severity: 'info', text: t.server.monsLeft(left, mons.length) }]
+        : [];
+  return [{ severity: 'critical', text: t.cephWithRestart(names(away), names(restarts), left, mons.length, stops) }]; // prettier-ignore
 }
 
 /** The simulation with what one server loses, as a cable is not there or goes to another switch. */
@@ -142,6 +194,11 @@ export function withoutSpareCables(
   for (const { text } of alone)
     // HA does not leave a server alone: it restarts it, and its guests start on the others.
     more.push({ severity: ha ? 'warning' : 'critical', text: `${text}${ha ? ` ${t.haFences}` : ''}`, ...(ha && { restarts: true as const }) }); // prettier-ignore
+  // A server that restarts takes its monitor and its Ceph disks along, beside those that are cut off.
+  const restarts = ha ? alone.map((a) => a.node) : [];
+  const ceph = restarts.length > 0 ? cephBeside(config, plan, scenario, lost, restarts, locale) : null; // prettier-ignore
+  if (ceph) more.push(...ceph);
+  if (ha && alone.length > 0) more.push({ severity: 'info', text: t.server.quorumHolds(votes, expectedVotes, quorum) }); // prettier-ignore
   // What the plan says of a pair of ports is not true of a server that has it otherwise.
   const hosts = allNodes(config).filter((n) => !lost.servers.includes(n.index)).map((n) => n.hostname); // prettier-ignore
   let changed = false;
@@ -157,7 +214,11 @@ export function withoutSpareCables(
   });
   if (more.length === 0) return changed ? { ...sim, effects: told } : sim;
   // Said of all servers, and not true for one of them.
-  const effects = ringsGone ? told.filter((e) => !e.text.startsWith(t.corosyncOneLeft('').split('.')[0]!.trimEnd())) : told; // prettier-ignore
+  const wrong = [
+    ...(ringsGone ? [t.corosyncOneLeft('').split('.')[0]!.trimEnd()] : []),
+    ...(ceph ? [t.cephCutStops('').split(':')[0]!] : []),
+  ];
+  const effects = told.filter((e) => !wrong.some((w) => e.text.startsWith(w)));
   return {
     ...sim,
     ...(stands && { everything: true as const }),

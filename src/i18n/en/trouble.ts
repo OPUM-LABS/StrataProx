@@ -3,6 +3,9 @@ export const trouble = {
   rail: 'Emergency',
   title: 'Emergency: something is not working',
   intro: 'What to look at first, step by step, for this very cluster.',
+  offNow: (hosts: string) => `At the last read, this server was off: ${hosts}`,
+  offNowText: 'What becomes of its guests, and how it is replaced if it does not come back:',
+  offNowGo: (host: string) => `${host}: what to do`,
   notLive: {
     title: 'StrataProx is no live monitor',
     read: (at: string) =>
@@ -153,9 +156,9 @@ export const trouble = {
       restore:
         'Click Restore. It asks before it replaces the guest. Then start it and look whether it works.',
       reallyGone:
-        'Look whether it is really gone: in the list on the left it stands under no server, not even under one that is off. If its server is only off, do not restore it: it comes back with the server, and twice would destroy its data. If its server is dead for good, see “A server” under Emergency first: the guest is taken off it before it is restored.',
+        'Look whether it is really gone: in the list on the left it stands under no server, not even under one that is off. If its server is only off, do not restore it: it comes back with the server, and twice would destroy its data. If its server is dead for good and still stands in the list, leave its files there: the number stays taken until the server is replaced.',
       oldId: (id: string) =>
-        `Enter its old VM ID: ${id}. Leave “Unique” off, so that it keeps its network address, and choose the storage its disks were on. If that was only in the dead server, take another one with enough room.`,
+        `Enter its old VM ID: ${id}. While its dead server still stands in the list, that one is taken: enter a free one, and write the old one into its notes. Leave “Unique” off, so that it keeps its network address, and choose the storage its disks were on. If that was only in the dead server, take another one with enough room.`,
       startGone:
         'Click Restore, wait until it says TASK OK, then start the guest and look whether it works.',
       jobsGone:

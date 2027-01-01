@@ -1459,6 +1459,7 @@ export const wizard: Translation<typeof en> = {
       morePorts: 'Weitere Ports rechts',
       pair: (link, how, gbps) => `${link}: ${how}, ${gbps} Gbit/s`,
       oneCable: 'nur eines der Kabel ist da',
+      noCable: 'keines der Kabel ist da',
       without: (ports) => `Ohne Kabel, mit Absicht: ${ports}`,
       goesTo: 'Kabel geht zu',
       router: 'Internet-Router, kein Switch',
@@ -1696,7 +1697,7 @@ ${
           ? all === 1
             ? 'Die einzige VM hat ein Backup.'
             : `Alle ${all} VMs und Container haben ein Backup.`
-          : `${well} von ${all} VMs und Containern haben ein Backup, auf das du dich verlassen kannst.`,
+          : `${well} von ${all} VMs und Containern haben ein aktuelles Backup, von dem kein Schaden bekannt ist.`,
       notTold: 'Welche Backups es gibt, sagt das letzte Lesen nicht.',
       job: 'In einem Job',
       yes: 'ja',

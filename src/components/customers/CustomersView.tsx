@@ -127,6 +127,7 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
     const old = cards.some((c) => c.inUse && c.stale);
     return [
       ...(wrong > 0 ? [(old ? p.problemsThen : p.problems)(wrong), mine.find((c) => c.worst)?.worst ?? ''] : []), // prettier-ignore
+      ...cards.flatMap((c) => c.left),
       ...(due > 0 ? [p.due(due)] : []),
       ...(mine.some((c) => c.rounds.length > 0) ? [c.begun] : []),
       ...(old ? [c.oldRead] : []),

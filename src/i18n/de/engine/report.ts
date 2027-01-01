@@ -99,6 +99,8 @@ export const report: Translation<typeof en> = {
   },
   history: {
     intro: 'Was am Cluster geändert wurde, wie in StrataProx festgehalten.',
+    joined: 'Von StrataProx in den Backup-Job aufgenommen',
+    half: (name) => `${name} (erste von zwei Änderungen: Der alte Server musste noch gehen)`,
     head: ['Beendet', 'Änderung', 'Was'],
   },
 
@@ -169,18 +171,19 @@ export const report: Translation<typeof en> = {
       lookScreen:
         'Schau auf seinen Bildschirm. Eine Fernwartung ist für ihn nicht eingetragen: Probier, ob er eine hat (iDRAC, iLO, IPMI), sonst muss jemand davor stehen. Hängt er, schalt ihn einmal aus und wieder ein.',
       look: 'Seinen Bildschirm oder die Fernwartung ansehen. Hängt er, einmal aus- und wieder einschalten.',
+      container: 'Container',
       haMoves:
         'Warten: Gäste mit Hochverfügbarkeit starten nach etwa zwei Minuten auf einem anderen Server. `ha-manager status` zeigt, wo. Sie nicht von Hand verschieben.',
       byHand: {
         shared:
-          'Bleibt er aus, die übrigen Gäste anderswo starten. Zuerst seinen Stecker ziehen: Ein Gast, der doppelt läuft, zerstört seine Disk. Dann auf einem anderen Server für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten.',
+          'Bleibt er aus, die übrigen Gäste anderswo starten. Zuerst seinen Stecker ziehen: Ein Gast, der doppelt läuft, zerstört seine Disk. Dann auf einem anderen Server für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten (`qm start <ID>`, ein Container: `pct start <ID>`).',
         replica:
-          'Bleibt er aus, die übrigen Gäste aus ihrer letzten Kopie starten. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Dann auf dem Server mit der Kopie für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten. Änderungen seit der letzten Kopie sind verloren.',
+          'Bleibt er aus, die übrigen Gäste aus ihrer letzten Kopie starten. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Dann auf dem Server mit der Kopie für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten (`qm start <ID>`, ein Container: `pct start <ID>`). Änderungen seit der letzten Kopie sind verloren.',
         local:
           'Bleibt er aus, seine Gäste auf einem anderen Server aus dem Backup wiederherstellen.',
-        some: 'Bleibt er aus, die Gäste, an deren Disks ein anderer Server herankommt, dort starten. Zuerst seinen Stecker ziehen: Ein Gast, der doppelt läuft, zerstört seine Disk. Dann auf dem anderen Server für jeden: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten. Die mit Disks nur in diesem Server kommen mit ihm zurück oder aus dem Backup.',
+        some: 'Bleibt er aus, die Gäste, an deren Disks ein anderer Server herankommt, dort starten. Zuerst seinen Stecker ziehen: Ein Gast, der doppelt läuft, zerstört seine Disk. Dann auf dem anderen Server für jeden: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten (`qm start <ID>`, ein Container: `pct start <ID>`). Die mit Disks nur in diesem Server kommen mit ihm zurück oder aus dem Backup.',
         unknown:
-          'Bleibt er aus: Ob seine Gäste auf einen anderen Server kopiert werden, ist nicht bekannt. `pvesr list` auf einem laufenden Server zeigt es. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Mit einer Kopie, auf dem Server, der sie hat: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und den Gast starten. Ohne Kopie ihn aus dem Backup wiederherstellen.',
+          'Bleibt er aus: Ob seine Gäste auf einen anderen Server kopiert werden, ist nicht bekannt. `pvesr list` auf einem laufenden Server zeigt es. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Mit einer Kopie, auf dem Server, der sie hat: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und den Gast starten (`qm start <ID>`, ein Container: `pct start <ID>`). Ohne Kopie ihn aus dem Backup wiederherstellen.',
       },
       unreadOne: (host) =>
         `${host}: Welche Gäste darauf laufen, ist nicht bekannt, denn seit seinem Beitritt wurden die Server nicht gelesen. Lies sie in StrataProx und druck dieses Blatt neu.`,
@@ -195,11 +198,11 @@ export const report: Translation<typeof en> = {
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
       poolBeside: (pools) =>
-        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie, dann kopiert ZFS die Daten von selbst darauf: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
+        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie, dann kopiert ZFS die Daten von selbst darauf: \`zpool replace <POOL> <ALTE-DISK> <NEUE-DISK>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
       zfsFind:
         'Die Disk finden: `zpool status` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       zfsReplace:
-        'Sie tauschen, dann kopiert ZFS die Daten von selbst darauf: `zpool replace <POOL> <OLD-DISK> <NEW-DISK>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
+        'Sie tauschen, dann kopiert ZFS die Daten von selbst darauf: `zpool replace <POOL> <ALTE-DISK> <NEUE-DISK>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
       bootFind:
         'Die Disk finden: `zpool status rpool` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       bootReplace:
@@ -341,7 +344,7 @@ export const report: Translation<typeof en> = {
     nvme: 'NVMe-SSD',
     hdd: 'Festplatte',
     inUse: 'in Gebrauch, wofür wurde nicht gelesen',
-    cephLike: 'Ceph, nach der Grösse',
+    cephLike: 'Ceph (an der Grösse erkannt)',
     cephOdd: 'Ceph; eine von diesen gehört zu einem anderen Ceph',
     free: 'frei',
     ports: 'Netzwerkports',
@@ -476,7 +479,7 @@ export const report: Translation<typeof en> = {
       read: (well, all) =>
         well === all
           ? `Jede VM und jeder Container hat ein aktuelles Backup (${all}).`
-          : `${well} von ${all} VMs und Containern haben ein Backup, auf das Verlass ist.`,
+          : `${well} von ${all} VMs und Containern haben ein aktuelles Backup, von dem kein Schaden bekannt ist.`,
     },
     restore: {
       tested: (day) =>
@@ -501,6 +504,7 @@ export const report: Translation<typeof en> = {
       network: 'Netzwerk und Kabel',
       rack: 'Rack und Strom',
       other: 'Backup, Speicher und weitere Geräte',
+      own: 'Eigene Zeilen, etwa Garantie oder Installation',
       licences: 'Einmalige Lizenzen',
     },
     once: 'Einmalig',
@@ -516,8 +520,10 @@ export const report: Translation<typeof en> = {
       with: 'Alle Preise sind mit MwSt.',
       open: 'Ob die MwSt. in diesen Preisen steckt, hat niemand gesagt.',
     },
-    notIncluded: (windows, offsite) =>
-      `Nicht enthalten: Strom, Installation durch andere${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
+    netList: 'Die Subscriptions stehen mit dem Listenpreis von Proxmox darin, ohne MwSt.',
+    whole: 'Der Preis eines Servers gilt für alles, was darin ist.',
+    notIncluded: (windows, offsite, installation) =>
+      `Nicht enthalten: Strom${installation ? ', Installation durch andere' : ''}${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
     today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
     moving: {
       time: (from, to, line) =>
@@ -575,7 +581,8 @@ export const report: Translation<typeof en> = {
       'Die virtuellen Maschinen dieses Servers stehen still, bis er repariert ist, oder werden auf einem anderen Server aus dem Backup wiederhergestellt.',
     serverUnknown:
       'Die virtuellen Maschinen dieses Servers stehen still. Ob ein anderer Server eine Kopie von ihnen hat, ist nicht bekannt: Ohne Kopie bleiben sie aus, bis er repariert ist, oder werden aus dem Backup wiederhergestellt.',
-    serverStop: 'Einige oder alle Systeme stehen still, bis der Server repariert ist.',
+    serverStop:
+      'Die Systeme auf diesem Server stehen still, bis er repariert ist oder jemand sie anderswo startet.',
     planned: (what) =>
       `Das ist aus der Planung berechnet. Das letzte Lesen fand Unterschiede: ${what}. Was es nicht gibt, kann auch nicht ausfallen.`,
     replicaLoss: 'Änderungen seit der letzten Kopie, meist wenige Minuten, gehen verloren.',
@@ -603,7 +610,7 @@ export const report: Translation<typeof en> = {
     switch: 'Ein Netzwerk-Switch',
     onlySwitch: 'Der Netzwerk-Switch',
     switchPart:
-      'Die virtuellen Maschinen laufen über den zweiten Switch weiter. Bis zur Reparatur fehlt:',
+      'Die virtuellen Maschinen laufen über den zweiten Switch weiter. Was sonst bis zur Reparatur fehlt, hängt davon ab, welcher ausfällt.',
     switchNone:
       'Der zweite Switch übernimmt. Bis zur Reparatur sind Geschwindigkeit und Ausfallschutz geringer.',
     switchOwn: (names) =>
@@ -612,12 +619,17 @@ export const report: Translation<typeof en> = {
     wayOutText:
       'Es gibt kein Internet, und von einem Netz ins andere kommt nichts, bis sie ersetzt ist. Die virtuellen Maschinen selbst laufen weiter.',
     wayOutPair: 'Die zweite übernimmt.',
+    wayOutDevices: (names) =>
+      `Auch nicht erreichbar, weil ihr Weg darüber geht: ${names}. Was sie braucht, etwa Backups dorthin, steht so lange still.`,
     wayOutOpen: 'Der Weg ins Internet',
     wayOutOpenText:
       'Noch hat niemand gesagt, was ins Internet und von einem Netz ins andere führt. Fällt es aus, laufen die virtuellen Maschinen weiter, aber von aussen erreicht sie niemand.',
-    switchIf: (name, what) => `Fällt ${name} aus: ${what}`,
+    switchIf: (name, what) => `${name}: ${what}`,
+    switchNothing: 'sonst nichts.',
+    switchWorkedOut:
+      'Welches Kabel zu welchem Switch geht, ist aus der Planung berechnet und nicht gelesen: Vergleich es mit den Kabeln.',
     switchNowhere: (bridge, names) =>
-      `Nicht bekannt für ${names}: Die Bridge, die für sie geplant ist (${bridge}), gibt es auf keinem Server. Schau dort nach, welche Bridge sie nutzen.`,
+      `Welcher es auch ist, für ${names} kann es niemand sagen: Die Bridge, die für sie geplant ist (${bridge}), gibt es auf keinem Server. Schau dort nach, welche Bridge sie nutzen.`,
     switchVms: (bridge, names) =>
       `An ${bridge}, also ohne Netzwerk, wenn dessen Switch ausfällt: ${names}.`,
     switchStop:
@@ -1029,12 +1041,13 @@ export const report: Translation<typeof en> = {
       `Nicht in dieser Liste: ${[tips > 0 && (tips === 1 ? '1 Empfehlung' : `${tips} Empfehlungen`), open > 0 && (open === 1 ? '1 Punkt, den niemand bestätigt hat' : `${open} Punkte, die niemand bestätigt hat`)].filter(Boolean).join(' und ')}. Die vollständige Dokumentation nennt sie.`,
     away: {
       sheet: 'das Notfallblatt auf Papier',
+      file: 'die Rettungsdatei',
       notes: 'die Passwörter und Notizen',
       key: 'der Schlüssel der Backups',
     },
     notAway: (what) =>
       `Noch nicht bestätigt, dass es ausserhalb des Clusters aufbewahrt ist: ${what}.`,
-    neverDone: (what) => `Routinen, die noch niemand gemacht hat: ${what}.`,
+    neverDone: (what) => `Diese Routine hat noch niemand gemacht: ${what}.`,
     signedBefore: (day) =>
       `Am ${day} wurde ein Protokoll unterschrieben. Dies ist nicht jenes: Es sagt, wie es heute ist, und niemand hat es unterschrieben.`,
     ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',

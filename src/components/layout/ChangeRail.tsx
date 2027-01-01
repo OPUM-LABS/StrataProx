@@ -1,3 +1,4 @@
+import { currentServer } from '../../engine/updateRound.ts';
 import { objections } from '../../engine/objections.ts';
 import { changedSince } from '../../engine/changeGuests.ts';
 import { goesOn } from '../../lib/useScrollCurrentIntoView.ts';
@@ -106,9 +107,11 @@ function Stages({ change }: { change: Change }) {
     () => buildChangePlan(config, change, locale, servers, backupServer, guests),
     [config, change, locale, servers, backupServer, guests],
   );
+  /** Out for the work on it, by a maintenance that is still open. */
+  const away = useProject((s) => (s.updateRound?.for === 'maintenance' ? (currentServer(s.updateRound) ?? 0) : 0)); // prettier-ignore
   const against = useMemo(
-    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests), // prettier-ignore
-    [plan, ticks, change, config, servers, locale, guests],
+    () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests, away), // prettier-ignore
+    [plan, ticks, change, config, servers, locale, guests, away],
   );
   if (plan.blockers.length > 0) return null;
   const go = (id: ChangeStage) => {

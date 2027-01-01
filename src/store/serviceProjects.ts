@@ -2,7 +2,7 @@ import { oneTabAtATime } from '../lib/tabLock.ts';
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
-import { hasService } from '../lib/service.ts';
+import { hasService, me } from '../lib/service.ts';
 import { calledNow } from '../lib/recordedBy.ts';
 import { customerForNew, setAccess } from './access.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
@@ -16,6 +16,7 @@ import {
   SEND_AFTER_MS,
   SignedOut,
   SYNC_EVERY_MS,
+  SYNC_KEY,
   type ProjectApi,
   type ProjectList,
   type ProjectSync,
@@ -162,6 +163,17 @@ export function serviceProjects(): ProjectSync | null {
   });
   void sync.pass();
   return sync;
+}
+
+/** The copies in this browser are of somebody else: nothing of them is shown, not for a moment. */
+export function copiesOfOthers(): boolean {
+  if (!hasService) return false;
+  try {
+    const { user } = JSON.parse(String(localStorage.getItem(SYNC_KEY))) as { user?: string };
+    return !!user && user !== me.name;
+  } catch {
+    return false;
+  }
 }
 
 const NONE: SyncView = {

@@ -43,7 +43,7 @@ export function EventList({
       case 'changeBegun':
         return e.changeBegun(x.name);
       case 'changeDone':
-        return e.changeDone(x.name);
+        return (x.half ? e.changeHalf : e.changeDone)(x.name);
       case 'changeWaits':
         return e.changeWaits(x.name);
       case 'changeLeft':

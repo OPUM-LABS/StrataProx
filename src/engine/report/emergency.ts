@@ -190,7 +190,12 @@ function lostWith(c: Context): string[] {
   if (!liveGuests(currentReads(servers), allNodes(config).length)) return [];
   const cover = guestCover(config, servers, Date.now(), project);
   const members = Object.values(currentReads(servers)).toSorted((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0]?.cluster?.nodes ?? []; // prettier-ignore
-  const name = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id));
+  /** Another folder and another command hold for a container: on paper nobody can look it up. */
+  const name = (g: { id: number; name: string }) => {
+    const box = c.live?.guests.some((x) => x.id === g.id && x.type === 'container') || (c.project.guests ?? []).some((x) => x.id === g.id && x.kind === 'container'); // prettier-ignore
+    const id = `${g.id}${box ? `, ${t.container}` : ''}`;
+    return g.name || box ? `${g.name || g.id} (${id})` : id;
+  };
   return allNodes(config).flatMap((n) => {
     const host = servers[String(n.index)]?.host || n.hostname;
     // It came with a change, and nobody has read the servers since: what runs on it is not known.

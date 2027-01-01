@@ -1,3 +1,4 @@
+import { pluggedIn } from '../../engine/fixes.ts';
 import { isWithoutCable, withoutCable } from '../../model/noCable.ts';
 import { usePortToOpen } from '../../store/portToOpen.ts';
 import { Link2, Plus, SquareMousePointer, Trash2, Undo2, Unlink2, Unplug, WandSparkles } from 'lucide-react'; // prettier-ignore
@@ -350,6 +351,8 @@ function Front({
   const onlyFiles = onNet.length > 0 && !onNet.some(holdsDisks);
   // A port that has no cable anyway is no other way.
   const bare = plan.nics.filter((n) => at.nodes.every((x) => isWithoutCable(config, x, n.ref))).map((n) => n.ref); // prettier-ignore
+  /** How many of these ports have their cable at the moment. */
+  const inOf = (ports: readonly { ref: string }[]) => ports.filter((p) => !pulled.has(p.ref) && !bare.includes(p.ref)).length; // prettier-ignore
   const cut = new Set([...pulled, ...bare]);
   // What is down without a pulled cable is not said here: it is so already.
   const already = pullEffects(drawn, new Set(bare), !onlyFiles);
@@ -466,7 +469,7 @@ function Front({
                     !c.link
                       ? l.meshCables(plan.derived.nodeCount - 1)
                       : bond
-                        ? l.lanes.pair(c.link.name, c.ports.filter((p) => !pulled.has(p.ref) && !bare.includes(p.ref)).length < 2 ? l.lanes.oneCable : c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
+                        ? l.lanes.pair(c.link.name, inOf(c.ports) === 0 ? l.lanes.noCable : inOf(c.ports) < 2 ? l.lanes.oneCable : c.link.bondMode === '802.3ad' ? l.together : l.spare, linkGbps(c, pulled, ends)) // prettier-ignore
                         : ''
                   }
                   runs={runs}
@@ -683,7 +686,7 @@ function CableOut({ at, refs, name }: { at: PortsOf; refs: readonly string[]; na
     <Button
       className={`${small} w-fit`}
       icon={<Unplug className="h-3.5 w-3.5" aria-hidden />}
-      onClick={() => change((c) => each.reduce((x, { n, ref }) => withoutCable(x, n, ref, !out), c), true)} // prettier-ignore
+      onClick={() => change((c) => (out ? pluggedIn(c, each) : each.reduce((x, { n, ref }) => withoutCable(x, n, ref, true), c)), true)} // prettier-ignore
     >
       {out ? s.cableIn : s.cableOut}
       <span className="sr-only">: {name}</span>

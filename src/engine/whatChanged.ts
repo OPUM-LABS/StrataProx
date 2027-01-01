@@ -1,3 +1,5 @@
+import { subscriptionOpen } from './openItems.ts';
+import { plugName } from './plugs.ts';
 import { guestDiskGb } from './guestList.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { deviceLabel } from './deviceList.ts';
@@ -93,7 +95,7 @@ function wordsFor(path: Path, v: unknown, t: Messages): string | null {
   if (/^backup\.(?:subscription|pbsSubscription)$/.test(at)) return v === 'none' ? '–' : (TIER_NAME[v as keyof typeof TIER_NAME] ?? null); // prettier-ignore
   if (at === 'backup.repository')
     return v === 'enterprise' ? t.engine.report.yes : t.engine.report.no;
-  if (/ssdClass$/i.test(at)) return (t.common.labels.ssdClass as Record<string, string>)[String(v)] ?? null; // prettier-ignore
+  if (/(?:ssdClass|Ssd|\.ssd)$/.test(at)) return (t.common.labels.ssdClass as Record<string, string>)[String(v)] ?? null; // prettier-ignore
   return null;
 }
 
@@ -186,7 +188,7 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
       const nics = namedNics(c, n);
       const without = c.network.noCable?.[String(n)] ?? [];
       return {
-        ports: nicSummary(configForNode(c, n).network.nicGroups, locale),
+        ports: [nicSummary(configForNode(c, n).network.nicGroups, locale), c.network.nodePorts?.[String(n)]?.jack && plugName(c.network.nodePorts[String(n)]!.jack!, '10G')].filter(Boolean).join(', '), // prettier-ignore
         out: nics.filter((x) => without.includes(`${x.group}.${x.position}`)).map((x) => x.name).join(', '), // prettier-ignore
         cables: new Map(nics.map((x) => [x.name, kindText(c, `${x.group}.${x.position}`, x.speed, n)])), // prettier-ignore
         to: switchOfPorts(c, n, locale),
@@ -194,7 +196,9 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
       };
     }) as [PortFacts, PortFacts];
     if (isNew) return b.out ? [{ label: w.withoutCable(host), field: 'network.noCable', from: '–', to: b.out }] : []; // prettier-ignore
-    const other = [...b.cables].filter(([name, kind]) => (a.cables.has(name) ? a.cables.get(name) !== kind : b.chosen.has(name))); // prettier-ignore
+    // Of several new ports all are told, or the one that is as usual seems to be forgotten.
+    const fresh = [...b.cables.keys()].some((name) => !a.cables.has(name) && b.chosen.has(name));
+    const other = [...b.cables].filter(([name, kind]) => (a.cables.has(name) ? a.cables.get(name) !== kind : fresh)); // prettier-ignore
     const moved = [...b.to].filter(([name, sw]) => a.to.has(name) && a.to.get(name) !== sw);
     return [
       ...(a.ports !== b.ports ? [{ label: w.portsOf(host), field: 'network.nicGroups', server: n, from: a.ports, to: b.ports }] : []), // prettier-ignore
@@ -307,6 +311,43 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     }
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
+    if (path.slice(0, 3).join('.') === 'config.network.jacks') {
+      const { label, field } = pathLabel(path.slice(0, 3), t);
+      const say = (c: ProjectConfig) => {
+        const own = allNodes(c).flatMap((n) => { const j = c.network.nodePorts?.[String(n.index)]?.jack; return j && j !== c.network.jacks?.servers ? [`${n.hostname}: ${plugName(j, '10G')}`] : []; }); // prettier-ignore
+        return [wordsFor(['config', 'network', 'jacks'], c.network.jacks, t) ?? '–', ...own].join(
+          ', ',
+        );
+      };
+      out.set(label, { label, ...(field && { field }), from: say(before.config), to: say(after.config) }); // prettier-ignore
+      continue;
+    }
+    if (path.slice(0, 3).join('.') === 'config.network.oob') {
+      const w = t.wizard.network;
+      const say = ({ network: { oob } }: ProjectConfig) =>
+        oob.placement === 'none'
+          ? w.oobNone
+          : [oob.placement === 'shared' ? w.oobShared : w.oobSeparate, oob.subnet, oob.vlan && `VLAN ${oob.vlan}`].filter(Boolean).join(', '); // prettier-ignore
+      const [from, to] = [say(before.config), say(after.config)];
+      if (from !== to) {
+        out.set(w.oobTitle, { label: w.oobTitle, field: 'network.oob.placement', from, to });
+        continue;
+      }
+    }
+    // The level stands there from the start, and counts only with the repository that needs it.
+    if (/^config\.backup\.(?:repository|subscription)$/.test(path.slice(0, 3).join('.'))) {
+      const { label } = pathLabel(['config', 'backup', 'repository'], t);
+      const say = (c: ProjectConfig) =>
+        // Nobody has chosen yet: the field says “Choose …” then.
+        subscriptionOpen(c)
+          ? '–'
+          : c.backup.repository === 'enterprise'
+            ? (wordsFor(['config', 'backup', 'subscription'], c.backup.subscription, t) ?? '–')
+            : t.engine.report.no;
+      const [from, to] = [say(before.config), say(after.config)];
+      if (from !== to) out.set(label, { label, field: 'backup.repository', from, to });
+      continue;
+    }
     // That somebody pressed “They are right” changes nothing in the design.
     if (path.slice(0, 3).join('.') === 'config.meta.confirmed') {
       const h = t.netStart.have;

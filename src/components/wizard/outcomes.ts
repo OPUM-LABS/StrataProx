@@ -1,4 +1,4 @@
-import { besideStorage } from '../../engine/networkUse.ts';
+import { besideStorage, storageSharedOn } from '../../engine/networkUse.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { planForNode } from '../../engine/networkGenerator.ts';
 import { nodesWithOwnPorts } from '../../model/nicNames.ts';
@@ -87,6 +87,8 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     p.assignments.every((a) => !STORAGE_ROLES.has(a.role) || a.link !== p.bridges[0]?.port),
   );
   const beside = besideStorage(config, plan, t === MESSAGES.de ? 'de' : 'en');
+  const sharing = storageSharedOn(config, plan);
+  const some = sharing.length > 0 ? ` (${sharing.join(', ')})` : '';
   const ports: Outcome[] = [];
   if (d.isCluster) {
     ports.push(
@@ -100,9 +102,9 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     ports.push(
       apart
         ? beside.length > 0
-          ? { tone: 'neutral', text: o.storageBeside(beside.join(', ')) }
+          ? { tone: 'neutral', text: `${o.storageBeside(beside.join(', '))}${some}` }
           : { tone: 'good', text: o.storageOwn }
-        : { tone: 'neutral', text: o.storageShared },
+        : { tone: 'neutral', text: `${o.storageShared}${some}` },
     );
   }
 

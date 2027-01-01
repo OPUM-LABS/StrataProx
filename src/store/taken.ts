@@ -8,7 +8,7 @@ export type FromTab =
   | { what: 'changed'; id: string; name: string };
 
 /** Two tabs at work at once: said again only after a while, or nobody reads it any more. */
-const QUIET_MS = 5 * 60_000;
+const QUIET_MS = 60_000;
 let now: FromTab | null = null;
 let read = 0;
 const listeners = new Set<() => void>();

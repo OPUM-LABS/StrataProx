@@ -1,3 +1,4 @@
+import { omit } from '../lib/omit.ts';
 import { hostIp, networkCidr } from '../lib/ipv4.ts';
 import { DEFAULT_BRIDGE } from '../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
@@ -277,6 +278,14 @@ export function planNetwork(
     else if (able && !network.portLayout) l.bondMode = '802.3ad';
   }
 
+  // Free ports stay free: a bond over them that nobody asked for would stand in the files of the
+  // servers, and in no port plan.
+  if (!network.portLayout)
+    links.splice(0, links.length, ...links.flatMap((l): Link[] =>
+      l.kind === 'bond' && l.purposes.length === 0 && !l.bridge
+        ? l.members.map((m) => ({ ...omit(l, 'bondMode'), name: m.name, kind: 'nic', members: [m], purposes: [] }))
+        : [l],
+    )); // prettier-ignore
   for (const l of links) if (l.purposes.length === 0) l.purposes.push('unused');
   const unused = links.filter((l) => l.purposes.includes('unused'));
   if (unused.length > 0) {

@@ -13,7 +13,13 @@ import {
 import { startPlace } from '../src/store/place.ts';
 import { createProjectLibrary, projectKey } from '../src/store/projectLibrary.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
-import { createProjectSync, Offline, type ProjectApi } from '../src/store/projectSync.ts';
+import {
+  createProjectSync,
+  Offline,
+  SignedOut,
+  WAITS_KEY,
+  type ProjectApi,
+} from '../src/store/projectSync.ts';
 
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -66,6 +72,7 @@ async function two() {
   await a.sync.pass();
   a.lib.create();
   a.store.getState().updateMeta({ name: 'Second' });
+  await a.sync.pass();
   await a.sync.pass();
   return { ...s, a };
 }
@@ -172,5 +179,48 @@ describe('signing out', () => {
     );
     expect(used.length).toBeGreaterThan(20);
     expect([...new Set(used)].filter((k) => !known.includes(k))).toEqual([]);
+  });
+});
+
+describe('somebody else at the same browser', () => {
+  /** The same service, for whoever is signed in. */
+  const as = (api: ProjectApi, name: string): ProjectApi => ({
+    ...api,
+    list: async () => ({ ...(await api.list()), me: { name, role: 'admin' } as never }),
+  });
+  it('sees nothing of an edit that was not sent, and its owner gets it back', async () => {
+    const { projects, net, api, a } = await two();
+    const ruben = browser(as(api, 'ruben'), a.data);
+    await ruben.sync.pass();
+    net.down = true;
+    ruben.store.getState().updateCluster({ nodeCount: 7 });
+    await ruben.sync.pass();
+    net.down = false;
+    // The login has run out; Anna signs in, looks, and signs out.
+    const anna = browser(as(api, 'anna'), a.data);
+    await anna.sync.pass();
+    expect(anna.sync.view().notices.map((n) => [n.kind, n.name, n.variant])).toEqual([['waits', 'ruben', '1']]); // prettier-ignore
+    expect(anna.lib.list().every((p) => anna.lib.read(p.id)!.config.cluster.nodeCount !== 7)).toBe(true); // prettier-ignore
+    (await anna.sync.leaving()).forget();
+    expect(Object.keys(a.data)).toEqual([WAITS_KEY]);
+
+    const back = browser(as(api, 'ruben'), a.data);
+    await back.sync.pass();
+    await back.sync.pass();
+    const sent = projects.list().projects.filter((p) => /"nodeCount":\s*7/.test(projects.get(p.id).text)); // prettier-ignore
+    expect(sent.map((p) => p.name)).toEqual(['Second']);
+    expect(projects.list().projects).toHaveLength(2);
+    expect(a.data[WAITS_KEY]).toBeUndefined();
+  });
+
+  it('a login that is over can be ended for this browser as well', async () => {
+    const { a, projects, api } = await two();
+    const over = browser({ ...api, list: async () => Promise.reject(new SignedOut()) }, a.data);
+    await over.sync.pass();
+    const leaving = await over.sync.leaving();
+    expect([leaving.reached, leaving.stays()]).toEqual([true, []]);
+    expect(leaving.forget()).toEqual([]);
+    expect(a.data).toEqual({});
+    expect(projects.list().projects).toHaveLength(2);
   });
 });

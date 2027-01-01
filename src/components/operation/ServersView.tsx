@@ -1,3 +1,4 @@
+import { urgencyOf } from '../../lib/verdict.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -84,9 +85,18 @@ function State({ s }: { s: ServerView }) {
 function Wrong({ lines }: { lines: readonly CheckLine[] }) {
   if (lines.length === 0) return null;
   return (
-    <ul className="mt-1 text-xs text-red-700 dark:text-red-400">
+    <ul className="mt-1 text-xs">
       {lines.map((l) => (
-        <li key={l.text}>{l.text.replace(`${l.host}: `, '').replace(`${l.host} `, '')}</li>
+        <li
+          key={l.text}
+          className={
+            urgencyOf(l) === 'now'
+              ? 'text-red-700 dark:text-red-400'
+              : 'text-amber-800 dark:text-amber-300'
+          }
+        >
+          {l.text.replace(`${l.host}: `, '').replace(`${l.host} `, '')}
+        </li>
       ))}
     </ul>
   );

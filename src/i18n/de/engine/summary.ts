@@ -96,6 +96,9 @@ export const summary: Translation<typeof en> = {
       `${version}.x · ${enterprise ? 'Enterprise' : 'No-Subscription'}-Repository`,
     bond: (name, ports, speed, mode) => `${name} (${ports}× ${speed}, ${mode})`,
     timeDebian: 'die von Debian, im Internet',
+    dnsSelf: (ip) =>
+      `${ip} (nur in der Planung: Die Server fragen einen eigenen Dienst, und wen dieser fragt, wurde nicht gelesen)`,
+    dnsOther: (ip, read) => `${ip} (die Server nutzen ${read})`,
     timeOpen: 'nicht eingetragen',
     none: 'keine',
     noneUsed: 'keine verwendet',

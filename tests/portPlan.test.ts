@@ -62,7 +62,8 @@ describe('the picture of the ports', () => {
   it('names the traffic that goes along in another network, on that one’s ports', () => {
     const c = withoutNetwork(sample(), 'migration', 'management');
     expect(cardOf(c, 'management').along).toEqual([{ role: 'migration', with: 'management' }]);
-    expect(portCards(c).find((x) => nameOf(x) === 'bond1')!.networks).toEqual([]);
+    // Free ports are no bond: each stands for itself.
+    for (const nic of ['nic4', 'nic5']) expect(portCards(c).find((x) => nameOf(x) === nic)!.networks).toEqual([]); // prettier-ignore
   });
 
   it('binds the network of a full mesh to its cables', () => {

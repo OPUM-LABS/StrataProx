@@ -104,6 +104,8 @@ export const report = {
   },
   history: {
     intro: 'What was changed on the cluster, as noted in StrataProx.',
+    joined: 'Taken into the backup job by StrataProx',
+    half: (name: string) => `${name} (first of two changes: the old server still had to leave)`,
     head: ['Ended', 'Change', 'What'],
   },
 
@@ -167,17 +169,18 @@ export const report = {
       lookScreen:
         'Look at its screen. No remote maintenance is entered for it: try whether it has one (iDRAC, iLO, IPMI), else somebody has to stand before it. If it hangs, switch it off and on again once.',
       look: 'Look at its screen or its remote maintenance. If it hangs, switch it off and on again once.',
+      container: 'container',
       haMoves:
         'Wait: guests under high availability start on another server after about two minutes. `ha-manager status` shows where. Do not move them by hand.',
       byHand: {
         shared:
-          'If it stays down, start its other guests elsewhere. First unplug it: a guest that runs twice destroys its disk. Then on another server, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it.',
+          'If it stays down, start its other guests elsewhere. First unplug it: a guest that runs twice destroys its disk. Then on another server, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it (`qm start <ID>`, a container: `pct start <ID>`).',
         replica:
-          'If it stays down, start its other guests from their last copy. First unplug it: a guest must never run twice. Then on the server with the copy, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it. Changes since the last copy are lost.',
+          'If it stays down, start its other guests from their last copy. First unplug it: a guest must never run twice. Then on the server with the copy, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it (`qm start <ID>`, a container: `pct start <ID>`). Changes since the last copy are lost.',
         local: 'If it stays down, restore its guests from the backup on another server.',
-        some: 'If it stays down, start the guests that another server reaches there. First unplug it: a guest that runs twice destroys its disk. Then on the other server, for each: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it. Those with their disks in this server only come back with it, or from the backup.',
+        some: 'If it stays down, start the guests that another server reaches there. First unplug it: a guest that runs twice destroys its disk. Then on the other server, for each: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it (`qm start <ID>`, a container: `pct start <ID>`). Those with their disks in this server only come back with it, or from the backup.',
         unknown:
-          'If it stays down: whether its guests are copied to another server is not known. `pvesr list` on a server that runs shows it. First unplug it: a guest must never run twice. With a copy, on the server that has it: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start the guest. Without one, restore it from the backup.',
+          'If it stays down: whether its guests are copied to another server is not known. `pvesr list` on a server that runs shows it. First unplug it: a guest must never run twice. With a copy, on the server that has it: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start the guest (`qm start <ID>`, a container: `pct start <ID>`). Without one, restore it from the backup.',
       },
       unreadOne: (host: string) =>
         `${host}: which guests run on it is not known, as the servers were not read since it joined. Read them in StrataProx and print this sheet again.`,
@@ -325,7 +328,7 @@ export const report = {
     nvme: 'NVMe SSD',
     hdd: 'Hard disk',
     inUse: 'in use, for what was not read',
-    cephLike: 'Ceph, by its size',
+    cephLike: 'Ceph (told by its size)',
     cephOdd: 'Ceph; one of these belongs to another Ceph',
     free: 'free',
     ports: 'Network ports',
@@ -461,7 +464,7 @@ export const report = {
       read: (well: number, all: number) =>
         well === all
           ? `Every VM and container has a recent backup (${all}).`
-          : `${well} of ${all} VMs and containers have a backup you can rely on.`,
+          : `${well} of ${all} VMs and containers have a recent backup that is not known to be damaged.`,
     },
     restore: {
       tested: (day: string) => `A backup was last restored as a test on ${day}, and it worked.`,
@@ -485,6 +488,7 @@ export const report = {
       network: 'Network and cables',
       rack: 'Rack and power',
       other: 'Backup, storage and other devices',
+      own: 'Own lines, such as warranty or installation',
       licences: 'Licences paid once',
     },
     once: 'Paid once',
@@ -500,8 +504,10 @@ export const report = {
       with: 'All prices are with VAT.',
       open: 'Whether these prices have the VAT in them: nobody has said.',
     },
-    notIncluded: (windows: boolean, offsite: boolean) =>
-      `Not included: power, installation by others, ${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
+    netList: 'The subscriptions stand there at the list price of Proxmox, without VAT.',
+    whole: 'The price of a server counts for everything in it.',
+    notIncluded: (windows: boolean, offsite: boolean, installation: boolean) =>
+      `Not included: power, ${installation ? 'installation by others, ' : ''}${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
     today: (from: string) => `For comparison, per year today: ${from}`,
     moving: {
       time: (from: number, to: number, line: string) =>
@@ -557,7 +563,8 @@ export const report = {
       'The virtual machines of this server stop until it is repaired, or are restored from the backup on another server.',
     serverUnknown:
       'The virtual machines of this server stop. Whether another server has a copy of them is not known: without one they stand still until it is repaired, or are restored from the backup.',
-    serverStop: 'Some or all systems stop until the server is repaired.',
+    serverStop:
+      'The systems on this server stop, until it is repaired or somebody starts them elsewhere.',
     planned: (what: string) =>
       `This is worked out from the design. The last read found differences: ${what}. What is not there cannot fail either.`,
     replicaLoss: 'Changes made since the last copy, usually a few minutes, are lost.',
@@ -586,7 +593,7 @@ export const report = {
     switch: 'One network switch',
     onlySwitch: 'The network switch',
     switchPart:
-      'The virtual machines run on over the second switch. Until the repair, this is missing:',
+      'The virtual machines run on over the second switch. What else is missing until the repair depends on which one fails.',
     switchNone: 'The second switch takes over. Until the repair, speed and protection are reduced.',
     switchOwn: (names: string) =>
       `Connected to one switch only, so without a network if that one fails: ${names}.`,
@@ -594,12 +601,17 @@ export const report = {
     wayOutText:
       'There is no internet, and nothing passes from one network to another, until it is replaced. The virtual machines themselves run on.',
     wayOutPair: 'The second one takes over.',
+    wayOutDevices: (names: string) =>
+      `Also out of reach, as the way there leads through it: ${names}. What needs them, such as backups to there, stands still until then.`,
     wayOutOpen: 'The way to the internet',
     wayOutOpenText:
       'Nobody has said yet what leads to the internet and from one network to another. If it fails, the virtual machines run on, but nobody reaches them from outside.',
-    switchIf: (name: string, what: string) => `If ${name} fails: ${what}`,
+    switchIf: (name: string, what: string) => `${name}: ${what}`,
+    switchNothing: 'nothing else.',
+    switchWorkedOut:
+      'Which cable goes to which switch is worked out from the design, not read: compare it with the cables.',
     switchNowhere: (bridge: string, names: string) =>
-      `Not known for ${names}: the bridge planned for them, ${bridge}, is on no server. Look there which bridge they use.`,
+      `Whichever it is, nobody can say what becomes of ${names}: the bridge planned for them, ${bridge}, is on no server. Look there which bridge they use.`,
     switchVms: (bridge: string, names: string) =>
       `On ${bridge}, so without a network if its switch fails: ${names}.`,
     switchStop: 'Connections are lost: some or all systems cannot be reached until it is replaced.',
@@ -997,11 +1009,12 @@ export const report = {
       `Not in this list: ${[tips > 0 && (tips === 1 ? '1 recommendation' : `${tips} recommendations`), open > 0 && (open === 1 ? '1 thing nobody has confirmed' : `${open} things nobody has confirmed`)].filter(Boolean).join(' and ')}. The complete documentation names them.`,
     away: {
       sheet: 'the emergency sheet on paper',
+      file: 'the rescue file',
       notes: 'the passwords and notes',
       key: 'the key of the backups',
     },
     notAway: (what: string) => `Not confirmed yet as kept outside the cluster: ${what}.`,
-    neverDone: (what: string) => `Routines nobody has done yet: ${what}.`,
+    neverDone: (what: string) => `Nobody has done this routine yet: ${what}.`,
     signedBefore: (day: string) =>
       `A record was signed on ${day}. This is not that one: it says how things are today, and nobody has signed it.`,
     ownPoints: 'Further open points, with who settles them and by when:',

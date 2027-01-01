@@ -225,9 +225,11 @@ export function strangeDisks(
     // Older reads do not say which ones Ceph is on: as many of their size as it uses are its own.
     const ceph = told.length > 0 || osds === 0 ? told : likeOsds(config, f, rest);
     if (ceph.length < osds) return [];
+    // While its own are not in yet, as many as planned can be its own.
+    const own = osds || ((node) => (node && hasCeph(config) ? osdLayout(config, node).osdsPerNode : 0))(allNodes(config).find((n) => n.hostname === f.host)?.index); // prettier-ignore
     const other = rest.filter((d) => !ceph.includes(d));
     return [
-      ...(osds > 0 && ceph.length > osds ? [{ host: f.host, disks: ceph, ceph: true }] : []),
+      ...(own > 0 && ceph.length > own ? [{ host: f.host, disks: ceph, ceph: true }] : []),
       ...(other.length > 0 ? [{ host: f.host, disks: other, ceph: false }] : []),
     ];
   });
@@ -256,7 +258,9 @@ export function purposeOf(
   words: { system: string; cephOdd: string; cephLike: string },
 ): string {
   const osds = osdsOn(reads, f.host);
-  const said = diskPurpose(f, disk, words.system, words.cephOdd, osds);
+  const node = allNodes(config).find((n) => n.hostname === f.host)?.index;
+  const own = osds || (node && hasCeph(config) ? osdLayout(config, node).osdsPerNode : 0);
+  const said = diskPurpose(f, disk, words.system, words.cephOdd, own);
   if (said || !f.diskUse || !osds || f.diskUse.some((u) => u.kind === 'ceph')) return said;
   const known = new Set(f.diskUse.flatMap((u) => u.disks));
   const like = likeOsds(

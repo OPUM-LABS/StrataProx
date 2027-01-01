@@ -6,13 +6,14 @@ export const service: Translation<typeof en> = {
   leaving: {
     busy: 'Die letzten Änderungen werden gespeichert …',
     stays: (names) =>
-      `Das hat StrataProx noch nicht, nur dieser Browser:\n\n${names.map((n) => `• ${n}`).join('\n')}\n\nEs bleibt in diesem Browser, wo es andere lesen können, die ihn benutzen. Melde dich hier selbst wieder an, um damit weiterzumachen: Meldet sich vorher jemand anderes an, wird es gelöscht. Alle anderen Projekte werden aus diesem Browser entfernt.\n\nTrotzdem abmelden?`,
+      `Das hat StrataProx noch nicht, nur dieser Browser:\n\n${names.map((n) => `• ${n}`).join('\n')}\n\nEs bleibt in diesem Browser, wo es andere lesen können, die ihn benutzen. Es wartet hier, bis du dich selbst wieder anmeldest, auch wenn sich vorher jemand anderes anmeldet. Alle anderen Projekte werden aus diesem Browser entfernt.\n\nTrotzdem abmelden?`,
     noAnswer:
       'StrataProx antwortet nicht, darum kannst du jetzt nicht abgemeldet werden. Du bist weiterhin angemeldet, und deine Projekte sind noch in diesem Browser. Versuch es wieder, sobald es antwortet.',
   },
   signedOut: {
     title: 'Du bist abgemeldet',
-    text: 'Die Anmeldung ist abgelaufen, StrataProx wurde neu gestartet, oder die Administration hat deinen Zugriff geändert. Bis du dich neu anmeldest, wird nichts mehr gespeichert; was noch nicht gesendet wurde, ist weiterhin in diesem Browser.',
+    clear: 'Abmelden und diesen Browser leeren',
+    text: 'Die Anmeldung ist abgelaufen, StrataProx wurde neu gestartet, oder die Administration hat deinen Zugriff geändert. Bis du dich neu anmeldest, wird nichts mehr gespeichert. Deine Projekte und was noch nicht gesendet wurde, sind weiterhin in diesem Browser, wo es andere lesen können, die ihn benutzen.',
     again: 'Neu anmelden',
   },
   activity: {

@@ -140,6 +140,8 @@ export function backupLines(
 
 /** What Ceph reports while it is told to leave its data where it is. */
 export const NOOUT = NOOUT_SET;
+/** Set by the plan while disks are put in, and taken back by its last line: `norebalance`, or both. */
+const PLAN_FLAG = /^(?:(?:noout|norebalance)(?:,\s*)?)+ flag\(s\) set$/;
 
 /**
  * Quorum, links, Ceph, HA and storages. With something `failed`, only the rest must be well.
@@ -174,7 +176,10 @@ export function healthLines(
     replaced = false,
     replacing = 0,
     out = 0,
+    planOpen = false,
   }: {
+    /** A change is open, whose steps ask Ceph to hold still. */
+    planOpen?: boolean;
     failed?: Repair | undefined;
     during?: Change;
     /** How the cluster is, not whether a change went well: a server may be still to join. */
@@ -286,12 +291,16 @@ export function healthLines(
       );
     const health = worstHealth(all);
     const told = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
-    const problems = told.filter((p) => p !== NOOUT);
+    /** Of a change that is open: its own step has set the flag. */
+    const byPlan = (planOpen || during !== undefined || replacing > 0) && told.some((p) => p !== NOOUT && PLAN_FLAG.test(p)); // prettier-ignore
+    const problems = told.filter((p) => p !== NOOUT && !(byPlan && PLAN_FLAG.test(p)));
     /** Nothing else is the matter than what somebody asked Ceph for. */
     const onlyNoout = health === 'HEALTH_WARN' && told.length > 0 && problems.length === 0;
     const what = problems.length > 0 ? `: ${problems.join('; ')}` : '';
     if (!health) lines.push({ state: 'unknown', text: t.cephUnknown });
     else if (health === 'HEALTH_OK') lines.push({ state: 'pass', text: t.cephOk });
+    else if (byPlan && health === 'HEALTH_WARN' && problems.length === 0)
+      lines.push({ state: 'unknown', aside: true, text: t.cephHeld });
     // The disks and the monitor of that server are missing with it: one fault, not two.
     else if (
       // With a server off for the work on it this is so during a change as well.

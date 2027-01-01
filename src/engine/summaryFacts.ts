@@ -54,6 +54,8 @@ export function addressFacts(
   locale: Locale = 'en',
   /** What the servers say that they ask; [] = only those of Debian, null = no read tells. */
   read: readonly string[] | null = null,
+  /** DNS servers the servers say they use: one of their own says nothing of the one behind it. */
+  dns: readonly string[] = [],
 ): FactGroup {
   const M = MESSAGES[locale];
   const { sheet } = M.engine.install;
@@ -64,7 +66,14 @@ export function addressFacts(
     title: M.common.steps.network.title,
     facts: [
       [sheet.gateway, gateway],
-      [sheet.dns, dnsServer],
+      [
+        sheet.dns,
+        dns.length > 0 && !dns.includes(dnsServer)
+          ? dns.every((x) => /^127\.|^::1$/.test(x))
+            ? values.dnsSelf(dnsServer)
+            : values.dnsOther(dnsServer, [...new Set(dns)].join(', '))
+          : dnsServer,
+      ],
       // Of a cluster that runs, nobody knows what it asks, unless StrataProx has set it up.
       [
         labels.timeServers,

@@ -188,6 +188,14 @@ function withModules(c: Config, cables: readonly Plugged[]): Config {
   }, c);
 }
 
+/** These ports have their cable again, with a module where the switch has the other socket. */
+export function pluggedIn(c: Config, ports: readonly { n: number; ref: string }[]): Config {
+  const next = ports.reduce((x, { n, ref }) => withoutCable(x, n, ref, false), c);
+  const mine = (k: Plugged) => k.of === 'server' && k.plug === 'sfp' && k.speed === '10G' && ports.some((p) => p.n === k.row?.node && k.key.split('/')[1] === p.ref); // prettier-ignore
+  const unfit = switchFaces(next, planNetwork(next)).flatMap((f) => f.unfit.filter(mine));
+  return unfit.length > 0 ? withModules(next, unfit) : next;
+}
+
 /** What each solution does to the design; null = not possible in this one. */
 const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Config | null> = {
   pve9: (c) => ({ ...c, meta: { ...c.meta, pveVersion: 9 } }),

@@ -49,6 +49,8 @@ export const markdown: Translation<typeof en> = {
       `Die Änderung „${name}“ ist noch offen. Die Dokumente zeigen den Cluster, wie er davor lief.`,
     signed: 'Das Protokoll hier ist nicht unterschrieben. Leg das unterschriebene dazu.',
     scan: 'das unterschriebene Protokoll, wie es eingescannt wurde',
+    wentOn:
+      'Das Projekt hat sich geändert, seit der unterschriebene Text entstand: Die anderen Dokumente hier zeigen, wie es jetzt ist.',
     signedHere: (day) =>
       `Das Protokoll wurde am ${day} unterschrieben: Es liegt hier als Text und so, wie es unterschrieben wurde.`,
     signedElsewhere: (day) =>

@@ -167,7 +167,7 @@ export const live: Translation<typeof en> = {
     left: (years, gbPerDay) =>
       `noch etwa ${years} ${years === '1' ? 'Jahr' : 'Jahre'}${gbPerDay ? ` mit ${gbPerDay} GB pro Tag wie zurzeit` : ', wenn es so weitergeht'}`,
     detail:
-      'Bestell rechtzeitig Ersatz, und ersetz die Disks eines Spiegels eine nach der anderen. StrataProx zeigt unter Speicher bei jeder SSD, was so viel schreibt.',
+      'Bestell rechtzeitig Ersatz, und ersetz die Disks eines Spiegels eine nach der anderen. StrataProx zeigt unter Speicher bei jeder SSD, wie viel geschrieben wird und, wo es gelesen wurde, wer am meisten schreibt.',
   },
   'live.services': {
     label: 'Kein Dienst schlägt dauernd fehl',

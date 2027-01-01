@@ -1484,6 +1484,7 @@ export const wizard = {
       morePorts: 'More ports to the right',
       pair: (link: string, how: string, gbps: number) => `${link}: ${how}, ${gbps} Gbit/s`,
       oneCable: 'only one of its cables is there',
+      noCable: 'none of its cables is there',
       without: (ports: string) => `Without a cable, on purpose: ${ports}`,
       goesTo: 'Cable goes to',
       router: 'Internet router, not a switch',
@@ -1713,7 +1714,7 @@ ${
       sum: (well: number, all: number) =>
         well === all
           ? `${all === 1 ? 'The only VM or container has' : `All ${all} VMs and containers have`} a backup.`
-          : `${well} of ${all} VMs and containers have a backup you can rely on.`,
+          : `${well} of ${all} VMs and containers have a recent backup that is not known to be damaged.`,
       notTold: 'Which backups there are, the last read does not tell.',
       job: 'In a job',
       yes: 'yes',

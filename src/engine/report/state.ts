@@ -93,7 +93,9 @@ export function differences(c: Context): { text: string; full: string }[] {
 
 /** What a failure is worked out with and the servers do not have: parts of the design that are not there. */
 export function plannedOnly(c: Context): Block[] {
-  const missing = notOnServers(c);
+  // That a guest is not under HA yet changes what happens: that is said where the server fails.
+  const ha = MESSAGES[c.locale].engine.verify.haMissing('').trim();
+  const missing = notOnServers(c).filter((x) => !x.startsWith(ha));
   if (missing.length === 0) return [];
   const t = MESSAGES[c.locale].engine.report;
   // One more line is shorter than the hint that there is one.

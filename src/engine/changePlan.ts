@@ -194,6 +194,20 @@ export type ChangeBlocker =
   | { kind: 'ceph-network'; vlan: number | null; subnet: string };
 
 /** Phases whose changed steps are safe to apply on a running cluster, step by step. */
+const stopOsd = (id: string) => `pveceph stop --service osd.${id}`;
+/**
+ * Ceph itself says whether the data of a disk is elsewhere; else nothing is destroyed. A line above
+ * that says “wait” protects nobody who pastes all of it at once (round 26).
+ */
+const destroyOsd = (id: string, clean = ' --cleanup') =>
+  `ceph osd safe-to-destroy ${id} && ${stopOsd(id)} && pveceph osd destroy ${id}${clean}`;
+/** Shows disks of guests that are still there and says so; what stands behind `||` runs without any. */
+const unlessUsed = (list: string, says: string) =>
+  `${list} | grep -E '(vm|subvol|base)-[0-9]+-' && echo "${says}"`;
+/** Each disk with a part of Ceph on it, and whether that is this one. */
+const WHOSE_OSD = (mine: string, other: string) =>
+  `ceph-volume lvm list 2>/dev/null | awk -v f="$(ceph fsid)" '/cluster fsid/{c=$3} /devices/{print $2, (c==f ? "${mine}" : "${other}")}' | sort -u`;
+
 const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts', 'monitoring', 'power']);
 
 const isCluster = (c: ProjectConfig) => c.cluster.deployment === 'cluster';
@@ -977,9 +991,13 @@ export function buildChangePlan(
     const host = failed?.kind === 'server' ? allNodes(before).find((n) => n.index === failed.node)?.hostname : undefined; // prettier-ignore
     const nameOf = (g: { id: number; name: string }) => (g.name ? `${g.name} (${g.id})` : String(g.id)); // prettier-ignore
     /** Those that were saved since the change began: nobody has to do it twice. */
-    const saved = new Set((guestCover(before, reads, Date.now()) ?? []).filter((c) => c.newest !== null).map((c) => c.guest.id)); // prettier-ignore
+    const covers = guestCover(before, reads, Date.now()) ?? [];
+    const since = Date.parse(change.startedAt) / 1000;
+    const saved = new Set(covers.filter((c) => c.newest !== null).map((c) => c.guest.id));
+    /** Their last backup failed, and none was made since. */
+    const again = new Set((dead?.missed ?? []).filter((id) => !covers.some((c) => c.guest.id === id && c.newest !== null && c.newest.newest > since))); // prettier-ignore
     const unsavedMoved = host
-      ? (real.guestsOf(host) ?? []).filter((g) => dead?.unsaved.includes(g.id) && !saved.has(g.id) && onItsDisks(g).length === 0) // prettier-ignore
+      ? (real.guestsOf(host) ?? []).filter((g) => ((dead?.unsaved.includes(g.id) && !saved.has(g.id)) || again.has(g.id)) && onItsDisks(g).length === 0) // prettier-ignore
       : [];
     const made = step(
       'change.before.backup',
@@ -1128,7 +1146,7 @@ export function buildChangePlan(
                   `ceph osd ls-tree ${item.host}   ${r.osdList}`,
                   `ceph osd out <ID>   ${r.osdOut}`,
                   `ceph -s   ${r.waitHealthy}`,
-                  `pveceph stop --service osd.<ID> && pveceph osd destroy <ID>   ${r.osdDestroy}`,
+                  `${destroyOsd('<ID>', '')}   ${r.osdDestroy}`,
                 ],
           ),
         );
@@ -1401,7 +1419,7 @@ export function buildChangePlan(
       ...hosts.flatMap((h) => [
         t.shared.onHost(h.hostname),
         `ceph osd ls-tree ${h.hostname}   ${t.removeServer.osdList}`,
-        `pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup   ${t.removeServer.osdDestroy}`,
+        `${stopOsd('<ID>')} && pveceph osd destroy <ID> --cleanup   ${t.removeServer.osdDestroy}`,
       ]),
       x.monitors,
       `pveceph mon destroy <${x.server}>`,
@@ -2662,7 +2680,7 @@ export function buildChangePlan(
                 ]
               : [`ceph pg stat   ${x.allActive}`]),
             x.onHost(h),
-            `pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
+            `${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
             x.swap,
             `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
             ...createOsds(n.index, 1, x.osdCreate),
@@ -2726,6 +2744,9 @@ export function buildChangePlan(
     // Once the change is finished nobody knows any more how many there were: then as many as planned.
     const had = dead?.osds?.length || real.osdsOf(h)?.length || osdLayout(before, n.index).osdsPerNode; // prettier-ignore
     const odd = cephBefore && others.ceph.length > had;
+    /** Ceph disks that run on it now: of the new server, some can be in already. */
+    const running = (Object.values(currentReads(reads)).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt)).find((f) => f.cephCluster)?.cephCluster?.osds ?? []).filter((o) => o.host === h && o.up && o.in).length; // prettier-ignore
+    const foreign = odd ? [`# ${x.oneOdd}`, ...others.ceph.map((d) => `#   ${d}`)] : [];
     const config = keepConfigCommands(h, own, locale);
     /** The guests that are started elsewhere by hand; null = not read. */
     const moved = real.guestsOf(h)?.filter((g) => !(ha && g.check?.ha === true) && onItsDisks(g).length === 0 && !usesHardware(g)) ?? null; // prettier-ignore
@@ -2776,7 +2797,7 @@ export function buildChangePlan(
             heals ? `ceph -s   ${x.osdRecovered}` : `ceph pg stat   ${x.allActive}`,
             osdIds([h]).startsWith('<')
               ? `ceph osd purge <ID> --yes-i-really-mean-it   ${x.purge}`
-              : `for i in ${osdIds([h])}; do ceph osd purge $i --yes-i-really-mean-it; done   ${x.purge}`,
+              : `for i in ${osdIds([h])}; do ${heals ? 'ceph osd safe-to-destroy $i && ' : ''}ceph osd purge $i --yes-i-really-mean-it; done   ${x.purge}`,
             ...(hasMonitor(n) ? [`ceph mon remove ${h}   ${x.monRemove}`] : []),
             `ceph osd crush remove ${h}   ${t.removeServer.crushRemove}`,
             `ceph -s   ${heals ? t.before.health.ceph : x.stillWarn(h)}`,
@@ -2803,8 +2824,8 @@ export function buildChangePlan(
           config.remove,
         ],
       ),
-      ...(own.length + others.unknown.length > 0
-        ? [of('disks', keepDisks(h, own, others.unknown, locale))]
+      ...(own.length + others.unknown.length + foreign.length > 0
+        ? [of('disks', keepDisks(h, own, others.unknown, locale, foreign))]
         : []),
       ...addSteps(n, stays).map((s) =>
         s.id === `change.add.${h}`
@@ -2819,7 +2840,7 @@ export function buildChangePlan(
                 ...((never.length > 0 || others.boot.length > 0) && { detail: `${systemOn(others, never)} ${touched ? `${x.asBefore(waits, h, touched)} ` : ''}${s.detail}` }), // prettier-ignore
                 ...(odd && { detail: `${systemOn(others, never)} ${x.oddToo(others.ceph.length, had, others.ceph.join('; '))} ${s.detail}` }), // prettier-ignore
                 keep: never,
-                files: s.files.map((f) => ({ ...f, code: withBootDisks(f.code, h, others, never) })), // prettier-ignore
+                files: s.files.map((f) => ({ ...f, code: withBootDisks(f.code, h, others, never, foreign) })), // prettier-ignore
               }
             : s,
       ),
@@ -2833,8 +2854,9 @@ export function buildChangePlan(
             ...s,
             keep: others.ceph.length > 0 ? never : never.filter((d) => !others.unknown.includes(d.label)), // prettier-ignore
             // With more of them than Ceph had there, nobody can say from here which one is not its own.
-            ...(!odd && { disks: others.ceph.map((d) => d.split(',')[0]!) }),
-            disksPlanned: osdLayout(target, n.index).osdsPerNode,
+            // Nor when some are in already: which ones, no read tells.
+            ...(!odd && running === 0 && { disks: others.ceph.map((d) => d.split(',')[0]!) }),
+            disksPlanned: Math.max(0, osdLayout(target, n.index).osdsPerNode - running),
             // Only what was in Ceph: the disks with the pools of this server are kept, and one of them
             // erased is the only copy of its guests gone.
             commands: s
@@ -2842,6 +2864,7 @@ export function buildChangePlan(
                 [
                   l,
                   `ceph-volume lvm list   ${x.zapList}`,
+                  ...(others.ceph.length > 0 ? [WHOSE_OSD(x.ofThis, x.ofOther)] : []),
                   ...(others.guessed ? [`# ${x.zapGuess}`] : []),
                   ...(odd ? [`# ${x.zapOdd(others.ceph.length, had)}`] : []),
                   ...others.ceph.map((d) => `#   ${d}`),
@@ -2867,8 +2890,8 @@ export function buildChangePlan(
             of('unknown', {
               // In the history only its title is left: then it has to say which disks.
               title: `${x.lastTitle(h)}: ${[...others.unknown, ...(odd ? others.ceph : [])].map((d) => byDisk(d)).join(', ')}`, // prettier-ignore
-              detail: x.lastDetail,
-              commands: [...others.unknown.map((d) => `#   ${d}`), ...(odd ? [`# ${x.oneOdd}`, ...others.ceph.map((d) => `#   ${d}`)] : [])], // prettier-ignore
+              detail: `${x.lastDetail}${odd ? ` ${x.notInUse}` : ''}`,
+              commands: [...others.unknown.map((d) => `#   ${d}`), ...foreign, ...(odd ? [x.onHost(h), WHOSE_OSD(x.ofThis, x.ofOther)] : [])], // prettier-ignore
             }),
           ]
         : []),
@@ -3112,8 +3135,8 @@ export function buildChangePlan(
             ...osdHosts.flatMap((h) => [
               t.cephAdd.onHost(h.hostname),
               osdIds([h.hostname]).startsWith('<')
-                ? `pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup   ${r.osdDestroy}`
-                : `for i in ${osdIds([h.hostname])}; do pveceph stop --service osd.$i && pveceph osd destroy $i --cleanup; done   ${t.names.osdDestroy}`,
+                ? `${destroyOsd('<ID>')}   ${r.osdDestroy}`
+                : `for i in ${osdIds([h.hostname])}; do ${destroyOsd('$i')}; done   ${t.names.osdDestroy}`,
               ...(mons.includes(h) ? [`pveceph mon destroy ${h.hostname}   ${r.monDestroy}`] : []),
             ]),
             t.cephAdd.anyServer,
@@ -3757,7 +3780,12 @@ export function buildChangePlan(
                   : onEvery(`multipath -f <${id}-mpath>   ${x.unmap}`)),
               ]
             : p.kind === 'local-zfs'
-              ? [`pvesm remove ${id}`, ...onEvery(`zpool destroy ${poolOf(id)}   ${x.freesDisks}`)]
+              ? [
+                  `pvesm remove ${id}`,
+                  ...onEvery(
+                    `${unlessUsed(`zfs list -Hro name ${poolOf(id)}`, x.stillUsed)} || zpool destroy ${poolOf(id)}   ${x.freesDisks}`,
+                  ),
+                ]
               : p.kind === 'local-dir'
                 ? [
                     `pvesm remove ${id}`,
@@ -3767,7 +3795,9 @@ export function buildChangePlan(
                   ]
                 : [
                     `pvesm remove ${id}`,
-                    ...onEvery(`lvremove -y ${vg}/data && vgremove ${vg}   ${x.freesDisks}`),
+                    ...onEvery(
+                      `${unlessUsed(`lvs --noheadings -o lv_name ${vg}`, x.stillUsed)} || { lvremove -y ${vg}/data && vgremove ${vg}; }   ${x.freesDisks}`,
+                    ),
                   ];
     out.push(
       step(
@@ -3930,7 +3960,9 @@ export function buildChangePlan(
     const disk = '/dev/<CEPH-DISK>';
     const serials = never.flatMap((d) => (/^[\w-]{5,}$/.test(d.serial) ? [d.serial] : []));
     const keep = serials.length > 0 ? `if lsblk -dno SERIAL ${disk} | grep -qE '${serials.join('|')}'; then echo "${x.zapStop}"; elif` : 'if'; // prettier-ignore
-    return `${keep} ceph-volume lvm list ${disk} 2>/dev/null | grep -qF "$(ceph fsid || echo none)"; then ceph-volume lvm zap ${disk} --destroy; else echo "${x.zapOther}"; fi   ${x.zap}`; // prettier-ignore
+    // A disk that is in use by this Ceph belongs to it as well, and must not be wiped.
+    const inUse = `ceph osd dump 2>/dev/null | grep -qF "$(ceph-volume lvm list ${disk} 2>/dev/null | awk '/osd fsid/{print $3; exit}' | grep . || echo none)"; then echo "${x.zapInUse}"; elif`;
+    return `${keep} ${inUse} ceph-volume lvm list ${disk} 2>/dev/null | grep -qF "$(ceph fsid || echo none)"; then ceph-volume lvm zap ${disk} --destroy; else echo "${x.zapOther}"; fi   ${x.zap}`; // prettier-ignore
   }
   /** Which disks the system goes onto, in the step itself: whoever has only the file open, or only the step. */
   function systemOn({ boot, holds }: ReturnType<typeof otherDisksOf>, never: KeptDisk[]): string {
@@ -3947,14 +3979,17 @@ export function buildChangePlan(
     host: string,
     { boot, holds }: { boot: KeptDisk[]; holds: boolean },
     never: KeptDisk[],
+    /** Lines about a disk of another Ceph: which one it is, only the server can tell. */
+    foreign: string[] = [],
   ): string {
     const x = t.repair;
-    if (boot.length === 0 && never.length === 0) return code;
+    if (boot.length + never.length + foreign.length === 0) return code;
     const list = [
       ...(holds
         ? [`# ${x.bootNew(host)}`]
         : [`# ${x.bootWere(host)}`, ...boot.map((d) => `#   ${d.label}`)]),
       ...(never.length > 0 ? [`# ${x.bootNot}`, ...never.map(keptLine)] : []),
+      ...foreign,
     ];
     return code.replace(/^# filter\.ID_SERIAL = .*$/m, list.join('\n'));
   }
@@ -4227,8 +4262,10 @@ export function withBootRead(
     const sizes = f.disks.filter((d) => names.includes(d.name)).map((d) => d.sizeBytes);
     return sizes.length > 0 ? Math.round(Math.min(...sizes) / 1e9) : 0;
   });
-  const [gb] = sizes;
-  if (!gb || sizes.some((s) => s !== gb)) return config;
+  // One that does not tell is no reason to ask for what the others have said.
+  const told = sizes.filter((s) => s > 0);
+  const [gb] = told;
+  if (!gb || told.some((s) => s !== gb)) return config;
   return { ...config, storage: { ...config.storage, bootDiskGb: gb } };
 }
 

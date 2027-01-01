@@ -103,6 +103,8 @@ export const home: Translation<typeof en> = {
     deployed: 'StrataProx hat die Server eingerichtet',
     approved: 'Der Plan wurde geprüft und freigegeben',
     changeBegun: (name) => `Änderung begonnen: ${name}`,
+    changeHalf: (name) =>
+      `Erste von zwei Änderungen abgeschlossen: ${name}. Der alte Server muss noch gehen.`,
     changeDone: (name) => `Änderung abgeschlossen: ${name}`,
     changeWaits: (name) => `Änderung begonnen, wartet auf eine Reparatur: ${name}`,
     changeLeft: (name, steps) =>

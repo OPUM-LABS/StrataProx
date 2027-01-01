@@ -1,4 +1,4 @@
-import { onlineNow } from './onlineNow.ts';
+import { onlineNow, unreadYet } from './onlineNow.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { nodeInfo } from '../engine/networkRenderer.ts';
 import { isUndone, leftKey } from '../engine/changeLog.ts';
@@ -104,7 +104,6 @@ const quiet = (i: HomeItem): boolean =>
 
 /** What was begun with a change and is not finished, though none is open. */
 export function halfDone(p: ProjectData): HomeItem[] {
-  if (p.change) return [];
   const points = p.handover?.points ?? {};
   const last = (p.history ?? []).filter((h) => h.left === undefined).at(-1)?.then?.remove;
   const host = last !== undefined && last <= p.config.cluster.nodeCount ? nodeInfo(p.config, last).hostname : ''; // prettier-ignore
@@ -195,7 +194,9 @@ export type HomeEvent = {
 } & (
   | { kind: 'created' | 'deployed' | 'handedOver' }
   | { kind: 'approved' }
-  | { kind: 'changeBegun' | 'changeDone' | 'changeWaits'; name: string }
+  | { kind: 'changeBegun' | 'changeWaits'; name: string }
+  /** `half`: the old server still has to leave, in a change of its own. */
+  | { kind: 'changeDone'; name: string; half?: true }
   | { kind: 'changeLeft'; name: string; steps: number }
   | { kind: 'task'; title: string; ok: boolean }
   | { kind: 'restore'; name: string; ok: boolean }
@@ -230,7 +231,7 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
     ),
     ...(p.history ?? []).map((h) =>
       h.left === undefined
-        ? ({ kind: 'changeDone', at: h.finishedAt, name: h.name, who: '' } as const)
+        ? ({ kind: 'changeDone', at: h.finishedAt, name: h.name, who: '', ...(h.then && { half: true as const }) } as const) // prettier-ignore
         : ({ kind: 'changeLeft', at: h.finishedAt, name: h.name, steps: h.left, who: '' } as const),
     ),
     // What a read ticked by itself was done by nobody, night after night.
@@ -310,6 +311,8 @@ export interface HomeFacts {
   /** Servers of the cluster, and those online; null = no read tells. */
   servers: number;
   online: number | null;
+  /** New ones that no read has seen yet: whether they run, nobody knows. */
+  unread: number;
   guests: { planned: number; memoryGb: number; all: number | null; on: number };
   /** The storage with the least room left. */
   fullest: { id: string; share: number } | null;
@@ -337,6 +340,7 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
   return {
     servers: count,
     online: onlineNow(config, servers, project.updateRound),
+    unread: unreadYet({ config, servers, history: project.history }),
     guests: {
       planned: totals.count + coming.length,
       memoryGb: totals.memoryGb + coming.reduce((sum, m) => sum + m.memoryGb, 0),

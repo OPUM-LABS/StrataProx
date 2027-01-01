@@ -11,6 +11,9 @@ import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { verifyServers } from './verifyServers.ts';
 
+/** Beside the objections: one of them is about something this very change has left behind. */
+export const LEFT_BEHIND = 'change.after.left';
+
 /**
  * What a read made since the change began says against a step that is ticked: memory that is not
  * there, disks that are not in Ceph, a cluster that is not well. A tick is what somebody says; the
@@ -24,13 +27,18 @@ export function objections(
   servers: Record<string, ServerFacts>,
   locale: Locale,
   guests: readonly Guest[] = [],
+  /** The server that is out for the work at this moment; 0 = none. */
+  out = 0,
 ): Record<string, string> {
   const since = Date.parse(change.startedAt);
   const last = currentReads(servers);
   const reads = Object.fromEntries(Object.entries(last).filter(([, f]) => Date.parse(f.collectedAt) > since)); // prettier-ignore
   const done = steps.filter((s) => ticked(s.key));
-  if (Object.keys(reads).length === 0 || done.length === 0) return {};
   const t = MESSAGES[locale].engine.change.checks;
+  const host = allNodes(target).find((n) => n.index === out)?.hostname ?? '';
+  // It answers with its new parts, and its guests are still elsewhere: nobody begins with the next one.
+  const waits = Object.fromEntries(done.filter((s) => out > 0 && s.maintenance === out).map((s) => [s.key, t.stillOut(host)])); // prettier-ignore
+  if (Object.keys(reads).length === 0 || done.length === 0) return waits;
   const plan = planNetwork(target);
   const report = verifyServers(target, plan, reads, locale);
   const off = offNow(last);
@@ -46,9 +54,9 @@ export function objections(
   };
   const wrong = (node: number, of: (l: { take?: string; step?: string }) => boolean) =>
     linesOf(node).filter((l) => l.state === 'fail' && of(l)).map((l) => l.text); // prettier-ignore
-  const out: Record<string, string> = {};
+  const against: Record<string, string> = { ...waits };
   const say = (s: PlanStep, texts: string[]) => {
-    if (texts.length > 0) out[s.key] = t.readSays(texts.join('; '));
+    if (texts.length > 0) against[s.key] = t.readSays(texts.join('; ').replace(/\.$/, ''));
   };
   for (const s of done) {
     if (s.maintenance !== undefined)
@@ -67,8 +75,11 @@ export function objections(
       const noHa = haMissing(guests, liveGuests(reads, target.cluster.nodeCount)?.guests ?? []);
       say(s, noHa.length > 0 ? [MESSAGES[locale].engine.verify.haMissing(noHa.join(', '))] : []);
     }
-    if (s.id === 'change.after.health')
-      say(s, healthLines(target, reads, locale, { daily: true }).filter((l) => l.state === 'fail').map((l) => l.text)); // prettier-ignore
+    if (s.id === 'change.after.health') {
+      const wrongNow = healthLines(target, reads, locale, { daily: true }).filter((l) => l.state === 'fail'); // prettier-ignore
+      say(s, wrongNow.map((l) => l.text)); // prettier-ignore
+      if (wrongNow.some((l) => l.help === 'noout')) against[LEFT_BEHIND] = s.key;
+    }
   }
-  return out;
+  return against;
 }

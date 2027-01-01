@@ -2326,6 +2326,8 @@ export const KnownDeadSchema = z.object({
   mon: z.boolean().nullable(),
   /** Those of them without any backup, by ID. */
   unsaved: z.array(z.int().min(0)).max(10_000),
+  /** Those with an older backup whose last run failed; missing = taken down before that was kept. */
+  missed: z.array(z.int().min(0)).max(10_000).optional(),
 });
 export type KnownDead = z.infer<typeof KnownDeadSchema>;
 

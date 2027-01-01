@@ -266,7 +266,9 @@ describe('real names in the steps', () => {
     expect(guests).not.toContain('<VMID>');
     const ceph = commands(plan, 'change.remove.ceph.pve3');
     expect(ceph).toContain('ceph osd out 6 7 8 ');
-    expect(ceph).toContain('for i in 6 7 8; do pveceph stop --service osd.$i');
+    expect(ceph).toContain(
+      'for i in 6 7 8; do ceph osd safe-to-destroy $i && pveceph stop --service osd.$i',
+    );
     // Read, and pve3 runs no monitor.
     expect(ceph).not.toContain('mon destroy');
     expect(plan.namesFrom).toBe('2026-12-22T12:15:00Z');

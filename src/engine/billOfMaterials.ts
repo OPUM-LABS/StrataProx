@@ -342,7 +342,7 @@ export function billOfMaterials(
       sum(perServer),
       rdma ? t.rdmaNicPorts(speed(s), plug) : t.nicPorts(speed(s), plug),
       [spread(perServer), jackOpen(config) && s === '10G' && t.jackOpen, slower.has(s) && t.alsoAt([...slower.get(s)!].map(speed).join(', '))].filter(Boolean).join('; '), // prettier-ignore
-      { perServer: perServer, ...(s === '10G' && openJack), ...(slower.has(s) && { needs: t.alsoAt([...slower.get(s)!].map(speed).join(', ')) }) }, // prettier-ignore
+      { perServer: perServer, ...(s === '10G' && openJack), ...(slower.has(s) && { needs: t.alsoAt([...slower.get(s)!].map(speed).join(', ')), ...(!(s === '10G' && openJack.open) && { ask: t.askAlsoAt(speed(s), [...slower.get(s)!].map(speed).join(', ')) }) }) }, // prettier-ignore
     );
   const { bootDisk, local } = config.storage;
   /** LVM-thin or a directory on disks nobody has described: one line says that they are needed. */
@@ -598,7 +598,7 @@ export function billOfMaterials(
       'switches',
       'network',
       swCount,
-      switchesActAsOne(config) ? t.switchesRedundant : t.switch,
+      switchesActAsOne(config) && !(asOneOpen(config) && alike.every((s) => ownsSwitch(config, s.index))) ? t.switchesRedundant : t.switch, // prettier-ignore
       switchSays(
         // What to buy comes first: whoever reads the paper stops there.
         alike.flatMap((s) => entered(s.index, swCount > 1)),
@@ -631,7 +631,8 @@ export function billOfMaterials(
             : `switch-${sw.index}`,
         'network',
         1,
-        acts ? t.switchesRedundant : t.switch,
+        // Of one that is there already nobody claims what nobody has said.
+        acts && !(asOneOpen(config) && owned(sw.index)) ? t.switchesRedundant : t.switch,
         switchSays(
           // What we call it is nothing it must have.
           [...(forSales && !owned(sw.index) && entered(sw.index, false).length > 0 ? [] : [switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false))]), ...entered(sw.index, false)], // prettier-ignore

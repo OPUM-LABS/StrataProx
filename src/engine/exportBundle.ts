@@ -93,11 +93,13 @@ export function exportFiles(
       exportMarkdown({ ...documented, whose }, { now, locale, brand, includeFiles: true }),
     );
   add(projectFileName(name), serializeProject(project, now));
-  add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
+  // The same for everybody: with a name of its own in it, it would name a file that is not there.
+  out.push({ path: `${root}/${COLLECTOR_FILENAME}`, data: COLLECTOR_SCRIPT, executable: true });
   // Needed when something is broken, also without the app.
   add('emergency.md', reportMarkdown(documentOf('emergency')));
   add('overview.svg', documentOf('overview').diagram);
-  add('topology.svg', exportTopologySvg(config, plan, locale, documented.servers));
+  // The drawing says whose it is: two such files soon lie side by side.
+  add('topology.svg', exportTopologySvg({ ...config, meta: { ...config.meta, name } }, plan, locale, documented.servers)); // prettier-ignore
 
   if (inUse) {
     const { chapters } = config.report;

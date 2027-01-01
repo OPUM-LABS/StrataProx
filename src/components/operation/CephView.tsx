@@ -66,6 +66,7 @@ export function CephView() {
   const servers = useProject((s) => s.servers);
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
+  const away = useProject((s) => s.updateRound?.away !== undefined);
   const days = useKeptDays();
   const { runs, c } = useMemo(() => {
     const state = runningState({ config, servers, change, asRuns });
@@ -84,6 +85,11 @@ export function CephView() {
           {!c?.detailed && (
             <Banner tone="info" title={t.noNumbers}>
               <p>{t.noNumbersText}</p>
+            </Banner>
+          )}
+          {away && (
+            <Banner tone="info" title={t.outNow}>
+              <p>{t.outNowText}</p>
             </Banner>
           )}
           {c && (

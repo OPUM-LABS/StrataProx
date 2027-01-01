@@ -754,9 +754,12 @@ export function verifyServers(
     const health = worstHealth(read);
     const problems = read.map((f) => f.cephCluster?.problems ?? []).find((p) => p.length > 0) ?? [];
     if (!health) add(cluster, null, 'unknown', t.cephUnknown);
-    else if (health === 'HEALTH_WARN' && replacing > 0)
-      add(cluster, null, 'unknown', MESSAGES[locale].engine.change.checks.cephFollowsNew(health));
-    else if (health !== 'HEALTH_OK' && offHosts.size > 0)
+    else if (health === 'HEALTH_WARN' && replacing > 0) {
+      const c = MESSAGES[locale].engine.change.checks;
+      const host = nodes.find((n) => n.index === replacing)?.hostname;
+      const up = read.map((f) => f.cephCluster?.osds).find(Boolean)?.filter((o) => o.host === host && o.up && o.in).length ?? 0; // prettier-ignore
+      add(cluster, null, 'unknown', up < osdLayout(config, replacing).osdsPerNode ? c.cephFollowsNew(health) : c.cephDuring(health)); // prettier-ignore
+    } else if (health !== 'HEALTH_OK' && offHosts.size > 0)
       add(cluster, null, 'unknown', t.followsOff(t.ceph(health))); // prettier-ignore
     // Somebody has asked for it while a server is out: that is no difference to put right.
     else if (

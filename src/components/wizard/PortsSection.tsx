@@ -8,7 +8,7 @@ import { portSets } from '../../engine/serverPorts.ts';
 import { storageNetwork, storageWays } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { besideStorage } from '../../engine/networkUse.ts';
+import { besideStorage, storageSharedOn } from '../../engine/networkUse.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { derive, isHomelab } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -45,6 +45,7 @@ export function PortsSection() {
   const ways = storageWays(config, plan);
   const locale = useLocale();
   const beside = besideStorage(config, plan, locale);
+  const sharing = storageSharedOn(config, plan);
   const storage = [
     plan.mesh
       ? g.outcome.fullMesh
@@ -55,7 +56,7 @@ export function PortsSection() {
           : storageOn.shared
             ? g.summary.sharedNetwork
             : beside.length > 0
-              ? g.summary.besideNetwork(beside.join(', '))
+              ? `${g.summary.besideNetwork(beside.join(', '))}${sharing.length > 0 ? ` (${sharing.join(', ')})` : ''}` // prettier-ignore
               : g.summary.ownNetwork,
     ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
   ].join(' · ');

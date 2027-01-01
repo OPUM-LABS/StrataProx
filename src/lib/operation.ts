@@ -158,6 +158,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
             replacing: project.change?.repair?.kind === 'server' ? project.change.repair.node : 0,
             round: !!(project.updateRound ?? project.nicRound),
             out: outNow(project.updateRound ?? project.nicRound),
+            planOpen: project.change !== undefined,
           }),
           // Taken down with a dead server and not back yet: no read names them any more.
           ...(project.change?.repair?.kind === 'server'

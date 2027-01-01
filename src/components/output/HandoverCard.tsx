@@ -185,7 +185,13 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   };
   const savePackage = async () => {
     const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
-    const scan = signed ? await signedScan(projectLibrary().getIndex().activeId, t.scanFile) : null;
+    const scan = signed
+      ? await signedScan(
+          projectLibrary().getIndex().activeId,
+          t.scanFile,
+          project.handover?.kept?.madeAt,
+        )
+      : null;
     const files = await handoverPackage(project, {
       locale,
       brand,

@@ -177,6 +177,7 @@ export async function handoverPackage(
             : t.signedElsewhere(dayOf(project.recordSigned, locale))
           : t.signedUnknown(dayOf(project.recordSigned, locale))
         : t.signed,
+      ...(project.recordSigned && project.handover?.kept && Date.parse(config.meta.updatedAt) > Date.parse(project.handover.kept.madeAt) ? [t.wentOn] : []), // prettier-ignore
       t.passwords,
       '',
     ].join('\r\n'),

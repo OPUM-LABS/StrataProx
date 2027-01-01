@@ -124,7 +124,8 @@ export const verify = {
   quorumUnknown: 'Quorum not read',
   quorate: 'The cluster has quorum',
   notQuorate: 'The cluster has no quorum',
-  serverOff: 'It is off. What it said before is not compared until it is back',
+  serverOff:
+    'It is off, or not in the cluster yet. What it said before is not compared until it is back',
   followsOff: (what: string) => `${what}. That follows from the server that is off`,
   cephNoout: 'Ceph leaves its data where it is (noout), as it was asked to',
   allOnline: (n: number) => `All ${n} servers online`,

@@ -344,6 +344,7 @@ export function createListener({
       if (path === '/api/session' && read) return send(res, 204);
       if (path === '/api/logout' && !read) {
         login.end(session);
+        presence.leave(session);
         note({ event: 'out' });
         log(`Signed out: ${address}`);
         return send(res, 204, '', cookie('', '; Max-Age=0'));

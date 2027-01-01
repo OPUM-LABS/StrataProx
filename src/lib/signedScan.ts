@@ -6,11 +6,13 @@ import { hasService } from './service.ts';
 export async function signedScan(
   project: string,
   name: string,
+  /** When the text that is signed was made: a scan from before shows another record. */
+  since = '',
 ): Promise<{ name: string; data: Uint8Array } | null> {
   const customer = getAccess().projects[project]?.customer;
   if (!hasService || !customer) return null;
   const { files } = await filesOf(customer);
-  const f = files.find((x) => x.record && x.project === project && !x.removed);
+  const f = files.find((x) => x.record && x.project === project && !x.removed && x.at >= since);
   if (!f) return null;
   const r = await fetch(fileAddress(f));
   if (!r.ok) throw new Error(`file ${r.status}`);

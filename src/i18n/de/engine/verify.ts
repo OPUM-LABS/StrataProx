@@ -117,7 +117,8 @@ export const verify: Translation<typeof en> = {
   quorumUnknown: 'Quorum nicht gelesen',
   quorate: 'Der Cluster hat eine Mehrheit (quorat)',
   notQuorate: 'Der Cluster hat kein Quorum',
-  serverOff: 'Er ist aus. Was er vorher sagte, wird erst wieder verglichen, wenn er zurück ist',
+  serverOff:
+    'Er ist aus oder noch nicht im Cluster. Was er vorher sagte, wird erst wieder verglichen, wenn er zurück ist',
   followsOff: (what) => `${what}. Das folgt aus dem Server, der aus ist`,
   cephNoout: 'Ceph lässt seine Daten, wo sie sind (noout), wie verlangt',
   allOnline: (n) => `Alle ${n} Server online`,

@@ -337,6 +337,8 @@ export const guided: Translation<typeof en> = {
       backupsUnknown:
         'Über die Backups ist nicht alles bekannt: Schau sie dir an, bevor du weitermachst.',
       changeThis: (name, step) => `Das gehört zur Änderung „${name}“: ${step}.`,
+      changeBegun: (name) =>
+        `Die Änderung „${name}“ ist offen, und auf den Servern ist noch nichts davon gemacht. Sie kann warten, bis die Updates drauf sind.`,
       changeOther: (name) =>
         `Die Änderung „${name}“ ist offen, und diese Wartung ist keiner ihrer Schritte. Schau, ob sich die beiden in die Quere kommen.`,
       change: 'Eine Änderung am Cluster ist offen. Schliess sie zuerst ab.',
@@ -763,7 +765,7 @@ export const guided: Translation<typeof en> = {
       minutesHint: 'Freiwillig. Gut zu wissen für den Tag, an dem es zählt.',
       doneByHand: 'Ich habe sie von Hand wiederhergestellt und abgeschottet',
       done: 'Wiederhergestellt und abgeschottet',
-      there: 'Die Kopie ist schon da und vom Netzwerk getrennt. Weiter mit dem nächsten Schritt.',
+      there: 'Die Kopie ist jetzt da und vom Netzwerk getrennt. Weiter mit dem nächsten Schritt.',
     },
     look: {
       text: 'Starte sie, öffne ihre Konsole in Proxmox VE und melde dich an.',

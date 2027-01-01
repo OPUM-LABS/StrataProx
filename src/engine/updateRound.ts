@@ -1,3 +1,4 @@
+import { doneSteps } from '../lib/pausedChange.ts';
 import { installedRamGb } from './collector.ts';
 import { guestStorageIds } from './guestList.ts';
 import { offNow } from './offNow.ts';
@@ -227,6 +228,8 @@ export function beforeRound(
     // One that waits for a part, until a day somebody has named, stops nothing else.
     else if (project.change.waitUntil && Date.parse(project.change.waitUntil) > now)
       add('unknown', t.changeWaits(name, project.change.waitFor ?? ''));
+    // Begun, and nothing of it is on a server: a new disk that is ordered stops no updates.
+    else if (doneSteps(project.checklistState).length === 0) add('unknown', t.changeBegun(name));
     else add('fail', t.change);
   }
 

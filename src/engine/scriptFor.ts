@@ -63,7 +63,7 @@ export function stepsFor<
   const called = (file: string) =>
     file.includes(slug) ? file : file.replace(OURS, (_, kind: string) => `${kind}-${slug}-`);
   return steps.map((s) => {
-    const files = s.files.map((f) => ({ ...f, download: called(f.download), code: fileFor(f.download, f.code, name, locale) })); // prettier-ignore
+    const files = s.files.map((f) => ({ ...f, download: called(f.download), code: fileFor(f.download, f.code, name, locale).replaceAll(f.download, called(f.download)) })); // prettier-ignore
     let { commands } = s;
     s.files.forEach((f, i) => {
       if (files[i]!.download !== f.download)

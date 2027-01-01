@@ -80,7 +80,8 @@ function Device({ device: d, faces }: { device: DeviceFace; faces: readonly Swit
       key: String(x),
       color: known.get(String(x))?.color ?? 'currentColor',
       tag: x === 'native' ? '–' : String(x),
-      name: known.get(String(x))?.names.join(', ') ?? '',
+      // Without a number as well, but on a switch of its own.
+      name: known.get(String(x))?.names.filter((n) => config.network.oob.placement !== 'separate' || n !== T.wizard.network.oobNetwork).join(', ') ?? '', // prettier-ignore
       untagged: x === v!.untagged,
     }));
   };

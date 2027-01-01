@@ -33,7 +33,11 @@ export const doneOf = (p: PausedChange): number => doneSteps(p.ticks).length;
 /** Keys of the steps between before and after that are ticked. */
 export const doneSteps = (ticks: Ticks): string[] =>
   Object.entries(ticks)
-    .filter(([k, v]) => v && isOfChange(k) && !/^change\.(before|after)\./.test(k))
+    // Whoever only looked has changed nothing on a server, and has nothing to take back.
+    .filter(
+      ([k, v]) =>
+        v && isOfChange(k) && !/^change\.(before|after)\.|\.(find|dead|uses|anew)$/.test(k),
+    )
     .map(([k]) => k);
 
 /** All of them, as the stages of the change count them. */

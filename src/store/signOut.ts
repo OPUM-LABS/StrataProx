@@ -56,17 +56,15 @@ export async function signOut(): Promise<void> {
     const leaving = sync ? await Promise.race([sync.leaving(), wait(PATIENCE_MS)]) : null;
     const t = MESSAGES[currentLocale()].service.leaving;
     const stays = leaving?.stays() ?? [];
-    // The login was over already: there is nothing left to end, and nobody to ask what is stored.
-    if (sync?.view().status !== 'signedOut') {
-      const stay = !leaving?.reached || (stays.length > 0 && !window.confirm(t.stays(stays)));
-      if (stay || !(await logout())) {
-        if (!stay || !leaving?.reached) window.alert(t.noAnswer);
-        return say(false);
-      }
-      tellTabs();
-      await wait(TABS_MS);
-      if (leaving.forget().length === 0) localStorage.removeItem(BACKUP_KEY);
+    const stay = !leaving?.reached || (stays.length > 0 && !window.confirm(t.stays(stays)));
+    // Also where the login was over already, such as after a restart: whoever signs out means it.
+    if (stay || !(await logout())) {
+      if (!stay || !leaving?.reached) window.alert(t.noAnswer);
+      return say(false);
     }
+    tellTabs();
+    await wait(TABS_MS);
+    if (leaving.forget().length === 0) localStorage.removeItem(BACKUP_KEY);
     leaveTab();
     for (const key of FORGET) localStorage.removeItem(key);
     forgetNetworks();

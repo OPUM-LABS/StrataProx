@@ -321,7 +321,7 @@ export const projects: Translation<typeof en> = {
       'network.jackKept': 'An welchem Switch ein Gerät steckt',
       'network.oneCorosyncLink': 'Nur ein Corosync-Link',
       'network.oob': 'Fernwartung',
-      'backup.joined': 'Backup-Speicher im Cluster',
+      'backup.joined': 'In den Backup-Job aufgenommene Gäste',
       'backup.datastore': 'Datastore des Backup-Servers',
       'backup.pbsStorage': 'Name des Backup-Speichers',
       'backup.uplink': 'Switch des Backup-Servers',
@@ -386,6 +386,8 @@ export const projects: Translation<typeof en> = {
       `Du hast keinen Zugriff mehr auf „${name}“, das hier offen war. Die Administration kann dir sagen, warum.`,
     cancelled: (name, change, who) =>
       `${who} hat die Änderung „${change}“ von „${name}“ abgebrochen: Das Projekt ist wieder wie davor. Was darin war, steht unter Projekte → „Versionen dieses Projekts“.`,
+    waits: (user, n) =>
+      `Bevor du dich angemeldet hast, hat ${user} in diesem Browser gearbeitet, und ${n === '1' ? 'ein Projekt war' : `${n} Projekte waren`} noch nicht in StrataProx gespeichert. Das wartet hier, bis sich ${user} in diesem Browser wieder anmeldet. Du siehst nicht, was es ist.`,
     notSaved: (name) =>
       `Du darfst „${name}“ jetzt nur noch ansehen. Das wurde nicht mehr gespeichert:`,
     notSavedText: 'Was du geschrieben hattest',
@@ -1254,7 +1256,7 @@ export const projects: Translation<typeof en> = {
       'pool-disk':
         'Sie wird auf ihrem Server getauscht, während der Pool weiterläuft. Die Planung bleibt, wie sie ist.',
       server:
-        'Der tote Server wird ohne seine Mithilfe entfernt, dann unter seinem Namen neu installiert. Seine Gäste starten zuerst anderswo.',
+        'Der tote Server wird ohne seine Mithilfe entfernt, dann unter seinem Namen neu installiert. Vorher starten seine Gäste anderswo, soweit ihre Disks es zulassen.',
     },
     repairName: (kind, host, pool = '') =>
       kind === 'osd'

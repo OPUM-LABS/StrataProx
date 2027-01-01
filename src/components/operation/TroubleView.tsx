@@ -81,7 +81,11 @@ export function TroubleView({
   const lost = t.engine.report.failures.server;
   const dates = useDateLocale();
   const { readAt } = useClusterState();
-  const servers = useServerViews().filter((x) => x.address);
+  const all = useServerViews();
+  const servers = all.filter((x) => x.address);
+  const away = useProject((x) => x.updateRound?.away);
+  /** As last read; one that is out for maintenance is no emergency. */
+  const off = away ? [] : all.filter((x) => x.online === false);
   const sheet = useSheet();
   const ill = useServices().some(notWell) && guest === undefined;
   const { help } = t.output.docs;
@@ -125,6 +129,22 @@ export function TroubleView({
   );
   return (
     <OperationPage title={s.title} intro={s.intro}>
+      {guest === undefined && node === undefined && off.length > 0 && (
+        <Banner tone="error" title={s.offNow(off.map((x) => x.host).join(', '))}>
+          <p>{s.offNowText}</p>
+          <span className="mt-2 flex flex-wrap gap-2">
+            {off.map((x) => (
+              <Button
+                key={x.node}
+                icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+                onClick={() => openPage({ view: 'trouble', node: x.node })}
+              >
+                {s.offNowGo(x.host)}
+              </Button>
+            ))}
+          </span>
+        </Banner>
+      )}
       {looks ? (
         <FormSection id="trouble-now" title={s.live.title}>
           <LookPanel />

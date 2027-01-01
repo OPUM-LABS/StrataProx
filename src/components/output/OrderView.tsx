@@ -11,6 +11,7 @@ import { priceOf } from '../../lib/price.ts';
 import { ArrowDown, ArrowRight, Check, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
+  lineText,
   BOM_GROUPS,
   billOfMaterials,
   isThereAlready,
@@ -170,7 +171,7 @@ export function OrderView() {
           <ul className="list-disc pl-5">
             {more.map((l) => (
               <li key={l.id}>
-                {l.count} × {t.common.num(l.item)}
+                {l.count} × {t.common.num(lineText(l))}
               </li>
             ))}
           </ul>
@@ -285,7 +286,7 @@ function OrderOfChange({ change }: { change: Change }) {
                   key={l.id}
                   className={/^(boot-new|failed-disk)/.test(l.id) ? 'font-medium' : ''}
                 >
-                  {l.count} × {t.common.num(l.item)}
+                  {l.count} × {t.common.num(lineText(l))}
                 </li>
               ))}
             </ul>
@@ -301,7 +302,7 @@ function OrderOfChange({ change }: { change: Change }) {
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <span className="min-w-0 flex-1 basis-64 text-sm">
                   <span className="font-medium">
-                    {l.count} × {t.common.num(l.item)}
+                    {l.count} × {t.common.num(lineText(l))}
                   </span>
                   {l.reason && <span className={`block ${muted}`}>{t.common.num(l.reason)}</span>}
                 </span>
