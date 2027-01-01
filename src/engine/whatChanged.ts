@@ -1,13 +1,14 @@
 import { subscriptionOpen } from './openItems.ts';
 import { plugName } from './plugs.ts';
 import { guestDiskGb } from './guestList.ts';
-import { NIC_SPEED_LABEL } from '../model/derive.ts';
+import { NIC_SPEED_LABEL, roomName } from '../model/derive.ts';
 import { deviceLabel } from './deviceList.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
-import { switchKey, networkSwitches } from '../model/switches.ts';
+import { switchKey, networkSwitches, THIRD_SWITCH } from '../model/switches.ts';
 import { uplinksOf, serverCablings } from './switchFailure.ts';
-import { planNetwork } from './networkGenerator.ts';
+import { planForNode, planNetwork } from './networkGenerator.ts';
+import { oobPlan } from './oobPlan.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { cableRuns, portCable } from './cables.ts';
 import { nicSummary } from './inventory.ts';
@@ -167,6 +168,12 @@ function switchOfPorts(c: ProjectConfig, node: number, locale: Locale): Map<stri
   );
 }
 
+/** Ports of a server that carry something. */
+const usedPorts = (c: ProjectConfig, node: number): ReadonlySet<string> => {
+  const plan = planForNode(c, node, planNetwork(c));
+  return new Set([...plan.links.filter((l) => !l.purposes.includes('unused')).flatMap((l) => l.members.map((m) => m.name)), ...(plan.mesh?.ports ?? [])]); // prettier-ignore
+};
+
 /** `pve3: 2 × 1 GbE + 2 × 25 GbE → …`, the ports without a cable, and the cables that are others. */
 function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): Changed[] {
   const locale = t === MESSAGES.de ? 'de' : 'en';
@@ -190,7 +197,8 @@ function portChanges(before: ProjectConfig, after: ProjectConfig, t: Messages): 
       return {
         ports: [nicSummary(configForNode(c, n).network.nicGroups, locale), c.network.nodePorts?.[String(n)]?.jack && plugName(c.network.nodePorts[String(n)]!.jack!, '10G')].filter(Boolean).join(', '), // prettier-ignore
         out: nics.filter((x) => without.includes(`${x.group}.${x.position}`)).map((x) => x.name).join(', '), // prettier-ignore
-        cables: new Map(nics.map((x) => [x.name, kindText(c, `${x.group}.${x.position}`, x.speed, n)])), // prettier-ignore
+        // A port nothing is plugged into has no cable that could be another one.
+        cables: new Map(nics.filter((x) => usedPorts(c, n).has(x.name)).map((x) => [x.name, kindText(c, `${x.group}.${x.position}`, x.speed, n)])), // prettier-ignore
         to: switchOfPorts(c, n, locale),
         chosen: new Set(nics.filter((x) => configForNode(c, n).network.cables?.[`${x.group}.${x.position}`]?.kind).map((x) => x.name)), // prettier-ignore
       };
@@ -311,6 +319,32 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     }
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
+    // Only how the third one is remembered once remote maintenance has gone to another: it was there.
+    if (path.join('.') === 'config.network.switch.third' && stable(before.config.network.oob) !== stable(after.config.network.oob)) continue; // prettier-ignore
+    if (path.slice(0, 3).join('.') === 'config.rooms.names') {
+      for (const [i, room] of (['a', 'b', 'c', 'd'] as const).entries()) {
+        const [from, to] = [before, after].map((p) =>
+          room === 'd' ? p.config.rooms.names[i]?.trim() || 'D' : roomName(p.config, room),
+        ) as [string, string];
+        if (from !== to) out.set(`room ${room}`, { label: `${t.projects.whatChanged.areas['rooms.names']} (${room.toUpperCase()})`, field: 'rooms.names', from, to }); // prettier-ignore
+      }
+      continue;
+    }
+    if (path.slice(0, 3).join('.') === 'config.network.portVlans') {
+      const locale = t === MESSAGES.de ? 'de' : 'en';
+      const w0 = t.projects.whatChanged.devices;
+      const a = before.config.network.portVlans ?? {};
+      const b = after.config.network.portVlans ?? {};
+      const say = (v: (typeof a)[string] | undefined): string =>
+        v ? [v.untagged === null ? '' : `${w0.untagged}: ${v.untagged === 'native' ? '–' : v.untagged}`, v.tagged.length > 0 ? `${w0.tagged}: ${v.tagged.join(', ')}` : ''].filter(Boolean).join('; ') || '–' : '–'; // prettier-ignore
+      for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (stable(a[key]) === stable(b[key])) continue;
+        const free = /^port\/(\d+)\/(\d+)$/.exec(key);
+        const where = free ? t.projects.whatChanged.devices.port(deviceLabel(after.config, switchKey(Number(free[1])), locale), free[2]!) : key.split('/')[0]!; // prettier-ignore
+        out.set(`vlans ${key}`, { label: `${where}: VLAN`, field: 'network.portVlans', from: say(a[key]), to: say(b[key]) }); // prettier-ignore
+      }
+      continue;
+    }
     if (path.slice(0, 3).join('.') === 'config.network.jacks') {
       const { label, field } = pathLabel(path.slice(0, 3), t);
       const say = (c: ProjectConfig) => {
@@ -324,10 +358,12 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     }
     if (path.slice(0, 3).join('.') === 'config.network.oob') {
       const w = t.wizard.network;
-      const say = ({ network: { oob } }: ProjectConfig) =>
-        oob.placement === 'none'
+      const say = (config: ProjectConfig) => {
+        const { oob } = config.network;
+        return oob.placement === 'none'
           ? w.oobNone
-          : [oob.placement === 'shared' ? w.oobShared : w.oobSeparate, oob.subnet, oob.vlan && `VLAN ${oob.vlan}`].filter(Boolean).join(', '); // prettier-ignore
+          : [oob.placement === 'shared' ? w.oobShared : w.oobSeparate, oob.placement === 'separate' ? deviceLabel(config, switchKey(oobPlan(config).on ?? THIRD_SWITCH), t === MESSAGES.de ? 'de' : 'en') : '', oob.subnet, oob.vlan && `VLAN ${oob.vlan}`].filter(Boolean).join(', '); // prettier-ignore
+      };
       const [from, to] = [say(before.config), say(after.config)];
       if (from !== to) {
         out.set(w.oobTitle, { label: w.oobTitle, field: 'network.oob.placement', from, to });

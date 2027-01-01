@@ -1,3 +1,4 @@
+import { straysOf } from './strays.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { leftKey } from '../engine/changeLog.ts';
 import { byUrgency } from './verdict.ts';
@@ -91,6 +92,7 @@ export function projectCard(
   const health = operationOf(project, now.getTime(), locale);
   const wrong = byUrgency(problemsOf(health));
   const t = MESSAGES[locale].home.open;
+  const strays = project.updateRound ? null : straysOf(project);
   /** Given up, and part of it is on the servers: it waits for somebody, however long ago. */
   const left = (project.history ?? []).filter((h) => h.left && !project.handover?.points?.[leftKey(h)]?.settled).map((h) => t.left(h.name, h.left!)); // prettier-ignore
   return {
@@ -106,7 +108,7 @@ export function projectCard(
     problems: inUse ? wrong.length + liveWarnings(findings).length : 0,
     // The text of a line can hold a command, which is of no use here.
     worst: inUse ? [...wrong.map(plain), ...liveWarnings(findings).map((f) => f.title), ''][0]! : '', // prettier-ignore
-    left,
+    left: [...(strays ? [t.strays(strays.guests.length, strays.host)] : []), ...left],
     never: inUse ? routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog).filter((r) => r.every && !r.last && !r.due && r.state !== 'waits').length : 0, // prettier-ignore
     due: inUse
       ? dueNow([

@@ -134,11 +134,14 @@ export function verifyServers(
   {
     out = 0,
     replacing = 0,
+    newer = [],
   }: {
     /** The server a round has taken out on purpose: that it is off is no difference. */
     out?: number;
     /** The server an open change puts in place of a dead one: its disks are a later step of it. */
     replacing?: number;
+    /** Servers that came with a change after that read (lib/onlineNow.ts). */
+    newer?: readonly number[];
   } = {},
 ): VerifyReport {
   const servers = currentReads(allReads);
@@ -257,7 +260,10 @@ export function verifyServers(
       const ram = f.memGib ? installedRamGb(f.memGib) : 0;
       if (ram === 0) add(lines, null, 'unknown', t.ramUnknown);
       else if (ram >= planned.ramPerNodeGb)
-        add(lines, null, 'pass', t.ram(ram, planned.ramPerNodeGb));
+        // Much more is no reserve but another design: the papers would name the wrong number (round 27).
+        if (ram >= planned.ramPerNodeGb * 1.1 && config.meta.running)
+          add(lines, null, 'fail', t.ram(ram, planned.ramPerNodeGb), { step: 'cluster', field: 'cluster.compute.ramPerNodeGb' }, 'hardware'); // prettier-ignore
+        else add(lines, null, 'pass', t.ram(ram, planned.ramPerNodeGb));
       else
         add(
           lines,
@@ -707,11 +713,14 @@ export function verifyServers(
       .filter((f) => !offHosts.has(f.host))
       .filter(
         // One that is off may be out of the cluster already, as while it is replaced.
-        (f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !offHosts.has(n.hostname) && !f.cluster!.nodes.includes(n.hostname)), // prettier-ignore
+        (f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !newer.includes(n.index) && !offHosts.has(n.hostname) && !f.cluster!.nodes.includes(n.hostname)), // prettier-ignore
       );
     /** Of the design, and in no cluster yet: the others are where they belong. */
-    const outside = nodes.filter((n) => !offHosts.has(n.hostname) && !read.some((f) => f.host === n.hostname || f.cluster?.nodes.includes(n.hostname))); // prettier-ignore
-    const named = wrong.filter((f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !offHosts.has(n.hostname) && !outside.includes(n) && !f.cluster!.nodes.includes(n.hostname))); // prettier-ignore
+    /** Added after that read, which cannot know them. */
+    const isNewer = (n: NodeInfo) => newer.includes(n.index);
+    if (nodes.some(isNewer)) add(cluster, 'cluster.verify', 'unknown', t.notReadYet(nodes.filter(isNewer).map((n) => n.hostname).join(', '))); // prettier-ignore
+    const outside = nodes.filter((n) => !isNewer(n) && !offHosts.has(n.hostname) && !read.some((f) => f.host === n.hostname || f.cluster?.nodes.includes(n.hostname))); // prettier-ignore
+    const named = wrong.filter((f) => f.cluster?.name !== name || f.cluster.nodes.length > nodes.length || nodes.some((n) => !newer.includes(n.index) && !offHosts.has(n.hostname) && !outside.includes(n) && !f.cluster!.nodes.includes(n.hostname))); // prettier-ignore
     if (wrong.length > 0 && named.length === 0)
       add(cluster, 'cluster.verify', 'fail', t.notJoinedYet(outside.map((n) => n.hostname).join(', '), name)); // prettier-ignore
     else if (wrong.length > 0)
@@ -728,7 +737,7 @@ export function verifyServers(
     else if (quorum.includes(null)) add(cluster, 'cluster.verify', 'unknown', t.quorumUnknown);
     else add(cluster, 'cluster.verify', 'pass', t.quorate);
     const lists = read.flatMap((f) => (f.live.online ? [f.live.online] : []));
-    const away = nodes.filter((n) => lists.some((l) => !l.includes(n.hostname)));
+    const away = nodes.filter((n) => !isNewer(n) && lists.some((l) => !l.includes(n.hostname)));
     const off = away.filter((n) => n.index !== out);
     for (const n of away.filter((x) => x.index === out))
       add(cluster, 'cluster.verify', 'unknown', MESSAGES[locale].engine.change.checks.outNow(n.hostname)); // prettier-ignore

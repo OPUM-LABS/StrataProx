@@ -29,6 +29,7 @@ export const change: Translation<typeof en> = {
         `# auf jedem Server: ${ill ? 'neben dem mit der ausgefallenen Disk ' : ''}darf nur erscheinen, was schon bekannt ist: ${pools}`,
     },
     failed: {
+      whereNow: '# jeden auf dem Server, auf dem er jetzt läuft:',
       backup: (server, unsaved = '') =>
         `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Vom ausgefallenen Server lassen sich jene wieder sichern, die jetzt anderswo laufen; für die übrigen zählt das letzte Backup.' : ''}${unsaved && ` Diese haben keines, oder ihr letztes schlug fehl: Sichere sie jetzt: ${unsaved}.`}`,
       title: 'Prüfen, dass sonst nichts kaputt ist',
@@ -101,6 +102,7 @@ export const change: Translation<typeof en> = {
     onHost: (host) => `# auf ${host}:`,
     mon: '# auch einen Monitor, da der Cluster weniger als drei hat',
     osd: (count, size) => `# einmal pro OSD-Disk: ${count} × ${size}`,
+    anyFirst: '# auf einem beliebigen Server:',
     anyServer: '# dann auf einem beliebigen Server:',
     clientsFirst: '# Gäste vor der Wiederherstellung, solange Daten wandern',
     resume: '# jetzt verschiebt Ceph Daten auf die neuen OSDs',
@@ -439,6 +441,8 @@ export const change: Translation<typeof en> = {
       `Ceph fehlen noch die Disks des ersetzten Servers: ${what}. Es wird gesund, sobald die offene Änderung sie eingesetzt hat.`,
     stillOut: (host) =>
       `${host} ist noch draussen: Seine Gäste sind anderswo, und Ceph soll stillhalten. Beende zuerst seine Wartung.`,
+    poolStillIll: (pool) => `Dem Pool ${pool} fehlt noch eine Disk, oder er hat Fehler`,
+    sameDisks: (host) => `${host} hat noch dieselben Disks wie zu Beginn, keine davon ist neu`,
     readSays: (what) => `Das letzte Lesen der Server sagt etwas anderes: ${what}.`,
     osdsNext: (host, has, want) =>
       `${has} von ${want} geplanten Disks von ${host} sind in Ceph: Ein Schritt dieses Plans setzt sie ein.`,
@@ -454,6 +458,8 @@ export const change: Translation<typeof en> = {
     disk: 'Disks',
     storage: 'Speicher',
     network: 'Netzwerk',
+    ha: 'Hochverfügbarkeit',
+    onboot: 'beim Booten starten',
   },
   log: {
     added: (hosts) => `Hinzugefügt: ${hosts}`,
@@ -559,16 +565,17 @@ export const change: Translation<typeof en> = {
   repair: {
     onHost: (host) => `# auf ${host}:`,
     swap: '# die Disk tauschen, dann:',
-    osdTitle: (host) => `Das ausgefallene OSD auf ${host} ersetzen`,
+    osdTitle: (host) => `Die Ceph-Disk (OSD) auf ${host} ersetzen`,
     osdDetail: (host) =>
-      `Ceph setzt ein ausgefallenes OSD nach zehn Minuten von selbst auf „out“ und erstellt seine Kopien auf den anderen Disks neu. Es erst löschen, wenn Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht; dann die Disk in ${host} tauschen und das neue OSD anlegen. Ceph füllt es im Hintergrund.`,
-    osdFind: '# das ausgefallene OSD und seine ID',
+      `Zuerst muss Ceph die Kopien dieser Disk auf den anderen neu erstellen: Damit beginnt „out“, und bei einer ausgefallenen macht Ceph es nach zehn Minuten von selbst. Sie erst löschen, wenn Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht; dann die Disk in ${host} tauschen und das neue OSD anlegen. Ceph füllt es im Hintergrund.`,
+    osdFind: '# ein ausgefallenes mit seiner ID; leer = alle laufen',
     osdSerial:
-      '# Modell und Seriennummer seiner Disk, wie auf dem Etikett: diese ziehen und keine andere',
+      '# jede Disk mit Seriennummer, wie auf dem Etikett, und ihrem OSD: genau diese ziehen',
     disksRead: (host) =>
       `# die Disks von ${host} beim letzten Lesen (Name, Grösse, Modell, Seriennummer):`,
-    osdOut: '# Ceph macht es nach zehn Minuten von selbst',
-    osdRecovered: '# auf HEALTH_OK warten: die Kopien anderswo neu erstellt',
+    osdOut: '# nur wenn es zu diesem Server gehört',
+    osdRecovered:
+      '# auf HEALTH_OK warten: Die Kopien entstehen anderswo neu, und eine laufende Disk hilft dabei',
     osdDestroy: '# wenn --cleanup auf der toten Disk scheitert: ohne',
     newDisk: '# die neue Disk: Sie hat keinen FSTYPE, und ihre Seriennummer steht auf dem Etikett',
     osdCreate: '# das neue OSD',
@@ -687,6 +694,7 @@ export const change: Translation<typeof en> = {
     keptMaybe: 'Boot-Disk, darauf können Gäste liegen',
     notInUse:
       'Die inzwischen in diesem Ceph laufen, sind nicht gemeint, lass sie drin: Der Befehl unten sagt zu jeder, zu welchem Ceph sie gehört.',
+    oneOf: (disks) => `und die eines anderen Ceph, eine von ${disks}`,
     lastTitle: (host) => `Über die Disks von ${host} entscheiden, die niemand kennt`,
     lastDetail:
       'Bevor der alte Server ersetzt wurde, waren sie in Gebrauch, und kein Lesen sagte wofür. Schau sie an einem anderen Computer an, bevor sie gelöscht oder wieder gebraucht werden: Was darauf ist, gibt es nur einmal.',
@@ -700,9 +708,12 @@ export const change: Translation<typeof en> = {
       `Das System kommt wie vorher auf die Boot-Disks${boot ? ` (${boot})` : ''}${never ? `, nie auf eine von diesen: ${never}` : ''}.`,
     zap: '# einmal für jede davon: löscht sie, die Kopien liegen auf den anderen Servern',
     backTitle: (host) => `Zurückholen, was es nur auf ${host} gab`,
+    backPools:
+      'Die alten Disks stecken wieder: Beim letzten Lesen lag kein Gast darauf, es kommen also nur die Pools zurück. Lässt sich einer nicht importieren, bleibt nur, was ein Backup hat.',
     backDetail:
       'Die alten Disks stecken wieder: zuerst die Pools, dann die aufbewahrte Konfiguration der Gäste, dann die Gäste. Lass aus, wer inzwischen aus einem Backup wiederhergestellt ist. Lässt sich ein Pool nicht importieren, bleibt nur das Backup.',
-    importList: '# zeigt die Pools auf den wieder eingesetzten Disks, mit ihren Nummern',
+    importList:
+      '# zuerst nur diese Zeile: Sie zeigt die Pools auf den wieder eingesetzten Disks, mit den Nummern, nach denen oben gefragt ist',
     importPool: '# -f, weil zuletzt die alte Installation ihn benutzt hat',
     importOther: (storage) =>
       `# ${storage}: Seine Disks sind wieder da; LVM erscheint von selbst, ein Verzeichnis braucht seinen Mount-Punkt`,
@@ -962,11 +973,11 @@ export const change: Translation<typeof en> = {
     servers:
       'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu. Was nur ein Server ausführen kann, steht solange still.',
     repair:
-      'Was ausgefallen ist, fehlt schon. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
+      'Nur was ersetzt wird, ist weg. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
     leaves:
       'Der Server, der geht, ist danach weg, die anderen laufen weiter. VMs ziehen zuerst auf sie um und laufen dabei weiter; Container starten beim Umzug neu.',
     repairMore:
-      'Was ausgefallen ist, fehlt schon. In diesem Plan steht mehr als die Reparatur: Die Planung wurde inzwischen bearbeitet, und diese Schritte betreffen auch andere Server.',
+      'Was ersetzt wird, ist weg. In diesem Plan steht mehr als die Reparatur: Die Planung wurde inzwischen bearbeitet, und diese Schritte betreffen auch andere Server.',
     slower:
       'Keiner, aber kein Grund zur Sorglosigkeit: Während Disks getauscht werden, laufen die Gäste langsamer, und bis die letzte Kopie gemacht ist, kann ein weiterer Ausfall Daten kosten.',
     guestEdits:

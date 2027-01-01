@@ -19,7 +19,7 @@ import { createDefaultProject } from '../src/model/defaults.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 
 const card = (c: Partial<ProjectCard>) =>
-  ({ inUse: true, problems: 0, due: 0, unknown: 0, rounds: [], readAt: '2026-12-26T02:00:00Z', stale: false, ...c }) as ProjectCard; // prettier-ignore
+  ({ inUse: true, problems: 0, due: 0, unknown: 0, rounds: [], left: [], readAt: '2026-12-26T02:00:00Z', stale: false, ...c }) as ProjectCard; // prettier-ignore
 const plan = card({ inUse: false, readAt: '' });
 
 describe('how a customer stands', () => {

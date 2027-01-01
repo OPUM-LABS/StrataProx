@@ -1,7 +1,6 @@
 import { onlineNow, unreadYet } from './onlineNow.ts';
 import { namedNics } from '../model/nicNames.ts';
-import { nodeInfo } from '../engine/networkRenderer.ts';
-import { isUndone, leftKey } from '../engine/changeLog.ts';
+import { isUndone, leavingHost, leftKey } from '../engine/changeLog.ts';
 import { fullestOf } from '../engine/storageFill.ts';
 import { stillToCome } from '../engine/moves.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
@@ -10,6 +9,7 @@ import type { OpenItem } from '../engine/openItems.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { waitingChanges } from './pausedChange.ts';
+import { straysOf, type Strays } from './strays.ts';
 import type { Urgency } from '../engine/lineHelp.ts';
 import { serviceViews } from '../engine/services.ts';
 import { liveGuests } from '../engine/guestCompare.ts';
@@ -50,6 +50,8 @@ export type HomeItem =
   | { kind: 'undone'; change: string; steps: string[] }
   /** The new server is in, and the one it replaces is still there. */
   | { kind: 'leaves'; host: string }
+  /** Moved off a server for the work on it, and not back. */
+  | { kind: 'strays'; strays: Strays }
   /** The design lacks it. */
   | { kind: 'design'; item: OpenItem }
   /** What the design check says about a cluster that runs with it anyway. */
@@ -105,9 +107,10 @@ const quiet = (i: HomeItem): boolean =>
 /** What was begun with a change and is not finished, though none is open. */
 export function halfDone(p: ProjectData): HomeItem[] {
   const points = p.handover?.points ?? {};
-  const last = (p.history ?? []).filter((h) => h.left === undefined).at(-1)?.then?.remove;
-  const host = last !== undefined && last <= p.config.cluster.nodeCount ? nodeInfo(p.config, last).hostname : ''; // prettier-ignore
+  const strays = p.updateRound ? null : straysOf(p);
+  const host = leavingHost(p);
   return [
+    ...(strays ? [{ kind: 'strays', strays } as const] : []),
     ...(host ? [{ kind: 'leaves', host } as const] : []),
     ...(p.history ?? []).flatMap((h): HomeItem[] => (h.left && !points[leftKey(h)]?.settled ? [{ kind: 'left', change: h.name, steps: h.left }] : [])), // prettier-ignore
     ...(p.history ?? []).flatMap((h): HomeItem[] => (isUndone(h) && !points[leftKey(h)]?.settled ? [{ kind: 'undone', change: h.name, steps: h.steps! }] : [])), // prettier-ignore
@@ -164,9 +167,11 @@ function homeItems(p: HomeInput): HomeItem[] {
         ]
       : []),
     ...(p.doubt ? lines('now') : []),
-    // Something half done on the servers is not below what is due every month.
-    ...(p.half ?? []),
+    // Guests that are not where they belong, and a server that is to leave.
+    ...(p.half ?? []).filter((x) => x.kind === 'strays' || x.kind === 'leaves'),
+    // What is broken comes before what somebody has given up, and that before what is due every month.
     ...lines('today'),
+    ...(p.half ?? []).filter((x) => x.kind !== 'strays' && x.kind !== 'leaves'),
     // What the design check calls critical is no warning among others.
     ...(critical > 0 ? [{ kind: 'findings', critical, warnings } as const] : []),
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),

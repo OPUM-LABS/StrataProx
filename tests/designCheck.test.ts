@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSummary } from '../src/components/output/checkSummary.ts';
+import { checkSummary, weightOf } from '../src/components/output/checkSummary.ts';
 import { healthLines } from '../src/engine/changeChecks.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { factsOf } from '../src/engine/collector.ts';
@@ -136,13 +136,15 @@ describe('an imported cluster beside its own design', () => {
     ]);
   });
 
-  it('more RAM, more cores and faster ports are no fault', () => {
+  it('more cores and faster ports are no fault; much more RAM is a note, as the papers name it', () => {
     const servers = edit((f) => {
       f.memGib = 503;
       f.cpu!.coresPerSocket = 32;
       for (const n of f.nics) if (n.name === 'eno1') n.speedMbps = 10000;
     });
-    expect(differs(servers)).toEqual([]);
+    const lines = check(servers).differs;
+    expect(lines.map((l) => [l.take, weightOf(l)])).toEqual([['hardware', 'note']]);
+    expect(lines[0]!.text).toContain('more than the');
   });
 
   it('says what it does not compare', () => {

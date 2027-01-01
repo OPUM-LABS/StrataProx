@@ -1,3 +1,5 @@
+import { projectStore } from '../../store/projectStore.ts';
+import { openGateways } from '../../engine/addressPlan.ts';
 import type { OpenItem } from '../../engine/openItems.ts';
 import { stepOfField } from '../../lib/designSteps.ts';
 import { goToElement, goToField } from '../../lib/focusField.ts';
@@ -13,5 +15,17 @@ export function goToOpenItem(item: OpenItem): void {
       '[data-field="network.have"]',
       `[data-field="${item.field}"]`,
     ]);
+  // A line of the table of networks, whose settings are there once it is open.
+  if (item.id === 'vmGateway') {
+    const { config } = projectStore.getState();
+    const [first] = openGateways(config);
+    const row = `[data-network="vnet:${Math.max(
+      0,
+      config.network.sdn.vnets.findIndex((v) => v.id === first?.id),
+    )}"]`;
+    goToElement(toHash({ view: 'wizard', step: 'network' }), [row]);
+    window.setTimeout(() => document.querySelector<HTMLElement>(`${row} button[aria-expanded="false"]`)?.click(), 400); // prettier-ignore
+    return;
+  }
   goToField(stepOfField(item.step, item.field), item.field);
 }

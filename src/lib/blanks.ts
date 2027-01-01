@@ -61,6 +61,8 @@ export const exampleDisk = (keep: readonly KeptDisk[]): string =>
 /** What of it goes into the commands, one by one; a disk to keep never does. null = none of it. */
 export function valuesOf(b: Blank, text: string, keep: readonly KeptDisk[] = []): string[] | null {
   if (b !== 'CEPH-DISK') {
+    // The disks that were in the server before are none of them the new one.
+    if (b === 'NEW-DISK' && keptDisk(text, keep)) return null;
     const one = blankValue(text);
     return one === null ? null : [one];
   }

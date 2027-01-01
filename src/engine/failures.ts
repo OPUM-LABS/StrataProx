@@ -696,6 +696,12 @@ export function failureOptions(
           label: t.cable.labelBond(l.name, n.hostname),
         });
     }
+  // Bonds a server has by its own ports: the one that carries Ceph there was not among them (round 27).
+  if (each && nodes.length <= MAX_EACH)
+    for (const n of nodes.filter((x) => config.network.nodePorts?.[String(x.index)]))
+      for (const l of uplinksOf(planForNode(config, n.index, plan)))
+        if (l.kind === 'bond' && l.members.length > 1 && l.members.some((m) => !isWithoutCable(config, n.index, m.ref)) && !out.some((o) => o.scenario.kind === 'bond-cable' && o.scenario.node === n.index && o.scenario.link === l.name)) // prettier-ignore
+          out.push({ scenario: { kind: 'bond-cable', node: n.index, link: l.name }, label: t.cable.labelBond(l.name, n.hostname) }); // prettier-ignore
   if (plan.mesh && plan.mesh.cabling.length > 0) {
     const c = plan.mesh.cabling[0]!;
     out.push({

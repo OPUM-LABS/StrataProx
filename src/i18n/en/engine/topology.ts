@@ -219,6 +219,8 @@ export const topology = {
       `Cut off from Ceph: ${hosts}. The Ceph disks in there are away for the others, and the VMs on Ceph that run there stand still. Ceph goes on with the copies elsewhere, and ${mons} of ${all} monitors are left.`,
     cephCutStops: (hosts: string) =>
       `Cut off from Ceph: ${hosts}. What is left is not enough: Ceph stops, and with it every VM on it. Put one of the Ceph cables from there into another switch.`,
+    cephAllRestart:
+      'Ceph stands still as well: its monitors restart with the servers, and every VM on it waits until enough of them are back.',
     /** Others restart at the same time, so what is left is counted over both. */
     cephWithRestart: (cut: string, restarts: string, mons: number, all: number, stops: boolean) =>
       `${cut ? `Cut off from Ceph: ${cut}. At the same time ` : 'Ceph: '}${restarts} restart${restarts.includes(',') ? '' : 's'}, so ${mons} of ${all} monitors ${mons === 1 ? 'is' : 'are'} left${stops ? '. That is not enough: Ceph stands still, and with it every VM on it' : ', and part of the data has too few copies: the VMs with it stand still'} until ${restarts} ${restarts.includes(',') ? 'are' : 'is'} back. Spread the cables of Corosync there over two switches.`,
@@ -267,7 +269,7 @@ export const topology = {
     meshUnaffected: 'The full mesh does not use the switches: Ceph keeps running.',
     failedNode: 'failed',
     redLegend:
-      'Red, dashed: what this failure takes down on all servers. What only one of them loses stands in the text.',
+      'Red, dashed: what this failure takes down. What single servers lose besides stands in the text.',
     cutOffNode: 'cut off',
     noQuorumNode: 'no quorum',
     server: {

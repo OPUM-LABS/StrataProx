@@ -75,6 +75,8 @@ export type ExportProject = Pick<
       | 'recordSigned'
       | 'routinesDone'
       | 'ready'
+      | 'updateRound'
+      | 'leftRound'
     >
   >;
 

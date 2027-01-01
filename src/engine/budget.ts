@@ -33,6 +33,8 @@ export interface Budget {
   netList: boolean;
   /** Somebody gave one price for a server with everything in it. */
   whole: boolean;
+  /** The servers have a price and some of their parts as well: it may be counted twice. */
+  double: boolean;
   /** List prices per year that are not in it, in euros. */
   listEuro: number;
 }
@@ -45,6 +47,7 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
   const wanted = toOrder(lines);
   const single = wanted.filter((l) => !isYearly(l));
   const whole = prices.servers !== undefined && !single.some((l) => l.perServer && l.id !== 'servers' && prices[l.key ?? l.id] !== undefined); // prettier-ignore
+  const double = prices.servers !== undefined && !whole;
   for (const l of single) {
     const price = prices[l.key ?? l.id];
     // The servers can be bought with everything in them: then their parts need no price. With a
@@ -66,7 +69,8 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
     const line = lines.find((l) => l.id === id);
     const own = prices[id];
     if (line && own !== undefined) perYear += own * line.count;
-    else if (currency === 'EUR') {
+    // A list price has no VAT in it: with prices that have, it is a sum of its own.
+    else if (currency === 'EUR' && config.order?.vat !== 'with') {
       perYear += list;
       netList ||= list > 0;
     } else listEuro += list;
@@ -83,6 +87,7 @@ export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget
       listEuro,
       netList: netList || listEuro > 0,
       whole,
+      double,
     },
     onceTotal: Math.round(once.reduce((a, b) => a + b.sum, 0) * 100) / 100,
   };

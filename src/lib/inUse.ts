@@ -80,6 +80,7 @@ export function asTemplate(project: ProjectData): ProjectData {
   if (config.meta.running) {
     delete copy.change;
     delete copy.updateRound;
+    delete copy.leftRound;
     delete copy.nicRound;
     delete copy.moves;
     const ticks = Object.entries(project.checklistState).filter(([k]) => !k.startsWith('change.'));

@@ -223,6 +223,7 @@ function Needs({
                     ? (x.card.stale ? p.problemsThen : p.problems)(x.card.problems)
                     : '',
                   x.card.worst,
+                  ...x.card.left,
                   x.card.due > 0 ? p.due(x.card.due) : '',
                   x.card.rounds.length > 0 ? c.begun : '',
                   x.card.change !== null ? t.projects.change.openOf(x.card.change) : '',

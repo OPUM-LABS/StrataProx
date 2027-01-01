@@ -1,3 +1,5 @@
+import { believed } from '../lib/changeNext.ts';
+import { objections } from '../engine/objections.ts';
 import { currentServer } from '../engine/updateRound.ts';
 import { useSyncExternalStore } from 'react';
 import { provenSteps } from '../engine/changeChecks.ts';
@@ -101,7 +103,10 @@ export function storeReads(
 function tickChange(change: Change, at: number, locale: Locale): string[] {
   const { config, servers, backupServer, checklistState, tickSteps, guests } = projectStore.getState(); // prettier-ignore
   const plan = buildChangePlan(config, change, locale, servers, backupServer, guests);
-  const done = (key: string) => isDone(checklistState, key);
+  // A tick the servers speak against is no step that is done: what comes after it waits.
+  const against = objections([...plan.change, ...plan.after], (k) => isDone(checklistState, k), change, config, servers, locale, guests); // prettier-ignore
+  const ticks = believed(checklistState, against);
+  const done = (key: string) => isDone(ticks, key);
   const keys = provenSteps(
     plan,
     change,

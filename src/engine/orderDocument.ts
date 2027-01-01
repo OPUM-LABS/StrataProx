@@ -1,6 +1,7 @@
+import { isYearly } from './budget.ts';
 import { isHomelab } from '../model/derive.ts';
 import { asksDataSsd, ssdClasses } from './ssdWear.ts';
-import { rackOpen, vmsOpen } from './openItems.ts';
+import { rackOpen, subscriptionOpen, vmsOpen } from './openItems.ts';
 import { SERVERS_LINE } from '../model/hardware.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
@@ -28,6 +29,10 @@ export interface OrderRow {
   item: string;
   model: string;
   purpose: string;
+  /** What one costs, in the list for one's own finance department only. */
+  price?: number;
+  /** Paid every year: in a sum of its own. */
+  yearly?: true;
   /** May something else be delivered? */
   swap: 'any' | 'equivalent' | 'exact';
 }
@@ -42,6 +47,8 @@ export interface OrderDocument {
   /** What nobody can order before it is decided. */
   open: string[];
   blocks: { title: string; rows: OrderRow[] }[];
+  /** `EUR, without VAT`: what a price in it is. */
+  money: string;
 }
 
 /** What no line of the list says, and whoever orders has to know: on the page and in every file. */
@@ -52,6 +59,7 @@ export function orderGaps(config: ProjectConfig, locale: Locale): string[] {
     ...(vmsOpen(config) ? [t.load] : []),
     ...(asksDataSsd(config) && !ssdClasses(config).data && !config.meta.running && !isHomelab(config) ? [t.dataClass] : []), // prettier-ignore
     ...(rackOpen(config) ? [t.rack] : []),
+    ...(subscriptionOpen(config) ? [t.subscription] : []),
   ];
 }
 
@@ -69,6 +77,8 @@ export function orderDocument(
   now: Date = new Date(),
   /** What the design check calls critical: with it nobody should order yet. */
   critical: readonly string[] = [],
+  /** With the prices somebody entered: for their own company, never for a dealer. */
+  priced = false,
 ): OrderDocument {
   const M = MESSAGES[locale];
   const t = M.engine.bom.document;
@@ -83,6 +93,8 @@ export function orderDocument(
         ...{ pos: `${no}.${i + 1}`, count, item: M.common.num(l.item) },
         ...{ model: l.model ?? '', purpose: M.common.num(l.reason) },
         ...(each !== undefined ? { each } : {}),
+        ...(isYearly(l) && { yearly: true as const }),
+        ...(priced && config.order?.prices?.[l.key ?? l.id] !== undefined && { price: config.order.prices[l.key ?? l.id]! }), // prettier-ignore
         // A licence is what it is; of the rest, only what has a name can be exactly that.
         swap:
           l.group === 'licences' || config.order?.exact?.[l.key ?? l.id]
@@ -137,7 +149,8 @@ export function orderDocument(
   const day = (d: Date, timeZone?: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
   return {
-    ...{ locale, title: t.title, project: config.meta.name, blocks },
+    ...{ locale, title: priced ? t.titlePrices : t.title, project: config.meta.name, blocks },
+    money: t.money(config.order?.currency ?? 'EUR', config.order?.vat ?? 'open'),
     company: config.report.company.trim(),
     facts: (
       [
@@ -151,10 +164,13 @@ export function orderDocument(
         [t.note, note],
       ] as [string, string | undefined][]
     ).flatMap(([k, v]) => (v ? [[k, v]] : [])),
+    // Two switches ask the same question: once is enough.
     open: [
-      ...critical.map((x) => t.critical(x)),
-      ...wanted.filter((l) => l.open || l.ask).map((l) => `${M.common.num(l.item)}${l.ask ? `: ${l.ask}` : ''}`), // prettier-ignore
-      ...orderGaps(config, locale),
+      ...new Set([
+        ...critical.map((x) => t.critical(x)),
+        ...wanted.filter((l) => l.open || l.ask).map((l) => `${M.common.num(l.item)}${l.ask ? `: ${l.ask}` : ''}`), // prettier-ignore
+        ...orderGaps(config, locale),
+      ]),
     ],
   };
 }
@@ -198,7 +214,8 @@ export function orderXlsx(
     merges.push(`A${rows.length}:C${rows.length}`, `D${rows.length}:F${rows.length}`);
   }
   rows.push({ cells: [] });
-  paragraph(`${t.guide} ${t.check}`);
+  const priced = doc.blocks.some((b) => b.rows.some((r) => r.price !== undefined));
+  paragraph(priced ? t.guidePrices(doc.money) : `${t.guide(doc.money)} ${t.check}`);
   if (doc.open.length > 0) {
     paragraph(t.open, 'warnHead');
     for (const o of doc.open) paragraph(`•  ${o}`, 'warn');
@@ -209,10 +226,12 @@ export function orderXlsx(
     cells: [c.pos, c.count, c.each, c.item, c.model, c.purpose, c.swap, c.article, c.price, c.total].map((value) => ({ value, style: 'head' as const })), // prettier-ignore
   });
   const head = rows.length;
+  const yearly: number[] = [];
   for (const b of doc.blocks) {
     wide(b.title, 'group', 21);
     for (const r of b.rows) {
       const no = rows.length + 1;
+      if (r.yearly) yearly.push(no);
       rows.push({
         cells: [
           { value: r.pos, style: 'cell' },
@@ -223,7 +242,7 @@ export function orderXlsx(
           { value: r.purpose, style: 'cell' },
           { value: t.swap[r.swap], style: 'cell' },
           { style: 'fill' },
-          { style: 'fillPrice' },
+          { ...(r.price !== undefined ? { value: r.price } : {}), style: 'fillPrice' },
           { formula: `IF(I${no}="","",B${no}*I${no})`, style: 'price' },
         ],
         height:
@@ -243,7 +262,17 @@ export function orderXlsx(
       cells: [
         ...Array.from({ length: 8 }, () => ({ style: 'sum' as const })),
         { value: t.sum, style: 'sum' },
-        { formula: `SUM(J${head + 1}:J${rows.length})`, style: 'sum' },
+        { formula: `SUM(J${head + 1}:J${rows.length})${yearly.length > 0 ? `-SUM(${yearly.map((n) => `J${n}`).join()})` : ''}`, style: 'sum' }, // prettier-ignore
+      ],
+      height: 21,
+    });
+  // Paid every year: added to what is paid once it would be a number nobody can use.
+  if (yearly.length > 0)
+    rows.push({
+      cells: [
+        ...Array.from({ length: 8 }, () => ({ style: 'sum' as const })),
+        { value: t.sumYearly, style: 'sum' },
+        { formula: `SUM(${yearly.map((n) => `J${n}`).join()})`, style: 'sum' },
       ],
       height: 21,
     });
@@ -278,7 +307,7 @@ export function orderWord(doc: OrderDocument, brand: Brand | null = null): WordD
       .map((text) => ({ text: `\n${text}` })),
   ];
   const lead: Block[] = [
-    { kind: 'text', text: plain(`${t.guide} ${t.check}`) },
+    { kind: 'text', text: plain(`${t.guide(doc.money)} ${t.check}`) },
     ...(doc.open.length > 0
       ? ([
           { kind: 'note', text: [{ text: t.open, bold: true }] },

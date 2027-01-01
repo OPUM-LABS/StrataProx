@@ -101,7 +101,7 @@ describe('what changed, device by device', () => {
     ).join('\n');
     expect(list).toMatch(/pve\d*.*: Rack 1, units? [\d–]+ → Rack 1, units? 30/);
     expect(list).toMatch(/UPS: 15 min → 5.?000 VA, 15 min, 192\.0\.2\.9/);
-    expect(list).toContain('Switch A:  → core-1');
+    expect(list).toContain('Switch A: Switch A → core-1');
     const rooms = line(changed((c) => void (c.rooms.switches = ['a', 'b'])));
     expect(rooms).toContain('Switch B: room: Room A → Room B');
   });

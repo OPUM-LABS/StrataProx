@@ -175,6 +175,7 @@ export function sharedProject(
   delete data.devices;
   delete data.backupServer;
   delete data.updateRound;
+  delete data.leftRound;
   delete data.nicRound;
   // What comes next is for those who work on it.
   delete data.prepared;

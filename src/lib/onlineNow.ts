@@ -13,18 +13,21 @@ const lastOf = (servers: ProjectData['servers']) =>
  * Servers that came with a change finished after that read: it cannot know them, so they are neither
  * online nor down. Pure.
  */
-export function unreadYet({
+export function unreadNodes({
   config,
   servers,
   history,
-}: Pick<ProjectData, 'config' | 'servers' | 'history'>): number {
+}: Pick<ProjectData, 'config' | 'servers' | 'history'>): number[] {
   // prettier-ignore
   const read = lastOf(servers);
   const at = read ? Date.parse(read.collectedAt) : NaN;
-  if (!read || !(history ?? []).some((h) => Date.parse(h.finishedAt) > at)) return 0;
+  if (!read || !(history ?? []).some((h) => Date.parse(h.finishedAt) > at)) return [];
   const reads = currentReads(servers);
-  return allNodes(config).filter((n) => !reads[n.index] && !read.live.online!.includes(n.hostname)).length; // prettier-ignore
+  return allNodes(config).filter((n) => !reads[n.index] && !read.live.online!.includes(n.hostname)).map((n) => n.index); // prettier-ignore
 }
+/** How many of them there are. */
+export const unreadYet = (p: Pick<ProjectData, 'config' | 'servers' | 'history'>): number =>
+  unreadNodes(p).length;
 
 /**
  * How many servers are online: as last read, without the one that was switched off here since

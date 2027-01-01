@@ -1,3 +1,4 @@
+import { straysOf } from '../../lib/strays.ts';
 import { currentServer } from '../../engine/updateRound.ts';
 import { customerNameOf } from '../../lib/paperCustomer.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
@@ -82,7 +83,7 @@ export function OpenChange({
   // What the target has on another server as well stays.
   const only = leaves ? onlyThere(change.before, leaves.index).filter((id) => onlyThere(config, leaves.index).includes(id)) : []; // prettier-ignore
   /** Out for the work on it, by a maintenance that is still open. */
-  const away = useProject((s) => (s.updateRound?.for === 'maintenance' ? (currentServer(s.updateRound) ?? 0) : 0)); // prettier-ignore
+  const away = useProject((s) => (s.updateRound?.for === 'maintenance' ? (currentServer(s.updateRound) ?? 0) : (straysOf(s)?.node ?? 0))); // prettier-ignore
   const against = useMemo(
     () => objections([...plan.change, ...plan.after], (k) => ticks[k] === true, change, config, servers, locale, guests, away), // prettier-ignore
     [plan, ticks, change, config, servers, locale, guests, away],
@@ -148,7 +149,7 @@ export function OpenChange({
     onFinished(r);
     if (r.ok) {
       const now = pickProjectData(projectStore.getState());
-      const of = now.config.meta.createdAt;
+      const of = projectLibrary().getIndex().activeId;
       news({ cancelled: null, finished: { of, name, next: goesOnAfter(change, now, locale) } });
     }
     window.scrollTo({ top: 0 });
@@ -257,7 +258,7 @@ export function OpenChange({
             const project = structuredClone(pickProjectData(projectStore.getState()));
             cancel(plan.change.filter((s) => ticks[s.key] === true).map((s) => s.title));
             const now = pickProjectData(projectStore.getState());
-            const { createdAt: of } = now.config.meta;
+            const of = projectLibrary().getIndex().activeId;
             news({ finished: null, cancelled: { of, project, after: lookOf(now), next: goesOnAfter(change, now, locale) } }); // prettier-ignore
           }}
         >

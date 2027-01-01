@@ -216,6 +216,8 @@ export const topology: Translation<typeof en> = {
       `Von Ceph abgeschnitten: ${hosts}. Die Ceph-Disks darin fehlen den anderen, und die VMs auf Ceph, die dort laufen, stehen still. Ceph läuft mit den Kopien auf den anderen weiter, und ${mons} von ${all} Monitoren bleiben.`,
     cephCutStops: (hosts) =>
       `Von Ceph abgeschnitten: ${hosts}. Was bleibt, reicht nicht: Ceph steht still und mit ihm jede VM darauf. Steck eines der Ceph-Kabel von dort in einen anderen Switch.`,
+    cephAllRestart:
+      'Auch Ceph steht still: Seine Monitore starten mit den Servern neu, und jede VM darauf wartet, bis genug davon zurück sind.',
     cephWithRestart: (cut, restarts, mons, all, stops) =>
       `${cut ? `Von Ceph abgeschnitten: ${cut}. Gleichzeitig ${restarts.includes(',') ? 'starten' : 'startet'} ${restarts} neu` : `Ceph: ${restarts} ${restarts.includes(',') ? 'starten' : 'startet'} neu`}, damit ${mons === 1 ? 'bleibt' : 'bleiben'} ${mons} von ${all} Monitoren${stops ? '. Das reicht nicht: Ceph steht still und mit ihm jede VM darauf' : ', und ein Teil der Daten hat zu wenige Kopien: Die VMs damit stehen still'}, bis ${restarts} zurück ${restarts.includes(',') ? 'sind' : 'ist'}. Verteil die Kabel von Corosync dort auf zwei Switches.`,
     cephClusterDown: (link) =>
@@ -262,7 +264,7 @@ export const topology: Translation<typeof en> = {
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',
     failedNode: 'ausgefallen',
     redLegend:
-      'Rot, gestrichelt: was dieser Ausfall auf allen Servern lahmlegt. Was nur einer davon verliert, steht im Text.',
+      'Rot, gestrichelt: was dieser Ausfall lahmlegt. Was einzelne Server darüber hinaus verlieren, steht im Text.',
     cutOffNode: 'abgeschnitten',
     noQuorumNode: 'kein Quorum',
     server: {

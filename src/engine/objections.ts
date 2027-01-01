@@ -1,3 +1,5 @@
+import { dataPools } from './poolRepair.ts';
+import { wasSwapped } from './diskSwap.ts';
 import { haMissing, liveGuests } from './guestCompare.ts';
 import { offNow } from './offNow.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -58,6 +60,8 @@ export function objections(
   const say = (s: PlanStep, texts: string[]) => {
     if (texts.length > 0) against[s.key] = t.readSays(texts.join('; ').replace(/\.$/, ''));
   };
+  /** The disk is in once its last step is done; the ones before only look and prepare. */
+  const lastOfRepair = steps.filter((s) => s.id.startsWith('change.repair.')).at(-1)?.id;
   for (const s of done) {
     if (s.maintenance !== undefined)
       say(
@@ -71,6 +75,12 @@ export function objections(
             s,
             wrong(n.index, (l) => l.step?.includes('ceph-osd') === true),
           );
+    const part = change.repair && change.repair.kind !== 'server' && /^change\.repair\.(.+)\.(?:osd|boot|pool)(?:\.|$)/.exec(s.id)?.[1]; // prettier-ignore
+    if (part && s.id === lastOfRepair) {
+      const f = reads[String(change.repair!.node)];
+      const ill = change.repair!.kind === 'pool-disk' && f ? dataPools([f]).find((p) => (!change.repair!.pool || p.name === change.repair!.pool) && !p.well) : undefined; // prettier-ignore
+      say(s, [...(ill ? [t.poolStillIll(ill.name)] : []), ...(wasSwapped(change, f) === false ? [t.sameDisks(part)] : [])]); // prettier-ignore
+    }
     if (/(^|\.)ha\.resources$/.test(s.id)) {
       const noHa = haMissing(guests, liveGuests(reads, target.cluster.nodeCount)?.guests ?? []);
       say(s, noHa.length > 0 ? [MESSAGES[locale].engine.verify.haMissing(noHa.join(', '))] : []);

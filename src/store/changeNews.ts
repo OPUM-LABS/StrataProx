@@ -1,3 +1,4 @@
+import { workOf } from '../lib/withoutReads.ts';
 import { create } from 'zustand';
 import type { ProjectData } from '../model/schema.ts';
 
@@ -22,9 +23,13 @@ interface ChangeNews {
   set: (news: Partial<Pick<ChangeNews, 'finished' | 'cancelled'>>) => void;
 }
 
-/** All of a project but when it was saved: an edit that was taken back leaves it as it was. */
+/**
+ * All of a project but when it was saved, and what a read has written into it: an edit that was taken
+ * back leaves it as it was. Whatever order its parts stand in, which is another one after the page was
+ * loaded: else a mere reload counted as an edit (round 27).
+ */
 export const lookOf = (p: ProjectData): string =>
-  JSON.stringify({ ...p, servers: null, config: { ...p.config, report: null, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
+  workOf({ ...p, config: { ...p.config, report: null as never, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
 
 const KEY = 'strataprox:cancelled-change';
 /** For this window only: after a reload it is still there, and gone with the window. */

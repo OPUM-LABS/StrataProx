@@ -6,7 +6,7 @@ export const markdown: Translation<typeof en> = {
     generated: (app, date) =>
       `Dokumentation eines Proxmox-VE-Clusters in Betrieb · erzeugt von ${app} am ${date}`,
     noSetup:
-      'Dieser Cluster ist in Betrieb. Die Dateien beschreiben, wie er läuft. Die Skripte zum Einrichten neuer Server fehlen absichtlich: Sie würden sein Netzwerk überschreiben.',
+      'Dieser Cluster ist in Betrieb. Die Dateien beschreiben ihn, wie er geplant wurde; was das letzte Lesen der Server anders fand, steht am Anfang von `documentation.md`. Die Skripte zum Einrichten neuer Server fehlen absichtlich: Sie würden sein Netzwerk überschreiben.',
     change: (name) => `Eine Änderung ist offen: „${name}“.`,
     changeText:
       'Die Dateien zeigen den Cluster, wie er heute läuft. Was sich ändern soll, steht im Ordner `change`; folge den Schritten dort der Reihe nach.',

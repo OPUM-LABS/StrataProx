@@ -47,6 +47,7 @@ export const verify: Translation<typeof en> = {
       : `${n} Ceph-Disks in Betrieb, mehr als die ${planned} geplanten`,
   osdsFewer: (n, planned) => `${n} Ceph-Disks in Betrieb, geplant ${planned}`,
   onlineUnknown: 'Welche Server online sind, wurde nicht gelesen',
+  notReadYet: (hosts) => `Neu seit dem letzten Lesen und noch nicht gelesen: ${hosts}`,
   offline: (hosts) => `Nicht online: ${hosts}`,
   address: (roles, ip, iface) => `${roles}: ${ip} auf ${iface}`,
   addressMissing: (roles, ip) => `${roles}: kein Port hat ${ip}`,

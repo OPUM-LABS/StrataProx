@@ -1,3 +1,4 @@
+import { StraysNote } from './StraysNote.tsx';
 import { urgencyOf } from '../../lib/verdict.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { currentReads } from '../../model/serverFacts.ts';
@@ -154,6 +155,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
     <One s={one} alone={list.length === 1} wrong={wrongOn(one.host)} />
   ) : (
     <OperationPage title={t.title} intro={t.intro}>
+      <StraysNote />
       <FormSection id="op-servers" title={t.title}>
         <PhoneTable>
           <table className="w-full min-w-[720px] text-sm">
@@ -307,6 +309,7 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
           </a>
         )}
       </header>
+      <StraysNote node={s.node} />
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {s.guests !== null && !alone && (
           <li>

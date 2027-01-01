@@ -253,7 +253,8 @@ export function failuresThatStop(
   plan: NetworkPlan,
   locale: Locale = 'en',
 ): { title: string; effect: string }[] {
-  return failureOptions(config, plan, locale).flatMap((o) => {
+  // Each server by name: of one alone somebody concludes that the others are no problem (round 27).
+  return failureOptions(config, plan, locale, true).flatMap((o) => {
     const sim = simulateFailure(config, plan, o.scenario, locale);
     if (sim.verdict !== 'outage') return [];
     const effect = sim.effects.filter((e) => e.severity === 'critical').map((e) => e.text).join(' '); // prettier-ignore

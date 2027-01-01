@@ -1,3 +1,4 @@
+import { StraysNote } from './StraysNote.tsx';
 import { onlineNow, unreadYet } from '../../lib/onlineNow.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { countReady, withoutBackups } from '../../engine/readiness.ts';
@@ -228,6 +229,8 @@ function Today({ day }: { day: Day }) {
   const { counts } = evaluation;
   /** Nothing of it is urgent, but it is not finished either. */
   const open: Open[] = [
+    // What somebody has begun on the servers and given up, or left undone: as Home says it.
+    ...day.half.flatMap((x): Open[] => (x.kind === 'left' ? [{ text: t.home.open.left(x.change, x.steps), route: { view: 'change' } }] : x.kind === 'undone' ? [{ text: t.home.open.undone(x.change, x.steps.length), route: { view: 'change' } }] : x.kind === 'leaves' ? [{ text: t.projects.change.swapNext(x.host), route: { view: 'change' } }] : [])), // prettier-ignore
     ...(!doubt && unknown > 0
       ? [{ text: o.open.unknown(unknown), part: 'op-health' as const }]
       : []),
@@ -248,6 +251,7 @@ function Today({ day }: { day: Day }) {
           <p>{o.readBeforeText}</p>
         </Banner>
       )}
+      <StraysNote />
       {quiet && <p className="text-sm">{o.nothingDue}</p>}
       {(unread || (state.stale && !failedAt)) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">

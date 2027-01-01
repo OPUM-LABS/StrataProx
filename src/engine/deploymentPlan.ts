@@ -14,7 +14,7 @@ import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { powerFiles } from './power.ts';
 import { renderClusterScript } from './clusterScript.ts';
-import { renderPbsScript } from './pbsScript.ts';
+import { PBS_SCRIPT_FILENAME, renderPbsScript } from './pbsScript.ts';
 import { currentReads, noGuestsYet, type ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -379,8 +379,10 @@ export function buildDeploymentPlan(
     ...clusterSteps.filter((s) => s.id === 'network.mesh'),
     ...clusterSteps.filter((s) => s.phase !== 'cluster' && s.id !== 'network.mesh'),
   ];
-  const clusterScript = scriptFor(renderClusterScript(config, plan, servers, locale), whose, locale); // prettier-ignore
+  const named = scriptFor(renderClusterScript(config, plan, servers, locale), whose, locale);
   const pbsScript = scriptFor(renderPbsScript(config, plan, locale), whose, locale);
+  // It sends whoever runs it to that one, which has another name in the folder of a customer.
+  const clusterScript = pbsScript ? { ...named, code: named.code.replaceAll(PBS_SCRIPT_FILENAME, pbsScript.filename) } : named; // prettier-ignore
   const cluster = ordered.map((s) => {
     const step = plain(s);
     carriedOut(step, [clusterScript, pbsScript]);

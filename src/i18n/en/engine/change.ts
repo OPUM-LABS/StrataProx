@@ -31,6 +31,7 @@ export const change = {
     },
     /** Something is broken already, so the cluster cannot be healthy. */
     failed: {
+      whereNow: '# each on the server it runs on now:',
       backup: (server: boolean, unsaved = ''): string =>
         `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' Of the failed server, those that run elsewhere by now can be backed up again; for the others the last backup counts.' : ''}${unsaved && ` These have none, or their last one failed: save them now: ${unsaved}.`}`,
       title: 'Check that nothing else is broken',
@@ -103,6 +104,7 @@ export const change = {
     onHost: (host: string) => `# on ${host}:`,
     mon: '# a monitor too, as the cluster has fewer than three',
     osd: (count: number, size: string) => `# once per OSD disk: ${count} × ${size}`,
+    anyFirst: '# on any server:',
     anyServer: '# then on any server:',
     clientsFirst: '# guests before recovery while data moves',
     resume: '# now Ceph moves data onto the new OSDs',
@@ -443,6 +445,9 @@ export const change = {
       `Ceph still misses the disks of the server that was replaced: ${what}. It gets well once the open change has put them in.`,
     stillOut: (host: string) =>
       `${host} is still out: its guests are elsewhere, and Ceph is asked to hold still. End its maintenance first.`,
+    poolStillIll: (pool: string) => `the pool ${pool} still has a missing disk or errors`,
+    sameDisks: (host: string) =>
+      `${host} still has the same disks as when this began, none of them is new`,
     readSays: (what: string) => `The last read of the servers says otherwise: ${what}.`,
     osdsNext: (host: string, has: number, want: number) =>
       `${has} of ${want} planned disks of ${host} are in Ceph: a step of this plan puts them in.`,
@@ -460,6 +465,8 @@ export const change = {
     disk: 'disks',
     storage: 'storage',
     network: 'network',
+    ha: 'high availability',
+    onboot: 'start at boot',
   },
   log: {
     added: (hosts: string) => `Added: ${hosts}`,
@@ -564,15 +571,17 @@ export const change = {
   repair: {
     onHost: (host: string) => `# on ${host}:`,
     swap: '# swap the disk, then:',
-    osdTitle: (host: string) => `Replace the failed OSD on ${host}`,
+    osdTitle: (host: string) => `Replace the Ceph disk (OSD) on ${host}`,
     osdDetail: (host: string) =>
-      `Ceph marks a failed OSD out after ten minutes by itself and makes its copies again on the other disks. Destroy it only once Ceph is back to HEALTH_OK and confirms it is safe, then swap the disk in ${host} and create the new OSD; Ceph fills it in the background.`,
-    osdFind: '# the failed OSD and its ID',
-    osdSerial: '# model and serial number of its disk, as on the label: pull this one and no other',
+      `Ceph first has to make the copies of this disk again on the others: “out” begins with that, and for a failed one Ceph does it by itself after ten minutes. Destroy it only once Ceph is back to HEALTH_OK and confirms it is safe, then swap the disk in ${host} and create the new OSD; Ceph fills it in the background.`,
+    osdFind: '# one that has failed, with its ID; empty = all of them run',
+    osdSerial:
+      '# every disk with its serial number, as on the label, and its OSD: pull that one and no other',
     disksRead: (host: string) =>
       `# the disks of ${host} at the last read (name, size, model, serial number):`,
-    osdOut: '# Ceph does it after ten minutes by itself',
-    osdRecovered: '# wait for HEALTH_OK: the copies made again elsewhere',
+    osdOut: '# only if it is one of this server',
+    osdRecovered:
+      '# wait for HEALTH_OK: the copies are made again elsewhere; one that still runs helps with it',
     osdDestroy: '# if --cleanup fails on the dead disk: without it',
     newDisk: '# the new disk: it has no FSTYPE, and its serial number is on the label',
     osdCreate: '# the new OSD',
@@ -692,6 +701,7 @@ export const change = {
     keptMaybe: 'boot disk, guests may be on it',
     notInUse:
       'Those that run in this Ceph by now are not meant, leave them in: the command below says for each one which Ceph it belongs to.',
+    oneOf: (disks: string) => `and the one of another Ceph, one of ${disks}`,
     lastTitle: (host: string) => `Decide about the disks of ${host} that nobody knows`,
     lastDetail:
       'Before the old server was replaced they were in use, and no read told for what. Look at them on another computer before they are erased or used again: what is on them is there only once.',
@@ -704,9 +714,12 @@ export const change = {
       `The system goes onto the boot disks as before${boot ? ` (${boot})` : ''}${never ? `, never onto one of these: ${never}` : ''}.`,
     zap: '# once for each of them: wipes it, the copies are on the other servers',
     backTitle: (host: string) => `Bring back what was only on ${host}`,
+    backPools:
+      'With the old disks in again: no guest was on them at the last read, so only the pools come back. If one cannot be imported, only what a backup holds is left.',
     backDetail:
       'With the old disks in again: the pools first, then the configuration of the guests that was kept, then the guests. Leave out whoever was restored from a backup meanwhile. If a pool cannot be imported, only the backup is left.',
-    importList: '# lists the pools on the disks that are in again, with their numbers',
+    importList:
+      '# this line alone first: it lists the pools on the disks that are in again, with the numbers asked for above',
     importPool: '# -f, as it was last used by the old installation',
     importOther: (storage: string) =>
       `# ${storage}: its disks are there again; LVM shows up by itself, a directory needs its mount point`,
@@ -959,9 +972,9 @@ export const change = {
       'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move. What only one server can run stands still meanwhile.',
     leaves:
       'the server that leaves is away for good, the others run on. VMs move to them first and keep running; containers restart when they move.',
-    repair: 'what failed is away already. The steps below bring it back and touch nothing else.',
+    repair: 'only what is replaced is away. The steps below bring it back and touch nothing else.',
     repairMore:
-      'what failed is away already. This plan holds more than the repair: the design was edited meanwhile, and those steps touch other servers, too.',
+      'what is replaced is away. This plan holds more than the repair: the design was edited meanwhile, and those steps touch other servers, too.',
     slower:
       'none, but no reason to be careless: guests run on more slowly while disks are swapped, and until the last copy is made one more failure can cost data.',
     guestEdits:

@@ -7,6 +7,8 @@ import {
   type Change,
   type ChangeLog,
   type ProjectConfig,
+  type ProjectData,
+  lastFinished,
 } from '../model/schema.ts';
 import { diffProjects, type ChangeItem } from './changePlan.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -99,4 +101,15 @@ export function logLines(
       : []),
     ...(entry.open ? [`${t.open(entry.open)}${entry.steps?.length ? `: ${entry.steps.join('; ')}` : ''}`] : []), // prettier-ignore
   ];
+}
+
+/**
+ * The server that still has to leave after the first half of a replacement; '' = none. While it is
+ * leaving, the others have moved up in the design: its number is then one that stays (round 27).
+ */
+export function leavingHost(p: Pick<ProjectData, 'config' | 'history' | 'change'>): string {
+  const node = lastFinished(p.history)?.then?.remove;
+  const leaves = p.change !== undefined && p.config.cluster.nodeCount < p.change.before.cluster.nodeCount; // prettier-ignore
+  if (node === undefined || leaves || node > p.config.cluster.nodeCount) return '';
+  return allNodes(p.config).find((n) => n.index === node)?.hostname ?? '';
 }

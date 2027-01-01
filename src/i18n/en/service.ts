@@ -6,6 +6,8 @@ export const service = {
   signOut: 'Sign out',
   leaving: {
     busy: 'Storing the last changes …',
+    lost: (name: string) =>
+      `${name}: what you entered and somebody else changed at the same time; you have not answered yet`,
     stays: (names: readonly string[]) =>
       `StrataProx does not have this yet, only this browser:\n\n${names.map((n) => `• ${n}`).join('\n')}\n\nIt stays in this browser, where others who use it can read it. It waits here until you sign in again yourself, also when somebody else signs in first. All other projects are taken out of this browser.\n\nSign out all the same?`,
     noAnswer:

@@ -37,6 +37,8 @@ import { projectKey, type ProjectLibrary } from './projectLibrary.ts';
 export const SYNC_KEY = `${STORAGE_PREFIX}:sync`;
 /** Work of others that waits for them in this browser. */
 export const WAITS_KEY = `${STORAGE_PREFIX}:waits`;
+/** Values that lost against those of others, until somebody has answered. */
+export const CLASHES_KEY = `${STORAGE_PREFIX}:clashes`;
 /** How often the page asks whether anything changed. */
 export const SYNC_EVERY_MS = 5_000;
 /** How long the page waits after a change before it sends it. */
@@ -104,6 +106,15 @@ interface WaitingItem {
   text: string;
   known?: Known;
   owner?: string;
+  /** It was only in this browser, to be moved in; missing = on its way to the service. */
+  local?: true;
+}
+/** A value that lost against the one of somebody else, until whoever entered it has answered. */
+interface Lost {
+  id: string;
+  name: string;
+  by: string;
+  clashes: Clash[];
 }
 interface Waiting {
   service: string;
@@ -132,6 +143,8 @@ interface SyncState {
   service: string;
   /** Whose copies these are: the next one who signs in here may see others. */
   user?: string;
+  /** As others call them. */
+  shown?: string;
   /** By project, its customer as last told: what is kept of one that is gone stays with them. */
   owners?: Record<string, string>;
 }
@@ -232,6 +245,9 @@ export function createProjectSync({
   onAccess = () => undefined,
   customerForNew = () => null,
   wasOpen = () => null,
+  self = '',
+  onStranger = () => undefined,
+  tellTabs = () => Promise.resolve(),
 }: {
   library: ProjectLibrary;
   storage: StateStorage;
@@ -250,6 +266,12 @@ export function createProjectSync({
   customerForNew?: () => string | null;
   /** The project that was open here when somebody signed out; it is told once. */
   wasOpen?: () => string | null;
+  /** Who this page was made for; '' = no login. */
+  self?: string;
+  /** Somebody else has signed in next door: this page is theirs no more. */
+  onStranger?: () => void;
+  /** Lets the other tabs go before the copies of somebody else are taken away. */
+  tellTabs?: () => Promise<void>;
   /** A VM of this browser got another number. */
   onRenumbered?: (x: Renumbered) => void;
 }) {
@@ -287,9 +309,48 @@ export function createProjectSync({
             renumbered: [...(last.renumbered ?? []), ...(n.renumbered ?? [])],
             lost: [...new Set([...(last.lost ?? []), ...(n.lost ?? [])])],
           }
-        : n;
+        : last?.clashes
+          ? { ...n, clashes: [...last.clashes.filter((c) => !n.clashes?.some((x) => at(x) === at(c))), ...(n.clashes ?? [])] } // prettier-ignore
+          : n;
     show({ notices: [...view.notices.filter((x) => x !== last), next].slice(-MAX_NOTICES) });
+    if (next.kind === 'merged' && next.id && next.clashes?.length) keepLost({ id: next.id, name: next.name, by: next.by ?? '', clashes: next.clashes }); // prettier-ignore
   };
+  /** What lost against others, by who entered it: a notice alone is gone with the page (round 27). */
+  const losses = (): Record<string, Lost[]> => {
+    try {
+      const all: unknown = JSON.parse(String(storage.getItem(CLASHES_KEY)));
+      return typeof all === 'object' && all !== null ? (all as Record<string, Lost[]>) : {};
+    } catch {
+      return {};
+    }
+  };
+  const mine = () => readState()?.user ?? '';
+  const myLosses = (): Lost[] => losses()[mine()] ?? [];
+  function setLosses(list: Lost[]) {
+    const all = { ...losses(), [mine()]: list };
+    if (list.length === 0) delete all[mine()];
+    if (Object.keys(all).length > 0) storage.setItem(CLASHES_KEY, JSON.stringify(all));
+    else storage.removeItem(CLASHES_KEY);
+  }
+  const keepLost = (x: Lost) => {
+    const at = (c: Clash) => c.path.join('/');
+    const before = myLosses().find((y) => y.id === x.id)?.clashes ?? [];
+    const clashes = [...before.filter((c) => !x.clashes.some((y) => at(y) === at(c))), ...x.clashes].slice(-50); // prettier-ignore
+    setLosses([...myLosses().filter((y) => y.id !== x.id), { ...x, clashes }]);
+  };
+  let told = false;
+  /** After the page was loaded again: what nobody has answered yet is said once more. */
+  function tellLosses() {
+    if (told) return;
+    told = true;
+    for (const x of myLosses())
+      if (
+        library.list().some((p) => p.id === x.id) &&
+        !view.notices.some((n) => n.kind === 'merged' && n.id === x.id)
+      )
+        // prettier-ignore
+        notice({ kind: 'merged', variant: '', ...x });
+  }
   /** The open project as last sent or taken. */
   const last = new Map<string, ProjectData>();
   /** By project, the version it cannot be read or is not taken in. */
@@ -803,12 +864,15 @@ export function createProjectSync({
    * Somebody else signed in here: the copies of the one before are none of their business. What was
    * never sent is there only once, so it is put aside until its owner signs in here again.
    */
-  function forgetOther(s: SyncState) {
+  async function forgetOther(s: SyncState) {
+    // Else they saw the projects go one by one, and said that somebody had deleted them (round 27).
+    await tellTabs();
     const user = s.user ?? '';
     const items = onlyHere(acknowledged(s)).flatMap(({ id }): WaitingItem[] => {
       const text = storage.getItem(projectKey(id));
       const known = s.known[id];
-      return typeof text === 'string' ? [{ id, text, ...(known && { known }), ...(s.owners?.[id] && { owner: s.owners[id] }) }] : []; // prettier-ignore
+      const owner = library.list().find((p) => p.id === id)?.customer ?? s.owners?.[id];
+      return typeof text === 'string' ? [{ id, text, ...(known && { known }), ...(owner && { owner }), ...(s.local.includes(id) && { local: true as const }) }] : []; // prettier-ignore
     });
     for (const id of ids()) library.drop(id);
     remembered = null;
@@ -817,7 +881,7 @@ export function createProjectSync({
     s.owners = {};
     if (items.length > 0 && user) {
       setWaiting({ ...waiting(), [user]: { service: s.service, items } });
-      notice({ kind: 'waits', name: user, variant: String(items.length) });
+      notice({ kind: 'waits', name: s.shown || user, variant: String(items.length) });
     }
   }
 
@@ -826,12 +890,13 @@ export function createProjectSync({
     const all = waiting();
     const mine = s.user ? all[s.user] : undefined;
     if (!mine || mine.service !== s.service) return;
-    for (const { id, text, known, owner } of mine.items) {
+    for (const { id, text, known, owner, local } of mine.items) {
       const read = parseProjectFile(text);
       if (!read.ok || !library.put(id, read.project).ok) continue;
       // As it was then: the service puts it together with what others did meanwhile.
       if (known) s.known[id] = known;
-      else if (!s.known[id] && !s.local.includes(id)) s.local.push(id);
+      // A new one was on its way to the service, and goes on by itself; only what had to be moved in waits.
+      else if (local && !s.known[id] && !s.local.includes(id)) s.local.push(id);
       if (owner) s.owners = { ...s.owners, [id]: owner };
     }
     setWaiting(omit(all, s.user!));
@@ -879,17 +944,24 @@ export function createProjectSync({
         const list = await listed();
         // A page of before an update would cut off what the new one stores.
         if (build && list.build && list.build !== build) return show({ status: 'outdated' });
+        if (self && list.me && list.me.name !== self) {
+          left = true;
+          library.close();
+          return onStranger();
+        }
         let before = readState();
         if (before?.user && list.me && before.user !== list.me.name) {
-          forgetOther(before);
+          await forgetOther(before);
           before = null;
           looked = '';
         }
         const known = before?.service === list.service;
         if (known) await repair(before!, list);
         const s = known ? before! : await begin(list);
-        if (list.me && s.user !== list.me.name) {
+        const shown = list.me?.shown ?? list.me?.name;
+        if (list.me && (s.user !== list.me.name || s.shown !== shown)) {
           s.user = list.me.name;
+          if (shown) s.shown = shown;
           // Whose the copies are has to be known however little happens after this.
           writeState(s);
         }
@@ -903,6 +975,7 @@ export function createProjectSync({
         await fetchChanges(s);
         goBack(s);
         noStandIn(s);
+        tellLosses();
         showProblems();
         show({ status: 'synced', problem: '' });
       } catch (e) {
@@ -996,6 +1069,8 @@ export function createProjectSync({
         /** False = the service did not answer, or is another one: nobody can say what it has. */
         reached: there !== null,
         stays: () => onlyHere(there).map((p) => p.name),
+        /** Projects in which a value of theirs lost, and they have not answered. */
+        lost: () => myLosses().map((x) => x.name),
         forget(): string[] {
           const stay = onlyHere(there);
           const ids = stay.map((p) => p.id);
@@ -1019,7 +1094,15 @@ export function createProjectSync({
       library.close();
     },
     dismissNotices(which: (n: SyncNotice) => boolean = () => true) {
-      show({ notices: view.notices.filter((n) => !which(n)) });
+      const gone = view.notices.filter(which);
+      show({ notices: view.notices.filter((n) => !gone.includes(n)) });
+      const ids = gone.flatMap((n) => (n.kind === 'merged' && n.id ? [n.id] : []));
+      if (ids.length > 0) setLosses(myLosses().filter((x) => !ids.includes(x.id)));
+    },
+    /** Their own value counts after all: it is lost no more. */
+    answered(id: string, clash: Clash) {
+      const at = clash.path.join('/');
+      setLosses(myLosses().map((x) => (x.id === id ? { ...x, clashes: x.clashes.filter((c) => c.path.join('/') !== at) } : x)).filter((x) => x.clashes.length > 0)); // prettier-ignore
     },
   };
 }

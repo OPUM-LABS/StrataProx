@@ -31,7 +31,7 @@ export const lineHelp: Translation<typeof en> = {
     offlineOut: {
       means:
         'Dieser Server wird gerade ersetzt, das macht eine offene Änderung. Mit seiner alten Konfiguration kann er dem Cluster schaden.',
-      todo: 'Lass ihn aus, und mach im Änderungsplan weiter.',
+      todo: 'Solange er nicht neu installiert ist, lass ihn aus. Neu installiert und noch nicht im Cluster, ist es richtig so: Mach im Änderungsplan weiter.',
     },
     linksDown: {
       means:

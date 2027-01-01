@@ -344,7 +344,8 @@ export function createProjectLibrary(
         if (stored?.projects.some((p) => p.id === mine)) index = { ...stored, activeId: mine };
         else if (stored?.away?.includes(mine)) {
           // What is half typed belongs to the one that is gone, and to no other.
-          taken(store.getState().config.meta.name, mine);
+          // An empty one that only stood in is nobody's loss.
+          if (!isUntouched(pickProjectData(store.getState()))) taken(store.getState().config.meta.name, mine); // prettier-ignore
           storage.removeItem(projectKey(mine));
           index = stored;
           store.place.key = projectKey(stored.activeId);

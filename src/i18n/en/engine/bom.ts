@@ -16,7 +16,10 @@ export const bom = {
     licences: 'Licences and subscriptions',
     own: 'Own lines',
   },
-  csvHeader: ['group', 'count', 'per server', 'item', 'model', 'reason'],
+  csvHeader: [
+    ...['group', 'count', 'per server', 'item', 'model', 'reason'],
+    ...['article no.', 'unit price'],
+  ],
   isThere: (what: string) => `already there: ${what}`,
   servers: 'Proxmox VE server',
   upgrades: (n: number, hosts: string) => `${n} of them for ${hosts}, already there with less`,
@@ -262,7 +265,8 @@ export const bom = {
   perSocket: (servers: number, cpus: number | null) =>
     `one per CPU socket: ${servers} server${servers === 1 ? '' : 's'}${cpus === null ? '' : ` × ${cpus}`}`,
   perBackupServer: 'one per backup server',
-  listPrice: (price: string) => `${price} per year (list price, net)`,
+  listPrice: (price: string, all: string) =>
+    `${price}${all ? ' each' : ''} per year, list price without VAT${all ? `; ${all} in all` : ''}`,
   /** Instead of the texts above, in the document for the sales department (forSales). */
   sales: {
     servers: 'Server',
@@ -317,14 +321,19 @@ export const bom = {
     address: 'Delivery address',
     deliverBy: 'Deliver by',
     note: 'Note',
-    guide:
-      'Every line says what is needed. The columns for article number and price are for you to fill in.',
+    titlePrices: 'Parts with prices',
+    money: (currency: string, vat: 'open' | 'with' | 'without') =>
+      `${currency}${vat === 'open' ? '' : vat === 'with' ? ', with VAT' : ', without VAT'}`,
+    guide: (money: string) =>
+      `Every line says what is needed. The columns for article number and price are for you to fill in: the price of one piece in ${money}.`,
+    guidePrices: (money: string) =>
+      `For your own company, not for a dealer: the prices entered in StrataProx, each for one piece, in ${money}. What has none is missing in the sums.`,
     check:
       'Please check with the manufacturer that the parts fit together, e.g. with its configurator.',
-    open: 'Still open: please ask before you order',
-    servers: (n: number) => (n === 1 ? '1 server with' : `${n} identical servers, each with`),
+    open: 'Still open: please say so in your quotation, or ask us',
+    servers: (n: number) => (n === 1 ? '1 server with' : `${n} identical servers, together`),
     serversOf: (type: string, n: number) =>
-      `Server type ${type}: ${n === 1 ? '1 server with' : `${n} identical servers, each with`}`,
+      `Server type ${type}: ${n === 1 ? '1 server with' : `${n} identical servers, together`}`,
     parts: 'Parts for servers that are there already',
     changeParts: 'Servers and parts',
     own: 'More',
@@ -342,7 +351,8 @@ export const bom = {
       price: 'Unit price',
       total: 'Total',
     },
-    sum: 'Sum',
+    sum: 'Paid once',
+    sumYearly: 'Per year',
     swap: {
       any: 'anything that matches',
       equivalent: 'equivalent is fine',
@@ -352,7 +362,9 @@ export const bom = {
       load: 'Nobody has said yet which VMs are to run, so nobody knows whether the servers are large enough.',
       dataClass:
         'The class of the SSDs for the VMs is open: consumer, or enterprise with power-loss protection?',
-      rack: 'Rails, power cables and power strips are not in this order: nobody has said whether there is a rack.',
+      subscription:
+        'Whether subscriptions for Proxmox are wanted, and which level, is not decided yet.',
+      rack: 'Rails, power cables and power strips are not in this list: nobody has said whether there is a rack.',
     },
     page: 'Page',
     disclaimer: 'Counts and descriptions come from the plan; no warranty that they are complete.',

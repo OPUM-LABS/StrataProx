@@ -81,7 +81,9 @@ function Device({ device: d, faces }: { device: DeviceFace; faces: readonly Swit
       color: known.get(String(x))?.color ?? 'currentColor',
       tag: x === 'native' ? '–' : String(x),
       // Without a number as well, but on a switch of its own.
-      name: known.get(String(x))?.names.filter((n) => config.network.oob.placement !== 'separate' || n !== T.wizard.network.oobNetwork).join(', ') ?? '', // prettier-ignore
+      name: known.get(String(x))?.names.filter((n) => config.network.oob.placement !== 'separate' || n !== T.wizard.network.oobNetwork)
+        // Corosync is between the servers only, whichever VLAN it has no number in.
+        .filter((n) => n !== T.common.labels.trafficRole.corosync0 && n !== T.common.labels.trafficRole.corosync1).join(', ') ?? '', // prettier-ignore
       untagged: x === v!.untagged,
     }));
   };

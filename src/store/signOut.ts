@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { forgetNetworks } from '../lib/guideChoices.ts';
-import { logout, onSignedOutElsewhere, SIGNED_OUT, tellTabs, toLogin } from '../lib/service.ts';
+import { logout, me, onSignedOutElsewhere, SIGNED_OUT, tellTabs, toLogin } from '../lib/service.ts';
 import { FORGET, FORGET_IN_TAB, WAS_OPEN_KEY } from './browserKeys.ts';
 import { TAB_KEY } from './place.ts';
 import { BACKUP_KEY } from './projectStore.ts';
+import { SYNC_KEY } from './projectSync.ts';
 import { serviceProjects } from './serviceProjects.ts';
 
 /**
@@ -55,7 +56,7 @@ export async function signOut(): Promise<void> {
     const sync = serviceProjects();
     const leaving = sync ? await Promise.race([sync.leaving(), wait(PATIENCE_MS)]) : null;
     const t = MESSAGES[currentLocale()].service.leaving;
-    const stays = leaving?.stays() ?? [];
+    const stays = [...(leaving?.stays() ?? []), ...(leaving?.lost() ?? []).map(t.lost)];
     const stay = !leaving?.reached || (stays.length > 0 && !window.confirm(t.stays(stays)));
     // Also where the login was over already, such as after a restart: whoever signs out means it.
     if (stay || !(await logout())) {
@@ -75,7 +76,26 @@ export async function signOut(): Promise<void> {
 }
 
 /** Signed out in another tab of this browser: this one has to let go as well. */
-onSignedOutElsewhere(() => {
+onSignedOutElsewhere((other) => {
   leaveTab();
-  toLogin();
+  if (other) void afterTheOther();
+  else toLogin();
 });
+
+/**
+ * Somebody else has signed in next door: nothing of this page is theirs. It is loaded again once the
+ * copies are out of the browser; any sooner it would see them go, and say that they were deleted.
+ */
+async function afterTheOther(): Promise<void> {
+  document.documentElement.style.visibility = 'hidden';
+  const whose = () => {
+    try {
+      return (JSON.parse(String(localStorage.getItem(SYNC_KEY))) as { user?: string } | null)?.user;
+    } catch {
+      return undefined;
+    }
+  };
+  for (let n = 0; n < 50 && whose() === me.name; n++) await wait(100);
+  await wait(TABS_MS);
+  window.location.reload();
+}

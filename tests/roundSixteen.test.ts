@@ -87,7 +87,7 @@ describe('a dead server with guests on its own disks', () => {
     expect(line(/^mkdir -p/)).toBeLessThan(line(/pvecm delnode/));
     // Never without the copy.
     expect(leave.filter((l) => /rm -r/.test(l))).toEqual([
-      expect.stringMatching(/^test -d \/root\/.*-guests\/qemu-server && rm -r /),
+      expect.stringMatching(/^diff -r .*-guests\/qemu-server && diff -r .*-guests\/lxc && rm -r /),
     ]);
     expect(leave.join('\n')).toContain(`${archive.id}.conf`);
     const disks = steps[at(`change.repair.${host}.disks`)]!;

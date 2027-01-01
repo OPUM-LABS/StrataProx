@@ -5,6 +5,8 @@ export const service: Translation<typeof en> = {
   signOut: 'Abmelden',
   leaving: {
     busy: 'Die letzten Änderungen werden gespeichert …',
+    lost: (name) =>
+      `${name}: was du eingegeben hast und jemand anders gleichzeitig geändert hat; du hast noch nicht geantwortet`,
     stays: (names) =>
       `Das hat StrataProx noch nicht, nur dieser Browser:\n\n${names.map((n) => `• ${n}`).join('\n')}\n\nEs bleibt in diesem Browser, wo es andere lesen können, die ihn benutzen. Es wartet hier, bis du dich selbst wieder anmeldest, auch wenn sich vorher jemand anderes anmeldet. Alle anderen Projekte werden aus diesem Browser entfernt.\n\nTrotzdem abmelden?`,
     noAnswer:

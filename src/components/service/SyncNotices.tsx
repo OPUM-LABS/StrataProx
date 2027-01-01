@@ -28,7 +28,7 @@ export function SyncNotices({ notices }: { notices: readonly SyncNotice[] }) {
       {old.length > 0 && (
         <Banner
           tone="info"
-          title={t.noticeTitle}
+          title={old.every((n) => n.kind === 'waits') ? t.waitsTitle : t.noticeTitle}
           onDismiss={() => serviceProjects()?.dismissNotices((n) => old.includes(n))}
         >
           {old.map((n, i) => (
@@ -124,6 +124,7 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
     if (!next) return;
     next.config.meta.updatedAt = new Date().toISOString();
     projectLibrary().put(n.id!, next);
+    serviceProjects()?.answered(n.id!, c);
     setTaken([...taken, c]);
   };
   return (

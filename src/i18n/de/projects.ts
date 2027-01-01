@@ -251,6 +251,7 @@ export const projects: Translation<typeof en> = {
       ...{
         prepared: 'Vorbereitete Änderungen',
         updateRound: 'Update-Runde',
+        leftRound: 'Gäste, die nicht auf ihrem Server sind',
         nicRound: 'Namen der Netzwerkkarten',
       },
       ...{ restoreTests: 'Tests der Backups', ready: 'Bereit für einen Verlust' },
@@ -268,6 +269,8 @@ export const projects: Translation<typeof en> = {
       plain: 'ungetaggt',
       rows: (name) => `${name}: Reihenfolge der Ports`,
       ...{ oneRow: 'eine Reihe', fromTop: 'von oben links', fromBelow: 'von unten links' },
+      untagged: 'ungetaggt',
+      tagged: 'getaggt',
       port: (name, port) => `${name}, Port ${port}`,
       cables: 'Kabel',
       moved: (n) => `${n} an einem anderen Platz`,
@@ -427,6 +430,7 @@ export const projects: Translation<typeof en> = {
     unreadable: (names) => `Diese Seite kann nicht lesen: ${names}`,
     unreadableText:
       'Sie wurden von einem neueren StrataProx gespeichert oder sind beschädigt. Die anderen Projekte funktionieren wie gewohnt.',
+    waitsTitle: 'Jemand anders hat in diesem Browser gearbeitet',
     noticeTitle: 'Anderswo geändert',
     dismiss: 'Verstanden',
     localTitle: (n) =>
@@ -1376,7 +1380,7 @@ export const projects: Translation<typeof en> = {
       facts: 'Was anders ist',
       fate: {
         failed: 'ausgefallen',
-        disk: 'läuft, eine Disk ist ausgefallen',
+        disk: 'läuft, eine seiner Disks wird ersetzt',
         stays: 'bleibt',
         new: 'neu',
         gone: 'geht',

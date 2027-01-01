@@ -1,5 +1,5 @@
+import { rackOpen } from '../openItems.ts';
 import { orderGaps } from '../orderDocument.ts';
-import { routinesOf, localDay } from '../../lib/routines.ts';
 import { designOnly } from '../designOnly.ts';
 import { namedNics } from '../../model/nicNames.ts';
 import { asOneOpen } from '../haveAnswers.ts';
@@ -707,7 +707,8 @@ function pageBrings(c: Context): Block[] {
   // Two columns have no room for it, but whoever decides has to know it.
   const { replicaLoss } = MESSAGES[c.locale].engine.report.failures;
   const alone = switchCount(c.config) > 1 ? aloneItems(c) : [];
-  const accepted = c.evaluation.findings.filter((f) => f.status === 'accepted').map((f) => f.title);
+  // By name: else somebody reads that all of it was accepted, where it is one pool (round 27).
+  const accepted = c.evaluation.findings.filter((f) => f.status === 'accepted').map((f) => `${f.title}${itemNames(f)}`); // prettier-ignore
   return [
     text(brings),
     table(
@@ -754,7 +755,7 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
     // Whoever decides by this sum has to know whether the tax comes on top.
-    ...(b.once.length > 0 ? [text([t.vat[config.order?.vat ?? 'open'], b.netList && t.netList, b.whole && !running && t.whole].filter(Boolean).join(' '))] : []), // prettier-ignore
+    ...(b.once.length > 0 ? [text([t.vat[config.order?.vat ?? 'open'], b.netList && t.netList, b.whole && !running && t.whole, b.double && !running && t.double].filter(Boolean).join(' '))] : []), // prettier-ignore
     ...(running
       ? []
       : [
@@ -764,6 +765,8 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
               config.backup.offsiteCopy &&
                 usesPbs(config) &&
                 config.backup.pbsSubscription !== 'none',
+              rackOpen(config) && !config.racks,
+              powerPlan(config) === null,
               // Somebody has entered it on the list: then it is in the sum.
               !(config.order?.own ?? []).some((o) => /install|einbau|montage/i.test(`${o.item} ${o.reason}`)), // prettier-ignore
             ),
@@ -1533,7 +1536,7 @@ function handover(c: Context): Block[] {
   const points = openPoints(c, Date.now());
   const day = (at: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(at));
-  const own = new Set((config.operations.own ?? []).map((o) => `step:${o.id}`));
+  const own = new Set((config.operations.own ?? []).map((o) => `own:${o.id}`));
   const tips = evaluation.findings.filter((f) => f.status === 'open' && f.severity === 'info').length; // prettier-ignore
   // Filing the documents is no check; they are in the list of what is handed over.
   const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
@@ -1547,22 +1550,13 @@ function handover(c: Context): Block[] {
     running || project.deployed?.complete ? t.given.projectOnly : t.given.project,
     noRemote(c) ? t.given.passwordsRoot : t.given.passwords,
     // Nobody signs for a second factor that no read has found.
-    ...(config.security.admins.length ? [securityConcept(config, plan, evaluation, locale).some((x) => x.planned.includes(MESSAGES[locale].engine.report.security.planned.secondFactor)) ? t.given.accounts : t.given.accountsPlain] : []), // prettier-ignore
+    ...(config.security.admins.length ? [securityConcept(config, plan, evaluation, locale).some((x) => x.planned.includes(MESSAGES[locale].engine.report.security.planned.secondFactor)) ? t.given.accounts : answerOf(config, 'secondFactor') === 'no' ? t.given.accountsNo : t.given.accountsPlain] : []), // prettier-ignore
     ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
     ...(licences ? [t.given.licences] : []),
     ...(config.windows.vms ? [t.given.windows] : []),
     plan.derived.hasBackup ? t.given.routines : t.given.routinesOnly,
     t.given.contacts,
   ];
-  /** StrataProx asks about these when the record is signed: then whoever signs reads them as well. */
-  const ready = project.ready ?? {};
-  const away = !running ? [] : [
-    ...(!ready.sheet ? [t.away.sheet] : []),
-    ...(!ready.file ? [t.away.file] : []),
-    ...(!ready.notes ? [t.away.notes] : []),
-    ...(plan.derived.usesPbs && config.backup.encrypt && !ready.key ? [t.away.key] : []),
-  ]; // prettier-ignore
-  const never = !running ? [] : routinesOf(c.deployment().operate, project.routinesDone, localDay(), project.taskLog).filter((x) => x.every && !x.last && x.state !== 'waits' && !isDone(project.checklistState, x.step.key)).map((x) => x.step.title); // prettier-ignore
   return [
     text(running ? r.handover : t.intro),
     ...(project.recordSigned
@@ -1592,7 +1586,7 @@ function handover(c: Context): Block[] {
       ? [text(t.untested), list(untested.map((x) => `${x.title}: ${x.effect}`))]
       : []),
     heading(2, t.openTitle),
-    points.length + away.length + never.length > 0
+    points.length > 0
       ? wide(
           table(
             t.openHead,
@@ -1603,12 +1597,7 @@ function handover(c: Context): Block[] {
                 t.kinds[p.kind],
                 p.who || blank,
                 p.until ? day(`${p.until}T12:00:00`) : blank,
-              ])
-              // With a line for who and until when, as every other open point has one.
-              .concat(
-                away.map((x) => [t.notAway(x), t.kinds.missing, blank, blank]),
-                never.map((x) => [t.neverDone(x), t.kinds.step, blank, blank]),
-              ),
+              ]),
           ),
           [60, 14, 14, 12],
         )
@@ -1812,12 +1801,19 @@ function costs({ config, locale }: Context): Block[] {
     dateStyle: 'long',
     timeZone: 'UTC',
   }).format(new Date(PRICES_AS_OF));
+  const own = budget(
+    config,
+    billOfMaterials(config, planNetwork(config), locale, { prices: false }),
+  );
+  // Somebody has entered what the offer says: two papers with two sums need a word about it.
+  const offer = own.perYear > 0 && ['pve-subscription', 'pbs-subscription'].some((id) => config.order?.prices?.[id] !== undefined); // prettier-ignore
   return [
     table(t.costsHead, [
       ...rows,
       [[{ text: t.costsTotal, bold: true }], '', '', [{ text: euro(perYear), bold: true }]],
     ]),
     text(t.costsNote(asOf)),
+    ...(offer ? [text(t.costsOffer(money(own.perYear, own.currency, locale)))] : []),
   ];
 }
 

@@ -1,3 +1,4 @@
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { localDay } from '../../lib/routines.ts';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
@@ -11,7 +12,14 @@ import { InlineCode } from '../ui/InlineCode.tsx';
 const label = 'flex flex-col gap-1 text-[13px] font-medium';
 
 /** Who sees to each open point, and until when: the record prints it. */
-export function OpenPoints({ points }: { points: readonly OpenPoint[] }) {
+export function OpenPoints({
+  points,
+  more = false,
+}: {
+  points: readonly OpenPoint[];
+  /** With a field for one StrataProx does not know. */
+  more?: boolean;
+}) {
   const t = useT().output.export.handover.points;
   const save = useProject((s) => s.setOpenPoint);
   const [who, setWho] = useState('');
@@ -117,6 +125,39 @@ export function OpenPoints({ points }: { points: readonly OpenPoint[] }) {
           </li>
         ))}
       </ul>
+      {more && <AddPoint />}
     </div>
+  );
+}
+
+/** What only people know, such as keys that somebody still has to bring. */
+function AddPoint() {
+  const t = useT().output.export.handover.points;
+  const save = useProject((s) => s.saveTask);
+  const [title, setTitle] = useState('');
+  const mayEdit = useMayEdit();
+  if (!mayEdit) return null;
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save({ title: title.trim(), text: '', commands: '', every: null, start: null, who: '' });
+        setTitle('');
+      }}
+    >
+      <label className={`${label} min-w-0 flex-1 basis-64`}>
+        {t.more}
+        <input
+          value={title}
+          maxLength={120}
+          onChange={(e) => setTitle(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <Button type="submit" disabled={!title.trim()}>
+        {t.add}
+      </Button>
+    </form>
   );
 }

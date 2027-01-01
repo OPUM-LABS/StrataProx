@@ -341,6 +341,7 @@ function Costs({ lines }: { lines: BomLine[] }) {
   const updateReport = useProject((s) => s.updateReport);
   const b = budget(config, lines);
   const sum = (n: number) => money(n, b.currency, locale);
+  const without = config.order?.vat === 'with' ? c.listWithout : c.listPrice;
   const rows: [string, string][] = [
     ...b.once.map((g): [string, string] => [names[g.group], sum(g.sum)]),
     ...(b.once.length ? [[c.once, sum(b.onceTotal)] as [string, string]] : []),
@@ -363,6 +364,11 @@ function Costs({ lines }: { lines: BomLine[] }) {
           label: c.vatIs[x || 'open'],
         }))}
       />
+      {b.double && (
+        <Banner tone="warning" title={c.double}>
+          <p>{c.doubleText}</p>
+        </Banner>
+      )}
       {rows.length > 0 && (
         <dl className="grid max-w-md grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 text-sm">
           {rows.map(([name, value]) => (
@@ -388,7 +394,7 @@ function Costs({ lines }: { lines: BomLine[] }) {
                   b.missing.length <= 4 ? b.missing.map((l) => l.item).join('; ') : '',
                 )
               : '',
-          b.listEuro > 0 ? c.listPrice(money(b.listEuro, 'EUR', locale)) : '',
+          b.listEuro > 0 ? without(money(b.listEuro, 'EUR', locale)) : b.netList ? c.netIn : '',
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -486,14 +492,12 @@ function Line({
       className={`@container py-2 ${part ? 'pl-4' : ''} ${l.there ? 'opacity-70' : ''}`}
     >
       <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 @lg:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,13rem)_auto]">
-        <span className="pt-1 text-right font-mono text-sm tabular-nums">
-          {part ? l.each : l.count} ×
-        </span>
+        <span className="pt-1 text-right font-mono text-sm tabular-nums">{l.count} ×</span>
         <div className="min-w-0 pt-1">
           <p className={`text-sm ${part ? '' : 'font-medium'}`}>{item}</p>
           <p className={muted}>
             {part
-              ? [o.inEach(l.count), l.needs].filter(Boolean).join('; ')
+              ? [o.inEach(l.each!), l.needs].filter(Boolean).join('; ')
               : t.common.num(l.reason)}
           </p>
         </div>
@@ -509,7 +513,13 @@ function Line({
             />
           )}
           {!l.there && prices && (
-            <Price line={l.key ?? l.id} item={item} yearly={isYearly(l)} count={l.count} />
+            <Price
+              line={l.key ?? l.id}
+              id={l.id}
+              item={item}
+              yearly={isYearly(l)}
+              count={l.count}
+            />
           )}
           {l.model && l.group !== 'licences' && <Exact line={l.key ?? l.id} item={item} />}
         </div>
@@ -568,11 +578,14 @@ function ServersThere() {
 /** What one costs, as the user was told. */
 function Price({
   line,
+  id = line,
   item,
   yearly = false,
   count,
 }: {
   line: string;
+  /** The line whatever its size. */
+  id?: string;
   item: string;
   yearly?: boolean;
   count: number;
@@ -582,6 +595,8 @@ function Price({
   const o = useT().output.order;
   const price = useProject((s) => s.config.order?.prices?.[line]);
   const set = useProject((s) => s.setOrderPrice);
+  /** Entered before its size or kind was another one: gone without a word it is missing in the sum. */
+  const was = useProject((s) => (price === undefined ? Object.entries(s.config.order?.prices ?? {}).find(([k]) => k !== line && (k === id || k.startsWith(`${id}|`)))?.[1] : undefined)); // prettier-ignore
   return (
     <>
       <ValidatedInput
@@ -593,6 +608,11 @@ function Price({
         ariaLabel={o.priceAria(item)}
         className="mt-1.5 text-xs"
       />
+      {was !== undefined && (
+        <Button className="mt-1 px-2! py-1! text-xs!" onClick={() => set(line, was)}>
+          {o.priceWas(money(was, currency, locale))}
+        </Button>
+      )}
       {price !== undefined && count > 1 && (
         <p className={`mt-0.5 ${muted}`}>{o.lineTotal(money(price * count, currency, locale))}</p>
       )}

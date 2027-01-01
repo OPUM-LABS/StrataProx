@@ -201,6 +201,14 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
           go: () => goToElement(toHash({ view: 'change' }), ['[data-section="change-history"]']),
           label: next.show,
         };
+      case 'strays': {
+        const { guests, host, node } = item.strays;
+        return {
+          ...{ tone: 'warn', title: open.strays(guests.length, host) },
+          text: open.straysText(guests.map((g) => g.name || String(g.id)).join(', ')),
+          ...{ go: to({ view: 'servers', node }), label: next.show },
+        };
+      }
       case 'left':
       case 'leaves':
         return {
@@ -442,7 +450,7 @@ function Facts({ data }: { data: HomeData }) {
     {
       ...{ title: t.common.steps.network.title, route: step('network') },
       // The line is of the design; what the servers have can be less.
-      lines: [rail.network, read && facts.ports !== null && f.portsRead(facts.ports)],
+      lines: [rail.network, read && facts.ports !== null && f.portsRead(facts.ports), read && day.differs > 0 && t.output.operation.open.against(day.differs)], // prettier-ignore
     },
     {
       ...{ title: t.common.steps.backup.title, route: read ? { view: 'loss' } : step('backup') },

@@ -632,6 +632,7 @@ export const wizard: Translation<typeof en> = {
       storageShared: 'Speicher teilt sich den VM-Link',
       fullMesh: 'Full Mesh für den Speicher',
       switchRedundant: 'Übersteht einen Switch-Ausfall',
+      switchPartly: 'Die VMs überstehen einen Switch-Ausfall, der Rest nur teilweise',
       oobPorts: (ports) => `${ports} ${ports === 1 ? 'Port' : 'Ports'} für die Fernwartung`,
       oobSeparate: 'Konsole und Strom bleiben erreichbar, wenn ein Cluster-Switch ausfällt',
       oobShared: 'Ein Switch-Ausfall nimmt auch die Konsole der Server daran mit',
@@ -1730,6 +1731,7 @@ ${
           `Sie kommen in den Job ${id}, der ${n === 1 ? '1 Gast' : `${n} Gäste`} sichert: ${schedule}, auf ${storage}. Die anderen darin bleiben.`,
         make: (schedule, storage) =>
           `Sie erhalten einen eigenen Job, ${schedule}, auf ${storage}, denn die anderen Jobs lassen sie aus.`,
+        asCounted: 'wie Proxmox VE zählt',
         tooSmall: (free) => `Das passt nicht: Dort sind ${free} frei.`,
         fits: (free) => `Dort sind ${free} frei.`,
         room: (tb, storage) =>

@@ -1,6 +1,16 @@
+import { changedSince } from './changeGuests.ts';
+import { wasSwapped } from './diskSwap.ts';
 import { offNow } from './offNow.ts';
 import type { Guest } from '../model/guests.ts';
-import { haMissing, liveGuests, netName, netsApart, sameKind, wasThere } from './guestCompare.ts';
+import {
+  checkGuest,
+  haMissing,
+  liveGuests,
+  netName,
+  netsApart,
+  sameKind,
+  wasThere,
+} from './guestCompare.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { deleteCopy, testCopies } from './testCopy.ts';
@@ -467,7 +477,8 @@ export function provenSteps(
       return back(host) && moved.length > 0 && moved.every((id) => everybody.some((g) => g.id === id && g.node === host)) && runs(idsOf(/^(?:qm|pct) start (\d+)/)); // prettier-ignore
     }
     host = part(/^repair\.(.+)\.osd$/);
-    if (host) return osdsUp(host) === planned(host) && newest.live.cephHealth === 'HEALTH_OK';
+    // As many as before run before it as well: only another disk in the server proves it.
+    if (host) return wasSwapped(change, reads[String(indexOf(host))]) === true && osdsUp(host) === planned(host) && newest.live.cephHealth === 'HEALTH_OK'; // prettier-ignore
     host = part(/^upgrade\.(pve\S*|.+)$/);
     const upgraded = host && indexOf(host) ? reads[String(indexOf(host))] : undefined;
     if (upgraded) return Number(upgraded.pveVersion.split('.')[0]) === target.meta.pveVersion;
@@ -602,7 +613,14 @@ export function notAsPlanned(
     if (!there || !sameKind(g, there)) return [];
     return netsApart(g, there, networks).map(({ wanted, real }) => ({ state: 'fail', text: `${g.name || g.id}: ${t.network(netName(wanted), netName(real))}` })); // prettier-ignore
   });
-  const noHa = haMissing(planned, live);
+  // What this change wants of a VM and the server does not have; the rest of them is not its matter.
+  const edited = change.guests ? changedSince(planned, change.guests) : new Set<number>();
+  for (const g of planned.filter((x) => edited.has(x.id) && !x.draft))
+    for (const d of checkGuest(g, live, locale).differences) vms.push({ state: 'fail', text: `${g.name || g.id}: ${d}` }); // prettier-ignore
+  const noHa = haMissing(
+    planned.filter((g) => !edited.has(g.id)),
+    live,
+  );
   if (noHa.length > 0) vms.push({ state: 'fail', text: MESSAGES[locale].engine.verify.haMissing(noHa.join(', ')) }); // prettier-ignore
   return {
     mine: [

@@ -1,3 +1,4 @@
+import { unreadNodes } from '../../lib/onlineNow.ts';
 import { useMemo } from 'react';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
@@ -34,9 +35,14 @@ export function DesignCheckView() {
   const network = useMemo(() => planNetwork(state.config), [state.config]);
   const out = useProject((s) => outNow(s.updateRound ?? s.nicRound));
   const replacing = change?.repair?.kind === 'server' ? change.repair.node : 0;
+  const history = useProject((s) => s.history);
   const report = useMemo(
-    () => verifyServers(state.config, network, state.servers, locale, { out, replacing }),
-    [state, network, locale, out, replacing],
+    () =>
+      verifyServers(state.config, network, state.servers, locale, {
+        ...{ out, replacing },
+        newer: unreadNodes({ config: state.config, servers: state.servers, history }),
+      }),
+    [state, network, locale, out, replacing, history],
   );
   const read = report.oldest !== '';
   const last = useProject((s) => lastFinished(s.history));

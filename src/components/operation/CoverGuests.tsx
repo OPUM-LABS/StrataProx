@@ -119,7 +119,10 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
           </p>
           {gb > 0 && (
             <p className="text-sm font-medium">
-              {t.room(all.common.num(formatTb((gb * 2 ** 30) / 1e12)), way.job.storage)}{' '}
+              {t.room(
+                `${all.common.num(formatTb((gb * 2 ** 30) / 1e12))} (${all.common.num(String(gb))} GB, ${t.asCounted})`,
+                way.job.storage,
+              )}{' '}
               {free === null
                 ? t.look
                 : (gb * 2 ** 30 > free ? t.tooSmall : t.fits)(

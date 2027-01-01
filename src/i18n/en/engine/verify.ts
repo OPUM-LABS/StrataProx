@@ -48,6 +48,7 @@ export const verify = {
       : `${n} Ceph disks in use, more than the ${planned} planned`,
   osdsFewer: (n: number, planned: number) => `${n} Ceph disks in use, planned ${planned}`,
   onlineUnknown: 'Which servers are online was not read',
+  notReadYet: (hosts: string) => `New since the last read, and not read yet: ${hosts}`,
   offline: (hosts: string) => `Not online: ${hosts}`,
   address: (roles: string, ip: string, iface: string) => `${roles}: ${ip} on ${iface}`,
   addressMissing: (roles: string, ip: string) => `${roles}: no interface has ${ip}`,

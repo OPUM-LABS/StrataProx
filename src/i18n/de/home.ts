@@ -64,6 +64,13 @@ export const home: Translation<typeof en> = {
     toDesign: 'Die ganze Prüfung der Planung',
     toOperation: 'Zum Betrieb',
     plan: 'Als Nächstes im Bereitstellungsplan',
+    strays: (n, host) =>
+      `${n === 1 ? '1 Gast' : `${n} Gäste`} von ${host} ${n === 1 ? 'ist' : 'sind'} nicht wieder dort`,
+    straysText: (names) =>
+      `Für die Arbeit daran verschoben oder heruntergefahren, bevor die Runde aufgegeben wurde: ${names}.`,
+    strayOff: 'aus',
+    straysBack: 'Sie zurückholen',
+    straysStay: 'Sie bleiben, wo sie sind',
     left: (change, n) =>
       `„${change}“ wurde abgebrochen, und ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht`,
     leftText:
@@ -78,7 +85,7 @@ export const home: Translation<typeof en> = {
     waits: (name, until) => `Die Änderung „${name}“ wartet bis ${until}`,
   },
   facts: {
-    portsRead: (n) => `laut Planung; nur ${n} pro Server gelesen`,
+    portsRead: (n) => `in der Planung; nur ${n} Ports pro Server gelesen`,
     byDesign: (what) => `Laut Planung: ${what}`,
     title: 'Auf einen Blick',
     planned: 'So ist es geplant',

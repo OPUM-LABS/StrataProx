@@ -988,15 +988,15 @@ export function billOfMaterials(
 
   // ---- Proxmox subscriptions, with their list price
   const lic = licensing(config);
-  const priced = (reason: string, eur: number) =>
-    prices ? `${reason}; ${t.listPrice(formatEuro(eur, locale))}` : reason;
+  const priced = (reason: string, eur: number, n: number) =>
+    prices ? `${reason}; ${t.listPrice(formatEuro(Math.round(eur / n), locale), n > 1 ? formatEuro(eur, locale) : '')}` : reason; // prettier-ignore
   if (lic.pve.choice !== 'none')
     add(
       'pve-subscription',
       'licences',
       lic.sockets,
       t.subscription('Proxmox VE', TIER_NAME[lic.pve.choice]),
-      priced(t.perSocket(lic.servers, lic.socketsPerServer), lic.pve.perYear),
+      priced(t.perSocket(lic.servers, lic.socketsPerServer), lic.pve.perYear, lic.sockets),
     );
   if (lic.pbs && lic.pbs.choice !== 'none')
     add(
@@ -1004,7 +1004,7 @@ export function billOfMaterials(
       'licences',
       1,
       t.subscription('Proxmox Backup Server', TIER_NAME[lic.pbs.choice]),
-      priced(t.perBackupServer, lic.pbs.perYear),
+      priced(t.perBackupServer, lic.pbs.perYear, 1),
     );
 
   // ---- Windows Server: core licences and client access licences
@@ -1067,12 +1067,15 @@ export function bomCsv(
     t.csvHeader,
     toOrder(lines).map((l) => [
       ...[
-        t.groups[l.group],
+        // “Own lines” says nothing to a dealer.
+        l.group === 'own' ? t.document.own : t.groups[l.group],
         l.count,
         l.each ?? l.perServer?.join(', ') ?? '',
         l.item,
         l.model ?? '',
         l.reason,
+        // To fill in, as the page says.
+        ...['', ''],
       ],
     ]),
   )}`;

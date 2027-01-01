@@ -11,7 +11,7 @@ export interface StepCommands {
 }
 
 const LOOKS = [
-  /^ceph (-s|osd (tree|metadata|perf)\b)/,
+  /^ceph (-s|osd (ls-tree|tree|metadata|perf)\b)/,
   /^ha-manager status\b/,
   /^journalctl\b/,
   /^ls -l\b/,
@@ -26,7 +26,7 @@ const LOOKS = [
   /^vmstat\b/,
   /^zpool status\b/,
 ];
-const ACTS = [/^ceph mon remove\b/, /^ceph osd (un)?set noout$/, /^ceph osd purge\b/, /^mkdir /, /^mv /, /^proxmox-boot-tool /, /^pvecm (add|delnode)\b/, /^sgdisk /, /^shutdown /, /^tar /, /^zpool replace\b/]; // prettier-ignore
+const ACTS = [/^ceph mon remove\b/, /^ceph osd (un)?set noout$/, /^ceph osd (out|purge|safe-to-destroy)\b/, /^pveceph (install|osd create)\b/, /^mkdir /, /^mv /, /^proxmox-boot-tool /, /^pvecm (add|delnode)\b/, /^sgdisk /, /^shutdown /, /^tar /, /^zpool replace\b/]; // prettier-ignore
 
 const is = (kinds: readonly RegExp[]) => (code: string) => kinds.some((k) => k.test(code));
 

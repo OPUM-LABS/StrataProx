@@ -2344,6 +2344,11 @@ const PlainChangeSchema = z.object({
   repair: RepairSchema.optional(),
   known: KnownDeadSchema.optional(),
   /**
+   * Serial numbers of the disks in that server when the repair of one began: only a new one among
+   * them proves that it was replaced. Missing = not read, or begun before this was kept.
+   */
+  had: z.array(z.string().max(128)).max(512).optional(),
+  /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the
    * target. Cancelling puts it back in its place.
    */
@@ -2759,6 +2764,8 @@ export const ProjectDataSchema = z.preprocess(
     /** What the backup server said about itself when it was last read. */
     backupServer: BackupServerFactsSchema.optional(),
     updateRound: UpdateRoundSchema.optional(),
+    /** A round that was given up with guests still on other servers (lib/strays.ts). */
+    leftRound: UpdateRoundSchema.optional(),
     nicRound: NicRoundSchema.optional(),
     restoreTests: RestoreTestsSchema.optional(),
     /** VMs that move here from another platform. */

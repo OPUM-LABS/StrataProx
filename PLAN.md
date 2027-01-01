@@ -1131,6 +1131,20 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What round twenty-seven found** (asked 2027-01-01). Eight testers; the pretend Ceph refuses to give
+  up a disk too early now. Ceph disk: the block stops a disk that still runs, a number of another server does
+  nothing, and the step is done only when a disk with another serial number is in the server (`had` in the
+  change, `src/engine/diskSwap.ts`). Maintenance given up: the guests that are still elsewhere are remembered
+  with the way back (`leftRound`, `src/lib/strays.ts`). The server that leaves is never another one
+  (`leavingHost` in `src/engine/changeLog.ts`). One computer, several people: the other tab lets go before the
+  copies of somebody else are taken away, a value that lost against another is said until it is answered
+  (`CLASHES_KEY`), a new project goes on its way by itself. Changes: VMs that differ count, a reload is no edit
+  (`lookOf` in `src/store/changeNews.ts`), a cancelled one stands on Today as well. Prices: no list price without
+  VAT among those with it, yearly apart from once, a list with prices for the own company. Handover: a person and
+  a day for everything open, kept when a server leaves, and points of one's own. Failures: without a majority
+  everything restarts, Ceph too. Tests in `tests/roundTwentyEight.test.ts` and `tests/signOut.test.ts`. Left: see
+  the closing message of that day, above all several backups at once, a test that is only half passed, how full
+  the backup server is in the papers, and three switches at the start of a project.
 - ✅ **What round twenty-six found** (asked 2027-01-01). Eight testers with pretend servers.
   Commands: a Ceph disk is destroyed only once Ceph says it is safe, a pool or volume group only when
   no guest has a disk on it, and a disk that belongs to another Ceph is named in every step

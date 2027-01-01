@@ -238,7 +238,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
           {t.repair}
         </Button>
         <div className="w-full">
-          <OpenPoints points={points} />
+          <OpenPoints points={points} more />
         </div>
       </div>
     ),

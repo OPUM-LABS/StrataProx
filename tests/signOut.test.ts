@@ -36,6 +36,7 @@ function setup() {
   const api: ProjectApi = {
     list: async () => up(() => projects.list()),
     get: async (id) => up(() => projects.get(id)),
+    revision: async (id, revision) => up(() => projects.revision(id, revision)),
     save: async (id, base, text, tag) =>
       up(() => {
         const r = projects.save(id, base, text, { tag });
@@ -48,7 +49,12 @@ function setup() {
   return { projects, net, api };
 }
 /** A browser; with `data` of another one, the same browser after the page was loaded again. */
-function browser(api: ProjectApi, data: Record<string, string> = {}, was: string | null = null) {
+function browser(
+  api: ProjectApi,
+  data: Record<string, string> = {},
+  was: string | null = null,
+  page: { self?: string; onStranger?: () => void; tellTabs?: () => Promise<void>; customerForNew?: () => string } = {}, // prettier-ignore
+) {
   const storage = {
     getItem: (k: string) => data[k] ?? null,
     setItem: (k: string, v: string) => void (data[k] = v),
@@ -59,7 +65,7 @@ function browser(api: ProjectApi, data: Record<string, string> = {}, was: string
   const now = () => new Date((tick += 1000));
   const store = createProjectStore(storage, now);
   const lib = createProjectLibrary(store, storage, () => crypto.randomUUID(), now);
-  const sync = createProjectSync({ library: lib, storage, api, variantName: (n) => `${n} (here)`, wasOpen: () => [was, (was = null)][0]! }); // prettier-ignore
+  const sync = createProjectSync({ library: lib, storage, api, variantName: (n) => `${n} (here)`, wasOpen: () => [was, (was = null)][0]!, ...page }); // prettier-ignore
   return { data, store, lib, sync };
 }
 /** Two projects the service has, both also in this browser; “Second” is open. */
@@ -186,7 +192,7 @@ describe('somebody else at the same browser', () => {
   /** The same service, for whoever is signed in. */
   const as = (api: ProjectApi, name: string): ProjectApi => ({
     ...api,
-    list: async () => ({ ...(await api.list()), me: { name, role: 'admin' } as never }),
+    list: async () => ({ ...(await api.list()), me: { name, role: 'admin' } as never, customers: [{ id: 'own', name: 'Our own', right: 'edit' }] as never }), // prettier-ignore
   });
   it('sees nothing of an edit that was not sent, and its owner gets it back', async () => {
     const { projects, net, api, a } = await two();
@@ -211,6 +217,72 @@ describe('somebody else at the same browser', () => {
     expect(sent.map((p) => p.name)).toEqual(['Second']);
     expect(projects.list().projects).toHaveLength(2);
     expect(a.data[WAITS_KEY]).toBeUndefined();
+  });
+
+  it('lets the other tab go first, which is no longer theirs', async () => {
+    const { api, a } = await two();
+    const ruben = browser(as(api, 'ruben'), a.data, null, { self: 'ruben' });
+    await ruben.sync.pass();
+    // Anna signs in next door: the page of Ruben finds out with its next look, and touches nothing.
+    let gone = 0;
+    const left = browser(as(api, 'anna'), a.data, null, { self: 'ruben', onStranger: () => gone++ }); // prettier-ignore
+    const before = JSON.stringify(a.data);
+    await left.sync.pass();
+    left.store.getState().updateCluster({ nodeCount: 9 });
+    expect(gone).toBe(1);
+    expect(JSON.stringify(a.data)).toBe(before);
+    expect(left.sync.view().notices).toEqual([]);
+    // The tab of Anna tells the others before it takes the first copy away.
+    let seen = -1;
+    const anna = browser(as(api, 'anna'), a.data, null, { self: 'anna', tellTabs: async () => void (seen = anna.lib.list().length) }); // prettier-ignore
+    await anna.sync.pass();
+    expect(seen).toBe(2);
+  });
+
+  it('a new project that was on its way goes on by itself', async () => {
+    const { projects, net, api, a } = await two();
+    const ruben = browser(as(api, 'ruben'), a.data, null, { customerForNew: () => 'own' });
+    await ruben.sync.pass();
+    net.down = true;
+    ruben.lib.create();
+    ruben.store.getState().updateMeta({ name: 'Third' });
+    await ruben.sync.pass();
+    net.down = false;
+    const anna = browser(as(api, 'anna'), a.data);
+    await anna.sync.pass();
+    (await anna.sync.leaving()).forget();
+    const back = browser(as(api, 'ruben'), a.data);
+    await back.sync.pass();
+    await back.sync.pass();
+    expect(back.sync.view().local).toEqual([]);
+    expect(projects.list().projects.map((p) => p.name).sort()).toEqual(['First', 'Second', 'Third']); // prettier-ignore
+  });
+
+  it('says again what lost against somebody else, until it is answered', async () => {
+    const { api, a } = await two();
+    const ruben = browser(as(api, 'ruben'), a.data);
+    await ruben.sync.pass();
+    const anna = browser(as(api, 'anna'));
+    await anna.sync.pass();
+    const id = ruben.lib.list().find((p) => p.name === 'Second')!.id;
+    anna.lib.switchTo(id);
+    anna.store.getState().updateCluster({ nodeCount: 5 });
+    await anna.sync.pass();
+    ruben.lib.switchTo(id);
+    ruben.store.getState().updateCluster({ nodeCount: 7 });
+    await ruben.sync.pass();
+    await ruben.sync.pass();
+    const lost = (b: typeof ruben) => b.sync.view().notices.filter((n) => n.kind === 'merged').flatMap((n) => n.clashes ?? []).map((c) => c.mine); // prettier-ignore
+    expect(lost(ruben)).toEqual([7]);
+
+    const again = browser(as(api, 'ruben'), a.data);
+    await again.sync.pass();
+    expect(lost(again)).toEqual([7]);
+    expect((await again.sync.leaving()).lost()).toEqual(['Second']);
+    again.sync.dismissNotices();
+    const later = browser(as(api, 'ruben'), a.data);
+    await later.sync.pass();
+    expect(lost(later)).toEqual([]);
   });
 
   it('a login that is over can be ended for this browser as well', async () => {

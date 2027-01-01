@@ -324,7 +324,7 @@ export const output: Translation<typeof en> = {
     notYet: 'Nach den Schritten davor',
     blanks: {
       more: (n, planned) =>
-        `${n} Disks, und ${planned === 1 ? 'es fehlt noch 1' : `es fehlen noch ${planned}`}: Die anderen sind schon in Ceph, gehören zu einem anderen oder enthalten etwas anderes. Schau zuerst die Liste auf dem Server an und lass diese weg.`,
+        `${n} Disks, und ${planned === 1 ? 'es fehlt noch 1' : `es fehlen noch ${planned}`}: Die anderen sind schon in Ceph, gehören zu einem anderen oder enthalten etwas anderes. Schau zuerst die Liste auf dem Server an und lass diese weg. Bis dahin werden die Befehle nicht ausgefüllt.`,
       fewer: (n, planned) =>
         `${n} von ${planned} fehlenden Disks: Solange die anderen fehlen, bleibt Ceph kleiner als geplant.`,
       unclear: (example) =>
@@ -557,10 +557,11 @@ export const output: Translation<typeof en> = {
     like: (model, size, disk) => `wie ${disk}: ${model}, ${size}`,
     show: 'Liste zeigen',
     fileName: 'anfrage',
+    fileNamePrices: 'preise',
     open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
     openText: 'Zu entscheiden oder nachzufragen, bevor jemand bestellt.',
     decide: 'Entscheiden',
-    inEach: (total) => `in jedem Server; ${total} insgesamt`,
+    inEach: (each) => `${each} in jedem Server`,
     model: 'Modell (freiwillig)',
     modelAria: (item) => `Modell für: ${item}`,
     wholeServer:
@@ -577,6 +578,11 @@ export const output: Translation<typeof en> = {
       currency: 'Währung',
       once: 'Einmalig',
       perYear: 'Pro Jahr',
+      listWithout: (sum) => `dazu ${sum} pro Jahr für die Subscriptions, Listenpreis ohne MwSt.`,
+      netIn: 'Die Subscriptions stehen mit dem Listenpreis darin, ohne MwSt.',
+      double: 'Die Server sind vielleicht doppelt gezählt',
+      doubleText:
+        'Die Server haben einen Preis und einige ihrer Teile auch. Ist es der Preis des ganzen Servers, lass die Preise seiner Teile leer.',
       listPrice: (sum) => `dazu ${sum} pro Jahr für die Subscriptions, Listenpreis in Euro`,
       none: 'Noch kein Preis eingetragen.',
       missing: (n, all, names) =>
@@ -650,12 +656,14 @@ export const output: Translation<typeof en> = {
       ],
     ] as [string, string][],
     orders: 'Kunde (wer bestellt)',
+    priceWas: (sum) => `${sum} galt für eine andere Grösse: Stimmt der Preis noch?`,
     lineTotal: (sum) => `${sum} zusammen`,
     contact: 'Kontakt',
     contactHint: 'Für Fragen, mit Telefonnummer oder E-Mail.',
     deliverBy: 'Lieferung bis',
     address: 'Lieferadresse',
     note: 'Hinweis',
+    excelPrices: 'Excel mit den Preisen, für die eigene Firma',
     excel: 'Excel herunterladen',
     word: 'Word herunterladen',
     changeNote: 'Kunde, Lieferadresse und Datum trägst du hier ein:',
@@ -694,7 +702,7 @@ export const output: Translation<typeof en> = {
       'operate.ceph-health':
         'Ceph ist HEALTH_OK, jedes OSD macht mit, und es hat noch den Platz, sich von einem Ausfall zu erholen',
       'operate.disk-health':
-        'Jede SSD meldet sich gesund, ohne Fehler und nicht abgenutzt, und jeder ZFS-Pool ist online ohne Fehler. Festplatten und Disks hinter einem RAID-Controller sagen es nicht, mit einer davon bleibt die Aufgabe bei dir',
+        'Jede SSD meldet sich gesund, ohne Fehler und nicht abgenutzt, und jeder ZFS-Pool ist online ohne Fehler. Disks hinter einem RAID-Controller sagen es nicht, auch keine, die nie gefragt wurde; mit einer davon bleibt die Aufgabe bei dir',
       'operate.capacity': 'Der RAM der laufenden Gäste passt auf die Server ohne den grössten',
     },
     proofText: (what) => `StrataProx erledigt das selbst, wenn das Lesen zeigt: ${what}.`,
@@ -1114,6 +1122,8 @@ export const output: Translation<typeof en> = {
       getToday: 'Eines von heute herunterladen, ohne Unterschrift',
       scanFile: '6-unterschriebenes-protokoll',
       points: {
+        more: 'Ein weiterer offener Punkt, den StrataProx nicht kennt',
+        add: 'Aufnehmen',
         who: 'Wer',
         until: 'Bis wann',
         settled: 'Ist erledigt',

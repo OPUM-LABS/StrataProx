@@ -76,6 +76,7 @@ export const report: Translation<typeof en> = {
     anAddress: 'eine der geplanten Adressen',
     dnsOther: 'DNS-Server: ein anderer als geplant',
     broken: 'Defekt, oder bald anzuschauen',
+    critical: 'Kritisch nach der Planung: berechnet, nicht auf den Servern gesehen',
     missing: 'In diesem Dokument, aber nicht auf den Servern',
     missingText:
       'Das Dokument beschreibt die Installation, wie sie geplant wurde. Das letzte Lesen der Server fand diese Unterschiede:',
@@ -189,12 +190,16 @@ export const report: Translation<typeof en> = {
         `${host}: Welche Gäste darauf laufen, ist nicht bekannt, denn seit seinem Beitritt wurden die Server nicht gelesen. Lies sie in StrataProx und druck dieses Blatt neu.`,
       cephBack: 'Ist er zurück, zuerst warten, bis `ceph -s` HEALTH_OK meldet.',
       broken: (ceph) =>
-        `Ist er endgültig defekt, ausgeschaltet und ohne Strom lassen und mit den Schritten in StrataProx unter „Änderung“ ersetzen. Ohne StrataProx, auf einem laufenden Server: ${ceph ? '`ceph osd purge <ID> --yes-i-really-mean-it` für jede seiner Disks, `ceph mon remove <ALT>`, dann ' : ''}\`pvecm delnode <ALT>\`. Auf dem neuen, mit der gleichen Version: \`pvecm add <ADRESSE EINES LAUFENDEN SERVERS>\`.`,
+        `Ist er endgültig defekt, ausgeschaltet und ohne Strom lassen und mit den Schritten in StrataProx unter „Änderung“ ersetzen. Ohne StrataProx, auf einem laufenden Server: ${ceph ? '`ceph osd ls-tree <ALT>` zeigt die Nummern seiner Disks, `ceph osd purge <ID> --yes-i-really-mean-it` für jede davon, `ceph mon remove <ALT>`, dann ' : ''}\`pvecm delnode <ALT>\`. Auf dem neuen, mit der gleichen Version: \`pvecm add <ADRESSE EINES LAUFENDEN SERVERS>\`${ceph ? ', `pveceph install`, dann `pveceph osd create /dev/<DISK>` für jede seiner Disks für Ceph' : ''}.`,
       reinstall: 'Ist er endgültig defekt: reparieren oder Proxmox VE neu installieren.',
       restoreAll: 'Den Backup-Speicher wieder hinzufügen und die Gäste daraus wiederherstellen.',
       osdFind:
-        'Die Disk finden: `ceph osd tree down` zeigt die Nummer ihres OSD und den Server, `ceph osd metadata <ID>` ihre Seriennummer (device_ids). Kommt keine Antwort, die Etikette der Disk mit der technischen Dokumentation vergleichen, Kapitel „Inventar“.',
+        'Die Disk finden: `ceph osd tree down` zeigt ihr OSD und den Server, `ceph osd metadata <ID>` die Seriennummer (device_ids). Ohne Antwort: die Etikette mit der technischen Dokumentation vergleichen, „Inventar“.',
       osdWait: 'Warten, bis `ceph -s` HEALTH_OK meldet: Dann sind alle Kopien wieder vollständig.',
+      oneOsd:
+        'Eine nach der anderen, mit den Schritten in StrataProx unter „Änderung“. Ohne StrataProx: `ceph osd out <ID>`, auf HEALTH_OK warten, dann auf seinem Server `ceph osd safe-to-destroy <ID> && pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup`, die Disk tauschen und `pveceph osd create /dev/<NEUE-DISK>`.',
+      restoreHow: (storage) =>
+        `Wiederherstellen: links ${storage ? `der Speicher ${storage}` : 'der Speicher mit den Backups'} → Backups → Wiederherstellen (Restore), mit freier VM ID.`,
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
       poolBeside: (pools) =>
@@ -522,8 +527,10 @@ export const report: Translation<typeof en> = {
     },
     netList: 'Die Subscriptions stehen mit dem Listenpreis von Proxmox darin, ohne MwSt.',
     whole: 'Der Preis eines Servers gilt für alles, was darin ist.',
-    notIncluded: (windows, offsite, installation) =>
-      `Nicht enthalten: Strom${installation ? ', Installation durch andere' : ''}${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
+    double:
+      'Die Server haben einen Preis und einige ihrer Teile auch. Gilt der erste für den ganzen Server, sind die Teile doppelt in dieser Summe.',
+    notIncluded: (windows, offsite, rack, ups, installation) =>
+      `Nicht enthalten: Strom${rack ? ', Schienen, Stromkabel und Steckdosenleisten (ob es ein Rack gibt, hat niemand gesagt)' : ''}${ups ? ', eine USV (keine ist geplant)' : ''}${installation ? ', Installation durch andere' : ''}${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
     today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
     moving: {
       time: (from, to, line) =>
@@ -1023,6 +1030,7 @@ export const report: Translation<typeof en> = {
     kinds: {
       change: 'offen',
       broken: 'offen',
+      own: 'offen',
       missing: 'offen',
       nobody: 'offen',
       test: 'offen',
@@ -1039,6 +1047,8 @@ export const report: Translation<typeof en> = {
     testFailed: (title) => `Test nicht bestanden: ${title}`,
     elsewhere: (tips, open) =>
       `Nicht in dieser Liste: ${[tips > 0 && (tips === 1 ? '1 Empfehlung' : `${tips} Empfehlungen`), open > 0 && (open === 1 ? '1 Punkt, den niemand bestätigt hat' : `${open} Punkte, die niemand bestätigt hat`)].filter(Boolean).join(' und ')}. Die vollständige Dokumentation nennt sie.`,
+    leaves: (host) =>
+      `Der neue Server ist da, und ${host}, den er ersetzt, muss den Cluster noch verlassen`,
     away: {
       sheet: 'das Notfallblatt auf Papier',
       file: 'die Rettungsdatei',
@@ -1062,6 +1072,7 @@ export const report: Translation<typeof en> = {
       passwords: 'Passwörter der Server (root) und ihrer Fernwartung',
       accounts: 'Administratorkonten mit zweitem Faktor',
       accountsPlain: 'Administratorkonten (ein zweiter Faktor ist nicht bestätigt)',
+      accountsNo: 'Administratorkonten (nicht alle mit zweitem Faktor)',
       backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',
       licences: 'Subscription-Schlüssel und ihre Ablaufdaten',
       windows: 'Nachweis der Windows-Server-Lizenzen und CALs, mit ihren Schlüsseln',
@@ -1082,6 +1093,8 @@ export const report: Translation<typeof en> = {
   noReview: 'Alle Prüfungen bestanden.',
   costsHead: ['Produkt', 'Stufe', 'Menge', 'Pro Jahr'],
   costsTotal: 'Summe',
+  costsOffer: (sum) =>
+    `Das sind Listenpreise. Nach den Preisen auf der Bestellliste sind es ${sum} pro Jahr.`,
   costsNote: (date) =>
     `Listenpreise ohne Mehrwertsteuer, Stand ${date}. Hardware, Installation und weitere Software sind nicht enthalten.`,
   perCpu: (cpus) => `${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'}`,

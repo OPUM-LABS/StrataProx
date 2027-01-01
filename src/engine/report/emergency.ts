@@ -219,6 +219,12 @@ function lostWith(c: Context): string[] {
   });
 }
 
+/** The storage the backups are on, as the servers call it; '' = several, or not told. */
+const backupStore = ({ project }: Context): string => {
+  const all = new Set(Object.values(currentReads(project.servers ?? {})).flatMap((f) => (f.stored ?? []).filter((s) => s.guests.length > 0).map((s) => s.storage))); // prettier-ignore
+  return all.size === 1 ? [...all][0]! : '';
+};
+
 /** `happens`: what the chapter “When something fails” says, by the name of the failure. */
 export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[] {
   const e = texts(c);
@@ -248,7 +254,7 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   };
 
   if (!cluster)
-    add(f.theServer, [t.smoke, look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
+    add(f.theServer, [t.smoke, look, t.reinstall, plan.derived.hasBackup && t.restoreAll, plan.derived.hasBackup && t.restoreHow(backupStore(c))]); // prettier-ignore
   else {
     const then = afterLoss(config, planStorages(config)[0]!);
     // Those on a storage every server reaches start there, whatever the main one is.
@@ -291,7 +297,7 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
     add(
       f.dataDisk,
       ceph
-        ? [t.osdFind, t.osdWait, t.oneDisk, pools.length > 0 && t.poolBeside(pools.join(', '))]
+        ? [t.osdFind, t.osdWait, t.oneOsd, pools.length > 0 && t.poolBeside(pools.join(', '))]
         : [t.zfsFind, t.zfsReplace, t.oneDisk],
     );
   if (storage.bootDisk === 'zfs-mirror' && !c.open.has('bootDisk'))
@@ -306,7 +312,14 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
     c.open.has('ups') || config.power.ups === 'none' ? t.powerOff : c.running && powerProof(c.project) !== 'passed' ? t.powerUnsure : t.powerUps, // prettier-ignore
     t.powerBack(e.on.title),
   ]);
-  if (plan.derived.hasBackup) add(f.data, [t.isolate, t.keepBackups, t.restoreNew, t.passwords]);
+  if (plan.derived.hasBackup)
+    add(f.data, [
+      t.isolate,
+      t.keepBackups,
+      t.restoreNew,
+      t.restoreHow(backupStore(c)),
+      t.passwords,
+    ]);
   return out;
 }
 

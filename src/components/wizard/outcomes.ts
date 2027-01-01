@@ -1,3 +1,4 @@
+import { storageWays } from '../../engine/switchFailure.ts';
 import { besideStorage, storageSharedOn } from '../../engine/networkUse.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { planForNode } from '../../engine/networkGenerator.ts';
@@ -98,6 +99,9 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     );
   }
   if (plan.mesh) ports.push({ tone: 'good', text: o.fullMesh });
+  else if (storageLinks.length > 0 && storageWays(config, plan).length > 0)
+    // On several ports, and not all of them with the VMs: said as the line above it says it.
+    ports.push({ tone: 'neutral', text: storageWays(config, plan).map((w) => `${w.roles.map((r) => t.common.labels.trafficRole[r]).join(', ')}: ${w.withVms ? t.engine.summary.values.withVms(w.link) : w.link}`).join('; ') }); // prettier-ignore
   else if (storageLinks.length > 0) {
     ports.push(
       apart
@@ -109,15 +113,15 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   }
 
   const switches: Outcome[] = [];
+  const verdicts = networkSwitches(config).map((index) => simulateFailure(config, plan, { kind: 'switch', index }).verdict); // prettier-ignore
   if (d.isCluster) {
     switches.push(
       network.switch.redundantSwitches
-        ? networkSwitches(config).some(
-            (index) =>
-              simulateFailure(config, plan, { kind: 'switch', index }).verdict === 'outage',
-          )
+        ? verdicts.includes('outage')
           ? { tone: 'warn', text: o.switchStops }
-          : { tone: 'good', text: o.switchRedundant }
+          : verdicts.includes('partly')
+            ? { tone: 'neutral', text: o.switchPartly }
+            : { tone: 'good', text: o.switchRedundant }
         : { tone: 'warn', text: o.switchSingle },
     );
   }

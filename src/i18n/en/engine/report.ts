@@ -81,6 +81,7 @@ export const report = {
     anAddress: 'one of the planned addresses',
     dnsOther: 'DNS server: another one than planned',
     broken: 'Broken, or to be looked at soon',
+    critical: 'Critical by the design: worked out, not seen on the servers',
     missing: 'In this document, but not on the servers',
     missingText:
       'The document describes the installation as it was designed. The last read of the servers found these differences:',
@@ -186,12 +187,16 @@ export const report = {
         `${host}: which guests run on it is not known, as the servers were not read since it joined. Read them in StrataProx and print this sheet again.`,
       cephBack: 'Once it is back, wait until `ceph -s` says HEALTH_OK before anything else.',
       broken: (ceph: boolean) =>
-        `If it is broken for good, leave it off and unplugged, and replace it with the steps in StrataProx under “Change”. Without StrataProx, on a server that runs: ${ceph ? '`ceph osd purge <ID> --yes-i-really-mean-it` for each of its disks, `ceph mon remove <OLD>`, then ' : ''}\`pvecm delnode <OLD>\`. On the new one, with the same version: \`pvecm add <ADDRESS OF A SERVER THAT RUNS>\`.`,
+        `If it is broken for good, leave it off and unplugged, and replace it with the steps in StrataProx under “Change”. Without StrataProx, on a server that runs: ${ceph ? '`ceph osd ls-tree <OLD>` lists the numbers of its disks, `ceph osd purge <ID> --yes-i-really-mean-it` for each of them, `ceph mon remove <OLD>`, then ' : ''}\`pvecm delnode <OLD>\`. On the new one, with the same version: \`pvecm add <ADDRESS OF A SERVER THAT RUNS>\`${ceph ? ', `pveceph install`, then `pveceph osd create /dev/<DISK>` for each of its disks for Ceph' : ''}.`,
       reinstall: 'If it is broken for good: repair it, or install Proxmox VE again.',
       restoreAll: 'Add the backup storage again and restore the guests from it.',
       osdFind:
-        'Find the disk: `ceph osd tree down` shows the number of its OSD and the server, `ceph osd metadata <ID>` its serial number (device_ids). Without an answer, compare the label of the disk with the technical documentation, chapter “Inventory”.',
+        'Find the disk: `ceph osd tree down` shows its OSD and the server, `ceph osd metadata <ID>` the serial number (device_ids). Without an answer: compare the label with the technical documentation, “Inventory”.',
       osdWait: 'Wait until `ceph -s` says HEALTH_OK: the copies are then complete again.',
+      oneOsd:
+        'One disk at a time, with the steps in StrataProx under “Change”. Without it: `ceph osd out <ID>`, wait for HEALTH_OK, then on its server `ceph osd safe-to-destroy <ID> && pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup`, swap the disk, and `pveceph osd create /dev/<NEW-DISK>`.',
+      restoreHow: (storage: string) =>
+        `To restore: the storage ${storage || 'with the backups'} → Backups → Restore, with a free VM ID.`,
       oneDisk: 'Replace one disk at a time, with the steps in StrataProx under “Change”.',
       poolBeside: (pools: string) =>
         `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it, and ZFS copies the data over by itself: \`zpool replace <POOL> <OLD-DISK> <NEW-DISK>\`. The steps with all names are in StrataProx under “Change”.`,
@@ -506,8 +511,16 @@ export const report = {
     },
     netList: 'The subscriptions stand there at the list price of Proxmox, without VAT.',
     whole: 'The price of a server counts for everything in it.',
-    notIncluded: (windows: boolean, offsite: boolean, installation: boolean) =>
-      `Not included: power, ${installation ? 'installation by others, ' : ''}${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
+    double:
+      'The servers have a price and some of their parts as well. If the first is for the complete server, the parts are in this sum twice.',
+    notIncluded: (
+      windows: boolean,
+      offsite: boolean,
+      rack: boolean,
+      ups: boolean,
+      installation: boolean,
+    ) =>
+      `Not included: power, ${rack ? 'rails, power cables and power strips (nobody has said whether there is a rack), ' : ''}${ups ? 'a UPS (none is planned), ' : ''}${installation ? 'installation by others, ' : ''}${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
     today: (from: string) => `For comparison, per year today: ${from}`,
     moving: {
       time: (from: number, to: number, line: string) =>
@@ -991,6 +1004,7 @@ export const report = {
     kinds: {
       change: 'open',
       broken: 'open',
+      own: 'open',
       missing: 'open',
       nobody: 'open',
       test: 'open',
@@ -1007,6 +1021,8 @@ export const report = {
     testFailed: (title: string) => `Test not passed: ${title}`,
     elsewhere: (tips: number, open: number) =>
       `Not in this list: ${[tips > 0 && (tips === 1 ? '1 recommendation' : `${tips} recommendations`), open > 0 && (open === 1 ? '1 thing nobody has confirmed' : `${open} things nobody has confirmed`)].filter(Boolean).join(' and ')}. The complete documentation names them.`,
+    leaves: (host: string) =>
+      `The new server is in, and ${host}, which it replaces, still has to leave the cluster`,
     away: {
       sheet: 'the emergency sheet on paper',
       file: 'the rescue file',
@@ -1029,6 +1045,7 @@ export const report = {
       passwords: 'Passwords of the servers (root) and of their remote management',
       accounts: 'Administrator accounts with a second factor',
       accountsPlain: 'Administrator accounts (a second factor is not confirmed)',
+      accountsNo: 'Administrator accounts (not all of them with a second factor)',
       backupKey: 'Key of the encrypted backups, kept outside the installation',
       licences: 'Subscription keys and their expiry dates',
       windows: 'Proof of the Windows Server licences and CALs, with their keys',
@@ -1048,6 +1065,8 @@ export const report = {
   noReview: 'All checks passed.',
   costsHead: ['Product', 'Level', 'Quantity', 'Per year'],
   costsTotal: 'Total',
+  costsOffer: (sum: string) =>
+    `These are list prices. By the prices entered on the order list it is ${sum} per year.`,
   costsNote: (date: string) =>
     `List prices without VAT, as of ${date}. Hardware, installation and other software are not included.`,
   perCpu: (cpus: number) => `${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'}`,

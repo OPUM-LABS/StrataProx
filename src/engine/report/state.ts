@@ -1,3 +1,4 @@
+import { unreadNodes } from '../../lib/onlineNow.ts';
 import { leftKey } from '../changeLog.ts';
 import { haMissing, liveGuests } from '../guestCompare.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
@@ -59,9 +60,9 @@ export const nobodyHears = ({ config, running }: Context): boolean => {
 export const notOnServers = (c: Context): string[] => differences(c).map((d) => d.text);
 
 /** The same with the key of each: its text with the addresses, which a short paper does not show. */
-export function differences(c: Context): { text: string; full: string }[] {
+export function differences(c: Context): { text: string; full: string; what: string }[] {
   if (!c.running || newest(c) === 0) return [];
-  const v = verifyServers(c.config, c.plan, readsOf(c), c.locale);
+  const v = verifyServers(c.config, c.plan, readsOf(c), c.locale, { newer: unreadNodes({ config: c.config, servers: c.project.servers ?? {}, history: c.project.history }) }); // prettier-ignore
   // The same on several servers is one line, also where each has an address of its own.
   const by = new Map<string, { hosts: string[]; texts: string[]; dns: boolean }>();
   const add = (line: string, host?: string, dns = false) => {
@@ -87,7 +88,7 @@ export function differences(c: Context): { text: string; full: string }[] {
     // For the customer and whoever decides there is no address on the paper.
     const short = c.level === 'overview' || c.level === 'page';
     const text = !short ? full : `${where}${dns ? t.dnsOther : texts[0]!.replace(ADDRESS, t.anAddress)}`; // prettier-ignore
-    return { text, full };
+    return { text, full, what: full.slice(where.length) };
   });
 }
 
@@ -150,9 +151,9 @@ export function state(c: Context, now: number): Block[] {
   const missing = c.level === 'emergency' ? [] : notOnServers(c);
   const out: Block[] = [
     ...stateNotes(c),
-    ...(broken.length + critical.length > 0
-      ? [heading(2, t.broken), list(some([...critical, ...broken]))]
-      : []),
+    ...(broken.length > 0 ? [heading(2, t.broken), list(some(broken))] : []),
+    // Worked out from the design, and no read has seen it: it does not stand under what is broken.
+    ...(critical.length > 0 ? [heading(2, t.critical), list(some(critical))] : []),
     ...(missing.length > 0
       ? [heading(2, t.missing), text(t.missingText), list(some(missing))]
       : []),

@@ -24,6 +24,7 @@ export function guestFacts(
   const t = M.engine.change.guestFacts;
   const gb = (n: number) => t.gb(M.common.num(String(Math.round(n * 10) / 10)));
   const networks = guestNetworks(config, planNetwork(config), locale);
+  const yes = (v: boolean) => M.engine.report[v ? 'yes' : 'no'];
   const nets = (g: Guest) =>
     guestNetworkIds(g)
       .map((id) => networkCalled(networks, id)?.label ?? id)
@@ -34,6 +35,8 @@ export function guestFacts(
     [t.disk]: gb(guestDiskGb(g)),
     [t.storage]: guestStorageIds(g).join(', '),
     [t.network]: nets(g),
+    [t.ha]: yes(g.ha),
+    [t.onboot]: yes(g.onboot),
   });
   const called = (g: Guest) => (g.name ? `${g.name} (${g.id})` : String(g.id));
   const was = new Map(before.map((g) => [g.id, g]));

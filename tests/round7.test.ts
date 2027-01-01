@@ -300,7 +300,7 @@ describe('what changed', () => {
     after.config.rooms.names = ['Cellar', '', '', ''];
     const labels = whatChanged(before, after, MESSAGES.en).map((c) => c.label);
     expect(labels).toEqual(
-      expect.arrayContaining(['UPS', 'Names of the rooms', 'Switches between the servers']),
+      expect.arrayContaining(['UPS', 'Names of the rooms (A)', 'Switches between the servers']),
     );
     expect(labels).not.toContain('Something else');
     expect(changedKeys(before, after)).toContain('config.rooms.names');

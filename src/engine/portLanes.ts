@@ -112,6 +112,8 @@ export function pullEffects(
   out: ReadonlySet<string>,
   /** VMs have disks on the storage the network leads to. */
   disksThere = true,
+  /** The backups have no network of their own: they go out where the web interface is. */
+  backupThere = false,
 ): PullEffect[] {
   const state = new Map<TrafficRole, LaneState>();
   for (const l of lanes)
@@ -135,7 +137,7 @@ export function pullEffects(
     noManagement: down('management'),
     oneHeartbeat: lost.length > 0 && !all,
     noFiles: noWay && !disksThere && !down('cephPublic') && !down('cephCluster'),
-    noBackup: down('backup') && !down('management'),
+    noBackup: (down('backup') && !down('management')) || (backupThere && down('management')),
     // Of a server without its cluster nobody asks that.
     noMoving: down('migration') && !all,
     oneNeighbour: mesh,

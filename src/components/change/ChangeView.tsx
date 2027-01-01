@@ -1,3 +1,4 @@
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { useShallow } from 'zustand/react/shallow';
@@ -41,7 +42,8 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   const canEdit = useMayEdit();
   const t = useT();
   const c = t.projects.change;
-  const of = useProject((s) => s.config.meta.createdAt);
+  // By its own number: two projects from one file were made at the same time.
+  const of = useLibraryIndex().activeId;
   const news = useChangeNews();
   // Of this project only, and only until the next change is under way.
   const finished = news.finished?.of === of && (!change || change.name === news.finished.next?.name) ? news.finished : null; // prettier-ignore

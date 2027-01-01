@@ -1,8 +1,10 @@
+import { localDay, routinesOf } from '../../lib/routines.ts';
+import { straysOf } from '../../lib/strays.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { onceSteps } from '../../lib/handover.ts';
 import type { OpenPointNote } from '../../model/schema.ts';
-import { isUndone } from '../changeLog.ts';
+import { leavingHost, isUndone } from '../changeLog.ts';
 import { isDone, isTest } from '../deploymentPlan.ts';
 import { SAID_BY_READ, type Finding } from '../rulesEngine.ts';
 import type { Context } from './context.ts';
@@ -16,7 +18,7 @@ import { brokenNow, differences, nobodyHears } from './state.ts';
 export interface OpenPoint {
   /** Stays the same while the matter does, also when a number in its text changes. */
   key: string;
-  kind: 'change' | 'broken' | 'missing' | 'nobody' | 'test' | 'warning' | 'accepted' | 'step' | 'unchecked'; // prettier-ignore
+  kind: 'change' | 'broken' | 'missing' | 'nobody' | 'test' | 'warning' | 'accepted' | 'step' | 'own' | 'unchecked'; // prettier-ignore
   text: string;
   who: string;
   until: string | null;
@@ -24,7 +26,7 @@ export interface OpenPoint {
 }
 
 /** Those that need somebody and a day; a warning is resolved or accepted, a step is done. */
-export const NEEDS_SOMEBODY: ReadonlySet<OpenPoint['kind']> = new Set(['change', 'broken', 'missing', 'nobody', 'test', 'unchecked']); // prettier-ignore
+export const NEEDS_SOMEBODY: ReadonlySet<OpenPoint['kind']> = new Set(['change', 'broken', 'missing', 'nobody', 'test', 'own', 'unchecked']); // prettier-ignore
 /** Somebody sees to it until a day that is still to come. */
 export const isSeenTo = (p: Pick<OpenPoint, 'who' | 'until'>, today: string): boolean =>
   p.who !== '' && p.until !== null && p.until >= today;
@@ -37,6 +39,33 @@ export const pointKey = (kind: string, text: string): string =>
 /** As it was kept before 2027. */
 const oldKey = (kind: string, text: string): string =>
   `${kind}:${text.replace(/\d+([.,]\d+)?(?=\s?(%|[KMGT]i?B\b|\p{L}+ ago|hour|day|year|Stunde|Tag|Jahr))/gu, '#')}`.slice(0, 200); // prettier-ignore
+
+/** What StrataProx asks for when the record is signed, and nobody has confirmed as kept elsewhere. */
+function notAway({
+  project,
+  config,
+  plan,
+  running,
+}: Context): ('sheet' | 'file' | 'notes' | 'key')[] {
+  // prettier-ignore
+  const ready = project.ready ?? {};
+  if (!running) return [];
+  const all = ['sheet', 'file', 'notes', ...(plan.derived.usesPbs && config.backup.encrypt ? ['key' as const] : [])] as const; // prettier-ignore
+  return all.filter((x) => !ready[x]);
+}
+/** Routines whose turn has come and that nobody has done once. */
+const neverDone = (c: Context) =>
+  !c.running
+    ? []
+    : routinesOf(c.deployment().operate, c.project.routinesDone, localDay(), c.project.taskLog)
+        .filter(
+          (x) =>
+            x.every &&
+            !x.last &&
+            x.state !== 'waits' &&
+            !isDone(c.project.checklistState, x.step.key),
+        ) // prettier-ignore
+        .map((x) => x.step);
 
 /** What stood behind the line about the DNS server until January 2027, also where no script is. */
 const WITH_SCRIPT = ['. The setup script changes it', '. Das Einrichtungsskript ändert es'];
@@ -71,9 +100,23 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   );
   const known = points.map((f) => f.title);
   for (const x of brokenNow(c, now)) if (!known.some((k) => x.startsWith(k))) add('broken', x);
-  for (const { text, full } of differences(c))
-    if (!known.some((k) => text.startsWith(k))) add('missing', text, { full });
+  for (const { text, what } of differences(c))
+    if (!known.some((k) => text.startsWith(k))) {
+      // The servers it is about change, such as when one leaves: who sees to it does not (round 27).
+      const before = Object.entries(notes).find(([k]) => k.startsWith('missing:') && k.endsWith(pointKey('', what).slice(1))); // prettier-ignore
+      add('missing', text, {
+        full: what,
+        who: before?.[1].who ?? '',
+        until: before?.[1].until ?? null,
+      });
+    }
   if (nobodyHears(c)) add('nobody', s.nobodyHears);
+  const old = leavingHost(project);
+  if (old) add('change', t.leaves(old), { id: 'leaves' });
+  const strays = project.updateRound ? null : straysOf(project);
+  if (strays) add('broken', MESSAGES[locale].home.open.strays(strays.guests.length, strays.host));
+  for (const x of notAway(c)) add('missing', t.notAway(t.away[x]), { id: `away:${x}` });
+  for (const x of neverDone(c)) add('missing', t.neverDone(x.title), { id: `never:${x.key}` });
   const tests = c.deployment().verify.filter(isTest);
   for (const x of tests)
     if (
@@ -104,7 +147,7 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   // What somebody has written down as a task of its own, once: it has a name and a day already.
   for (const o of c.config.operations.own ?? [])
     if (o.every === null && !isDone(project.checklistState, o.id) && !project.routinesDone?.[o.id])
-      add('step', o.title, { id: o.id, who: o.who, until: o.start });
+      add('own', o.title, { id: o.id, who: o.who || notes[`step:${o.id}`]?.who || '', until: o.start ?? notes[`step:${o.id}`]?.until ?? null }); // prettier-ignore
   return out;
 }
 

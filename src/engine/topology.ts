@@ -420,6 +420,9 @@ function lanesOf(config: ProjectConfig, plan: NetworkPlan) {
       for (const { role } of own.assignments.filter((a) => a.link === link.name)) {
         const on = plan.assignments.find((a) => a.role === role)?.link;
         const li = lanes.slice(0, common).findIndex((l) => l.link.name === on);
+        // On the others that traffic shares the cable of the VMs; here it has one of its own, and the
+        // line of the bridge would say that the VMs are on it (round 27).
+        if (li >= 0 && lanes[li]!.link.bridge && !link.bridge) continue;
         if (li >= 0) return li;
       }
       // One to the internet router is another way than one over a switch.

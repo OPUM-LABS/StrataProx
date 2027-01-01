@@ -34,7 +34,7 @@ export const lineHelp = {
     offlineOut: {
       means:
         'This server is being replaced: an open change does it. With its old configuration it can damage the cluster.',
-      todo: 'Leave it off, and go on in the change plan.',
+      todo: 'As long as it is not installed again, leave it off. Installed again and not in the cluster yet, it is right like this: go on in the change plan.',
     },
     linksDown: {
       means:

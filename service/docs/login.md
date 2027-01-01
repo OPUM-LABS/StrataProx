@@ -124,7 +124,7 @@ Or put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox`, with
 - **Signing out takes the projects out of the browser,** in every tab, once StrataProx has the last
   changes. What it does not have yet is named first and waits in the browser for whoever wrote it, also
   when somebody else signs in first. Only closing the page, or a login that has run out, leaves the
-  copies in the browser. Then choose **Sign out and clear this browser** in the message that says you
+  copies in the browser. When somebody else signs in, the other tabs let go of them by themselves. Then choose **Sign out and clear this browser** in the message that says you
   are signed out: on a computer you share, do that.
 - **Behind a reverse proxy,** pass the `Host` header on unchanged. All visitors then have the address of
   the proxy, so failed attempts count for all of them together.

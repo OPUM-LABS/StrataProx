@@ -11,7 +11,7 @@ import { homeEvents, newestFirst, type HomeEvent } from './projectHome.ts';
 export type Standing = 'needs' | 'unknown' | 'well' | 'planned' | 'empty';
 
 export const needsSomebody = (c: ProjectCard): boolean =>
-  c.inUse && c.problems + c.due + c.rounds.length > 0;
+  c.inUse && c.problems + c.due + c.rounds.length + c.left.length > 0;
 
 /** How many of the projects need somebody. */
 export const customerNeeds = (cards: readonly ProjectCard[]): number =>

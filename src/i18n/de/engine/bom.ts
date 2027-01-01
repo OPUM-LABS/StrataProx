@@ -19,7 +19,10 @@ export const bom: Translation<typeof en> = {
     licences: 'Lizenzen und Subscriptions',
     own: 'Eigene Zeilen',
   },
-  csvHeader: ['Gruppe', 'Anzahl', 'pro Server', 'Position', 'Modell', 'Grund'],
+  csvHeader: [
+    ...['Gruppe', 'Anzahl', 'pro Server', 'Position', 'Modell', 'Grund'],
+    ...['Artikelnummer', 'Stückpreis'],
+  ],
   isThere: (what) => `schon vorhanden: ${what}`,
   servers: 'Proxmox-VE-Server',
   upgrades: (n, hosts) => `davon ${n} für ${hosts}, schon da, aber mit weniger`,
@@ -240,7 +243,7 @@ export const bom: Translation<typeof en> = {
     'so wie die Switches sie haben, eingetragen hat es niemand; zwei gleiche sind leichter zu bekommen: Änder es unter Netzwerk → Switches & Kabel',
   hostPorts: (ports) => `mit ${ports} für das Netzwerk`,
   switchOther: (there, asOne) =>
-    `der andere ist schon da (${there})${asOne ? '; beide müssen miteinander als einer arbeiten können: frag den Hersteller, ob dieses Modell das mit dem kann, der schon da ist' : ''}`,
+    `der andere ist schon da (${there})${asOne ? '; beide müssen miteinander als einer arbeiten können: bitte beim Hersteller klären, ob dieses Modell das mit dem kann, der schon da ist' : ''}`,
   cableUnfit: (n) =>
     `noch nicht bestellen: ${n === 1 ? 'eines passt' : `${n} passen`} in keinen Port des Switches, er hat dort RJ45`,
   bothSwitches: 'Ports an beiden Switches',
@@ -263,7 +266,8 @@ export const bom: Translation<typeof en> = {
   perSocket: (servers, cpus) =>
     `eine pro CPU-Sockel: ${servers} Server${cpus === null ? '' : ` × ${cpus}`}`,
   perBackupServer: 'eine pro Backup-Server',
-  listPrice: (price) => `${price} pro Jahr (Listenpreis, netto)`,
+  listPrice: (price, all) =>
+    `${all ? 'je ' : ''}${price} pro Jahr, Listenpreis ohne MwSt.${all ? `; ${all} insgesamt` : ''}`,
   sales: {
     servers: 'Server',
     upgrades: (n) => `davon ${n} zum Aufrüsten von Servern, die wir schon haben`,
@@ -315,14 +319,19 @@ export const bom: Translation<typeof en> = {
     address: 'Lieferadresse',
     deliverBy: 'Lieferung bis',
     note: 'Hinweis',
-    guide:
-      'Jede Zeile sagt, was gebraucht wird. Die Spalten für Artikelnummer und Preis sind zum Ausfüllen.',
+    titlePrices: 'Teile mit Preisen',
+    money: (currency, vat) =>
+      `${currency}${vat === 'open' ? '' : vat === 'with' ? ', mit MwSt.' : ', ohne MwSt.'}`,
+    guide: (money) =>
+      `Jede Zeile sagt, was gebraucht wird. Die Spalten für Artikelnummer und Preis sind zum Ausfüllen: der Preis pro Stück in ${money}.`,
+    guidePrices: (money) =>
+      `Für die eigene Firma, nicht für einen Händler: die in StrataProx eingetragenen Preise, je pro Stück, in ${money}. Was keinen hat, fehlt in den Summen.`,
     check:
       'Bitte beim Hersteller prüfen, ob die Teile zusammenpassen, z. B. mit dessen Konfigurator.',
-    open: 'Noch offen: bitte vor dem Bestellen nachfragen',
-    servers: (n) => (n === 1 ? '1 Server mit' : `${n} gleiche Server, jeder mit`),
+    open: 'Noch offen: Bitte sagen Sie es in Ihrer Offerte, oder fragen Sie uns',
+    servers: (n) => (n === 1 ? '1 Server mit' : `${n} gleiche Server, zusammen`),
     serversOf: (type, n) =>
-      `Servertyp ${type}: ${n === 1 ? '1 Server mit' : `${n} gleiche Server, jeder mit`}`,
+      `Servertyp ${type}: ${n === 1 ? '1 Server mit' : `${n} gleiche Server, zusammen`}`,
     parts: 'Teile für Server, die schon da sind',
     changeParts: 'Server und Teile',
     own: 'Weiteres',
@@ -340,7 +349,8 @@ export const bom: Translation<typeof en> = {
       price: 'Stückpreis',
       total: 'Total',
     },
-    sum: 'Summe',
+    sum: 'Einmalig',
+    sumYearly: 'Pro Jahr',
     swap: {
       any: 'alles, was passt',
       equivalent: 'Gleichwertiges geht',
@@ -350,7 +360,9 @@ export const bom: Translation<typeof en> = {
       load: 'Noch niemand hat gesagt, welche VMs laufen sollen: Ob die Server gross genug sind, ist offen.',
       dataClass:
         'Die Klasse der SSDs für die VMs ist offen: Consumer oder Enterprise mit Power-Loss Protection?',
-      rack: 'Schienen, Stromkabel und Steckerleisten sind nicht in dieser Bestellung: Niemand hat gesagt, ob es ein Rack gibt.',
+      subscription:
+        'Ob Subscriptions für Proxmox gewünscht sind, und welche Stufe, ist noch nicht entschieden.',
+      rack: 'Schienen, Stromkabel und Steckerleisten sind nicht in dieser Liste: Niemand hat gesagt, ob es ein Rack gibt.',
     },
     page: 'Seite',
     disclaimer:

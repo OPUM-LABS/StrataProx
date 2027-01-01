@@ -55,7 +55,8 @@ describe('licensing (v1.14)', () => {
     expect(lines.find((l) => l.id === 'pve-subscription')).toMatchObject({
       count: 6,
       item: 'Proxmox VE Basic subscription, 1 year',
-      reason: 'one per CPU socket: 3 servers × 2; €2,220 per year (list price, net)',
+      reason:
+        'one per CPU socket: 3 servers × 2; €370 each per year, list price without VAT; €2,220 in all',
     });
     expect(lines.find((l) => l.id === 'pbs-subscription')?.count).toBe(1);
     const facts = summaryFacts(c, planNetwork(c)).flatMap((g) => g.facts);

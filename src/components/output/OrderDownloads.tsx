@@ -39,7 +39,7 @@ export function OrderDownloads({
     engine: { bom },
   } = useT();
   const locale = config.report.language ?? ui;
-  const document = () => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical); // prettier-ignore
+  const document = (priced = false) => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical, priced); // prettier-ignore
   const name = (ext: string) => `${fileSlug(paperName(config.meta.name))}-${o.fileName}.${ext}`;
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -70,6 +70,17 @@ export function OrderDownloads({
       >
         {o.word}
       </Button>
+      {csv && Object.keys(config.order?.prices ?? {}).length > 0 && (
+        <Button
+          disabled={disabled}
+          onClick={
+            () =>
+            downloadBytes(name('xlsx').replace(o.fileName, o.fileNamePrices), orderXlsx(document(true), new Date(), brand), `${OFFICE}.spreadsheetml.sheet`) // prettier-ignore
+          }
+        >
+          {o.excelPrices}
+        </Button>
+      )}
       {csv && (
         <Button
           variant="ghost"

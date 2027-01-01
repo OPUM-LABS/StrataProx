@@ -1,8 +1,9 @@
+import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { oneTabAtATime } from '../lib/tabLock.ts';
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
-import { hasService, me } from '../lib/service.ts';
+import { hasService, madeFor, me, tellOther } from '../lib/service.ts';
 import { calledNow } from '../lib/recordedBy.ts';
 import { customerForNew, setAccess } from './access.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
@@ -114,6 +115,15 @@ export const nameVersion = async (id: string, name: string) => {
 export const deletedProjects = async () =>
   ((await ask('/deleted')).value as { deleted: DeletedProject[] }).deleted;
 
+/** This page was made for somebody else; if the next one is again, loading it for ever helps nobody. */
+function reloadOnce(): void {
+  const key = `${STORAGE_PREFIX}:other-login`;
+  const last = Number(tabStorage()?.getItem(key) ?? 0);
+  if (Date.now() - last < 30_000) return;
+  tabStorage()?.setItem(key, String(Date.now()));
+  window.location.reload();
+}
+
 let instance: ProjectSync | null = null;
 
 /** Starts keeping the projects with the service; only where the page comes from one. */
@@ -127,6 +137,12 @@ export function serviceProjects(): ProjectSync | null {
     api: serviceProjectApi,
     variantName: (name) => MESSAGES[currentLocale()].projects.sync.variant(name),
     lock: (run) => oneTabAtATime(run),
+    self: madeFor,
+    onStranger: reloadOnce,
+    tellTabs: async () => {
+      tellOther();
+      await new Promise((done) => window.setTimeout(done, 200));
+    },
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
     onAccess: setAccess,
     customerForNew: () => customerForNew(library.getIndex().activeId),

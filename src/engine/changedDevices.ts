@@ -76,8 +76,9 @@ const nameOf = (config: ProjectConfig, key: string): string =>
 
 // ----------------------------------------------------------------------- switches
 
+/** As drawn, also where nobody has entered the ports: else one cable that moves reads like a new switch. */
 const facesOf = ({ config, locale }: Seen): SwitchFace[] =>
-  switchFaces(config, planNetwork(config), {}, locale);
+  switchFaces(config, planNetwork(config), {}, locale, true);
 
 /** `48 × 1 GbE, 4 × 10 GbE`; `which`: the ports themselves, where the numbers are the same. */
 const portsText = (t: Messages, face: SwitchFace, which: boolean): string =>
@@ -382,7 +383,8 @@ function nameChanges(a: Seen, b: Seen): DeviceChange[] {
         ]),
       ].map((key) => [
         key,
-        { label: deviceLabel(s.config, key, s.locale), text: nameOf(s.config, key) },
+        // With the name it has without one of its own: “– → praxis1” says nothing of which server it is.
+        { label: deviceLabel(a.config, key, a.locale), text: titleOf(s, key), raw: nameOf(s.config, key) }, // prettier-ignore
       ]),
     );
   return differing(names(a), names(b));

@@ -29,6 +29,11 @@ export const me: User = (() => {
     ? { role: known, name: name!, rights: {} }
     : { role: 'admin', name: FIRST_USER, rights: {} };
 })();
+/** Who this page was made for; '' = StrataProx has no login. */
+export const madeFor: string =
+  typeof document !== 'undefined' && document.querySelector(`meta[name="${USER_MARK}"]`)
+    ? me.name
+    : '';
 /** Looks after StrataProx itself; without the service everybody does. */
 export const isAdmin = me.role === 'admin';
 
@@ -83,10 +88,15 @@ export async function logout(): Promise<boolean> {
 
 /** Said to the other tabs of this browser, which have the same login. */
 export const tellTabs = (): void => localStorage.setItem(SESSION_KEY, new Date().toISOString());
-export function onSignedOutElsewhere(then: () => void): void {
+/** The same before the copies of somebody else go, as another person has signed in. */
+const OTHER = 'other ';
+export const tellOther = (): void =>
+  localStorage.setItem(SESSION_KEY, `${OTHER}${new Date().toISOString()}`);
+/** `other`: somebody is signed in, but it is another person than this page was made for. */
+export function onSignedOutElsewhere(then: (other: boolean) => void): void {
   if (!hasService) return;
   window.addEventListener('storage', (e) => {
-    if (e.key === SESSION_KEY && e.newValue) then();
+    if (e.key === SESSION_KEY && e.newValue) then(e.newValue.startsWith(OTHER));
   });
   // The browser can keep the page for “Back”, with all that stood on it.
   window.addEventListener('pageshow', (e) => {

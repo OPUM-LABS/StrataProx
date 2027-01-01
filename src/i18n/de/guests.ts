@@ -104,7 +104,7 @@ export const guests: Translation<typeof en> = {
         },
       },
       memory: {
-        title: 'RAM: den Ausfall eines Servers einplanen',
+        title: 'RAM: so viel, wie der Gast braucht',
         text: 'Gib einer VM, was sie braucht, nicht was sie irgendwann brauchen könnte. Lass Ballooning an: Es zeigt auch, wie viel die VM wirklich nutzt. Setz bei Datenbanken Minimum und Maximum auf denselben Wert.',
       },
       discard: {

@@ -24,7 +24,7 @@ import { StepsLocked } from './stepsLocked.ts';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useExpert } from '../../lib/expert.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
-import { blanksIn, fillBlanks } from '../../lib/blanks.ts';
+import { blanksIn, fillBlanks, valuesOf, type Blank } from '../../lib/blanks.ts';
 import { useBlanks } from '../../store/blanks.ts';
 import { Blanks } from './Blanks.tsx';
 import { EraseCommands } from './EraseCommands.tsx';
@@ -193,6 +193,10 @@ export function StepBody({ step: given }: { step: PlanStep }) {
   // The steps of a repair are about one and the same disk.
   const scope = `${change} ${given.id.startsWith('change.repair.') ? 'repair' : given.id}`;
   const blanks = given.id.startsWith('change.') && given.commands ? blanksIn(given.commands) : [];
+  const tooMany = (b: Blank) =>
+    b === 'CEPH-DISK' &&
+    (given.disksPlanned ?? 0) > 0 &&
+    (valuesOf(b, values[`${scope} ${b}`] ?? '', given.keep)?.length ?? 0) > given.disksPlanned!;
   const step =
     blanks.length === 0
       ? given
@@ -200,7 +204,10 @@ export function StepBody({ step: given }: { step: PlanStep }) {
           ...given,
           commands: fillBlanks(
             given.commands!,
-            Object.fromEntries(blanks.map((b) => [b, values[`${scope} ${b}`] ?? ''])),
+            // More disks than are missing: one of them is another's, and nobody here can tell which.
+            Object.fromEntries(
+              blanks.map((b) => [b, tooMany(b) ? '' : (values[`${scope} ${b}`] ?? '')]),
+            ),
             given.keep,
           ),
         };

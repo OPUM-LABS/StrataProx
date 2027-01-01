@@ -13,7 +13,7 @@ const WORDS =
   /^(id|si|so|wa|lxc|qemu-server|root|ssh root@<.+>|proxmox-file-restore (list|extract))$/;
 /** Commands that must not be run by somebody who has not read what stands before them. */
 const CHANGES =
-  /\b(mv|shutdown|replace|set|unset|start|stop|reboot|mkdir|tar|delnode|add|purge|remove|sgdisk|proxmox-boot-tool)\b/;
+  /\b(mv|shutdown|replace|set|unset|start|stop|reboot|mkdir|tar|delnode|add|purge|remove|sgdisk|proxmox-boot-tool|osd out|destroy|pveceph install|osd create)\b/;
 
 const codes = (blocks: readonly Block[]): string[] =>
   blocks.flatMap((b) =>

@@ -317,7 +317,7 @@ export const output = {
     /** Names in the commands that only a server tells (lib/blanks.ts). */
     blanks: {
       more: (n: number, planned: number) =>
-        `${n} disks, and ${planned} ${planned === 1 ? 'is' : 'are'} still missing: the others are in Ceph already, belong to another one, or hold something else. Look at the list on the server first, and leave those out.`,
+        `${n} disks, and ${planned} ${planned === 1 ? 'is' : 'are'} still missing: the others are in Ceph already, belong to another one, or hold something else. Look at the list on the server first, and leave those out: until then the commands are not filled in.`,
       fewer: (n: number, planned: number) =>
         `${n} of ${planned} missing disks: with the others still missing, Ceph stays smaller than designed.`,
       unclear: (example: string) =>
@@ -549,10 +549,11 @@ export const output = {
     like: (model: string, size: string, disk: string) => `like ${disk}: ${model}, ${size}`,
     show: 'Show the list',
     fileName: 'quotation-request',
+    fileNamePrices: 'prices',
     open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
     openText: 'To be decided or asked before anybody orders.',
     decide: 'Decide',
-    inEach: (total: number) => `in each server; ${total} in all`,
+    inEach: (each: number) => `${each} in each server`,
     model: 'Model (optional)',
     modelAria: (item: string) => `Model for: ${item}`,
     enterPrices: 'Enter prices',
@@ -569,6 +570,12 @@ export const output = {
       currency: 'Currency',
       once: 'Paid once',
       perYear: 'Per year',
+      listWithout: (sum: string) =>
+        `plus ${sum} per year for the subscriptions, list price without VAT`,
+      netIn: 'The subscriptions are in it at their list price, without VAT',
+      double: 'The servers may be counted twice',
+      doubleText:
+        'The servers have a price, and some of their parts as well. If it is the price of the complete server, leave the prices of its parts empty.',
       listPrice: (sum: string) => `plus ${sum} per year for the subscriptions, list price in euros`,
       none: 'No price entered yet.',
       missing: (n: number, all: number, names: string) =>
@@ -642,12 +649,14 @@ export const output = {
       ],
     ] as [string, string][],
     orders: 'Customer (who orders)',
+    priceWas: (sum: string) => `${sum} was for another size: does it still hold?`,
     lineTotal: (sum: string) => `${sum} together`,
     contact: 'Contact',
     contactHint: 'For questions, with phone number or email.',
     deliverBy: 'Deliver by',
     address: 'Delivery address',
     note: 'Note',
+    excelPrices: 'Excel with the prices, for your own company',
     excel: 'Download Excel',
     word: 'Download Word',
     changeNote: 'Customer, delivery address and date are entered here:',
@@ -690,7 +699,7 @@ export const output = {
       'operate.ceph-health':
         'Ceph is HEALTH_OK, every OSD takes part, and there is still the room to recover from a failure',
       'operate.disk-health':
-        'every SSD says it is healthy, without errors or a worn-out life, and every ZFS pool is online without errors. Hard disks and disks behind a RAID controller do not tell, so with one of them the task stays with you',
+        'every SSD says it is healthy, without errors or a worn-out life, and every ZFS pool is online without errors. Disks behind a RAID controller do not tell, nor does one that has never been asked, so with one of them the task stays with you',
       'operate.capacity':
         'the RAM of the running guests fits on the servers without the largest one',
     } satisfies Record<Exclude<Provable, 'operate.firewall-on'>, string>,
@@ -1092,6 +1101,8 @@ export const output = {
       getToday: 'Download one of today, unsigned',
       scanFile: '6-signed-record',
       points: {
+        more: 'Another open point, which StrataProx does not know',
+        add: 'Add it',
         who: 'Who',
         until: 'By when',
         settled: 'It is settled',

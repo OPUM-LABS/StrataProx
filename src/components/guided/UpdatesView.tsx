@@ -78,6 +78,7 @@ export function UpdatesView({ only }: { only?: number }) {
   /** What is open counts, on whichever of the two pages somebody is. */
   const out = round ? round.for === 'maintenance' : only !== undefined;
   const setRound = useProject((s) => s.setUpdateRound);
+  const giveUp = useProject((s) => s.giveUpRound);
   const edited = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const change = useProject((s) => s.change);
@@ -326,13 +327,7 @@ export function UpdatesView({ only }: { only?: number }) {
             </GuidePart>
 
             {round && at !== 'after' && (
-              <GiveUp
-                kind="updates"
-                hostOf={hostOf}
-                round={round}
-                config={config}
-                onGo={() => setRound(undefined)}
-              />
+              <GiveUp kind="updates" hostOf={hostOf} round={round} config={config} onGo={giveUp} />
             )}
           </>
         )}

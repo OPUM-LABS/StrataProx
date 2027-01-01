@@ -1,3 +1,4 @@
+import { backupHosts } from '../../engine/switchFailure.ts';
 import { pluggedIn } from '../../engine/fixes.ts';
 import { isWithoutCable, withoutCable } from '../../model/noCable.ts';
 import { usePortToOpen } from '../../store/portToOpen.ts';
@@ -355,8 +356,11 @@ function Front({
   const inOf = (ports: readonly { ref: string }[]) => ports.filter((p) => !pulled.has(p.ref) && !bare.includes(p.ref)).length; // prettier-ignore
   const cut = new Set([...pulled, ...bare]);
   // What is down without a pulled cable is not said here: it is so already.
-  const already = pullEffects(drawn, new Set(bare), !onlyFiles);
-  const effects = pullEffects(drawn, cut, !onlyFiles).filter((e) => !already.includes(e));
+  const backupThere = backupHosts(config).length > 0 && !plan.assignments.some((a) => a.role === 'backup'); // prettier-ignore
+  const already = pullEffects(drawn, new Set(bare), !onlyFiles, backupThere);
+  const effects = pullEffects(drawn, cut, !onlyFiles, backupThere).filter(
+    (e) => !already.includes(e),
+  );
   const choose = (c: PortCard, more: boolean) => {
     const mine = placesOf(c);
     const there = mine.every((p) => places.includes(p));

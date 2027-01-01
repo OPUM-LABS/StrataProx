@@ -112,7 +112,8 @@ export function keepConfigCommands(host: string, own: readonly OwnStorage[], loc
       `mkdir -p ${kept} && cp -r ${from}/qemu-server ${from}/lxc ${kept}/   ${x.keepConfig}`,
       `ls ${kept}/qemu-server ${kept}/lxc   ${files.length > 0 ? x.keepLook(files.join(', ')) : x.keepLookAny}`,
     ],
-    remove: `test -d ${kept}/qemu-server && rm -r ${from}   ${x.leftovers}`,
+    // Nobody reads a check that stands above it when all lines are pasted at once (round 27).
+    remove: `diff -r ${from}/qemu-server ${kept}/qemu-server && diff -r ${from}/lxc ${kept}/lxc && rm -r ${from}   ${x.leftovers}`,
   };
 }
 
@@ -177,7 +178,7 @@ export function bringBack(
     `for d in $(zfs list -H -o name -r ${OLD_SYSTEM}/data | grep -E -- '-${id}-'); do zfs send $d | zfs recv rpool/data/\${d##*/}; done`;
   return {
     title: x.backTitle(host),
-    detail: x.backDetail,
+    detail: guestsOf(own).length > 0 || own.some((s) => s.guests === null) ? x.backDetail : x.backPools, // prettier-ignore
     commands: [
       x.onHost(host),
       ...(own.some((s) => s.pool !== null) ? [`zpool import   ${x.importList}`] : []),

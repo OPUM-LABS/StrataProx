@@ -1,3 +1,5 @@
+import { serialsOf } from '../engine/diskSwap.ts';
+import { leftRoundOf } from '../lib/strays.ts';
 import { type Place, startPlace, projectKey, asState, asFile, OLD_KEY } from './place.ts';
 import { RESTORE_TEST } from '../engine/asRead.ts';
 import { omit } from '../lib/omit.ts';
@@ -490,6 +492,12 @@ export interface ProjectState extends ProjectData {
   takeServerSettings: (settings: ServerSettings) => void;
   /** The open round of updates; undefined ends it. */
   setUpdateRound: (round: UpdateRound | undefined) => void;
+  /** Ends the round where it is; guests that are still elsewhere are remembered. */
+  giveUpRound: () => void;
+  /** Goes on with the server whose guests are still elsewhere. */
+  resumeLeft: () => void;
+  /** They stay where they are. */
+  forgetLeft: () => void;
   setNicRound: (round: NicRound | undefined) => void;
   /** The cards of a server have new names now: the design follows, which is no edit of it. */
   cardsRenamed: (node: number, renames: readonly Rename[]) => void;
@@ -575,6 +583,7 @@ export function pickProjectData(
     ...(state.devices ? { devices: state.devices } : {}),
     ...(state.backupServer ? { backupServer: state.backupServer } : {}),
     ...(state.updateRound ? { updateRound: state.updateRound } : {}),
+    ...(state.leftRound ? { leftRound: state.leftRound } : {}),
     ...(state.nicRound ? { nicRound: state.nicRound } : {}),
     ...(state.moves ? { moves: state.moves } : {}),
     ...(state.services?.length ? { services: state.services } : {}),
@@ -586,7 +595,8 @@ export function pickProjectData(
 /** What is known of a server that died: from now on every read knows less of it. */
 function knownOf(s: Pick<ProjectState, 'servers'>, repair: Repair, before: Config) {
   const known = repair.kind === 'server' ? knownDead(before, s.servers, repair.node) : null;
-  return known ? { known: structuredClone(known) } : {};
+  const had = repair.kind === 'server' ? [] : serialsOf(s.servers[String(repair.node)]);
+  return { ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had }) };
 }
 
 function withoutChangeTicks(state: Record<string, boolean>): Record<string, boolean> {
@@ -1872,6 +1882,7 @@ export function createProjectStore(
               devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              leftRound: undefined,
               nicRound: undefined,
               prepared: undefined,
               preparing: undefined,
@@ -1959,6 +1970,7 @@ export function createProjectStore(
               devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              leftRound: undefined,
               nicRound: undefined,
               prepared: undefined,
               preparing: undefined,
@@ -2003,6 +2015,7 @@ export function createProjectStore(
               devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              leftRound: undefined,
               nicRound: undefined,
               prepared: undefined,
               preparing: undefined,
@@ -2067,6 +2080,14 @@ export function createProjectStore(
           setFollowsBackup: (server) => set({ followsBackup: server ?? undefined }),
           setDevices: (devices) => set({ devices: devices.length > 0 ? devices : undefined }),
           setUpdateRound: (updateRound) => set({ updateRound }),
+          giveUpRound: () => set((s) => ({ updateRound: undefined, leftRound: leftRoundOf(s) })),
+          resumeLeft: () =>
+            set((s) =>
+              s.leftRound && !s.updateRound
+                ? { leftRound: undefined, updateRound: { ...s.leftRound, part: 'check', since: now().toISOString() } } // prettier-ignore
+                : {},
+            ),
+          forgetLeft: () => set({ leftRound: undefined }),
           setNicRound: (nicRound) => set({ nicRound }),
           cardsRenamed: (node, renames) => {
             const { config, asRuns } = get();

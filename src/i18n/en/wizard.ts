@@ -648,6 +648,7 @@ export const wizard = {
       storageShared: 'Storage shares the VM link',
       fullMesh: 'Full mesh for storage',
       switchRedundant: 'Survives a switch failure',
+      switchPartly: 'The VMs survive a switch failure, the rest only in part',
       oobPorts: (ports: number) => `${ports} port${ports === 1 ? '' : 's'} for remote maintenance`,
       oobSeparate: 'Console and power stay reachable when a cluster switch fails',
       oobShared: 'A switch failure also takes the console of the servers on it',
@@ -1747,6 +1748,7 @@ ${
           `They get into the job ${id}, which saves ${n === 1 ? '1 guest' : `${n} guests`} at ${schedule} to ${storage}. The others in it stay.`,
         make: (schedule: string, storage: string) =>
           `They get a job of their own, at ${schedule} to ${storage}, as the other jobs leave them out.`,
+        asCounted: 'as Proxmox VE counts',
         tooSmall: (free: string) => `It does not fit: ${free} are free there.`,
         fits: (free: string) => `${free} are free there.`,
         room: (tb: string, storage: string) =>

@@ -63,6 +63,13 @@ export const home = {
     toDesign: 'All of the design check',
     toOperation: 'To Operation',
     plan: 'Next in the deployment plan',
+    strays: (n: number, host: string) =>
+      `${n === 1 ? '1 guest' : `${n} guests`} of ${host} ${n === 1 ? 'is' : 'are'} not back there`,
+    straysText: (names: string) =>
+      `Moved off or shut down for the work on it, before the round was given up: ${names}.`,
+    strayOff: 'off',
+    straysBack: 'Bring them back',
+    straysStay: 'They stay where they are',
     left: (change: string, n: number) =>
       `“${change}” was cancelled, and ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers`,
     leftText:
@@ -78,7 +85,7 @@ export const home = {
     waits: (name: string, until: string) => `The change “${name}” waits until ${until}`,
   },
   facts: {
-    portsRead: (n: number) => `as designed; only ${n} per server were read`,
+    portsRead: (n: number) => `in the design; only ${n} ports per server were read`,
     byDesign: (what: string) => `As designed: ${what}`,
     title: 'At a glance',
     planned: 'As it is designed',

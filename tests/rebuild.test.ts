@@ -201,6 +201,7 @@ describe('a project in the store', () => {
       ],
       backupServer: { collectedAt: AT, host: 'pbs', version: '4', datastores: [], jobs: [] },
       updateRound: startRound(lost.config, lost.servers, NOW),
+      leftRound: startRound(lost.config, lost.servers, NOW),
       nicRound: startNicRound(lost.config, lost.servers, {}, NOW),
       restoreTests: { done: [] },
       moves: [],

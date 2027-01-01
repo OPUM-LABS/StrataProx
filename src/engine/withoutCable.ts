@@ -4,7 +4,7 @@ import { isWithoutCable } from '../model/noCable.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { FailureScenario, FailureSim } from './failures.ts';
 import { cephCapacity, cephLoss, cephMonitors } from './cephCapacity.ts';
-import { planStorages, storageNodes } from '../model/extraStorage.ts';
+import { hasCeph, planStorages, storageNodes } from '../model/extraStorage.ts';
 import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchCabling, uplinksOf, type FailureEffect } from './switchFailure.ts';
@@ -191,6 +191,11 @@ export function withoutSpareCables(
       if (!lost.servers.includes(node) && !cutOff.some((c) => c.node === node))
         cutOff.push({ node, why: 'quorum' });
   }
+  if (stands && config.cluster.haRequired) {
+    // Each server restarts then, also the one whose Corosync goes on: nobody moves a VM by hand.
+    for (const e of more) e.text = e.text.replace(` ${t.haStays}`, '');
+    if (hasCeph(config)) more.push({ severity: 'critical', text: t.cephAllRestart });
+  }
   for (const { text } of alone)
     // HA does not leave a server alone: it restarts it, and its guests start on the others.
     more.push({ severity: ha ? 'warning' : 'critical', text: `${text}${ha ? ` ${t.haFences}` : ''}`, ...(ha && { restarts: true as const }) }); // prettier-ignore
@@ -216,7 +221,7 @@ export function withoutSpareCables(
   // Said of all servers, and not true for one of them.
   const wrong = [
     ...(ringsGone ? [t.corosyncOneLeft('').split('.')[0]!.trimEnd()] : []),
-    ...(ceph ? [t.cephCutStops('').split(':')[0]!] : []),
+    ...(ceph || (stands && config.cluster.haRequired) ? [t.cephCutStops('').split(':')[0]!] : []),
   ];
   const effects = told.filter((e) => !wrong.some((w) => e.text.startsWith(w)));
   return {

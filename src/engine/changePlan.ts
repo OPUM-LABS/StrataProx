@@ -1008,6 +1008,7 @@ export function buildChangePlan(
         : t.before.backup.detail,
       [
         `pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`,
+        ...(unsavedMoved.length > 0 ? [t.before.failed.whereNow] : []),
         ...unsavedMoved.map((g) => `vzdump ${g.id} --storage ${backupStorage()} --mode snapshot   # ${nameOf(g)}`), // prettier-ignore
       ],
     );
@@ -2662,31 +2663,40 @@ export function buildChangePlan(
       const down = real.osdsOf(h)?.filter((o) => !o.up) ?? [];
       const id = down.length === 1 ? String(down[0]!.id) : '<ID>';
       // `<ID>` stands for one that has to be looked up: the read does not say which failed.
+      // By the serial number only: the new one can get the short name of the old.
+      const keep = (change.had ?? []).map((serial): KeptDisk => ({ name: '–', serial, label: serial })); // prettier-ignore
       return [
-        step(
-          `change.repair.${h}.osd`,
-          'storage',
-          x.osdTitle(h),
-          heals ? x.osdDetail(h) : x.osdDetailStuck(h),
-          [
-            `ceph osd tree down   ${x.osdFind}`,
-            `ceph device ls-by-daemon osd.${id}   ${x.osdSerial}`,
-            ...known,
-            `ceph osd out ${id}   ${x.osdOut}`,
-            ...(heals
-              ? [
-                  `ceph -s   ${x.osdRecovered}`,
-                  `ceph osd safe-to-destroy ${id}   ${t.removeServer.safeToDestroy}`,
-                ]
-              : [`ceph pg stat   ${x.allActive}`]),
-            x.onHost(h),
-            `${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
-            x.swap,
-            `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
-            ...createOsds(n.index, 1, x.osdCreate),
-            `ceph -s   ${t.cephAdd.watch}`,
-          ],
-        ),
+        {
+          ...step(
+            `change.repair.${h}.osd`,
+            'storage',
+            x.osdTitle(h),
+            heals ? x.osdDetail(h) : x.osdDetailStuck(h),
+            [
+              `ceph osd tree down   ${x.osdFind}`,
+              `ceph device ls-by-host ${h}   ${x.osdSerial}`,
+              ...known,
+              // A number of another server would take a good disk out there.
+              `ceph osd ls-tree ${h} | grep -qx ${id} && ceph osd out ${id}   ${x.osdOut}`,
+              ...(heals
+                ? [
+                    `ceph -s   ${x.osdRecovered}`,
+                    `ceph osd safe-to-destroy ${id}   ${t.removeServer.safeToDestroy}`,
+                  ]
+                : [`ceph pg stat   ${x.allActive}`]),
+              x.onHost(h),
+              // One that still runs is in use: it has to be stopped first, and that harms no dead one.
+              `${heals ? `ceph osd safe-to-destroy ${id} && ` : ''}${stopOsd(id)} && pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
+              x.swap,
+              `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
+              ...createOsds(n.index, 1, x.osdCreate).map((l) =>
+                l.replace('/dev/<disk>', '/dev/disk/by-id/<NEW-DISK>'),
+              ),
+              `ceph -s   ${t.cephAdd.watch}`,
+            ],
+          ),
+          ...(keep.length > 0 && { keep }),
+        },
       ];
     }
     if (r.kind === 'pool-disk')
@@ -2889,7 +2899,7 @@ export function buildChangePlan(
         ? [
             of('unknown', {
               // In the history only its title is left: then it has to say which disks.
-              title: `${x.lastTitle(h)}: ${[...others.unknown, ...(odd ? others.ceph : [])].map((d) => byDisk(d)).join(', ')}`, // prettier-ignore
+              title: `${x.lastTitle(h)}: ${[...others.unknown.map((d) => byDisk(d)), ...(odd ? [x.oneOf(others.ceph.map((d) => byDisk(d)).join(', '))] : [])].join('; ')}`, // prettier-ignore
               detail: `${x.lastDetail}${odd ? ` ${x.notInUse}` : ''}`,
               commands: [...others.unknown.map((d) => `#   ${d}`), ...foreign, ...(odd ? [x.onHost(h), WHOSE_OSD(x.ofThis, x.ofOther)] : [])], // prettier-ignore
             }),
@@ -4166,6 +4176,7 @@ export function buildChangePlan(
     const c = t.cephAdd;
     const names = hosts.map((h) => h.hostname);
     return step(`change.ceph.${names.join('-')}`, 'storage', c.title(names.join(', ')), c.detail, [
+      c.anyFirst,
       `ceph versions   ${c.release(cephRelease(target))}`,
       `ceph osd set norebalance   ${c.pause}`,
       ...hosts.flatMap((h) => {

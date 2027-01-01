@@ -73,7 +73,7 @@ describe('1 GbE over DAC', () => {
 describe('the order document', () => {
   it('has identical servers as one configuration', () => {
     const [servers] = document(sample()).blocks;
-    expect(servers!.title).toBe('3 identical servers, each with');
+    expect(servers!.title).toBe('3 identical servers, together');
     expect(servers!.rows.map((r) => [r.pos, r.count, r.each, r.item])).toEqual([
       ['1.1', 3, undefined, 'Server'],
       ['1.2', 3, 1, 'CPU with 16 cores'],
@@ -90,7 +90,7 @@ describe('the order document', () => {
     c.cluster.compute.nodes = { '3': { coresPerSocket: 32, socketsPerNode: 2, ramPerNodeGb: 512 } }; // prettier-ignore
     const { blocks } = document(c);
     expect(blocks.slice(0, 2).map((b) => b.title)).toEqual([
-      'Server type A: 2 identical servers, each with',
+      'Server type A: 2 identical servers, together',
       'Server type B: 1 server with',
     ]);
     for (const s of [...SAMPLES.map((x) => x.build(NOW).config), c]) {
@@ -204,16 +204,20 @@ describe('the files', () => {
     for (const xml of [sheet, book, styles]) wellFormed(xml);
     expect(sheet).toContain('>=1+1</t>');
     expect(sheet).toContain('=HYPERLINK(&quot;x&quot;) &amp; &lt;b&gt;</t>');
-    // The only formulas are the totals: one per line, and the sum over all of them.
+    // The only formulas are the totals: one per line, what is paid once, and what is paid per year.
     const formulas = [...sheet.matchAll(/<c r="([A-Z]+)(\d+)"[^>]*><f>([^<]*)<\/f>/g)];
-    expect(formulas).toHaveLength(doc.blocks.flatMap((b) => b.rows).length + 1);
-    for (const [, col, row, f] of formulas.slice(0, -1)) {
+    expect(formulas).toHaveLength(doc.blocks.flatMap((b) => b.rows).length + 2);
+    for (const [, col, row, f] of formulas.slice(0, -2)) {
       expect(col).toBe('J');
       expect(f).toBe(`IF(I${row}=&quot;&quot;,&quot;&quot;,B${row}*I${row})`);
     }
-    const [from, to] = /SUM\(J(\d+):J(\d+)\)/.exec(formulas.at(-1)![3]!)!.slice(1).map(Number) as [number, number]; // prettier-ignore
+    // What is paid every year is taken out of the one and stands in the other.
+    const yearly = formulas.at(-1)![3]!;
+    expect(yearly).toMatch(/^SUM\(J\d+(,J\d+)*\)$/);
+    expect(formulas.at(-2)![3]).toMatch(new RegExp(`-${yearly.replace(/[()]/g, '\\$&')}$`));
+    const [from, to] = /SUM\(J(\d+):J(\d+)\)/.exec(formulas.at(-2)![3]!)!.slice(1).map(Number) as [number, number]; // prettier-ignore
     expect(from).toBeLessThan(Number(formulas[0]![2]));
-    expect(to).toBe(Number(formulas.at(-2)![2]));
+    expect(to).toBe(Number(formulas.at(-3)![2]));
     // Every style used exists.
     const count = Number(/<cellXfs count="(\d+)"/.exec(styles)![1]);
     for (const m of sheet.matchAll(/ s="(\d+)"/g)) expect(Number(m[1])).toBeLessThan(count);

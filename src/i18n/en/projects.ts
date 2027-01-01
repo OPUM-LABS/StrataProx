@@ -251,6 +251,7 @@ export const projects = {
       ...{
         prepared: 'Prepared changes',
         updateRound: 'Round of updates',
+        leftRound: 'Guests away from their server',
         nicRound: 'Names of the network cards',
       },
       ...{ restoreTests: 'Tests of the backups', ready: 'Ready for a loss' },
@@ -270,6 +271,8 @@ export const projects = {
       rows: (name: string) => `${name}: order of the ports`,
       ...{ oneRow: 'one row', fromTop: 'from the top left', fromBelow: 'from the bottom left' },
       port: (name: string, port: string) => `${name}, port ${port}`,
+      untagged: 'untagged',
+      tagged: 'tagged',
       cables: 'Cables',
       moved: (n: number) => `${n} in another place`,
       many: (n: number) => `${n} changed`,
@@ -431,6 +434,7 @@ export const projects = {
     unreadableText:
       'They were saved by a newer StrataProx, or are damaged. The other projects work as usual.',
     noticeTitle: 'Changed elsewhere',
+    waitsTitle: 'Somebody else worked in this browser',
     dismiss: 'Got it',
     localTitle: (n: number) =>
       n === 1 ? 'A project only in this browser' : `${n} projects only in this browser`,
@@ -1378,7 +1382,7 @@ export const projects = {
       facts: 'What differs',
       fate: {
         failed: 'failed',
-        disk: 'runs, a disk has failed',
+        disk: 'runs, one of its disks is replaced',
         stays: 'stays',
         new: 'new',
         gone: 'leaves',

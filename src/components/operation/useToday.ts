@@ -1,3 +1,5 @@
+import { unreadNodes } from '../../lib/onlineNow.ts';
+import { halfDone } from '../../lib/projectHome.ts';
 import { readBeforeChange } from '../../lib/readBefore.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
@@ -45,16 +47,16 @@ export function useToday() {
   const t = useT();
   const counts = useOperationCounts('operation');
   const attacked = counts.security?.attacked ?? 0;
-  const { config, servers, change, asRuns } = project;
+  const { config, servers, change, asRuns, history } = project;
   /** What of the design is not like that on the servers, each once, as “Servers vs. design” says. */
   const out = outNow(project.updateRound ?? project.nicRound);
   const differs = useMemo(() => {
     const runs = runningState({ config, servers, change, asRuns });
     const replacing = change?.repair?.kind === 'server' ? change.repair.node : 0;
-    const report = verifyServers(runs.config, planNetwork(runs.config), runs.servers, 'en', { out, replacing }); // prettier-ignore
+    const report = verifyServers(runs.config, planNetwork(runs.config), runs.servers, 'en', { out, replacing, newer: unreadNodes({ config: runs.config, servers: runs.servers, history }) }); // prettier-ignore
     // That a server is off stands on top already, as what it is.
     return checkSummary(report, 0).differs.filter((l) => !l.offline).length;
-  }, [config, servers, change, asRuns, out]);
+  }, [config, servers, change, asRuns, out, history]);
   return useMemo(() => {
     const today = localDay(new Date(now));
     const due = dueNow(routines);
@@ -98,6 +100,7 @@ export function useToday() {
       },
       undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
       rounds: openRounds(project),
+      half: halfDone(project),
       verdict: verdictOf({
         ...{
           problems,

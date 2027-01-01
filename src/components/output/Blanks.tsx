@@ -67,7 +67,7 @@ function OneBlank({
   const id = useId();
   const value = useBlanks((s) => s.given[at] ?? '');
   const set = useBlanks((s) => s.set);
-  const kept = blank === 'CEPH-DISK' ? value.split(/[\s,]+/).map((x) => (x ? keptDisk(x, keep) : undefined)).find(Boolean) : undefined; // prettier-ignore
+  const kept = blank === 'CEPH-DISK' || (blank === 'NEW-DISK' && keep.length > 0) ? value.split(/[\s,]+/).map((x) => (x ? keptDisk(x, keep) : undefined)).find(Boolean) : undefined; // prettier-ignore
   const wrong =
     kept !== undefined || (value.trim() !== '' && valuesOf(blank, value, keep) === null);
   const entered = blank === 'CEPH-DISK' && !wrong ? (valuesOf(blank, value, keep)?.length ?? 0) : 0;

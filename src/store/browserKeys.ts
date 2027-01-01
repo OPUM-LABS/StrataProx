@@ -15,13 +15,14 @@ export const PROJECT_KEYS = names([
   'opened',
   'sync',
   'waits',
+  'clashes',
 ]);
 /** Of the browser: names somebody entered, and marks that hold the names of servers. */
 export const FORGET = names(['task-by', 'accepted-by', 'recorded-by', 'activity-hidden', 'activity-read']); // prettier-ignore
 /** Of the tab: the way back, a cancelled change, a prepared one. */
 export const FORGET_IN_TAB = names(['undo', 'cancelled-change', 'preparing', 'tab']);
 /** How the page looks, what was downloaded, when somebody signed out, and names of events. */
-export const STAYS = names(['theme', 'locale', 'disclaimer', 'topology-open', 'expert', 'deploy-mode', 'install-url', 'iso-fetched', 'activity-seen', 'session', 'folded', 'opened', 'guide', 'was-open', 'asked', 'signed-out']); // prettier-ignore
+export const STAYS = names(['theme', 'locale', 'disclaimer', 'topology-open', 'expert', 'deploy-mode', 'install-url', 'iso-fetched', 'activity-seen', 'session', 'folded', 'opened', 'guide', 'was-open', 'asked', 'signed-out', 'other-login']); // prettier-ignore
 
 /** In the storage of a tab: the project that was open at sign-out, only its number. */
 export const WAS_OPEN_KEY = `${STORAGE_PREFIX}:was-open`;
