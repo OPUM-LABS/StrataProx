@@ -432,7 +432,7 @@ export const wizard = {
     groups: { servers: 'Servers', devices: 'Other devices', oob: 'Remote maintenance' },
     each: 'Each server',
     eachAria: 'Address of each server',
-    eachOob: (n: number) => (n === 1 ? '1 address' : `${n} addresses`),
+    eachOob: (n: number) => (n === 1 ? '1 port' : `${n} ports`),
     oobAria: 'Each address of the remote maintenance',
     oobPorts: 'Management controllers and ports',
     serverRange: (from: string, to: string) => `Enter an address from ${from} to ${to}`,
@@ -541,7 +541,7 @@ export const wizard = {
     oobAlone: (name: string) => `${name} (no other network of the servers)`,
     oobElse: 'Otherwise',
     oobHint:
-      'Best all on one switch that carries nothing else for the servers: it stays reachable when another fails. Spread, they are in a VLAN of their own, and a switch that fails takes the console of its servers with it.',
+      'Best all on one switch that carries nothing else for the servers: it stays reachable when another fails. Spread, a switch that fails takes the console of its servers with it.',
     oobShared: 'Spread over the switches of the servers',
     oobNone: 'Not planned',
     oobPlan: 'Plan it',
@@ -549,6 +549,15 @@ export const wizard = {
     oobSubnet: 'Subnet',
     oobSubnetHint:
       'Each one ends in the same number as its server; other devices take free numbers from .2.',
+    oobRealHint:
+      'Enter the addresses they have. What you leave open is not made up in any document.',
+    oobUsesLabel: 'Which network',
+    oobUses: 'in the network of Management',
+    oobUseManagement: 'Use the network of Management',
+    oobSame:
+      'These are the addresses of the network Management, in another VLAN: the devices would not reach each other.',
+    oobBesideHint:
+      'In the network of Management each one is 100 or 50 above its server (.11 → .111) where that is free; other devices take free numbers from .2. Enter the real ones where they differ.',
     oobVlan: 'VLAN ID',
     switchCount: 'Number of switches',
     switchCountHint:

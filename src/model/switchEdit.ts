@@ -177,6 +177,7 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
   });
   if (on) next = withOob(next, { on: idAt(on) ?? undefined });
   if (network.oob.hosts) next = withOob(next, { hosts: keyed(network.oob.hosts) });
+  if (network.oob.given) next = withOob(next, { given: keyed(network.oob.given) });
   if (network.switch.partners)
     next = withSwitch(next, {
       partners: Object.fromEntries(

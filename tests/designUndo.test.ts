@@ -89,6 +89,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setVlanColor: (s) => s().setVlanColor('20', '#123456'),
   setServerAddress: (s) => s().setServerAddress(2, '10.10.10.40'),
   setBmcAddress: (s) => s().setBmcAddress(1, '10.10.99.40'),
+  setMaintenancePort: (s) => s().setMaintenancePort('switch-0', '10.10.99.41'),
   addGuestVlan: (s) => s().addGuestVlan(),
   changeGuestVlan: {
     first: (s) => s().addGuestVlan(),

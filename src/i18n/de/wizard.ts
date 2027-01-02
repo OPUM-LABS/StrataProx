@@ -424,7 +424,7 @@ export const wizard: Translation<typeof en> = {
     groups: { servers: 'Server', devices: 'Andere Geräte', oob: 'Fernwartung' },
     each: 'Jeder Server',
     eachAria: 'Adresse jedes Servers',
-    eachOob: (n) => (n === 1 ? '1 Adresse' : `${n} Adressen`),
+    eachOob: (n) => (n === 1 ? '1 Port' : `${n} Ports`),
     oobAria: 'Jede Adresse der Fernwartung',
     oobPorts: 'Management-Controller und -Ports',
     serverRange: (from, to) => `Gib eine Adresse von ${from} bis ${to} ein`,
@@ -529,7 +529,7 @@ export const wizard: Translation<typeof en> = {
     oobAlone: (name) => `${name} (kein anderes Netz der Server)`,
     oobElse: 'Sonst',
     oobHint:
-      'Am besten alle an einem Switch, der sonst nichts für die Server trägt: Er bleibt erreichbar, wenn ein anderer ausfällt. Verteilt sind sie in einem eigenen VLAN, und ein Switch, der ausfällt, nimmt die Konsole seiner Server mit.',
+      'Am besten alle an einem Switch, der sonst nichts für die Server trägt: Er bleibt erreichbar, wenn ein anderer ausfällt. Verteilt nimmt ein Switch, der ausfällt, die Konsole seiner Server mit.',
     oobShared: 'Verteilt auf die Switches der Server',
     oobNone: 'Nicht geplant',
     oobPlan: 'Planen',
@@ -537,6 +537,14 @@ export const wizard: Translation<typeof en> = {
     oobSubnet: 'Subnetz',
     oobSubnetHint:
       'Jeder endet auf dieselbe Nummer wie sein Server; andere Geräte nehmen freie Nummern ab .2.',
+    oobRealHint: 'Trag die Adressen ein, die sie haben. Was offen bleibt, erfindet kein Dokument.',
+    oobUsesLabel: 'Welches Netz',
+    oobUses: 'im Netz von Management',
+    oobUseManagement: 'Das Netz von Management nutzen',
+    oobSame:
+      'Das sind die Adressen des Netzes Management, in einem anderen VLAN: Die Geräte würden einander nicht erreichen.',
+    oobBesideHint:
+      'Im Netz von Management liegt jede 100 oder 50 über ihrem Server (.11 → .111), wo das frei ist; andere Geräte bekommen freie Nummern ab .2. Trag die echten ein, wo sie anders sind.',
     oobVlan: 'VLAN-ID',
     switchCount: 'Anzahl Switches',
     switchCountHint:

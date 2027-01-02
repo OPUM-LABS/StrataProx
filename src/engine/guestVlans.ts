@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import type { Guest } from '../model/guests.ts';
 import { MAX_GUEST_VLANS, type GuestVlan, type ProjectConfig } from '../model/schema.ts';
 import { wasThere } from './guestCompare.ts';
@@ -12,8 +13,7 @@ import { networkCidr } from '../lib/ipv4.ts';
  * (a port group, in VMware's words). Pure.
  */
 
-export const guestVlans = (c: ProjectConfig): GuestVlan[] =>
-  c.network.guestVlans ?? [];
+export const guestVlans = (c: ProjectConfig): GuestVlan[] => c.network.guestVlans ?? [];
 
 /**
  * A cluster that runs has VMs in a VLAN of the bridge that is no network of its design: it becomes
@@ -61,7 +61,7 @@ export function takenVlans(c: ProjectConfig, except?: number): Set<number> {
   );
   return new Set([
     ...own,
-    ...(c.network.oob.placement === 'none' || !c.network.oob.vlan ? [] : [c.network.oob.vlan]),
+    ...(c.network.oob.placement === 'none' || inManagement(c) || !c.network.oob.vlan ? [] : [c.network.oob.vlan]), // prettier-ignore
     ...(c.network.guestVlans ?? []).flatMap((v) => (v.vlan === except ? [] : [v.vlan])),
     ...(c.network.serverNets ?? []).map((n) => n.vlan),
     ...(c.network.stack === 'sdn' && c.network.sdn.zoneType === 'vlan'

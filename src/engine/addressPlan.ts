@@ -1,8 +1,8 @@
+import { inManagement, maintenanceNet } from '../model/maintenance.ts';
 import { notThere } from './notThere.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { numberOf } from './plainVlans.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
-import { onlyForMaintenance } from '../model/switches.ts';
 import { netAddress, planForNode } from './networkGenerator.ts';
 import { upsRooms, withUps } from '../model/ups.ts';
 import { deviceLabel } from './deviceList.ts';
@@ -18,7 +18,7 @@ import { planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import { MAX_NODES, type ProjectConfig, type TrafficRole } from '../model/schema.ts';
 import type { NetworkPlan, RoleAssignment } from './networkGenerator.ts';
 import { allNodes, nodeIp, roleIp } from './networkRenderer.ts';
-import { oobPlan } from './oobPlan.ts';
+import { oobPlan, realPorts } from './oobPlan.ts';
 import { ownDeviceName } from './switchItems.ts';
 
 /**
@@ -97,7 +97,7 @@ const OUTSIDE: AddressPlace = { network: 'outside', vlan: null, subnet: null };
 
 /** The VLAN of the remote maintenance; null on a switch that carries nothing else. */
 const maintenanceVlan = (c: ProjectConfig): number | null =>
-  c.network.oob.placement === 'none' || onlyForMaintenance(c) ? null : c.network.oob.vlan;
+  c.network.oob.placement === 'none' ? null : maintenanceNet(c).id;
 
 /** Every network with a subnet, those of the VMs and of the remote maintenance included. */
 export function addressNetworks(
@@ -123,7 +123,7 @@ export function addressNetworks(
     ...(guestVlans ?? []).map((v) => ({
       ...{ network: { vnet: v.name || `VLAN ${v.vlan}` }, vlan: v.vlan, subnet: v.subnet },
     })),
-    ...(oob.placement === 'none' ? [] : [{ network: 'oob' as const, vlan: maintenanceVlan(config), subnet: oob.subnet }]), // prettier-ignore
+    ...(oob.placement === 'none' || inManagement(config) ? [] : [{ network: 'oob' as const, vlan: maintenanceVlan(config), subnet: oob.subnet }]), // prettier-ignore
   ];
   return all.flatMap((n) => (n.subnet ? [{ ...n, subnet: networkCidr(n.subnet) }] : []));
 }
@@ -357,6 +357,8 @@ export interface AddressRow {
   subnet: string | null;
   /** Only suggested: nobody has confirmed it. */
   suggested: boolean;
+  /** A port for remote maintenance, whichever network it is in. */
+  maintenance?: true;
 }
 
 /** Every address of the plan, by network: gateway, servers, devices, management ports. */
@@ -408,21 +410,20 @@ export function addressList(
       suggested: false,
     });
   const oob = oobPlan(config, locale);
-  const entered = new Set([...Object.values(config.network.oob.addresses ?? {}), ...(config.network.devices ?? []).map((d) => d.address)]); // prettier-ignore
   rows.push(
-    ...oob.ports
+    ...realPorts(config, locale)
       .flatMap((p): AddressRow[] =>
-        // Of a cluster that others have set up only what somebody entered: a number made up helps nobody.
-        p.address && !(config.meta.running && !config.meta.built && !entered.has(p.address))
+        p.address
           ? [
               {
                 address: p.address,
                 device: p.device,
                 port: p.port,
-                network: 'oob',
+                network: inManagement(config) ? 'management' : 'oob',
                 vlan: maintenanceVlan(config),
                 subnet: networkCidr(oob.subnet),
                 suggested: false,
+                maintenance: true,
               },
             ]
           : [],
@@ -455,8 +456,8 @@ export function networkName(row: Pick<AddressRow, 'network'>, locale: Locale): s
 /** Whether an address of the design belongs to a server that was read and does not have it. */
 export function addressMissing(config: ProjectConfig, servers: Record<string, ServerFacts>) {
   const nodes = allNodes(config);
-  return (r: Pick<AddressRow, 'address' | 'device' | 'network'>): boolean => {
-    if (r.network === 'oob') return false;
+  return (r: Pick<AddressRow, 'address' | 'device' | 'maintenance'>): boolean => {
+    if (r.maintenance) return false;
     const node = nodes.find((n) => n.hostname === r.device);
     const f = node && currentReads(servers)[String(node.index)];
     if (!f || !config.meta.running || f.live.ifaces.length === 0) return false;
@@ -519,8 +520,7 @@ const guestNetOf = (config: ProjectConfig, subnet: string): string =>
   [
     ...(config.network.stack === 'sdn' ? config.network.sdn.vnets.map((v) => ({ name: v.alias || v.id, subnet: v.subnet })) : []), // prettier-ignore
     ...(config.network.guestVlans ?? []).map((v) => ({ name: v.name || `VLAN ${v.vlan}`, subnet: v.subnet })), // prettier-ignore
-  ]
-    .find((v) => v.subnet && overlaps(v.subnet, subnet))?.name ?? '';
+  ].find((v) => v.subnet && overlaps(v.subnet, subnet))?.name ?? '';
 
 const guestSubnets = (config: ProjectConfig, plan: NetworkPlan): string[] =>
   [
@@ -537,7 +537,8 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
   const own = ownNetworks(plan);
   const nets: { name: Network; subnet: string }[] = [
     ...own.map((a) => ({ name: a.role, subnet: a.subnet })),
-    ...(oob.placement === 'none' ? [] : [{ name: 'oob' as const, subnet: oob.subnet }]),
+    // In the network of the management it is none of its own, and nothing overlaps.
+    ...(oob.placement === 'none' || inManagement(config) ? [] : [{ name: 'oob' as const, subnet: oob.subnet }]), // prettier-ignore
   ];
   const { vlans } = config.network.addressing;
   const oneVlan = (a: { name: Network }, b: { name: Network }) =>
@@ -586,13 +587,19 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
     for (const n of nets)
       if (overlaps(n.subnet, vm.subnet) && vlanOf(n.name) !== vm.vlan)
         out.push({ code: 'overlap', a: n.name, b: 'vm' });
-  } else if (config.network.stack === 'sdn' && oob.placement !== 'none' && !config.meta.running) {
+  } else if (
+    config.network.stack === 'sdn' &&
+    oob.placement !== 'none' &&
+    !inManagement(config) &&
+    !config.meta.running
+  ) {
+    // prettier-ignore
     if (config.network.sdn.vnets.some((v) => v.subnet && overlaps(v.subnet, oob.subnet)))
       out.push({ code: 'overlap', a: 'oob', b: 'vm' });
   }
   const noAddress = oob.placement === 'none' ? 0 : oobPlan(config).ports.filter((p) => !p.address).length; // prettier-ignore
   if (noAddress > 0)
-    out.push({ code: 'oobDontFit', subnet: networkCidr(oob.subnet), ports: noAddress });
+    out.push({ code: 'oobDontFit', subnet: networkCidr(maintenanceNet(config).subnet), ports: noAddress }); // prettier-ignore
   const nodes = allNodes(config);
   for (const a of own)
     if (nodes.some((n) => !nodeIp(n, a.role, a.subnet)))
@@ -644,6 +651,14 @@ const ENTERED: Record<string, { step: WizardStep; field: string }> = {
 export const enteredAt = (devices: readonly { key: string }[]) =>
   devices.flatMap((d) => ENTERED[d.key] ?? []);
 
+/** A NAS is often looked after at the very address it serves its files from. */
+export const sameBox = (
+  port: { id: string; device: string; address: string | null },
+  devices: readonly { label: string; address: string }[],
+): boolean =>
+  port.id.startsWith('nas-') &&
+  devices.some((d) => d.address === port.address && d.label === port.device);
+
 /**
  * Entered device addresses something else already has. The witness may share the address of
  * the backup server or a NAS: it often runs on that very machine.
@@ -657,7 +672,7 @@ export function deviceConflicts(
   const devices = planDevices(config, plan, locale).filter((d) => d.address);
   const fixed = new Map<string, string>();
   for (const p of oobPlan(config, locale).ports)
-    if (p.address) fixed.set(p.address, `${p.device} (${p.port})`);
+    if (p.address && !sameBox(p, devices)) fixed.set(p.address, `${p.device} (${p.port})`);
   for (const v of vnetGateways(config)) fixed.set(v.gateway, t.vnetGateway(v.id));
   for (const n of allNodes(config))
     for (const a of ownNetworks(plan)) {
@@ -678,6 +693,13 @@ export function deviceConflicts(
     return /^router/.test(config.network.devices?.find((o) => o.id === ref.id)?.device ?? '');
   };
   const out: DeviceConflict[] = [];
+  // In the network of the management a controller can have been given the address of its own server.
+  if (inManagement(config))
+    for (const p of oobPlan(config, locale).ports) {
+      const other = p.address ? fixed.get(p.address) : undefined;
+      const label = `${p.device} (${p.port})`;
+      if (other && other !== label) out.push({ key: p.id, address: p.address!, device: label, other }); // prettier-ignore
+    }
   devices.forEach((d, i) => {
     const other =
       (isGateway(d) ? undefined : fixed.get(d.address)) ??

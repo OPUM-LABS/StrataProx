@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { overlaps } from '../lib/ipv4.ts';
@@ -49,7 +50,7 @@ export function networksUsed(c: ProjectConfig, locale: Locale): Used[] {
     ...serverNets.map((n, i) => ({
       ...{ key: `net:${i}`, name: n.name || `VLAN ${n.vlan}`, vlan: n.vlan, subnet: n.subnet },
     })),
-    ...(oob.placement === 'none'
+    ...(oob.placement === 'none' || inManagement(c)
       ? []
       : [{ key: 'oob', name: MESSAGES[locale].wizard.network.oobNetwork, vlan: oob.vlan, subnet: oob.subnet }]), // prettier-ignore
   ];

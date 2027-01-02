@@ -67,6 +67,16 @@ export function withServerAddress(
   return { ...c, network: { ...c.network, addressing } };
 }
 
+/** The same for a port that is no server's: of a switch, a storage, the backup server. */
+export function withMaintenancePort(c: ProjectConfig, id: string, ip: string | null): ProjectConfig {
+  const given = { ...c.network.oob.given };
+  if (ip) given[id] = ip;
+  else Reflect.deleteProperty(given, id);
+  const oob = { ...c.network.oob, given };
+  if (Object.keys(given).length === 0) Reflect.deleteProperty(oob, 'given');
+  return { ...c, network: { ...c.network, oob } };
+}
+
 /** Another address for the management controller of a server; null = counted like the server. */
 export function withBmcAddress(c: ProjectConfig, node: number, ip: string | null): ProjectConfig {
   const addresses = { ...without(c.network.oob.addresses, node), ...(ip && { [node]: ip }) };

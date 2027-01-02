@@ -155,11 +155,11 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   }
   // How the switches were drawn, and the numbers of ports: their keys have names of storages in them.
   delete c.network.switch.drawn;
-  const numbers = c.network.oob.hosts;
-  if (numbers)
-    c.network.oob.hosts = Object.fromEntries(
-      Object.entries(numbers).filter(([key]) => !/^(?:nas|san)-/.test(key)),
-    );
+  const { oob } = c.network;
+  const unnamed = <T>(list: Record<string, T>) =>
+    Object.fromEntries(Object.entries(list).filter(([key]) => !/^(?:nas|san|fc)-/.test(key)));
+  if (oob.hosts) oob.hosts = unnamed(oob.hosts);
+  if (oob.given) oob.given = unnamed(oob.given);
   // A NAS or a UPS has its name in the key as well.
   if (c.network.jackOn)
     c.network.jackOn = Object.fromEntries(

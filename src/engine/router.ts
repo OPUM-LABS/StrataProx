@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { islandsOf } from './switchNet.ts';
 import { guestVlans } from './guestVlans.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -127,7 +128,7 @@ export function answeredRouter(
 /** The switch for remote maintenance stands alone, and the firewall has no cable to it. */
 export function isOobCut(config: ProjectConfig): boolean {
   const router = routerOf(config);
-  if (!router || !isRouterDevice(router) || !onlyForMaintenance(config)) return false;
+  if (!router || !isRouterDevice(router) || !onlyForMaintenance(config) || inManagement(config)) return false; // prettier-ignore
   const own = config.switchFaces?.own ?? [];
   if (own.some((o) => switchIndex(o.on) === THIRD_SWITCH && /^router/.test(o.device ?? ''))) return false; // prettier-ignore
   return islandsOf(config).some((g) => g.length === 1 && g[0] === THIRD_SWITCH);
@@ -195,7 +196,7 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
     ...further,
     ...ofBridges,
     ...ofNets,
-    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob'), ...(way('oob') === 'router' && isOobCut(config) && { cut: true as const }) }]), // prettier-ignore
+    ...(oob.placement === 'none' || inManagement(config) ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob'), ...(way('oob') === 'router' && isOobCut(config) && { cut: true as const }) }]), // prettier-ignore
   ];
 }
 

@@ -361,6 +361,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'oob out-of-band bmc ipmi idrac ilo fernwartung',
   },
   {
+    field: 'network.oob.uses',
+    step: 'network',
+    label: (t) => `${t.wizard.network.oobTitle}: ${t.wizard.network.oobUsesLabel}`,
+    words: 'oob bmc ipmi idrac ilo management network same netz gleiches',
+  },
+  {
     field: 'network.oob.subnet',
     step: 'network',
     label: (t) => `${t.wizard.network.oobTitle}: ${t.wizard.network.oobSubnet}`,

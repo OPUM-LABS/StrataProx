@@ -158,8 +158,8 @@ export const clusterImport = {
     `More switches were seen than the design shows: ${names}. Add them under Switches if servers are plugged into them.`,
   pluggedOther: (list: string) =>
     `Plugged in another way than the plan shows, so its switch failures can be wrong for them: ${list}`,
-  bmc: (list: string, vlan: number | null) =>
-    `Remote maintenance over the switches of the cluster${vlan === null ? '' : `, VLAN ${vlan}`}: ${list}`,
+  bmc: (list: string, vlan: number | null, management: boolean) =>
+    `Remote maintenance over the switches of the cluster${management ? ', in the network of the management' : vlan === null ? '' : `, VLAN ${vlan}`}: ${list}`,
   bmcWhere: (list: string) =>
     `Remote maintenance has a network of its own: ${list}. Say in the design whether it has its own switch or a VLAN on the cluster’s.`,
   bmcOther: (list: string) => `Controllers in another network than the others: ${list}`,

@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import type { FitLink } from '../lib/customerFit.ts';
 import { containsIp, overlaps, parseCidr } from '../lib/ipv4.ts';
 import type { WizardStep } from '../lib/routes.ts';
@@ -89,7 +90,8 @@ function netsOf(c: ProjectConfig): Net[] {
   for (const a of planNetwork(c).assignments)
     if (!a.sharesAddressWith) add(a.vnet ? 'guests' : a.role, a.subnet, a.vlan);
   for (const v of c.network.guestVlans ?? []) add('guests', v.subnet, v.vlan);
-  if (c.network.oob.placement !== 'none') add('oob', c.network.oob.subnet, c.network.oob.vlan);
+  if (c.network.oob.placement !== 'none' && !inManagement(c))
+    add('oob', c.network.oob.subnet, c.network.oob.vlan);
   return out;
 }
 

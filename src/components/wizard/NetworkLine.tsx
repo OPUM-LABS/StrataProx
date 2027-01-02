@@ -95,13 +95,17 @@ export function NetworkLine({
           children ? 'hover:bg-slate-100 dark:hover:bg-slate-800/60' : ''
         } ${open ? 'bg-slate-100 dark:bg-slate-800/60' : ''} ${NETWORK_COLS}`}
       >
-        <span className={`flex min-w-0 items-center gap-2 ${note ? 'flex-wrap' : ''}`}>
+        <span className="flex min-w-0 items-center gap-2">
           {color === undefined ? (
             <span aria-hidden className="w-1.5 shrink-0" />
           ) : (
             <Swatch vlan={color} />
           )}
-          <span title={[name, sub].filter(Boolean).join(' · ')} className="min-w-0 truncate">
+          {/* Beside a sentence there is room for a second line. */}
+          <span
+            title={[name, sub].filter(Boolean).join(' · ')}
+            className={`min-w-0 ${note ? '' : 'truncate'}`}
+          >
             <span
               {...(mono && { translate: 'no' as const })}
               className={mono ? 'font-mono text-[13px]' : ''}

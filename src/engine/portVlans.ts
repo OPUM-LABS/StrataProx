@@ -1,3 +1,4 @@
+import { inManagement, maintenanceNet } from '../model/maintenance.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { planStorages } from '../model/extraStorage.ts';
@@ -105,7 +106,7 @@ export function planVlans(
   (config.network.serverNets ?? []).forEach((n, i) =>
     add(n.vlan, n.name || `VLAN ${n.vlan}`, MORE[(i + 3) % MORE.length]!),
   );
-  if (oob.placement !== 'none')
+  if (oob.placement !== 'none' && !inManagement(config))
     add(onlyForMaintenance(config) ? null : oob.vlan, M.wizard.network.oobNetwork, VLAN_COLOR.oob);
   // What the VMs of a further bridge send without a tag, where somebody has said its number.
   for (const l of [config.network, ...Object.values(config.network.nodePorts ?? {})].flatMap(
@@ -191,10 +192,9 @@ export function portVlans(
     if (network) return access(deviceVlan(config, network));
     return d?.place && d.place.network !== 'outside' ? access(d.place.vlan) : null;
   };
-  const direct = (c: Plugged, f: SwitchFace): PortVlans | null => {
+  const direct = (c: Plugged): PortVlans | null => {
     if (c.row) return { untagged: c.row.untagged, tagged: c.row.tagged };
-    if (c.of === 'mgmt')
-      return access(f.id === 'oob' && onlyForMaintenance(config) ? null : oob.vlan);
+    if (c.of === 'mgmt') return access(maintenanceNet(config).id);
     const item = c.of === 'own' && config.switchFaces?.own?.find((o) => o.id === c.key);
     return item && item.device ? ofDevice(item.device) : null;
   };
@@ -203,7 +203,7 @@ export function portVlans(
   for (const f of faces) {
     const mine = new Map<string, PortVlans>();
     for (const c of f.cables) {
-      const needs = direct(c, f);
+      const needs = direct(c);
       const port = c.of === 'own' && !needs && f.ports.find((p) => p.cable?.key === c.key);
       // Something without a network of its own is in those of the port.
       const v = withChoice(needs, chosen[c.key] ?? (port ? chosen[freePortKey(f.id, port.number)] : undefined)); // prettier-ignore
@@ -221,7 +221,7 @@ export function portVlans(
   if (oob.placement !== 'none')
     for (const p of oobPlan(config).ports)
       if (!p.cabled && p.address && indexOfKey(p.id) !== null)
-        on.get(switchId(indexOfKey(p.id)!))?.add(oob.vlan ?? 'native');
+        on.get(switchId(indexOfKey(p.id)!))?.add(maintenanceNet(config).id ?? 'native');
   // Between two switches runs what is needed on both sides, also behind a further switch.
   const pairs = switchPairs(config);
   const everywhere = new Set([...on.values()].flatMap((x) => [...x]));

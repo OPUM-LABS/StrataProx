@@ -1,3 +1,7 @@
+import { addressList, subnetProblems } from '../src/engine/addressPlan.ts';
+import { withOwnMaintenanceNet } from '../src/engine/networks.ts';
+import { oobPlan } from '../src/engine/oobPlan.ts';
+import { inManagement, withManagementNet } from '../src/model/maintenance.ts';
 import { jobsApart } from '../src/engine/jobsApart.ts';
 import { securityConcept } from '../src/engine/securityConcept.ts';
 import { describe, expect, it } from 'vitest';
@@ -254,6 +258,7 @@ class World {
         if (this.random() < 0.5) this.jobTime = '19:00';
         this.fresh = false;
       }], // prettier-ignore
+      ['the remote maintenance goes into the network of the management, or out of it', true, () => s.changeSwitches((c) => (inManagement(c) ? withOwnMaintenanceNet(c) : withManagementNet(c)))], // prettier-ignore
       ['a server fails', this.up.length > 1, () => this.off(this.pick(this.up)!)],
       ['two servers fail, and a read', this.up.length === 3 && this.cut.size === 0, () => {
         // Minutes after a read in which all was well: the older one must not win (round 30).
@@ -442,6 +447,12 @@ function contradictions(w: World): string[] {
     found.push('a server with 0 GB');
   const sizes = allNodes(card.config).map((n) => nodeCompute(card.config, n.index).ramPerNodeGb);
   if (sizes.includes(0)) found.push(`the running cluster has a server with 0 GB: ${sizes.join()}`);
+
+  // No two things of the plan have one address, wherever the remote maintenance is.
+  const addresses = addressList(p.config, planNetwork(p.config)).map((r) => r.address.split('/')[0]!); // prettier-ignore
+  const twice = oobPlan(p.config).ports.filter((x) => x.address && addresses.filter((ip) => ip === x.address).length > 1); // prettier-ignore
+  if (twice.length > 0) found.push(`an address twice: ${twice.map((x) => `${x.device} ${x.address}`).join()}`); // prettier-ignore
+  if (inManagement(p.config) && subnetProblems(p.config, planNetwork(p.config)).some((x) => x.code === 'overlap' && [x.a, x.b].includes('oob'))) found.push('the remote maintenance overlaps with its own network'); // prettier-ignore
 
   // What was begun and not finished.
   const kinds = unfinished(p).map((u) => u.kind);

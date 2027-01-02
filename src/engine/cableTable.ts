@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { preferredSwitch } from './peerFailure.ts';
 import { uplinksOf } from './switchFailure.ts';
 import { numberOf } from './plainVlans.ts';
@@ -84,7 +85,7 @@ export function cableTables(
   const netOf = (c: Plugged): { net?: string } => {
     const names = MESSAGES[locale];
     if (c.of === 'mgmt' || c.key.startsWith('oob/'))
-      return { net: names.engine.network.ipPlan.oob };
+      return { net: inManagement(config) ? names.common.labels.trafficRole.management : names.engine.network.ipPlan.oob }; // prettier-ignore
     // A server with ports of its own has links of its own.
     const mine = c.row && config.network.nodePorts?.[String(c.row.node)] ? planForNode(config, c.row.node, plan) : plan; // prettier-ignore
     const roles = c.row ? mine.assignments.filter((a) => a.vlan === null && a.link === c.row!.link).map((a) => names.common.labels.trafficRole[a.role]) : []; // prettier-ignore

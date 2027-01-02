@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { containsIp } from '../lib/ipv4.ts';
 import { qdeviceFailsWith, serversAt, siteRoom, switchRoom } from '../model/derive.ts';
@@ -102,7 +103,16 @@ export function switchesApart(
       ),
     );
   const [first, ...others] = islands
-    .filter((g) => !(onlyForMaintenance(config) && g.length === 1 && g[0] === THIRD_SWITCH))
+    // … unless it is in the network of the management: then it has to reach the servers.
+    .filter(
+      (g) =>
+        !(
+          onlyForMaintenance(config) &&
+          !inManagement(config) &&
+          g.length === 1 &&
+          g[0] === THIRD_SWITCH
+        ),
+    )
     .map((switches) => ({ switches, vlans: on(switches) }));
   const seen = new Set(first?.vlans);
   return others.flatMap(({ switches, vlans: here }) => {

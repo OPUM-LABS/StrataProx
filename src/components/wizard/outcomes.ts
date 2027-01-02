@@ -1,3 +1,4 @@
+import { inManagement } from '../../model/maintenance.ts';
 import { storageWays } from '../../engine/switchFailure.ts';
 import { besideStorage, storageSharedOn } from '../../engine/networkUse.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -142,9 +143,12 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
       ? [{ tone: 'warn', text: o.oobNone }]
       : [
           { tone: 'neutral', text: o.oobPorts(oobRun.ports.filter((p) => p.cabled).length) },
-          oobRun.placement === 'separate' && (oobRun.on === null || oobRun.on > 1)
-            ? { tone: 'good', text: o.oobSeparate }
-            : { tone: 'neutral', text: o.oobShared },
+          ...(oobRun.placement === 'separate' && (oobRun.on === null || oobRun.on > 1)
+            ? // In the network of the management the way there goes over the other switches.
+              inManagement(config)
+              ? []
+              : [{ tone: 'good' as const, text: o.oobSeparate }]
+            : [{ tone: 'neutral' as const, text: o.oobShared }]),
         ];
 
   const primary: Outcome[] = [];

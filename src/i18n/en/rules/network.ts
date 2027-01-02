@@ -297,6 +297,11 @@ export const network = {
   'network.oob-vlan': {
     label: 'Remote maintenance has a VLAN of its own',
     title: (nets: string) => `Remote maintenance shares its VLAN with ${nets}`,
+    titleManagement: 'Remote maintenance is in the network of the management',
+    detailManagement:
+      'That is common, and fine for smaller installations. Two things to know: whoever gets into this network also reaches the consoles of the servers (iLO, iDRAC) and can switch them off, and if this network fails, the consoles are out of reach too. A network of its own avoids the first, a switch of its own the second.',
+    detailOthers: (nets: string) =>
+      `${nets} and the remote maintenance are both in the network of the management. Whoever is in it reaches the consoles of the servers (iLO, iDRAC) and can switch them off. Give one of them a network of its own.`,
     detail: (vlan: number) =>
       `Both are in VLAN ${vlan}. Whoever is in it reaches the consoles of the servers (iLO, iDRAC) and can switch them off. Give remote maintenance a VLAN nothing else uses.`,
   },

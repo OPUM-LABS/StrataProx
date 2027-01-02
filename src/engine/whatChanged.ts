@@ -1,6 +1,13 @@
+import { inManagement } from '../model/maintenance.ts';
 import { canLacp } from '../model/switches.ts';
 import { switchesActAsOne } from '../model/derive.ts';
-import { backupHosts, backupSwitches, qdeviceSwitches, storageSwitches, switchedStorages } from './switchFailure.ts';
+import {
+  backupHosts,
+  backupSwitches,
+  qdeviceSwitches,
+  storageSwitches,
+  switchedStorages,
+} from './switchFailure.ts';
 import { cableName, switchFaces } from './switchFaces.ts';
 import { subscriptionOpen } from './openItems.ts';
 import { plugName } from './plugs.ts';
@@ -12,7 +19,7 @@ import { isWithoutCable } from '../model/noCable.ts';
 import { switchKey, networkSwitches, THIRD_SWITCH } from '../model/switches.ts';
 import { uplinksOf, serverCablings } from './switchFailure.ts';
 import { planForNode, planNetwork } from './networkGenerator.ts';
-import { oobPlan } from './oobPlan.ts';
+import { oobPlan, realPorts } from './oobPlan.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { cableRuns, portCable } from './cables.ts';
 import { nicSummary } from './inventory.ts';
@@ -341,7 +348,11 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     // Ticked off and on again it is written down another way, and every cable is where it was.
     if (/uplink/i.test(path.slice(1).join('.')) && path[0] === 'config' && path[1] !== 'network' && stable(waysOf(before.config)) === stable(waysOf(after.config))) continue; // prettier-ignore
     // One switch for two things: whether they act as one is what somebody has answered.
-    if (path.join('.') === 'config.network.switch.lacp8023ad' && [0, 1].every((i) => canLacp(before.config, i) === canLacp(after.config, i))) { // prettier-ignore
+    if (
+      path.join('.') === 'config.network.switch.lacp8023ad' &&
+      [0, 1].every((i) => canLacp(before.config, i) === canLacp(after.config, i))
+    ) {
+      // prettier-ignore
       const h = t.netStart.have;
       const say = (c: ProjectConfig) => (switchesActAsOne(c) ? h.asOneYes : h.asOneNo);
       if (say(before.config) !== say(after.config)) out.set(h.asOne, { label: h.asOne, field: 'network.have.asOne', from: say(before.config), to: say(after.config) }); // prettier-ignore
@@ -400,13 +411,20 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
         const { oob } = config.network;
         return oob.placement === 'none'
           ? w.oobNone
-          : [oob.placement === 'shared' ? w.oobShared : w.oobSeparate, oob.placement === 'separate' ? deviceLabel(config, switchKey(oobPlan(config).on ?? THIRD_SWITCH), t === MESSAGES.de ? 'de' : 'en') : '', oob.subnet, oob.vlan && `VLAN ${oob.vlan}`].filter(Boolean).join(', '); // prettier-ignore
+          : [oob.placement === 'shared' ? w.oobShared : w.oobSeparate, oob.placement === 'separate' ? deviceLabel(config, switchKey(oobPlan(config).on ?? THIRD_SWITCH), t === MESSAGES.de ? 'de' : 'en') : '', ...(inManagement(config) ? [w.oobUses] : [oob.subnet, oob.vlan && `VLAN ${oob.vlan}`])].filter(Boolean).join(', '); // prettier-ignore
       };
       const [from, to] = [say(before.config), say(after.config)];
       if (from !== to) {
         out.set(w.oobTitle, { label: w.oobTitle, field: 'network.oob.placement', from, to });
         continue;
       }
+      const locale = t === MESSAGES.de ? 'de' : 'en';
+      const [was, now] = [before.config, after.config].map((c) => new Map(realPorts(c, locale).map((p) => [`${p.device} (${p.port})`, p.address ?? '–']))) as [Map<string, string>, Map<string, string>]; // prettier-ignore
+      for (const label of new Set([...was.keys(), ...now.keys()])) {
+        const [a, b] = [was.get(label) ?? '–', now.get(label) ?? '–'];
+        if (a !== b) out.set(`oob ${label}`, { label, field: 'network.addressing.devices', from: a, to: b }); // prettier-ignore
+      }
+      continue;
     }
     // The level stands there from the start, and counts only with the repository that needs it.
     if (/^config\.backup\.(?:repository|subscription)$/.test(path.slice(0, 3).join('.'))) {

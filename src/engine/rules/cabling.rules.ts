@@ -1,3 +1,4 @@
+import { inManagement, maintenanceNet } from '../../model/maintenance.ts';
 import { canLacp } from '../../model/switches.ts';
 import { linkedPairs } from '../peerFailure.ts';
 import { plainTogether } from '../plainVlans.ts';
@@ -292,23 +293,34 @@ export const cablingRules: Rule[] = [
     field: 'network.oob.vlan',
     docs: DOCS.networkChoice,
     evaluate: ({ config, t, locale }) => {
+      const beside = inManagement(config);
       const { oob } = config.network;
-      if (oob.placement === 'none' || onlyForMaintenance(config) || !oob.vlan) return undefined;
+      if (oob.placement === 'none' || (onlyForMaintenance(config) && !beside)) return undefined;
+      const vlan = maintenanceNet(config).id;
+      if (!vlan && !beside) return undefined;
       const plan = planNetwork(config);
       const M = MESSAGES[locale].common.labels.trafficRole;
-      const same = [
-        ...guestNetworks(config, plan).filter((g) => g.vlan === oob.vlan).map((g) => g.name || M.vm), // prettier-ignore
-        ...ownVlans(config, plan)
-          .filter((o) => o.vlan === oob.vlan)
-          .map((o) => M[o.role]),
-      ];
-      if (same.length === 0) return null;
+      const same = vlan
+        ? [
+            ...guestNetworks(config, plan).filter((g) => g.vlan === vlan).map((g) => g.name || M.vm), // prettier-ignore
+            ...ownVlans(config, plan)
+              .filter((o) => o.vlan === vlan && !(beside && o.role === 'management'))
+              .map((o) => M[o.role]),
+          ]
+        : [];
+      if (beside && config.network.addressing.uses?.vm === 'management') same.push(M.vm);
+      const others = [...new Set(same)].join(', ');
       const r = t.network['network.oob-vlan'];
+      // In the network of the management on purpose: said once, and no fault.
+      if (beside && !others)
+        return { severity: 'info', title: r.titleManagement, detail: r.detailManagement, field: 'network.oob.uses', inputs: { vlan: vlan ?? 0, with: 'management' } }; // prettier-ignore
+      if (!others) return null;
       return {
         severity: 'warning',
-        title: r.title(same.join(', ')),
-        detail: r.detail(oob.vlan),
-        inputs: { vlan: oob.vlan, with: same.join() },
+        title: r.title(others),
+        detail: beside ? r.detailOthers(others) : r.detail(vlan!),
+        ...(beside && { field: 'network.oob.uses' }),
+        inputs: { vlan: vlan ?? 0, with: same.join() },
       };
     },
   },

@@ -5,6 +5,9 @@ import { goToField } from '../../lib/focusField.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { OobSchema } from '../../model/schema.ts';
 import { onlyForMaintenance } from '../../model/switches.ts';
+import { inManagement, sharesAddressesOnly, withManagementNet } from '../../model/maintenance.ts'; // prettier-ignore
+import { withOwnMaintenanceNet } from '../../engine/networks.ts';
+import { withWaysKept } from '../../engine/plugIn.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { RoutedField, VlanField } from './NetworkFields.tsx';
@@ -26,6 +29,11 @@ export function OobNetworkRow() {
   const { oob } = config.network;
   const alone = onlyForMaintenance(config);
   const other = oobCollision(config, plan, locale);
+  const change = useProject((s) => s.changeSwitches);
+  const role = t.common.labels.trafficRole;
+  const x = t.wizard.ipPlan.table;
+  /** A switch for it alone needs a cable to the others then. */
+  const toManagement = () => change((c) => withWaysKept(c, withManagementNet(c)));
   const where = (label: string) => (
     <button
       type="button"
@@ -45,8 +53,27 @@ export function OobNetworkRow() {
             {n.oobNone} {where(n.oobPlan)}
           </>
         }
-      />
+      >
+        <Button className="w-fit self-end" data-field="network.oob.uses" onClick={toManagement}>
+          {n.oobUseManagement}
+        </Button>
+      </NetworkLine>
     );
+  if (inManagement(config))
+    return (
+      <NetworkLine row="oob" name={n.oobNetwork} note={`${x.usesOf} ${role.management}`}>
+        <div data-field="network.oob.uses">
+          <Button
+            className="w-fit"
+            aria-label={`${x.own}: ${n.oobNetwork}`}
+            onClick={() => change(withOwnMaintenanceNet)}
+          >
+            {x.own}
+          </Button>
+        </div>
+      </NetworkLine>
+    );
+  const sameNet = sharesAddressesOnly(config);
   return (
     <NetworkLine
       row="oob"
@@ -57,18 +84,28 @@ export function OobNetworkRow() {
       routed={'oob'}
       linked
       alert={
-        other && (
+        sameNet ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-500/10"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm dark:bg-red-500/10"
           >
-            <span className="min-w-48 flex-1">
-              {t.wizard.ipPlan.table.sameVlan(other.name, other.vlan)}
-            </span>
-            <Button onClick={() => update({ oob: { ...oob, vlan: other.free } })}>
-              {t.wizard.ipPlan.table.useVlan(other.free)}
-            </Button>
+            <span className="min-w-48 flex-1">{n.oobSame}</span>
+            <Button onClick={toManagement}>{n.oobUseManagement}</Button>
           </div>
+        ) : (
+          other && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-500/10"
+            >
+              <span className="min-w-48 flex-1">
+                {t.wizard.ipPlan.table.sameVlan(other.name, other.vlan)}
+              </span>
+              <Button onClick={() => update({ oob: { ...oob, vlan: other.free } })}>
+                {t.wizard.ipPlan.table.useVlan(other.free)}
+              </Button>
+            </div>
+          )
         )
       }
     >
@@ -98,6 +135,9 @@ export function OobNetworkRow() {
         onCommit={(subnet) => update({ oob: { ...oob, subnet } })}
       />
       <RoutedField of="oob" name={n.oobTitle} />
+      <Button className="w-fit self-end" data-field="network.oob.uses" onClick={toManagement}>
+        {n.oobUseManagement}
+      </Button>
     </NetworkLine>
   );
 }

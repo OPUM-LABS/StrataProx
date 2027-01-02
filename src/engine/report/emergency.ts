@@ -22,7 +22,7 @@ import { deviceName, nameableDevices } from '../../model/naming.ts';
 import { deviceLabel } from '../deviceList.ts';
 import { planDevices } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
-import { oobPlan } from '../oobPlan.ts';
+import { realPorts } from '../oobPlan.ts';
 import {
   noRemote,
   heading,
@@ -149,9 +149,9 @@ export const services = (c: Context): Block[] => serviceTable(c, true);
 
 export function addresses(c: Context): Block[] {
   const t = texts(c).addresses;
-  const { config, plan, project, imported, locale, running } = c;
-  // Of a running cluster nobody read where its remote maintenance is.
-  const bmc = imported ? [] : oobPlan(config, locale).ports;
+  const { config, plan, project, locale, running } = c;
+  // Of a running cluster only what was read or entered.
+  const bmc = realPorts(config, locale);
   const link = (address: string, port: number): Rich => [
     { text: `https://${address}:${port}`, href: `https://${address}:${port}` },
   ];

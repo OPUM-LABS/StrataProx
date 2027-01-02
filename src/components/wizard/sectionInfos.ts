@@ -83,13 +83,13 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   networks: ({ network: n }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
     [n.addressing.timeServers ?? []],
-    [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan, n.vlanColors],
+    [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan, n.oob.uses, n.vlanColors],
     [n.stack, n.sdn, n.guestVlans, n.serverNets ?? []],
   ],
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
   addresses: ({ network: n, backup: b, cluster: x, storage: s }) => [
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],
-    [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses, n.devices, n.oob.addresses],
+    [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses, n.devices, n.oob.addresses, n.oob.given],
   ],
   storage: ({ storage: s }) => [
     [s.primary, s.mainName, s.mainNodes, s.mainContent, s.extra],

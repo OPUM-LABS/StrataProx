@@ -1,3 +1,4 @@
+import { inManagement, maintenanceNet } from '../model/maintenance.ts';
 import { containsIp, intToIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { indexOfKey, letterOf } from '../model/switches.ts';
@@ -24,10 +25,11 @@ const withHosts = (c: ProjectConfig, hosts: Record<string, number>): ProjectConf
 };
 
 const numbers = (c: ProjectConfig): Map<string, { id: string; host: number }> => {
-  const { network } = parseCidr(c.network.oob.subnet);
+  const { network } = parseCidr(maintenanceNet(c).subnet);
   return new Map(
     oobPlan(c)
-      .ports.filter((p) => p.address && !/^bmc-\d+$/.test(p.id))
+      // What somebody entered stays anyway.
+      .ports.filter((p) => p.address && !/^bmc-\d+$/.test(p.id) && !c.network.oob.given?.[p.id])
       .map((p) => [deviceOf(c, p.id), { id: p.id, host: ipToInt(p.address!) - network }]),
   );
 };
@@ -88,7 +90,11 @@ export function withNetworkMoved(
   });
   const next = moved.length > 0 ? withDeviceAddresses(after, moved) : after;
   if (role !== 'management') return next;
-  const { addressing } = next.network;
+  const { addressing, oob } = next.network;
+  // Controllers in this network go along as well.
+  const along = <T extends Record<string, string>>(list: T | undefined) =>
+    list && (Object.fromEntries(Object.entries(list).map(([k, ip]) => [k, to2(ip)])) as T);
+  const ports = inManagement(before) && { ...(oob.addresses && { addresses: along(oob.addresses)! }), ...(oob.given && { given: along(oob.given)! }) }; // prettier-ignore
   const { security } = next;
   const named = security.sourceNames ?? {};
   const old = networkCidr(from);
@@ -102,6 +108,7 @@ export function withNetworkMoved(
     ...next,
     network: {
       ...next.network,
+      ...(ports && { oob: { ...oob, ...ports } }),
       addressing: {
         ...addressing,
         gateway: to2(addressing.gateway),

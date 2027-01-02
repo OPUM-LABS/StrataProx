@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { networkSwitches } from '../model/switches.ts';
 import { hasTwoControllers } from '../model/nasControllers.ts';
 import type { DiskRules } from './diskRoles.ts';
@@ -286,15 +287,16 @@ const STEPS: StepDef[] = [
       const widths = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
       return {
         title: f.title,
-        detail: f.detail(
-          oob.placement === 'separate'
-            ? f.oobSeparate(
-                oob.subnet,
-                switchWord(c, oob.on ?? THIRD_SWITCH),
-                oob.on === null ? undefined : oob.vlan,
-              )
-            : f.oobShared(oob.subnet, oob.vlan),
-        ),
+        detail:
+          f.detail(
+            oob.placement === 'separate'
+              ? f.oobSeparate(
+                  oob.subnet,
+                  switchWord(c, oob.on ?? THIRD_SWITCH),
+                  oob.on === null && !inManagement(c) ? undefined : oob.vlan,
+                )
+              : f.oobShared(oob.subnet, oob.vlan),
+          ) + (inManagement(c) ? ` ${f.oobInManagement}` : ''),
         commands: rows
           .map((r) => r.map((cell, i) => (i < 3 ? cell.padEnd(widths[i]! + 2) : cell)).join(''))
           .join('\n'),

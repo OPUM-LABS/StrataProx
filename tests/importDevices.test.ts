@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { collectorRoots, readCollectorFile } from '../src/engine/collector.ts';
 import { answerOf } from '../src/engine/confirm.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import { inManagement } from '../src/model/maintenance.ts';
 import { oobPlan } from '../src/engine/oobPlan.ts';
 import { deviceNames } from '../src/model/naming.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -52,7 +54,13 @@ describe('remote maintenance', () => {
 
   it('in the management network is there too', () => {
     const r = run((s, i) => bmc(s, lan(`192.168.10.${101 + i}`)));
-    expect(r.config.network.oob).toMatchObject({ placement: 'shared', vlan: null });
+    expect(r.config.network.oob).toMatchObject({ placement: 'shared', uses: 'management' });
+    expect(inManagement(r.config)).toBe(true);
+    // As they were read, and nothing says that two networks overlap.
+    expect(addresses(r)).toEqual(['192.168.10.101', '192.168.10.102', '192.168.10.103']);
+    const found = evaluate(r.config).findings.map((f) => f.ruleId);
+    expect(found).not.toContain('network.subnets');
+    expect(found).toContain('network.oob-vlan');
   });
 
   it('in a network of its own leaves open how it is connected', () => {

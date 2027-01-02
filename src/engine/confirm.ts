@@ -1,5 +1,4 @@
 import { isAdmin, whoMay } from './accessState.ts';
-import { networkCidr } from '../lib/ipv4.ts';
 import { hasAdmin } from '../model/people.ts';
 import { channelsOf, withChannels } from './notifications.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
@@ -233,7 +232,11 @@ const QUESTIONS: Record<QuestionId, Question> = {
       network: {
         ...c.network,
         // On a cluster that runs, the number and the addresses of a new design are nobody's.
-        oob: { ...c.network.oob, placement: a as ProjectConfig['network']['oob']['placement'], ...(c.meta.running && !c.network.oob.addresses && { vlan: null, ...(a === 'shared' && { subnet: networkCidr(c.network.addressing.vlans.management.subnet) }) }) }, // prettier-ignore
+        oob: {
+          ...c.network.oob,
+          placement: a as ProjectConfig['network']['oob']['placement'],
+          ...(c.meta.running && !c.network.oob.addresses && { vlan: null, ...(a === 'shared' && { uses: 'management' as const }) }), // prettier-ignore
+        },
       },
     }),
     base: 'none',

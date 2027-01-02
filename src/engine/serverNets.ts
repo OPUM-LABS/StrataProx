@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { overlaps } from '../lib/ipv4.ts';
 import { configForNode, withPortSettings } from '../model/nicNames.ts';
 import {
@@ -67,7 +68,7 @@ function takenSubnets(c: Config): string[] {
     ...(guestVlans ?? []).map((v) => v.subnet),
     ...(bridges ?? []).map((b) => b.subnet),
     ...serverNets(c).map((n) => n.subnet),
-    oob.subnet,
+    ...(inManagement(c) ? [] : [oob.subnet]),
   ].filter(Boolean);
 }
 export const isSubnetFree = (c: Config, subnet: string): boolean =>

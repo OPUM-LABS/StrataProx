@@ -105,6 +105,24 @@ const ONE_PLACE: { what: string; raw: RegExp; ask: string; allowed: string[] }[]
     ],
   },
   {
+    what: 'the VLAN and the subnet of the remote maintenance',
+    raw: /(?<!'network\.)\boob\??\.(?:subnet|vlan)\b/,
+    ask: 'maintenanceNet or inManagement (model/maintenance.ts)',
+    allowed: [
+      'model/maintenance.ts',
+      // Where it is entered, read or moved.
+      ...['model/freeStart.ts', 'engine/clusterImport.ts'],
+      ...['components/wizard/OobNetworkRow.tsx', 'components/wizard/sectionInfos.ts'],
+      'store/projectStore.ts',
+      // The plan of its ports, which has asked already.
+      ...['engine/oobPlan.ts', 'engine/checklistGenerator.ts'],
+      // Only after `inManagement` has said that it is one of its own.
+      ...['engine/networks.ts', 'engine/networkUse.ts', 'engine/serverNets.ts', 'engine/router.ts'],
+      ...['engine/guestVlans.ts', 'engine/clusterFit.ts', 'engine/addressPlan.ts'],
+      ...['engine/portVlans.ts', 'engine/whatChanged.ts'],
+    ],
+  },
+  {
     what: 'the guests on a bridge that no server has',
     raw: /function guestsOn\w*\(\s*\{?\s*(?:project|servers)/,
     ask: 'guestsOnBridge (engine/onServers.ts)',

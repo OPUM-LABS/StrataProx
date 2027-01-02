@@ -151,8 +151,8 @@ export const clusterImport: Translation<typeof en> = {
     `Es wurden mehr Switches gesehen, als die Planung zeigt: ${names}. Füge sie unter Switches hinzu, wenn Server an ihnen stecken.`,
   pluggedOther: (list) =>
     `Anders eingesteckt, als der Plan zeigt; für sie können seine Switch-Ausfälle falsch sein: ${list}`,
-  bmc: (list, vlan) =>
-    `Fernwartung über die Switches des Clusters${vlan === null ? '' : `, VLAN ${vlan}`}: ${list}`,
+  bmc: (list, vlan, management) =>
+    `Fernwartung über die Switches des Clusters${management ? ', im Netz des Managements' : vlan === null ? '' : `, VLAN ${vlan}`}: ${list}`,
   bmcWhere: (list) =>
     `Die Fernwartung hat ein eigenes Netz: ${list}. Sag im Entwurf, ob sie einen eigenen Switch hat oder ein VLAN auf denen des Clusters.`,
   bmcOther: (list) => `Controller in einem anderen Netz als die übrigen: ${list}`,

@@ -41,6 +41,8 @@ export const checklist: Translation<typeof en> = {
       `Jeden BMC- und Management-Port unten mit Switch ${letter}${vlan === undefined ? '' : vlan === null ? ', ungetaggt,' : ` in VLAN ${vlan}`} verkabeln und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
     oobShared: (subnet, vlan) =>
       `Jeden BMC- und Management-Port unten mit den Cluster-Switches verkabeln, ${vlan === null ? 'ungetaggt' : `in VLAN ${vlan}`}, und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
+    oobInManagement:
+      'Das ist das Netz des Managements: Keine Adresse hier darf die eines Servers, des Routers oder eines anderen Geräts sein.',
     toSwitch: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
     inBand: 'In-Band, kein Kabel',
     listingTitle: 'Adressen der Fernwartung',

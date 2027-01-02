@@ -1,3 +1,4 @@
+import { maintenanceNet } from './maintenance.ts';
 import { omit } from '../lib/omit.ts';
 import { bothHavePorts } from './nasControllers.ts';
 import { overlaps } from '../lib/ipv4.ts';
@@ -270,7 +271,7 @@ function withStorageNetworkHere(c: Config): Config {
     ...Object.entries(vlans).flatMap(([role, v]) => (role === 'storage' ? [] : [v.subnet])),
     ...c.network.sdn.vnets.map((v) => v.subnet),
     ...(c.network.guestVlans ?? []).map((v) => v.subnet),
-    c.network.oob.subnet,
+    maintenanceNet(c).subnet,
   ].filter(Boolean);
   const third = [32, 33, 34, 35, 36].find(
     (n) => !others.some((o) => overlaps(o, `${range(management.subnet)}.${n}.0/24`)),

@@ -46,6 +46,8 @@ export const checklist = {
       `Cable every BMC and management port below to Switch ${letter}${vlan === undefined ? '' : vlan === null ? ', untagged,' : ` in VLAN ${vlan}`} and give it its address in ${subnet}; change the factory passwords.`,
     oobShared: (subnet: string, vlan: number | null) =>
       `Cable every BMC and management port below to the cluster switches, ${vlan === null ? 'untagged' : `in VLAN ${vlan}`}, and give it its address in ${subnet}; change the factory passwords.`,
+    oobInManagement:
+      'This is the network of the management: no address here may be one of a server, the router or another device.',
     toSwitch: (letter: string, single: boolean) => (single ? 'switch' : `Switch ${letter}`),
     inBand: 'in-band, no cable',
     listingTitle: 'Out-of-band addresses',

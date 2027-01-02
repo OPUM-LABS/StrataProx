@@ -21,6 +21,7 @@ import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import { withStartValues, type StartValues } from '../model/startValues.ts';
 import { withUpsKept } from '../model/upsKept.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
+import { realPorts } from '../engine/oobPlan.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
 import {
   withJacksFound,
@@ -32,7 +33,7 @@ import { withBridgeNumber, withNumber, withOwnVlan } from '../engine/plainVlans.
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withPortVlansMoved, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
-import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
+import { removeOwnDevice, renameOwnDevice, withBmcAddress, withMaintenancePort, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
 import { explicitLayout, withAutoPorts, withLayout, withStorageKept } from '../engine/portPlan.ts';
 import { withQdeviceRoom } from '../model/rooms.ts';
 import { withLineModel } from '../model/hardware.ts';
@@ -297,6 +298,8 @@ export interface ProjectState extends ProjectData {
   setVlanColor: (key: string, color: string | null) => void;
   setServerAddress: (node: number, ip: string | null) => void;
   setBmcAddress: (node: number, ip: string | null) => void;
+  /** The same for a port of another device, by its ID. */
+  setMaintenancePort: (id: string, ip: string | null) => void;
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
   /** Removes NIC group `index`; port layout and per-node names of later groups move up. */
@@ -813,6 +816,9 @@ export function createProjectStore(
           if (known !== true && !answered && next.config && !guard.blocked() && !maySet(s, next.config, then)) return; // prettier-ignore
           set(then === s.guests ? next : { ...next, guests: then });
         };
+        /** A port for remote maintenance whose address nobody knew: to say it is no change to it. */
+        const isOpenPort = (id: string): boolean =>
+          !get().change && !realPorts(get().config).some((p) => p.id === id && p.address);
         /** Whether the VMs may go where an edit puts them, though nobody moved them. */
         const maySet = (s: ProjectState, to: Config, now: Guest[]): boolean => {
           if (s.guests.length === 0 || (to.network === s.config.network && to.cluster === s.config.cluster)) return true; // prettier-ignore
@@ -1137,7 +1143,8 @@ export function createProjectStore(
           removeDevice: (id) => setConfig((c) => removeOwnDevice(c, id), 'drawn'),
           setVlanColor: (key, color) => setConfig((c) => withVlanColor(c, key, color), 'drawn'),
           setServerAddress: (node, ip) => setConfig((c) => withServerAddress(c, node, ip)),
-          setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip)),
+          setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip), isOpenPort(`bmc-${node}`)),
+          setMaintenancePort: (id, ip) => setConfig((c) => withMaintenancePort(c, id, ip), isOpenPort(id)),
           updateVlan: (role, patch) =>
             noted((c) => {
               const numbered = patch.id === undefined ? c : withNumber(c, role, patch.id);

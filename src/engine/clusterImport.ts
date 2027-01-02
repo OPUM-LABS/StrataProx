@@ -1365,9 +1365,7 @@ class Importer {
     const every = [...(setup.guests?.values() ?? [])].flatMap((g) => g.nets);
     const further = [
       ...new Set(
-        every.flatMap((n) =>
-          n.bridge === bridge && n.tag && !planned.has(n.tag) ? [n.tag] : [],
-        ),
+        every.flatMap((n) => (n.bridge === bridge && n.tag && !planned.has(n.tag) ? [n.tag] : [])),
       ),
     ]
       .sort((a, b) => a - b)
@@ -1633,7 +1631,9 @@ class Importer {
     }
     network.oob.placement = 'shared';
     network.oob.vlan = tag ?? same?.id ?? null;
-    this.add('found', 'network', t.bmc(list, network.oob.vlan), to);
+    const { management } = network.addressing.vlans;
+    if (networkCidr(management.subnet) === subnet) network.oob.uses = 'management';
+    this.add('found', 'network', t.bmc(list, network.oob.vlan, network.oob.uses === 'management'), to);
     return true;
   }
 

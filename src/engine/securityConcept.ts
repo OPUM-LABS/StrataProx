@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { directoriesOf, hasAdmin, peopleOf, rolesUsed } from '../model/people.ts';
 import { hearsFailures, targetsOf } from './notifications.ts';
 import { storageTargets } from '../model/backupTargets.ts';
@@ -248,7 +249,7 @@ export function securityConcept(
         running
           ? has('firewall') && p.firewallOn
           : fw.adminSources.length > 0 && p.firewall(fw.adminSources.join(', ')),
-        onlyForMaintenance(config) && p.oob,
+        onlyForMaintenance(config) && !inManagement(config) && p.oob,
       ],
       open: [lacks('firewall') && o.noFirewall],
     },

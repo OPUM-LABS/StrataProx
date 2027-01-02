@@ -1,9 +1,10 @@
+import { inManagement, maintenanceNet } from '../model/maintenance.ts';
 import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro, siteOf, siteRoom, switchRoom, type Room } from '../model/derive.ts';
 import { onHba, planStorages } from '../model/extraStorage.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import { MAX_NODES, type ProjectConfig } from '../model/schema.ts';
 import { containsIp, hostIp, ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { allNodes } from './networkRenderer.ts';
 import { backupHosts, backupSwitch, jackSwitch, switchCount } from './switchFailure.ts';
@@ -50,7 +51,11 @@ export interface OobPlan {
 
 export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   const t = MESSAGES[locale].engine.network.oob;
-  const { placement, subnet, vlan } = config.network.oob;
+  const { placement } = config.network.oob;
+  /** Beside the servers, in their network: then their numbers are taken. */
+  const beside = inManagement(config);
+  const { subnet } = maintenanceNet(config);
+  const vlan = beside ? maintenanceNet(config).id : config.network.oob.vlan;
   const shared = placement === 'shared';
   const switches = switchCount(config);
   /** All of it is on this one, which carries other traffic too. */
@@ -64,23 +69,36 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
     const ip = config.network.oob.addresses?.[String(node)];
     return ip && containsIp(subnet, ip) ? ip : null;
   };
-  const { network } = parseCidr(subnet);
+  const { network, size } = parseCidr(subnet);
   /** Devices that somebody gave an address in this network. */
   const given = (config.network.devices ?? []).filter(
     (d) => d.address && containsIp(subnet, d.address),
   );
+  /** What somebody entered for a port that is no server's. */
+  const entered = Object.entries(config.network.oob.given ?? {}).flatMap(([id, x]) => (containsIp(subnet, x) ? [[id, ipToInt(x) - network] as const] : [])); // prettier-ignore
+  const there = beside ? numbersIn(config, subnet, nodes) : new Set<number>();
+  const first = config.network.addressing.firstHostId;
+  const shift = beside ? shiftOf(first, size) : 0;
+  /** The controller of a server: its number, or the same one further up where the server has it; null = the next free one. */
+  const ofServer = (n: { index: number; hostId: number }): number | null => {
+    const ip = own(n.index);
+    if (ip) return ipToInt(ip) - network;
+    if (!beside) return n.hostId;
+    const id = n.hostId + shift;
+    return there.has(id) || id > size - 2 ? null : id;
+  };
   const taken = new Set([
-    ...nodes.map((n) => {
-      const ip = own(n.index);
-      return ip ? ipToInt(ip) - network : n.hostId;
-    }),
+    ...there,
+    ...nodes.flatMap((n) => ofServer(n) ?? []),
     ...given.map((d) => ipToInt(d.address) - network),
+    ...entered.map(([, id]) => id),
   ]);
   // What had a number keeps it, whatever comes or goes beside it.
   const kept = new Map(
     Object.entries(config.network.oob.hosts ?? {}).filter(([, id]) => !taken.has(id)),
   );
   for (const id of kept.values()) taken.add(id);
+  for (const [key, id] of entered) kept.set(key, id);
   // Hosts other than the servers take the free host numbers from .2 upwards (.1 is the
   // gateway), around the servers' own numbers.
   let next = 2;
@@ -117,8 +135,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   // are managed in-band, over a VLAN interface of their own.
   // Their numbers come first (.2, .3), their rows last.
   const switchPorts: OobPort[] = [];
-  const there = networkSwitches(config);
-  for (const i of there) {
+  for (const i of networkSwitches(config)) {
     const inBand = shared || i === on;
     switchPorts.push({
       id: switchKey(i),
@@ -137,9 +154,8 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   }
   // The servers: the BMC keeps the server's own host number; with `shared` they alternate by it, so
   // that the cables of the others stay where they are when one of them leaves.
-  const first = config.network.addressing.firstHostId;
   for (const n of nodes) {
-    add(`bmc-${n.index}`, n.hostname, t.bmc, n.hostId, near(siteRoom(siteOf(config, n.index)), Math.abs(n.hostId - first))); // prettier-ignore
+    add(`bmc-${n.index}`, n.hostname, t.bmc, ofServer(n) ?? freeId(`bmc-${n.index}`), near(siteRoom(siteOf(config, n.index)), Math.abs(n.hostId - first))); // prettier-ignore
     const ip = own(n.index);
     if (ip && placement !== 'none') ports.at(-1)!.address = ip;
   }
@@ -190,6 +206,46 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
 
   return { placement, subnet, vlan, on, ports: [...ports, ...switchPorts] };
 }
+
+/** The numbers in this network that something of the design has, whatever it is. */
+function numbersIn(
+  config: ProjectConfig,
+  subnet: string,
+  nodes: readonly { hostId: number }[],
+): Set<number> {
+  const { network } = parseCidr(subnet);
+  const rest = { ...config, network: { ...config.network, oob: undefined } };
+  const entered = JSON.stringify(rest).match(/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/g) ?? [];
+  return new Set([
+    ...nodes.map((n) => n.hostId),
+    ...entered.filter((ip) => containsIp(subnet, ip)).map((ip) => ipToInt(ip) - network),
+  ]);
+}
+
+/**
+ * `.11` has its controller at `.111`, with room for the largest cluster in the smaller networks too.
+ * It goes by the network alone, so that no number moves when a server or a device comes.
+ */
+const shiftOf = (first: number, size: number): number =>
+  [100, 50].find((by) => first + by + MAX_NODES < size) ?? 0;
+
+/** Somebody entered this address, or it was read: it is not one the plan counted. */
+export const isEntered = ({ network }: ProjectConfig, p: OobPort): boolean =>
+  p.address !== null &&
+  [
+    network.oob.addresses?.[p.id.replace(/^bmc-(?=\d+$)/, '')],
+    network.oob.given?.[p.id],
+    network.devices?.find((d) => d.device === p.id)?.address,
+  ].includes(p.address);
+
+/**
+ * The ports with the address they really have: of a cluster others have set up only what somebody
+ * entered or read, a number made up helps nobody there.
+ */
+export const realPorts = (config: ProjectConfig, locale: Locale = 'en'): OobPort[] =>
+  oobPlan(config, locale).ports.filter(
+    (p) => !config.meta.running || config.meta.built || isEntered(config, p),
+  );
 
 /** Ports cabled to cluster switch `index` (`shared`). */
 export const oobOnSwitch = (p: OobPlan, index: number): OobPort[] =>

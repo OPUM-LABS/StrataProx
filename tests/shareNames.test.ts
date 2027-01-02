@@ -55,7 +55,7 @@ const STAYS = [
   'network.vlanColors{}',
   // The key of a storage goes (withoutNames.ts).
   ...['network.devices[].id', 'network.devices[].device', 'network.devices[].address'],
-  'network.oob.addresses{}',
+  ...['network.oob.addresses{}', 'network.oob.given{}'],
   ...['network.sdn.vnets[].gateway', 'network.sdn.corePeers[]', 'network.oob.subnet'],
   ...['network.addressing.gateway', 'network.addressing.dnsServer'],
   ...['network.addressing.own{}{}', 'network.addressing.vlans{}.subnet'],

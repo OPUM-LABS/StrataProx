@@ -272,6 +272,11 @@ export const network: Translation<typeof en> = {
   'network.oob-vlan': {
     label: 'Die Fernwartung hat ein eigenes VLAN',
     title: (nets) => `Die Fernwartung teilt ihr VLAN mit ${nets}`,
+    titleManagement: 'Die Fernwartung ist im Netz des Managements',
+    detailManagement:
+      'Das ist verbreitet und für kleinere Installationen in Ordnung. Zwei Dinge solltest du wissen: Wer in dieses Netz kommt, erreicht auch die Konsolen der Server (iLO, iDRAC) und kann sie ausschalten, und fällt dieses Netz aus, sind auch die Konsolen nicht mehr erreichbar. Gegen das Erste hilft ein eigenes Netz, gegen das Zweite ein eigener Switch.',
+    detailOthers: (nets) =>
+      `${nets} und die Fernwartung sind beide im Netz des Managements. Wer darin ist, erreicht die Konsolen der Server (iLO, iDRAC) und kann sie ausschalten. Gib einem davon ein eigenes Netz.`,
     detail: (vlan) =>
       `Beide sind im VLAN ${vlan}. Wer darin ist, erreicht die Konsolen der Server (iLO, iDRAC) und kann sie ausschalten. Gib der Fernwartung ein VLAN, das sonst nichts nutzt.`,
   },

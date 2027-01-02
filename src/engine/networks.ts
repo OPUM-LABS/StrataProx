@@ -1,3 +1,4 @@
+import { inManagement } from '../model/maintenance.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { networkCidr, overlaps } from '../lib/ipv4.ts';
@@ -254,11 +255,9 @@ function others(c: ProjectConfig, role: TrafficRole): { id: number | null; subne
         (plan.assignments.some((a) => a.role === r && a.vnet === undefined) ||
           plan.merged.some((m) => m.role === r)),
     ).map((r) => addressing.vlans[r]),
-    ...(stack === 'sdn'
-      ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet }))
-      : []),
+    ...(stack === 'sdn' ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet })) : []),
     ...(c.network.guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet })),
-    ...(oob.placement === 'none' ? [] : [{ id: oob.vlan, subnet: oob.subnet }]),
+    ...(oob.placement === 'none' || inManagement(c) ? [] : [{ id: oob.vlan, subnet: oob.subnet }]), // prettier-ignore
     ...(c.network.serverNets ?? []).map((n) => ({ id: n.vlan, subnet: n.subnet })),
   ];
 }
@@ -333,6 +332,22 @@ export function withVlan(c: ProjectConfig, role: TrafficRole, patch: Partial<Vla
   return withAddressing(c, { vlans: next });
 }
 
+/** Out of the network of the management again: with what it had, where nothing else has that now. */
+export function withOwnMaintenanceNet(c: ProjectConfig): ProjectConfig {
+  const before = { ...c.network.oob };
+  delete before.uses;
+  delete before.hosts;
+  const all = [...others(c, 'management'), c.network.addressing.vlans.management];
+  const isFree = (subnet: string) => !all.some((n) => n.subnet && overlaps(n.subnet, subnet));
+  const like = c.network.addressing.vlans.management.subnet.split('.').slice(0, 2).join('.');
+  const subnets = [before.subnet, ...Array.from({ length: 255 }, (_, i) => `${like}.${(99 + i) % 256}.0/24`)]; // prettier-ignore
+  const taken = new Set(all.map((n) => n.id));
+  let vlan = before.vlan ?? DEFAULT_OOB.vlan ?? 99;
+  while (taken.has(vlan)) vlan = vlan >= 4094 ? 2 : vlan + 1;
+  const oob = { ...before, subnet: subnets.find(isFree) ?? before.subnet, vlan };
+  return { ...c, network: { ...c.network, oob } };
+}
+
 /**
  * Another network in the VLAN of the remote maintenance, with other addresses: the switches see one
  * network then. With the next free number.
@@ -343,7 +358,7 @@ export function oobCollision(
   locale: Locale = 'en',
 ): { name: string; vlan: number; free: number } | null {
   const { oob, stack, sdn, guestVlans, addressing } = c.network;
-  if (oob.placement === 'none' || onlyForMaintenance(c) || oob.vlan === null) return null;
+  if (oob.placement === 'none' || inManagement(c) || onlyForMaintenance(c) || oob.vlan === null) return null; // prettier-ignore
   const role = MESSAGES[locale].common.labels.trafficRole;
   const all = [
     ...networkRows(c, plan).flatMap((r) =>

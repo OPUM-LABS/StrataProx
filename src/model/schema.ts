@@ -790,6 +790,8 @@ export const OobSchema = z.object({
   subnet: z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.99.0/24' }),
   /** VLAN on the cluster switches (`shared`); null = untagged there. */
   vlan: z.number().int().min(1).max(4094).nullable(),
+  /** It has no network of its own but is in that of the management (model/maintenance.ts). */
+  uses: z.literal('management').optional(),
   /**
    * With `separate`: the switch all of it is plugged into, when that carries other traffic too;
    * missing = the third one, which is there for this alone.
@@ -797,6 +799,8 @@ export const OobSchema = z.object({
   on: SwitchIdSchema.optional(),
   /** Addresses of the servers' controllers as they are, by server; missing = counted. */
   addresses: z.record(NodeKeySchema, z.ipv4()).optional(),
+  /** Addresses somebody entered for the other ports, by their ID (`bmc-pbs`, `switch-1`). */
+  given: z.record(z.string().max(80), z.ipv4()).optional(),
   /**
    * Host numbers of the other ports, by their ID (`bmc-pbs`, `switch-1`): where they would get
    * another one because something was added or went. Missing = counted.
