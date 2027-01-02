@@ -74,6 +74,8 @@ interface Question {
   set?: (config: ProjectConfig, answer: Answer) => ProjectConfig;
   /** What the setting is as long as nobody touched it. */
   base?: Answer;
+  /** Checks besides its own that an answer can set off; tests/score.test.ts finds a missing one. */
+  sets?: readonly string[];
   /** Instead of `base`, for settings with more values than answers. */
   untouched?: (config: ProjectConfig) => boolean;
 }
@@ -99,6 +101,7 @@ const QUESTIONS: Record<QuestionId, Question> = {
     setting: { step: 'network', field: 'network.switch.redundantSwitches' },
     applies: (_, d) => d.isCluster,
     unread: 'spof.single-switch',
+    sets: ['quorum.site-loss', 'spof.single-uplink', 'backup.single-uplink', 'network.mlag-without-lacp'], // prettier-ignore
     get: (c) => yes(c.network.switch.redundantSwitches),
     set: (c, a) => ({
       ...c,
@@ -172,6 +175,7 @@ const QUESTIONS: Record<QuestionId, Question> = {
     setting: { step: 'backup', field: 'backup.pbsPlacement' },
     applies: withPbs,
     unread: 'backup.pbs-in-cluster',
+    sets: ['backup.vm-space', 'network.vm-cut-off', 'network.address-outside', 'backup.no-offsite'],
     get: (c) => (c.backup.pbsPlacement === 'dedicated' ? 'own' : c.backup.pbsPlacement),
     set: (c, a) =>
       backup(c, { pbsPlacement: a === 'vm' ? 'vm' : a === 'remote' ? 'remote' : 'dedicated' }),
@@ -303,6 +307,13 @@ const READ_FOR: Record<string, QuestionId> = {
 export const questionOfRule = (ruleId: string): QuestionId | undefined =>
   READ_FOR[ruleId] ?? QUESTION_IDS.find((id) => QUESTIONS[id].unread === ruleId);
 
+/** Every check an answer to it can change. */
+export const questionRules = (id: QuestionId): string[] => [
+  ...(QUESTIONS[id].unread ? [QUESTIONS[id].unread] : []),
+  ...Object.keys(READ_FOR).filter((rule) => READ_FOR[rule] === id),
+  ...(QUESTIONS[id].sets ?? []),
+];
+
 /** Checks that found nothing only because nobody said how it is. */
 export function unreadChecks(config: ProjectConfig): ReadonlySet<string> {
   const open = new Set(openQuestions(config));
@@ -375,23 +386,21 @@ export function withSeenAnswers(
   if (open.has('updates') && rounds.size > 1) seen.updates = 'yes';
   // Who may do everything the servers tell, and another page of the app has shown it all along.
   const access = reads.find((f) => f.access)?.access;
-  const others = access && whoMay(access).filter((w) => !w.token && isAdmin(w) && w.id !== 'root@pam');
+  const others =
+    access && whoMay(access).filter((w) => !w.token && isAdmin(w) && w.id !== 'root@pam');
   if (open.has('accounts') && others) seen.accounts = others.length > 0 ? 'yes' : 'no';
   const walls = reads.map((f) => f.firewall);
   if (open.has('firewall') && walls.length > 0 && walls.every((w) => w !== undefined)) {
     if (walls.every((w) => w.on && w.running)) seen.firewall = 'yes';
     else if (walls.every((w) => !w.on)) seen.firewall = 'no';
   }
-  return (Object.entries(seen) as [QuestionId, Answer][]).reduce(
-    (c, [id, a]) => {
-      const q = QUESTIONS[id];
-      // The setting itself stays: a read answers the question, it does not design anything.
-      const answers = { ...c.meta.answers, [id]: a };
-      const unread = q.unread ? { unread: unreadRules(c).filter((x) => x !== q.unread) } : {};
-      return { ...c, meta: { ...c.meta, answers, ...unread } };
-    },
-    config,
-  );
+  return (Object.entries(seen) as [QuestionId, Answer][]).reduce((c, [id, a]) => {
+    const q = QUESTIONS[id];
+    // The setting itself stays: a read answers the question, it does not design anything.
+    const answers = { ...c.meta.answers, [id]: a };
+    const unread = q.unread ? { unread: unreadRules(c).filter((x) => x !== q.unread) } : {};
+    return { ...c, meta: { ...c.meta, answers, ...unread } };
+  }, config);
 }
 
 /** By setting: what nobody confirmed there yet, and the answer its present value stands for. */

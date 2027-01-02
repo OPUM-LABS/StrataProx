@@ -308,7 +308,15 @@ function OwnRow({
         onCommit={(subnet) => update(role, { subnet })}
       />
       {movable && <SitsOn what={role} />}
-      {wayKey && <RoutedField of={wayKey} name={name} />}
+      {wayKey && (
+        <RoutedField
+          of={wayKey}
+          name={name}
+          field={
+            management && config.network.router?.kind !== 'firewall' ? 'network.router' : undefined
+          }
+        />
+      )}
       {range && <RowNote>{t.wizard.serverNets.addresses(range)}</RowNote>}
       {management && <RowNote>{x.stays}</RowNote>}
       {(partners.length > 0 || role === 'corosync1') && (

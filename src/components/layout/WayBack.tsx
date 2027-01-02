@@ -1,3 +1,4 @@
+import { useCoversField } from '../../lib/useCoversField.ts';
 import { ArrowLeft, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -37,11 +38,15 @@ export function WayBack({ route }: { route: Route }) {
   // The list is about one project.
   useEffect(() => () => forgetWay(), [activeId]);
   // Also when somebody went back with the browser.
-  if (!from || there || !(inDesign || trip)) return null;
+  const shown = from !== null && !there && (inDesign || trip);
+  const bar = useRef<HTMLDivElement>(null);
+  const covers = useCoversField(bar, shown);
+  if (!shown) return null;
   return (
     <div
+      ref={bar}
       data-bottom-bar
-      className={`fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 transition-transform focus-within:translate-y-0 motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-800 print:hidden ${away ? 'max-lg:translate-y-40' : ''}`}
+      className={`fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 transition-transform focus-within:translate-y-0 motion-reduce:transition-none dark:border-slate-600 dark:bg-slate-800 print:hidden ${covers ? 'translate-y-40' : away ? 'max-lg:translate-y-40' : ''}`}
     >
       <Button
         variant="ghost"

@@ -86,7 +86,13 @@ describe('the parts of the page', () => {
     expect(parts.first).toBe(e.findings[0]);
     // The score adds up from what is shown.
     expect(e.score).toBe(
-      Math.max(0, 100 - e.counts.critical * PENALTY.critical - e.counts.warning * PENALTY.warning),
+      Math.max(
+        0,
+        100 -
+          e.counts.critical * PENALTY.critical -
+          e.counts.warning * PENALTY.warning -
+          e.questions.points,
+      ),
     );
   });
 

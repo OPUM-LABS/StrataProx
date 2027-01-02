@@ -195,6 +195,7 @@ export const moves = {
     suggestAgain: 'Suggest them again',
     none: 'Not planned yet',
     n: (n: number) => `Evening ${n}`,
+    more: (n: number) => `Evening ${n} (new)`,
     test: 'the test',
     dcToo: 'building the domain controller comes on top',
     longer: (hours: number) => `can take longer than the ${hours} h of an evening`,

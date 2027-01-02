@@ -12,7 +12,7 @@ export const health: Translation<typeof en> = {
     warning: (n) => (n === 1 ? '1 Warnung' : `${n} Warnungen`),
     recommendation: (n) => (n === 1 ? '1 Empfehlung' : `${n} Empfehlungen`),
     accepted: (n) => `${n} akzeptiert`,
-    unknown: (n) => `${n} nicht bekannt`,
+    unknown: (n) => (n === 1 ? '1 offene Frage' : `${n} offene Fragen`),
   },
   consequence: {
     data: 'Daten können verloren gehen',
@@ -174,7 +174,7 @@ export const health: Translation<typeof en> = {
       'Du hast entschieden, damit zu leben. Sie kommen zurück, wenn sich die Einstellungen dahinter ändern. An dem Tag, an dem du sie wieder ansehen willst, sind sie eine Aufgabe auf der Seite Betrieb.',
     unknown: 'Fragen',
     unknownText: (scored) =>
-      `Das sagt kein Server${scored ? ', darum zählt es noch nicht bei der Note' : ''}. Beantworte, was du weisst; auch die Dokumente nutzen die Antworten.`,
+      `Das sagt kein Server${scored ? ', und bis jemand antwortet, kostet jede Frage so viel wie ihre schlechteste Antwort: Antworten senkt die Note nie' : ''}. Beantworte, was du weisst; auch die Dokumente nutzen die Antworten.`,
     recommendations: 'Empfehlungen',
     recommendationsText: (scored) =>
       scored ? 'Gut zu wissen. Sie kosten keine Punkte.' : 'Gut zu wissen.',
@@ -256,8 +256,8 @@ export const health: Translation<typeof en> = {
     change: 'Ändern',
     open: (n, scored) =>
       n === 1
-        ? `1 Frage bleibt offen.${scored ? ' Sie zählt nicht bei der Note.' : ''}`
-        : `${n} Fragen bleiben offen.${scored ? ' Sie zählen nicht bei der Note.' : ''}`,
+        ? `1 Frage bleibt offen.${scored ? ' Bei der Note kostet sie so viel wie ihre schlechteste Antwort.' : ''}`
+        : `${n} Fragen bleiben offen.${scored ? ' Bei der Note kostet jede so viel wie ihre schlechteste Antwort.' : ''}`,
     askAgain: 'Nochmals fragen',
     done: 'Alle Fragen sind beantwortet.',
     go: 'Fragen beantworten',
@@ -322,12 +322,14 @@ export const health: Translation<typeof en> = {
     noRead: (n) =>
       `${n} weitere ${n === 1 ? 'wurde' : 'wurden'} auf den Servern gefunden und ${n === 1 ? 'zählt' : 'zählen'} nicht: Die Zahl gilt der Planung.`,
     noInfo: 'Empfehlungen kosten nichts.',
-    noUnknown: (n) =>
+    questions: (n) =>
       n === 1
-        ? '1 Punkt ist nicht bekannt und zählt nicht.'
-        : `${n} Punkte sind nicht bekannt und zählen nicht.`,
+        ? '1 offene Frage, als schlechteste Antwort'
+        : `${n} offene Fragen, je als schlechteste Antwort`,
+    noUnknown: 'Eine Frage zu beantworten senkt die Zahl nie.',
     verdict: {
       critical: 'Kritische Probleme',
+      questions: 'Fragen offen',
       healthy: 'Gesund',
       accepted: 'Nichts offen, Risiken akzeptiert',
       attention: 'Handlungsbedarf',

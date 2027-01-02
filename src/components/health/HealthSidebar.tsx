@@ -55,7 +55,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
           {fresh ? (
             <p className="text-sm">{notYet}</p>
           ) : expert ? null : (
-            <ScoreRing score={score} counts={counts} />
+            <ScoreRing score={score} counts={counts} asked={evaluation.questions.points} />
           )}
           {/* Without a word the numbers would be read as those of this page. */}
           {problems > 0 && !fresh && (
@@ -139,7 +139,7 @@ export function HealthLine({ route }: { route: Route }) {
   const t = useT().health;
   const evaluation = useEvaluation();
   const { counts, score, findings } = evaluation;
-  const { text: byScore, verdict } = scoreVerdict(score, counts.critical > 0, settled(counts));
+  const { text: byScore, verdict } = scoreVerdict(score, counts.critical > 0, settled(counts), evaluation.questions.points); // prettier-ignore
   const { card, dialog } = useRisks();
   const fresh = useProject((s) => untouched(s.config));
   const expert = useExpert();

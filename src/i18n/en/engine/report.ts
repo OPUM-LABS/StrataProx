@@ -80,6 +80,8 @@ export const report = {
     asRead: (day: string) => `As last read, on ${day}`,
     fewerRead: 'as designed; fewer were read on the servers',
     without: (names: string) => `without ${names}, switched off`,
+    withComing: (n: number) =>
+      n === 1 ? 'with 1 guest that is still to come' : `with ${n} guests that are still to come`,
     anAddress: 'one of the planned addresses',
     dnsOther: 'DNS server: another one than planned',
     broken: 'Broken, or to be looked at soon',

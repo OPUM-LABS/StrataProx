@@ -52,7 +52,9 @@ export function MoveRow({
   onChange,
   onRemove,
   first = false,
-  stay = false,
+  stay,
+  evenings,
+  onEvening,
   fresh = false,
 }: {
   move: Move;
@@ -62,8 +64,11 @@ export function MoveRow({
   first?: boolean;
   /** Just added by hand: it opens, as its details have to be filled in. */
   fresh?: boolean;
-  /** Just put on another evening: it was open, and its number has the focus. */
-  stay?: boolean;
+  /** Just put on another evening: its choice has the focus, and it is open if it was. */
+  stay?: 'open' | 'closed' | undefined;
+  /** So many evenings are planned. */
+  evenings: number;
+  onEvening: (evening: number, open: boolean) => void;
 }) {
   const t = useT();
   const m = t.moves;
@@ -71,10 +76,10 @@ export function MoveRow({
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
   // One that stands still on both sides is what somebody comes here for.
-  const [open, setOpen] = useState(fresh || stay || isHalfway(v));
+  const [open, setOpen] = useState(stay ? stay === 'open' : fresh || isHalfway(v));
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (stay) row.current?.querySelector<HTMLElement>('.move-evening input')?.focus();
+    if (stay) row.current?.querySelector<HTMLElement>('[data-part="evening"]')?.focus();
   }, [stay]);
   useEffect(() => {
     if (!fresh || stay) return;
@@ -130,6 +135,22 @@ export function MoveRow({
             )}
           </span>
         </button>
+        {v.state !== 'confirmed' && (
+          <select
+            data-part="evening"
+            aria-label={`${m.fields.evening}: ${v.name}`}
+            value={v.evening}
+            onChange={(e) => onEvening(Number(e.target.value), open)}
+            className={`${inputClass} w-auto!`}
+          >
+            <option value={0}>{m.evenings.none}</option>
+            {Array.from({ length: Math.min(999, evenings + 1) }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i === evenings ? m.evenings.more(i + 1) : m.evenings.n(i + 1)}
+              </option>
+            ))}
+          </select>
+        )}
         <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATE[standOf(v)]}`}>
           {m.states[standOf(v)]}
           {v.day &&
@@ -351,17 +372,6 @@ function How({
                 maxLength={200}
                 onChange={(e) => onChange({ dependsOn: e.target.value })}
                 className={inputClass}
-              />
-            )}
-          </Field>
-          <Field label={m.fields.evening} className="move-evening">
-            {(id) => (
-              <NumberStepper
-                id={id}
-                value={v.evening}
-                min={0}
-                max={999}
-                onChange={(evening) => onChange({ evening })}
               />
             )}
           </Field>

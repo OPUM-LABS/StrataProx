@@ -40,7 +40,8 @@ export const SEVERITY_STYLE: Record<
   },
 };
 
-export type ScoreVerdict = 'critical' | 'healthy' | 'accepted' | 'attention' | 'atRisk';
+export type ScoreVerdict =
+  'critical' | 'questions' | 'healthy' | 'accepted' | 'attention' | 'atRisk';
 
 /** Nothing is open, and what the score lacks is accepted. */
 export const settled = ({ critical, warning, accepted }: Evaluation['counts']): boolean =>
@@ -52,9 +53,19 @@ export function scoreVerdict(
   hasCritical: boolean,
   /** Nothing is open: what the score lacks are risks somebody answers for. */
   isSettled = false,
+  /** What open questions cost: a number that is low for them alone is no risk yet. */
+  asked = 0,
 ): { verdict: ScoreVerdict; color: string; text: string } {
   const red = 'text-red-700 dark:text-red-400';
   if (hasCritical) return { verdict: 'critical', color: '#dc2626', text: red };
+  if (
+    asked > 0 &&
+    score < 85 &&
+    scoreVerdict(score + asked, false, isSettled).verdict !==
+      scoreVerdict(score, false, isSettled).verdict
+  )
+    // prettier-ignore
+    return { verdict: 'questions', color: '#d97706', text: 'text-amber-700 dark:text-amber-400' };
   if (score >= 85)
     return { verdict: 'healthy', color: '#3f8a5e', text: 'text-emerald-700 dark:text-emerald-400' };
   if (isSettled)

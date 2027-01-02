@@ -20,6 +20,10 @@ describe('who routes the networks', () => {
   it('a link to it leads somewhere, whatever routes', () => {
     expect(read('RouterQuestion')).toContain('field="network.router"');
     expect(read('NetworksSection')).toContain("'data-field': 'network.router'");
+    // To the list itself, in a line the link opens, and not only to the table (round 32).
+    expect(read('NetworkTable')).toMatch(
+      /linked=\{management\}[\s\S]*<RoutedField[^>]*'network\.router'/,
+    );
   });
 });
 

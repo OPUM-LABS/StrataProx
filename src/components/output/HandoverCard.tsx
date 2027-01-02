@@ -54,7 +54,13 @@ import { signedScan } from '../../lib/signedScan.ts';
 import { PlanSteps } from './PlanSteps.tsx';
 import type { GoToPlan } from './usePlanTask.ts';
 
-const pointsWith = (_self: unknown, p: ReturnType<typeof describedProject<ProjectData>>, locale: Locale, now: number) => // prettier-ignore
+const pointsWith = (
+  _self: unknown,
+  p: ReturnType<typeof describedProject<ProjectData>>,
+  locale: Locale,
+  now: number,
+) =>
+  // prettier-ignore
   openPoints(contextOf(p, locale), now);
 
 /** What a person says is done; everything else is read from the project. */
@@ -186,7 +192,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   /** The one that was downloaded last is what lies on the table; without one, it is that of now. */
   const sign = () => {
     const open = list.filter((i) => !i.done && i.id !== 'record' && i.id !== 'filed');
-    if (open.length > 0 && !window.confirm(t.signOpen(open.map((i) => `• ${t.items[i.id].title}`).join('\n')))) return; // prettier-ignore
+    if (open.length + points.length > 0 && !window.confirm(t.signOpen([...open.map((i) => `• ${t.items[i.id].title}`), ...(points.length > 0 ? [`• ${t.signPoints(points.length)}`] : [])].join('\n')))) return; // prettier-ignore
     const project = withPaperCustomer(pickProjectData(projectStore.getState()), customerOfProject(projectLibrary().getIndex().activeId)); // prettier-ignore
     setSigned(localDay(), packRecord(handoverRecord(project, { locale, brand })));
   };

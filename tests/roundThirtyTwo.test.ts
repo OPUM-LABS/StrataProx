@@ -248,6 +248,16 @@ describe('remote maintenance into another network', () => {
 });
 
 describe('smaller ones', () => {
+  it('guests that are still to come are in the sum, and the paper says so', () => {
+    const p = grown();
+    p.config.cluster.compute.loadFrom = 'guests';
+    p.config.report.level = 'full';
+    const facts = () => buildReport(p, { locale: 'en' }).report.chapters.flatMap((c) => c.blocks.flatMap((b) => (b.kind === 'table' ? b.rows.map(words) : []))).filter((r) => r.includes('still to come')); // prettier-ignore
+    expect(facts()).toEqual([]);
+    p.guests = [...p.guests, { ...structuredClone(p.guests[0]!), id: 556, name: 'soon', seen: false, draft: false }]; // prettier-ignore
+    expect(facts()).toHaveLength(1);
+    expect(facts()[0]).toContain('with 1 guest that is still to come');
+  });
   it('no guest chosen for HA is no promise', () => {
     const c = createDefaultProject().config;
     c.cluster.haRequired = true;

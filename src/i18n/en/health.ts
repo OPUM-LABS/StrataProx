@@ -13,7 +13,7 @@ export const health = {
     warning: (n: number) => (n === 1 ? '1 warning' : `${n} warnings`),
     recommendation: (n: number) => (n === 1 ? '1 recommendation' : `${n} recommendations`),
     accepted: (n: number) => `${n} accepted`,
-    unknown: (n: number) => `${n} not known`,
+    unknown: (n: number) => (n === 1 ? '1 question open' : `${n} questions open`),
   },
   /** What happens if it stays as it is. */
   consequence: {
@@ -176,7 +176,7 @@ export const health = {
       'You decided to live with these. They come back when the settings behind them change. On the day to look at them again, they are a task on the Operation page.',
     unknown: 'Questions',
     unknownText: (scored: boolean) =>
-      `No server tells these${scored ? ', so they do not count in the score yet' : ''}. Answer what you know; the documents use the answers too.`,
+      `No server tells these${scored ? ', and until they are answered, each costs as much as its worst answer: answering never lowers the score' : ''}. Answer what you know; the documents use the answers too.`,
     recommendations: 'Recommendations',
     recommendationsText: (scored: boolean): string =>
       scored ? 'Worth knowing. They cost no points.' : 'Worth knowing.',
@@ -264,8 +264,8 @@ export const health = {
     change: 'Change',
     open: (n: number, scored: boolean) =>
       n === 1
-        ? `1 question stays open.${scored ? ' It does not count in the score.' : ''}`
-        : `${n} questions stay open.${scored ? ' They do not count in the score.' : ''}`,
+        ? `1 question stays open.${scored ? ' In the score it costs as much as its worst answer.' : ''}`
+        : `${n} questions stay open.${scored ? ' In the score each costs as much as its worst answer.' : ''}`,
     askAgain: 'Ask again',
     done: 'Every question is answered.',
     go: 'Answer the questions',
@@ -331,12 +331,15 @@ export const health = {
     noRead: (n: number) =>
       `${n} more ${n === 1 ? 'warning was' : 'warnings were'} found on the servers and ${n === 1 ? 'does' : 'do'} not count: the number is about the design.`,
     noInfo: 'Recommendations cost nothing.',
-    noUnknown: (n: number) =>
+    /** What open questions cost together. */
+    questions: (n: number) =>
       n === 1
-        ? '1 point is not known and does not count.'
-        : `${n} points are not known and do not count.`,
+        ? '1 open question, as its worst answer'
+        : `${n} open questions, each as its worst answer`,
+    noUnknown: 'Answering a question never lowers the number.',
     verdict: {
       critical: 'Critical issues',
+      questions: 'Questions open',
       healthy: 'Healthy',
       accepted: 'Nothing open, risks accepted',
       attention: 'Needs attention',

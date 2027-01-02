@@ -85,7 +85,7 @@ export function Summary({ progress: given, onResetProgress, open: left }: Summar
               <HealthCounts evaluation={evaluation} />
             </div>
           ) : (
-            <ScoreRing score={evaluation.score} counts={evaluation.counts} />
+            <ScoreRing score={evaluation.score} counts={evaluation.counts} asked={evaluation.questions.points} /> // prettier-ignore
           )}
         </Card>
         <Card>

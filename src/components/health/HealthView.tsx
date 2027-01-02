@@ -175,8 +175,8 @@ export function HealthView() {
 
 /** The score and where it comes from. */
 function Score({ evaluation }: { evaluation: Evaluation }) {
-  const { score: s, questions } = useT().health;
-  const { counts, findings, score, unknown } = evaluation;
+  const { score: s, questions: q } = useT().health;
+  const { counts, findings, score, questions } = evaluation;
   const expert = useExpert();
   const fresh = useProject((p) => untouched(p.config));
   const { notYet } = s;
@@ -191,6 +191,7 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
     { n: critical, points: critical * PENALTY.critical, text: s.critical(critical, PENALTY.critical) }, // prettier-ignore
     { n: warning, points: warning * PENALTY.warning, text: s.warning(warning, PENALTY.warning) }, // prettier-ignore
     { n: taken.length, points: accepted, text: s.accepted(taken.length) },
+    { n: questions.points > 0 ? questions.open : 0, points: questions.points, text: s.questions(questions.open) }, // prettier-ignore
   ].filter((p) => p.n > 0);
   const lost = parts.reduce((sum, p) => sum + p.points, 0);
   return (
@@ -203,7 +204,7 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
         {fresh ? (
           <p className="text-sm">{notYet}</p>
         ) : (
-          !expert && <ScoreRing score={score} counts={counts} />
+          !expert && <ScoreRing score={score} counts={counts} asked={questions.points} />
         )}
         <HealthCounts evaluation={evaluation} />
       </div>
@@ -232,15 +233,15 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
               <li>{s.noRead(counts.critical + counts.warning - critical - warning)}</li>
             )}
             {counts.info > 0 && <li>{s.noInfo}</li>}
-            {unknown.length > 0 && (
+            {questions.open > 0 && (
               <li>
-                {s.noUnknown(unknown.length)}{' '}
+                {s.noUnknown}{' '}
                 <button
                   type="button"
                   onClick={() => goToSection('health-unknown')}
                   className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
                 >
-                  {questions.go}
+                  {q.go}
                 </button>
               </li>
             )}

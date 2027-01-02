@@ -87,10 +87,19 @@ export function VlanField<T>({
   );
 }
 
-export function RoutedField({ of, name }: { of: string | null; name: string }) {
+export function RoutedField({
+  of,
+  name,
+  field,
+}: {
+  of: string | null;
+  name: string;
+  /** A link leads to it here. */
+  field?: string | undefined;
+}) {
   const label = useT().wizard.router.column;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-field={field}>
       <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{label}</span>
       <RoutedBy of={of} name={name} />
     </div>

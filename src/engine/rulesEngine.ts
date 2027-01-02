@@ -16,7 +16,15 @@ import { homelabSeverity } from './rules/homelab.ts';
 import { ONLY_WHEN_BUILDING } from './rules/running.ts';
 import { guestRules } from './rules/guests.rules.ts';
 import { liveRules } from './rules/live.rules.ts';
-import { unreadChecks } from './confirm.ts';
+import {
+  openQuestions,
+  questionOfRule,
+  questionOptions,
+  questionRules,
+  unreadChecks,
+  withAnswer,
+  type QuestionId,
+} from './confirm.ts';
 import { worthOf } from './rules/scope.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import type { Guest } from '../model/guests.ts';
@@ -100,6 +108,8 @@ export interface Evaluation {
   unknown: UnknownCheck[];
   /** Recommendations that do not matter in this project; they count nowhere. */
   hidden: Finding[];
+  /** Questions nobody has answered: each costs as much as its worst answer would. */
+  questions: { open: number; points: number };
   score: number;
   counts: { critical: number; warning: number; info: number; accepted: number };
   /** Open critical/warning counts per wizard step (for step badges). */
@@ -188,6 +198,40 @@ const inWords = (text: string, locale: Locale): string =>
     ? text.replace(/(?<![\d.])(\d+)\.(\d+)(?=\s?(?:TB|GB|GbE|Gbit|kW|%))/g, '$1,$2')
     : text;
 
+/**
+ * What the open questions cost. An answer must never lower the score: whoever told the truth was
+ * worse off than whoever left everything open (round 32). So each costs its worst answer from the
+ * start, and answering keeps the score or raises it (tests/score.test.ts).
+ */
+function questionCost(
+  config: ProjectConfig,
+  unknown: readonly UnknownCheck[],
+  rules: readonly Rule[],
+  now: readonly Finding[],
+  judge: (config: ProjectConfig, rules: readonly Rule[]) => readonly Finding[],
+): Evaluation['questions'] {
+  const waiting = new Set(unknown.flatMap((u) => questionOfRule(u.ruleId) ?? []));
+  const open = openQuestions(config).filter((id) => waiting.has(id));
+  const worst = (id: QuestionId): number => {
+    const ids = questionRules(id);
+    const about = rules.filter((r) => ids.includes(r.id));
+    const before = penaltyOf(now.filter((f) => ids.includes(f.ruleId)));
+    return Math.max(
+      0,
+      ...questionOptions(id).map(
+        (a) => penaltyOf(judge(withAnswer(config, id, a), about)) - before,
+      ),
+    );
+  };
+  return { open: open.length, points: open.reduce((n, id) => n + worst(id), 0) };
+}
+
+/** What these findings cost together. */
+export const penaltyOf = (findings: readonly Finding[]): number =>
+  findings
+    .filter(scored)
+    .reduce((n, f) => n + (f.status === 'accepted' ? acceptedPenalty(f.severity) : PENALTY[f.severity]), 0); // prettier-ignore
+
 export function evaluate(
   config: ProjectConfig,
   acceptances: Record<string, RiskAcceptance> = {},
@@ -200,6 +244,8 @@ export function evaluate(
   moves: readonly Move[] = [],
   /** The cluster as it runs, for what a change takes away from it. */
   before?: ProjectConfig,
+  /** Only what these answers would bring: the questions are not judged again. */
+  trying = false,
 ): Evaluation {
   const d = derive(config);
   // What was read before a server is installed anew says nothing about how it runs.
@@ -321,18 +367,18 @@ export function evaluate(
     rooms: { critical: 0, warning: 0 },
     operations: { critical: 0, warning: 0 },
   };
-  let penalty = 0;
   for (const f of findings) {
-    const points = scored(f);
     if (f.status === 'accepted') {
       counts.accepted++;
-      if (points) penalty += acceptedPenalty(f.severity);
       continue;
     }
     counts[f.severity]++;
-    if (points) penalty += PENALTY[f.severity];
     if (f.severity !== 'info') byStep[f.step][f.severity]++;
   }
+  const questions =
+    trying || unknown.length === 0
+      ? { open: 0, points: 0 }
+      : questionCost(config, unknown, rules, findings, (c, some) => evaluate(c, acceptances, some, locale, servers, guests, moves, before, true).findings); // prettier-ignore
 
   return {
     findings,
@@ -340,7 +386,8 @@ export function evaluate(
     unchecked,
     unknown,
     hidden,
-    score: Math.max(0, Math.round(100 - penalty)),
+    questions,
+    score: Math.max(0, Math.round(100 - penaltyOf(findings) - questions.points)),
     counts,
     byStep,
   };

@@ -174,7 +174,7 @@ export function MovesView() {
     last: 'moves-last',
   };
   /** The one just put on another evening. */
-  const [moved, setMoved] = useState('');
+  const [moved, setMoved] = useState<{ id: string; open: boolean } | null>(null);
   const next = moves.filter((x) => x.evening > 0 && x.state !== 'confirmed').sort((a, b) => a.evening - b.evening)[0]?.id; // prettier-ignore
   const overButton = (list: typeof steps, label: string) => (
     <Button
@@ -502,11 +502,13 @@ export function MovesView() {
                             move={x}
                             fresh={x.id === fresh}
                             first={x.id === next && (stage === 'test' || stage === 'rest')}
-                            stay={x.id === moved}
-                            onChange={(patch) => {
-                              // In another evening it is another line: it stays open there.
-                              if (patch.evening !== undefined) setMoved(x.id);
-                              change(x.id, patch);
+                            stay={x.id === moved?.id ? (moved.open ? 'open' : 'closed') : undefined}
+                            evenings={Math.max(0, ...evenings)}
+                            onChange={(patch) => change(x.id, patch)}
+                            onEvening={(evening, open) => {
+                              // In another evening it is another line: it stays as it was there.
+                              setMoved({ id: x.id, open });
+                              change(x.id, { evening });
                             }}
                             onRemove={() => keep(moves.filter((y) => y.id !== x.id))}
                           />

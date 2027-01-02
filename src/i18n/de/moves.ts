@@ -192,6 +192,7 @@ export const moves: Translation<typeof en> = {
     suggestAgain: 'Neu vorschlagen',
     none: 'Noch nicht geplant',
     n: (n) => `Abend ${n}`,
+    more: (n) => `Abend ${n} (neu)`,
     test: 'der Test',
     dcToo: 'der neue Aufbau des Domänencontrollers kommt dazu',
     longer: (hours) => `kann länger dauern als die ${hours} h eines Abends`,

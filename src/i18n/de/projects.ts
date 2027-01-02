@@ -843,7 +843,7 @@ export const projects: Translation<typeof en> = {
       'Gelbes Dreieck: Dein Cluster ist anders, als der Plan es zeigen kann. Fragezeichen: Die Server sagen es nicht.',
     gaps: 'Mögliche Lücken',
     gapsHint: (score) =>
-      `Was die Prüfung an diesem Cluster findet.${score === null ? '' : ` Die Planung: ${score} von 100; nicht Bekanntes zählt nicht.`}`,
+      `Was die Prüfung an diesem Cluster findet.${score === null ? '' : ` Die Planung: ${score} von 100; was nicht bekannt ist, zählt als schlechteste Antwort, bis du sagst, wie es ist.`}`,
     gapsCreated: 'Die Prüfung im Projekt zeigt dasselbe, mit Links.',
     noGaps: 'Nichts gefunden.',
     found: 'Erkannt',

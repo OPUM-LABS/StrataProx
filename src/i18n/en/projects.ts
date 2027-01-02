@@ -843,7 +843,7 @@ export const projects = {
     gaps: 'Possible gaps',
     /** `null`: without the score, as the expert view has it. */
     gapsHint: (score: number | null) =>
-      `What the design check finds on this cluster.${score === null ? '' : ` The design: ${score} of 100; what is not known does not count.`}`,
+      `What the design check finds on this cluster.${score === null ? '' : ` The design: ${score} of 100; what is not known counts as its worst answer until you say how it is.`}`,
     gapsCreated: 'The design check in the project shows the same, with links.',
     noGaps: 'Nothing found.',
     found: 'Recognised',

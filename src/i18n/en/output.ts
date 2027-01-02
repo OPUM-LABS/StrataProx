@@ -1201,6 +1201,10 @@ export const output = {
       getPackage: 'Download the package',
       signOpen: (what: string) =>
         `This is still open, and whoever signs should know it:\n\n${what}\n\nSign all the same?`,
+      signPoints: (n: number) =>
+        n === 1
+          ? '1 open point, as it stands in the record'
+          : `${n} open points, as they stand in the record`,
       isSigned: 'It is signed',
       signedOn: (day: string) => `Signed on ${day}.`,
       unsign:

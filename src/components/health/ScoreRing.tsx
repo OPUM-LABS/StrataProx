@@ -5,14 +5,16 @@ import { scoreVerdict, settled } from './severity.ts';
 interface ScoreRingProps {
   score: number;
   counts: Evaluation['counts'];
+  /** What the open questions cost. */
+  asked: number;
 }
 
 /** Circular 0–100 health score. */
-export function ScoreRing({ score, counts }: ScoreRingProps) {
+export function ScoreRing({ score, counts, asked }: ScoreRingProps) {
   const r = 26;
   const c = 2 * Math.PI * r;
   const t = useT();
-  const { color, verdict, text } = scoreVerdict(score, counts.critical > 0, settled(counts));
+  const { color, verdict, text } = scoreVerdict(score, counts.critical > 0, settled(counts), asked); // prettier-ignore
   const label = t.health.score.verdict[verdict];
   return (
     <div className="flex items-center gap-3">

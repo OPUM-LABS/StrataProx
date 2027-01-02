@@ -1217,6 +1217,10 @@ export const output: Translation<typeof en> = {
       getPackage: 'Paket herunterladen',
       signOpen: (what) =>
         `Das ist noch offen, und wer unterschreibt, sollte es wissen:\n\n${what}\n\nTrotzdem unterschreiben?`,
+      signPoints: (n) =>
+        n === 1
+          ? '1 offener Punkt, wie er im Protokoll steht'
+          : `${n} offene Punkte, wie sie im Protokoll stehen`,
       isSigned: 'Ist unterschrieben',
       signedOn: (day) => `Unterschrieben am ${day}.`,
       unsign:

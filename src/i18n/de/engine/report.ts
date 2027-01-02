@@ -74,6 +74,8 @@ export const report: Translation<typeof en> = {
     asRead: (day) => `Stand beim Lesen am ${day}`,
     fewerRead: 'laut Planung; auf den Servern wurden weniger gelesen',
     without: (names) => `ohne ${names}, ausgeschaltet`,
+    withComing: (n) =>
+      n === 1 ? 'mit 1 Gast, der noch kommt' : `mit ${n} Gästen, die noch kommen`,
     anAddress: 'eine der geplanten Adressen',
     dnsOther: 'DNS-Server: ein anderer als geplant',
     broken: 'Defekt, oder bald anzuschauen',

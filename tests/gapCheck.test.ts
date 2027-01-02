@@ -393,7 +393,7 @@ describe('gaps on a running cluster', () => {
 });
 
 describe('what no server tells', () => {
-  it('is no finding and costs nothing until it is answered', () => {
+  it('is no finding, and costs its worst answer until it is answered', () => {
     const p = project();
     const before = check(p);
     const ids = before.unknown.map((u) => u.ruleId);
@@ -405,7 +405,9 @@ describe('what no server tells', () => {
     p.config.meta.unread = p.config.meta.unread!.filter((id) => id !== 'operations.only-root');
     const after = check(p);
     expect(after.findings.map((f) => f.ruleId)).toContain('operations.only-root');
-    expect(after.score).toBe(before.score - 8);
+    // That answer was counted already: telling the truth costs nothing.
+    expect(after.score).toBe(before.score);
+    expect(after.questions.points).toBe(before.questions.points - 8);
   });
 
   it('takes a changed setting as the answer', () => {
