@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { UserRole } from './serviceTypes.ts';
 
 /** What the self-hosted service and the page tell each other about the backup of StrataProx itself. */

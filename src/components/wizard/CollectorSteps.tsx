@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
 import { useT } from '../../i18n/index.ts';
 import { CodeBlock } from '../ui/CodeBlock.tsx';

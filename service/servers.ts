@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { Activity } from './activity.ts';
 import { currentZone } from './settings.ts';
 import { createHash, randomBytes } from 'node:crypto';

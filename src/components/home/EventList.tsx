@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { keyLabel } from '../../engine/whatChanged.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { eventDay, type HomeEvent } from '../../lib/projectHome.ts';

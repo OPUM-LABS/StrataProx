@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The other end of a cable lights up while the pointer is on this one, in every picture of the page.
  * Straight in the document, as nothing is drawn anew for it: `data-cables` holds the keys of a port,

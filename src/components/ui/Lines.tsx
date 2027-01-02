@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { ReactNode } from 'react';
 
 /** One frame around lines that open, maybe in groups: what a page has to say, one line each. */

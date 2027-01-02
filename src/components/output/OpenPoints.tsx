@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { KeptText } from '../ui/KeptText.tsx';
 import { openPage } from '../../lib/hashNav.ts';
 import { goToField } from '../../lib/focusField.ts';

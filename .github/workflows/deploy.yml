@@ -119,7 +119,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
           labels: |
             org.opencontainers.image.title=StrataProx
-            org.opencontainers.image.licenses=GPL-3.0-only
+            org.opencontainers.image.licenses=AGPL-3.0-only
 
       # What the log of StrataProx says: 1.0.0 for a release, otherwise the commit.
       - name: Name of this build

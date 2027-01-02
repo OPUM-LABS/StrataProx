@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { omit } from '../lib/omit.ts';
 import { hostIp, networkCidr } from '../lib/ipv4.ts';
 import { DEFAULT_BRIDGE } from '../model/schema.ts';

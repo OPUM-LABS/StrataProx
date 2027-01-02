@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The vulnerability database of the European Union (EUVD), as far as a maker reports there which
  * versions are affected: Ubiquiti does so for each of its products. Pure.

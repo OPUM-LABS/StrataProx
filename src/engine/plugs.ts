@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { CableKind, NicSpeed, SwitchPlug } from '../model/schema.ts';
 import { MODULE } from './cables.ts';

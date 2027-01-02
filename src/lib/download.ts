@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Triggers a browser download of text content. Works offline and on static hosting. */
 export function downloadText(filename: string, content: string, mimeType = 'text/plain'): void {
   const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });

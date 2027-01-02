@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Readers for the configuration files of Proxmox VE and Corosync. Pure text in, data out. */
 
 /** A section of a Proxmox VE configuration file: `type: id` and its indented options. */

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { halfDone } from '../../lib/projectHome.ts';
 import { readBeforeChange } from '../../lib/readBefore.ts';
 import { checkSummary } from '../output/checkSummary.ts';

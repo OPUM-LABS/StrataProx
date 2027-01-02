@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { directoriesOf, OWN_REALM, peopleOf, withPeople } from '../model/people.ts';
 import { allNodes } from '../engine/networkRenderer.ts';
 import { mainStorageId } from '../model/extraStorage.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { CheckedMachine, Hole } from '../model/securityFacts.ts';
 import { rate, Findings } from './findings.ts';
 import type { Bound, FreeBsdHole, OpnNotice, PfNotice, PfRange } from './firewallNotices.ts';

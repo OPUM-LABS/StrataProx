@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** What the collect script says is read defensively: each part may be missing or of another kind. */
 export type Json = unknown;
 export const obj = (v: Json): Record<string, Json> =>

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isDone, type DeploymentPlan, type PlanStep } from '../engine/deploymentPlan.ts';
 import { scriptOfDesign, type ScriptStep } from '../engine/scriptOfDesign.ts';
 import type { SetupScript } from '../engine/setupScript.ts';

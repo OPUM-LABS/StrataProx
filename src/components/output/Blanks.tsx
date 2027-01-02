@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Button } from '../ui/Button.tsx';
 import { useId } from 'react';
 import { againstDisk, namedDisk, type DiskRules } from '../../engine/diskRoles.ts';

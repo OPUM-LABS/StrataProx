@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Reads a Linux machine that is no Proxmox VE server: a machine beside the cluster, or a VM from the
  * inside. Another script than the collector, as nothing of what that one needs is there: no

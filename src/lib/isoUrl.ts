@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Why the servers could not reach StrataProx under this address; null = they can, as far as it shows. */
 export type IsoUrlProblem = 'empty' | 'http' | 'here' | 'invalid';
 

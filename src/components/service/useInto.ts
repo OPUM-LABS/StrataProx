@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isBuilt } from '../../engine/changePicture.ts';
 import type { Into } from '../../lib/pendingReads.ts';
 import { useProject } from '../../store/projectStore.ts';

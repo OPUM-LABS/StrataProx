@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { join } from 'node:path';
 import { isColor, LOGO_MAX, type Brand, type Logo } from '../src/engine/report/brand.ts';
 import { licenceState, type Licence } from '../src/lib/licence.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** The tables of a running cluster (StorageTable, NetworkTable) look alike. */
 export const tableMuted = 'text-[13px] text-slate-600 dark:text-slate-400';
 export const tableWarn = 'text-amber-800 dark:text-amber-300';

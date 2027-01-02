@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms (section 7): NOTICE.md
 # Installs or updates the StrataProx service in a Debian 13 container or VM. Run as root from
 # the unpacked package: bash install.sh, or bash install.sh --deploy if it may also set up new
 # servers (--read takes that back). Login and certificate in /var/lib/strataprox stay.
@@ -77,7 +80,7 @@ UPDATE=
 [ -f "$TARGET/strataprox.mjs" ] && UPDATE=1
 rm -rf "$TARGET.new"
 install -d -m 0755 "$TARGET.new"
-cp -r "$HERE/app" "$HERE/strataprox.mjs" "$HERE/LICENSE" "$TARGET.new/"
+cp -r "$HERE/app" "$HERE/strataprox.mjs" "$HERE/LICENSE" "$HERE/NOTICE.md" "$TARGET.new/"
 [ ! -f "$HERE/version" ] || cp "$HERE/version" "$TARGET.new/"
 chown -R root:root "$TARGET.new"
 chmod -R u=rwX,go=rX "$TARGET.new"

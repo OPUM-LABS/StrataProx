@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { describe, expect, it } from 'vitest';
 import { afterLoss, holdsDisks, newExtraStorage, planStorages, zfsReplication } from '../src/model/extraStorage.ts'; // prettier-ignore
 import { boundTo, serverLoss } from '../src/engine/serverLoss.ts';

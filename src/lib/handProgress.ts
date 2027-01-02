@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isDone, type DeploymentPlan, type PlanStep } from '../engine/deploymentPlan.ts';
 
 /** How far a server is when its scripts are run by hand: what the ticks say. */

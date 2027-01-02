@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { PointerEvent as Press } from 'react';
 import type { RackDevice } from '../../engine/rackPlan.ts';
 import { deviceField } from './deviceField.ts';

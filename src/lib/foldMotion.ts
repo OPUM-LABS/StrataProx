@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * What folds open or closed does so in a moment, not at once: the eye can follow it, and the line
  * somebody clicked stays where it is, also when another part above it closes by that. With less

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { goesOn, useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { Check } from 'lucide-react';
 import { isDone, shownStage, type WorkStage } from '../../engine/deploymentPlan.ts';

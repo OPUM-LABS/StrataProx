@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { LucideIcon } from 'lucide-react';
 import { toHash, type Route } from '../../lib/hashNav.ts';
 import { goesOn, useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';

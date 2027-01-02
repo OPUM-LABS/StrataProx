@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Component, type ReactNode } from 'react';
 import { FolderOpen, RotateCcw, Undo2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';

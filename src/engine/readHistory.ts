@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { collectorRoots, factsOf } from './collector.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { slowOsds } from './lookNow.ts';

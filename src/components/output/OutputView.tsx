@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useTasksOf } from '../operation/useOperation.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { HandDrift } from './HandDrift.tsx';

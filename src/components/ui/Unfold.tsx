@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { flushSync } from 'react-dom';
 import { useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { fold } from '../../lib/foldMotion.ts';

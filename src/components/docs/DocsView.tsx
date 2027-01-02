@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { toHash } from '../../lib/hashNav.ts';
 import { waitingChanges } from '../../lib/pausedChange.ts';
 import { ClipboardCopy, FileText } from 'lucide-react';

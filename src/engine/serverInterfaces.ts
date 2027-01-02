@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';

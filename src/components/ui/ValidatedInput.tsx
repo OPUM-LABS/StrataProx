@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { SIGNED_OUT } from '../../lib/service.ts';
 import { projectStore } from '../../store/projectStore.ts';
 import { useContext, useEffect, useRef, useState } from 'react';

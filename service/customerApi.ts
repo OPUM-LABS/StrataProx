@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { CustomerLeft, CustomerState } from '../src/lib/serviceTypes.ts';
 import { OWN_CUSTOMER } from '../src/lib/rights.ts';
 import type { Customers } from './customers.ts';

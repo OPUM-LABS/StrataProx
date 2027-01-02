@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms (section 7): NOTICE.md
 # StrataProx test lab: three empty VMs to install Proxmox VE on, inside one Proxmox VE host.
 #
 # The VMs are connected by three bridges without a network port, so nothing of it reaches the

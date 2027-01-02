@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { newGuest } from '../src/engine/guestList.ts';
 import { withSwitchOwned } from '../src/model/order.ts';
 /// <reference types="node" />

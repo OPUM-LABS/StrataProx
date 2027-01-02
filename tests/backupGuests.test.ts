@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { withGuestLoad } from '../src/engine/guestLoad.ts';
 import { describe, expect, it } from 'vitest';
 import { backupGuests, datastoreNow } from '../src/engine/backupGuests.ts';

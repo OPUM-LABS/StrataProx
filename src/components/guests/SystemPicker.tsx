@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { chosenSystem, isNewest, SYSTEMS, templateChoices } from '../../engine/containerSystems.ts';
 import { guestOs, monthOf } from '../../engine/guestOs.ts';
 import { useLocale, useT } from '../../i18n/index.ts';

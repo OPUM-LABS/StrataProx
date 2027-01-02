@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isWithoutCable } from '../../model/noCable.ts';
 import { TriangleAlert } from 'lucide-react';
 import { portCable, serversApart } from '../../engine/cables.ts';

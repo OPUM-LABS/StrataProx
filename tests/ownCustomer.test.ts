@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectInfo } from '../src/lib/serviceTypes.ts';
 import { customerForNew, mayCopy, setAccess, workFor, type Access } from '../src/store/access.ts';

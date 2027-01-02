@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { QuestionId } from '../../engine/confirm.ts';
 import type { CountedFix, FixId } from '../../engine/fixes.ts';
 import type { Consequence } from '../../engine/rules/consequence.ts';

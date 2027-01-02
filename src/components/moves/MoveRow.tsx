@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isHalfway, standOf } from '../../engine/moves.ts';
 import { Check, CheckCheck, ChevronRight, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';

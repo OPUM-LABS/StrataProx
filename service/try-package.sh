@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms (section 7): NOTICE.md
 # Installs strataprox-service.tar.gz twice (new, then as an update) in a fresh Debian 13, as
 # service/DEBIAN.md says, and asks whether it answers. Needs Docker. There is no systemd in it, so
 # a stand-in starts the service with the settings of its unit.

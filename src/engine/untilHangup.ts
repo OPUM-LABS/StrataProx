@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Lines of bash that run a command and end it as soon as StrataProx hangs up: a read that was
  * stopped, or StrataProx itself. sshd ends then, and with it the parent of this script; the command

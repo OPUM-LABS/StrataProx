@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { describe, expect, it } from 'vitest';
 import { subnetProblems, addressList } from '../src/engine/addressPlan.ts';
 import { addBridge, moreBridges, moveBridge } from '../src/engine/moreBridges.ts';

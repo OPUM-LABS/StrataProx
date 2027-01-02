@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The security advisories of Proxmox, which are posts in its forum with a fixed form: subject,
  * date, packages, details, “Fixed in”, references. What does not follow it is kept as `unread`, so

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The live look at a cluster (`collect.sh --look`): what somebody checks first when something is
  * wrong or slow, asked from all servers at the same time. A part of the collector, whose helpers

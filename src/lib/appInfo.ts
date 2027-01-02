@@ -1,9 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 export const APP_NAME = 'StrataProx';
 /** Credit in the footer and the exported plans (v1.11 item 1). */
 export const APP_AUTHOR = 'Michel Perrin';
 /** The brand StrataProx is made under; the documents name only it, and no person. */
 export const APP_ORG = 'OPUM-Labs';
 export const APP_ORG_URL = 'https://github.com/OPUM-LABS';
+/** The year its copyright notice names. */
+export const APP_SINCE = 2026;
+/** The source of this very program: a changed version leads to its own (AGPL, section 13). */
+export const SOURCE_URL = 'https://github.com/OPUM-LABS/StrataProx';
+/** The licence, and what is added to it. */
+export const LICENCE_URL = `${SOURCE_URL}/blob/main/NOTICE.md`;
 /** A thank you, for those who want to. Only a link: their button would be an outside request. */
 export const COFFEE_URL = 'https://buymeacoffee.com/opum_labs';
 /** What a licence is for, and how to get one. */

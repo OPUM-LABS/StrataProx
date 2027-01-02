@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { deviceLabel } from '../engine/deviceList.ts';
 import { allNodes } from '../engine/networkRenderer.ts';
 import { rackDevices, rackPlan, rackRoom, racksOf } from '../engine/rackPlan.ts';

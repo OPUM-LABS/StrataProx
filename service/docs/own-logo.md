@@ -47,5 +47,5 @@ are.
 
 ## Does the licence restrict what I may do?
 
-No. StrataProx is free software under the [GPL](../../LICENSE), and what you create with it is yours. The licence is for whoever wants
+No. StrataProx is free software under the [AGPL](../../LICENSE), and what you create with it is yours. The licence is for whoever wants
 their own logo without touching the code, and to support the work on it.

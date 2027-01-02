@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { Evaluation, Finding, FindingItem } from '../../engine/rulesEngine.ts';
 import { consequenceOf, type Consequence } from '../../engine/rules/consequence.ts';
 import { reviewsOf } from '../../lib/risks.ts';

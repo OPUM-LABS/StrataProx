@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Texts of the script that restores the guests (src/engine/restoreScript.ts). Runtime messages
  * are printf formats: `%s` is replaced by a value, so a literal percent sign must be `%%`.

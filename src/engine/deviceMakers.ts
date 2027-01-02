@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Makers of what stands around a cluster: where they publish their advisories, and how the list of
  * CISA and a switch itself call them. Each address was looked up in December 2026. Pure.

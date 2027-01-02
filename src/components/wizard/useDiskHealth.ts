@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { WearState } from '../../engine/measuredWear.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { DiskWear, ServerDisk } from '../../model/serverFacts.ts';

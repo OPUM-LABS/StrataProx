@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The logo of StrataProx: stacked layers that form an eye around four tiles. The layers are the
  * stacks an infrastructure is made of, the tiles its many options, and the eye sees them all at a

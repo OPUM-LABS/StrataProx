@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Truncate text to roughly fit a width (SVG text does not wrap). */
 export function fit(text: string, width: number, charW: number): string {
   const max = Math.max(4, Math.floor(width / charW));

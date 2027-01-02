@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Creating a guest on a server (engine/guestCreate.ts); `%s` stands for a value. */
 export const guestCreate = {
   checks: 'Checks',

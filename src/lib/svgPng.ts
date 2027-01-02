@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Draws an SVG (with width and height) as a PNG on white, in the browser. */
 export async function svgToPng(
   svg: string,

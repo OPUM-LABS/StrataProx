@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Service } from '../../model/schema.ts';
 import { startOrder } from '../services.ts';

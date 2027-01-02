@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useEffect, useState } from 'react';
 import { changedKeys } from '../../engine/whatChanged.ts';
 import { editDays, editedKeys, type HomeEvent, type Version } from '../../lib/projectHome.ts';

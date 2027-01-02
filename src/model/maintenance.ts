@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { networkCidr } from '../lib/ipv4.ts';
 import type { OobConfig, ProjectConfig, Vlan } from './schema.ts';
 import { onlyForMaintenance } from './switches.ts';

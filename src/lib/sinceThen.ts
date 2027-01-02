@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { readCollectorFile } from '../engine/collector.ts';
 import { forecastLines } from '../engine/forecast.ts';
 import { applyRead } from '../engine/applyRead.ts';

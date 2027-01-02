@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Plus, Trash2 } from 'lucide-react';
 import { qdeviceSwitch } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';

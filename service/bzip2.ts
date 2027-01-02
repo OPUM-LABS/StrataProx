@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Unpacks bzip2, as Node cannot and Ubuntu offers its lists in nothing else that is smaller than
  * the whole archive. One block (up to 900 kB) after the other, so nothing else has to wait.

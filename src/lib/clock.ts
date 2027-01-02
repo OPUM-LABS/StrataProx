@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** What a field for a time of day takes, for its `pattern`: 02:30, 2:30, 2.30, 0230 or 2. */
 export const CLOCK = '\\s*([01]?\\d|2[0-3])(?:[:.]?([0-5]\\d))?\\s*';
 

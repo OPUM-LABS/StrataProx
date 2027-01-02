@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Who has which project open: the page says it with every look at the list. Only in memory. */
 
 /** The pages look every five seconds; a few may be missed. */

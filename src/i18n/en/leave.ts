@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** The page on which a guest goes to another cluster of the same customer (engine/clusterMove.ts). */
 export const leave = {
   button: 'Move to another cluster',

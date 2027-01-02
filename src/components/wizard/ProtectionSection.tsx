@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { AssumedMark } from '../ui/AssumedMark.tsx';
 import { Circle, CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';

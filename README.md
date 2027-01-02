@@ -10,7 +10,7 @@
 **Plan a Proxmox VE cluster, build it, look after it and find out what is wrong with it.**
 
 [![Tests](https://github.com/OPUM-LABS/StrataProx/actions/workflows/deploy.yml/badge.svg)](https://github.com/OPUM-LABS/StrataProx/actions/workflows/deploy.yml)
-[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Proxmox VE 8 and 9](https://img.shields.io/badge/Proxmox%20VE-8%20%7C%209-e57000)](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview)
 
 **[Open StrataProx](https://opum-labs.github.io/StrataProx/)** · [Host it yourself](service/README.md) · [All features](#all-features)
@@ -231,12 +231,16 @@ publish it: [DEVELOPMENT.md](DEVELOPMENT.md). Design and roadmap: [PLAN.md](PLAN
 Copyright (C) 2026 Michel Perrin, [OPUM-Labs](https://github.com/OPUM-LABS)
 
 StrataProx is free software: you can redistribute it and/or modify it under the terms of the GNU
-General Public License, version 3, as published by the Free Software Foundation. It is distributed
-**without any warranty**. The full text is in [LICENSE](LICENSE).
+Affero General Public License, version 3, as published by the Free Software Foundation. It is
+distributed **without any warranty**. The full text is in [LICENSE](LICENSE), and what is added to it
+in [NOTICE.md](NOTICE.md). In short:
 
-**What you create with it is yours.** As an additional permission under section 7 of the license,
-the plans, documents, configurations, commands and scripts that StrataProx generates for you may be
-used, changed and shared under any terms, even where they contain text from StrataProx.
+- **What you create with it is yours:** plans, documents, configurations, commands and scripts, under
+  any terms.
+- **Build on it, and say so:** keep the credit, mark what you have changed, and share the source of
+  your version, also when others only use it over a network.
+- **Take a name of your own for it:** the code is free, the name and the logo are not.
+  [What you may do with them](TRADEMARK.md).
 
 **Every function is free and stays free.** The documents carry a small mark of StrataProx at their end. Companies that want
 their own logo and colour there can get a [licence](service/docs/own-logo.md), which pays for the further development.

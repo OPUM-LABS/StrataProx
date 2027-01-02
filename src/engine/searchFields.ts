@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { pathedSans } from '../model/inactive.ts';
 import { hasBackup, plannedJobs, usesOther, usesPbs } from '../model/backupTargets.ts';
 import { channelsOf } from './notifications.ts';

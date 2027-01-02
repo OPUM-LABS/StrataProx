@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useCallback, useState } from 'react';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { checkPeers } from '../../engine/verifyServers.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 const s = (n: number) => (n === 1 ? '' : 's');
 
 /** What the cluster import took over, could not match, or cannot know (PLAN.md v1.29). */

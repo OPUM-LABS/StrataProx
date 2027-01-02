@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { Provable } from '../../engine/readTasks.ts';
 import type { ReportLevel } from '../../model/schema.ts';
 import type { Interval } from '../../model/schema.ts';

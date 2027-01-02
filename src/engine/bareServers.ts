@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { bootDiskGb, disksOn, planStorages } from '../model/extraStorage.ts';
 import { usualHardware, withHardwareOn, withUsualHardware } from '../model/hardware.ts';
 import { withModel } from '../model/order.ts';

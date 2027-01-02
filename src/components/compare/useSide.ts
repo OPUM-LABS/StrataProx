@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useEffect, useMemo, useState } from 'react';
 import { refText, type CompareRef } from '../../lib/compareRef.ts';
 import { hasService } from '../../lib/service.ts';

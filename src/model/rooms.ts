@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { roomInUse, siteOf, siteRoom, twoRoomsInUse, type Room } from './derive.ts';
 import { nameableDevices } from './naming.ts';
 import type { ProjectConfig, Rooms } from './schema.ts';

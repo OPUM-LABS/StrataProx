@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { afterEach, describe, expect, it } from 'vitest';
 import { backupNight, later, minutesOf, nightProblem } from '../src/engine/backupNight.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';

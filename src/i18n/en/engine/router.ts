@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** What connects the networks (src/engine/router.ts): in the diagram, the failures and the documents. */
 export const router = {
   the: { router: 'The internet router', firewall: 'The firewall' },

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { moveLines } from './maintenanceMove.ts';
 import { watchedSince } from './haChoice.ts';
 import { backupJobsOf } from './backupJobs.ts';

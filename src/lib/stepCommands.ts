@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The commands in the text of a step, to show them as blocks that copy (expert view). One that
  * only looks comes before the text. One that changes something comes after it: what has to be done

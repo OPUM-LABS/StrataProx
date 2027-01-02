@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { money } from '../../engine/budget.ts';
 import { isCounted, type Fix } from '../../engine/fixes.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';

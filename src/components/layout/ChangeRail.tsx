@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { straysOf } from '../../lib/strays.ts';
 import { currentServer } from '../../engine/updateRound.ts';
 import { objections } from '../../engine/objections.ts';

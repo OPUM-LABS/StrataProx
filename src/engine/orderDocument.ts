@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isYearly } from './budget.ts';
 import { isHomelab } from '../model/derive.ts';
 import { asksDataSsd, ssdClasses } from './ssdWear.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { projectStore } from '../../store/projectStore.ts';
 import { openGateways } from '../../engine/addressPlan.ts';
 import type { OpenItem } from '../../engine/openItems.ts';

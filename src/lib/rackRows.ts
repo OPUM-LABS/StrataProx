@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Where the units of a rack are drawn. A rack is mostly air: a longer run of free units is drawn as
  * one low band that says how many they are, unless every unit is wanted. Pure.

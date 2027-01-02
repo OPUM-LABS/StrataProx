@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { XML, escapeXml as escape } from '../../lib/xml.ts';
 import { createZip } from '../../lib/zip.ts';
 import { creditOf, inkOf, MARK_ALT, within, type Logo } from './brand.ts';

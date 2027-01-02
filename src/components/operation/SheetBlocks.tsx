@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Fragment, type ReactNode } from 'react';
 import type { Block, Rich } from '../../engine/report/model.ts';
 import { guiPaths, type CommandLine } from '../../lib/commandBlocks.ts';

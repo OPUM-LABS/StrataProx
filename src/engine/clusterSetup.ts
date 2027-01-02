@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { readNotifications, type NotificationsRead } from './notifications.ts';
 import type { Guest, GuestDisk } from '../model/guests.ts';
 import type { CephMedia } from '../model/schema.ts';

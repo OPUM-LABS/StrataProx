@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { haIsPending } from '../../engine/haChoice.ts';
 import { useEffect, useMemo } from 'react';
 import { diffProjects } from '../../engine/changePlan.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useState } from 'react';
 import { initials, logoAddress } from '../../lib/customerLogo.ts';
 import type { Customer } from '../../lib/rights.ts';

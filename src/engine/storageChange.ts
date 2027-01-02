@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { Guest } from '../model/guests.ts';
 import { hostName } from '../model/naming.ts';
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';

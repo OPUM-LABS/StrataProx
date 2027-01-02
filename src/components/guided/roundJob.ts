@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { stillRunning } from '../../engine/updateRound.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { canDeploy } from '../../lib/service.ts';

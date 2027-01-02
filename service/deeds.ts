@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { StartValuesSchema, type StartValues } from '../src/model/startValues.ts';
 import { approvedBy } from '../src/engine/approval.ts';
 import { fileDeed } from './fileApi.ts';

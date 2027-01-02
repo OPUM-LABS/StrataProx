@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Which StrataProx this is, and whether there is a newer one (service/updates.ts). */
 
 /** One version on the list the project publishes, the newest first. */

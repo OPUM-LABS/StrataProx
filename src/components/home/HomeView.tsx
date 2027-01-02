@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { needsBackup } from '../../engine/guestCover.ts';
 import { useGuestCover } from '../operation/useGuestCover.ts';
 import { notThere } from '../../engine/notThere.ts';

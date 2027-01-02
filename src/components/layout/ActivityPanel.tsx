@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Bell, BellRing, Check, CheckCheck, CircleAlert, CircleCheck, CircleHelp, CircleSlash, LoaderCircle, Network, TriangleAlert, X } from 'lucide-react'; // prettier-ignore
 import { useEffect, useRef, type ReactNode } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { Block } from '../../engine/updateRound.ts';
 import { useT } from '../../i18n/index.ts';
 import { Commands } from '../ui/Commands.tsx';

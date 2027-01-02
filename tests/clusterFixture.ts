@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The collector's raw data of a small running cluster, for the import tests: three servers
  * with 2 × 1 GbE and 2 × 10 GbE, LACP, Ceph on a VLAN of its own, a backup server and three

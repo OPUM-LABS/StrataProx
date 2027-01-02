@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { planStorages, type PlanStorage } from './extraStorage.ts';
 import { type BackupJob, type BackupTimes, type ProjectConfig, type Retention } from './schema.ts';
 

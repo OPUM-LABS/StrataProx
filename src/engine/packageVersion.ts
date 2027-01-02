@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Compares the versions of packages exactly as their package manager does. A wrong order here
  * would call a hole closed, so this follows the sources of dpkg and is tested against it. Pure.

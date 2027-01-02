@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { CircleHelp, Play, Square, TriangleAlert } from 'lucide-react';
 import type { GuestCheck } from '../../engine/guestCompare.ts';
 import { useT } from '../../i18n/index.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from 'react';
 import type { Topology } from '../../engine/topology.ts';
 import { useHighlight } from '../../store/highlightStore.ts';

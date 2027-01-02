@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { HelpId } from '../engine/lineHelp.ts';
 import type { Part } from './places.ts';
 import { allNodes } from '../engine/networkRenderer.ts';

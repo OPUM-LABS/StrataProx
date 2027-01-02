@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useSyncExternalStore } from 'react';
 
 /** A read that is not of the cluster in its project: it waits until somebody has said what it is. */

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { currentLocale, MESSAGES } from '../../i18n/index.ts';
 import { freeStart } from '../../engine/clusterFit.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';

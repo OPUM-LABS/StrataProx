@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Lets the self-hosted service set up a new server over SSH (PLAN.md v2.0 item 5). The block
  * installs the deploy key only on an empty server: no guests, no cluster, no storage besides

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { describe, expect, it } from 'vitest';
 import { buildChangePlan, changeOrder } from '../src/engine/changePlan.ts';
 import { documentProject } from '../src/engine/report/documentProject.ts';

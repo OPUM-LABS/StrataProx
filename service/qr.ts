@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * A QR code as SVG, for the secret of the second factor: byte mode, error correction M,
  * versions 1 to 10 (up to 213 bytes). Written here so the service needs no package for it.

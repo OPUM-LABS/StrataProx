@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The texts of the steps are strings, so that a translator has nothing but text. A line that begins
  * with `- ` is a point of a list, one with `1. ` a step of one; other lines are paragraphs. The

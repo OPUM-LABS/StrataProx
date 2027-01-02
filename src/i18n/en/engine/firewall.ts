@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Texts of the firewall plan (src/engine/firewall.ts). */
 export const firewall = {
   // Word for word as it was: the cluster script compares the file with the one on the servers.

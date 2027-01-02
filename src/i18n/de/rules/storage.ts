@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { MeshMode } from '../../../model/schema.ts';
 import type { storage as en } from '../../en/rules/storage.ts';
 import type { Translation } from '../../types.ts';

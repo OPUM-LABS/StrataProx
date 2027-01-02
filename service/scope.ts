@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { createHash } from 'node:crypto';
 import { better, customerRight, projectRight, type Right, type Rights } from '../src/lib/rights.ts';
 import type { User } from '../src/lib/serviceTypes.ts';

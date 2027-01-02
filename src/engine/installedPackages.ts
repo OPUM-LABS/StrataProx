@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { arr, num, obj, str, type Json } from './collector.ts';
 
 /** The packages the collector read, by machine (the raw read, as they stay out of the projects). Pure. */

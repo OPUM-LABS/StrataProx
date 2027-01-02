@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** English texts — namespace "startValues" (components/customers/StartValuesForm.tsx). */
 export const startValues = {
   title: 'Defaults for new projects',

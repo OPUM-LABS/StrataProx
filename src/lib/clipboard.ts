@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Copies text to the clipboard; falls back to a hidden textarea where the API is unavailable. */
 export async function copyText(text: string): Promise<boolean> {
   try {

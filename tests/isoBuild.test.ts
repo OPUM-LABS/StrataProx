@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /// <reference types="node" />
 import type { ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { createHash } from 'node:crypto';

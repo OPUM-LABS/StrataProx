@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { builtConfig } from '../../engine/asBuilt.ts';
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import { useMemo, useRef, type ReactNode } from 'react';

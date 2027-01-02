@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { Answer, QuestionId } from '../../../engine/confirm.ts';
 
 /** What no server tells about a running cluster (engine/confirm.ts): on the page and in the documents. */

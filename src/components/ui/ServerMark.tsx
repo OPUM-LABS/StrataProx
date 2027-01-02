@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { ServerCog, TriangleAlert } from 'lucide-react';
 import { serverMarks, type FieldMark } from '../../engine/serverImport.ts';
 import { useT } from '../../i18n/index.ts';

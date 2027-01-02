@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isLeftOver, isUndone, leavingHost } from '../engine/changeLog.ts';
 import type { ChangeLog, ProjectData } from '../model/schema.ts';
 import { allStrays, type Strays } from './strays.ts';

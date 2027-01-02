@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
 import { currentServer } from '../engine/updateRound.ts';
 import { failedBetween } from '../engine/deadServer.ts';

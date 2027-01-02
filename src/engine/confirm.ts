@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { isAdmin, whoMay } from './accessState.ts';
 import { hasAdmin } from '../model/people.ts';
 import { channelsOf, withChannels } from './notifications.ts';

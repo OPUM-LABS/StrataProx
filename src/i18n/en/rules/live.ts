@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Texts of the rules in src/engine/rules/live.rules.ts: gaps on the running servers. */
 const guests = (n: number) => (n === 1 ? '1 guest' : `${n} guests`);
 

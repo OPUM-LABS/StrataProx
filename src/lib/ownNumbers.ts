@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The numbers of customers and projects. StrataProx gives each one, and whoever has numbers of their
  * own changes them. Two projects can have the same name, never the same number. Pure.

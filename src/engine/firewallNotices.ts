@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * What is known about OPNsense, pfSense and the packages of FreeBSD both are built from: the list
  * `pkg audit` uses (VuXML), the advisories of OPNsense on GitHub, and the files of Netgate. Pure.

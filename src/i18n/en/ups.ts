@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { UpsTrouble } from '../../engine/upsGuide.ts';
 
 /** The page that sets up a UPS on running servers (v1.47). */

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { describe, expect, it } from 'vitest';
 import { failureOptions, simulateFailure, type FailureScenario } from '../src/engine/failures.ts';
 import { planForNode, planNetwork } from '../src/engine/networkGenerator.ts';

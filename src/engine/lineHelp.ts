@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * What a red line of the last read means: how urgent it is, and where to go for it. The words are
  * in the texts (`engine.lineHelp`), so that every page says the same about one matter.

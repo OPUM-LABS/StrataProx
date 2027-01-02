@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Minimal IPv4/CIDR helpers for address planning (inputs are pre-validated by Zod). */
 
 export function ipToInt(ip: string): number {

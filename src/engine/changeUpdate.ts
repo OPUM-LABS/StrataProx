@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The commands of a step that is different in the target. The deployment plan creates things; on
  * a running cluster they are there already, and creating them again fails or makes a second one

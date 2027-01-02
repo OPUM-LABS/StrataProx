@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { goToStep } from '../../lib/goToStep.ts';
 import { openSteps, openVerify, type OpenStep } from '../../lib/handover.ts';

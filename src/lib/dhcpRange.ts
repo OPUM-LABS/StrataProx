@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { DhcpCard, DhcpSettings } from './serviceTypes.ts';
 
 /** Address ranges of the installer's DHCP server (v2.0 item 6), for the page and the service. */

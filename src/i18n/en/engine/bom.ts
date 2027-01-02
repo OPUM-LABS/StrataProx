@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Texts of the order list (src/engine/billOfMaterials.ts): counts, prices only for subscriptions. */
 export const bom = {
   title: 'What to order',

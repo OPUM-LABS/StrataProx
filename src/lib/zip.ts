@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * A minimal ZIP writer (PLAN.md v1.5 item 5): stored entries (no compression), UTF-8 file
  * names, Unix permissions so scripts stay executable. Enough for a few hundred KB of text,

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 const mediaLabel = { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' } as const;
 
 /** Texts produced by src/engine/inventory.ts. */

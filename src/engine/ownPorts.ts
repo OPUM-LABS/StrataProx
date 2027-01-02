@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { configForNode, namedNics, nodesWithOwnPorts } from '../model/nicNames.ts';
 import { cablesWithoutRow } from '../model/order.ts';
 import { MAX_NIC_GROUPS, type NicGroup, type ProjectConfig } from '../model/schema.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** A short, stable fingerprint of a text: to tell whether it has changed, nothing more. */
 export function shortHash(text: string): string {
   let h1 = 0xdeadbeef;

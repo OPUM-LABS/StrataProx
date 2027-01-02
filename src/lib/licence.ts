@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The licence for an own logo and colour on the documents: a small file that says for whom it is
  * and until when, signed by whoever issues it (service/tools/licence.ts). The service checks the

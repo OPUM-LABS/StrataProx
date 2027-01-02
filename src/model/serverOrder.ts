@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { hostName, numberedName, patternName } from './naming.ts';
 import type { OrderConfig, ProjectConfig, RacksConfig, SwitchFacesConfig, TrafficRole } from './schema.ts'; // prettier-ignore

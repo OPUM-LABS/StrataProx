@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { crc32 } from './zip.ts';
 import type { Guest } from '../model/guests.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Project menu and variant comparison (PLAN.md v1.5 item 6). */
 export const projects = {
   menu: 'Projects',

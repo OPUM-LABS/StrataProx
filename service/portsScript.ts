@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * What a machine runs that stays on after it was read, so that somebody can find out which port is
  * which: it tells every moment which ports have a link, lets one blink when it is asked to, and

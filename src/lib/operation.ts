@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { localDay } from './routines.ts';
 import { plannedJobs } from '../model/backupTargets.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { BootDisks } from '../engine/answerFile.ts';
 
 /** Whether the machine is a VM of Proxmox VE or plain QEMU, by what its installer sent. */

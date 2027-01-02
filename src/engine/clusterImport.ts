@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { withNetPlaces, withServerNets } from './serverNets.ts';
 import { METRICS_PORT, MONITOR_USER } from './monitoring.ts';
 import { whoMay } from './accessState.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * Until when a system gets free security updates, from what its maker says (as of December 2026,
  * collected by endoflife.date). Paid extensions do not count. By the ID and version that the

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { paperName } from '../../lib/paperCustomer.ts';
 import { Check, CircleHelp, Clock, Download, Hourglass, X } from 'lucide-react';

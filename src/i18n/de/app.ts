@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { app as en } from '../en/app.ts';
 import type { Translation } from '../types.ts';
 
@@ -50,7 +54,8 @@ export const app: Translation<typeof en> = {
   warningCount: (n) => `${n} ${n === 1 ? 'Warnung' : 'Warnungen'}`,
   skipToContent: 'Zum Inhalt springen',
   footer: {
-    madeBy: 'Gemacht von',
+    source: 'Quellcode',
+    licence: 'Freie Software (AGPL-3.0)',
     coffee: 'Spendier mir einen Kaffee',
     disclaimer:
       'StrataProx kommt ohne Gewährleistung. Prüf jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',

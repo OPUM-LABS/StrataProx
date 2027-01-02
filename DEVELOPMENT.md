@@ -16,6 +16,8 @@ npm run preview    # serve the production build locally
 npm run package:service  # pack the self-hosted edition (service/README.md)
 ```
 
+Every source file begins with its copyright and licence, as `src/App.tsx` does; a test names those without it.
+
 ## Project layout
 
 ```

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Clearing old data disks from the app (engine/diskScript.ts). */
 export const diskScript = {
   onlyApp: 'This script runs only from StrataProx, which asks which disks to clear.',

@@ -34,7 +34,7 @@ RUN apt-get update \
   && install -d -o node -g node -m 0700 /data /isos /backups /files
 WORKDIR /opt/strataprox
 COPY --from=build /src/dist ./app
-COPY --from=build /src/dist-service/strataprox.mjs /src/LICENSE ./
+COPY --from=build /src/dist-service/strataprox.mjs /src/LICENSE /src/NOTICE.md ./
 COPY --chmod=755 service/docker-entrypoint.sh /usr/local/bin/strataprox-start
 # Which build this is; it stands in the first line of the log.
 ARG VERSION=

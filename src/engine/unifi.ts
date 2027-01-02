@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * What of Ubiquiti can be entered with its version: how its list of firmware calls it, and under
  * which names the holes are reported. Read by itself is none of it: UniFi OS throws a key away at

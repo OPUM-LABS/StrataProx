@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The advisories of the makers of NAS, as they publish them. Read is only what a program can be sure
  * of; the rest is kept as it is, so that somebody can be sent there. Pure.

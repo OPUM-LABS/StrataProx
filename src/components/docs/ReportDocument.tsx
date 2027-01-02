@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Fragment } from 'react';
 import { creditOf, inkOf, type Logo } from '../../engine/report/brand.ts';
 import type { Block, Report, Rich } from '../../engine/report/model.ts';

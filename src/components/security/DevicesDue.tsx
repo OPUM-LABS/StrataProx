@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { localDay } from '../../lib/routines.ts';
 import { useState } from 'react';
 import { type KnownAttack, stateOf } from '../../engine/handDevices.ts';

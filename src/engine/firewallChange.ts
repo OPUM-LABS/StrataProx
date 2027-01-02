@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** The sections of a cluster.fw with their lines, without comments of their own and blank lines. */
 function sections(code: string): Map<string, string[]> {
   const out = new Map<string, string[]>();

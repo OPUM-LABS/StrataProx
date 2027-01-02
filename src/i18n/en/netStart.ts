@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** The start of the Networking page: what is there, and which way it is cabled. */
 export const netStart = {
   intro: 'Say what you have and choose a way. StrataProx plans the rest from that.',

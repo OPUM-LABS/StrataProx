@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** So long a tab waits for another one that exchanges projects; that takes a second or two. */
 export const LOCK_WAIT_MS = 20_000;
 

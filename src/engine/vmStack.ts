@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { containsIp } from '../lib/ipv4.ts';
 import type { GuestVlan, ProjectConfig, Vnet } from '../model/schema.ts';
 import { MAX_GUEST_VLANS, MAX_VNETS } from '../model/schema.ts';

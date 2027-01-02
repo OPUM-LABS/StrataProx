@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useAwayHost } from './useAway.ts';
 import { usesPbs } from '../../model/backupTargets.ts';
 import { ScriptLine } from './ScriptLine.tsx';

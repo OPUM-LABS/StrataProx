@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { addressList, subnetProblems } from '../src/engine/addressPlan.ts';
 import { withOwnMaintenanceNet } from '../src/engine/networks.ts';
 import { oobPlan } from '../src/engine/oobPlan.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { fileAddress, filesOf } from './fileApi.ts';
 import { getAccess } from '../store/access.ts';
 import { hasService } from './service.ts';

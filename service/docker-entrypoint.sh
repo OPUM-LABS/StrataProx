@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms (section 7): NOTICE.md
 # Starts StrataProx in its image, always as an ordinary user. The DHCP server for the installer
 # needs three rights. Docker gives added rights (cap_add) only to root, so a small program with
 # just these three hands them on, if compose.host.yaml or compose.macvlan.yaml allowed them.

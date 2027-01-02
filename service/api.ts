@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { hasStart } from '../src/model/startValues.ts';
 import type { Updates } from './updates.ts';
 import type { Activity } from './activity.ts';

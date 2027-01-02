@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The service worker that lets the app open without a network (PLAN.md v1.6 item 7).
  * Generated at build time (vite/offline.ts) with the exact list of built files, so every

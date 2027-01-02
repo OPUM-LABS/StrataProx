@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useMemo } from 'react';
 import { SDN_ZONE_LABEL, planSdn } from '../../engine/sdnGenerator.ts';
 import { usesVni } from '../../engine/networkGenerator.ts';

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms (section 7): NOTICE.md
 # Packs the built app and the service for install.sh (npm run package:service).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +12,7 @@ OUT=$DIR/strataprox-service
 mkdir "$OUT"
 cp -r dist "$OUT/app"
 rm -f "$OUT/app/sw.js"
-cp dist-service/strataprox.mjs service/install.sh service/strataprox.service LICENSE "$OUT/"
+cp dist-service/strataprox.mjs service/install.sh service/strataprox.service LICENSE NOTICE.md "$OUT/"
 # Which build this is, for the first line of the log: 1.0.0 for a release, otherwise the commit.
 build=${VERSION:-sha-$(git rev-parse --short=7 HEAD)}
 [ -n "${VERSION:-}" ] || git diff --quiet HEAD || build=$build-changed

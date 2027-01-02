@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * One colour for each storage on disks of the servers, the same on its card and on its disks. Its
  * name stands beside it everywhere, so the colour alone never has to tell anything.

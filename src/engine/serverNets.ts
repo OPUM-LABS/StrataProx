@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { inManagement } from '../model/maintenance.ts';
 import { overlaps } from '../lib/ipv4.ts';
 import { configForNode, withPortSettings } from '../model/nicNames.ts';

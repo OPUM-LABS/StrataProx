@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** Texts produced by src/engine/topology.ts (live topology diagram). Keep box labels short. */
 export const topology = {
   /** Short role names in a node's NIC rows. */

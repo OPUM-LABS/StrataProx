@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /** Time-based one-time codes (RFC 6238) as every authenticator app makes them. */

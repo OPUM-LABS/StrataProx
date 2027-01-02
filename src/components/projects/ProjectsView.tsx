@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { Notice } from '../operation/Notice.tsx';
 import { ArrowRight, Building2, ChevronRight, Columns2, FolderInput, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';

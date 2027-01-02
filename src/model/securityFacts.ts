@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** What StrataProx knows about holes in the software of the servers and guests (engine/securityCheck.ts). */
 
 export interface Hole {

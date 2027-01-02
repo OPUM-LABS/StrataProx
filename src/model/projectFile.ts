@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { z } from 'zod';
 import { MigrationError, migrateProjectData } from './migrations.ts';
 import { ProjectDataSchema, SCHEMA_VERSION, type ProjectData, type ProjectFile } from './schema.ts';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { useRef, type FocusEvent, type MouseEvent, type RefObject, type SyntheticEvent } from 'react'; // prettier-ignore
 import { useT } from '../../i18n/index.ts';
 

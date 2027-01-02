@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { inManagement } from '../model/maintenance.ts';
 import type { Guest } from '../model/guests.ts';
 import { MAX_GUEST_VLANS, type GuestVlan, type ProjectConfig } from '../model/schema.ts';

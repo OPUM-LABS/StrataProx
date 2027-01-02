@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import { containsIp, hostIp, intToIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';

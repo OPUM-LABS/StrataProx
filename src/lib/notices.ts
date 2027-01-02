@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 import type { PublishedVersion } from './versionTypes.ts';
 import type { BackupProblem, BackupResult } from './backupTypes.ts';
 import { LINE_HELP } from '../engine/lineHelp.ts';

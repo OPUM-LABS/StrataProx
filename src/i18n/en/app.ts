@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /** English texts — namespace "app". Keys are referenced as t.app.<key>. */
 export const app = {
   wizardSteps: 'Steps of the design',
@@ -49,7 +53,8 @@ export const app = {
   warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
   skipToContent: 'Skip to content',
   footer: {
-    madeBy: 'Made by',
+    source: 'Source code',
+    licence: 'Free software (AGPL-3.0)',
     coffee: 'Buy me a coffee',
     disclaimer:
       'StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk.',

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * The part of the collector that finds out what runs in the guests and whom they talk to, for the
  * suggestions under Services (engine/insides.ts). A container is looked at from its server, and

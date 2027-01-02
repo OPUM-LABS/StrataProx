@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Michel Perrin, OPUM-Labs
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms (section 7): NOTICE.md
+
 /**
  * What a finding says about a cluster that runs already, where it differs from the plan of a new
  * one; by rule id. It takes the place of a title that never changes and of the detail.
