@@ -43,7 +43,8 @@ describe('the emergency sheet', () => {
         for (const text of [reportMarkdown(r), reportHtml(r)]) {
           expect(text).not.toMatch(/undefined|NaN|\[object/);
           // A page more would not be read; the Ceph disk and restoring without the app took the last of it.
-          expect(text.split(/\s+/).length).toBeLessThan(1650);
+          // With the switches and the router since round 32.
+          expect(text.split(/\s+/).length).toBeLessThan(1690);
         }
         expect(reportDocx(r).length).toBeGreaterThan(1000);
       }

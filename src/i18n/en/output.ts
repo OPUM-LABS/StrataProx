@@ -205,7 +205,7 @@ export const output = {
             : `${n} steps were left out by the scripts`,
         text: 'For example because a question was left empty. Run the script again and answer it, or do the step by hand and tick it.',
         ended:
-          'The deployment has ended and its key is gone, so StrataProx cannot do them any more. Do them by hand, as they stand here, and tick them.',
+          'The deployment has ended. Is what they need there by now, such as the backup server? Then begin once more under “Set up the servers”, and StrataProx does them. Or do them by hand, as they stand here, and tick them.',
         again: 'Run the script again under “Set up the servers”',
       },
       todo: {
@@ -313,6 +313,8 @@ export const output = {
     },
     server: 'Server',
     next: (stage: string) => `Next: ${stage}`,
+    firewallSince:
+      'This step writes the rules switched off. The firewall was switched on since: it is on.',
     doneLabel: (step: string) => `Done: ${step}`,
     turn: { now: 'Now', later: 'Later' },
     filedLater: 'Later: ticked with the handover, once the record is signed',
@@ -332,7 +334,8 @@ export const output = {
         'CEPH-DISK':
           'The disks that were in Ceph before, as “ceph-volume lvm list” names them, with a space between, such as nvmeXn1 nvmeYn1. Never one of the disks to keep',
         'OLD-DISK': 'The disk that goes out, as zpool status calls it',
-        'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
+        'NEW-DISK':
+          'The new disk, its name in /dev/disk/by-id. Once it is plugged in, the next read of the servers fills it in',
         'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
         'POOL-ID': 'The number of the old pool rpool, as zpool import lists it',
         'OLD-PARTITION': 'The partition of the disk to replace, as zpool status calls it',
@@ -538,7 +541,11 @@ export const output = {
   /** The page with the order list. */
   order: {
     count: (n: number) =>
-      n === 0 ? 'Nothing to order.' : n === 1 ? '1 line to order.' : `${n} lines to order.`,
+      n === 0
+        ? 'The design needs nothing that has to be ordered.'
+        : n === 1
+          ? '1 line to order.'
+          : `${n} lines to order.`,
     running: 'This cluster is running, so its parts count as already there.',
     runningChange: 'What a change needs stands here as soon as one is open.',
     /** Something has failed: the design stays, so nothing in it says what to buy. */
@@ -552,6 +559,7 @@ export const output = {
     like: (model: string, size: string, disk: string) => `like ${disk}: ${model}, ${size}`,
     show: 'Show the list',
     fileName: 'quotation-request',
+    fileNameAgreed: 'order-agreed',
     fileNamePrices: 'prices',
     fileNameRest: 'rest',
     open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
@@ -586,6 +594,25 @@ export const output = {
       missing: (n: number, all: number, names: string) =>
         `${n} of ${all} lines have no price yet${names ? `: ${names}` : ''}.`,
       page: 'To the summary on one page',
+    },
+    arrivals: {
+      title: 'What has arrived',
+      state: (all: number, came: number) =>
+        came === 0
+          ? 'Nothing of it yet. Enter what comes, also when it is only a part.'
+          : came >= all
+            ? 'All of it is there.'
+            : `${came} of ${all} pieces are there.`,
+      came: 'Arrived',
+      cost: 'Paid for one',
+      all: 'all there',
+      missing: (n: number) => `${n} still to come`,
+      agreed: (price: string) => `agreed: ${price}`,
+      allCame: 'All of it has arrived',
+      agreedSum: 'As agreed',
+      sum: 'With what was paid',
+      still: 'Still to come',
+      noPrice: (n: number) => (n === 1 ? '1 line has no price.' : `${n} lines have no price.`),
     },
     asOthers: 'The same as the others',
     asPlanned: 'As designed',
@@ -642,7 +669,8 @@ export const output = {
     exact: 'Exactly this, no equivalent',
     document: 'Order document',
     documentRest: 'Only what is missing in the order that is out; the names of the files say so.',
-    documentSent: 'All of it is ordered. These files hold the whole list again, for your own papers: do not send them a second time.',
+    documentSent:
+      'All of it is ordered. These files hold the whole list again, for your own papers: do not send them a second time.',
     documentText:
       'For the sales department or a supplier, who need no StrataProx to read it: no server names or IP addresses, but empty columns for article number and price. All fields are optional.',
     sharedNote: 'The same as on the Documentation page, like the language.',
@@ -683,6 +711,7 @@ export const output = {
     deliverBy: 'Deliver by',
     address: 'Delivery address',
     note: 'Note',
+    excelAgreed: 'Excel as an order, at these prices',
     excelPrices: 'Excel with the prices, for your own company',
     excel: 'Download Excel',
     word: 'Download Word',
@@ -897,6 +926,13 @@ export const output = {
     notBuiltText:
       'What is here begins once it runs. Until then the deployment plan leads from step to step.',
     today: 'Today',
+    onceOpen: (n: number, titles: string) =>
+      `${n === 1 ? '1 thing' : `${n} things`} to do once ${n === 1 ? 'is' : 'are'} still open: ${titles}${n > 4 ? ' …' : ''}`,
+    awaySince: (host: string, guests: string) =>
+      `${host} is back after an outage, and these run on another server since: ${guests}. They may stay there; if ${host} is to carry them again, migrate them in the web interface.`,
+    moveLate: (day: string, names: string) =>
+      `Planned to move here on ${day}, and not done: ${names}`,
+    moveBare: (names: string) => `Moved here, and in no backup job yet: ${names}`,
     nothingDue: 'No task is due.',
     brokenNow: 'Broken',
     open: {
@@ -1031,7 +1067,7 @@ export const output = {
       intro:
         'Have you checked everything, and do you stand for it? Then the documents say so with your name, instead of “without warranty”.',
       notTheChange: (name: string) =>
-        `This is about the cluster as it runs. It does not approve the open change “${name}”: that is part of it once the change is finished.`,
+        `This is about the cluster as it runs. It does not approve the open change “${name}”. Once that is finished, the design is another one: then it is to be checked and approved again.`,
       notYet: 'Not approved yet',
       given: (who: string, on: string) => `Approved by ${who} on ${on}`,
       ended: (who: string, on: string) => `The approval by ${who} of ${on} no longer counts`,

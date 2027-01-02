@@ -59,6 +59,7 @@ export function ServerAddresses() {
               parse={parse}
               onCommit={(ip) => update({ firstHostId: ipToInt(ip) - parseCidr(subnet).network })}
               ariaLabel={n.firstHost}
+              onLeave
               mono
             />
           }
@@ -136,6 +137,7 @@ function ServerLine({ server, servers }: { server: NodeInfo; servers: readonly N
           parse={parse}
           onCommit={(ip) => set(server.index, ip)}
           ariaLabel={t.wizard.ipPlan.addressAria(server.hostname)}
+          onLeave
           mono
         />
       }

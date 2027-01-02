@@ -81,10 +81,13 @@ export function backupGuests(
     [{ storage: g.storage, sizeGb: g.diskGb, backup: true }, ...g.disks].map((d) => {
       const storage = d.storage || main;
       const shared = SHARED.has(types.get(storage) ?? '');
+      // One that is only planned is on no storage yet: of its disks nothing is “in use” (round 32).
+      if (live && !at.has(g.id)) return { ...d, place: '' };
       return { ...d, place: shared ? storage : `${at.get(g.id) ?? ''}/${storage}` };
     });
   const given = new Map<string, number>();
-  for (const d of mine.flatMap(disksOf)) given.set(d.place, (given.get(d.place) ?? 0) + d.sizeGb);
+  for (const d of mine.flatMap(disksOf))
+    if (d.place) given.set(d.place, (given.get(d.place) ?? 0) + d.sizeGb);
   const used = new Map<string, number>();
   for (const f of reads)
     for (const s of f.live.storageStatus ?? []) {

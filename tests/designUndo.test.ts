@@ -37,7 +37,11 @@ const risk = { reason: 'Known', fingerprint: 'x' } as never;
 const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   watchGuests: {
     first: (s) => s().saveGuest(newGuest('linux', s().guests)),
-    edit: (s) => s().watchGuests(s().guests.map((g) => g.id), true),
+    edit: (s) =>
+      s().watchGuests(
+        s().guests.map((g) => g.id),
+        true,
+      ),
   },
   acceptRisk: (s) => s().acceptRisk('power.no-ups', risk),
   revokeRisk: {
@@ -89,6 +93,8 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setVlanColor: (s) => s().setVlanColor('20', '#123456'),
   setServerAddress: (s) => s().setServerAddress(2, '10.10.10.40'),
   setBmcAddress: (s) => s().setBmcAddress(1, '10.10.99.40'),
+  setOwnPort: (s) => s().setOwnPort('bmc-pbs', false),
+  swapMaintenancePorts: (s) => s().swapMaintenancePorts('bmc-1', 'bmc-2'),
   setMaintenancePort: (s) => s().setMaintenancePort('switch-0', '10.10.99.41'),
   addGuestVlan: (s) => s().addGuestVlan(),
   changeGuestVlan: {

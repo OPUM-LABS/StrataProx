@@ -259,7 +259,22 @@ function One({ s, alone, wrong }: { s: ServerView; alone: boolean; wrong: CheckL
         </span>
       ),
     ],
-    [t.bmc, s.bmc && t.bmcPlanned(s.bmc)],
+    [
+      t.bmc,
+      s.bmc &&
+        (s.bmcReal ? (
+          <a
+            href={`https://${s.bmc}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-mono text-accent-700 underline underline-offset-2 dark:text-accent-400"
+          >
+            {s.bmc}
+          </a>
+        ) : (
+          t.bmcPlanned(s.bmc)
+        )),
+    ],
     [t.version, version(s)],
     [t.model, f && [f.hardware.vendor, f.hardware.product].filter(Boolean).join(' ')],
     [t.serial, f?.hardware.serial && <span className="font-mono">{f.hardware.serial}</span>],

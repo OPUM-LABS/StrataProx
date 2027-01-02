@@ -87,7 +87,9 @@ export type LeftStand = 'back' | 'out' | 'settled' | 'open';
 export function leftStand(h: ChangeLog, p: LogOf): LeftStand {
   // Begun again for the same server and given up once more: the last one says how it stands.
   const later = h.replaced?.kind === 'osd' && p.history?.some((x) => x.left && x.replaced?.kind === 'osd' && x.replaced.host === h.replaced!.host && x.startedAt > h.startedAt); // prettier-ignore
-  const back = later ? true : putBack(h, p.servers, p.config);
+  // The same part was replaced by a change that came to its end: nothing of this one is left (round 32).
+  const since = h.left !== undefined && !!h.replaced && p.history?.some((x) => x.left === undefined && x.open === 0 && x.replaced?.kind === h.replaced!.kind && x.replaced.host === h.replaced!.host && x.startedAt > h.startedAt); // prettier-ignore
+  const back = later || since ? true : putBack(h, p.servers, p.config);
   if (back !== null) return back ? 'back' : 'out';
   // No step was ticked: without a read that says otherwise nothing is left of it.
   if (h.left === 0) return 'settled';

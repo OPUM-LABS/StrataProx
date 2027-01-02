@@ -1,3 +1,6 @@
+import { restorePlace } from '../../engine/restoreTest.ts';
+import { offNow } from '../../engine/serverState.ts';
+import { formatTb } from '../../engine/cephCapacity.ts';
 import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { newestBackup, storedBackups } from '../../engine/storedBackups.ts';
@@ -16,7 +19,7 @@ import { useLiveGuests } from './useLiveGuests.ts';
 
 const link =
   'inline-flex items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
-type Kind = 'files' | 'copy' | 'whole' | 'gone';
+type Kind = 'files' | 'copy' | 'whole' | 'gone' | 'dead';
 
 /** A file, a folder or a whole guest from a backup: where to click, for this guest and storage. */
 export function BringBackView({ guest }: { guest?: number | undefined }) {
@@ -42,8 +45,17 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
     return [...new Set(ids)].filter((id) => !here.has(id)).sort((a, b) => a - b);
   }, [stored, guests]);
   const isGone = chosen !== null && !live && gone.includes(chosen);
-  const shown = isGone ? 'gone' : kind;
-  const kinds = isGone ? (['gone'] as const) : (['files', 'copy', 'whole', 'gone'] as const);
+  const config = useProject((s) => s.config);
+  const planned = useProject((s) => s.guests);
+  /** Its server is off: everything that is done to the present one cannot be done. */
+  const dead = live !== undefined && offNow(servers).has(live.node);
+  const place = dead ? restorePlace(config, servers, planned, live) : null;
+  const shown = isGone ? 'gone' : dead ? 'dead' : kind;
+  const kinds = isGone
+    ? (['gone'] as const)
+    : dead
+      ? (['dead'] as const)
+      : (['files', 'copy', 'whole', 'gone'] as const);
   const newest = stored && chosen !== null ? newestBackup(stored, chosen) : null;
   /** It was read, and there is none of this one. */
   const nothing = stored !== null && chosen !== null && !newest;
@@ -54,7 +66,18 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
   const host = live?.node ?? '';
   const snapshots = live?.check?.snapshots?.count ?? 0;
   const list = [st.open(called, host), st.storage(storage), st.pick];
+  const gb = (n: number) => formatTb((n * 2 ** 30) / 1e12);
   const steps: Record<Kind, string[]> = {
+    dead: [
+      st.deadWait(host),
+      place ? st.deadOn(place.host, storage) : st.newId(storage),
+      st.pick,
+      st.open2,
+      place ? (place.fits ? st.deadPlace(place.storage, gb(place.needsGb)) : st.deadTight(place.storage, gb(place.needsGb), gb(place.freeGb ?? 0))) : st.deadAnywhere, // prettier-ignore
+      st.deadId(String(chosen ?? '<VMID>')),
+      st.startGone,
+      st.deadBack(host, called),
+    ],
     files: pbs
       ? [...list, st.fileRestore, st.download, st.cli]
       : [st.noFiles(storage), live?.type === 'container' ? st.tar(live.id) : st.vmFiles],

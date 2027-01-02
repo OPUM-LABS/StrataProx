@@ -5,7 +5,7 @@ import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { money } from '../../engine/budget.ts';
 import { toOrder } from '../../engine/billOfMaterials.ts';
-import { arrivedKey, costOf, onTheWay, sentOf } from '../../lib/ordered.ts';
+import { arrivals, arrivedKey, costOf, onTheWay, sentOf } from '../../lib/ordered.ts';
 import { orderOfChange } from '../../lib/orderOfChange.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -16,7 +16,7 @@ import { FormSection } from '../ui/FormSection.tsx';
  * change that was cancelled. Until round 30 the page said “Nothing to order” beside both.
  */
 export function OrderAside() {
-  const o = useT().output.order.aside;
+  const { aside: o, arrivals: arr } = useT().output.order;
   const locale = useLocale();
   const dates = useDateLocale();
   const project = useProject((s) => s);
@@ -30,9 +30,13 @@ export function OrderAside() {
   const { change, config } = project;
   const other = change?.sent && change.sentFor && !sentOf(change, toOrder(orderOfChange(change, project, locale))) ? change : undefined; // prettier-ignore
   const prices = config.order?.prices;
-  const list = (of: NonNullable<typeof sent[number]['sent']>) => {
+  const list = (of: NonNullable<(typeof sent)[number]['sent']>) => {
     const all = Object.entries(of);
-    const cost = costOf(all.map(([, x]) => x), prices);
+    const cost = costOf(
+      all.map(([, x]) => x),
+      prices,
+    );
+    const sums = arrivals(of, prices);
     return (
       <>
         <ul className="mt-1 list-disc pl-5">
@@ -43,6 +47,7 @@ export function OrderAside() {
         {cost > 0 && (
           <p className="mt-1 font-medium">
             {o.cost(money(Math.round(cost * 100) / 100, config.order?.currency ?? 'EUR', locale))}
+            {sums.noPrice > 0 && ` ${arr.noPrice(sums.noPrice)}`}
           </p>
         )}
       </>

@@ -1,3 +1,5 @@
+import type { Sent } from '../../model/schema.ts';
+import { Arrivals } from './Arrivals.tsx';
 import { OrderAside } from './OrderAside.tsx';
 import { asDesignEdit } from '../../store/useDesignHistory.ts';
 import { withPortsAsPlanned, withPortsAsRead } from '../../engine/portsLikeOthers.ts';
@@ -50,7 +52,16 @@ import {
   type CableKind,
   type NicSpeed,
 } from '../../model/schema.ts';
-import { costOf, onlyMissing, orderKey, orderState, sentNow, sentOf, withoutOnTheWay, type OrderState } from '../../lib/ordered.ts';
+import {
+  costOf,
+  onlyMissing,
+  orderKey,
+  orderState,
+  sentNow,
+  sentOf,
+  withoutOnTheWay,
+  type OrderState,
+} from '../../lib/ordered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -107,6 +118,7 @@ function OrderOfDesign() {
       state={orderState(wanted, config.order ?? {}, ticks)}
       // As it was kept before.
       onUnsay={() => ticks[old] && setStep(old, false)}
+      sent={config.order?.sent}
       /** What is counted here though the servers were read otherwise. */
       say={[config.meta.running && `${o.running} ${o.runningChange}`, designOnly(config, plan, reads, locale)].filter(Boolean).join(' ')} // prettier-ignore
     />
@@ -158,6 +170,7 @@ function OrderOfChange({ change }: { change: Change }) {
         linesFor={(l) => of(l, true)}
         state={orderState(toOrder(lines), { sent: sentOf(change, toOrder(lines)) })}
         about={change.name}
+        sent={sentOf(change, toOrder(lines))}
         say=""
       />
     </>
@@ -171,6 +184,7 @@ function OrderBody({
   state,
   about = '',
   say,
+  sent,
   onUnsay,
 }: {
   lines: BomLine[];
@@ -182,6 +196,7 @@ function OrderBody({
   /** The change it is for; '' = the whole design. */
   about?: string;
   say: string;
+  sent?: Sent | undefined;
   onUnsay?: () => void;
 }) {
   const locale = useLocale();
@@ -190,7 +205,8 @@ function OrderBody({
   const b = t.engine.bom;
   const o = t.output.order;
   /** Most people first want to know what it takes; the fields for prices come when asked for. */
-  const [asked, setAsked] = useState(false);
+  // Once they are there they stay: the only price, emptied to type it again, closed them all (round 32).
+  const [asked, setAsked] = useState(config.order?.prices !== undefined);
   const prices = asked || config.order?.prices !== undefined;
   const wanted = toOrder(lines);
   const setOrdered = useProject((s) => s.setOrdered);
@@ -252,6 +268,8 @@ function OrderBody({
           </Button>
         )}
       </div>
+
+      {sent && state.begun && <Arrivals sent={sent} />}
 
       {!about && rackOpen(config) && (
         <Banner tone="info" title={t.wizard.racks.orderHint}>

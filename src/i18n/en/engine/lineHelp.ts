@@ -21,6 +21,11 @@ export const lineHelp = {
         'It was there when its server failed, and since then it is on no server. Its disks may be on the old server only.',
       todo: 'Go on with the repair: a step of it brings the guest back. Do not finish the change before that.',
     },
+    moveLate: {
+      means:
+        'These VMs were to move in an evening that is over, and run on the old platform still.',
+      todo: 'Give them another evening, or move them now, under VMware / Hyper-V.',
+    },
     guestsGone: {
       means:
         'The last read found most of the guests nowhere. Either they were deleted, or the servers did not answer in full, such as when their cluster file system hangs.',

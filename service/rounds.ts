@@ -1,4 +1,4 @@
-import { applyRead } from '../src/engine/readHistory.ts';
+import { applyRead } from '../src/engine/applyRead.ts';
 import { judgeUpdated } from '../src/engine/updateRound.ts';
 import { runningState } from '../src/lib/operation.ts';
 import { mkdirSync } from 'node:fs';

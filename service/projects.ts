@@ -17,7 +17,8 @@ import { completeTasks, nightReport, type NightItem } from '../src/lib/nightly.t
 import { handDevices, lookAgain } from '../src/engine/handDevices.ts';
 import { machinesChanged } from '../src/engine/otherCluster.ts';
 import type { ProjectData } from '../src/model/schema.ts';
-import { applyRead, dayOf, same, type DaySummary } from '../src/engine/readHistory.ts';
+import { applyRead } from '../src/engine/applyRead.ts';
+import { dayOf, same, type DaySummary } from '../src/engine/readHistory.ts';
 import type { HandDevice } from '../src/model/schema.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { setAside, writePrivate } from './privateFile.ts';

@@ -68,6 +68,19 @@ export const change: Translation<typeof en> = {
     detail:
       'Der einzelne Server wird das erste Mitglied eines Clusters. Seine Gäste bleiben, wo sie sind; die Server, die beitreten, dürfen keine Gäste haben.',
   },
+  maintenance: {
+    net: (subnet, vlan) => `# das Netz: ${subnet}, ${vlan === null ? 'ungetaggt' : `VLAN ${vlan}`}`,
+    gateway: (ip) => `# das Gateway: ${ip}`,
+    noGateway: '# das Gateway: noch keines; in der Planung routet niemand dieses Netz',
+    line: (device, from, to) => `# ${device}: ${from} → ${to}`,
+    unknown: 'die Adresse, die es hat',
+    open: 'eine neue (trag sie unter Netzwerk → Adressen ein)',
+  },
+  haGuests: {
+    title: 'Ändern, wen die Hochverfügbarkeit überwacht',
+    detail:
+      'Diese Gäste kommen unter HA oder verlassen es; was läuft, läuft weiter. Führ das auf irgendeinem Server aus.',
+  },
   addServer: {
     secureTitle: (host) => `${host} wie die anderen Server absichern`,
     secureDetail:
@@ -495,8 +508,7 @@ export const change: Translation<typeof en> = {
       `Diese war schon im Server, als die Reparatur begann, ist also nicht die neue: ${disk} (${use}).`,
     inOther: (serial, host) => `Beim letzten Lesen war ${serial} in ${host}.`,
     hasLeft: (disk, host) => `Diese steckt nicht mehr in ${host}: ${disk}.`,
-    stillIn: (disk, gone) =>
-      `Diese läuft und steckt noch im Server: ${disk}. Weg ist ${gone}.`,
+    stillIn: (disk, gone) => `Diese läuft und steckt noch im Server: ${disk}. Weg ist ${gone}.`,
     dropped: (disk, host) =>
       `${disk} steckt noch in ${host}, gehört aber nicht mehr zum Spiegel des Systems: Das System liegt jetzt auf weniger Disks. Schau dir zuerst „zpool status rpool“ an`,
     twice: 'In beiden Feldern steht dieselbe Disk: Eine davon läuft, die andere ist ausgefallen.',
@@ -515,7 +527,8 @@ export const change: Translation<typeof en> = {
             ? `Ceph-Disk auf ${host} ersetzt`
             : `Boot-Disk auf ${host} ersetzt`,
     failed: (from, until) => `Ausgefallen zwischen ${from} und ${until}`,
-    disks: (out, come) => `Heraus: ${out || 'nicht gelesen'}. Hinein: ${come || 'laut letztem Lesen noch keine'}`,
+    disks: (out, come) =>
+      `Heraus: ${out || 'nicht gelesen'}. Hinein: ${come || 'laut letztem Lesen noch keine'}`,
     version: (from, to) => `Proxmox VE ${from} → ${to}`,
     also: (areas) => `Geändert: ${areas}`,
     areas: {
@@ -657,7 +670,8 @@ export const change: Translation<typeof en> = {
     bootOffline: '# nur wenn die alte Disk noch geht: bevor du sie ziehst',
     bootSerial: '# ihre Seriennummer, wie auf dem Etikett: diese ziehen und keine andere',
     bootOld: '# der ausgefallene Teil des Spiegels: ZFS nennt ihn, niemand muss ihn eingeben',
-    bootNoOld: 'in rpool ist keine Disk ausgefallen, sieh dir zpool status rpool an',
+    bootNoOld:
+      'in rpool ist keine Disk ausgefallen, oder die neue ist schon darin: sieh dir zpool status rpool an',
     bootCopy: '# die Partitionstabelle, von der gesunden Disk auf die neue',
     bootGuids: '# neue GUIDs für die neue Disk',
     bootReplace: '# ZFS kopiert die Daten auf die neue Disk',
@@ -712,7 +726,8 @@ export const change: Translation<typeof en> = {
     cephDetail:
       'Seine OSDs sind down; Ceph setzt sie von selbst auf „out“ und erstellt ihre Kopien auf den anderen Servern neu. Sie erst löschen (purge), wenn Ceph wieder HEALTH_OK meldet. Ein Monitor, der auf ihm lief, kommt aus der Monitor-Map und aus ceph.conf.',
     purge: '# für jedes seiner OSDs: aus Ceph, Schlüssel und CRUSH-Map',
-    osdOutStuck: '# sie zählen nicht mehr; die fehlenden Kopien entstehen, sobald der neue Server seine Disks hat',
+    osdOutStuck:
+      '# sie zählen nicht mehr; die fehlenden Kopien entstehen, sobald der neue Server seine Disks hat',
     monRemove: '# sein Monitor, falls er einen hatte (ceph mon stat)',
     monConf: (host) => `# den Abschnitt [mon.${host}] und seine Adresse in mon_host entfernen`,
     leaveTitle: (host) => `${host} aus dem Cluster entfernen`,
@@ -750,6 +765,8 @@ export const change: Translation<typeof en> = {
       'Bleibt, wie sie ist: Nichts darauf gehört zu diesem Ceph. Mach nur mit ihr weiter, wenn sie leer ist',
     zapOdd: (there, had) =>
       `ZUERST NACHSEHEN: ${there} Disks tragen etwas von Ceph, aber dieses Ceph hatte hier nur ${had}. Eine, die nicht dazugehört, kann die einzige Kopie von etwas sein: Die Liste oben nennt zu jeder die „cluster fsid“, und ceph fsid die von diesem Cluster`,
+    oddNow:
+      '# jetzt notieren: Eine Ceph-Disk des toten Servers, die in dieser Liste fehlt, gehört zu einem anderen Ceph. Nach den nächsten Zeilen kann das niemand mehr sagen',
     oneOdd:
       'eine von diesen gehört zu einem anderen Ceph; `ceph-volume lvm list` auf dem Server sagt welche:',
     oddToo: (there, had, disks) =>
@@ -796,6 +813,7 @@ export const change: Translation<typeof en> = {
     exportSystem:
       '# nimm die alten Boot-Disks heraus und behalte sie, bis jeder Gast darauf ein Backup hat, das du angeschaut hast',
     storageActive: '# muss active sagen',
+    homeWatched: 'unter HA: nur die, die keine Regel von selbst zurückgebracht hat',
     homeTitle: (host) => `Die Gäste zurück auf ${host} verschieben`,
     homeDetail: (host) =>
       `Verschieb die Gäste, die woanders gestartet wurden, zurück, sobald ${host} wieder gesund ist. HA verschiebt seine eigenen Gäste selbst, wo eine Regel es sagt. Eine VM zieht um, während sie läuft, ein Container startet neu.`,
@@ -962,6 +980,11 @@ export const change: Translation<typeof en> = {
       title: 'Ein Benachrichtigungsziel entfernen',
       detail:
         'Die Regeln gehen weiter an die Ziele, die bleiben; dann wird das entfernt, das nicht mehr geplant ist.',
+    },
+    maintenanceNet: {
+      title: 'Die Fernwartung umziehen, ein Gerät nach dem anderen',
+      detail:
+        'Die Server und ihre VMs laufen die ganze Zeit weiter. In dieser Reihenfolge sperrt sich niemand aus:\n1. Das neue VLAN ist auf den Switches, und der Router kennt das Netz (die Schritte zum Netzwerk, vor diesem).\n2. Melde dich beim Controller eines Servers an der alten Adresse an und schau, ob seine Konsole aufgeht: Dann gibt es einen Weg zurück.\n3. Trag dort die neue Adresse, die Netzmaske und das Gateway ein und speichere. Die Seite antwortet nicht mehr: Das ist richtig.\n4. Nimm am Switch den Port dieses Controllers ungetaggt ins neue VLAN.\n5. Öffne den Controller an der neuen Adresse und dort die Konsole. Erst dann der nächste Server.\n6. Die Switches kommen zuletzt, einer nach dem anderen, mit jemandem vor Ort oder einem seriellen Kabel zur Hand: Gib dem Switch die neue Adresse neben der alten, melde dich dort an, und erst dann nimm die alte weg und speichere.',
     },
     cephAlertsOff: {
       title: 'E-Mail-Alarme von Ceph ausschalten',
@@ -1345,14 +1368,14 @@ export const change: Translation<typeof en> = {
       'Zuletzt: sobald kein Server und kein Gast diese VLANs mehr nutzt, sie von den Trunks zu den Servern nehmen.',
     sdnTitle: 'Die SDN-Zone und ihre VNets anlegen',
     sdnDetail:
-      'Einmal für den ganzen Cluster: die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gastes von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
+      'Einmal für den ganzen Cluster, in der Shell irgendeines Servers (in der Weboberfläche: den Server anklicken, dann „Shell“): die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gastes von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
     moveGuests:
       '# dann pro Gast sein Netzwerkgerät auf das VNet (oder in der Weboberfläche: Hardware → Netzwerkgerät):',
     moveGuest:
       '# alle übrigen Optionen dazu, die er hat (MAC, firewall=1, rate): siehe qm config <VMID>',
     vnetsTitle: 'Die VNets anlegen, ändern oder entfernen',
     vnetsDetail:
-      'Einmal für den ganzen Cluster, am Ende auf jeden Server angewendet. Ein VNet wird erst entfernt, wenn kein Gast es mehr nutzt: die Suche davor darf nichts ausgeben.',
+      'Einmal für den ganzen Cluster, in der Shell irgendeines Servers (in der Weboberfläche: den Server anklicken, dann „Shell“), und am Ende auf jeden Server angewendet. Ein VNet wird erst entfernt, wenn kein Gast es mehr nutzt: die Suche davor darf nichts ausgeben.',
     vnetAdd: (id) => `# neues VNet ${id}:`,
     vnetChange: (id) => `# VNet ${id} ändert sich:`,
     subnetChange: (id) =>

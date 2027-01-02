@@ -151,7 +151,8 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
   const haOff = evaluation.findings.find(
     (f) => f.ruleId === 'cluster.ha-off' && f.status === 'open',
   );
-  if (c.running && haOff) add('missing', haOff.title, { id: 'ha-off', at: { step: 'cluster', field: 'cluster.haRequired' } }); // prettier-ignore
+  // As a warning it stands among those: not twice (round 32).
+  if (c.running && haOff?.severity === 'info') add('missing', haOff.title, { id: 'ha-off', at: { step: 'cluster', field: 'cluster.haRequired' } }); // prettier-ignore
   for (const x of notAway(c)) add('missing', x === 'oldFile' ? t.oldFile : x === 'self' || x === 'rehearsal' ? t[x] : t.notAway(t.away[x]), { id: `away:${x === 'oldFile' ? 'file' : x}`, at: x === 'self' ? { view: 'backups' } : { view: 'loss' } }); // prettier-ignore
   for (const x of waiting(c))
     add('missing', t.neverDone(x.title), { id: `never:${x.key}`, at: { view: 'tasks' } });
@@ -172,7 +173,8 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
       add(
         'warning',
         `${f.title}${itemNames(f)}${f.severity === 'critical' ? `. ${f.detail}` : ''}`,
-        { id: f.ruleId, finding: f },
+        // Who sees to it was written down where it stood before.
+        { id: f.ruleId, finding: f, ...(f === haOff && { who: notes['missing:ha-off']?.who ?? '', until: notes['missing:ha-off']?.until ?? null }) }, // prettier-ignore
       );
   for (const f of points)
     if (f.status === 'accepted')

@@ -262,7 +262,7 @@ describe('guests and papers', () => {
     const p = grown();
     const open = (ha: boolean) => {
       const config = { ...p.config, cluster: { ...p.config.cluster, haRequired: ha } };
-      return openPoints(contextOf(describedProject({ ...p, config }), 'en', NOW), NOW).some((x) => x.key === 'missing:ha-off'); // prettier-ignore
+      return openPoints(contextOf(describedProject({ ...p, config }), 'en', NOW), NOW).some((x) => x.key === 'missing:ha-off' || x.key === 'warning:cluster.ha-off'); // prettier-ignore
     };
     expect([open(true), open(false)]).toEqual([false, true]);
   });

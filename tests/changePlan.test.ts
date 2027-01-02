@@ -399,11 +399,15 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     c.storage.bootDisk = 'zfs-mirror';
     const steps = repair(c, { kind: 'boot-disk', node: 1 }).change;
     expect(steps.map((s) => s.id)).toEqual(['.swap', '.copy', ''].map((x) => `change.repair.pve1.boot${x}`)); // prettier-ignore
+    // Typed on another server it would take a healthy disk out there (round 32).
+    expect(steps[0]!.commands).toMatch(/^\[ "\$\(hostname\)" = pve1 \] && zpool offline rpool/m);
     const at = lineOrder(steps.map((s) => s.commands).join('\n'));
     expect(
-      at(/^sgdisk \/dev\/disk\/by-id\/<HEALTHY-DISK> -R \/dev\/disk\/by-id\/<NEW-DISK>/),
-    ).toBeLessThan(at(/^sgdisk -G/));
-    expect(at(/^sgdisk -G/)).toBeLessThan(at(/^zpool replace -f rpool/));
+      at(
+        /^\[ -n "\$OLD" \] && sgdisk \/dev\/disk\/by-id\/<HEALTHY-DISK> -R \/dev\/disk\/by-id\/<NEW-DISK>/,
+      ),
+    ).toBeLessThan(at(/&& sgdisk -G/));
+    expect(at(/&& sgdisk -G/)).toBeLessThan(at(/^zpool replace -f rpool/));
     expect(at(/^zpool replace/)).toBeLessThan(
       at(/^proxmox-boot-tool format \/dev\/disk\/by-id\/<NEW-DISK>-part2/),
     );

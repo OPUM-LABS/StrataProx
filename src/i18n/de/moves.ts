@@ -120,6 +120,8 @@ export const moves: Translation<typeof en> = {
   progress: (over, all, confirmed) =>
     `${over} von ${all} ${over === 1 ? 'ist' : 'sind'} umgezogen, ${confirmed} davon bestätigt`,
   space: {
+    counted: (gb, tb) =>
+      `Die Disks der VMs: ${gb} GB, wie Proxmox VE sie zählt; das sind ${tb}, wie es auf einer gekauften Disk steht.`,
     well: (comes, free) => `Es passt: ${comes} kommen noch, ${free} sind dafür frei`,
     thin: (comes, free) =>
       `Es passt nur, solange die Disks nicht voll werden: ${comes} kommen noch, ${free} sind dafür frei`,
@@ -191,6 +193,7 @@ export const moves: Translation<typeof en> = {
     none: 'Noch nicht geplant',
     n: (n) => `Abend ${n}`,
     test: 'der Test',
+    dcToo: 'der neue Aufbau des Domänencontrollers kommt dazu',
     longer: (hours) => `kann länger dauern als die ${hours} h eines Abends`,
     sum: (time) => `insgesamt ${time}`,
     tooLong: 'Das ist mehr, als du hast. Verschieb etwas auf einen anderen Abend.',
@@ -205,6 +208,9 @@ export const moves: Translation<typeof en> = {
     title: 'Welches Netz ist welches?',
     text: 'Links, wie es auf der alten Plattform heisst, rechts das aus dieser Planung. Es gilt für jede VM darin. Eine VM, die ihre Adresse behält, braucht das Netz, zu dem diese gehört; ohne Wahl kommt sie in das erste für VMs.',
     open: 'wählen …',
+    several: 'verschiedene, wie bei jeder gewählt',
+    overwrite: (names) =>
+      `Diese haben ein eigenes gewähltes Netz und bekämen dieses: ${names}. Weiter?`,
     unnamed: 'Von Hand eingetragene VMs',
     vlan: (n) => `VLAN ${n}`,
     other: (old, here) =>

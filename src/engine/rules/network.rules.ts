@@ -1,6 +1,6 @@
 import { qdeviceVotesGone } from '../switchNet.ts';
 import { isWithoutCable } from '../../model/noCable.ts';
-import { enteredAt, freeAddressIn, planDevices } from '../addressPlan.ts';
+import { enteredAt, freeAddressIn, ownNetworks, planDevices } from '../addressPlan.ts';
 import { networkLabel, routedNetworks } from '../router.ts';
 import { mtuDiffers } from '../perServer.ts';
 import type { Locale } from '../../i18n/types.ts';
@@ -91,6 +91,14 @@ function majorityGoneWith(config: ProjectConfig): number[] {
     return off.length > 0 && off.length < servers.length && expectedVotes - off.length - qdeviceVotesGone(config, plan, [i], off.map((x) => x.index)) < quorum; // prettier-ignore
   });
 }
+
+/** How the router or the firewall is plugged in, and whether there are two, nobody has said yet. */
+const isAssumed = ({ meta, network: { router } }: ProjectConfig): boolean =>
+  meta.running === true &&
+  !!router &&
+  !router.pair &&
+  router.bothSwitches === undefined &&
+  !router.on;
 
 export const networkRules: Rule[] = [
   {
@@ -810,7 +818,10 @@ export const networkRules: Rule[] = [
           s.live.ifaces.some((i) => i.addrs.some((a) => containsIp(networkCidr(a), ip))),
         );
       const plan = planNetwork(config);
-      const devices = outsideDevices(config, plan, locale).filter((x) => !direct(x.address));
+      // So do those of a design, where every one of them gets an address there (round 32).
+      const planned = (ip: string) =>
+        ownNetworks(plan).some((n) => n.subnet && containsIp(n.subnet, ip));
+      const devices = outsideDevices(config, plan, locale).filter((x) => !direct(x.address) && !planned(x.address)); // prettier-ignore
       // At another place, but with an address of a network that is here.
       const far = farDevicesHere(config, plan, locale);
       if (!devices.length && far.length) {
@@ -1019,7 +1030,8 @@ export const networkRules: Rule[] = [
       const letter = letterOf(config, at);
       return {
         severity: config.cluster.haRequired && router.kind === 'firewall' ? 'warning' : 'info',
-        title: r.title[router.kind](switchWord(config, at)),
+        // Of a cluster that runs, a switch nobody has touched is no cable somebody saw (round 32).
+        title: `${r.title[router.kind](switchWord(config, at))}${isAssumed(config) ? ` (${t.network['spof.single-router'].assumed})` : ''}`,
         detail: r.detail[router.kind],
         inputs: { kind: router.kind, switch: letter },
       };
@@ -1106,7 +1118,7 @@ export const networkRules: Rule[] = [
       return {
         // The line to the internet is there once too; a firewall is a choice.
         severity: ha && router.kind === 'firewall' ? 'warning' : 'info',
-        title: r.title[router.kind],
+        title: `${r.title[router.kind]}${isAssumed(config) ? ` (${r.assumed})` : ''}`,
         detail: r.detail[router.kind],
         inputs: { kind: router.kind, ha },
       };

@@ -289,6 +289,8 @@ export const topology = {
         `The router hangs on the other switch: the web interface and SSH${hosts ? ` of ${hosts}` : ''} are reached only from devices at Switch ${sw}.`,
       others: (sw: string, list: string) =>
         `Also without the router, as it hangs on Switch ${sw}: ${list}.`,
+      otherConsoles: (sw: string, hosts: string) =>
+        `From a device at Switch ${sw}, the remote maintenance of ${hosts} is out of reach: it hangs on the other switch.`,
       maintenance: (hosts: string) => `the remote maintenance of ${hosts}`,
       nothing: 'Everything the servers need is on the switch they use: nothing stops.',
       second:

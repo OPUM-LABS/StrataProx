@@ -326,6 +326,9 @@ export const bom = {
     address: 'Delivery address',
     deliverBy: 'Deliver by',
     note: 'Note',
+    titleAgreed: 'Order',
+    guideAgreed: (money: string) =>
+      `We order the following parts at the agreed prices, each for one piece in ${money}. A line without a price is still to be confirmed.`,
     titlePrices: 'Parts with prices',
     /** The change it is for, or that it is the rest of an order. */
     about: 'For',

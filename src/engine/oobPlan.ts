@@ -204,7 +204,8 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
         add(id, withName(config, MESSAGES[locale].engine.racks.fcSwitch(i + 1), id), t.mgmt, freeId(id), i % switches); // prettier-ignore
       }
 
-  return { placement, subnet, vlan, on, ports: [...ports, ...switchPorts] };
+  const without = new Set(config.network.oob.noPort);
+  return { placement, subnet, vlan, on, ports: [...ports, ...switchPorts].filter((p) => !without.has(p.id)) }; // prettier-ignore
 }
 
 /** The numbers in this network that something of the design has, whatever it is. */

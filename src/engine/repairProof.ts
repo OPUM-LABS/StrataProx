@@ -31,7 +31,10 @@ export function repairProof(change: Of, target: ProjectConfig, reads: Reads, id:
   // The right disk went out, and no other one.
   const well = swap && swap.lost.length === 0 && swap.missed === null;
   const swapped: Proof = swap && (swap.in.length > 0 ? well === true : false);
-  const used: Proof = swap && swapped === true && swap.inUse;
+  const poolIll = f?.zfs?.some((p) => p.name === (step.kind === 'boot' ? 'rpool' : repair.pool) && !p.well) ?? false; // prettier-ignore
+  const isIn: Proof = swap && swapped === true && swap.inUse;
+  // It is in, and its pool is still in trouble: written over once more, or not copied yet.
+  const used: Proof = isIn === true && poolIll && step.kind !== 'osd' ? null : isIn;
   if (step.kind === 'boot')
     // Whether a server starts from a disk no read tells; that it cannot yet, it does.
     return step.part === 'swap' ? swapped : step.part === 'copy' ? used : used === false ? false : null; // prettier-ignore
@@ -100,6 +103,22 @@ export function undoOf(
   done: readonly string[],
   servers: Reads,
 ): string[] {
+  const { repair } = change;
+  if (repair?.kind === 'boot-disk' || repair?.kind === 'pool-disk') {
+    // Taken out of its pool and still in the server: no step is ticked for that, and it lacked a word.
+    const f = currentReads(servers)[String(repair.node)];
+    const pool = repair.kind === 'boot-disk' ? 'rpool' : repair.pool;
+    const swap = swapOf(change, f);
+    if (!pool || !f || (swap && swap.in.length + swap.out.length > 0)) return [];
+    if (f.zfs?.some((p) => p.name === pool && p.well)) return [];
+    const host = nodeInfo(change.before, repair.node).hostname;
+    return [
+      `# ${host}`,
+      `OUT=$(zpool status ${pool} | awk '$2 == "OFFLINE" {print $1}')`,
+      `[ "$(hostname)" = ${host} ] && [ -n "$OUT" ] && zpool online ${pool} $OUT`,
+      `zpool status ${pool}`,
+    ];
+  }
   const parts = done.flatMap((k) => diskStep(k) ?? []).filter((x) => x.kind === 'osd').map((x) => x.part); // prettier-ignore
   if (change.repair?.kind !== 'osd' || !parts.includes('out') || parts.length > 2) return [];
   const host = nodeInfo(change.before, change.repair.node).hostname;

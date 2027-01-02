@@ -729,6 +729,10 @@ export const SentSchema = z.record(
     as: z.string().max(200).optional(),
     /** Under which name its price was kept that day: what is ordered costs what it cost. */
     paid: z.string().max(200).optional(),
+    /** So many of it have arrived. */
+    came: z.number().int().min(0).max(1_000_000).optional(),
+    /** What one piece cost in the end, where that is not the agreed price. */
+    cost: z.number().min(0).max(MAX_PRICE).optional(),
   }),
 );
 export type Sent = z.infer<typeof SentSchema>;
@@ -799,6 +803,8 @@ export const OobSchema = z.object({
   on: SwitchIdSchema.optional(),
   /** Addresses of the servers' controllers as they are, by server; missing = counted. */
   addresses: z.record(NodeKeySchema, z.ipv4()).optional(),
+  /** Devices that are looked after over their other ports: they have none for this alone. */
+  noPort: z.array(z.string().max(80)).max(64).optional(),
   /** Addresses somebody entered for the other ports, by their ID (`bmc-pbs`, `switch-1`). */
   given: z.record(z.string().max(80), z.ipv4()).optional(),
   /**

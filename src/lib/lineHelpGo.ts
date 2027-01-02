@@ -22,6 +22,7 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route; at
   cephTight: { route: { view: 'ceph' } },
   osdSlow: { route: { view: 'ceph' } },
   zfs: { route: { view: 'change' }, at: '[data-change-card="pool-disk"]' },
+  moveLate: { route: { view: 'moves' } },
   uncovered: { part: 'guest-backups' },
   backupFailed: { part: 'guest-backups' },
   storedNone: { part: 'guest-backups' },
@@ -48,6 +49,16 @@ export function lineGo(
   change: Change | undefined,
 ): (typeof LINE_GO)[HelpId] {
   const go = line.help && LINE_GO[line.help];
+  // The pool it names, on its server: never the first one of a list (round 32).
+  if (line.help === 'zfs' && line.host && line.pools?.length) {
+    const at = allNodes(config).find((n) => n.hostname === line.host)?.index;
+    if (!at) return go;
+    const system = line.pools.includes('rpool');
+    const repair = system ? { kind: 'boot-disk' as const, node: at } : { kind: 'pool-disk' as const, node: at, pool: line.pools[0]! }; // prettier-ignore
+    const r = change?.repair;
+    if (r?.node === at && r.kind === repair.kind && (system || r.pool === repair.pool)) return { route: { view: 'change' } }; // prettier-ignore
+    return { route: { view: 'change', repair }, at: `[data-change-card="${repair.kind}"]` };
+  }
   if (line.help !== 'offline' || !line.host) return go;
   const node = allNodes(config).find((n) => n.hostname === line.host)?.index;
   if (!node) return go;

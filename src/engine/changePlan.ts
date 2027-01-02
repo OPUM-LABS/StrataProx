@@ -1,3 +1,5 @@
+import { moveLines } from './maintenanceMove.ts';
+import { watchedSince } from './haChoice.ts';
 import { backupJobsOf } from './backupJobs.ts';
 import { plainLinks } from './cables.ts';
 import { switchId } from '../model/switches.ts';
@@ -493,7 +495,10 @@ export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair |
 /** Where every disk has a name that stays. */
 const BY_ID = '/dev/disk/by-id/';
 /** The part of the system's mirror that has failed or is out, as ZFS itself calls it. */
-const FAILED_PART = "zpool status rpool | awk 'NF > 4 && $1 !~ /^(rpool|mirror)/ && $2 ~ /^(OFFLINE|UNAVAIL|REMOVED|FAULTED)$/ {print $1}'";
+const FAILED_PART =
+  "zpool status rpool | awk 'NF > 4 && $1 !~ /^(rpool|mirror)/ && $2 ~ /^(OFFLINE|UNAVAIL|REMOVED|FAULTED)$/ {print $1}'";
+/** It does nothing on another server, also where one types over the comment above it. */
+const guardOf = (host: string): string => `[ "$(hostname)" = ${host} ] && `;
 const NETBACK_COPY = '/root/interfaces.strataprox-before';
 
 /**
@@ -890,6 +895,14 @@ export function buildChangePlan(
   const { moved: taken } = guestReach(change.before, design, guests, { homes: guestHomes(reads) });
   const t = MESSAGES[locale].engine.change;
   const diff = diffProjects(change.before, design, change.guests ?? guests);
+  /** HA runs already, and only who it watches is another: the guests carry that, not the design. */
+  const watch = isCluster(design) && design.cluster.haRequired && change.before.cluster.haRequired && change.guests ? watchedSince(change.guests, guests) : { on: [], off: [] }; // prettier-ignore
+  if (
+    watch.on.length + watch.off.length > 0 &&
+    !diff.items.some((i) => i.kind === 'update' && i.stepId === 'ha.resources')
+  )
+    // prettier-ignore
+    diff.items.push({ kind: 'update', stepId: 'ha.resources', title: t.haGuests.title });
   // The steps are those for one and the same storage of new VMs; a step of its own names the new.
   const { before, after: target } = sameMain(change.before, design);
   const plan = planNetwork(target);
@@ -1221,6 +1234,11 @@ export function buildChangePlan(
         const whole = takenOver && WHOLE.has(item.stepId) && oldSteps.has(item.stepId);
         if (whole && !alerts) lines.splice(0, lines.length, ...(s.commands ?? '').split('\n'));
         if (item.stepId === 'ha.resources') lines.splice(0, lines.length, ...lines.flatMap(forEachGuest)); // prettier-ignore
+        // It runs already: only the guests that come or go, not all of them once more.
+        const ofGuests = item.stepId === 'ha.resources' && watch.on.length + watch.off.length > 0;
+        const id = (g: Guest) => `${g.kind === 'container' ? 'ct' : 'vm'}:${g.id}`;
+        if (ofGuests)
+          lines.splice(0, lines.length, ...watch.on.map((g) => `ha-manager add ${id(g)} --state started   # ${g.name}`), ...watch.off.map((g) => `ha-manager remove ${id(g)}   # ${g.name}`)); // prettier-ignore
         if (takenOver && item.stepId === 'security.admins') lines.splice(0, lines.length, ...withGroups(lines, s.commands ?? '', t.update.groupThere)); // prettier-ignore
         updates.push({
           ...s,
@@ -1229,8 +1247,8 @@ export function buildChangePlan(
           id: `change.update.${s.id}`,
           key: `change.update.${s.id}`,
           // What the cluster has none of yet is no update.
-          title: !oldSteps.has(item.stepId) ? s.title : item.stepId === 'backup.job' ? t.update.job : t.update.title(s.title), // prettier-ignore
-          detail: `${told}${alerts && takenOver ? t.update.messages : whole ? t.update.whole(s.detail) : oldSteps.has(item.stepId) ? t.update.detail(s.detail) : s.detail}`, // prettier-ignore
+          title: ofGuests ? t.haGuests.title : !oldSteps.has(item.stepId) ? s.title : item.stepId === 'backup.job' ? t.update.job : t.update.title(s.title), // prettier-ignore
+          detail: ofGuests ? t.haGuests.detail : `${told}${alerts && takenOver ? t.update.messages : whole ? t.update.whole(s.detail) : oldSteps.has(item.stepId) ? t.update.detail(s.detail) : s.detail}`, // prettier-ignore
           kind: 'hand',
           script: undefined,
         });
@@ -1661,6 +1679,8 @@ export function buildChangePlan(
           ...changedRules(before, target),
           ...deletedTargets(before, target),
         ]);
+      case 'maintenanceNet':
+        return step(id, 'network', x.maintenanceNet.title, x.maintenanceNet.detail, moveLines(before, target, locale)); // prettier-ignore
       case 'cephAlertsOff':
         return step(id, 'alerts', x.cephAlertsOff.title, x.cephAlertsOff.detail, [
           'ceph mgr module disable alerts',
@@ -2819,7 +2839,7 @@ export function buildChangePlan(
             `zpool status rpool   ${x.bootFind}`,
             `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
             ...known,
-            `zpool offline rpool <OLD-PARTITION>   ${x.bootOffline}`,
+            `${guardOf(h)}zpool offline rpool <OLD-PARTITION>   ${x.bootOffline}`,
             x.swapNow,
           ]),
           ...ruled,
@@ -2832,9 +2852,10 @@ export function buildChangePlan(
             ...healthyLine,
             ...newLine,
             // Never a name somebody types: one that works cannot be taken out like this (round 31).
-            `OLD=$(${FAILED_PART})   ${x.bootOld}`,
-            `sgdisk ${HEALTHY} -R ${NEW}   ${x.bootCopy}`,
-            `sgdisk -G ${NEW}   ${x.bootGuids}`,
+            // Pasted twice, it found the new disk in the mirror and wrote over it (round 32).
+            `OLD=$(zpool status -LP rpool | grep -qE "$(readlink -f ${NEW})p?[0-9]" || ${FAILED_PART})   ${x.bootOld}`,
+            `[ -n "$OLD" ] && sgdisk ${HEALTHY} -R ${NEW}   ${x.bootCopy}`,
+            `[ -n "$OLD" ] && sgdisk -G ${NEW}   ${x.bootGuids}`,
             `zpool replace -f rpool "\${OLD:?${x.bootNoOld}}" ${NEW}-part3   ${x.bootReplace}`,
             `zpool status rpool   ${x.bootResilver}`,
           ]),
@@ -2935,6 +2956,8 @@ export function buildChangePlan(
           heals ? x.cephDetail : x.cephDetailStuck(h, cephHosts.length - 1, copies),
           [
             x.onHost(stays.hostname),
+            // Ceph knows its disks only until they are purged, and the step about the old disks asks (round 32).
+            ...(odd ? [`ceph device ls-by-host ${h}   ${x.oddNow}`] : []),
             `ceph osd ls-tree ${h}   ${t.removeServer.osdList}`,
             `ceph osd out ${osdIds([h])}   ${heals ? t.removeServer.osdOut : x.osdOutStuck}`,
             heals ? `ceph -s   ${x.osdRecovered}` : `ceph pg stat   ${x.allActive}`,
@@ -3024,7 +3047,15 @@ export function buildChangePlan(
         ? [
             of(
               'home',
-              goHome(h, stays.hostname, moved, real.templatesOf(h), where === 'replica', locale),
+              goHome(
+                h,
+                stays.hostname,
+                moved,
+                real.templatesOf(h),
+                where === 'replica',
+                locale,
+                real.guestsOf(h)?.filter((g) => ha && g.check?.ha === true) ?? [],
+              ),
             ),
           ]
         : []),

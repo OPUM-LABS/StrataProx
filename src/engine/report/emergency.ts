@@ -1,3 +1,4 @@
+import { indexOfKey } from '../../model/switches.ts';
 import { movedUnread } from '../moves.ts';
 import { firewallPlan } from '../firewall.ts';
 import { hasTwoControllers } from '../../model/nasControllers.ts';
@@ -160,6 +161,11 @@ export function addresses(c: Context): Block[] {
   /** Nobody looks for one in an emergency that no server uses. */
   const missing = running ? notThere(config, plan, project.servers ?? {}) : null;
   const gone = [...(missing?.storages ?? [])];
+  // The sheet sends somebody to the switches and the router: it has to say where they are (round 32).
+  const ways = [
+    ...bmc.filter((p) => indexOfKey(p.id) !== null && !devices.some((d) => d.address === p.address)).map((p) => [[{ text: p.device, bold: true }], p.address ?? BLANK]), // prettier-ignore
+    ...(devices.some((d) => d.address === config.network.addressing.gateway) ? [] : [[[{ text: MESSAGES[locale].engine.network.ipPlan.gateway, bold: true }], config.network.addressing.gateway]]), // prettier-ignore
+  ];
   return [
     table(
       t.head,
@@ -175,15 +181,15 @@ export function addresses(c: Context): Block[] {
         ];
       }),
     ),
-    ...(devices.length
+    ...(devices.length + ways.length
       ? [
-          table(
-            t.othersHead,
-            devices.map((d) => [
+          table(t.othersHead, [
+            ...ways,
+            ...devices.map((d) => [
               [{ text: d.label, bold: true }, ...(gone.some((id) => d.label.endsWith(` ${id}`)) || (d.ref.kind === 'pbs' && missing?.backupServer) ? [{ text: ` (${MESSAGES[locale].engine.network.ipPlan.storageNotThere})` }] : [])], // prettier-ignore
               d.ref.kind === 'pbs' ? link(d.address, 8007) : d.address,
             ]),
-          ),
+          ]),
         ]
       : []),
     text(keysOnly(c) ? t.loginKeys : t.login),
@@ -195,6 +201,13 @@ const keysOnly = ({ config, project }: Context): boolean => {
   const said = Object.values(currentReads(project.servers ?? {})).flatMap((f) => f.setup?.sshPasswords ?? []); // prettier-ignore
   return said.length > 0 ? said.every((x) => !x) : config.security.sshKeysOnly;
 };
+
+/** Whether the loss of any server leaves a guest that somebody has to start by hand; true where no read tells. */
+function someByHand({ config, project }: Context): boolean {
+  const servers = project.servers ?? {};
+  if (!liveGuests(currentReads(servers), allNodes(config).length)) return true;
+  return allNodes(config).some((n) => serverLoss(config, project.guests ?? [], livedOn(config, servers, n.index) ?? []).byHand.length > 0); // prettier-ignore
+}
 
 /** Of each server, by name: who does not come back without it, and who of them has no backup. */
 function lostWith(c: Context): string[] {
@@ -245,9 +258,11 @@ function lostWith(c: Context): string[] {
       return [
         ...moved,
         // Whoever only has the paper asks where a guest ran, and whether it comes back by itself.
-        ...(again.length > 0 && moved.length === 0 ? [t.againWith(host, again.map((g) => g.name).join(', '))] : []),
+        ...(again.length > 0 && moved.length === 0
+          ? [t.againWith(host, again.map((g) => g.name).join(', '))]
+          : []),
         ...(own.length > 0 && stuck.length === 0 ? [t.poolWith(host, own.join(', '))] : []),
-        ...(saved.length > 0 ? [[t.stuckWith(host, saved.map(name).join(', ')), ...(tight.length > 0 ? [t.noRoom(tight.map((g) => `${g.name}, ${size(g.gb)}`).join('; '), size(tight[0]!.most))] : [])].join(' ')] : []), // prettier-ignore
+        ...(saved.length > 0 ? [[(c.project.change?.repair?.kind === 'server' && c.project.change.repair.node === n.index ? t.stuckReplaced : t.stuckWith)(host, saved.map(name).join(', ')), ...(tight.length > 0 ? [t.noRoom(tight.map((g) => `${g.name}, ${size(g.gb)}`).join('; '), size(tight[0]!.most))] : [])].join(' ')] : []), // prettier-ignore
         ...(bare.length > 0 ? [t.stuckBare(host, bare.map(name).join(', '))] : []),
         ...(byHand.length > 0 ? [t.startWithout(host, byHand.map(name).join(', '))] : []),
         ...(off.length > 0 ? [t.offWith(host, off.map(name).join(', '))] : []),
@@ -313,7 +328,7 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
       replaced ? t.another(look) : look,
       ha && !spent && t.haMoves,
       // Guests outside of HA stay off until someone acts.
-      (!ha || someHa(c) !== null) && t.byHand[place],
+      (!ha || someHa(c) !== null) && (place !== 'shared' || someByHand(c)) && t.byHand[place],
       ceph && t.cephBack,
       t.broken(ceph),
     ]);
@@ -481,15 +496,18 @@ export function on(c: Context): Block[] {
     ...(ceph ? [t.ceph, t.cephFlag] : []),
     ...(router && !isRouterDevice(router) ? [t.firewallVm] : []),
     ...(served(c).length > 0 ? [t.services(served(c).join(', '))] : []),
-    guests === null
-      ? t.guests
-      : [
-          guests.auto.length ? t.auto(some(guests.auto)) : '',
-          guests.hand.length ? t.hand(some(guests.hand)) : '',
-          guests.ha.length ? t.ha(some(guests.ha)) : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
+    // Nobody is there yet to be started: an empty line says nothing (round 32).
+    ...[
+      guests === null
+        ? t.guests
+        : [
+            guests.auto.length ? t.auto(some(guests.auto)) : '',
+            guests.hand.length ? t.hand(some(guests.hand)) : '',
+            guests.ha.length ? t.ha(some(guests.ha)) : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+    ].filter(Boolean),
     t.check(hasBackup(c.config)),
   ];
   return [steps(items)];

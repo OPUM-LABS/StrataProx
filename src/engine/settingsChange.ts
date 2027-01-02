@@ -1,3 +1,4 @@
+import { maintenanceMoves } from './maintenanceMove.ts';
 import { allNodes } from './networkRenderer.ts';
 import { upsForServers } from '../model/ups.ts';
 import { plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
@@ -72,6 +73,7 @@ export type SettingArea =
   | 'alertsOff'
   | 'alertsFewer'
   | 'cephAlertsOff'
+  | 'maintenanceNet'
   | 'pbsOff'
   | 'storageJobsOff'
   | 'veeamOff'
@@ -186,7 +188,14 @@ export function diffSettings(
   const ssd = [ssdClasses(before), ssdClasses(after)] as const;
   if ((['data', 'boot'] as const).some((k) => ssd[0][k] && ssd[1][k] && ssd[0][k] !== ssd[1][k]))
     unplanned.push('ssdClass');
-  if (!same(before.network.oob, after.network.oob)) unplanned.push('oob');
+  // Where it is plugged in is a matter of cables; into which network, one of steps (round 32).
+  const plugged = (c: ProjectConfig) => [
+    c.network.oob.placement,
+    c.network.oob.on ?? null,
+    networkSwitches(c).length,
+  ];
+  if (!same(plugged(before), plugged(after))) unplanned.push('oob');
+  if (maintenanceMoves(before, after).length > 0) changes.push('maintenanceNet');
   if (was.usesPbs && now.usesPbs && b.pbsPlacement !== a.pbsPlacement)
     unplanned.push('pbsPlacement');
 

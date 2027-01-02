@@ -207,7 +207,7 @@ export const output: Translation<typeof en> = {
             : `${n} Schritte haben die Skripte ausgelassen`,
         text: 'Zum Beispiel, weil eine Frage leer blieb. Führ das Skript nochmals aus und beantworte sie, oder erledige den Schritt von Hand und hake ihn ab.',
         ended:
-          'Die Bereitstellung ist beendet und ihr Schlüssel weg, StrataProx kann sie also nicht mehr machen. Mach sie von Hand, wie sie hier stehen, und hake sie ab.',
+          'Die Bereitstellung ist beendet. Ist inzwischen da, was sie brauchen, etwa der Backup-Server? Dann beginn unter „Server einrichten“ noch einmal, und StrataProx macht sie. Oder mach sie von Hand, wie sie hier stehen, und hake sie ab.',
         again: 'Skript unter „Server einrichten“ nochmals ausführen',
       },
       todo: {
@@ -321,6 +321,8 @@ export const output: Translation<typeof en> = {
     },
     server: 'Server',
     next: (stage) => `Weiter: ${stage}`,
+    firewallSince:
+      'Dieser Schritt schreibt die Regeln ausgeschaltet. Seither wurde die Firewall eingeschaltet: Sie ist an.',
     doneLabel: (step) => `Erledigt: ${step}`,
     turn: { now: 'Jetzt', later: 'Später' },
     filedLater: 'Später: abgehakt mit der Übergabe, sobald das Protokoll unterschrieben ist',
@@ -339,7 +341,8 @@ export const output: Translation<typeof en> = {
         'CEPH-DISK':
           'Die Disks, die schon in Ceph waren, wie „ceph-volume lvm list“ sie nennt, mit einem Leerschlag dazwischen, etwa nvmeXn1 nvmeYn1. Nie eine der Disks, die du behältst',
         'OLD-DISK': 'Die Disk, die herauskommt, wie zpool status sie nennt',
-        'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
+        'NEW-DISK':
+          'Die neue Disk, ihr Name in /dev/disk/by-id. Steckt sie, füllt das nächste Lesen der Server das aus',
         'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
         'POOL-ID': 'Die Nummer des alten Pools rpool, wie zpool import sie nennt',
         'OLD-PARTITION': 'Die Partition der Disk, die ersetzt wird, wie zpool status sie nennt',
@@ -545,7 +548,7 @@ export const output: Translation<typeof en> = {
   order: {
     count: (n) =>
       n === 0
-        ? 'Nichts zu bestellen.'
+        ? 'Die Planung braucht nichts, was zu bestellen ist.'
         : n === 1
           ? '1 Zeile zu bestellen.'
           : `${n} Zeilen zu bestellen.`,
@@ -560,6 +563,7 @@ export const output: Translation<typeof en> = {
     like: (model, size, disk) => `wie ${disk}: ${model}, ${size}`,
     show: 'Liste zeigen',
     fileName: 'anfrage',
+    fileNameAgreed: 'bestellung',
     fileNamePrices: 'preise',
     fileNameRest: 'rest',
     open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
@@ -596,6 +600,25 @@ export const output: Translation<typeof en> = {
     },
     filesAbove:
       'Die Dateien für Excel und Word stehen oben bei der Liste der Änderung; was du hier einträgst, kommt hinein.',
+    arrivals: {
+      title: 'Was angekommen ist',
+      state: (all, came) =>
+        came === 0
+          ? 'Noch nichts davon. Trag ein, was kommt, auch wenn es nur ein Teil ist.'
+          : came >= all
+            ? 'Alles ist da.'
+            : `${came} von ${all} Stück sind da.`,
+      came: 'Angekommen',
+      cost: 'Bezahlt pro Stück',
+      all: 'alles da',
+      missing: (n) => `${n} fehlen noch`,
+      agreed: (price) => `vereinbart: ${price}`,
+      allCame: 'Alles ist angekommen',
+      agreedSum: 'Wie vereinbart',
+      sum: 'Mit dem, was bezahlt wurde',
+      still: 'Kommt noch',
+      noPrice: (n) => (n === 1 ? '1 Zeile hat keinen Preis.' : `${n} Zeilen haben keinen Preis.`),
+    },
     asOthers: 'Gleich wie die anderen',
     asPlanned: 'Wie geplant',
     aside: {
@@ -649,7 +672,8 @@ export const output: Translation<typeof en> = {
     exact: 'Genau dieses, nichts Gleichwertiges',
     document: 'Bestelldokument',
     documentRest: 'Nur was in der laufenden Bestellung fehlt; die Dateinamen sagen es.',
-    documentSent: 'Alles davon ist bestellt. Diese Dateien enthalten noch einmal die ganze Liste, für deine eigenen Unterlagen: Schick sie nicht ein zweites Mal.',
+    documentSent:
+      'Alles davon ist bestellt. Diese Dateien enthalten noch einmal die ganze Liste, für deine eigenen Unterlagen: Schick sie nicht ein zweites Mal.',
     documentText:
       'Für den Einkauf oder einen Lieferanten; zum Lesen braucht es kein StrataProx: keine Servernamen oder IP-Adressen, dafür leere Spalten für Artikelnummer und Preis. Alle Felder sind freiwillig.',
     sharedNote: 'Dieselben wie auf der Seite Dokumentation, wie auch die Sprache.',
@@ -690,6 +714,7 @@ export const output: Translation<typeof en> = {
     deliverBy: 'Lieferung bis',
     address: 'Lieferadresse',
     note: 'Hinweis',
+    excelAgreed: 'Excel als Bestellung, zu diesen Preisen',
     excelPrices: 'Excel mit den Preisen, für die eigene Firma',
     excel: 'Excel herunterladen',
     word: 'Word herunterladen',
@@ -914,6 +939,12 @@ export const output: Translation<typeof en> = {
     notBuiltText:
       'Was hier steht, beginnt, sobald er läuft. Bis dahin führt der Bereitstellungsplan Schritt für Schritt.',
     today: 'Heute',
+    onceOpen: (n, titles) =>
+      `${n === 1 ? '1 einmalige Aufgabe ist' : `${n} einmalige Aufgaben sind`} noch offen: ${titles}${n > 4 ? ' …' : ''}`,
+    awaySince: (host, guests) =>
+      `${host} ist nach einem Ausfall zurück, und diese laufen seither auf einem anderen Server: ${guests}. Sie dürfen dort bleiben; soll ${host} sie wieder tragen, verschieb sie in der Weboberfläche (Migrate).`,
+    moveLate: (day, names) => `Für den ${day} zum Umzug geplant und nicht erledigt: ${names}`,
+    moveBare: (names) => `Hierher umgezogen und noch in keinem Backup-Job: ${names}`,
     nothingDue: 'Keine Aufgabe ist fällig.',
     brokenNow: 'Defekt',
     open: {
@@ -1047,7 +1078,7 @@ export const output: Translation<typeof en> = {
         'Hast du alles geprüft und stehst dafür ein? Dann steht das mit deinem Namen in den Dokumenten, statt „ohne Gewähr“.',
       given: (who, on) => `Freigegeben von ${who} am ${on}`,
       notTheChange: (name) =>
-        `Hier geht es um den Cluster, wie er läuft. Die offene Änderung „${name}“ ist damit nicht freigegeben: Sie gehört erst dazu, wenn sie abgeschlossen ist.`,
+        `Hier geht es um den Cluster, wie er läuft. Die offene Änderung „${name}“ ist damit nicht freigegeben: Ist sie abgeschlossen, ist die Planung eine andere, und sie wird neu geprüft und freigegeben.`,
       notYet: 'Noch nicht freigegeben',
       ended: (who, on) => `Die Freigabe von ${who} vom ${on} gilt nicht mehr`,
       changed: (what) =>

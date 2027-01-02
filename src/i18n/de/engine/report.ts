@@ -261,6 +261,8 @@ export const report: Translation<typeof en> = {
         'Hat eine Disk oder eine Netzwerkkarte Fehler gemeldet? `journalctl -k -p warning --since "2 hours ago"`. Gut ist: nichts über Disks und kein „Link is Down“.',
       slowGuest:
         'Nimmt ein Gast alles für sich? `pvesh get /cluster/resources --type vm` zeigt die CPU von jedem. Vor dem Stoppen fragen, wer für ihn zuständig ist.',
+      stuckReplaced: (host, guests) =>
+        `${host} wird gerade ersetzt, und die Disks oder Geräte von diesen waren darin: ${guests}. Sie kommen mit den Schritten der Änderung zurück, oder aus einem Backup auf einem anderen Server, unter einer neuen VM-ID.`,
       stuckWith: (host, guests) =>
         `Ohne ${host} kommen diese nicht zurück, weil ihre Disks oder Geräte darin sind: ${guests}. Bring ${host} zurück; falls niemand warten kann, stell sie auf einem anderen Server aus einem Backup wieder her, unter einer neuen VM ID.`,
       noRoom: (guests, most) =>
@@ -519,8 +521,10 @@ export const report: Translation<typeof en> = {
           : `${well} von ${all} VMs und Containern haben ein aktuelles Backup, von dem kein Schaden bekannt ist.`,
     },
     restore: {
-      tested: (day) =>
-        `Zuletzt wurde am ${day} zum Test ein Backup wiederhergestellt, und es funktionierte.`,
+      tested: (day, note) =>
+        note
+          ? `Ein Backup wurde zuletzt am ${day} zur Probe zurückgeholt. Notiert dazu: „${note}“.`
+          : `Zuletzt wurde am ${day} zum Test ein Backup wiederhergestellt, und es funktionierte.`,
       testedByHand: (note) =>
         `Ob sich Daten daraus zurückholen lassen: Jemand hat es versucht und sagt, dass es geht${note ? ` (${note})` : ''}.`,
       untested:
@@ -580,10 +584,14 @@ export const report: Translation<typeof en> = {
       risk: 'Was schiefgehen kann: Ein System startet nicht sofort, eine Lizenz hängt an der alten Hardware, oder wer es kennt, ist nicht da. Darum bestätigt jemand jedes einzelne.',
     },
     accepted: (titles) => `Bekannt und in Kauf genommen: ${titles}.`,
+    onePlace:
+      'Entscheiden, ob eine zweite Kopie der Backups an einen anderen Ort kommt. Bis dahin sind alle dort, wo der Cluster ist: Ein Brand, ein Diebstahl oder Schadsoftware mit den Rechten eines Administrators kann beides nehmen.',
+    untried: (n, all) =>
+      `${n} von ${all} Tests wurden nicht gemacht: Was dann geschieht, ist aus der Planung bekannt, nicht aus einem Versuch. Das Übergabeprotokoll nennt sie.`,
     findings: (n) =>
       n === 1
         ? 'Über einen offenen Punkt der Planung entscheiden.'
-        : `Über ${n} offene Punkte der Planung entscheiden.`,
+        : `${n} offene Punkte der Planung entscheiden.`,
     open: (n) =>
       n === 1
         ? '1 offenen Posten der Bestellung klären.'
@@ -593,7 +601,8 @@ export const report: Translation<typeof en> = {
     build: 'Aufbauen, jeden oben genannten Ausfall testen und ein Backup zurückholen.',
     licencesLater: (what) =>
       `Diese Lizenzen noch nicht kaufen, die Planung ändert sich noch: ${what}.`,
-    licencesCheaper: 'Windows Server Datacenter wäre für so viele VMs günstiger: Entscheidet das zuerst.',
+    licencesCheaper:
+      'Windows Server Datacenter wäre für so viele VMs günstiger: Entscheidet das zuerst.',
     licences: (what) =>
       `Diese Lizenzen kaufen, oder im Projekt sagen, dass ihr sie besitzt: ${what}.`,
     move: (vms, from) =>
@@ -773,7 +782,8 @@ export const report: Translation<typeof en> = {
     inUse: (used, all, at) => `${used} von ${all} belegt am ${at}`,
     dedup: (factor) => `Deduplizierung ${factor} ×`,
     test: 'Wiederherstellung wird getestet',
-    testedOn: (day, guest) => `Zuletzt am ${day}, mit ${guest}; es hat funktioniert`,
+    testedOn: (day, guest, note) =>
+      `Zuletzt am ${day}${guest ? `, mit ${guest}` : ''}; ${note ? `notiert: „${note}“` : 'es hat funktioniert'}`,
     every: { month: 'Jeden Monat', quarter: 'Jedes Quartal', year: 'Jedes Jahr' },
   },
 
@@ -832,6 +842,8 @@ export const report: Translation<typeof en> = {
       backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
       backupVerified: 'Gespeicherte Backups werden auf Schäden geprüft.',
       restoreTest: (every) => `Die Wiederherstellung soll ${every} getestet werden.`,
+      restoreTestedOnly: (last) => `Das Zurückholen wurde getestet (${last}).`,
+      updated: (day) => `Updates wurden zuletzt am ${day} installiert.`,
       restoreTested: (last, every) =>
         `Die Wiederherstellung wurde getestet (${last}) und soll ${every} getestet werden.`,
       serverHa: 'Fällt ein Server aus, starten seine virtuellen Maschinen auf den anderen neu.',

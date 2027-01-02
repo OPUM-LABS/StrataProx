@@ -187,6 +187,8 @@ export function securityConcept(
   real: { config: ProjectConfig; plan: NetworkPlan } = { config, plan },
   /** What was restored last, and when; '' = nothing is on record. */
   tested = '',
+  /** The day the updates were last installed, in words. */
+  updated = '',
 ): SecurityRow[] {
   const t = MESSAGES[locale].engine.report.security;
   const p = t.planned;
@@ -288,6 +290,7 @@ export function securityConcept(
         made.hasBackup && otherPlace && !b.offsiteCopy && remote && p.remote,
         made.usesPbs && has('backupRights') && p.backupRights,
         made.usesPbs && has('backupChecked') && p.backupVerified,
+        d.hasBackup && tested !== '' && !has('restoreTest') && p.restoreTestedOnly(tested),
         d.hasBackup &&
           has('restoreTest') &&
           (tested
@@ -339,6 +342,7 @@ export function securityConcept(
     },
     updates: {
       planned: [
+        updated !== '' && p.updated(updated),
         has('updates') && p.updates(t.every[operations.updateEvery], d.isCluster),
         b.repository === 'enterprise' && (has('updates') ? p.enterprise : p.enterpriseOnly),
         // Of a cluster that runs nobody has said that; whoever answers for the updates did not (round 31).
@@ -351,6 +355,8 @@ export function securityConcept(
   return SECURITY_TOPICS.map((topic) => ({
     topic,
     unknown: [...asked]
+      // What somebody did and wrote down is no open question, though no rhythm is agreed.
+      .filter((id) => !(id === 'restoreTest' && tested) && !(id === 'updates' && updated))
       .filter((id) => questionTopic(id) === topic)
       .map((id) => MESSAGES[locale].engine.confirm.questions[id].label),
     planned: rows[topic].planned.filter((x): x is string => !!x),

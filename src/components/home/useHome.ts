@@ -1,3 +1,4 @@
+import { arrivals } from '../../lib/ordered.ts';
 import { useReading } from '../service/useReading.ts';
 import { useAwayHost } from '../service/useAway.ts';
 import { filedBefore, isHandedOver } from '../../lib/inUse.ts';
@@ -86,6 +87,7 @@ export function useHome() {
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
     loss: countReady(day.ready),
     refile: filedBefore(project),
+    parcels: project.change?.sent && arrivals(project.change.sent, undefined),
     half: halfDone(project),
   });
   /** Set up; what is left is done once in operation, such as the firewall. */

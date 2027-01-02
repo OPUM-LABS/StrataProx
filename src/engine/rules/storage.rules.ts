@@ -604,7 +604,8 @@ export const storageRules: Rule[] = [
       return {
         severity: space.fits === 'full' ? 'critical' : 'warning',
         title: (space.fits === 'full' ? r.title : r.titleTight)(space.moves.count),
-        detail: r.detail(formatTb(space.moves.tb), formatTb(rest), formatTb(space.limitTb), formatTb(space.totalTb)), // prettier-ignore
+        // More disks in the design help nobody as long as the servers say that it holds less (round 32).
+        detail: [r.detail(formatTb(space.moves.tb), formatTb(rest), formatTb(space.limitTb), formatTb(space.totalTb)), space.designTb !== null && Math.abs(space.totalTb / space.designTb - 1) > 0.2 && r.apart(formatTb(space.totalTb), formatTb(space.designTb))].filter(Boolean).join(' '), // prettier-ignore
         ...(hasCeph(config) && { field: 'storage.ceph.plannedDataTb' }),
         inputs: { vms: space.moves.count, all: Math.round((rest + space.moves.tb) * 10) / 10 },
       };

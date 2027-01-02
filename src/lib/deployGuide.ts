@@ -74,6 +74,7 @@ export type GuideAction =
   | 'question'
   | 'left'
   | 'leftOut'
+  | 'backupWaits'
   | 'finish';
 
 export interface GuideInput {
@@ -460,6 +461,7 @@ export function deployGuide(i: GuideInput): Guide {
         return [running.question ? 'question' : 'running', name(running.server)];
       const at = progress.findIndex((p) => p.left);
       if (!running && at < 0 && !backupLeft && i.later) return ['leftOut', servers[0]!.hostname];
+      if (!running && at < 0 && !backupLeft && backup?.later) return ['backupWaits', ''];
       if (running || (at < 0 && !backupLeft)) return ['finish', ''];
       if (at < 0) return ['left', backup!.hostname || backup!.address];
       // Real problems first.

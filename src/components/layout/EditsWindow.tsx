@@ -20,12 +20,15 @@ import { FormWindow } from '../ui/FormWindow.tsx';
  */
 export function EditsWindow({
   before,
+  guests,
   count,
   onDiscard,
   onVersions,
   onClose,
 }: {
   before: ProjectConfig;
+  /** The VMs as they were then: whom HA watches is no setting of the design. */
+  guests: ProjectData['guests'];
   count: number;
   onDiscard: () => void;
   /** To what was before these edits; missing = StrataProx keeps none. */
@@ -36,10 +39,16 @@ export function EditsWindow({
   const locale = useLocale();
   const config = useProject((x) => x.config);
   const servers = useProject((x) => x.servers);
+  const vms = useProject((x) => x.guests);
   const t = useT();
   const settings = useMemo(
-    () => whatChanged({ config: before } as ProjectData, { config } as ProjectData, t),
-    [before, config, t],
+    () =>
+      whatChanged(
+        { config: before, guests } as ProjectData,
+        { config, guests: vms } as ProjectData,
+        t,
+      ),
+    [before, config, guests, vms, t],
   );
   /** Side by side only what looks different on the servers. */
   const works = useMemo(() => diffProjects(before, config).items.length > 0, [before, config]);

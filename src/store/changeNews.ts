@@ -29,7 +29,8 @@ interface ChangeNews {
  * loaded: else a mere reload counted as an edit (round 27).
  */
 export const lookOf = (p: ProjectData): string =>
-  workOf({ ...p, config: { ...p.config, report: null as never, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
+  // That the papers were fetched is no edit (round 32).
+  workOf({ ...p, ready: undefined, handover: p.handover && { ...p.handover, kept: undefined }, config: { ...p.config, report: null as never, meta: { ...p.config.meta, updatedAt: '' } } }); // prettier-ignore
 
 const KEY = 'strataprox:cancelled-change';
 /** For this window only: after a reload it is still there, and gone with the window. */

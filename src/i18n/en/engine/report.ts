@@ -257,6 +257,8 @@ export const report = {
         'Did a disk or a network card report errors? `journalctl -k -p warning --since "2 hours ago"`. Good is: nothing about disks, and no “Link is Down”.',
       slowGuest:
         'Does one guest take everything? `pvesh get /cluster/resources --type vm` shows the CPU of each. Ask whoever looks after it before you stop it.',
+      stuckReplaced: (host: string, guests: string) =>
+        `${host} is being replaced, and the disks or devices of these were in it: ${guests}. They come back with the steps of the change, or from a backup on another server, under a new VM ID.`,
       stuckWith: (host: string, guests: string) =>
         `Without ${host}, these do not come back, as their disks or devices are in it: ${guests}. Bring ${host} back; if nobody can wait, restore them from a backup on another server, under a new VM ID.`,
       noRoom: (guests: string, most: string) =>
@@ -507,7 +509,10 @@ export const report = {
           : `${well} of ${all} VMs and containers have a recent backup that is not known to be damaged.`,
     },
     restore: {
-      tested: (day: string) => `A backup was last restored as a test on ${day}, and it worked.`,
+      tested: (day: string, note: string) =>
+        note
+          ? `A backup was last restored as a test on ${day}. Noted about it: “${note}”.`
+          : `A backup was last restored as a test on ${day}, and it worked.`,
       testedByHand: (note: string) =>
         `Whether data can be restored from them: somebody has tried it and says that it works${note ? ` (${note})` : ''}.`,
       untested: 'Whether data can be restored from them: no test is on record yet.',
@@ -573,6 +578,10 @@ export const report = {
       risk: 'What can go wrong: a system does not start at once, a licence is bound to the old hardware, or the people who know it are away. That is why somebody confirms each one.',
     },
     accepted: (titles: string) => `Known and accepted: ${titles}.`,
+    onePlace:
+      'Decide whether a second copy of the backups goes to another place. Until then all of them are where the cluster is: a fire, a theft or malware with the rights of an administrator can take both.',
+    untried: (n: number, all: number) =>
+      `${n} of ${all} tests have not been done: what then happens is known from the design, not from a try. The handover record names them.`,
     findings: (n: number) =>
       n === 1
         ? 'Decide on 1 open point of the design.'
@@ -584,7 +593,8 @@ export const report = {
     build: 'Set it up, test each failure listed above and restore a backup.',
     licencesLater: (what: string) =>
       `Do not buy these licences yet, as the design still changes: ${what}.`,
-    licencesCheaper: 'Windows Server Datacenter would cost less for this number of VMs: decide on that first.',
+    licencesCheaper:
+      'Windows Server Datacenter would cost less for this number of VMs: decide on that first.',
     licences: (what: string) =>
       `Buy these licences, or say in the project that you own them: ${what}.`,
     move: (vms: number, from: string) =>
@@ -757,7 +767,8 @@ export const report = {
     inUse: (used: string, all: string, at: string) => `${used} of ${all} in use on ${at}`,
     dedup: (factor: string) => `deduplication ${factor} ×`,
     test: 'Restore is tested',
-    testedOn: (day: string, guest: string) => `Last on ${day}, with ${guest}; it worked`,
+    testedOn: (day: string, guest: string, note: string) =>
+      `Last on ${day}${guest ? `, with ${guest}` : ''}; ${note ? `noted: “${note}”` : 'it worked'}`,
     every: { month: 'Every month', quarter: 'Every quarter', year: 'Every year' },
   },
 
@@ -816,6 +827,8 @@ export const report = {
       backupRights: 'The servers can write backups, but not delete them.',
       backupVerified: 'Stored backups are checked for damage.',
       restoreTest: (every: string) => `Restoring is to be tested ${every}.`,
+      restoreTestedOnly: (last: string) => `Restoring was tested (${last}).`,
+      updated: (day: string) => `Updates were last installed on ${day}.`,
       restoreTested: (last: string, every: string) =>
         `Restoring was tested (${last}), and is to be tested ${every}.`,
       serverHa: 'If a server fails, its virtual machines restart on the others.',
@@ -973,7 +986,14 @@ export const report = {
     disk: 'Disk',
     storage: 'Storage',
     movesTitle: 'From the old platform',
-    movesText: (n: number, cores: number, memory: string, disk: string, here: number, anew: string) =>
+    movesText: (
+      n: number,
+      cores: number,
+      memory: string,
+      disk: string,
+      here: number,
+      anew: string,
+    ) =>
       `${n === 1 ? 'One VM moves' : `${n} VMs move`} here, with ${cores} virtual cores, ${memory} of memory and ${disk} of disk space. The sum above is without them; the check of the design counts them.${here > 0 ? ` ${here === 1 ? 'One of them is' : `${here} of them are`} here already, since the last read.` : ''}${anew ? ` Not moved but built anew: ${anew}.` : ''}`,
     evening: 'Evening',
     state: 'State',

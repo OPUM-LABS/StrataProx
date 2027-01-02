@@ -1,3 +1,5 @@
+import { planStorages } from '../model/extraStorage.ts';
+import { allNodes } from './networkRenderer.ts';
 import { guestsWithoutRoom, roomWords } from './guestRoom.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { memoryFull, sizeOf } from './guestSizing.ts';
@@ -376,6 +378,20 @@ export interface GuestNotices {
 }
 
 /** Everything the page says about a guest, without what its commands say. */
+/** A storage that only other servers have: on its own the disk cannot lie there (round 32). */
+function notOnItsServer(
+  guest: Guest,
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  locale: Locale,
+): string[] {
+  const host = liveCluster(servers, config.cluster.nodeCount)?.guests.find((g) => g.id === guest.id)?.node; // prettier-ignore
+  const node = allNodes(config).find((n) => n.hostname === host)?.index;
+  if (!host || !node) return [];
+  const ids = guestStorageIds(guest);
+  return planStorages(config).filter((p) => ids.includes(p.id) && p.nodes && !p.nodes.includes(node)).map((p) => MESSAGES[locale].guests.list.problems.storageElsewhere(p.id, host, p.nodes!.map((n) => allNodes(config)[n - 1]?.hostname ?? '').join(', '))); // prettier-ignore
+}
+
 export function savedNotices(
   guest: Guest,
   guests: readonly Guest[],
@@ -390,6 +406,7 @@ export function savedNotices(
     memory: gaps.memory ?? [],
     warnings: [
       ...guestProblems(guest, others, config, plan, locale),
+      ...notOnItsServer(guest, config, servers, locale),
       ...roomWords(guestsWithoutRoom(guests, config, liveCluster(servers, config.cluster.nodeCount)).find((x) => x.guest.id === guest.id), locale), // prettier-ignore
       ...gaps.warnings,
     ],

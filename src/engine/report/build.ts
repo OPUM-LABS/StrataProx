@@ -13,7 +13,7 @@ import { designOnly } from '../designOnly.ts';
 import { namedNics } from '../../model/nicNames.ts';
 import { asOneOpen } from '../haveAnswers.ts';
 import { hearsFailures, targetsOf } from '../notifications.ts';
-import { asRead, powerProof, RESTORE_TEST } from '../asRead.ts';
+import { asRead, lastRestore, lastUpdates, powerProof, RESTORE_TEST } from '../asRead.ts';
 import { itemNames, openPoints } from './openPoints.ts';
 import { withBootRead } from '../changePlan.ts';
 import { guestCover, needsBackup, wouldBeLost } from '../guestCover.ts';
@@ -490,6 +490,8 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
     if (history.length === 0 && joined.size === 0 && works.length === 0) return [];
     const t = MESSAGES[locale].engine.report.history;
     const date = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' });
+    // Two on one day: the order is only to be seen with the time (round 32).
+    const withTime = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium', timeStyle: 'short' }); // prettier-ignore
     return [
       text(t.intro),
       table(
@@ -510,7 +512,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
             if (x.h === null) return [date.format(new Date(x.at)), [{ text: x.title, bold: true }], x.names.join(', ') || '–']; // prettier-ignore
             const { h } = x;
             return [
-              date.format(new Date(h.finishedAt)),
+              withTime.format(new Date(h.finishedAt)),
               [{ text: h.then ? t.half(h.name) : h.name, bold: true }],
               [...logLines(h, locale, project), h.note.trim()].filter(Boolean).join('. '),
             ];
@@ -572,13 +574,13 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
 /** Backups are worth what a restore has shown; without one the document does not promise it. */
 function restoreText({ config, project, locale, running }: Context): string {
   const t = MESSAGES[locale].engine.report.summary.restore;
-  const last = project.restoreTests?.done.findLast((x) => x.result === 'ok');
+  const last = lastRestore(project);
   if (last) {
     const date = new Intl.DateTimeFormat(TEXT_DATES[locale], {
       dateStyle: 'medium',
       timeZone: 'UTC',
     });
-    return t.tested(date.format(new Date(`${last.day}T00:00:00Z`)));
+    return t.tested(date.format(new Date(`${last.day}T00:00:00Z`)), last.note);
   }
   // Said by hand at the handover: the same as in the record.
   const byHand = resultOf(project, RESTORE_TEST, locale);
@@ -760,7 +762,9 @@ function pageCost({ config, plan, locale, running, project }: Context): Block[] 
   const ofChange = running && change && target ? orderOfChange(change, { config: target, servers: project.servers, guests: project.guests ?? [] }, locale) : []; // prettier-ignore
   const b = ofChange.length > 0 ? budget(target!, ofChange, true) : budget(config, withoutOnTheWay(billOfMaterials(config, plan, locale, { prices: false }), project)); // prettier-ignore
   const sum = (n: number) => money(n, b.currency, locale);
-  const old = migrates(config) && !running ? (config.migration.oldPerYear ?? 0) : 0;
+  // On a cluster that runs as well, as long as VMs are still on their way here (round 32).
+  const old =
+    migrates(config) || (project.moves ?? []).length > 0 ? (config.migration.oldPerYear ?? 0) : 0;
   const rows: Rich[][] = [
     ...b.once.map((g) => [rich(t.groups[g.group]), rich(sum(g.sum))]),
     ...(b.once.length
@@ -824,16 +828,22 @@ function pageMove({ config, project, locale, running }: Context): Block[] {
 }
 
 /** What has to be decided or done before it stands there. */
-function pageNext({ config, project, plan, locale, running, evaluation }: Context): Block[] {
+function pageNext(c: Context): Block[] {
+  const { config, project, plan, locale, running, evaluation } = c;
   const M = MESSAGES[locale];
   const t = M.engine.report.page;
   if (running) {
     const n = evaluation.counts.critical + evaluation.counts.warning;
-    const licences = billOfMaterials(config, plan, locale, { prices: false }).filter((l) => /^windows-/.test(l.id) && !l.there).map((l) => `${l.count} × ${l.item}`); // prettier-ignore
+    const licences = billOfMaterials(config, plan, locale, { prices: false }).filter((l) => /^windows-/.test(l.id) && !l.there && !l.open && !l.ask).map((l) => `${l.count} × ${l.item}`); // prettier-ignore
     // The order list says “not yet” for the same reasons: this line must not say “buy” (round 31).
     const wait = evaluation.counts.critical > 0;
     const cheaper = evaluation.findings.some((f) => f.ruleId === 'windows.edition' && f.status === 'open'); // prettier-ignore
-    const open = [...(n > 0 ? [t.findings(n)] : []), ...(licences.length > 0 ? [`${(wait ? t.licencesLater : t.licences)(licences.join(', '))}${cheaper ? ` ${t.licencesCheaper}` : ''}`] : [])]; // prettier-ignore
+    // Whoever decides reads only this page: that all backups lie in one place, and what nobody tried
+    // (round 32).
+    const oneplace = evaluation.findings.some((f) => f.ruleId === 'backup.no-offsite' && f.status === 'open'); // prettier-ignore
+    const tests = c.deployment().verify.filter(isTest);
+    const untried = tests.filter((x) => !isDone(project.checklistState, x.key) && resultOf(project, x.key, locale)?.result !== 'passed').length; // prettier-ignore
+    const open = [...(oneplace ? [t.onePlace] : []), ...(untried > 0 ? [t.untried(untried, tests.length)] : []), ...(n > 0 ? [t.findings(n)] : []), ...(licences.length > 0 ? [`${(wait ? t.licencesLater : t.licences)(licences.join(', '))}${cheaper ? ` ${t.licencesCheaper}` : ''}`] : [])]; // prettier-ignore
     return open.length > 0 ? [list(open)] : [];
   }
   const wanted = toOrder(billOfMaterials(config, plan, locale, { prices: false }));
@@ -1157,7 +1167,7 @@ function backup({
   const M = MESSAGES[locale];
   const t = M.engine.report.backup;
   const { hasBackup, usesPbs } = plan.derived;
-  const tested = project.restoreTests?.done.findLast((x) => x.result === 'ok');
+  const tested = lastRestore(project);
   const b = config.backup;
   const names = M.common.labels.backupSolution;
   const software =
@@ -1236,7 +1246,7 @@ function backup({
     running && answerOf(config, 'restoreTest') === 'no'
       ? M.engine.report.no
       : tested
-        ? t.testedOn(new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${tested.day}T00:00:00Z`)), tested.name) // prettier-ignore
+        ? t.testedOn(new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${tested.day}T00:00:00Z`)), tested.name, tested.note) // prettier-ignore
         : known('restoreTest', t.every[config.operations.restoreTestEvery]),
   ]);
   const there = asOnServers({ config, plan, project, running }).plan.derived.hasBackup;
@@ -1292,6 +1302,7 @@ function security(c: Context): Block[] {
         unsavedGuests(c),
         asOnServers(c),
         lastTest(c),
+        dayOf(lastUpdates(c.project), locale),
       ).map((row) => [
         [{ text: t.topics[row.topic], bold: true }],
         row.planned.join(' ') || t.nothing,
@@ -1382,7 +1393,7 @@ function migration({ project, config, locale }: Context): Block[] {
   const tb = migrationTb(config);
   const hours = likelyHours(config);
   // Copying is the smaller part: each one is switched off, set up and tried as well (round 30).
-  const each = (project.moves ?? []).filter((m) => !m.dc).flatMap((m) => [downtime(m, config)].filter((x) => x !== null)); // prettier-ignore
+  const each = (project.moves ?? []).filter((m) => !m.dc && !isOver(m)).flatMap((m) => [downtime(m, config)].filter((x) => x !== null)); // prettier-ignore
   const sum = (i: 0 | 1) => M.common.num(String(Math.round((each.reduce((n, x) => n + x[i], 0) / 60) * 2) / 2)); // prettier-ignore
   const evenings = each.length > 0 ? t.eveningsText(each.length, sum(0), sum(1)) : '';
   return [
@@ -1444,7 +1455,8 @@ function movesHere({ project, config, plan, locale }: Context): Block[] {
         gb(m.memoryGb),
         gb(sizeGb(m)),
         networkCalled(networks, m.network)?.label ?? (m.oldNetwork || '–'),
-        m.evening ? (day(m.evening) ? t.eveningOn(m.evening, showDay(day(m.evening), TEXT_DATES[locale])) : m.evening) : '–', // prettier-ignore
+        // It is here since a day of its own, whatever evening it was planned for (round 32).
+        isOver(m) && m.day ? showDay(m.day, TEXT_DATES[locale]) : m.evening ? (day(m.evening) ? t.eveningOn(m.evening, showDay(day(m.evening), TEXT_DATES[locale])) : m.evening) : '–', // prettier-ignore
         t.moveState[standOf(m)],
       ]),
       true,
@@ -1764,11 +1776,14 @@ const wide = (b: Block, widths: number[]): Block => (b.kind === 'table' ? { ...b
 
 /** What came of a test; a restore that was tested with the round counts like one entered here. */
 /** `erp-db, 1 Jan 2027`: the last restore that went well. */
+const dayOf = (day: string, locale: Locale): string =>
+  day && new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(`${day}T12:00:00`)); // prettier-ignore
+
 function lastTest({ project, locale }: Context): string {
-  const last = project.restoreTests?.done.findLast((x) => x.result === 'ok');
+  const last = lastRestore(project);
   if (!last) return '';
   const day = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(new Date(`${last.day}T12:00:00`)); // prettier-ignore
-  return `${last.name}, ${day}`;
+  return [last.name, day].filter(Boolean).join(', ');
 }
 
 const TESTS_NAMED = 6;
@@ -2083,7 +2098,8 @@ function addresses({ config, plan, locale, project, running }: Context): Block[]
   const real = interfacesRead(config, plan, project.servers ?? {});
   const hosts = new Set(allNodes(config).map((n) => n.hostname));
   const rows = addressList(config, plan, locale).map((r) =>
-    hosts.has(r.device) && typeof r.network === 'string' && real.has(r.network)
+    // The console of a server is on a port of its own, also where it shares the network (round 32).
+    !r.maintenance && hosts.has(r.device) && typeof r.network === 'string' && real.has(r.network)
       ? { ...r, port: real.get(r.network)! }
       : r,
   );

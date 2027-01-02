@@ -1,3 +1,4 @@
+import { haIsPending } from '../../engine/haChoice.ts';
 import { useEffect, useMemo } from 'react';
 import { diffProjects } from '../../engine/changePlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -10,11 +11,16 @@ export function usePendingEdits(): boolean {
   const config = useProject((s) => s.config);
   const asRuns = useProject((s) => s.asRuns);
   const change = useProject((s) => s.change);
+  const guests = useProject((s) => s.guests);
+  const servers = useProject((s) => s.servers);
   return useMemo(() => {
-    if (!asRuns || change) return false;
+    if (change) return false;
+    // Whom HA watches is work on the servers as well, though no setting of the design.
+    if (haIsPending(guests, config, servers)) return true;
+    if (!asRuns) return false;
     const { items, unplanned } = diffProjects(asRuns, config);
     return items.length + unplanned.length > 0;
-  }, [asRuns, config, change]);
+  }, [asRuns, config, change, guests, servers]);
 }
 
 /** The answers to what such edits are. */

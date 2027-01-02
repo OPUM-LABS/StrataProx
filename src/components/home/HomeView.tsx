@@ -228,6 +228,11 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
           go: () => goToElement(toHash({ view: 'change' }), item.kind === 'left' ? ['[data-section="change-history"]'] : []), // prettier-ignore
           label: next.show,
         };
+      case 'parcels':
+        return {
+          ...{ tone: 'unknown', title: open.parcels(item.left, item.of), text: open.parcelsText },
+          ...{ go: to({ view: 'output', tab: 'order' }), label: next.show },
+        };
       case 'refile':
         return {
           ...{ tone: 'warn', title: open.refile(item.change), text: open.refileText },

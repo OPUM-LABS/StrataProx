@@ -68,7 +68,11 @@ export function withServerAddress(
 }
 
 /** The same for a port that is no server's: of a switch, a storage, the backup server. */
-export function withMaintenancePort(c: ProjectConfig, id: string, ip: string | null): ProjectConfig {
+export function withMaintenancePort(
+  c: ProjectConfig,
+  id: string,
+  ip: string | null,
+): ProjectConfig {
   const given = { ...c.network.oob.given };
   if (ip) given[id] = ip;
   else Reflect.deleteProperty(given, id);
@@ -76,6 +80,20 @@ export function withMaintenancePort(c: ProjectConfig, id: string, ip: string | n
   if (Object.keys(given).length === 0) Reflect.deleteProperty(oob, 'given');
   return { ...c, network: { ...c.network, oob } };
 }
+
+/** A device gets a port for remote maintenance alone, or does without one. */
+export function withOwnPort(c: ProjectConfig, id: string, has: boolean): ProjectConfig {
+  const noPort = [...(c.network.oob.noPort ?? []).filter((x) => x !== id), ...(has ? [] : [id])];
+  const oob = { ...withMaintenancePort(c, id, null).network.oob, noPort };
+  if (noPort.length === 0) Reflect.deleteProperty(oob, 'noPort');
+  return { ...c, network: { ...c.network, oob } };
+}
+
+/** Either of them, by the ID of its port. */
+export const withPortAddress = (c: ProjectConfig, id: string, ip: string | null): ProjectConfig => {
+  const node = /^bmc-(\d+)$/.exec(id)?.[1];
+  return node ? withBmcAddress(c, Number(node), ip) : withMaintenancePort(c, id, ip);
+};
 
 /** Another address for the management controller of a server; null = counted like the server. */
 export function withBmcAddress(c: ProjectConfig, node: number, ip: string | null): ProjectConfig {

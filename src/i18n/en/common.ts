@@ -29,6 +29,8 @@ export const common = {
   num: (formatted: string): string => formatted,
   outOfRange: (text: string, min: number, max: number) =>
     `${text} is not possible: from ${min} to ${max}.`,
+  notTakenAs: (text: string, why: string, is: string) =>
+    `“${text}” was not taken over: ${why.replace(/\.$/, '')}. It is still ${is || 'empty'}.`,
   notTaken: (text: string, is: string) =>
     `“${text}” is not possible and was not taken over: it is still ${is || 'empty'}.`,
   validationError: plainValidation,

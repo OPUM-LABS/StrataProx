@@ -79,12 +79,21 @@ describe('a boot disk', () => {
   });
   it('is replaced by what ZFS itself calls failed, never by a name somebody typed', () => {
     for (const servers of [project.servers, swapped(['sda'])]) {
-      const plan = buildChangePlan(project.config, change, 'en', servers, undefined, project.guests);
+      const plan = buildChangePlan(
+        project.config,
+        change,
+        'en',
+        servers,
+        undefined,
+        project.guests,
+      );
       const copy = plan.change.find((s) => s.id.endsWith('.boot.copy'))!;
       const replace = copy.commands!.split('\n').find((l) => l.startsWith('zpool replace'))!;
       expect(replace).toMatch(/^zpool replace -f rpool "\$\{OLD:\?[^}]+\}" /);
       expect(copy.commands).not.toContain('<OLD-PARTITION>');
-      expect(copy.commands).toMatch(/OLD=\$\(zpool status rpool \| awk '.*OFFLINE\|UNAVAIL/);
+      expect(copy.commands).toMatch(
+        /^OLD=\$\(zpool status .*\|\| zpool status rpool \| awk '.*OFFLINE\|UNAVAIL/m,
+      );
     }
   });
   it('the good one that fell out of the mirror is said', () => {

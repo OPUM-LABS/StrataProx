@@ -107,6 +107,7 @@ function DeviceLine({ device: d }: { device: PlanDevice }) {
             onCommit={(address) => setAddresses([{ ref: d.ref, address }])}
             placeholder={d.suggestion ? p.suggestion(d.suggestion) : undefined}
             ariaLabel={p.addressAria(d.label)}
+            onLeave
             mono
           />
         </div>

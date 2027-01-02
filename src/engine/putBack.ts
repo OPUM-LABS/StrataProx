@@ -33,6 +33,22 @@ export function putBack(
     const apart = jobsApart(config, since, 'en');
     return apart && apart.length === 0;
   }
+  // The networks of the VMs: as many as the design wants again, and none more.
+  if (
+    h.left &&
+    h.about?.length &&
+    config &&
+    h.about.every((id) => /^change\.vnets$|(?:^|\.)backup\.jobs?$/.test(id))
+  ) {
+    // prettier-ignore
+    const since = Object.values(currentReads(servers ?? {})).filter((f) => Date.parse(f.collectedAt) > Date.parse(h.finishedAt)); // prettier-ignore
+    const there = new Set(since.flatMap((f) => f.live.ifaces.filter((i) => i.kind === 'bridge' && /^vnet\d+$/.test(i.name)).map((i) => i.name))); // prettier-ignore
+    const wanted = config.network.stack === 'sdn' ? config.network.sdn.vnets.map((v) => v.id) : [];
+    if (since.every((f) => f.live.ifaces.length === 0)) return null;
+    const jobs = h.about.some((id) => id.endsWith('.job') || id.endsWith('.jobs'));
+    const apart = jobs ? jobsApart(config, Object.fromEntries(since.map((f) => [f.host, f])), 'en') : []; // prettier-ignore
+    return apart && apart.length === 0 && wanted.every((v) => there.has(v)) && [...there].every((v) => wanted.includes(v)); // prettier-ignore
+  }
   if (h.left === undefined || h.replaced?.kind !== 'osd' || !h.osdsWere?.length) return null;
   const { host } = h.replaced;
   const since = Date.parse(h.finishedAt);

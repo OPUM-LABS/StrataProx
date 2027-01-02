@@ -10,7 +10,7 @@ import { readCollectorFile } from '../engine/collector.ts';
 import { isDone } from '../engine/deploymentPlan.ts';
 import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
 import { isOtherCluster } from '../engine/otherCluster.ts';
-import { liveGuests, sameKind } from '../engine/guestCompare.ts';
+import { haAfterRead } from '../engine/haChoice.ts';
 import { matchNode } from '../engine/serverImport.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
@@ -107,17 +107,14 @@ export function storeReads(
 
 /**
  * A change that switches high availability on or off does it guest by guest on the servers. The
- * project follows what they say, or the page of each guest would want it undone (round 29).
+ * project follows what they say, or the page of each guest would want it undone (round 29); not over
+ * what somebody has chosen (round 32).
  */
 function haFollows(change: Change | undefined): void {
   const { config, servers, guests } = projectStore.getState();
   if (!change || change.before.cluster.haRequired === config.cluster.haRequired) return;
-  const live = liveGuests(servers, config.cluster.nodeCount);
-  const next = guests.map((g) => {
-    const ha = live?.guests.find((l) => l.id === g.id && sameKind(g, l))?.check?.ha;
-    return ha === undefined || g.draft || ha === g.ha ? g : { ...g, ha };
-  });
-  if (next.some((g, i) => g !== guests[i])) projectStore.setState({ guests: next });
+  const next = haAfterRead(guests, config, servers, change.before.cluster.haRequired);
+  if (next !== guests) projectStore.setState({ guests: next });
 }
 
 /** So fresh is a read that has just come. */

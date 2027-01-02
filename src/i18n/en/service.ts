@@ -702,7 +702,7 @@ export const service = {
       more: (n: number) => `and ${n} more`,
       again: 'Set servers up again …',
       againText:
-        'Only for servers that are to be installed anew, or for a server that was left out. What runs is not touched before you choose it.',
+        'For a backup server that comes later, for a server that was left out, or for one that is to be installed anew. What runs is not touched before you choose it: connect the first server and what is new, then run the cluster script once more. It only makes what is missing.',
     },
     start: {
       title: 'Start a deployment',
@@ -887,6 +887,10 @@ export const service = {
         left: {
           title: (host: string) => `solve what is left on ${host}`,
           text: 'Its last script ran to its end, but reported problems: something of the plan is missing. The box of that server names them. Solve them, then run the script again: first its dry run.',
+        },
+        backupWaits: {
+          title: () => 'end the deployment, or wait for the backup server',
+          text: 'Everything else is set up. End it now and use the cluster: once the backup server is there, “Set servers up again …” on this page connects it and makes the steps that are open. Or leave the deployment open until then.',
         },
         leftOut: {
           title: (host: string) => `decide about what you left out, on ${host}`,
@@ -1337,7 +1341,7 @@ export const service = {
         `${script} on ${host}? It changes the server. It asks here before it restarts the network, erases disks or reboots.`,
       confirmJoin: (host: string, cluster: string) => `Let ${host} join the cluster ${cluster}?`,
       confirmOldDisks: (host: string, disks: string) =>
-        `${host} still has disks with old data: ${disks}. The cluster script leaves them out, and once the server is in the cluster, StrataProx no longer clears them. To use them, cancel and clear them first.`,
+        `${host} still has disks with old data: ${disks}. The cluster script leaves them out, and nothing is lost by that: you can clear them now, or later with “Choose disks to clear …”.`,
       confirmStop: (host: string) =>
         `Stop the script on ${host}? What it was doing stays half done. Run it again later to go on.`,
       title: 'Connect and set up',
@@ -1517,7 +1521,7 @@ export const service = {
       running: (hosts: string) =>
         `A script is running on ${hosts}: let it finish first. Only if that server was reinstalled or is gone will it never answer; ending the deployment then stops waiting for it.`,
       confirmOpen: (steps: string) =>
-        `Still open, and by hand from then on:\n${steps}\n\nIs something missing for them, such as the backup server? Leave the deployment open until it is there: then StrataProx does them.`,
+        `Still open, and by hand from then on:\n${steps}\n\nIf something they need comes later, such as the backup server: with “Set servers up again …” StrataProx does them then. Until it is there, nothing is backed up.`,
       confirmRunning: (hosts: string) =>
         `End the deployment? A script is still marked as running on ${hosts}; StrataProx stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,
       left: (hosts: string) =>
@@ -1729,7 +1733,12 @@ export const service = {
       },
       states: { invited: 'invited, has not signed in yet', expired: 'the invitation is over' },
       add: 'Add someone',
-      actions: { role: 'Change what they may do', invite: 'Invite again', remove: 'Remove' },
+      actions: {
+        role: 'Change what they may do',
+        invite: 'Invite again',
+        handOver: 'Leaves, or lost the login',
+        remove: 'Remove',
+      },
       askRole: (name: string) => `It counts at once; ${name} stays signed in.`,
       askInvite: (name: string) =>
         `For a lost phone or password: the login of ${name} no longer counts, and a new code lets them choose another.`,
@@ -1759,7 +1768,7 @@ export const service = {
         text: 'If you lose phone and recovery codes, only another administrator can invite you again without a command on the server.',
       },
       askInviteFirst: (name: string) =>
-        `${name} is the account from the start. Until the new code is used, it cannot sign in. If that person leaves: whoever takes over uses the code, and enters their own name under “People” afterwards. This account always stays.`,
+        `${name} is the account from the start. Until the new code is used, it cannot sign in. If that person leaves: whoever takes over uses the code, and enters their own name under “People” afterwards. This account always stays. Also change who is responsible on the emergency sheet, and take their SSH key off the servers.`,
       onlyLook: 'Reading the servers again is for editors and administrators.',
     },
     records: {

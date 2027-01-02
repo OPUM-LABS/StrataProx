@@ -9,6 +9,8 @@ export const common: Translation<typeof en> = {
   // Not the points of a price, which is formatted already: `1.110 €`.
   num: (formatted) => formatted.replace(/(\d)\.(\d)(?![\d.]*\s?(?:€|EUR|CHF|USD|\$))/g, '$1,$2'),
   outOfRange: (text, min, max) => `${text} geht nicht: von ${min} bis ${max}.`,
+  notTakenAs: (text, why, is) =>
+    `„${text}“ wurde nicht übernommen: ${why.replace(/\.$/, '')}. Es gilt weiterhin ${is || 'nichts'}.`,
   notTaken: (text, is) =>
     `„${text}“ geht nicht und wurde nicht übernommen: Es gilt weiterhin ${is || 'nichts'}.`,
   validationError: (message: string) => translateValidation(message),

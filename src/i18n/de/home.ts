@@ -79,6 +79,8 @@ export const home: Translation<typeof en> = {
       `„${change}“ wurde abgeschlossen, und ${n === 1 ? '1 Schritt davon war' : `${n} Schritte davon waren`} nicht abgehakt`,
     undoneText: (steps) =>
       `${steps}. Ist es gemacht oder unnötig, sag auf der Seite „Änderung“, dass es erledigt ist.`,
+    parcels: (left, of) => `${left} von ${of} bestellten Stück sind noch nicht da`,
+    parcelsText: 'Trag unter „Was zu bestellen ist“ ein, was gekommen ist.',
     refile: (change) => `Leg die Dokumentation neu ab: „${change}“ hat den Cluster geändert`,
     refileText: 'Was abgelegt ist, beschreibt den Cluster davor, auch das Notfallblatt auf Papier.',
     once: 'Noch einmalig zu tun',
@@ -115,6 +117,7 @@ export const home: Translation<typeof en> = {
     changeBegun: (name) => `Änderung begonnen: ${name}`,
     changeHalf: (name) =>
       `Erste von zwei Änderungen abgeschlossen: ${name}. Der alte Server muss noch gehen.`,
+    serverBack: (host, at) => `${host} hat um ${at} wieder geantwortet`,
     serverFailed: (host, from, until) =>
       from === until
         ? `${host} ist kurz vor dem Lesen um ${until} ausgefallen`

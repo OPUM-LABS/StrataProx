@@ -1,3 +1,4 @@
+import { useOnceOpen } from './useOnceOpen.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { useRunning } from './useRunning.ts';
 import { AgreedList } from './AgreedList.tsx';
@@ -225,8 +226,11 @@ function Today({ day }: { day: Day }) {
   const loss = countReady(ready);
   const changing = useProject((s) => s.change !== undefined);
   const { counts } = evaluation;
+  /** Done once after the setup, such as a test message: due on no day, and still the first thing to do (round 32). */
+  const once = useOnceOpen();
   /** Nothing of it is urgent, but it is not finished either. */
   const open: Open[] = [
+    ...(once.length > 0 ? [{ text: o.onceOpen(once.length, once.slice(0, 4).map((x) => x.title).join('; ')), part: 'op-once' as const }] : []), // prettier-ignore
     // What somebody has begun on the servers and given up, or left undone: as Home says it.
     ...day.half.flatMap((x): Open[] => (x.kind === 'left' ? [{ text: t.home.open.left(x.change, x.steps), route: { view: 'change' }, at: 'change-history' }] : x.kind === 'undone' ? [{ text: t.home.open.undone(x.change, x.steps.length), route: { view: 'change' }, at: 'change-history' }] : x.kind === 'leaves' ? [{ text: t.projects.change.swapNext(x.host), route: { view: 'change' } }] : [])), // prettier-ignore
     ...(!doubt && unknown > 0

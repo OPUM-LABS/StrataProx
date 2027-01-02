@@ -361,6 +361,7 @@ export const projects: Translation<typeof en> = {
       'rooms.qdevice': 'In welchem Raum etwas steht',
       'rooms.oob': 'In welchem Raum etwas steht',
       'rooms.router': 'In welchem Raum etwas steht',
+      'windows.maxPerServer': 'Windows-VMs höchstens gleichzeitig auf einem Server',
       'rooms.both': 'Ein zweiter Raum',
       ...{ meta: 'Über das Projekt', cluster: 'Server und Cluster', network: 'Netzwerk' },
       ...{ storage: 'Speicher', backup: 'Backup', install: 'Installation' },

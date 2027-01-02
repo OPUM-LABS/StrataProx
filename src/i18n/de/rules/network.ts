@@ -343,6 +343,7 @@ export const network: Translation<typeof en> = {
   },
   'spof.single-router': {
     label: 'Den Weg ins Internet gibt es zweimal',
+    assumed: 'angenommen, da es niemand eingetragen hat: Netzwerk → Netze',
     title: { router: 'Nur ein Internet-Router', firewall: 'Nur eine Firewall' },
     detail: {
       router:

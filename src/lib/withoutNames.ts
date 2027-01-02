@@ -160,6 +160,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     Object.fromEntries(Object.entries(list).filter(([key]) => !/^(?:nas|san|fc)-/.test(key)));
   if (oob.hosts) oob.hosts = unnamed(oob.hosts);
   if (oob.given) oob.given = unnamed(oob.given);
+  delete oob.noPort;
   // A NAS or a UPS has its name in the key as well.
   if (c.network.jackOn)
     c.network.jackOn = Object.fromEntries(

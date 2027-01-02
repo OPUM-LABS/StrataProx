@@ -5,7 +5,7 @@ import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverF
 import { readGuests } from './guestLoad.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
-import { oobPlan } from './oobPlan.ts';
+import { isEntered, oobPlan } from './oobPlan.ts';
 import { rackPlan } from './rackPlan.ts';
 import { serverStates, type Known, type ServerIs } from './serverState.ts';
 import { serverUpdates, type ServerUpdates } from './updateRound.ts';
@@ -25,6 +25,8 @@ export interface ServerView {
   addressRead: boolean;
   /** Of its remote maintenance; only planned, as no server tells it. */
   bmc: string | null;
+  /** Somebody entered it, or it was read. */
+  bmcReal: boolean;
   facts: ServerFacts | null;
   /** How it is, as every page and paper says it. */
   is: ServerIs;
@@ -53,6 +55,7 @@ export function serverViews(
     const facts = reads[String(n.index)] ?? null;
     const host = facts?.host || n.hostname;
     const own = facts?.management?.cidr.split('/')[0];
+    const console1 = bmc.find((p) => p.cabled && p.id === `bmc-${n.index}` && p.address);
     const mine = guests && guests.filter((g) => g.node === host).sort((a, b) => a.id - b.id);
     const rack = racks.find((r) => r.devices.some((d) => d.key === `server-${n.index}`));
     const placed = rack?.devices.find((d) => d.key === `server-${n.index}`);
@@ -61,7 +64,8 @@ export function serverViews(
       label: deviceName(config, `server-${n.index}`) ?? '',
       address: own ?? roleIp(plan, 'management', n) ?? null,
       addressRead: own !== undefined,
-      bmc: bmc.find((p) => p.cabled && p.device === n.hostname && p.address)?.address ?? null,
+      bmc: console1?.address ?? null,
+      bmcReal: console1 !== undefined && isEntered(config, console1),
       is: states.get(n.index)!,
       guestGb: mine && mine.filter((g) => g.running).reduce((sum, g) => sum + g.memoryGb, 0),
       updates: updates.find((u) => u.node === n.index)?.updates ?? null,

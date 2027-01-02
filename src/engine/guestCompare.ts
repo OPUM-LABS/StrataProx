@@ -70,7 +70,7 @@ export function guestsByServer(
 }
 
 /** By ID; servers without a cluster can have the same ID twice, then the name decides. */
-function findLive(guest: Guest, live: readonly LiveGuest[]): LiveGuest | null {
+export function findLive(guest: Guest, live: readonly LiveGuest[]): LiveGuest | null {
   const same = live.filter((l) => l.id === guest.id);
   return same.find((l) => l.name === guest.name) ?? same[0] ?? null;
 }

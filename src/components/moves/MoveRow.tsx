@@ -52,6 +52,7 @@ export function MoveRow({
   onChange,
   onRemove,
   first = false,
+  stay = false,
   fresh = false,
 }: {
   move: Move;
@@ -61,6 +62,8 @@ export function MoveRow({
   first?: boolean;
   /** Just added by hand: it opens, as its details have to be filled in. */
   fresh?: boolean;
+  /** Just put on another evening: it was open, and its number has the focus. */
+  stay?: boolean;
 }) {
   const t = useT();
   const m = t.moves;
@@ -68,13 +71,16 @@ export function MoveRow({
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
   // One that stands still on both sides is what somebody comes here for.
-  const [open, setOpen] = useState(fresh || isHalfway(v));
+  const [open, setOpen] = useState(fresh || stay || isHalfway(v));
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (!fresh) return;
+    if (stay) row.current?.querySelector<HTMLElement>('.move-evening input')?.focus();
+  }, [stay]);
+  useEffect(() => {
+    if (!fresh || stay) return;
     row.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     row.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
-  }, [fresh]);
+  }, [fresh, stay]);
   const [asking, setAsking] = useState(false);
   const [returning, setReturning] = useState(false);
   /** Confirmed is not finished: it may not start by itself yet. */
@@ -348,7 +354,7 @@ function How({
               />
             )}
           </Field>
-          <Field label={m.fields.evening}>
+          <Field label={m.fields.evening} className="move-evening">
             {(id) => (
               <NumberStepper
                 id={id}

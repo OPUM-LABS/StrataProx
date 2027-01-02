@@ -86,6 +86,12 @@ export function objections(
       const ill = change.repair!.kind === 'pool-disk' && f ? dataPools([f]).find((p) => (!change.repair!.pool || p.name === change.repair!.pool) && !p.well) : undefined; // prettier-ignore
       say(s, [...(ill ? [t.poolStillIll(ill.name)] : []), ...(wasSwapped(change, f) === false ? [t.sameDisks(part)] : swapNews(change, f, locale).wrong)]); // prettier-ignore
     }
+    // It is ticked as joined, and the cluster does not list it (round 32).
+    const joins = /^change\.add\.([^.]+)$/.exec(s.id)?.[1];
+    if (joins) {
+      const members = Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0]?.cluster?.nodes; // prettier-ignore
+      say(s, members && !members.includes(joins) ? [t.notJoined(joins)] : []);
+    }
     if (/(^|\.)ha\.resources$/.test(s.id)) {
       const noHa = haMissing(guests, liveGuests(reads, target.cluster.nodeCount)?.guests ?? []);
       say(s, noHa.length > 0 ? [MESSAGES[locale].engine.verify.haMissing(noHa.join(', '))] : []);

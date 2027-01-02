@@ -10,6 +10,7 @@ import {
   downtime,
   HOURS_DEFAULT,
   isHalfway,
+  isOver,
   LIST_COMMAND,
   mergeMoves,
   moveProgress,
@@ -172,6 +173,8 @@ export function MovesView() {
     ...{ evenings: 'moves-evenings', test: 'moves-evenings', rest: 'moves-evenings' },
     last: 'moves-last',
   };
+  /** The one just put on another evening. */
+  const [moved, setMoved] = useState('');
   const next = moves.filter((x) => x.evening > 0 && x.state !== 'confirmed').sort((a, b) => a.evening - b.evening)[0]?.id; // prettier-ignore
   const overButton = (list: typeof steps, label: string) => (
     <Button
@@ -264,10 +267,14 @@ export function MovesView() {
                   ? m.space.servers(room.id, tb(room.totalTb), tb(room.limitTb), tb(room.usedTb), tb(room.promisedTb)) // prettier-ignore
                   : m.space.design(tb(room.totalTb), tb(room.limitTb), tb(room.usedTb))}
               </p>
+              {
+                room.moves.tb >= 0.1 &&
+                <p>{m.space.counted(t.common.num(String(Math.round((room.moves.tb * 1e12) / 2 ** 30))), tb(room.moves.tb))}</p> // prettier-ignore
+              }
               {room.comesTb > room.moves.tb + 0.001 && (
                 <p>{m.space.comes(tb(room.moves.tb), tb(room.comesTb - room.moves.tb))}</p>
               )}
-              {room.designTb !== null && Math.abs(room.totalTb / room.designTb - 1) > 0.15 && (
+              {room.designTb !== null && Math.abs(room.totalTb / room.designTb - 1) > 0.2 && (
                 <p>{m.space.differs(room.id, tb(room.totalTb), tb(room.designTb))}</p>
               )}
             </Banner>
@@ -448,7 +455,10 @@ export function MovesView() {
                 {evenings.map((e) => {
                   const own = moves.filter((x) => x.evening === e);
                   // A domain controller is built anew, nothing of it is copied.
-                  const times = own.filter((x) => !x.dc).map((x) => downtime(x, config) ?? [0, 0]);
+                  // Those that are through need no time any more.
+                  const times = own
+                    .filter((x) => !x.dc && !isOver(x))
+                    .map((x) => downtime(x, config) ?? [0, 0]);
                   const sum = [0, 1].map((k) => times.reduce((n, x) => n + x[k]!, 0));
                   return (
                     <section key={e} className="flex flex-col gap-1" data-evening={e}>
@@ -473,6 +483,7 @@ export function MovesView() {
                         {e > 0 && sum[1]! > 0 && (
                           <span className="text-sm font-normal text-slate-600 dark:text-slate-400">
                             {m.evenings.sum(span(sum[0]!, sum[1]!))}
+                            {own.some((x) => x.dc && !isOver(x)) && `, ${m.evenings.dcToo}`}
                             {own.length === 1 &&
                               sum[1]! > hours * 60 &&
                               ` · ${m.evenings.longer(hours)}`}
@@ -491,7 +502,12 @@ export function MovesView() {
                             move={x}
                             fresh={x.id === fresh}
                             first={x.id === next && (stage === 'test' || stage === 'rest')}
-                            onChange={(patch) => change(x.id, patch)}
+                            stay={x.id === moved}
+                            onChange={(patch) => {
+                              // In another evening it is another line: it stays open there.
+                              if (patch.evening !== undefined) setMoved(x.id);
+                              change(x.id, patch);
+                            }}
                             onRemove={() => keep(moves.filter((y) => y.id !== x.id))}
                           />
                         ))}

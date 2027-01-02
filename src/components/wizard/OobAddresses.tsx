@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
-import { isEntered, oobPlan, realPorts, type OobPort } from '../../engine/oobPlan.ts';
+import { oobPlan, realPorts, type OobPort } from '../../engine/oobPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { containsIp, hostIp, ipToInt, parseCidr } from '../../lib/ipv4.ts';
 import { zodParser, type ParseResult } from '../../lib/parsers.ts';
@@ -23,6 +23,7 @@ export function OobAddresses() {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const beside = inManagement(config);
+  const setOwnPort = useProject((s) => s.setOwnPort);
   const [open, setOpen] = useState(false);
   const { ports } = oobPlan(config, locale);
   // What the plan only counted stays open on a cluster others have set up.
@@ -51,6 +52,23 @@ export function OobAddresses() {
       <Unfold as="li" open={open}>
         <div className="py-2 pl-3">
           <ul className="flex flex-col gap-2 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
+            {(config.network.oob.noPort ?? [])
+              .filter((id) => id.startsWith('nas-'))
+              .map((id) =>
+                // prettier-ignore
+                <li key={id}>
+                <AddressLine
+                  name={id.slice(4)}
+                  network={null}
+                  address={<span className="text-sm">{x.overOwn}</span>}
+                  action={
+                    <Button variant="ghost" onClick={() => setOwnPort(id, true)}>
+                      {x.ownPort}
+                    </Button>
+                  }
+                />
+              </li>,
+              )}
             {ports.map((p) => (
               <li key={p.id}>
                 <PortLine
@@ -81,12 +99,15 @@ function PortLine({ port, ports }: { port: OobPort; ports: readonly OobPort[] })
   const { subnet } = maintenanceNet(config);
   const setServer = useProject((s) => s.setBmcAddress);
   const setOther = useProject((s) => s.setMaintenancePort);
+  const swap = useProject((s) => s.swapMaintenancePorts);
+  const setOwnPort = useProject((s) => s.setOwnPort);
   const node = /^bmc-(\d+)$/.exec(port.id)?.[1];
   const set = (ip: string | null) =>
     node ? setServer(Number(node), ip || null) : setOther(port.id, ip || null);
   // One of the devices above has its address there.
   const above = config.network.devices?.some((d) => d.device === port.id && d.address);
   const own = node ? addresses?.[node] : given?.[port.id];
+  const holderOf = (ip: string) => ports.find((p) => p.id !== port.id && p.address === ip);
   const parse = (text: string): ParseResult<string> => {
     // Without one: counted, or open on a cluster others have set up.
     if (text.trim() === '') return { ok: true, value: '' };
@@ -96,13 +117,8 @@ function PortLine({ port, ports }: { port: OobPort; ports: readonly OobPort[] })
     const id = containsIp(subnet, ip.value) ? ipToInt(ip.value) - network : 0;
     if (id < 1 || id > size - 2)
       return { ok: false, error: x.serverRange(hostIp(subnet, 1) ?? '', hostIp(subnet, size - 2) ?? '') }; // prettier-ignore
-    // The devices beside the servers make room; two servers cannot have the same.
-    const other = ports.find(
-      (p) =>
-        p.id !== port.id &&
-        p.address === ip.value &&
-        (/^bmc-\d+$/.test(p.id) || isEntered(config, p)),
-    );
+    // Also one that was only counted: another device never moves by itself (round 32).
+    const other = holderOf(ip.value);
     if (other) return { ok: false, error: x.inUse(other.device) };
     // Beside the servers: their addresses, the router's and those of the devices are taken.
     const row = inManagement(config) ? addressList(config, planNetwork(config)).find((r) => !r.maintenance && !r.suggested && r.address.split('/')[0] === ip.value) : undefined; // prettier-ignore
@@ -124,6 +140,13 @@ function PortLine({ port, ports }: { port: OobPort; ports: readonly OobPort[] })
             value={port.address ?? ''}
             parse={parse}
             onCommit={(ip) => set(ip)}
+            onLeave
+            offer={(text) => {
+              const other = holderOf(text.trim());
+              return other && port.address
+                ? { label: x.swap(other.device), run: () => swap(port.id, other.id) }
+                : null;
+            }}
             ariaLabel={t.ipPlan.addressAria(`${port.device} (${port.port})`)}
             mono
           />
@@ -132,17 +155,24 @@ function PortLine({ port, ports }: { port: OobPort; ports: readonly OobPort[] })
         )
       }
       action={
-        // Where nothing is counted, an empty field is the way back.
-        own &&
-        !(config.meta.running && !config.meta.built) && (
-          <Button
-            variant="ghost"
-            className="px-1.5!"
-            icon={<RotateCcw className="h-4 w-4" aria-hidden />}
-            aria-label={x.likeAria(port.device)}
-            title={x.like}
-            onClick={() => set(null)}
-          />
+        port.id.startsWith('nas-') ? (
+          // A NAS is mostly looked after where it serves its files.
+          <Button variant="ghost" onClick={() => setOwnPort(port.id, false)}>
+            {x.noOwnPort}
+          </Button>
+        ) : (
+          // Where nothing is counted, an empty field is the way back.
+          own &&
+          !(config.meta.running && !config.meta.built) && (
+            <Button
+              variant="ghost"
+              className="px-1.5!"
+              icon={<RotateCcw className="h-4 w-4" aria-hidden />}
+              aria-label={x.likeAria(port.device)}
+              title={x.like}
+              onClick={() => set(null)}
+            />
+          )
         )
       }
     />

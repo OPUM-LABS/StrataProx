@@ -492,6 +492,23 @@ const LiveJobSchema = z.object({
 
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
+  /** When it was away without anybody wanting it (engine/outages.ts), the oldest first. */
+  outages: z
+    .array(
+      z.object({
+        /** Between these two reads it went away. */
+        from: text(64),
+        until: text(64),
+        /** The first read it answered again. */
+        back: text(64).optional(),
+        /** Who ran on it then. */
+        guests: z.array(z.object({ id: z.number().int(), name: text(256) })).max(500),
+      }),
+    )
+    .max(30)
+    .optional(),
+  /** Serial numbers of disks that came in with a change of StrataProx: nobody has to ask what is on them. */
+  ours: z.array(text(128)).max(64).optional(),
   host: nameText(253),
   fqdn: nameText(253),
   hardware: z.object({

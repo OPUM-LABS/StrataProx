@@ -203,6 +203,9 @@ export function peerEffects(
       const mgmt = there.filter((c) => c.of === 'mgmt').map((c) => c.device);
       const list = [...new Set([...own, ...(mgmt.length > 0 ? [t.maintenance([...new Set(mgmt)].join(', '))] : [])])]; // prettier-ignore
       if (list.length > 0) add('warning', t.others(word(far), list.join('; ')), true);
+      // Whoever goes there with a laptop has to know what is out of reach from that side (round 32).
+      const near = switchFaces(config, plan, {}, locale).filter((f) => side(switchIndex(f.id)) === side(at[0]!)).flatMap((f) => f.cables).filter((c) => c.of === 'mgmt').map((c) => c.device); // prettier-ignore
+      if (mgmt.length > 0 && near.length > 0) add('warning', t.otherConsoles(word(far), [...new Set(near)].join(', ')), true); // prettier-ignore
     }
   }
   if (effects.length === 1) add('info', t.nothing);

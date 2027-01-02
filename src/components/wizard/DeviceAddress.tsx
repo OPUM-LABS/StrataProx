@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useMemo } from 'react';
-import { planDevices, type DeviceRef } from '../../engine/addressPlan.ts';
+import { planDevices, type DeviceRef, deviceConflicts } from '../../engine/addressPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -26,6 +26,7 @@ export function DeviceAddress({
     () => planDevices(config, plan, locale).find((d) => d.ref.kind === kind),
     [config, plan, locale, kind],
   );
+  const taken = useMemo(() => deviceConflicts(config, plan, locale), [config, plan, locale]);
   return (
     <Field label={t.backups.address} field={field}>
       {(id, hint) => (
@@ -42,6 +43,13 @@ export function DeviceAddress({
             className="max-w-60"
             mono
           />
+          {taken
+            .filter((x) => x.key === device?.key)
+            .map((x) => (
+              <p key={x.other} role="alert" className="text-sm text-red-700 dark:text-red-400">
+                {t.wizard.addressTable.inUse(x.other)}
+              </p>
+            ))}
           {device?.suggestion && !device.address && (
             <Button
               className="mt-1.5 px-2! py-1! text-xs!"

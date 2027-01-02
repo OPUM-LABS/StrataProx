@@ -369,6 +369,7 @@ export const network = {
   },
   'spof.single-router': {
     label: 'The way to the internet is there twice',
+    assumed: 'assumed, as nobody has entered it: Networking → Networks',
     title: { router: 'Only one internet router', firewall: 'Only one firewall' },
     detail: {
       router:

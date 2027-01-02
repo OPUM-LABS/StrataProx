@@ -43,7 +43,7 @@ export function OrderDownloads({
   } = useT();
   const locale = config.report.language ?? ui;
   const words = MESSAGES[locale].engine.bom.document;
-  const document = (priced = false) => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical, priced, rest ? words.rest(about || config.meta.name) : about); // prettier-ignore
+  const document = (priced: boolean | 'agreed' = false) => orderDocument(withPaperCustomer({ config }, customerOfProject(projectLibrary().getIndex().activeId)).config, lines(locale), locale, new Date(), critical, priced, rest ? words.rest(about || config.meta.name) : about); // prettier-ignore
   const name = (ext: string) => `${[paperName(config.meta.name), about, rest ? o.fileNameRest : ''].filter(Boolean).map((x) => fileSlug(x)).join('-')}-${o.fileName}.${ext}`; // prettier-ignore
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -82,6 +82,16 @@ export function OrderDownloads({
           }
         >
           {o.excelPrices}
+        </Button>
+      )}
+      {!rest && Object.keys(config.order?.prices ?? {}).length > 0 && (
+        <Button
+          onClick={
+            () =>
+            downloadBytes(name('xlsx').replace(o.fileName, o.fileNameAgreed), orderXlsx(document('agreed'), new Date(), brand), `${OFFICE}.spreadsheetml.sheet`) // prettier-ignore
+          }
+        >
+          {o.excelAgreed}
         </Button>
       )}
       {

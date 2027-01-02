@@ -1,3 +1,10 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
+import { localDay } from './routines.ts';
+import { plannedJobs } from '../model/backupTargets.ts';
+import { isOver, leftBehind } from '../engine/moves.ts';
+import { awaySince } from '../engine/outages.ts';
+import { uncoveredGuests } from '../engine/coverGuests.ts';
+import { illPools } from '../engine/poolRepair.ts';
 import { offNow } from '../engine/serverState.ts';
 import { guestStatus } from '../engine/guestStatus.ts';
 import { liveGuests } from '../engine/guestCompare.ts';
@@ -41,6 +48,7 @@ interface Running {
   nicRound?: ProjectData['nicRound'];
   history?: ProjectData['history'];
   riskAcceptances?: ProjectData['riskAcceptances'];
+  moves?: ProjectData['moves'];
 }
 
 /**
@@ -65,17 +73,7 @@ function moreLines(
   const away = [...offNow(reads)].filter((h) => all.find((f) => f.host === h)?.zfs?.some((p) => p.name !== SYSTEM_POOL)); // prettier-ignore
   const pools = all.filter((f) => f.zfs && !away.includes(f.host));
   const bad = pools.filter((f) => f.zfs!.some((p) => !p.well));
-  for (const f of bad) {
-    const names = f
-      .zfs!.filter((p) => !p.well)
-      .map((p) => (p.name === SYSTEM_POOL ? t.systemPool(p.name) : p.name));
-    lines.push({
-      state: 'fail',
-      help: 'zfs',
-      host: f.host,
-      text: t.zfsBad(f.host, names.join(', ')),
-    });
-  }
+  lines.push(...illPools(bad, locale));
   // Beside Ceph, ZFS is only on the disks of the system: said so, or it looks like a mistake.
   const system = pools.every((f) => f.zfs!.every((p) => p.name === SYSTEM_POOL));
   if (pools.length > 0 && bad.length === 0)
@@ -124,13 +122,18 @@ function serviceLines(state: Running, now: number, locale: Locale): CheckLine[] 
 /** Left out on purpose, and somebody has said why: named once, as accepted, and not as broken. */
 /** A guest without a backup that somebody accepted: every page that looks at backups says so. */
 export const asAccepted =
-  ({ riskAcceptances }: Pick<Running, 'riskAcceptances'>, reads: Record<string, ServerFacts>, locale: Locale) =>
+  (
+    { riskAcceptances }: Pick<Running, 'riskAcceptances'>,
+    reads: Record<string, ServerFacts>,
+    locale: Locale,
+  ) =>
   (line: CheckLine): CheckLine => {
     const said = riskAcceptances?.['live.guest-backup']?.fingerprint;
     if (line.help !== 'uncovered' || line.state !== 'fail' || !said) return line;
     // The numbers of the guests are part of what was accepted; one more of them brings it back.
     const ids = new Set((/guests=([^;]*)/.exec(said)?.[1] ?? '').split(',').map((x) => Number.parseInt(x, 10))); // prettier-ignore
-    const open = Object.values(reads).flatMap((f) => f.guests.list ?? []).filter((g) => g.check?.backup === false); // prettier-ignore
+    // As the finding counts them: the copy of a restore test is none (round 32).
+    const open = uncoveredGuests({ servers: reads });
     return open.every((g) => ids.has(g.id))
       ? { state: 'pass', text: MESSAGES[locale].output.operation.uncoveredAccepted(new Set(open.map((g) => g.id)).size) } // prettier-ignore
       : line;
@@ -180,6 +183,8 @@ export function operationAt(
               ).filter((l) => l.help === 'guestGone')
             : []),
           ...guestsAway(project, locale),
+          ...moveLines(project, now, locale),
+          ...awaySince(reads, now).map((x): CheckLine => ({ state: 'unknown', host: x.host, text: MESSAGES[locale].output.operation.awaySince(x.host, x.guests.map((g) => `${g.name} → ${g.on}`).join(', ')) })), // prettier-ignore
           ...fillLines(state.config, reads, locale),
           ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),
@@ -245,6 +250,28 @@ export function mostGuestsGone({
   const gone = guests.filter((g) => guestStatus(g, live).status === 'gone').length;
   return gone >= MANY && gone >= live.guests.length ? { gone, there: live.guests.length } : null;
 }
+/** What of the VMs that move here somebody has to know the next morning (round 32). */
+function moveLines(
+  { moves = [], config, guests = [] }: Running,
+  now: number,
+  locale: Locale,
+): CheckLine[] {
+  // prettier-ignore
+  const t = MESSAGES[locale].output.operation;
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(TEXT_DATES[locale], { dateStyle: 'medium' }); // prettier-ignore
+  const late = leftBehind(moves, config.migration.days, localDay(new Date(now)));
+  const here = new Set(guests.map((g) => g.id));
+  const jobs = plannedJobs(config);
+  // A job for all takes them by itself; one with a list does not know them.
+  const bare = jobs.length === 0 || jobs.some((j) => j.all) ? [] : moves.filter((m) => isOver(m) && !m.dc && m.vmid !== undefined && !here.has(m.vmid) && !jobs.some((j) => j.guests.includes(m.vmid!))).map((m) => m.name); // prettier-ignore
+  return [
+    ...late.map((x): CheckLine => ({ state: 'fail', help: 'moveLate', text: t.moveLate(day(x.day), x.names.join(', ')) })), // prettier-ignore
+    ...(bare.length > 0
+      ? [{ state: 'fail', help: 'uncovered', text: t.moveBare(bare.join(', ')) } as const]
+      : []),
+  ];
+}
+
 function guestsAway(project: Running, locale: Locale): CheckLine[] {
   const x = mostGuestsGone(project);
   return x ? [{ state: 'fail', help: 'guestsGone', text: MESSAGES[locale].output.operation.guestsAway(x.gone, x.there) }] : []; // prettier-ignore

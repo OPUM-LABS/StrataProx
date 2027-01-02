@@ -380,7 +380,7 @@ export function createProjectLibrary(
       // prettier-ignore
       {
           const text = storage.getItem(projectKey(mine));
-          if (text !== compact(pickProjectData(store.getState()))) changed(store.getState().config.meta.name, mine);
+          if (isEdit(text, compact(pickProjectData(store.getState())))) changed(store.getState().config.meta.name, mine);
           void store.persist.rehydrate();
         }
     },
@@ -663,6 +663,26 @@ export function createProjectLibrary(
 /** A project file without the spaces that make one readable: browsers keep only so much. */
 const compact = (project: ProjectData) =>
   JSON.stringify(JSON.parse(serializeProject(project, new Date(project.config.meta.updatedAt))));
+
+/**
+ * Whether somebody edited it there. A read that came in there is none: it was told at every one of
+ * them while a second tab was open (round 32).
+ */
+export const isEdit = (stored: unknown, shown: string): boolean => {
+  if (stored === shown) return false;
+  if (typeof stored !== 'string') return true;
+  const edited = (text: string) => {
+    const file = JSON.parse(text) as { project?: Record<string, unknown> };
+    const all = { ...(file.project ?? (file as Record<string, unknown>)) };
+    for (const k of ['servers', 'backupServer', 'exportedAt']) delete all[k];
+    return JSON.stringify(all);
+  };
+  try {
+    return edited(stored) !== edited(shown);
+  } catch {
+    return true;
+  }
+};
 
 /** Keys of a storage that can list them (localStorage, or a test double with `keys`). */
 function keysOf(storage: StateStorage): string[] {

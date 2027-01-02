@@ -1,3 +1,5 @@
+import { outagesAfter } from '../engine/outages.ts';
+import { haAsRead } from '../engine/haChoice.ts';
 import { failedBetween } from '../engine/deadServer.ts';
 import { withDiskKept } from '../engine/guestStatus.ts';
 import { onTheWay, orderState } from '../lib/ordered.ts';
@@ -21,7 +23,7 @@ import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import { withStartValues, type StartValues } from '../model/startValues.ts';
 import { withUpsKept } from '../model/upsKept.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
-import { realPorts } from '../engine/oobPlan.ts';
+import { oobPlan, realPorts } from '../engine/oobPlan.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
 import {
   withJacksFound,
@@ -33,7 +35,7 @@ import { withBridgeNumber, withNumber, withOwnVlan } from '../engine/plainVlans.
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withPortVlansMoved, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
-import { removeOwnDevice, renameOwnDevice, withBmcAddress, withMaintenancePort, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
+import { removeOwnDevice, renameOwnDevice, withBmcAddress, withMaintenancePort, withOwnPort, withPortAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
 import { explicitLayout, withAutoPorts, withLayout, withStorageKept } from '../engine/portPlan.ts';
 import { withQdeviceRoom } from '../model/rooms.ts';
 import { withLineModel } from '../model/hardware.ts';
@@ -298,6 +300,10 @@ export interface ProjectState extends ProjectData {
   setVlanColor: (key: string, color: string | null) => void;
   setServerAddress: (node: number, ip: string | null) => void;
   setBmcAddress: (node: number, ip: string | null) => void;
+  /** Whether this device has a port for remote maintenance alone. */
+  setOwnPort: (id: string, has: boolean) => void;
+  /** Two ports for remote maintenance give each other their addresses. */
+  swapMaintenancePorts: (a: string, b: string) => void;
   /** The same for a port of another device, by its ID. */
   setMaintenancePort: (id: string, ip: string | null) => void;
   addNicGroup: (group?: NicGroup) => void;
@@ -338,6 +344,8 @@ export interface ProjectState extends ProjectData {
   setServerThere: (node: number, there: boolean) => void;
   /** What is ordered by now; null = nothing. */
   setOrdered: (sent: Sent | null) => void;
+  /** How many of a line have arrived, and what one of them cost in the end. */
+  setArrived: (line: string, patch: { came?: number; cost?: number | undefined }) => void;
   saveOwnPart: (part: Omit<OwnPart, 'id'>, id?: string) => void;
   removeOwnPart: (id: string) => void;
   /** A server (`server-1`) or another device; '' = as the pattern says. */
@@ -1143,8 +1151,17 @@ export function createProjectStore(
           removeDevice: (id) => setConfig((c) => removeOwnDevice(c, id), 'drawn'),
           setVlanColor: (key, color) => setConfig((c) => withVlanColor(c, key, color), 'drawn'),
           setServerAddress: (node, ip) => setConfig((c) => withServerAddress(c, node, ip)),
-          setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip), isOpenPort(`bmc-${node}`)),
-          setMaintenancePort: (id, ip) => setConfig((c) => withMaintenancePort(c, id, ip), isOpenPort(id)),
+          setBmcAddress: (node, ip) =>
+            setConfig((c) => withBmcAddress(c, node, ip), isOpenPort(`bmc-${node}`)),
+          setOwnPort: (id, has) => setConfig((c) => withOwnPort(c, id, has)),
+          swapMaintenancePorts: (a, b) =>
+            setConfig((c) => {
+              const at = (id: string) => oobPlan(c).ports.find((p) => p.id === id)?.address ?? null;
+              const [x, y] = [at(a), at(b)];
+              return x && y ? withPortAddress(withPortAddress(c, a, y), b, x) : c;
+            }),
+          setMaintenancePort: (id, ip) =>
+            setConfig((c) => withMaintenancePort(c, id, ip), isOpenPort(id)),
           updateVlan: (role, patch) =>
             noted((c) => {
               const numbered = patch.id === undefined ? c : withNumber(c, role, patch.id);
@@ -1342,12 +1359,27 @@ export function createProjectStore(
           setOrderThere: (line, there, usual) =>
             setConfig((c) => withThere(c, line, there, usual), ofOrder()),
           changeOrder: (edit) => setConfig(edit, ofOrder()),
-          setOrdered: (sent) => {
-            const { change } = get();
+          setOrdered: (list) => {
+            const { change, config } = get();
+            // What has arrived of it stays so when something more is ordered.
+            const old = (change && config.meta.running ? change.sent : config.order?.sent) ?? {};
+            const sent = list && (Object.fromEntries(Object.entries(list).map(([k, x]) => [k, { ...x, ...(old[k]?.came && { came: old[k].came }), ...(old[k]?.cost !== undefined && { cost: old[k].cost }) }])) as Sent); // prettier-ignore
             // What was ordered for a change is kept with it.
             if (change && get().config.meta.running)
               return set({ change: { ...omit(change, 'sent'), ...(sent && { sent }) } });
             setConfig((c) => withOrder(c, { ordered: undefined, sent: sent ?? undefined }), true);
+          },
+          setArrived: (line, patch) => {
+            const { change, config } = get();
+            const ofChange = change && config.meta.running;
+            const sent = ofChange ? change.sent : config.order?.sent;
+            const was = sent?.[line];
+            if (!was) return;
+            const one = { ...was, ...patch };
+            if (one.cost === undefined) delete one.cost;
+            const next = { ...sent, [line]: one as Sent[string] };
+            if (ofChange) set({ change: { ...change, sent: next } });
+            else setConfig((c) => withOrder(c, { sent: next }), true);
           },
           setServerThere: (node, there) =>
             setConfig(
@@ -1722,6 +1754,7 @@ export function createProjectStore(
               ...all,
               [String(node)]: keepKnown(all[String(node)], facts),
             }));
+            set((s) => ({ servers: outagesAfter(s, s.servers, node) }));
             // Which Ceph runs is a fact, and new servers have to get the same. So is a link.
             set(({ servers, config, asRuns, change }) => {
               const seen = (c: Config) => withCablesSeen(withCephRelease(c, servers), node, facts);
@@ -1770,7 +1803,10 @@ export function createProjectStore(
             set((s) => ({
               guests: [
                 ...s.guests.filter((g) => g.id !== guest.id && g.id !== replaces),
-                withDiskKept(guest, s.guests.find((g) => g.id === (replaces ?? guest.id))),
+                withDiskKept(
+                  guest,
+                  s.guests.find((g) => g.id === (replaces ?? guest.id)),
+                ),
               ].sort((a, b) => a.id - b.id),
               // It has another number now, and still belongs where it did.
               ...(replaces !== undefined && replaces !== guest.id && s.services
@@ -1818,7 +1854,8 @@ export function createProjectStore(
                       startedAt: now().toISOString(),
                       ...(signedInAs() && { by: signedInAs().slice(0, 80) }),
                       before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
-                      guests: structuredClone(s.guests),
+                      // Whom HA watches today is what the servers do, not what was ticked a moment ago.
+                      guests: structuredClone(haAsRead(s.guests, s.config, s.servers)),
                       ...(repair ? { repair, ...knownOf(s, repair, s.config) } : {}),
                       ...(then ? { then } : {}),
                       ...(!repair && onItsWay(s)),
@@ -1895,13 +1932,15 @@ export function createProjectStore(
             );
             followGuests();
           },
-          acceptEdits: () => set({ asRuns: undefined }),
+          acceptEdits: () => set((s) => ({ asRuns: undefined, guests: haAsRead(s.guests, s.config, s.servers) })), // prettier-ignore
           undoEdits: () => {
-            set((s) =>
-              s.asRuns
-                ? { config: { ...s.asRuns, report: s.config.report }, asRuns: undefined }
-                : {},
-            );
+            set((s) => ({
+              guests: haAsRead(s.guests, s.config, s.servers),
+              ...(s.asRuns && {
+                config: { ...s.asRuns, report: s.config.report },
+                asRuns: undefined,
+              }),
+            }));
             followGuests();
           },
           setWait: (waitUntil, waitFor) =>
@@ -2053,7 +2092,7 @@ export function createProjectStore(
               const file = s.ready?.file;
               if (file && done.length === 0 && file >= before.meta.updatedAt)
                 Object.assign(back, { ready: { ...s.ready, file: meta.updatedAt } });
-              const goesOn = resumed(back, s.change, done);
+              const goesOn = resumed(back, s.change, done, s.servers);
               if (goesOn) return { ...back, ...history, ...goesOn };
               // Prepared before it was started: so it is again, with what was edited since.
               const { prepared: was, name } = s.change;
@@ -2165,7 +2204,14 @@ export function createProjectStore(
                 delete sw.drawn;
                 return { config: { ...c, network: { ...c.network, switch: sw } } };
               });
-            const goesOn = resumed(get(), s.change, null);
+            // Put in with it, and empty before: whoever looks for a foreign one need not look at these.
+            const fresh = repair && f ? (swapOf(s.change, f)?.in ?? []).map((d) => d.serial) : [];
+            if (fresh.length > 0)
+              set((x) => {
+                const now1 = x.servers[String(repair!.node)]!;
+                return { servers: { ...x.servers, [String(repair!.node)]: { ...now1, ours: [...new Set([...(now1.ours ?? []), ...fresh])].slice(-64) } } }; // prettier-ignore
+              });
+            const goesOn = resumed(get(), s.change, null, s.servers);
             if (goesOn) set(goesOn);
             followGuests();
             return before;

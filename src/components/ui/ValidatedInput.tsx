@@ -21,6 +21,12 @@ interface ValidatedInputProps<T> {
   describedBy?: string;
   /** Empty is no mistake as long as nobody has typed anything. */
   quiet?: boolean;
+  /**
+   * Taken when somebody leaves the field, not letter by letter: an address half typed is already that of
+   * another device. What cannot be goes at once, with the reason: the field never shows what is not kept
+   * (round 32).
+   */
+  onLeave?: boolean;
   /** What to do instead of a value that cannot be; it gets the value from before. */
   offer?: (text: string) => { label: string; run: (before: T) => void } | null;
 }
@@ -49,6 +55,7 @@ export function ValidatedInput<T>({
   describedBy,
   offer,
   quiet = false,
+  onLeave = false,
 }: ValidatedInputProps<T>) {
   const formatted = format(value);
   const [draft, setDraft] = useState(formatted);
@@ -69,7 +76,8 @@ export function ValidatedInput<T>({
     setDraft(formatted);
   }
 
-  const late = useContext(LateEdits);
+  const always = useContext(LateEdits);
+  const late = always || onLeave;
   const settle = () => {
     if (late && result.ok && format(result.value) !== formatted) onCommit(result.value);
   };
@@ -95,15 +103,30 @@ export function ValidatedInput<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** What was typed and could not be: without a word, the old value would just be back. */
-  const [refused, setRefused] = useState<{ text: string; is: string } | null>(null);
+  const [refused, setRefused] = useState<{ text: string; is: string; why?: string } | null>(null);
   /** What stood there before, unless the way out below the field is what comes next. */
   const restore = (to: EventTarget | null) => {
     if (to instanceof Node && box.current?.contains(to)) return;
     if (result.ok) return;
+    if (onLeave) {
+      setRefused({ text: draft.trim().slice(0, 60), is: formatted, why: t.common.validationError(result.error) }); // prettier-ignore
+      setDraft(formatted);
+      HALF.delete(nameOf());
+      return;
+    }
     if (format(before.current) === formatted) return;
     setRefused({ text: draft.trim().slice(0, 60), is: format(before.current) });
     onCommit(before.current);
   };
+
+  // It could not be when somebody left it, and now it can, as something else has changed: shown without a
+  // word and not kept, a paper had another address than the page (round 32).
+  const could = useRef(result.ok);
+  useEffect(() => {
+    const now = result.ok && !could.current;
+    could.current = result.ok;
+    if (now && result.ok && format(result.value) !== formatted && !box.current?.contains(document.activeElement)) onCommit(result.value); // prettier-ignore
+  });
 
   return (
     <div ref={box} className={className}>
@@ -140,7 +163,7 @@ export function ValidatedInput<T>({
         onChange={(e) => {
           setDraft(e.target.value);
           const r = parse(e.target.value);
-          if (!r.ok && e.target.value !== '') HALF.set(nameOf(), e.target.value);
+          if (!r.ok && !onLeave && e.target.value !== '') HALF.set(nameOf(), e.target.value);
           else HALF.delete(nameOf());
           if (!late && r.ok && format(r.value) !== formatted) onCommit(r.value);
         }}
@@ -155,7 +178,9 @@ export function ValidatedInput<T>({
       )}
       {!error && refused && refused.is === formatted && refused.text !== '' && (
         <p role="status" className="mt-1 text-xs text-amber-800 dark:text-amber-300">
-          {t.common.notTaken(refused.text, refused.is)}
+          {refused.why
+            ? t.common.notTakenAs(refused.text, refused.why, refused.is)
+            : t.common.notTaken(refused.text, refused.is)}
         </p>
       )}
       {instead && (

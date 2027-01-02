@@ -40,6 +40,21 @@ export interface GuestSpace {
 
 const TB = (gb: number) => (gb * 2 ** 30) / 1e12;
 
+/**
+ * The servers say that Ceph holds something else than the design works out from its disks: one of the two
+ * is wrong, and nobody can say whether there is room before it is known which (round 32). null = they agree.
+ */
+export function sizesApart(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): { id: string; realTb: number; designTb: number } | null {
+  const fill = serversRun(config, servers) ? cephFill(servers) : null;
+  const designTb = mainSpace(config)?.usableTb ?? 0;
+  if (!fill || designTb <= 0) return null;
+  const realTb = fill.totalBytes / 1e12;
+  return Math.abs(realTb / designTb - 1) > 0.2 ? { id: fill.id, realTb, designTb } : null;
+}
+
 export function guestSpace(
   config: ProjectConfig,
   guests: readonly Guest[],
@@ -49,7 +64,11 @@ export function guestSpace(
   const live = readGuests(config, servers);
   const there = new Set(live?.guests.map((g) => g.id));
   const coming = stillToCome(moves, new Set([...there, ...guests.map((g) => g.id)]));
-  const movesTb = TB(coming.reduce((n, m) => n + sizeGb(m), 0));
+  // Of one that went back a copy is still here, switched off, and the next try makes another (round 32).
+  const copies = coming.filter(
+    (m) => m.state === 'back' && (!live || (m.day ?? '') >= live.readAt.slice(0, 10)),
+  );
+  const movesTb = TB([...coming, ...copies].reduce((n, m) => n + sizeGb(m), 0));
   const open = coming.filter((m) => !isOver(m));
   const of = (x: Omit<GuestSpace, 'fits' | 'moves' | 'freeTb'>): GuestSpace => {
     // Only with something that comes: a cluster that runs may promise more than it has.

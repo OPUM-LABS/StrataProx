@@ -1,3 +1,4 @@
+import { disksAfter } from '../engine/diskRoles.ts';
 import type { Guest } from '../model/guests.ts';
 import type { Change, PausedChange, ProjectConfig, ProjectData } from '../model/schema.ts';
 import { allNodes } from '../engine/networkRenderer.ts';
@@ -85,6 +86,8 @@ export function resumed(
   now: Pick<ProjectData, 'config' | 'guests' | 'checklistState'>,
   repair: Change,
   done: readonly string[] | null,
+  /** What was read since: which disk went out with the repair. */
+  servers: ProjectData['servers'] = {},
 ):
   | (Pick<ProjectData, 'guests' | 'checklistState'> & { config: ProjectConfig; change: Change })
   | null {
@@ -108,6 +111,9 @@ export function resumed(
     checklistState: { ...now.checklistState, ...ticksAfter(ticks, replaced) },
     change: {
       ...change,
+      ...(change.disksWere &&
+        repair.repair &&
+        disksAfter(change, repair, servers[String(repair.repair.node)])),
       before: structuredClone(now.config),
       ...(change.guests && { guests: structuredClone(now.guests) }),
     },

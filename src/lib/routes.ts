@@ -145,7 +145,8 @@ export function parseHash(hash: string): Route {
     const out = /^remove-(\d{1,2})$/.exec(sub ?? '');
     if (out) return { view, remove: Number(out[1]) };
     const m = /^(osd|boot-disk|pool-disk|server)-(\d+)$/.exec(sub ?? '');
-    const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
+    const pool = m?.[1] === 'pool-disk' && sub2 ? { pool: decodeURIComponent(sub2) } : {};
+    const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]), ...pool });
     return r?.success ? { view, repair: r.data } : { view };
   }
   if (view === 'compare') {
@@ -201,7 +202,7 @@ export function toHash(route: Route): string {
   if (route.view === 'servers') return route.node ? `#/servers/${route.node}` : '#/servers';
   if (route.view === 'change')
     return route.repair
-      ? `#/change/${route.repair.kind}-${route.repair.node}`
+      ? `#/change/${route.repair.kind}-${route.repair.node}${route.repair.pool ? `/${encodeURIComponent(route.repair.pool)}` : ''}`
       : route.remove
         ? `#/change/remove-${route.remove}`
         : '#/change';

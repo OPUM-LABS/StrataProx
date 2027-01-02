@@ -65,7 +65,7 @@ export interface Swap {
 
 /** What happened to the disks since the repair began; null = nobody can tell. */
 export function swapOf(
-  change: Pick<Change, 'repair' | 'disksWere'>,
+  change: Pick<Change, 'repair' | 'disksWere' | 'osdsWere'>,
   f: ServerFacts | undefined,
 ): Swap | null {
   const { repair, disksWere: was } = change;
@@ -73,7 +73,13 @@ export function swapOf(
   if (!repair || repair.kind === 'server' || !was?.length || now.length === 0) return null;
   const before = was.filter((d) => isSerial(d.serial));
   const out = before.filter((d) => !now.some((n) => n.serial === d.serial));
-  const came = now.filter((d) => !before.some((b) => b.serial === d.serial));
+  // A disk that lay empty in the server already takes the place as well: a spare one, or the new one of
+  // somebody who swapped it before the repair was begun (round 32).
+  const mine = before.filter((d) => isOfRepair(repair, d));
+  const lacked = repair.kind === 'boot-disk' ? mine.length === 1 : repair.kind === 'osd' ? mine.length < (change.osdsWere?.length ?? 0) : false; // prettier-ignore
+  const empty = before.filter((d) => d.what === 'free');
+  const taken = now.filter((d) => empty.some((b) => b.serial === d.serial) && (isOfRepair(repair, d) || (lacked && empty.length === 1))); // prettier-ignore
+  const came = [...now.filter((d) => !before.some((b) => b.serial === d.serial)), ...taken];
   const ill = before.filter((d) => d.ill && isOfRepair(repair, d));
   const goodOut = out.some((d) => isOfRepair(repair, d) && !d.ill);
   const stays = ill.find((d) => !out.includes(d));
@@ -86,9 +92,30 @@ export function swapOf(
   };
 }
 
+/**
+ * The disks of the server as a repair left them that came in between: for the one that waited, what
+ * went out with that is no disk somebody has to put back (round 32).
+ */
+export function disksAfter(
+  waits: Pick<Change, 'repair' | 'disksWere' | 'had'>,
+  done: Pick<Change, 'repair' | 'disksWere' | 'osdsWere'>,
+  f: ServerFacts | undefined,
+): Pick<Change, 'disksWere' | 'had'> {
+  const { repair, disksWere, had } = waits;
+  if (!repair || repair.node !== done.repair?.node) return { disksWere, had };
+  const swap = swapOf(done, f);
+  if (!swap || !disksWere) return { disksWere, had };
+  const gone = new Set(swap.out.map((d) => d.serial));
+  const came = swap.in.filter((d) => !disksWere.some((w) => w.serial === d.serial));
+  return {
+    disksWere: [...disksWere.filter((d) => !gone.has(d.serial)), ...came].slice(0, 512),
+    had: had && [...had.filter((s) => !gone.has(s)), ...came.map((d) => d.serial)].slice(0, 512),
+  };
+}
+
 /** The same in words: where the repair stands, and what went wrong with it. */
 export function swapNews(
-  change: Pick<Change, 'repair' | 'disksWere'>,
+  change: Pick<Change, 'repair' | 'disksWere' | 'osdsWere'>,
   f: ServerFacts | undefined,
   locale: Locale,
 ): { wrong: string[]; next: string } {
@@ -188,7 +215,7 @@ export function againstDisk(
   if ((blank === 'NEW-DISK' || blank === 'HEALTHY-DISK') && /^(?:\/dev\/)?(?:sd|vd|nvme\d+n)\w+$/.test(text.trim())) return t.byId; // prettier-ignore
   if (blank === 'NEW-DISK') {
     const old = was.find((d) => d.serial.length > 4 && text.includes(d.serial));
-    if (old) return t.wasThere(old.label, t.use(old.what, old.of));
+    if (old && old.what !== 'free') return t.wasThere(old.label, t.use(old.what, old.of));
     const there = now.find((d) => d.serial.length > 4 && text.includes(d.serial));
     if (there && there.what !== 'free' && !isOfRepair(repair, there)) return carries(there);
     const other = others.find((d) => d.serial.length > 4 && text.includes(d.serial));

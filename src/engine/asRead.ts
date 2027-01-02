@@ -30,3 +30,27 @@ export function powerProof({
   if (checklistState?.[POWER_TEST] === true) return 'passed';
   return said && said !== 'skipped' ? said : null;
 }
+
+export interface LastDone {
+  /** `2027-01-02`. */
+  day: string;
+  /** What was restored; '' = nobody said. */
+  name: string;
+  note: string;
+}
+/**
+ * The last restore that went well: one StrataProx led through, or one somebody wrote down under Tasks.
+ * The papers knew only the first, and said of the other that none was on record (round 32).
+ */
+export function lastRestore({
+  restoreTests,
+  taskLog,
+}: Partial<Pick<ProjectData, 'restoreTests' | 'taskLog'>>): LastDone | null {
+  const led = (restoreTests?.done ?? []).filter((x) => x.result === 'ok').map((x) => ({ day: x.day, name: x.name, note: x.note?.trim() ?? '' })); // prettier-ignore
+  const noted = (taskLog ?? []).filter((e) => e.task === 'operate.restore-test' && e.result === 'ok' && e.by !== 'read').map((e) => ({ day: e.day, name: '', note: e.note.trim() })); // prettier-ignore
+  // Of one day, the one that names its guest says more.
+  return [...noted, ...led].toSorted((a, b) => a.day.localeCompare(b.day)).at(-1) ?? null;
+}
+/** The day somebody last installed the updates; '' = nobody wrote it down. */
+export const lastUpdates = ({ taskLog }: Partial<Pick<ProjectData, 'taskLog'>>): string =>
+  (taskLog ?? []).filter((e) => e.task === 'operate.updates' && e.result === 'ok' && e.by !== 'read').map((e) => e.day).sort().at(-1) ?? ''; // prettier-ignore

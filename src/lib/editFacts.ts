@@ -50,8 +50,8 @@ const NAMED = 3;
  * fields: what follows from them, such as the room for the guests, says nothing (round 29).
  */
 export function nameOfEdits(before: ProjectConfig, after: ProjectConfig, t: Messages): string {
-  // Which document somebody looks at is no edit of the cluster (round 30).
-  const as = (config: ProjectConfig) => ({ config: { ...config, report: before.report }, guests: [] }) as unknown as ProjectData; // prettier-ignore
+  // Which document somebody looks at is no edit of the cluster (round 30), nor is what a part costs (round 32).
+  const as = (config: ProjectConfig) => ({ config: { ...config, report: before.report, order: before.order }, guests: [] }) as unknown as ProjectData; // prettier-ignore
   const all = whatChanged(as(before), as(after), t);
   // A server that comes or goes says more than how many there are (round 30).
   const hosts = (c: ProjectConfig) => allNodes(c).map((n) => n.hostname);

@@ -1,3 +1,4 @@
+import type { Guest } from '../model/guests.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
@@ -376,6 +377,13 @@ export function createDesignHistory(
           if (key.startsWith('config.')) setPart(config, key, part.before);
         }
       return config as unknown as ProjectConfig;
+    },
+    /** The VMs as they were then. */
+    startGuests: (): Guest[] => {
+      const first = since()
+        .find((e) => e.parts.has('guests'))
+        ?.parts.get('guests');
+      return (first ? first.before : store.getState().guests) as Guest[];
     },
     keep,
     opened,

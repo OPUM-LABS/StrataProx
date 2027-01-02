@@ -1,3 +1,5 @@
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { diskBytes, freeIn, tooLarge } from '../../engine/backupRoom.ts';
 import { useMemo, useState } from 'react';
 import { backupNowCommand, backupNowWay } from '../../engine/backupNow.ts';
 import type { GuestCover } from '../../engine/guestCover.ts';
@@ -33,6 +35,7 @@ export function BackupNow({
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   const guests = useLiveGuests();
+  const project = useProject((s) => s.guests);
   // Whose last run failed is the likely reason to come here. Of the others nobody can tell, and the
   // first without a backup may be the one with the most disks.
   const missed = cover.filter((c) => c.missed || c.worth === 'damaged');
@@ -61,9 +64,16 @@ export function BackupNow({
     return name ? `${name} (${id})` : String(id);
   };
   /** The next one without a good backup: four of them were four searches in a list (round 31). */
-  const next = cover.find((c) => !made.includes(c.guest.id) && (c.worth === 'none' || c.missed || c.worth === 'damaged')); // prettier-ignore
+  const open = cover.filter((c) => !made.includes(c.guest.id) && (c.worth === 'none' || c.missed || c.worth === 'damaged')); // prettier-ignore
+  const roomOf = (id: number | null) => freeIn(servers, backupNowWay(runs, servers, id)?.storage);
+  // One that does not fit is not offered, and says so where somebody chooses it (round 32).
+  const large = tooLarge(open.map((c) => c.guest.id), project, roomOf(open[0]?.guest.id ?? null)); // prettier-ignore
+  const next = open.find((c) => !large.has(c.guest.id));
   const guest = guests.find((g) => g.id === chosen);
   const way = backupNowWay(runs, servers, chosen);
+  const free = roomOf(chosen);
+  const needs = chosen === null ? 0 : diskBytes(project, chosen);
+  const fits = free === null || needs <= free;
   const node = serverUpdates(runs, servers).find((s) => s.host === guest?.node)?.node;
   const storage = way?.storage ?? '<STORAGE>';
   const command = (
@@ -101,13 +111,21 @@ export function BackupNow({
       {guest && (
         <>
           {way && <p className="text-sm">{t.to(guest.node, way.storage)}</p>}
+          {!fits && way && (
+            <Banner
+              tone="warning"
+              title={t.mayNotFit(formatTb(needs / 1e12), formatTb(free / 1e12), way.storage)}
+            >
+              <p>{t.mayNotFitText}</p>
+            </Banner>
+          )}
           {way && node !== undefined ? (
             <RoundJobContext value={jobs}>
               <MayRun />
               <RunStep
                 key={guest.id}
                 {...{ kind: 'backups', step: 'save', node, host: guest.node, guest: guest.id }}
-                primary
+                primary={fits}
                 byHand={t.command(guest.node)}
               >
                 {command}

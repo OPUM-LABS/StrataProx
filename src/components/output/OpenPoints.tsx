@@ -1,3 +1,4 @@
+import { KeptText } from '../ui/KeptText.tsx';
 import { openPage } from '../../lib/hashNav.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { rememberTrip } from '../../lib/wayBack.ts';
@@ -86,15 +87,11 @@ export function OpenPoints({
                   {t.who}
                   <span className="sr-only">: {p.text}</span>
                 </span>
-                <input
-                  key={p.who}
-                  defaultValue={p.who}
+                <KeptText
+                  value={p.who}
                   maxLength={80}
                   className={`${inputClass} w-48!`}
-                  onBlur={(e) => {
-                    const name = e.target.value.trim();
-                    if (name !== p.who) save(p.key, { who: name });
-                  }}
+                  onSave={(name) => save(p.key, { who: name })}
                 />
               </label>
               <label className={label}>

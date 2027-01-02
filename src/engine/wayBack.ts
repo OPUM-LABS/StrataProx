@@ -23,7 +23,7 @@ export function wayBack(
   if (change.repair || did.length === 0) return { undo: [], about };
   const { change: back } = buildChangePlan(
     change.before,
-    { name: change.name, startedAt: change.startedAt, before: target },
+    { name: change.name, startedAt: change.startedAt, before: target, guests: [...guests] }, // prettier-ignore
     locale,
     servers,
     undefined,
@@ -31,7 +31,9 @@ export function wayBack(
   );
   const undo = back.filter((s) => about.includes(s.id)).flatMap((s) => (s.commands ? [`# ${s.title}`, ...s.commands.split('\n')] : [])); // prettier-ignore
   // What this does not cover is said as well: a list that looks whole would end too early (round 31).
-  const rest = did.filter((s) => !back.some((b) => b.id === s.id && b.commands)).map((s) => s.title);
+  const rest = did
+    .filter((s) => !back.some((b) => b.id === s.id && b.commands))
+    .map((s) => s.title);
   if (undo.length > 0 && rest.length > 0) undo.push(`# ${MESSAGES[locale].engine.change.log.byHand(rest.join('; '))}`.slice(0, 300)); // prettier-ignore
   // Half of it would be worse than none.
   return { undo: undo.length <= 20 && undo.every((x) => x.length <= 300) ? undo : [], about };

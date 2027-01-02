@@ -1,3 +1,4 @@
+import { sizesApart } from './guestSpace.ts';
 import { jobsApart } from './jobsApart.ts';
 import { plannedHearers } from './notifications.ts';
 import { powers, quorateNow, serverStates, type Known } from './serverState.ts';
@@ -59,6 +60,8 @@ export interface CheckLine {
   key?: string;
   /** What it means and what to do, for a red line of a running cluster. */
   help?: HelpId;
+  /** ZFS pools in trouble there. */
+  pools?: string[];
   /** Another server did not answer it; until that one is set up too, it cannot. */
   ping?: true;
   /** StrataProx cannot look there at all, so nothing failed. */
@@ -813,6 +816,8 @@ export function verifyServers(
     const more = [...new Set(seen.flatMap((f) => f.live.ifaces.filter((i) => i.kind === 'bridge' && /^vnet\d+$/.test(i.name)).map((i) => i.name)))].filter((n) => !known2.has(n)); // prettier-ignore
     if (more.length > 0) add(cluster, null, 'fail', t.vnetsMore(more.join(', ')), at);
   }
+  const sizes = sizesApart(config, allReads);
+  if (sizes) add(cluster, null, 'fail', t.sizeApart(sizes.id, MESSAGES[locale].common.num(formatTb(sizes.realTb)), MESSAGES[locale].common.num(formatTb(sizes.designTb))), { step: 'storage' }); // prettier-ignore
   const apart = jobsApart(config, allReads, locale);
   for (const text of apart ?? []) add(cluster, null, 'fail', text, { step: 'backup', field: 'backup.schedule' }); // prettier-ignore
   if (apart?.length === 0 && hasBackup(config)) add(cluster, null, 'pass', t.jobs.same);

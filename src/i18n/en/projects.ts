@@ -362,6 +362,7 @@ export const projects = {
       'rooms.qdevice': 'Which room something stands in',
       'rooms.oob': 'Which room something stands in',
       'rooms.router': 'Which room something stands in',
+      'windows.maxPerServer': 'Windows VMs at most at once on one server',
       'rooms.both': 'A second room',
       ...{ meta: 'About the project', cluster: 'Servers and cluster', network: 'Network' },
       ...{ storage: 'Storage', backup: 'Backup', install: 'Installation' },

@@ -16,7 +16,7 @@ export const markdown = {
       emergency: 'what to do when something fails; print it',
       pictures: 'the overview and the topology',
       network: 'IP addresses and switch ports as tables',
-      change: 'the plan of the open change, with its files and what to order',
+      change: 'the plan of the open change, with its files, and what is still to be ordered',
       collector: 'reads the servers; it changes nothing',
       project: 'the project, to open it in StrataProx again',
     },
@@ -26,6 +26,7 @@ export const markdown = {
     folder: 'handover',
     readme: '0-read-me-first',
     files: {
+      page: '0-summary',
       overview: '1-overview',
       design: '2-technical-design',
       full: '3-complete-documentation',
@@ -36,6 +37,7 @@ export const markdown = {
     configuration: 'configuration',
     generated: (app: string, date: string) => `Handover package, made with ${app} on ${date}`,
     what: {
+      page: 'the whole installation on one page, for whoever decides',
       overview: 'the installation in plain words, for management',
       design: 'network, addresses, ports and checks, for the IT team',
       full: 'everything in one document, with all routines',

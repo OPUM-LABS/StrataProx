@@ -584,7 +584,8 @@ export const guests = {
       byHand: 'Or type where it is',
       byHandHint:
         'Storage, `:iso/` and the name of the file, e.g. local:iso/windows-server-2025.iso',
-      driversHint: 'The file virtio-win.iso from the Fedora project: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso',
+      driversHint:
+        'The file virtio-win.iso from the Fedora project: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso',
       unread:
         'No server has told yet which ISO files there are. Put the file on one: in Proxmox VE click a server, then its storage “local” → ISO Images → Upload or Download from URL. Then read the servers again, and choose it here.',
     },
@@ -980,6 +981,8 @@ export const guests = {
       cpu: (type: string) => `Very old CPU type: ${type}.`,
     },
     problems: {
+      storageElsewhere: (storage: string, host: string, on: string) =>
+        `The storage ${storage} is only on ${on}, and this one runs on ${host}: move it there first, or choose a storage that ${host} has.`,
       name: (id: number) => `Guest ${id} has the same name.`,
       address: (ip: string, name: string) => `${name} already uses the address ${ip}.`,
       storage: (id: string) => `The storage ${id} is not in the plan.`,

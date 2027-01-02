@@ -282,6 +282,8 @@ export const topology: Translation<typeof en> = {
       routerManagement: (sw, hosts) =>
         `Der Router hängt am anderen Switch: Die Weboberfläche und SSH${hosts ? ` von ${hosts}` : ''} sind nur noch von Geräten an Switch ${sw} aus erreichbar.`,
       others: (sw, list) => `Ebenfalls ohne den Router, weil an Switch ${sw}: ${list}.`,
+      otherConsoles: (sw, hosts) =>
+        `Von einem Gerät an Switch ${sw} aus ist die Fernwartung von ${hosts} nicht zu erreichen: Sie hängt am anderen Switch.`,
       maintenance: (hosts) => `die Fernwartung von ${hosts}`,
       nothing:
         'Alles, was die Server brauchen, ist an dem Switch, den sie benutzen: Nichts steht still.',

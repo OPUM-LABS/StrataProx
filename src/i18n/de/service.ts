@@ -706,7 +706,7 @@ export const service: Translation<typeof en> = {
       more: (n) => `und ${n} weitere`,
       again: 'Server noch einmal einrichten …',
       againText:
-        'Nur für Server, die neu installiert werden sollen, oder für einen, der ausgelassen wurde. Was läuft, wird nicht angefasst, bevor du es wählst.',
+        'Für einen Backup-Server, der später kommt, für einen Server, der ausgelassen wurde, oder für einen, der neu installiert werden soll. Was läuft, wird nicht angefasst, bevor du es wählst: Verbinde den ersten Server und das Neue, dann führ das Cluster-Skript noch einmal aus. Es macht nur, was fehlt.',
     },
     start: {
       title: 'Bereitstellung starten',
@@ -892,6 +892,10 @@ export const service: Translation<typeof en> = {
         left: {
           title: (host) => `lösen, was auf ${host} noch offen ist`,
           text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Der Kasten dieses Servers nennt sie. Löse sie und führ das Skript noch einmal aus, zuerst als Probelauf.',
+        },
+        backupWaits: {
+          title: () => 'die Bereitstellung beenden oder auf den Backup-Server warten',
+          text: 'Alles andere ist eingerichtet. Beende sie jetzt und nutze den Cluster: Ist der Backup-Server da, verbindet ihn „Server noch einmal einrichten …“ auf dieser Seite und macht die offenen Schritte. Oder lass die Bereitstellung bis dahin offen.',
         },
         leftOut: {
           title: (host) => `über das Ausgelassene auf ${host} entscheiden`,
@@ -1346,7 +1350,7 @@ export const service: Translation<typeof en> = {
         `${script} auf ${host}? Das ändert den Server. Bevor das Skript das Netzwerk neu lädt, Disks löscht oder neu startet, fragt es hier.`,
       confirmJoin: (host, cluster) => `${host} dem Cluster ${cluster} beitreten lassen?`,
       confirmOldDisks: (host, disks) =>
-        `${host} hat noch Disks mit alten Daten: ${disks}. Das Cluster-Skript lässt sie aus, und sobald der Server im Cluster ist, löscht StrataProx sie nicht mehr. Um sie zu verwenden, brich ab und lösch sie zuerst.`,
+        `${host} hat noch Disks mit alten Daten: ${disks}. Das Cluster-Skript lässt sie aus, und es geht nichts verloren: Du kannst sie jetzt leeren, oder später mit „Disks zum Leeren wählen …“.`,
       confirmStop: (host) =>
         `Skript auf ${host} stoppen? Was es gerade tat, bleibt halb fertig. Später erneut ausführen, um weiterzumachen.`,
       title: 'Verbinden und einrichten',
@@ -1540,7 +1544,7 @@ export const service: Translation<typeof en> = {
       running: (hosts) =>
         `Auf ${hosts} gilt noch ein Skript als laufend. Wurde der Server neu installiert oder gibt es ihn nicht mehr, antwortet er nie mehr: Das Beenden der Bereitstellung hört auf, auf ihn zu warten.`,
       confirmOpen: (steps) =>
-        `Noch offen, und von da an von Hand:\n${steps}\n\nFehlt dafür etwas, etwa der Backup-Server? Lass die Bereitstellung offen, bis er da ist: Dann macht StrataProx sie.`,
+        `Noch offen, und von da an von Hand:\n${steps}\n\nKommt etwas, das sie brauchen, erst später, etwa der Backup-Server: Mit „Server noch einmal einrichten …“ macht StrataProx sie dann. Bis er da ist, wird nichts gesichert.`,
       confirmRunning: (hosts) =>
         `Bereitstellung beenden? Auf ${hosts} gilt noch ein Skript als laufend; StrataProx verfolgt es nicht mehr, und läuft es dort noch, kann es abbrechen, wenn der Schlüssel entfernt wird. Der Schlüssel und die Ausgabe aller Läufe werden gelöscht.`,
       left: (hosts) =>
@@ -1753,7 +1757,12 @@ export const service: Translation<typeof en> = {
         expired: 'die Einladung ist abgelaufen',
       },
       add: 'Jemanden hinzufügen',
-      actions: { role: 'Rechte ändern', invite: 'Neu einladen', remove: 'Entfernen' },
+      actions: {
+        role: 'Rechte ändern',
+        invite: 'Neu einladen',
+        handOver: 'Geht, oder Login verloren',
+        remove: 'Entfernen',
+      },
       askRole: (name) => `Das gilt sofort; ${name} bleibt angemeldet.`,
       askInvite: (name) =>
         `Bei verlorenem Telefon oder Passwort: Die Anmeldung von ${name} gilt nicht mehr, und mit einem neuen Code lässt sich eine andere wählen.`,
@@ -1782,7 +1791,7 @@ export const service: Translation<typeof en> = {
         text: 'Verlierst du Telefon und Wiederherstellungscodes, kann dich nur eine andere Person mit Administrationsrecht ohne Befehl auf dem Server neu einladen.',
       },
       askInviteFirst: (name) =>
-        `${name} ist das Konto vom Anfang. Bis der neue Code verwendet wird, kann es sich nicht anmelden. Geht diese Person: Wer übernimmt, benutzt den Code und trägt danach unter „Personen“ den eigenen Namen ein. Dieses Konto bleibt immer.`,
+        `${name} ist das Konto vom Anfang. Bis der neue Code verwendet wird, kann es sich nicht anmelden. Geht diese Person: Wer übernimmt, benutzt den Code und trägt danach unter „Personen“ den eigenen Namen ein. Dieses Konto bleibt immer. Ändere auch, wer auf dem Notfallblatt zuständig ist, und nimm ihren SSH-Schlüssel von den Servern.`,
       onlyLook:
         'Die Server neu lesen können nur Personen, die bearbeiten oder administrieren dürfen.',
     },

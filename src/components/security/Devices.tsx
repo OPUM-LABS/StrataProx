@@ -1,3 +1,5 @@
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { planDevices } from '../../engine/addressPlan.ts';
 import { ScriptLine } from '../service/ScriptLine.tsx';
 import { Plug, RefreshCw } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -166,7 +168,10 @@ export function Devices({
             }}
             publicKey={state.key}
             of={adding}
-            address={adding === 'qdevice' ? config.cluster.qdeviceAddress : ''}
+            address={
+              planDevices(config, planNetwork(config), 'en').find((d) => d.key === adding)
+                ?.address ?? ''
+            }
             onDone={add}
           />
         </FormWindow>

@@ -78,6 +78,8 @@ export const home = {
       `“${change}” was finished, and ${n === 1 ? '1 step of it was' : `${n} steps of it were`} not ticked`,
     undoneText: (steps: string) =>
       `${steps}. Once it is done, or not needed, say on the page “Change” that it is settled.`,
+    parcels: (left: number, of: number) => `${left} of ${of} ordered pieces have not arrived yet`,
+    parcelsText: 'Enter what has come under “What to order”.',
     refile: (change: string) => `File the documentation again: “${change}” changed the cluster`,
     refileText:
       'What was filed describes the cluster before it, and so does the emergency sheet on paper.',
@@ -115,6 +117,7 @@ export const home = {
     changeBegun: (name: string) => `Change begun: ${name}`,
     changeHalf: (name: string) =>
       `First of two changes finished: ${name}. The old server still has to leave.`,
+    serverBack: (host: string, at: string) => `${host} answered again at ${at}`,
     serverFailed: (host: string, from: string, until: string) =>
       from === until
         ? `${host} failed shortly before the read of ${until}`

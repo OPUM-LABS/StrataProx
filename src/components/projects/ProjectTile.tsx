@@ -182,7 +182,8 @@ export function ProjectTile({
 
       <p className={muted}>
         {p.changed(
-          new Date(entry.updatedAt).toLocaleString(dates, {
+          // Of the open one the list is a little behind (round 32).
+          new Date(live?.config.meta.updatedAt ?? entry.updatedAt).toLocaleString(dates, {
             dateStyle: 'medium',
             timeStyle: 'short',
           }),

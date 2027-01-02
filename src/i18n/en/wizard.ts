@@ -433,6 +433,10 @@ export const wizard = {
     each: 'Each server',
     eachAria: 'Address of each server',
     eachOob: (n: number) => (n === 1 ? '1 port' : `${n} ports`),
+    swap: (device: string) => `Swap the two: ${device} gets the other one`,
+    noOwnPort: 'No port of its own',
+    ownPort: 'A port of its own',
+    overOwn: 'over its other ports',
     oobAria: 'Each address of the remote maintenance',
     oobPorts: 'Management controllers and ports',
     serverRange: (from: string, to: string) => `Enter an address from ${from} to ${to}`,
@@ -654,7 +658,8 @@ export const wizard = {
       quorum: (q: number, v: number) => `Quorum ${q} of ${v} votes`,
       needsQdevice: 'Needs a QDevice',
       haNeedsCluster: 'HA needs at least 2 servers',
-      haRestart: 'VMs restart on another server within ~2 min',
+      haRestart: 'VMs with HA restart on another server within ~2 min',
+      haNobody: 'HA is on, and no guest is chosen for it yet',
       noHa: 'A failed server stops its VMs until you act',
       bonds: (n: number) => (n === 1 ? '1 bond' : `${n} bonds`),
       corosyncOwn: 'Corosync gets its own port',
@@ -1616,7 +1621,8 @@ export const wizard = {
     vni: 'VNI',
     vlanTag: 'VLAN tag',
     gateway: 'Gateway',
-    gatewayIpamOnly: 'Gateway (goes into the address list only)',
+    gatewayIpamOnly:
+      'Gateway (for the address list and the SDN; the router has it, not the servers)',
     removeVnetAria: (n: number) => `Remove VNet ${n}`,
   },
   backup: {
@@ -1711,6 +1717,10 @@ export const wizard = {
     stored: {
       now: {
         title: 'Make a backup now',
+        mayNotFit: (needs: string, free: string, storage: string) =>
+          `It may not fit: its disks are ${needs}, and ${storage} has ${free} free`,
+        mayNotFitText:
+          'Only what is written on them counts, but a storage that runs full ends the backups of everybody. Look first how much of its disks is used, or make room.',
         text: 'Without waiting for the next run. The VM goes on running meanwhile.',
         which: 'Of which one?',
         choose: 'Choose …',

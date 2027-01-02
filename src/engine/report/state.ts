@@ -37,7 +37,8 @@ export function brokenNow(c: Context, now: number): string[] {
     ...liveWarnings(c.evaluation.findings).map(
       (f) =>
         `${f.title}${
-          f.items.length > 0
+          // Names of disks and pools tell a decider nothing (round 32).
+          c.level !== 'page' && f.items.length > 0
             ? `: ${f.items
                 .slice(0, 6)
                 .map((i) => i.name)

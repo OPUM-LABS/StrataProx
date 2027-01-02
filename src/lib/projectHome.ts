@@ -45,6 +45,8 @@ export type HomeItem =
   | { kind: 'warning'; finding: Finding }
   /** The deployment plan has something left; its own guide says what. */
   | { kind: 'plan' }
+  /** Ordered for the open change, and not here yet. */
+  | { kind: 'parcels'; left: number; of: number }
   /** The documents were filed before this change. */
   | { kind: 'refile'; change: string }
   /** A change was cancelled, and some of its steps are still done on the servers. */
@@ -87,6 +89,8 @@ export interface HomeInput {
   planLeft: boolean;
   /** The last change since the documents were filed. */
   refile?: string | undefined;
+  /** What was ordered for the open change: pieces, and those that have come. */
+  parcels?: { pieces: number; came: number } | undefined;
   half?: readonly HomeItem[];
   design: readonly OpenItem[];
   /** What the design check counts, as on its own page. */
@@ -105,6 +109,7 @@ export interface Home {
 const quiet = (i: HomeItem): boolean =>
   (i.kind === 'findings' && i.critical === 0) ||
   i.kind === 'loss' ||
+  i.kind === 'parcels' ||
   (i.kind === 'round' && !!i.round.waits);
 
 /** What was begun and is not finished, though nothing is open (lib/unfinished.ts). */
@@ -181,6 +186,7 @@ function homeItems(p: HomeInput): HomeItem[] {
     ...changes.filter((r) => !r.repair).map(round),
     ...behind.map(round),
     ...plan,
+    ...(p.parcels && p.parcels.came < p.parcels.pieces ? [{ kind: 'parcels', left: p.parcels.pieces - p.parcels.came, of: p.parcels.pieces } as const] : []), // prettier-ignore
     ...(p.refile === undefined ? [] : [{ kind: 'refile', change: p.refile } as const]),
     ...lines('week'),
     ...(p.doubt ? [] : p.warnings.map((finding): HomeItem => ({ kind: 'warning', finding }))),
@@ -205,6 +211,8 @@ export type HomeEvent = {
   | { kind: 'changeBegun' | 'changeWaits'; name: string }
   /** A server failed, between two reads; `at` is the later one. */
   | { kind: 'serverFailed'; name: string; from: string }
+  /** It answered again, at the latest then. */
+  | { kind: 'serverBack'; name: string }
   /** `half`: the old server still has to leave, in a change of its own. */
   | { kind: 'changeDone'; name: string; half?: true }
   | { kind: 'changeLeft'; name: string; steps: number }
@@ -227,13 +235,21 @@ function failures(p: ProjectData): HomeEvent[] {
   const { config, servers } = runningState(p);
   const replaced = p.change?.failed && p.change.repair?.kind === 'server' ? { node: p.change.repair.node, failed: p.change.failed, before: p.change.before } : null; // prettier-ignore
   const out1 = new Set([p.updateRound ? currentServer(p.updateRound) : null, replaced?.node]);
+  // Those that are over as well: each is kept with its server (round 32).
+  const over = Object.values(p.servers ?? {}).flatMap(
+    (f) =>
+    (f.outages ?? []).flatMap((o): HomeEvent[] => (o.back ? [of(f.host, o), { kind: 'serverBack', at: o.back, name: f.host, who: '' }] : [])), // prettier-ignore
+  );
   return [
+    ...over,
     ...allNodes(config).flatMap((n) => {
       const f = out1.has(n.index) ? null : failedBetween(config, servers, n.index);
       return f ? [of(n.hostname, f)] : [];
     }),
     ...(replaced ? [of(nodeInfo(replaced.before, replaced.node).hostname, replaced.failed)] : []),
-    ...(p.history ?? []).flatMap((h) => (h.failed && h.replaced ? [of(h.replaced.host, h.failed)] : [])),
+    ...(p.history ?? []).flatMap((h) =>
+      h.failed && h.replaced ? [of(h.replaced.host, h.failed)] : [],
+    ),
   ];
 }
 
@@ -296,7 +312,8 @@ export const newestFirst = (list: readonly HomeEvent[]): HomeEvent[] =>
     .sort((a, b) => b.day.localeCompare(a.day) || time(b.e) - time(a.e) || b.i - a.i)
     .map((x) => x.e);
 /** What was edited is told once for the day: its last time says nothing of the rest. */
-const time = (e: HomeEvent): number => (e.at.length === 10 || e.kind === 'edited' ? 0 : Date.parse(e.at) || 0); // prettier-ignore
+// The project was begun before everything that happened in it, also on its first day.
+const time = (e: HomeEvent): number => (e.kind === 'created' ? -1 : e.at.length === 10 || e.kind === 'edited' ? 0 : Date.parse(e.at) || 0); // prettier-ignore
 
 // ------------------------------------------------------ who changed what, day by day
 

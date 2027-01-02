@@ -588,7 +588,8 @@ export const guests: Translation<typeof en> = {
       byHand: 'Oder schreib, wo sie liegt',
       byHandHint:
         'Speicher, `:iso/` und der Name der Datei, z. B. local:iso/windows-server-2025.iso',
-      driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso',
+      driversHint:
+        'Die Datei virtio-win.iso vom Fedora-Projekt: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso',
       unread:
         'Noch kein Server hat gesagt, welche ISO-Dateien es gibt. Leg die Datei auf einen: Klick in Proxmox VE auf einen Server, dann auf seinen Speicher „local“ → ISO-Images → Hochladen oder Von URL herunterladen. Dann lies die Server neu und wähl sie hier.',
     },
@@ -989,6 +990,8 @@ export const guests: Translation<typeof en> = {
       cpu: (type) => `Sehr alter CPU-Typ: ${type}.`,
     },
     problems: {
+      storageElsewhere: (storage, host, on) =>
+        `Den Speicher ${storage} gibt es nur auf ${on}, und dieser läuft auf ${host}: Verschieb ihn zuerst dorthin, oder wähle einen Speicher, den ${host} hat.`,
       name: (id) => `Gast ${id} hat denselben Namen.`,
       address: (ip, name) => `${name} nutzt die Adresse ${ip} schon.`,
       storage: (id) => `Den Speicher ${id} gibt es im Plan nicht.`,

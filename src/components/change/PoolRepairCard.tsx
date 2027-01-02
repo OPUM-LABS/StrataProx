@@ -17,10 +17,12 @@ import { inputClass } from '../ui/Field.tsx';
 /** A disk of a ZFS pool beside the system: what lies on it, and the way to its steps. */
 export function PoolRepairCard({
   node,
+  named: poolNamed,
   onStart,
 }: {
-  /** The server a link names. */
+  /** The server a link names, and its pool. */
   node?: number;
+  named?: string | undefined;
   /** Runs the start, and shows the page from its top. */
   onStart: (start: () => void) => void;
 }) {
@@ -35,7 +37,7 @@ export function PoolRepairCard({
   const [chosen, setChosen] = useState<string | null>(null);
   const heading = useId();
   const named = allNodes(nodes).find((n) => n.index === node)?.hostname;
-  const pool = pools.find((p) => p.key === chosen) ?? pools.find((p) => p.host === named) ?? pools[0]; // prettier-ignore
+  const pool = pools.find((p) => p.key === chosen) ?? pools.find((p) => p.host === named && p.name === poolNamed) ?? pools.find((p) => p.host === named) ?? pools[0]; // prettier-ignore
   const guests = useProject((s) => s.guests);
   /** What the read says is from before the repair. */
   const done = useProject((s) => {

@@ -231,6 +231,8 @@ export function goHome(
   templates: readonly { id: number; name: string }[],
   replicated: boolean,
   locale: Locale,
+  /** Those HA looks after: without a rule they stay where they are (round 32). */
+  watched: readonly LiveGuest[] = [],
 ) {
   const x = MESSAGES[locale].engine.change.repair;
   const disks = replicated ? ' --with-local-disks' : '';
@@ -248,6 +250,8 @@ export function goHome(
             const how = g.type === 'vm' ? ` --online${disks}` : ' --restart';
             return `${toolOf(g)} migrate ${g.id} ${host}${g.running ? how : ''}${g.name ? `   # ${g.name}` : ''}`;
           })),
+      ...(watched.length > 0 ? [`# ${x.homeWatched}`] : []),
+      ...watched.map((g) => `ha-manager migrate ${g.type === 'vm' ? 'vm' : 'ct'}:${g.id} ${host}${g.name ? `   # ${g.name}` : ''}`), // prettier-ignore
       ...templates.map((x) => `qm migrate ${x.id} ${host}   # ${MESSAGES[locale].engine.change.names.template(x.name)}`), // prettier-ignore
     ],
   };

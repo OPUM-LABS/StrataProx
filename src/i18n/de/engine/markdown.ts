@@ -17,7 +17,8 @@ export const markdown: Translation<typeof en> = {
       emergency: 'was zu tun ist, wenn etwas ausfällt; zum Ausdrucken',
       pictures: 'die Übersicht und die Topologie',
       network: 'IP-Adressen und Switch-Ports als Tabellen',
-      change: 'der Plan der offenen Änderung, mit seinen Dateien und dem, was zu bestellen ist',
+      change:
+        'der Plan der offenen Änderung, mit seinen Dateien und dem, was noch zu bestellen ist',
       collector: 'liest die Server; es ändert nichts',
       project: 'das Projekt, um es wieder in StrataProx zu öffnen',
     },
@@ -26,6 +27,7 @@ export const markdown: Translation<typeof en> = {
     folder: 'uebergabe',
     readme: '0-zuerst-lesen',
     files: {
+      page: '0-zusammenfassung',
       overview: '1-ueberblick',
       design: '2-technisches-konzept',
       full: '3-vollstaendige-dokumentation',
@@ -36,6 +38,7 @@ export const markdown: Translation<typeof en> = {
     configuration: 'konfiguration',
     generated: (app, date) => `Übergabepaket, erstellt mit ${app} am ${date}`,
     what: {
+      page: 'die ganze Installation auf einer Seite, für alle, die entscheiden',
       overview: 'die Installation in einfachen Worten, für die Geschäftsleitung',
       design: 'Netzwerk, Adressen, Ports und Prüfungen, für das IT-Team',
       full: 'alles in einem Dokument, mit allen Routinen',

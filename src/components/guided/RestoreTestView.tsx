@@ -189,9 +189,9 @@ function Choose({
   const { guest } = c;
   const known = volumeOf(c);
   const volume = typed?.guest === guest.id ? typed.volume.trim() : known;
-  const storages = targetStorages(config, guests, guest);
+  const storages = targetStorages(config, guests, guest, servers);
   const storage = target && storages.includes(target) ? target : (storages[0] ?? '');
-  const room = roomiest(config, servers, guest.memoryGb);
+  const room = roomiest(config, servers, guest.memoryGb, storage);
   const day = (iso: string) =>
     new Date(`${iso}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' });
   const about = (x: Candidate) =>
@@ -392,7 +392,8 @@ function Restore({ test, onNext, back }: PartProps) {
         </div>
       </RunStep>
       {/* Where StrataProx restores it, it looks at the clock itself. */}
-      {(!jobs || done || failed) && (
+      {done && test.minutes !== null && <p className="text-sm">{t.measured(test.minutes)}</p>}
+      {(!jobs || done || failed) && !(done && test.minutes !== null) && (
         <Field label={t.minutes} hint={t.minutesHint}>
           {(id) => (
             <input

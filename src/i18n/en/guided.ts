@@ -466,7 +466,7 @@ export const guided = {
       unread: (host: string) =>
         `${host} answers, but what it says about itself cannot be used, so StrataProx does not know whether it is well.`,
       stillOff: (host: string) =>
-        `${host} does not answer yet: switch it on, wait until it has started, and read again.`,
+        `${host} did not answer at the last read. If it is on by now, read again; if not, switch it on and wait until it has started.`,
       notReadWork: 'The server was not read since your work.',
       updated: 'No update waits any more.',
       left: (n: number) => (n === 1 ? '1 update still waits.' : `${n} updates still wait.`),
@@ -763,6 +763,7 @@ export const guided = {
       check:
         'The last command shows its settings. Every line that begins with net has to end in link_down=1.',
       minutes: 'Minutes the restore took',
+      measured: (n: number) => `The restore took ${n} min.`,
       minutesHint: 'Optional. Good to know for the day it counts.',
       doneByHand: 'I restored it by hand, and it is cut off',
       done: 'Restored and cut off',
@@ -786,7 +787,7 @@ export const guided = {
       who: 'Done by',
       done: 'Deleted: record the test',
       sure: (id: number, host: string) =>
-        `StrataProx has not deleted the copy ${id} on ${host}. Is it really gone? If not, it takes room, and the next backup includes it.`,
+        `StrataProx has not deleted the copy ${id} on ${host}. Is it really gone? If not, it takes room, and a backup job for all guests includes it.`,
       log: (guest: string, minutes: string) =>
         minutes ? `${guest}, restored in ${minutes} minutes` : guest,
     },

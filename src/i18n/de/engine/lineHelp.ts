@@ -18,6 +18,11 @@ export const lineHelp: Translation<typeof en> = {
         'Er war da, als sein Server ausfiel, und ist seither auf keinem Server. Seine Disks liegen vielleicht nur auf dem alten.',
       todo: 'Mach mit der Reparatur weiter: Ein Schritt davon holt ihn zurück. Schliess die Änderung nicht vorher ab.',
     },
+    moveLate: {
+      means:
+        'Diese VMs sollten an einem Abend umziehen, der vorbei ist, und laufen noch auf der alten Plattform.',
+      todo: 'Gib ihnen einen anderen Abend, oder zieh sie jetzt um, unter VMware / Hyper-V.',
+    },
     guestsGone: {
       means:
         'Beim letzten Lesen waren die meisten Gäste nirgends zu finden. Entweder wurden sie gelöscht, oder die Server haben nicht vollständig geantwortet, etwa weil ihr Cluster-Dateisystem hängt.',

@@ -1,3 +1,9 @@
+import { spawnSync } from 'node:child_process';
+import { againstDisk, diskRulesOf, swapNews } from '../src/engine/diskRoles.ts';
+import { illPools } from '../src/engine/poolRepair.ts';
+import { toHash } from '../src/lib/hashNav.ts';
+import { lineGo } from '../src/lib/lineHelpGo.ts';
+import { parseHash } from '../src/lib/routes.ts';
 import { putBack } from '../src/engine/putBack.ts';
 import { describe, expect, it } from 'vitest';
 import { buildChangePlan } from '../src/engine/changePlan.ts';
@@ -137,5 +143,107 @@ describe('a cancelled change of a Ceph disk', () => {
     expect(putBack(h, read(after, [[4, true], [6, true]]))).toBe(false); // prettier-ignore
     // Read before it was cancelled: that says nothing.
     expect(putBack(h, read('2027-01-01T09:00:00Z', [[4, true], [5, true], [6, true]]))).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('round 32', () => {
+  const system = (f: ServerFacts) => {
+    const add = (name: string, serial: string) => f.disks.push({ ...structuredClone(f.disks[0]!), name, serial, used: true }); // prettier-ignore
+    add('sdy', `SYS-${f.host}-1`);
+    add('sdz', `SYS-${f.host}-2`);
+    f.diskUse = [...(f.diskUse ?? []), { kind: 'system', name: 'rpool', storages: [], disks: ['sdy', 'sdz'] } as never]; // prettier-ignore
+    f.zfs = [{ name: 'rpool', well: true } as never];
+  };
+  const ill = (f: ServerFacts) => void (f.zfs = [{ name: 'rpool', well: false } as never]);
+  const copyBlock = (t: ReturnType<typeof begun>, servers: ReturnType<ReturnType<typeof begun>['read']>) =>
+    t.plan(servers).change.find((x) => x.id.endsWith('.boot.copy'))!.commands!; // prettier-ignore
+
+  it('the block that copies the system writes on no disk once the new one is in the mirror', () => {
+    const t = begun({ kind: 'boot-disk', node: 1 }, system);
+    const servers = t.read((f) => {
+      if (!host(f, 'pve1')) return;
+      f.disks.find((d) => d.name === 'sdz')!.serial = 'NEW-1';
+      f.diskUse!.find((u) => u.kind === 'system')!.disks = ['sdy'];
+    });
+    const block = copyBlock(t, servers);
+    /** Every line by itself, as in a terminal: one that fails does not stop the next. */
+    const run = (mirror: string) => {
+      const tools = `
+        ls() { echo "/dev/disk/by-id/ata-NEW-1"; echo "/dev/disk/by-id/ata-SYS-pve1-1"; }; readlink() { echo /dev/sdz; }; lsblk() { :; }
+        sgdisk() { echo "WRITES $*"; }
+        zpool() { if [ "$1" = status ]; then printf '%b' '${mirror}'; else echo "ZPOOL $*"; fi; }`;
+      const lines = block.split('\n').map((l) => `eval ${JSON.stringify(l).replace(/\$/g, '\\$').replace(/`/g, '\\`')}`); // prettier-ignore
+      // The last guard ends a script; in a terminal it only ends its own line.
+      return spawnSync('bash', ['-c', `${tools}\n${lines.join('\n')}\ntrue`]).stdout.toString(); // prettier-ignore
+    };
+    const row = (name: string, state: string) => `\\t    ${name}  ${state}  0  0  0\\n`;
+    const first = run(row('/dev/sdy3', 'ONLINE') + row('sdq3', 'OFFLINE'));
+    expect(first.match(/WRITES/g)).toHaveLength(2);
+    expect(first).toContain('ZPOOL replace -f rpool sdq3');
+    // Pasted again: it is in the mirror, also while ZFS still copies and the old one stands there.
+    expect(run(row('/dev/sdy3', 'ONLINE') + row('/dev/sdz3', 'ONLINE'))).not.toContain('WRITES');
+    expect(run(row('sdq3', 'OFFLINE') + row('/dev/sdz3', 'ONLINE'))).not.toContain('WRITES');
+  });
+
+  it('a mirror that is still broken proves no copy, and no healthy cluster', () => {
+    const t = begun({ kind: 'boot-disk', node: 1 }, system);
+    const put = (f: ServerFacts) => host(f, 'pve1') && void (f.disks.find((d) => d.name === 'sdz')!.serial = 'NEW-1'); // prettier-ignore
+    expect(t.proven(t.read(put))).toContain('change.repair.pve1.boot.copy');
+    expect(t.proven(t.read((f) => (put(f), ill(f))))).not.toContain('change.repair.pve1.boot.copy');
+    const other = begun({ kind: 'osd', node: 1 }, system);
+    const after = (servers: ReturnType<typeof other.read>) => {
+      const s = other.s();
+      const plan = other.plan(servers);
+      return provenSteps(plan, s.change!, s.config, servers, () => true, Date.parse(LATER), 'en', other.p.guests).some((k) => k.startsWith('change.after.health')); // prettier-ignore
+    };
+    expect(after(other.read((f) => void (f.host === 'pve2' && ill(f))))).toBe(false);
+  });
+
+  it('each red line of a pool leads to that pool on that server', () => {
+    const t = begun({ kind: 'osd', node: 1 }, system);
+    const servers = t.read((f) => void (f.host === 'pve2' && ill(f)));
+    const [line] = illPools(Object.values(servers), 'en');
+    expect(lineGo(line!, t.p.config, undefined)).toMatchObject({ route: { view: 'change', repair: { kind: 'boot-disk', node: 2 } } }); // prettier-ignore
+    const pool = { ...line!, host: 'pve1', pools: ['tank'] };
+    const go = lineGo(pool, t.p.config, undefined) as { route: Parameters<typeof toHash>[0] };
+    expect(parseHash(toHash(go.route))).toEqual({ view: 'change', repair: { kind: 'pool-disk', node: 1, pool: 'tank' } }); // prettier-ignore
+  });
+
+  it('a disk that was swapped before the change was begun is the new one', () => {
+    const t = begun({ kind: 'boot-disk', node: 1 }, (f) => {
+      system(f);
+      if (f.host !== 'pve1') return;
+      const d = f.disks.find((x) => x.name === 'sdz')!;
+      d.serial = 'NEW-1';
+      d.used = false;
+      f.diskUse!.find((u) => u.kind === 'system')!.disks = ['sdy'];
+    });
+    const servers = t.read();
+    expect(t.proven(servers)).toEqual(['change.repair.pve1.boot.swap']);
+    expect(copyBlock(t, servers)).toContain('grep -m1 NEW-1');
+    const rules = diskRulesOf(t.s().change!, 'pve1', servers)!;
+    expect(againstDisk('NEW-DISK', '/dev/disk/by-id/ata-NEW-1', rules, {}, 'en')).toBe('');
+  });
+
+  it('what a repair in between has replaced, the change that waited does not want back', () => {
+    const t = begun({ kind: 'osd', node: 1 }, system);
+    t.s().startRepair('Boot disk', { kind: 'boot-disk', node: 1 });
+    const servers = t.read((f) => host(f, 'pve1') && void (f.disks.find((d) => d.name === 'sdz')!.serial = 'NEW-1')); // prettier-ignore
+    for (const [n, f] of Object.entries(servers)) t.s().storeServer(Number(n), f);
+    t.s().finishChange('Before');
+    const { change } = t.s();
+    expect(change?.repair?.kind).toBe('osd');
+    expect(swapNews(change!, t.s().servers['1'], 'en').wrong).toEqual([]);
+    expect(change!.disksWere!.filter((d) => d.serial === 'NEW-1')).toHaveLength(1);
+    // And it is known as one of ours, whoever looks for a foreign disk.
+    expect(t.s().servers['1']!.ours).toEqual(['NEW-1']);
+  });
+
+  it('cancelled after the disk was taken offline, it says how it goes back', () => {
+    const t = begun({ kind: 'boot-disk', node: 1 }, system);
+    const undo = (servers: ReturnType<typeof t.read>) =>
+      undoOf(t.s().change!, [], servers).join('\n');
+    expect(undo(t.read(ill))).toContain('zpool online rpool');
+    expect(undo(t.read())).toBe('');
   });
 });

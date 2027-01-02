@@ -45,6 +45,8 @@ export const verify = {
     storage: (real: string, planned: string) => `goes to ${real || '–'}, planned to ${planned}`,
     keep: (real: string, planned: string) => `keeps ${real}, planned ${planned}`,
   },
+  sizeApart: (id: string, real: string, design: string) =>
+    `The servers say ${id} holds ${real}, the design works out ${design} from its disks. Find out which is right before you plan with it: “ceph df” on a server, and the disks under Design → Storage`,
   vnets: 'Every VNet is there',
   vnetsMore: (ids: string) =>
     `On the servers and not in the design: the VNet ${ids}. Take it out there (Datacenter → SDN → VNets, then “Apply”), or add it to the design`,

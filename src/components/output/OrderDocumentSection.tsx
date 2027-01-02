@@ -1,3 +1,4 @@
+import { KeptText } from '../ui/KeptText.tsx';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import { customerOfProject } from '../../lib/paperCustomer.ts';
@@ -45,14 +46,12 @@ export function OrderDocumentSection({
   const area = (key: 'address' | 'note', label: string, max: number) => (
     <Field label={label}>
       {(id) => (
-        <textarea
+        <KeptText
           id={id}
           rows={3}
           maxLength={max}
-          defaultValue={delivery[key] ?? ''}
-          key={delivery[key] ?? ''}
-          onBlur={(e) => set({ [key]: e.target.value.trim().slice(0, max) })}
-          className={inputClass}
+          value={delivery[key] ?? ''}
+          onSave={(text) => set({ [key]: text.slice(0, max) })}
         />
       )}
     </Field>
@@ -60,7 +59,11 @@ export function OrderDocumentSection({
   const { activeId } = useLibraryIndex();
   const access = useAccess();
   return (
-    <FormSection id="order-document" title={o.document} description={rest ? o.documentRest : sent ? o.documentSent : o.documentText}>
+    <FormSection
+      id="order-document"
+      title={o.document}
+      description={rest ? o.documentRest : sent ? o.documentSent : o.documentText}
+    >
       <PanelRow bare note={o.sharedNote}>
         <Field label={o.orders}>
           {(id) => (

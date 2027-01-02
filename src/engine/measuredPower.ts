@@ -16,7 +16,9 @@ const sameMachine = (a: ServerFacts, b: ServerFacts) =>
  * the installer ISO saw of its RAID controller.
  */
 export function keepKnown(before: ServerFacts | undefined, now: ServerFacts): ServerFacts {
-  const next = keepPower(before, now);
+  const power = keepPower(before, now);
+  // What no read tells anew goes along, as long as it is the same machine.
+  const next = before && (before.ours || before.outages) && sameMachine(before, now) ? { ...power, ...(before.ours && { ours: before.ours }), ...(before.outages && { outages: before.outages }) } : power; // prettier-ignore
   // Nothing about cards in it: that is no news about the controller.
   const silent = !now.raid && !now.devices;
   const told = before && (before.raid ?? (before.devices ? [] : undefined));

@@ -18,6 +18,8 @@ export interface SheetCell {
   value?: string | number;
   /** Without the `=`; Excel works it out when it opens the file. */
   formula?: string;
+  /** What the formula gives now: a preview in a mail or on a phone does not work it out. */
+  result?: number;
   style?: SheetStyle;
 }
 export interface SheetRow {
@@ -98,7 +100,8 @@ export function xlsx(sheet: Sheet, now: Date = new Date()): Uint8Array {
   const cell = (c: SheetCell | undefined, ref: string): string => {
     const style = c?.style ?? under.get(ref);
     const at = `r="${ref}"${style ? ` s="${STYLES.indexOf(style)}"` : ''}`;
-    if (c?.formula) return `<c ${at}><f>${escapeXml(c.formula)}</f></c>`;
+    if (c?.formula)
+      return `<c ${at}><f>${escapeXml(c.formula)}</f>${c.result === undefined ? '' : `<v>${c.result}</v>`}</c>`;
     if (typeof c?.value === 'number') return `<c ${at}><v>${c.value}</v></c>`;
     if (c?.value)
       return `<c ${at} t="inlineStr"><is><t${/^\s|\s$|\n/.test(c.value) ? ' xml:space="preserve"' : ''}>${escapeXml(c.value)}</t></is></c>`;

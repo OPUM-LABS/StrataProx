@@ -192,7 +192,8 @@ export function diskPurpose(
   const u = f.diskUse?.find((x) => x.disks.includes(disk));
   if (!u) return '';
   if (u.kind === 'system') return system;
-  if (u.kind === 'ceph' && odd && osds && u.disks.length > osds) return odd;
+  const ours = f.disks.some((d) => d.name === disk && f.ours?.includes(d.serial.trim()));
+  if (u.kind === 'ceph' && odd && osds && u.disks.length > osds && !ours) return odd;
   return u.storages.join(', ') || placeName(u);
 }
 
@@ -229,7 +230,7 @@ export function strangeDisks(
     const own = osds || ((node) => (node && hasCeph(config) ? osdLayout(config, node).osdsPerNode : 0))(allNodes(config).find((n) => n.hostname === f.host)?.index); // prettier-ignore
     const other = rest.filter((d) => !ceph.includes(d));
     return [
-      ...(own > 0 && ceph.length > own ? [{ host: f.host, disks: ceph, ceph: true }] : []),
+      ...(own > 0 && ceph.length > own ? [{ host: f.host, disks: ceph.filter((d) => !f.ours?.includes(d.serial.trim())), ceph: true }] : []), // prettier-ignore
       ...(other.length > 0 ? [{ host: f.host, disks: other, ceph: false }] : []),
     ];
   });

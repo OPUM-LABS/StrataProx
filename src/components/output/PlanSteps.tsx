@@ -127,6 +127,13 @@ function PlanStepItem({
 }) {
   const t = useT();
   const id = `plan-${step.key}`;
+  /** Written switched off, and on since: whoever takes over reads this step first (round 32). */
+  const nowOn = useProject(
+    (s) =>
+      step.id === 'security.firewall' &&
+      (s.checklistState['operate.firewall-on'] === true ||
+        Object.values(s.servers).some((f) => f.firewall?.on)),
+  );
   const later = turn === 'later' && !done;
   // What a script did stays a record; what a person ticked, that person can take back.
   const handedOver = useProject(isHandedOver);
@@ -180,6 +187,7 @@ function PlanStepItem({
         {done && against && (
           <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{against}</p>
         )}
+        {nowOn && <p className="text-sm font-medium">{t.output.view.firewallSince}</p>}
         <StepBody step={step} />
       </FormSection>
     </li>

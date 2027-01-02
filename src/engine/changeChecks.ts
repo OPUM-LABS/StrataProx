@@ -1,3 +1,5 @@
+import { illPools } from './poolRepair.ts';
+import { watchedSince } from './haChoice.ts';
 import { reachedByOthers } from './serverLoss.ts';
 import { jobsApart } from './jobsApart.ts';
 import { diskStep, repairProof } from './repairProof.ts';
@@ -525,7 +527,9 @@ export function provenSteps(
     }
     if (/(?:^|\.)ha\.resources$/.test(m)) {
       const wanted = vms.filter((g) => !g.draft && g.ha && guests?.some((l) => l.id === g.id));
-      return wanted.length > 0 && wanted.every((g) => guests!.find((l) => l.id === g.id)?.check?.ha === true); // prettier-ignore
+      const { off } = watchedSince(change.guests ?? [], vms);
+      const is = (g: Guest) => guests?.find((l) => l.id === g.id)?.check?.ha;
+      return wanted.length + off.length > 0 && wanted.every((g) => is(g) === true) && off.every((g) => is(g) !== true); // prettier-ignore
     }
     if (nodes.every((n) => reads[String(n.index)])) {
       const shown = VERIFIED.find((k) => m === k || m.endsWith(`.${k}`));
@@ -574,7 +578,13 @@ export function provenSteps(
   if (plan.change.every((s) => done(s) || out.includes(s.key)))
     for (const s of plan.after) {
       // Whether a server starts from its new disk no read tells, and this step asks for it as well.
-      if (s.id === 'change.after.health' && change.repair?.kind !== 'boot-disk' && allPass(healthLines(target, fresh, locale))) // prettier-ignore
+      if (
+        s.id === 'change.after.health' &&
+        change.repair?.kind !== 'boot-disk' &&
+        illPools(Object.values(fresh), locale).length === 0 &&
+        allPass(healthLines(target, fresh, locale))
+      )
+        // prettier-ignore
         out.push(s.key);
       if (
         s.id === 'change.after.verify' &&

@@ -7,7 +7,7 @@ import { orderBefore } from '../model/serverOrder.ts';
 import type { ChangeItem } from './changePlan.ts';
 import { roomName, siteOf, siteRoom, type Room } from '../model/derive.ts';
 import { nameableDevices } from '../model/naming.ts';
-import { deviceList } from './deviceList.ts';
+import { deviceLabel, deviceList } from './deviceList.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { sameMain } from './storageChange.ts';
@@ -93,7 +93,7 @@ export function changePicture(
       ...allNodes(c).map((n) => [`server-${n.index}`, [n.hostname, siteRoom(siteOf(c, n.index))]] as const), // prettier-ignore
       ...deviceList(c, locale).flatMap(({ key, name }) => {
         const room = nameableDevices(c).find((d) => d.key === key)?.room;
-        return room ? [[key, [name, room]] as const] : [];
+        return room ? [[key, [name || deviceLabel(c, key, locale), room]] as const] : [];
       }),
     ]);
   const [stood, stands] = [places(before), places(target)];

@@ -1,3 +1,4 @@
+import type { CheckLine } from './verifyServers.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -32,6 +33,17 @@ export interface DataPool {
   storages: readonly string[];
   /** Its disks that report trouble themselves. */
   suspects: PoolDisk[];
+}
+
+/** What ZFS calls in trouble: one line for each server, the pool of the system included. */
+export function illPools(reads: readonly ServerFacts[], locale: Locale): CheckLine[] {
+  const t = MESSAGES[locale].output.operation;
+  return reads.flatMap((f) => {
+    const bad = (f.zfs ?? []).filter((p) => !p.well).map((p) => p.name);
+    if (bad.length === 0) return [];
+    const names = bad.map((p) => (p === SYSTEM_POOL ? t.systemPool(p) : p)).join(', ');
+    return [{ state: 'fail', help: 'zfs', host: f.host, pools: bad, text: t.zfsBad(f.host, names) }]; // prettier-ignore
+  });
 }
 
 /** The data pools of all servers read, those in trouble first. */
@@ -96,7 +108,7 @@ export function poolSteps(pool: DataPool, locale: Locale): PoolStep[] {
       ...{ id: 'swap', title: t.swapTitle, detail: t.swap },
       commands: [
         t.onHost(host),
-        `zpool offline ${name} <OLD-DISK>   ${t.offline}`,
+        `[ "$(hostname)" = ${host} ] && zpool offline ${name} <OLD-DISK>   ${t.offline}`,
         t.swapNow,
         `ls -l /dev/disk/by-id/ | grep -v part   ${t.id}`,
       ],

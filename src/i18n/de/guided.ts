@@ -469,7 +469,7 @@ export const guided: Translation<typeof en> = {
       unread: (host) =>
         `${host} antwortet, aber was er über sich sagt, ist nicht brauchbar. StrataProx weiss darum nicht, ob er gesund ist.`,
       stillOff: (host) =>
-        `${host} antwortet noch nicht: Schalte ihn ein, warte, bis er gestartet ist, und lies neu.`,
+        `${host} hat beim letzten Lesen nicht geantwortet. Ist er inzwischen ein, lies neu; sonst schalte ihn ein und warte, bis er gestartet ist.`,
       notReadWork: 'Der Server wurde seit deiner Arbeit nicht gelesen.',
       updated: 'Kein Update wartet mehr.',
       left: (n) => (n === 1 ? '1 Update wartet noch.' : `${n} Updates warten noch.`),
@@ -770,6 +770,7 @@ export const guided: Translation<typeof en> = {
       check:
         'Der letzte Befehl zeigt ihre Einstellungen. Jede Zeile, die mit net beginnt, muss mit link_down=1 enden.',
       minutes: 'Minuten, die es dauerte',
+      measured: (n) => `Das Zurückspielen dauerte ${n} Min.`,
       minutesHint: 'Freiwillig. Gut zu wissen für den Tag, an dem es zählt.',
       doneByHand: 'Ich habe sie von Hand wiederhergestellt und abgeschottet',
       done: 'Wiederhergestellt und abgeschottet',
@@ -793,7 +794,7 @@ export const guided: Translation<typeof en> = {
       who: 'Erledigt von',
       done: 'Gelöscht: Test festhalten',
       sure: (id, host) =>
-        `StrataProx hat die Kopie ${id} auf ${host} nicht gelöscht. Ist sie wirklich weg? Sonst braucht sie Platz, und das nächste Backup nimmt sie mit.`,
+        `StrataProx hat die Kopie ${id} auf ${host} nicht gelöscht. Ist sie wirklich weg? Sonst braucht sie Platz, und ein Backup-Job für alle Gäste nimmt sie mit.`,
       log: (guest, minutes) =>
         minutes ? `${guest}, in ${minutes} Minuten wiederhergestellt` : guest,
     },

@@ -48,7 +48,13 @@ export const spaceText = (
   );
 
 /** What each wizard answer leads to, as outcome chips (pure; tested). */
-export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messages) {
+export function stepOutcomes(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  t: Messages,
+  /** So many guests are chosen for HA; missing = none are known. */
+  watched?: number,
+) {
   const o = t.wizard.guide.outcome;
   const d = plan.derived;
   const { cluster, network, storage, backup } = config;
@@ -77,7 +83,9 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
             ? { tone: 'warn', text: o.haLocal }
             : d.toleratedNodeFailures === 0
               ? { tone: 'warn', text: o.haNoMajority }
-              : { tone: 'good', text: o.haRestart },
+              : watched === 0
+                ? { tone: 'warn', text: o.haNobody }
+                : { tone: 'good', text: o.haRestart },
         ]
       : [{ tone: 'warn', text: o.haNeedsCluster }];
 

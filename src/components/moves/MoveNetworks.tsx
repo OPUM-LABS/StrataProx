@@ -26,6 +26,8 @@ export function MoveNetworks() {
         {old.map((name) => {
           const own = moves.filter((m) => m.oldNetwork === name);
           const chosen = new Set(own.map((m) => m.network));
+          /** Those nobody has given a network yet; the others keep what was said for each (round 32). */
+          const free = own.filter((m) => !m.network);
           const vlan = own.find((m) => m.oldVlan)?.oldVlan;
           // A bridge that passes all VLANs on has the old one, too.
           const same = vlan
@@ -48,19 +50,33 @@ export function MoveNetworks() {
                 value={chosen.size === 1 ? own[0]!.network : ''}
                 onChange={(e) => {
                   const network = e.target.value;
-                  setMoves((all) =>
-                    all.map((m) => (m.oldNetwork === name ? { ...m, network } : m)),
+                  const all1 = chosen.size === 1;
+                  const others = own.filter((m) => m.network !== network);
+                  // All of them have one already, and not the same: to change that is asked.
+                  if (!all1 && free.length === 0 && !window.confirm(t.overwrite(others.map((m) => m.name).join(', ')))) return; // prettier-ignore
+                  setMoves(
+                    (all) =>
+                    all.map((m) => (m.oldNetwork === name && (all1 || free.length === 0 || !m.network) ? { ...m, network } : m)), // prettier-ignore
                   );
                 }}
                 className={`${inputClass} w-80! max-w-full`}
               >
-                <option value="">{t.open}</option>
+                <option value="">{free.length > 0 || chosen.size < 2 ? t.open : t.several}</option>
                 {[...networks, ...same].map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.label}
                   </option>
                 ))}
               </select>
+              {chosen.size > 1 && (
+                <p className="basis-full text-slate-600 dark:text-slate-400">
+                  {own
+                    .filter((m) => m.network)
+                    .map((m) => `${m.name} → ${m.network}`)
+                    .slice(0, 6)
+                    .join('; ')}
+                </p>
+              )}
               {here && vlan && tag !== vlan && (
                 <p className="basis-full border-l-4 border-amber-500 pl-3">
                   {t.other(vlan, tag ? t.vlan(tag) : t.untagged)}

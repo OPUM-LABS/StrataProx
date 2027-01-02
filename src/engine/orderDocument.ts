@@ -51,6 +51,8 @@ export interface OrderDocument {
   money: string;
   /** For one's own company: nobody is asked anything in it. */
   priced?: true;
+  /** To the dealer, at the prices that were agreed: no question, but the order itself. */
+  agreed?: true;
 }
 
 /** What no line of the list says, and whoever orders has to know: on the page and in every file. */
@@ -80,8 +82,8 @@ export function orderDocument(
   now: Date = new Date(),
   /** What the design check calls critical: with it nobody should order yet. */
   critical: readonly string[] = [],
-  /** With the prices somebody entered: for their own company, never for a dealer. */
-  priced = false,
+  /** With the prices somebody entered: for their own company, or as the order at what was agreed. */
+  priced: boolean | 'agreed' = false,
   /** The change it is for, or that it is what an order lacks; '' = the whole design. */
   about = '',
 ): OrderDocument {
@@ -157,23 +159,29 @@ export function orderDocument(
   const day = (d: Date, timeZone?: string) =>
     new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
   return {
-    ...{ locale, title: priced ? t.titlePrices : t.title, project: config.meta.name, blocks },
+    ...{
+      locale,
+      title: priced === 'agreed' ? t.titleAgreed : priced ? t.titlePrices : t.title,
+      project: config.meta.name,
+      blocks,
+    },
     // Nobody has chosen one: then the supplier says it, and no currency is asked for by mistake.
     money: t.money(config.order?.currency ?? (priced ? 'EUR' : ''), config.order?.vat ?? 'open'),
-    ...(priced && { priced: true as const }),
+    ...(priced === true && { priced: true as const }),
+    ...(priced === 'agreed' && { agreed: true as const }),
     company: config.report.company.trim(),
     facts: (
       [
         [t.about, about],
         // Whom it goes to and what it asks of them is nothing for one's own company.
-        [t.to, priced ? undefined : to],
+        [t.to, priced === true ? undefined : to],
         [t.customer, config.report.customer.trim()],
         [t.company, config.report.company.trim()],
         [t.date, day(now)],
         [t.contact, contact],
         [t.address, address],
         [t.deliverBy, date && day(new Date(`${date}T00:00:00Z`), 'UTC')],
-        [t.note, priced ? undefined : note],
+        [t.note, priced === true ? undefined : note],
       ] as [string, string | undefined][]
     ).flatMap(([k, v]) => (v ? [[k, v]] : [])),
     // Two switches ask the same question: once is enough.
@@ -226,7 +234,13 @@ export function orderXlsx(
     merges.push(`A${rows.length}:C${rows.length}`, `D${rows.length}:F${rows.length}`);
   }
   rows.push({ cells: [] });
-  paragraph(doc.priced ? t.guidePrices(doc.money) : `${t.guide(doc.money)} ${t.check}`);
+  paragraph(
+    doc.agreed
+      ? t.guideAgreed(doc.money)
+      : doc.priced
+        ? t.guidePrices(doc.money)
+        : `${t.guide(doc.money)} ${t.check}`,
+  );
   if (doc.open.length > 0) {
     paragraph(doc.priced ? t.openOwn : t.open, 'warnHead');
     for (const o of doc.open) paragraph(`•  ${o}`, 'warn');
@@ -238,6 +252,9 @@ export function orderXlsx(
   });
   const head = rows.length;
   const yearly: number[] = [];
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  const sumOf = (every: boolean) =>
+    cents(doc.blocks.flatMap((b) => b.rows).filter((r) => !!r.yearly === every).reduce((n, r) => n + r.count * (r.price ?? 0), 0)); // prettier-ignore
   for (const b of doc.blocks) {
     wide(b.title, 'group', 21);
     for (const r of b.rows) {
@@ -254,7 +271,11 @@ export function orderXlsx(
           { value: t.swap[r.swap], style: 'cell' },
           { style: 'fill' },
           { ...(r.price !== undefined ? { value: r.price } : {}), style: 'fillPrice' },
-          { formula: `IF(I${no}="","",B${no}*I${no})`, style: 'price' },
+          {
+            formula: `IF(I${no}="","",B${no}*I${no})`,
+            ...(r.price !== undefined && { result: cents(r.count * r.price) }),
+            style: 'price',
+          },
         ],
         height:
           Math.max(
@@ -273,7 +294,7 @@ export function orderXlsx(
       cells: [
         ...Array.from({ length: 8 }, () => ({ style: 'sum' as const })),
         { value: t.sum, style: 'sum' },
-        { formula: `SUM(J${head + 1}:J${rows.length})${yearly.length > 0 ? `-SUM(${yearly.map((n) => `J${n}`).join()})` : ''}`, style: 'sum' }, // prettier-ignore
+        { formula: `SUM(J${head + 1}:J${rows.length})${yearly.length > 0 ? `-SUM(${yearly.map((n) => `J${n}`).join()})` : ''}`, result: sumOf(false), style: 'sum' }, // prettier-ignore
       ],
       height: 21,
     });
@@ -283,7 +304,7 @@ export function orderXlsx(
       cells: [
         ...Array.from({ length: 8 }, () => ({ style: 'sum' as const })),
         { value: t.sumYearly, style: 'sum' },
-        { formula: `SUM(${yearly.map((n) => `J${n}`).join()})`, style: 'sum' },
+        { formula: `SUM(${yearly.map((n) => `J${n}`).join()})`, result: sumOf(true), style: 'sum' },
       ],
       height: 21,
     });

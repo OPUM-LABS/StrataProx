@@ -1,9 +1,6 @@
-import { keepKnown } from './measuredPower.ts';
-import type { ProjectData } from '../model/schema.ts';
-import { collectorRoots, factsOf, readCollectorFile } from './collector.ts';
+import { collectorRoots, factsOf } from './collector.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { slowOsds } from './lookNow.ts';
-import { matchNode } from './serverImport.ts';
 
 /**
  * The history of the servers a self-hosted service reads every night (PLAN.md v2.0 item 4).
@@ -170,31 +167,6 @@ export function same(a: unknown, b: unknown): boolean {
     ka.length === kb.length &&
     ka.every((k) => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
   );
-}
-
-/**
- * Puts what a read found into a project: the facts of each server it knows. The plan stays as
- * it is; a server the project has no place for is left out. Null when nothing changed.
- */
-export function applyRead(project: ProjectData, text: string): ProjectData | null {
-  const servers = { ...project.servers };
-  let changed = false;
-  let { backupServer } = project;
-  for (const { parse, backup } of readCollectorFile(text)) {
-    if (backup && !same(backup, backupServer)) {
-      backupServer = backup;
-      changed = true;
-    }
-    if (!parse.ok) continue;
-    const node = matchNode(project.config, parse.value);
-    if (node === null) continue;
-    const before = servers[String(node)];
-    const read = keepKnown(before, parse.value);
-    if (before && same(before, read)) continue;
-    servers[String(node)] = read;
-    changed = true;
-  }
-  return changed ? { ...project, servers, ...(backupServer && { backupServer }) } : null;
 }
 
 export interface TrendPoint {

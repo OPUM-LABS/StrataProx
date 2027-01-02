@@ -76,7 +76,7 @@ const netIp = (net: { subnet: string }, node: { hostId: number }): string | null
   netAddress(net, node)?.split('/')[0] ?? null;
 
 /** Networks with an address of their own on the servers. */
-const ownNetworks = (plan: NetworkPlan) =>
+export const ownNetworks = (plan: NetworkPlan) =>
   plan.assignments.filter((a) => a.hostAddressed && !a.sharesAddressWith);
 
 /** Networks of VMs a firewall of its own routes, whose address in them nobody has entered. */

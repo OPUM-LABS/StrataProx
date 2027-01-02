@@ -170,7 +170,7 @@ export const health = {
     live: (n: number) => `On the running servers (${n})`,
     design: (n: number) => `In the design (${n})`,
     liveText: (day: string) =>
-      `As read on ${day}. No setting in the design repairs these. Once they are put right on the servers, the next read takes them away.`,
+      `As read on ${day}. No setting in the design repairs these. They count in the score as well, except what is broken only right now. Once they are put right on the servers, the next read takes them away.`,
     accepted: 'Accepted risks',
     acceptedText:
       'You decided to live with these. They come back when the settings behind them change. On the day to look at them again, they are a task on the Operation page.',

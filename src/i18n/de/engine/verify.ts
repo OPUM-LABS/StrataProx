@@ -45,6 +45,8 @@ export const verify: Translation<typeof en> = {
     storage: (real, planned) => `geht nach ${real || '–'}, geplant nach ${planned}`,
     keep: (real, planned) => `behält ${real}, geplant ${planned}`,
   },
+  sizeApart: (id, real, design) =>
+    `Laut den Servern fasst ${id} ${real}, die Planung errechnet ${design} aus ihren Disks. Finde heraus, was stimmt, bevor du damit planst: „ceph df“ auf einem Server, und die Disks unter Planung → Speicher`,
   vnets: 'Jedes VNet ist da',
   vnetsMore: (ids) =>
     `Auf den Servern und nicht in der Planung: das VNet ${ids}. Nimm es dort heraus (Rechenzentrum → SDN → VNets, dann „Anwenden“), oder nimm es in die Planung auf`,

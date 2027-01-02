@@ -9,11 +9,12 @@ export function useOutcomes() {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const t = useT();
+  const watched = useProject((s) => { const real = s.guests.filter((g) => !g.draft); return real.length > 0 ? real.filter((g) => g.ha).length : undefined; }); // prettier-ignore
   return useMemo(
     () => ({
-      outcomes: stepOutcomes(config, plan, t),
+      outcomes: stepOutcomes(config, plan, t, watched),
       rail: railSummaries(config, plan, t),
     }),
-    [config, plan, t],
+    [config, plan, t, watched],
   );
 }

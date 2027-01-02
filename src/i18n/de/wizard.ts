@@ -425,6 +425,10 @@ export const wizard: Translation<typeof en> = {
     each: 'Jeder Server',
     eachAria: 'Adresse jedes Servers',
     eachOob: (n) => (n === 1 ? '1 Port' : `${n} Ports`),
+    swap: (device) => `Die beiden tauschen: ${device} bekommt die andere`,
+    noOwnPort: 'Kein eigener Port',
+    ownPort: 'Ein eigener Port',
+    overOwn: 'über seine anderen Ports',
     oobAria: 'Jede Adresse der Fernwartung',
     oobPorts: 'Management-Controller und -Ports',
     serverRange: (from, to) => `Gib eine Adresse von ${from} bis ${to} ein`,
@@ -637,7 +641,8 @@ export const wizard: Translation<typeof en> = {
       quorum: (q, v) => `Quorum ${q} von ${v} Stimmen`,
       needsQdevice: 'Braucht ein QDevice',
       haNeedsCluster: 'HA braucht mindestens 2 Server',
-      haRestart: 'VMs starten in ~2 Min. auf einem anderen Server',
+      haRestart: 'VMs mit HA starten innert ~2 Min. auf einem anderen Server neu',
+      haNobody: 'HA ist ein, und noch kein Gast ist dafür gewählt',
       noHa: 'Ein ausgefallener Server stoppt seine VMs, bis du handelst',
       bonds: (n) => (n === 1 ? '1 Bond' : `${n} Bonds`),
       corosyncOwn: 'Corosync bekommt einen eigenen Port',
@@ -1591,7 +1596,8 @@ export const wizard: Translation<typeof en> = {
     vni: 'VNI',
     vlanTag: 'VLAN-Tag',
     gateway: 'Gateway',
-    gatewayIpamOnly: 'Gateway (nur für die Liste der Adressen)',
+    gatewayIpamOnly:
+      'Gateway (für die Adressliste und das SDN; der Router hat es, nicht die Server)',
     removeVnetAria: (n) => `VNet ${n} entfernen`,
   },
   backup: {
@@ -1691,6 +1697,10 @@ export const wizard: Translation<typeof en> = {
     stored: {
       now: {
         title: 'Jetzt ein Backup machen',
+        mayNotFit: (needs, free, storage) =>
+          `Es passt vielleicht nicht: Die Disks sind ${needs} gross, und ${storage} hat ${free} frei`,
+        mayNotFitText:
+          'Es zählt nur, was darauf geschrieben ist, aber ein voller Speicher beendet die Backups von allen. Sieh zuerst nach, wie viel auf den Disks belegt ist, oder schaff Platz.',
         text: 'Ohne auf den nächsten Lauf zu warten. Die VM läuft dabei weiter.',
         which: 'Von welcher?',
         choose: 'Wählen …',

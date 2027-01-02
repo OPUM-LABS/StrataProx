@@ -1,3 +1,4 @@
+import { mainBridge } from './mainBridge.ts';
 import { isWithoutCable } from '../model/noCable.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -246,7 +247,8 @@ export function bridgeTable(
 export const guestVlanRows = (config: ProjectConfig, plan: NetworkPlan, locale: Locale) =>
   guestVlans(config).map((v) => {
     const vm = trafficPorts(config, plan, locale, (x) => x).find((r) => r.a.role === 'vm');
-    return { name: v.name || `VLAN ${v.vlan}`, iface: vm?.iface ?? '—', carrier: vm?.carrier ?? '—', vlan: v.vlan, subnet: v.subnet || '—' }; // prettier-ignore
+    // Beside an SDN it is on the bridge, not in a VNet of another number (round 32).
+    return { name: v.name || `VLAN ${v.vlan}`, iface: config.network.stack === 'sdn' ? mainBridge(config) : (vm?.iface ?? '—'), carrier: vm?.carrier ?? '—', vlan: v.vlan, subnet: v.subnet || '—' }; // prettier-ignore
   });
 
 /** What a line about traffic is called; a VNet by what it is for. */

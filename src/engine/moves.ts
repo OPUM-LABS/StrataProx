@@ -539,6 +539,13 @@ export function moveCommands(
         `qm set ${id} --scsihw virtio-scsi-single --scsi1 ${store}:1`,
         [
           `qm shutdown ${id} && qm set ${id} --delete scsi1`,
+          // Every disk of it: a data disk left on the old bus stays as slow as before (round 32).
+          ...m.disks
+            .slice(1)
+            .flatMap((_, i) => [
+              `V=$(qm config ${id} | sed -n 's/^${bus}${i + 1}: \\([^,]*\\).*/\\1/p')`,
+              `[ -n "$V" ] && qm set ${id} --delete ${bus}${i + 1} && qm set ${id} --scsi${i + 1} "$V",discard=on,iothread=1,ssd=1`,
+            ]),
           `V=$(qm config ${id} | sed -n 's/^${bus}0: \\([^,]*\\).*/\\1/p')`,
           `[ -n "$V" ] && qm set ${id} --delete ${bus}0 && qm set ${id} --scsi0 "$V",discard=on,iothread=1,ssd=1 --boot order=scsi0 && qm start ${id}`,
         ].join('\n'),
@@ -611,6 +618,20 @@ export const isOver = (m: Pick<Move, 'state'>) => m.state === 'moved' || m.state
 export const notHereYet = (moves: readonly Move[], taken: ReadonlySet<number>): Move[] =>
   stillToCome(moves, taken).filter((m) => !isOver(m));
 
+/** Planned for an evening that is over, and nobody has touched them: what is left the next morning (round 32). */
+export const leftBehind = (
+  moves: readonly Move[],
+  days: readonly string[] | undefined,
+  today: string,
+): { day: string; names: string[] }[] => {
+  const by = new Map<string, string[]>();
+  for (const m of moves) {
+    const day = days?.[m.evening - 1];
+    if (m.evening > 0 && day && day < today && m.state === 'planned' && !isHalfway(m)) by.set(day, [...(by.get(day) ?? []), m.name]); // prettier-ignore
+  }
+  return [...by].map(([day, names]) => ({ day, names })).sort((a, b) => a.day.localeCompare(b.day));
+};
+
 /**
  * Those that run here already, and that no read has seen yet: whatever speaks of the guests as read
  * lacks them, and has to say so (round 30).
@@ -643,7 +664,10 @@ export function countMoves(
   const migration = { ...migrationBefore };
   delete migration.gb;
   if (!whole && migration.vms > Math.max(had, moves.length)) return migration;
-  const gb = Math.round(moves.reduce((n, m) => n + sizeGb(m), 0));
+  // To be copied still: a domain controller is built anew, and those that are here are through (round 32).
+  const gb = Math.round(
+    moves.filter((m) => !m.dc && !isOver(m)).reduce((n, m) => n + sizeGb(m), 0),
+  );
   return { ...migration, vms: moves.length, ...(gb > 0 ? { gb } : {}) };
 }
 

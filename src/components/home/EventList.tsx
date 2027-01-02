@@ -44,6 +44,11 @@ export function EventList({
         return e.changeBegun(x.name);
       case 'changeDone':
         return (x.half ? e.changeHalf : e.changeDone)(x.name);
+      case 'serverBack':
+        return e.serverBack(
+          x.name,
+          new Date(x.at).toLocaleTimeString(dates, { timeStyle: 'short' }),
+        );
       case 'serverFailed':
         return e.serverFailed(
           x.name,

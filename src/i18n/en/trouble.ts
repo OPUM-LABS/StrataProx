@@ -50,6 +50,10 @@ export const trouble = {
     'All of this on paper, for the day on which StrataProx itself is not reachable. Hang it up next to the servers.',
   what: 'What is wrong?',
   guest: {
+    serverOff: (guest: string, host: string) => `${guest} cannot start: its server ${host} is off`,
+    serverOffText: (host: string) =>
+      `Nothing that is done to it on ${host} can work now. Bring ${host} back, or the guest from its backup on another server.`,
+    serverOffGo: 'Bring it back on another server',
     title: 'One VM or container does not work',
     which: 'Which one?',
     none: 'any of them',
@@ -114,6 +118,10 @@ export const trouble = {
       `It also has ${n === 1 ? '1 snapshot' : `${n} snapshots`}. Going back to one is quick, but everything since then is lost.`,
     what: 'What do you need?',
     kinds: {
+      dead: {
+        label: 'A guest whose server is off',
+        description: 'It comes back on another server, from its backup, under another number.',
+      },
       files: { label: 'Some files or a folder', description: 'The guest goes on running.' },
       copy: {
         label: 'The guest as it was, beside the present one',
@@ -129,6 +137,19 @@ export const trouble = {
       },
     },
     steps: {
+      deadWait: (host: string) =>
+        `Can ${host} be running again soon? Then wait: the guest comes back with it as it was. What was written since the backup is lost if you restore it.`,
+      deadOn: (host: string, storage: string) =>
+        `Open the web interface of ${host}, not of the server that is off. In the list on the left, under ${host}, click the storage ${storage}, then Backups.`,
+      deadPlace: (storage: string, needs: string) =>
+        `As the storage for it choose ${storage}: there is room for its disks (${needs}).`,
+      deadTight: (storage: string, needs: string, free: string) =>
+        `Look at the storage first: the disks are ${needs}, and ${storage}, which has the most room, has ${free} free. Only what is written on them has to fit, but a storage that runs full stops the other guests as well.`,
+      deadAnywhere: 'Choose a storage that this server has, with enough room for its disks.',
+      deadId: (id: string) =>
+        `Give it a VM ID that is free, as ${id} still belongs to the server that is off. Leave “Unique” off, so that it keeps its network address, and “Start after restore” as well.`,
+      deadBack: (host: string, guest: string) =>
+        `Before ${host} is switched on again: pull its network cables, or ${guest} starts there as well and two have the same address. Then remove the one you do not need.`,
       open: (guest: string, host: string) =>
         `Open the web interface${host && ` of ${host}`}, click ${guest}, then Backup in the list beside it.`,
       storage: (storage: string) =>

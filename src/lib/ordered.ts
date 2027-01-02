@@ -50,7 +50,11 @@ export const onTheWay = (p: Partial<Pick<ProjectData, 'history' | 'handover'>>):
   (p.history ?? []).filter((h) => Object.keys(h.sent ?? {}).length > 0 && !p.handover?.points?.[arrivedKey(h)]?.settled); // prettier-ignore
 
 /** The order an open change goes by: one it took over, only when it needs something of it. */
-export const sentOf = (change: Pick<Change, 'sent' | 'sentFor'>, lines: readonly BomLine[]): Sent | undefined => // prettier-ignore
+export const sentOf = (
+  change: Pick<Change, 'sent' | 'sentFor'>,
+  lines: readonly BomLine[],
+): Sent | undefined =>
+  // prettier-ignore
   change.sentFor === undefined || lines.some((l) => l.group !== 'own' && change.sent?.[l.id])
     ? change.sent
     : undefined;
@@ -66,9 +70,43 @@ export function withoutOnTheWay(
 
 /** What these cost, as far as somebody has entered it. */
 export const costOf = (
-  list: readonly { count: number; paid?: string | undefined }[],
+  list: readonly { count: number; paid?: string | undefined; cost?: number | undefined }[],
   prices: Readonly<Record<string, number>> | undefined,
-): number => list.reduce((n, x) => n + x.count * (prices?.[x.paid ?? ''] ?? 0), 0);
+): number => list.reduce((n, x) => n + x.count * (x.cost ?? prices?.[x.paid ?? ''] ?? 0), 0);
+
+export interface ArrivalSum {
+  pieces: number;
+  came: number;
+  /** By the agreed prices, and with what was paid in the end. */
+  agreed: number;
+  total: number;
+  /** Of `total`, what has not arrived. */
+  still: number;
+  /** Something cost another price than agreed. */
+  otherPrice: boolean;
+  /** So many lines have no price at all. */
+  noPrice: number;
+}
+/** What of an order is there, what is still to come, and what it costs. */
+export function arrivals(
+  sent: Sent,
+  prices: Readonly<Record<string, number>> | undefined,
+): ArrivalSum {
+  const out = { pieces: 0, came: 0, agreed: 0, total: 0, still: 0, otherPrice: false, noPrice: 0 };
+  for (const x of Object.values(sent)) {
+    const agreed = prices?.[x.paid ?? ''];
+    const one = x.cost ?? agreed;
+    const came = Math.min(x.came ?? 0, x.count);
+    out.pieces += x.count;
+    out.came += came;
+    out.agreed += x.count * (agreed ?? 0);
+    out.total += x.count * (one ?? 0);
+    out.still += (x.count - came) * (one ?? 0);
+    if (x.cost !== undefined && x.cost !== agreed) out.otherPrice = true;
+    if (one === undefined) out.noPrice++;
+  }
+  return out;
+}
 
 export interface OrderState {
   /** Nothing is missing in it. */

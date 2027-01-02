@@ -21,7 +21,7 @@ describe('wizard outcomes', () => {
     const config = sample('ceph-3-node');
     const out = texts(config);
     expect(out.servers).toEqual(['good:Survives 1 server failure', 'neutral:Quorum 2 of 3 votes']);
-    expect(out.ha).toEqual(['good:VMs restart on another server within ~2 min']);
+    expect(out.ha).toEqual(['good:VMs with HA restart on another server within ~2 min']);
     expect(out.ports).toContain('good:Corosync gets its own port');
     // The space stands in the bar on the card of the storage.
     expect(out.primary).toEqual(['neutral:3 copies of every block']);

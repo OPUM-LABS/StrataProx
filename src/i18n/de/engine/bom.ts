@@ -323,6 +323,9 @@ export const bom: Translation<typeof en> = {
     address: 'Lieferadresse',
     deliverBy: 'Lieferung bis',
     note: 'Hinweis',
+    titleAgreed: 'Bestellung',
+    guideAgreed: (money) =>
+      `Wir bestellen die folgenden Teile zu den vereinbarten Preisen, je für ein Stück in ${money}. Eine Zeile ohne Preis ist noch zu bestätigen.`,
     titlePrices: 'Teile mit Preisen',
     about: 'Für',
     rest: (what) => `${what}: was in der Bestellung fehlt`,

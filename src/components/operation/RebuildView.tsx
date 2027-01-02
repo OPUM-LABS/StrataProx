@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { importCluster } from '../../engine/clusterImport.ts';
 import { canRestore } from '../../engine/restoreScript.ts';
 import { collectorRoots } from '../../engine/collector.ts';
-import { applyRead } from '../../engine/readHistory.ts';
+import { applyRead } from '../../engine/applyRead.ts';
 import {
   nightsOf,
   rebuildFrom,

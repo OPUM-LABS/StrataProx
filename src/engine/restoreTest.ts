@@ -1,3 +1,6 @@
+import { guestDiskGb } from './guestList.ts';
+import { storageFills } from './storageFill.ts';
+import { offNow } from './serverState.ts';
 import { hiddenIds } from './testCopy.ts';
 import {
   RestoreTestSchema,
@@ -108,7 +111,11 @@ export function testId(config: ProjectConfig, servers: Servers, guests: readonly
 }
 
 /** What each server that was read has free; null = it does not say how much it has. */
-export function freeRam(config: ProjectConfig, servers: Servers): { host: string; free: number | null }[] { // prettier-ignore
+export function freeRam(
+  config: ProjectConfig,
+  servers: Servers,
+): { host: string; free: number | null }[] {
+  // prettier-ignore
   const running = (readGuests(config, servers)?.guests ?? []).filter((g) => g.running);
   return Object.values(currentReads(servers)).map((f) => ({
     host: f.host,
@@ -125,8 +132,15 @@ export function roomiest(
   config: ProjectConfig,
   servers: Servers,
   memoryGb: number,
+  /** Only servers that have it. */
+  storage = '',
 ): { host: string; fits: boolean | null; freeGb: number | null } {
-  const best = freeRam(config, servers).sort((a, b) => (b.free ?? -Infinity) - (a.free ?? -Infinity))[0];
+  const off = offNow(servers);
+  const own = hostsOf(servers, storage);
+  // One that is off has all its memory free, and nobody restores anything on it (round 32).
+  const best = freeRam(config, servers)
+    .filter((x) => !off.has(x.host) && (own.length === 0 || own.includes(x.host)))
+    .sort((a, b) => (b.free ?? -Infinity) - (a.free ?? -Infinity))[0];
   if (!best) return { host: '', fits: null, freeGb: null };
   return {
     host: best.host,
@@ -140,10 +154,40 @@ export function targetStorages(
   config: ProjectConfig,
   guests: readonly Guest[],
   guest: LiveGuest,
+  servers: Servers = {},
 ): string[] {
   const own = guests.find((g) => g.id === guest.id)?.storage;
   const all = guestStorages(config, guest.type === 'container').map((s) => s.id);
-  return [...new Set([...(own ? [own] : []), ...all])];
+  const off = offNow(servers);
+  // On disks of a server that is off: nothing can be put there.
+  const there = (id: string) => {
+    const hosts = hostsOf(servers, id);
+    return hosts.length === 0 || hosts.some((h) => !off.has(h));
+  };
+  return [...new Set([...(own ? [own] : []), ...all])].filter(there);
+}
+
+/** The servers on whose own disks this storage is; none = all reach it, or no read tells. */
+const hostsOf = (servers: Servers, storage: string): string[] =>
+  storage ? storageFills(servers).flatMap((s) => (s.id === storage && s.host ? [s.host] : [])) : [];
+
+/** Where a guest whose server is off can be brought back: the storage with the most room, and a server that has it. */
+export function restorePlace(
+  config: ProjectConfig,
+  servers: Servers,
+  guests: readonly Guest[],
+  guest: LiveGuest,
+): { host: string; storage: string; freeGb: number | null; needsGb: number; fits: boolean } | null {
+  const planned = guests.find((g) => g.id === guest.id);
+  const needsGb = planned ? guestDiskGb(planned) : guest.diskGb;
+  const options = targetStorages(config, guests, guest, servers).flatMap((storage) => {
+    const { host } = roomiest(config, servers, guest.memoryGb, storage);
+    if (!host) return [];
+    const s = storageFills(servers).find((x) => x.id === storage && (!x.host || x.host === host));
+    return [{ host, storage, freeGb: s ? (s.totalBytes - s.usedBytes) / 2 ** 30 : null, needsGb }];
+  });
+  const best = options.sort((a, b) => (b.freeGb ?? -1) - (a.freeGb ?? -1))[0];
+  return best ? { ...best, fits: best.freeGb === null || best.freeGb >= needsGb } : null;
 }
 
 // ------------------------------------------------------------------ the commands

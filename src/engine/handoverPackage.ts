@@ -112,6 +112,7 @@ export async function handoverPackage(
 
   // The record is a document of its own here; the scripts of the setup have done their work.
   const documents: [keyof typeof t.files, Report][] = [
+    ['page', documentOf(project, 'page', {}, { locale, now, brand })],
     ['overview', documentOf(project, 'overview', { handover: false }, { locale, now, brand })],
     ['design', documentOf(project, 'design', { handover: false }, { locale, now, brand })],
     [
@@ -195,10 +196,17 @@ export async function handoverPackage(
 export const packageName = (name: string, locale: Locale): string =>
   `${fileSlug(name)}-${MESSAGES[locale].engine.markdown.package.folder}.zip`;
 
-/** What the company paid, and whom it asked, is not for the new team. */
+/**
+ * What the company paid, and whom it asked, is not for the new team: in no design the project holds,
+ * also not the one before an open change or the one that was approved (round 32).
+ */
 function withoutOwnPrices<T extends ProjectData>(project: T): T {
-  const order = { ...project.config.order };
-  delete order.prices;
-  delete order.delivery;
-  return { ...project, config: { ...project.config, order } };
+  const OWN = new Set(['prices', 'delivery', 'paid', 'cost', 'oldPerYear']);
+  const plain = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(plain)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(Object.entries(v).filter(([k]) => !OWN.has(k)).map(([k, x]) => [k, plain(x)])) // prettier-ignore
+        : v;
+  return plain(project) as T;
 }

@@ -57,6 +57,10 @@ export const trouble: Translation<typeof en> = {
     'All das auf Papier, für den Tag, an dem StrataProx selbst nicht erreichbar ist. Häng es neben die Server.',
   what: 'Was stimmt nicht?',
   guest: {
+    serverOff: (guest, host) => `${guest} kann nicht starten: Sein Server ${host} ist aus`,
+    serverOffText: (host) =>
+      `Was man auf ${host} mit ihm tun will, geht jetzt nicht. Bring ${host} zurück, oder den Gast aus seinem Backup auf einem anderen Server.`,
+    serverOffGo: 'Auf einem anderen Server zurückholen',
     title: 'Eine VM oder ein Container funktioniert nicht',
     which: 'Welcher Gast?',
     none: 'eine beliebige VM',
@@ -119,6 +123,11 @@ export const trouble: Translation<typeof en> = {
       `Es gibt auch ${n === 1 ? '1 Snapshot' : `${n} Snapshots`}. Dorthin zurück geht schnell, aber alles seither ist weg.`,
     what: 'Was brauchst du?',
     kinds: {
+      dead: {
+        label: 'Ein Gast, dessen Server aus ist',
+        description:
+          'Er kommt auf einem anderen Server zurück, aus seinem Backup, unter einer anderen Nummer.',
+      },
       files: { label: 'Einzelne Dateien oder einen Ordner', description: 'Der Gast läuft weiter.' },
       copy: {
         label: 'Den Gast von damals, neben dem heutigen',
@@ -134,6 +143,19 @@ export const trouble: Translation<typeof en> = {
       },
     },
     steps: {
+      deadWait: (host) =>
+        `Läuft ${host} bald wieder? Dann warte: Der Gast kommt mit ihm zurück, wie er war. Was seit dem Backup geschrieben wurde, ist verloren, wenn du ihn wiederherstellst.`,
+      deadOn: (host, storage) =>
+        `Öffne die Weboberfläche von ${host}, nicht die des Servers, der aus ist. Klick links in der Liste unter ${host} den Speicher ${storage} an, dann Backups.`,
+      deadPlace: (storage, needs) =>
+        `Wähle als Speicher dafür ${storage}: Dort ist Platz für seine Disks (${needs}).`,
+      deadTight: (storage, needs, free) =>
+        `Sieh zuerst nach dem Speicher: Die Disks sind ${needs} gross, und ${storage}, der am meisten Platz hat, hat ${free} frei. Es muss nur passen, was darauf geschrieben ist, aber ein voller Speicher hält auch die anderen Gäste an.`,
+      deadAnywhere: 'Wähle einen Speicher, den dieser Server hat, mit genug Platz für seine Disks.',
+      deadId: (id) =>
+        `Gib ihm eine freie VM-ID, denn ${id} gehört noch dem Server, der aus ist. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und „Start after restore“ auch.`,
+      deadBack: (host, guest) =>
+        `Bevor ${host} wieder eingeschaltet wird: Zieh seine Netzwerkkabel, sonst startet ${guest} auch dort, und zwei haben dieselbe Adresse. Entfern danach den, den du nicht brauchst.`,
       open: (guest, host) =>
         `Öffne die Weboberfläche${host && ` von ${host}`}, klick auf ${guest} und dann in der Liste daneben auf Backup.`,
       storage: (storage) =>

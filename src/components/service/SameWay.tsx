@@ -45,14 +45,20 @@ export function SameWay({
       .map((s) => s.hostname)
       .join(', ');
 
-  const steps = going.flatMap((index) => {
-    const i = state.servers.findIndex((s) => s.index === index);
-    const s = state.servers[i];
-    return s ? [{ index, next: sameStep(s, state.runs, stages[i]!, reading.includes(index), answers) }] : []; // prettier-ignore
-  });
+  const steps = going
+    .filter((g) => !stopped.includes(g))
+    .flatMap((index) => {
+      const i = state.servers.findIndex((s) => s.index === index);
+      const s = state.servers[i];
+      return s ? [{ index, next: sameStep(s, state.runs, stages[i]!, reading.includes(index), answers) }] : []; // prettier-ignore
+    });
   const over = steps.filter((x) => x.next.do === 'done' || x.next.do === 'stop');
-  const active = going.filter((g) => !over.some((x) => x.index === g));
+  const active = going.filter((g) => !stopped.includes(g) && !over.some((x) => x.index === g));
   const failed = [...stopped, ...over.filter((x) => x.next.do === 'stop').map((x) => x.index)];
+  // Once it has stopped at a server, somebody goes on there by hand: a dry run they make is no sign to go
+  // on with the real script behind it (round 32).
+  const halted = over.filter((x) => x.next.do === 'stop').map((x) => x.index);
+  if (halted.length > 0) setStopped([...stopped, ...halted]);
   const now = JSON.stringify(steps);
   useEffect(() => {
     if (!state.open) return;

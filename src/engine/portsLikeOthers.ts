@@ -1,3 +1,4 @@
+import { allNodes } from './networkRenderer.ts';
 import type { NicGroup, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { nicSpeed } from './inventory.ts';
@@ -7,9 +8,17 @@ const withGroups = (c: ProjectConfig, node: number, nicGroups: NicGroup[]): Proj
   ...c,
   network: {
     ...c.network,
-    nodePorts: { ...c.network.nodePorts, [String(node)]: { nicGroups } },
+    nodePorts: {
+      ...c.network.nodePorts,
+      ...Object.fromEntries(
+        newFrom(c, node).map((n) => [n, { nicGroups: structuredClone(nicGroups) }]),
+      ),
+    },
   },
 });
+/** The question is about the first new server, and the answer for all that come with it (round 32). */
+const newFrom = (c: ProjectConfig, node: number): string[] =>
+  allNodes(c).map((n) => String(n.index)).filter((k) => Number(k) === node || (Number(k) > node && !c.network.nodePorts?.[k])); // prettier-ignore
 
 /** With the ports the others really have. */
 export function withPortsAsRead(

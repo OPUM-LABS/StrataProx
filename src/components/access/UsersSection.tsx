@@ -234,7 +234,7 @@ export function UsersSection({
                       : (['role', 'invite', 'remove'] as const)
                     ).map((what) => (
                       <Button key={what} variant="ghost" onClick={() => start({ what, user: u })}>
-                        {t.actions[what]}
+                        {u.name === FIRST_USER ? t.actions.handOver : t.actions[what]}
                         <span className="sr-only">: {u.name}</span>
                       </Button>
                     ))}

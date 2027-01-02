@@ -70,6 +70,20 @@ export const change = {
     detail:
       'The single server becomes the first member of a cluster. Its guests stay where they are; the servers that join must have no guests.',
   },
+  maintenance: {
+    net: (subnet: string, vlan: number | null) =>
+      `# the network: ${subnet}, ${vlan === null ? 'untagged' : `VLAN ${vlan}`}`,
+    gateway: (ip: string) => `# the gateway: ${ip}`,
+    noGateway: '# the gateway: none yet; nobody routes this network in the design',
+    line: (device: string, from: string, to: string) => `# ${device}: ${from} → ${to}`,
+    unknown: 'the address it has',
+    open: 'a new one (enter it under Networking → Addresses)',
+  },
+  haGuests: {
+    title: 'Change whom high availability watches',
+    detail:
+      'These guests come under HA or leave it; what runs goes on running. Run this on any one server.',
+  },
   addServer: {
     secureTitle: (host: string) => `Secure ${host} like the other servers`,
     secureDetail:
@@ -522,7 +536,8 @@ export const change = {
             ? `Ceph disk replaced on ${host}`
             : `Boot disk replaced on ${host}`,
     failed: (from: string, until: string) => `It failed between ${from} and ${until}`,
-    disks: (out: string, come: string) => `Out: ${out || 'not read'}. In: ${come || 'none yet, as last read'}`,
+    disks: (out: string, come: string) =>
+      `Out: ${out || 'not read'}. In: ${come || 'none yet, as last read'}`,
     version: (from: number, to: number) => `Proxmox VE ${from} → ${to}`,
     also: (areas: string) => `Changed: ${areas}`,
     areas: {
@@ -663,7 +678,8 @@ export const change = {
     bootOffline: '# only if the old disk still works: before you pull it',
     bootSerial: '# its serial number, as on the label: pull this one and no other',
     bootOld: '# the part of the mirror that has failed: ZFS names it, nobody has to type it',
-    bootNoOld: 'rpool has no failed disk, look at zpool status rpool',
+    bootNoOld:
+      'rpool has no failed disk, or the new one is in it already: look at zpool status rpool',
     bootCopy: '# the partition table, from the healthy disk to the new one',
     bootGuids: '# new GUIDs for the new disk',
     bootReplace: '# ZFS copies the data to the new disk',
@@ -720,7 +736,8 @@ export const change = {
     cephDetail:
       'Its OSDs are down; Ceph marks them out by itself and makes their copies again on the other servers. Purge them only once Ceph is back to HEALTH_OK. A monitor that ran on it is removed from the monitor map and from ceph.conf.',
     purge: '# for each of its OSDs: out of Ceph, keys and CRUSH map',
-    osdOutStuck: '# they count no more; the missing copies are made once the new server has its disks',
+    osdOutStuck:
+      '# they count no more; the missing copies are made once the new server has its disks',
     monRemove: '# its monitor, if it ran one (ceph mon stat)',
     monConf: (host: string) => `# remove the [mon.${host}] section and its address in mon_host`,
     leaveTitle: (host: string) => `Remove ${host} from the cluster`,
@@ -758,6 +775,8 @@ export const change = {
       'Left as it is: nothing on it belongs to this Ceph. Only go on with it when it is empty',
     zapOdd: (there: number, had: number) =>
       `LOOK FIRST: ${there} disks carry something of Ceph, but this Ceph had only ${had} here. One that is not its own may be the only copy of something: the list above names the “cluster fsid” of each, and ceph fsid that of this cluster`,
+    oddNow:
+      '# write this down now: a Ceph disk of the dead server that is missing in this list belongs to another Ceph. After the next lines nobody can tell any more',
     oneOdd:
       'one of these belongs to another Ceph; `ceph-volume lvm list` on the server tells which:',
     oddToo: (there: number, had: number, disks: string) =>
@@ -802,6 +821,7 @@ export const change = {
     exportSystem:
       '# take the old boot disks out and keep them until every guest that was on them has a backup you have looked at',
     storageActive: '# must say active',
+    homeWatched: 'under HA: only those that no rule has brought back by itself',
     homeTitle: (host: string) => `Move the guests back to ${host}`,
     homeDetail: (host: string) =>
       `Those that were started elsewhere, once ${host} is healthy again. HA moves its own guests by itself where a rule says so. A VM moves while it runs, a container restarts.`,
@@ -962,6 +982,11 @@ export const change = {
       title: 'Remove a notification target',
       detail:
         'The rules go on to the targets that stay, then the one that is no longer planned is removed.',
+    },
+    maintenanceNet: {
+      title: 'Move the remote maintenance, one device at a time',
+      detail:
+        'The servers and their VMs go on running through all of it. In this order nobody locks themselves out:\n1. The new VLAN is on the switches, and the router knows the network (the steps about the network, before this one).\n2. Sign in to the controller of one server at its old address, and look whether its console opens: then there is a way back.\n3. Enter its new address, netmask and gateway there, and save. The page no longer answers: that is right.\n4. On the switch, put the port of this controller into the new VLAN, untagged.\n5. Open the controller at its new address, and its console. Only then the next server.\n6. The switches come last, one by one, with somebody on site or a serial cable at hand: give the switch its new address beside the old one, sign in there, and only then take the old one away and save.',
     },
     cephAlertsOff: {
       title: 'Switch off the Ceph e-mail alerts',
@@ -1358,13 +1383,13 @@ export const change = {
       'Last: once no server and no guest uses these VLANs any more, take them off the trunks to the servers.',
     sdnTitle: 'Create the SDN zone and its VNets',
     sdnDetail:
-      'Once for the whole cluster: the zone, its VNets and subnets, then applied to every server. Then move the network device of each guest from the bridge to its VNet, one guest at a time; its network is gone for a moment.',
+      'Once for the whole cluster, in the shell of any one server (in the web interface: click the server, then “Shell”): the zone, its VNets and subnets, then applied to every server. Then move the network device of each guest from the bridge to its VNet, one guest at a time; its network is gone for a moment.',
     moveGuests:
       '# then, per guest, its network device on the VNet (or in the GUI: Hardware → Network Device):',
     moveGuest: '# add all other options it has (MAC, firewall=1, rate): see qm config <VMID>',
     vnetsTitle: 'Create, change or remove the VNets',
     vnetsDetail:
-      'Once for the whole cluster, applied to every server at the end. A VNet is removed only once no guest uses it: the search before it must print nothing.',
+      'Once for the whole cluster, in the shell of any one server (in the web interface: click the server, then “Shell”), and applied to every server at the end. A VNet is removed only once no guest uses it: the search before it must print nothing.',
     vnetAdd: (id: string) => `# new VNet ${id}:`,
     vnetChange: (id: string) => `# VNet ${id} changes:`,
     subnetChange: (id: string) =>

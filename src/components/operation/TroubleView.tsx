@@ -1,3 +1,4 @@
+import { offNow } from '../../engine/serverState.ts';
 import { MovedUnread } from '../moves/MovedUnread.tsx';
 import { WereOn } from './WereOn.tsx';
 import { ArrowRight, ChevronRight, ExternalLink, Printer } from 'lucide-react';
@@ -215,7 +216,9 @@ export function TroubleView({
               {/* prettier-ignore */}
               {c.title === t.engine.report.failures.dataDisk && <BrokenPools />}
               {/* The list of each server is for paper: here one is chosen above. */}
-              <SheetBlocks blocks={c.blocks.filter((b) => b.kind !== 'list' || b.about !== 'servers')} />
+              <SheetBlocks
+                blocks={c.blocks.filter((b) => b.kind !== 'list' || b.about !== 'servers')}
+              />
             </Fold>
           ),
         )}
@@ -334,7 +337,10 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const node = serverUpdates(config, servers).find((s) => s.host === host)?.node;
-  const runs = useRunning() !== null && live && node !== undefined;
+  const running = useRunning() !== null;
+  /** Nothing starts on a server that is off, and nobody opens its page (round 32). */
+  const dead = host !== '' && offNow(servers).has(host);
+  const runs = running && live && node !== undefined;
   const run = (step: 'guest-start' | 'guest-reboot' | 'guest-force', code: string) =>
     runs && (
       <div className="my-2">
@@ -362,31 +368,41 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
           {!live ? g.chooseForCommands : host ? g.commandsOn(host) : g.commandsAnywhere}
         </p>
       )}
-      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
-        {TROUBLE_STEPS.map((x) => (
-          <li key={x}>
-            <CommandStep
-              // What StrataProx runs itself has its commands under its button.
-              commands={commands && runs ? { ...commands[x], acts: [] } : commands?.[x]}
-            >
-              <InlineCode
-                text={x === 'look' ? st.look(name, host) : x === 'others' ? st.others(host) : st[x]}
-              />
-            </CommandStep>
-            {/* What does not fit how it is just now is left out. */}
-            {runs &&
-              x === 'look' &&
-              now?.running !== true &&
-              run('guest-start', commands!.look.acts[0]!)}
-            {runs && x === 'hangs' && now?.running !== false && (
-              <div className="flex flex-col">
-                {run('guest-reboot', commands!.hangs.acts[0]!)}
-                {run('guest-force', commands!.hangs.acts.slice(1).join('\n'))}
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
+      {dead && live && (
+        <Banner tone="error" title={g.serverOff(name, host)}>
+          <p>{g.serverOffText(host)}</p>
+          <Go route={{ view: 'bring-back', guest: live.id }} label={g.serverOffGo} />
+        </Banner>
+      )}
+      {!dead && (
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
+          {TROUBLE_STEPS.map((x) => (
+            <li key={x}>
+              <CommandStep
+                // What StrataProx runs itself has its commands under its button.
+                commands={commands && runs ? { ...commands[x], acts: [] } : commands?.[x]}
+              >
+                <InlineCode
+                  text={
+                    x === 'look' ? st.look(name, host) : x === 'others' ? st.others(host) : st[x]
+                  }
+                />
+              </CommandStep>
+              {/* What does not fit how it is just now is left out. */}
+              {runs &&
+                x === 'look' &&
+                now?.running !== true &&
+                run('guest-start', commands!.look.acts[0]!)}
+              {runs && x === 'hangs' && now?.running !== false && (
+                <div className="flex flex-col">
+                  {run('guest-reboot', commands!.hangs.acts[0]!)}
+                  {run('guest-force', commands!.hangs.acts.slice(1).join('\n'))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
       {live && <MovedHere guest={live.id} />}
       <p className="flex flex-wrap gap-x-5 gap-y-1">
         {live && <Go route={{ view: 'guests', guest: live.id }} label={g.toPage} />}

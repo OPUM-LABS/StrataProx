@@ -123,6 +123,8 @@ export const moves = {
     `${over} of ${all} have moved, ${confirmed} of them confirmed`,
   /** Whether what still comes fits on the storage; the numbers of engine/guestSpace.ts. */
   space: {
+    counted: (gb: string, tb: string) =>
+      `The disks of the VMs: ${gb} GB as Proxmox VE counts them, which is ${tb} as it stands on a disk you buy.`,
     well: (comes: string, free: string) => `It fits: ${comes} to come, ${free} free for it`,
     thin: (comes: string, free: string) =>
       `It fits only as long as the disks do not fill up: ${comes} to come, ${free} free for it`,
@@ -194,6 +196,7 @@ export const moves = {
     none: 'Not planned yet',
     n: (n: number) => `Evening ${n}`,
     test: 'the test',
+    dcToo: 'building the domain controller comes on top',
     longer: (hours: number) => `can take longer than the ${hours} h of an evening`,
     sum: (time: string) => `${time} in all`,
     tooLong: 'This is more than you have. Move something to another evening.',
@@ -208,6 +211,9 @@ export const moves = {
     title: 'Which network is which?',
     text: 'On the left as the old platform calls it, on the right the one of this design. It counts for every VM in it. A VM that keeps its address needs the network this address belongs to; without a choice it comes into the first one for VMs.',
     open: 'choose …',
+    several: 'different ones, as chosen for each',
+    overwrite: (names: string) =>
+      `These have a network of their own choice, and would get this one: ${names}. Go on?`,
     unnamed: 'VMs entered by hand',
     vlan: (n: number) => `VLAN ${n}`,
     other: (old: number, here: string) =>

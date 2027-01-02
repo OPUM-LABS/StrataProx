@@ -205,6 +205,7 @@ function Start({ act }: { act: Act }) {
   const said = useT().service.failures;
   const t = useT().service.deploy;
   const setDeployed = useProject((s) => s.setDeployed);
+  const deployed = useProject((s) => s.deployed);
   /** Only a lost cluster has guests to bring back. */
   const restore = useProject((s) => canRestore(s));
   const config = useProject((s) => s.config);
@@ -301,7 +302,8 @@ function Start({ act }: { act: Act }) {
               await sent();
               try {
                 await startDeployment(projectNow(), passphrase);
-                setDeployed(undefined);
+                // A cluster that is in use stays so while something is added to it (round 32).
+                if (!deployed?.complete) setDeployed(undefined);
               } catch (e) {
                 const said =
                   e instanceof ServiceFailure && e.code === 'overlap' && (await clashOf());
@@ -405,7 +407,7 @@ function Started({
   const ticks = useProject((s) => s.checklistState);
   const through = deployProgress(state).every((p) => p.stage === 'done') && toRead(state).length === 0; // prettier-ignore
   const later = through
-    ? plan.cluster.filter((s) => s.kind === 'script' && !isDone(ticks, s.key)).map((s) => s.title)
+    ? plan.cluster.filter((s) => s.kind === 'script' && !isDone(ticks, s.key) && !(state.backup?.later && s.phase === 'backup')).map((s) => s.title) // prettier-ignore
     : NO_HOSTS;
   /** Servers that are set up like the first one, without anybody clicking. */
   const [going, setGoing] = useState<readonly number[]>([]);

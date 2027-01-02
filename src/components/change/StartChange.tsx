@@ -378,7 +378,7 @@ function Repairs({
         ))}
         <PoolRepairCard
           onStart={begin}
-          {...(initial?.kind === 'pool-disk' ? { node: initial.node } : {})}
+          {...(initial?.kind === 'pool-disk' ? { node: initial.node, named: initial.pool } : {})}
         />
       </Cards>
       <p className="text-sm">

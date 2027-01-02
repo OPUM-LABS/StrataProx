@@ -168,7 +168,7 @@ export const health: Translation<typeof en> = {
     live: (n) => `Auf den laufenden Servern (${n})`,
     design: (n) => `In der Planung (${n})`,
     liveText: (day) =>
-      `Wie am ${day} gelesen. Keine Einstellung der Planung behebt das. Ist es auf den Servern behoben, verschwindet es beim nächsten Lesen.`,
+      `Wie am ${day} gelesen. Keine Einstellung der Planung behebt das. In der Note zählt es mit, ausser was nur gerade jetzt defekt ist. Ist es auf den Servern behoben, verschwindet es beim nächsten Lesen.`,
     accepted: 'Akzeptierte Risiken',
     acceptedText:
       'Du hast entschieden, damit zu leben. Sie kommen zurück, wenn sich die Einstellungen dahinter ändern. An dem Tag, an dem du sie wieder ansehen willst, sind sie eine Aufgabe auf der Seite Betrieb.',

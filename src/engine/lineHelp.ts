@@ -29,6 +29,7 @@ export const LINE_HELP = {
   zfs: 'today',
   firewallOff: 'week',
   firewallStopped: 'today',
+  moveLate: 'today',
   uncovered: 'today',
   backupFailed: 'today',
   storedNone: 'today',

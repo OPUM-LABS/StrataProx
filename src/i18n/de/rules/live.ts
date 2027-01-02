@@ -43,7 +43,7 @@ export const live: Translation<typeof en> = {
       `ZFS-Pool, der in Proxmox VE kein Speicher ist, auf Disks, die ausfallen oder fast abgenutzt sind (${disks}): Sichere diese Daten zuerst`,
     pool: 'ZFS-Pool, der kein Speicher in Proxmox VE ist',
     detail:
-      'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern; geschieht das schon, akzeptieren.',
+      'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern: „zfs list -r“ mit dem Namen des Pools nennt, was darin ist, und „rsync -a“ kopiert einen Ordner auf einen anderen Server oder ein NAS. Geschieht das schon, akzeptieren.',
   },
   'live.raid': {
     label: 'ZFS und Ceph bekommen jede Disk einzeln',
@@ -217,7 +217,8 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Server sagen, dass diese Disks in Gebrauch sind, aber nicht wofür. Was darauf liegt, gibt es vielleicht nur einmal, und beim Reparieren oder Ersetzen eines Servers ist es schnell gelöscht. Schau auf dem Server mit `lsblk -f` nach, für Ceph mit `ceph-volume lvm list`. Mach jene frei, die niemand braucht; für die anderen akzeptier das hier mit einer Notiz, wofür sie sind.',
     one: (host) => `Eine Ceph-Disk von ${host}`,
-    otherCeph: (disks) => `trägt etwas von einem anderen Ceph; es ist eine von diesen: ${disks}. „ceph device ls-by-host“ mit seinem Namen, auf einem beliebigen Server, listet die auf, die dieses Ceph benutzt: Die dort fehlt, ist es`,
+    otherCeph: (disks) =>
+      `trägt etwas von einem anderen Ceph; es ist eine von diesen: ${disks}. „ceph device ls-by-host“ mit seinem Namen, auf einem beliebigen Server, listet die auf, die dieses Ceph benutzt: Die dort fehlt, ist es`,
     holds: (what) => `von nichts benutzt, was dieser Cluster kennt; darauf liegt ${what}`,
     systems: {
       ntfs: 'eine Windows-Disk (NTFS)',

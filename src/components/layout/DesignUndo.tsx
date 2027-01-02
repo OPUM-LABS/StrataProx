@@ -113,6 +113,7 @@ export function DesignUndo({ current }: { current: DesignPage }) {
       {before && (
         <EditsWindow
           before={before}
+          guests={designHistory.startGuests()}
           count={count}
           {...(versions && {
             onVersions: () => {

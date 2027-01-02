@@ -1,6 +1,6 @@
 import { Repeat2, Star, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { planDevices } from '../../engine/addressPlan.ts';
+import { planDevices, deviceConflicts } from '../../engine/addressPlan.ts';
 import { MIN_DISKS } from '../../model/storageEdit.ts';
 import { storageSwitch, switchCount, switchedStorages } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -597,6 +597,8 @@ function Address({ p }: { p: PlanStorage }) {
       ),
     [config, plan, locale, p.index],
   );
+  /** What already has it is said where it is entered (round 32). */
+  const taken = useMemo(() => deviceConflicts(config, plan, locale), [config, plan, locale]);
   return mine.map((d, i) => (
     <Field
       key={d.key}
@@ -604,16 +606,25 @@ function Address({ p }: { p: PlanStorage }) {
       hint={i === 0 ? t.storage.list.addressHint : undefined}
     >
       {(id, hint) => (
-        <ValidatedInput
-          id={id}
-          describedBy={hint}
-          value={d.address}
-          parse={parseDevice}
-          onCommit={(address) => set([{ ref: d.ref, address }])}
-          placeholder={d.suggestion ? ip.suggestion(d.suggestion) : undefined}
-          className="max-w-60"
-          mono
-        />
+        <>
+          <ValidatedInput
+            id={id}
+            describedBy={hint}
+            value={d.address}
+            parse={parseDevice}
+            onCommit={(address) => set([{ ref: d.ref, address }])}
+            placeholder={d.suggestion ? ip.suggestion(d.suggestion) : undefined}
+            className="max-w-60"
+            mono
+          />
+          {taken
+            .filter((x) => x.key === d.key)
+            .map((x) => (
+              <p key={x.other} role="alert" className="text-sm text-red-700 dark:text-red-400">
+                {t.wizard.addressTable.inUse(x.other)}
+              </p>
+            ))}
+        </>
       )}
     </Field>
   ));

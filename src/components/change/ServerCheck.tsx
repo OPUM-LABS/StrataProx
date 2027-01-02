@@ -1,3 +1,4 @@
+import { illPools } from '../../engine/poolRepair.ts';
 import { asAccepted } from '../../lib/operation.ts';
 import { swapNews } from '../../engine/diskRoles.ts';
 import { useShallow } from 'zustand/react/shallow';
@@ -108,7 +109,11 @@ export function ServerCheck({
       ];
     const health = {
       title: c.health,
-      lines: healthLines(config, fresh, locale, { known }),
+      // The step asks for it on every server: a pool without a disk is no healthy cluster (round 32).
+      lines: [
+        ...healthLines(config, fresh, locale, { known }),
+        ...illPools(Object.values(fresh), locale),
+      ],
     };
     const {
       mine: wrong,
