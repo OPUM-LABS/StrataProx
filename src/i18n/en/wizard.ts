@@ -258,7 +258,14 @@ export const wizard = {
     perCore: (n: number) => `${n} vCPUs per core`,
     ha: 'Restart VMs on another server when one fails (HA)',
     haHint:
-      'The room of one server then has to stay free: the bars above show up to where. Without it, you start the VMs again yourself. HA watches those you choose on their own pages under “VMs & containers”, and only helps where their disks are on a storage the other servers reach.',
+      'The room of one server then has to stay free: the bars above show up to where. Without it, you start the VMs again yourself. HA watches those you choose below, and only helps where their disks are on a storage the other servers reach.',
+    watchLabel: 'Which guests high availability watches',
+    watch: {
+      title: (on: number, all: number) => `Whom does it watch? ${on} of ${all} that can move`,
+      all: (n: number) => `Watch the other ${n} as well`,
+      bound: (names: string) =>
+        `These it cannot start elsewhere, as no other server reaches their disks: ${names}`,
+    },
     vmIds: 'Number range of the VMs (optional)',
     vmIdsHint:
       'Proxmox VE gives every VM and container a number, from 100 on. You need a range of its own only with several clusters: then no number exists twice, a VM can move to another cluster, and backups never meet. Guests that are there keep their number.',
@@ -1123,6 +1130,7 @@ export const wizard = {
     differsRow: (cable: string, there: string, here: string) =>
       `${cable} is in ${there}, not in ${here}`,
     alone: 'Nothing connects it to the other switches.',
+    slower: 'Use slower ports that are free',
     linkIt: 'Plug in a cable to them',
     takeRead: 'Take over what the switch says',
     moved: (cable: string, port: string) => `${cable} is now in port ${port}`,
@@ -1622,6 +1630,8 @@ export const wizard = {
     },
     estimateDetail: (stored: string, data: string, rate: string, points: number) =>
       `${points} backups of ${data} TB at ${rate} % change per day hold up to ${stored} TB; 20 % stay free for garbage collection. That is the most: one backup a day, every change in another place, nothing compressed. Usually half of the changes hit the same places again and compression saves about 30 %; films, pictures and encrypted data compress hardly at all.`,
+    leftComing: (n: number) =>
+      `${n === 1 ? 'One VM that is' : `${n} VMs that are`} still to move here ${n === 1 ? 'is' : 'are'} counted in it. A job for all guests takes ${n === 1 ? 'it' : 'them'} in by itself; for one with single guests, add ${n === 1 ? 'it' : 'them'} once ${n === 1 ? 'it runs' : 'they run'} here.`,
     guestsLeft: (n: number) => (n === 1 ? '1 guest is in no job.' : `${n} guests are in no job.`),
     /** The backup server as it runs, in the Backup step of an imported cluster. */
     server: {
@@ -1708,6 +1718,7 @@ ${
         command: (host: string) => `As a command, on ${host}`,
         to: (host: string, storage: string) => `From ${host} to ${storage}.`,
         inPve: 'Or in Proxmox VE, step by step',
+        next: (guest: string) => `Next: ${guest}`,
         done: (guest: string) => `The backup of ${guest} is made.`,
       },
       title: 'Backups of the VMs and containers',
@@ -1744,6 +1755,7 @@ ${
         readFirst:
           'So the servers may have them in a job by now. Read the servers first: otherwise they could end up in two jobs.',
         which: 'Which of them get a backup from now on?',
+        tooLarge: (free: string) => `(does not fit beside the others: ${free} free there)`,
         add: (id: string, schedule: string, storage: string, n: number) =>
           `They get into the job ${id}, which saves ${n === 1 ? '1 guest' : `${n} guests`} at ${schedule} to ${storage}. The others in it stay.`,
         make: (schedule: string, storage: string) =>

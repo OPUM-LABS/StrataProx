@@ -274,11 +274,13 @@ export const topology: Translation<typeof en> = {
       backup: 'Der Backup-Server ist nicht erreichbar: Die Backups pausieren.',
       backupEither: (sw, other) =>
         `Der Backup-Server hat Ports an beiden. Ist er in dem Moment an Switch ${other} aktiv, erreichen ihn die Server, die Switch ${sw} benutzen, nicht mehr, und die Backups pausieren.`,
+      qdeviceEither: (sw, other) =>
+        `Das QDevice hat Ports an beiden. Ist es in dem Moment an Switch ${other} aktiv, erreichen es die Server, die Switch ${sw} benutzen, nicht mehr, und seine Stimme fehlt.`,
       qdevice: 'Das QDevice ist nicht erreichbar: Seine Stimme fehlt, bis das Kabel wieder da ist.',
       routerVms: (sw) =>
         `Der Router hängt am anderen Switch: Die VMs benutzen Switch ${sw} und verlieren das Internet und die anderen Netzwerke.`,
-      routerManagement: (sw) =>
-        `Der Router hängt am anderen Switch: Die Weboberfläche und SSH sind nur noch von Geräten an Switch ${sw} aus erreichbar.`,
+      routerManagement: (sw, hosts) =>
+        `Der Router hängt am anderen Switch: Die Weboberfläche und SSH${hosts ? ` von ${hosts}` : ''} sind nur noch von Geräten an Switch ${sw} aus erreichbar.`,
       others: (sw, list) => `Ebenfalls ohne den Router, weil an Switch ${sw}: ${list}.`,
       maintenance: (hosts) => `die Fernwartung von ${hosts}`,
       nothing:
@@ -310,7 +312,7 @@ export const topology: Translation<typeof en> = {
     backupHostOtherSwitch: (letter) =>
       `Der Backup-Server läuft über seine NIC an Switch ${letter} weiter.`,
     degraded: (link, left, total, together = true) =>
-      `${link} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : 'so schnell wie vorher, aber '}keine weitere Redundanz.`,
+      `${link} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : ''}keine weitere Redundanz.`,
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',
     failedNode: 'ausgefallen',
     redLegend:
@@ -432,7 +434,7 @@ export const topology: Translation<typeof en> = {
       labelBond: (link, host) => `Ein ${link}-Kabel an ${host} fällt aus`,
       labelMesh: (a, b) => `Das Mesh-Kabel ${a}–${b} fällt aus`,
       bondDegraded: (host, link, left, total, together = true) =>
-        `${link} von ${host} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : 'so schnell wie vorher, aber '}keine weitere Redundanz.`,
+        `${link} von ${host} läuft auf ${left} von ${total} Ports: ${together ? 'weniger Bandbreite, ' : ''}keine weitere Redundanz.`,
       lacp: 'LACP nimmt den Port aus dem Bond; der Verkehr wechselt in Sekunden auf den anderen Port.',
       activeBackup: 'active-backup wechselt auf den anderen Port; sonst ändert sich nichts.',
       changesOver: 'active-backup wechselt auf den anderen Port, und der ist am anderen Switch.',

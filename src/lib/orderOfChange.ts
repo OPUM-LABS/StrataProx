@@ -1,5 +1,5 @@
 import { toOrder, type BomLine } from '../engine/billOfMaterials.ts';
-import { onlyMissing, orderState } from './ordered.ts';
+import { onlyMissing, orderState, paidAsSent, sentOf } from './ordered.ts';
 import { changeOrder, withBootRead } from '../engine/changePlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -24,6 +24,12 @@ export function failedDisks(change: Change, servers: ProjectData['servers']): Se
     const system = facts.diskUse?.find((u) => u.kind === 'system')?.disks ?? [];
     return facts.disks.filter((d) => system.includes(d.name));
   }
+  if (repair.kind === 'osd') {
+    // Which one failed the step finds out; where all of them are alike, that is what to order.
+    const own = facts.diskUse?.find((u) => u.kind === 'ceph')?.disks ?? [];
+    const all = facts.disks.filter((d) => own.includes(d.name));
+    return new Set(all.map((d) => `${d.model} ${d.sizeBytes}`)).size === 1 ? all.slice(0, 1) : [];
+  }
   if (repair.kind !== 'pool-disk') return [];
   const pool = dataPools([facts]).find((p) => !repair.pool || p.name === repair.pool);
   return facts.disks.filter((d) => pool?.suspects.some((x) => x.name === d.name));
@@ -35,7 +41,8 @@ export function failedDisks(change: Change, servers: ProjectData['servers']): Se
  */
 export function leftToOrder(change: Change, of: Of, locale: Locale, forSales = false): BomLine[] {
   const all = orderOfChange(change, of, locale, forSales);
-  const { begun, more } = orderState(toOrder(orderOfChange(change, of, locale)), change);
+  const wanted = toOrder(orderOfChange(change, of, locale));
+  const { begun, more } = orderState(wanted, { sent: sentOf(change, wanted) });
   return begun ? onlyMissing(all, more) : all;
 }
 
@@ -61,9 +68,9 @@ export function orderOfChange(
       ? [part('failed-disk', 1, o.likeFor(largest.model, formatTb(largest.sizeBytes / 1e12)))]
       : failed.map((d, i) => part(`failed-disk-${i + 1}`, 1, o.likeFor(d.model, formatTb(d.sizeBytes / 1e12)))); // prettier-ignore
   const needs = change.repair?.kind === 'server' ? repairNeeds({ config, servers, guests, change }, change.repair.node, locale) : []; // prettier-ignore
-  return [
+  return paidAsSent([
     ...needs.map((n, i) => part(i === 0 ? 'boot-new' : `boot-new-${i + 1}`, n.count, n.item)),
     ...failedParts,
     ...changeOrder(withBootRead(change.before, servers), withBootRead(config, servers), locale, forSales, servers), // prettier-ignore
-  ];
+  ], change.sent, config.order?.prices); // prettier-ignore
 }

@@ -1,3 +1,4 @@
+import { qdeviceVotesGone } from '../switchNet.ts';
 import { isWithoutCable } from '../../model/noCable.ts';
 import { enteredAt, freeAddressIn, planDevices } from '../addressPlan.ts';
 import { networkLabel, routedNetworks } from '../router.ts';
@@ -49,7 +50,7 @@ import {
 } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
-import type { NicSpeed, TrafficRole } from '../../model/schema.ts';
+import type { NicSpeed, ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import { besideCorosync, movedToCorosync } from '../portPlan.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../../model/inactive.ts';
@@ -75,6 +76,21 @@ const inWords = (p: SdnProblemText, locale: Locale): SdnProblemText =>
   'role' in p
     ? ({ ...p, role: MESSAGES[locale].common.labels.trafficRole[p.role as TrafficRole] ?? p.role } as SdnProblemText) // prettier-ignore
     : p;
+
+/** The switches with which the cluster loses its majority: servers that hang on one alone, and the QDevice. */
+function majorityGoneWith(config: ProjectConfig): number[] {
+  const plan = planNetwork(config);
+  const { quorum, expectedVotes } = plan.derived;
+  const servers = serverCablings(config, plan);
+  return networkSwitches(config).filter((i) => {
+    const off = servers.filter((s) => {
+      const to = s.plan.assignments.filter((a) => /^corosync/.test(a.role)).flatMap((a) => s.plan.links.find((l) => l.name === a.link)?.members.flatMap((m, k) => (isWithoutCable(config, s.index, m.ref) ? [] : [s.cabling[a.link]?.[k]])) ?? []); // prettier-ignore
+      return to.length > 0 && to.every((x) => x === i);
+    });
+    // All of them on it is said already, as the whole traffic of the servers.
+    return off.length > 0 && off.length < servers.length && expectedVotes - off.length - qdeviceVotesGone(config, plan, [i], off.map((x) => x.index)) < quorum; // prettier-ignore
+  });
+}
 
 export const networkRules: Rule[] = [
   {
@@ -185,7 +201,7 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.nicGroups',
     docs: DOCS.bond,
-    evaluate: ({ config, d, t }) => {
+    evaluate: ({ config, whole, d, t }) => {
       if (switchCount(config) < 2 || d.totalNics < 2) return null;
       const plan = planNetwork(config);
       // What each server has on one switch only: with its own ports and cables.
@@ -221,15 +237,18 @@ export const networkRules: Rule[] = [
         const to = at.flatMap((l) => l?.members.flatMap((m, i) => (isWithoutCable(config, s.index, m.ref) ? [] : [s.cabling[l.name]?.[i]])) ?? []); // prettier-ignore
         return to.length > 0 && new Set(to).size === 1;
       });
+      // As the servers really are: this check runs once for each kind of them.
+      const stops = majorityGoneWith(whole ?? config);
       const everywhere = (f: (typeof list)[number]) => f.hosts.length === servers.length;
       const links = list.map((f) => `${everywhere(f) ? f.all : x.at(f.all, f.hosts.join(', '))} (${f.what})`).join('; '); // prettier-ignore
       return {
-        severity: 'warning',
+        severity: stops.length > 0 ? 'critical' : 'warning',
         title: x.title(links),
         detail: list.some(everywhere)
           ? x.detail(config.cluster.haRequired && list.some((f) => f.corosync && everywhere(f)))
-          : `${leftOut ? x.detailLeftOut : x.detailApart}${d.isCluster && alone.length > 0 ? ` ${x.alone(alone.map((s) => s.hostname).join(', '), config.cluster.haRequired)}` : ''}`, // prettier-ignore
+          : `${leftOut ? x.detailLeftOut : x.detailApart}${d.isCluster && alone.length > 0 ? ` ${x.alone(alone.map((s) => s.hostname).join(', '), config.cluster.haRequired)}` : ''}${stops.length > 0 ? ` ${x.stops(stops.map((i) => switchWord(config, i)).join(', '))}` : ''}`, // prettier-ignore
         inputs: {
+          ...(stops.length > 0 && { stops: stops.join(',') }),
           links: list.map((f) => (everywhere(f) ? f.all : `${f.hosts.join(', ')} ${f.all}`)).join(', '), // prettier-ignore
           redundantSwitches: true,
         },
@@ -807,12 +826,18 @@ export const networkRules: Rule[] = [
       const r = t.network['network.address-outside'];
       if (!devices.length) return null;
       return {
-        severity: 'warning',
-        title: r.title,
-        detail: r.detail(
-          devices.map((d) => r.device(d.label, d.address, d.network!.subnet)).join('; '),
-          freeAddressIn(config, plan, devices[0]!.network!.subnet) ?? '',
-        ),
+        // Of one that runs, its way over the router works every day: nobody is told to move it.
+        severity: config.meta.running ? 'info' : 'warning',
+        title: config.meta.running ? r.titleRuns : r.title,
+        detail: config.meta.running
+          ? r.detailRuns(
+              devices.map((d) => r.device(d.label, d.address, d.network!.subnet)).join('; '),
+            )
+          : r.detail(
+              // prettier-ignore
+              devices.map((d) => r.device(d.label, d.address, d.network!.subnet)).join('; '),
+              freeAddressIn(config, plan, devices[0]!.network!.subnet) ?? '',
+            ),
         inputs: { addresses: devices.map((d) => `${d.key}=${d.address}`).join('|') },
         field: deviceField(devices[0]!.key),
         also: enteredAt(devices),

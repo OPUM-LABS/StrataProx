@@ -38,6 +38,8 @@ export const live = {
     label: 'No data outside the backups of Proxmox VE',
     title: 'Data without a known backup',
     folder: 'folder mounted in a container',
+    poolWorn: (disks: string) =>
+      `ZFS pool that is no storage in Proxmox VE, and it lies on disks that fail or are nearly worn out (${disks}): save this data first`,
     pool: 'ZFS pool that is no storage in Proxmox VE',
     detail:
       'The backup jobs leave these out. Copying them to another server protects against its failure, but a deleted or encrypted file is gone there too unless older snapshots are kept. Back them up separately; if that happens already, accept this.',
@@ -215,7 +217,17 @@ export const live = {
     detail:
       'The servers say that these disks are in use, and not for what. What is on them may be there only once, and it is easily erased when a server is repaired or replaced. Look on that server with `lsblk -f`, for Ceph with `ceph-volume lvm list`. Free those nobody needs; for the others, accept this with a note of what they are for.',
     one: (host: string) => `One Ceph disk of ${host}`,
-    otherCeph: (disks: string) => `carries something of another Ceph; it is one of these: ${disks}`,
+    otherCeph: (disks: string) => `carries something of another Ceph; it is one of these: ${disks}. “ceph device ls-by-host” with its name, on any server, lists those this Ceph uses: the one missing there is it`,
+    holds: (what: string) => `in use by nothing this cluster knows; on it lies ${what}`,
+    systems: {
+      ntfs: 'a Windows disk (NTFS)',
+      zfs_member: 'a part of a ZFS pool',
+      LVM2_member: 'a volume group (LVM)',
+      ceph_bluestore: 'a disk of a Ceph',
+      linux_raid_member: 'a part of a Linux RAID',
+      crypto_LUKS: 'an encrypted disk (LUKS)',
+      VMFS_volume_member: 'a VMware datastore (VMFS)',
+    } as Record<string, string>,
     unknown: 'in use, for what was not read',
   },
   'live.versions': {

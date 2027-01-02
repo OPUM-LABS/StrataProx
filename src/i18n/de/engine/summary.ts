@@ -22,6 +22,7 @@ export const summary: Translation<typeof en> = {
     windows: 'Windows Server',
     plannedLoad: 'Geplante Last',
     job: (id) => `Backup-Job ${id}`,
+    ha: 'Hochverfügbarkeit',
     guestRam: 'Gast-RAM',
     vcpuRatio: 'vCPU pro Kern',
     pve: 'Proxmox VE',

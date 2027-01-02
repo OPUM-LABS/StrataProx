@@ -49,6 +49,8 @@ export interface Reading {
   known: boolean;
   /** The connection the servers of the project are read through, and that of its backup server. */
   cluster: ServiceServer | undefined;
+  /** Further servers of it that StrataProx is connected to. */
+  others: ServiceServer[];
   backup: ServiceServer | undefined;
   busy: boolean;
   /** Its key can start only an old collector: it has to be set up again first. */
@@ -66,8 +68,11 @@ export function useReading(into: Into): Reading {
   const followsBackup = useProject((s) => s.followsBackup);
   const { own } = useConnectedServers(state?.servers);
   const [refused, setRefused] = useState<ServiceFailure['code'] | null>(null);
+  const ways = own.filter((s) => !s.last?.backup);
+  const first = ways.find((s) => s.id === follows) ?? ways[0];
+  // The one it goes over can be the server that is down: then over another one (round 30).
   const cluster =
-    own.find((s) => s.id === follows && !s.last?.backup) ?? own.find((s) => !s.last?.backup);
+    first?.error?.kind === 'unreachable' ? (ways.find((s) => s.error === null) ?? first) : first;
   const backup = own.find((s) => s.id === followsBackup) ?? own.find((s) => s.last?.backup);
   const both = [cluster, backup].filter((s) => s !== undefined);
   const ids = both.filter((s) => !s.outdated && !s.reading).map((s) => s.id);
@@ -79,7 +84,7 @@ export function useReading(into: Into): Reading {
     );
   }, [key, into]);
   return {
-    ...{ known: state !== null, cluster, backup, read },
+    ...{ known: state !== null, cluster, others: ways.filter((s) => s !== cluster), backup, read },
     busy: both.some((s) => s.reading),
     outdated: (cluster ?? backup)?.outdated ?? false,
     failed: both.find((s) => s.error && !s.reading),

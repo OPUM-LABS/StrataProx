@@ -1,3 +1,4 @@
+import { omit } from '../lib/omit.ts';
 import { usesPbs } from '../model/backupTargets.ts';
 import { guestVlanId, guestVlans } from './guestVlans.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -96,6 +97,10 @@ export interface GuestNetwork {
   bridge: string;
   tag: number | null;
   gateway: string;
+  /** Its range of addresses, where the plan knows one. */
+  subnet?: string;
+  /** Of a VNet in a VLAN zone: the bridge below it and its VLAN there, the same network on the wire. */
+  wire?: { bridge: string; tag: number };
   /** Guests can also be in any VLAN on it, as `vmbr1 VLAN 20`. */
   vlans?: boolean;
 }
@@ -115,6 +120,13 @@ export function guestNetworks(
     id: b.name,
     label: [b.name, b.note, b.subnet].filter(Boolean).join(' · '),
     ...{ bridge: b.name, tag: null, gateway: '', vlans: b.vlanAware },
+    ...(b.subnet && { subnet: b.subnet }),
+  }));
+  const beside = guestVlans(config).map((v): GuestNetwork => ({
+    id: guestVlanId(config, v.vlan),
+    label: [v.name || bridge, `VLAN ${v.vlan}`, v.subnet].filter(Boolean).join(' · '),
+    ...{ bridge, tag: v.vlan, gateway: '' },
+    ...(v.subnet && { subnet: v.subnet }),
   }));
   if (stack === 'sdn' && sdn.vnets.length > 0) {
     // The untagged network of the bridge, if the servers have an address in it.
@@ -127,7 +139,10 @@ export function guestNetworks(
         bridge: v.id,
         tag: null,
         gateway: v.gateway,
+        ...(v.subnet && { subnet: v.subnet }),
+        ...(sdn.zoneType === 'vlan' && { wire: { bridge, tag: v.tag } }),
       })),
+      ...beside,
       {
         id: bridge,
         label: [bridge, MESSAGES[locale].guests.withoutVnet, on?.subnet]
@@ -136,6 +151,9 @@ export function guestNetworks(
         bridge,
         tag: null,
         gateway: on?.subnet && containsIp(on.subnet, gateway) ? gateway : '',
+        ...(on?.subnet && { subnet: on.subnet }),
+        // A cluster that runs can have VMs in a VLAN of the bridge that is no VNet (round 30).
+        ...(config.meta.running === true && { vlans: true }),
       },
       ...more,
     ];
@@ -148,12 +166,9 @@ export function guestNetworks(
       bridge,
       tag: vm?.id ?? null,
       gateway: '',
+      ...(vm?.subnet && { subnet: vm.subnet }),
     },
-    ...guestVlans(config).map((v) => ({
-      id: guestVlanId(config, v.vlan),
-      label: [v.name || bridge, `VLAN ${v.vlan}`, v.subnet].filter(Boolean).join(' · '),
-      ...{ bridge, tag: v.vlan, gateway: '' },
-    })),
+    ...beside,
     ...more,
   ];
 }
@@ -167,7 +182,8 @@ export function networkCalled(
   if (known) return known;
   const [, name, tag] = /^(\S+) VLAN (\d+)$/.exec(id) ?? [];
   const on = networks.find((n) => n.vlans && n.id === name);
-  return on && { ...on, id, label: `${id} · ${on.label}`, tag: Number(tag), vlans: false };
+  // A VLAN of its own: the range of the bridge says nothing about it.
+  return on && { ...omit(on, 'subnet'), id, label: `${id} · ${on.label}`, tag: Number(tag), vlans: false };
 }
 
 /** Storages of the plan that hold guest disks. */

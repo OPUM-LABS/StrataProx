@@ -40,8 +40,8 @@ export const service = {
       unsent: (name: string) => `The last message did not get through: ${name}`,
       today: (n: number) =>
         n === 1
-          ? 'The last read found something to look at today'
-          : `The last read found ${n} things to look at today`,
+          ? 'The last read found something to look at'
+          : `The last read found ${n} things to look at`,
       toToday: 'To “Today”',
       email: 'email',
       unsentText: 'StrataProx tries again after the next nightly read.',
@@ -287,7 +287,7 @@ export const service = {
     script: 'Allow reading',
     checking: 'Checking …',
     connectText:
-      'StrataProx signs in once with the root password and leaves two things on the server: the collector, and a key that can start only the collector. After that it reads without a password, also every night. The password is kept nowhere. In a cluster one server is enough.',
+      'StrataProx signs in once with the root password and leaves two things on the server: the collector, and a key that can start only the collector. After that it reads without a password, also every night. The password is kept nowhere. In a cluster one server is enough to read all; a second one helps on the day the first is down.',
     compareOn: 'To compare it, run this on the console of the server:',
     connectGo: 'Connect and read',
     byHand: 'Or run a block on the server yourself',
@@ -670,7 +670,7 @@ export const service = {
         switches: 'the switch ports, set as in the plan, or someone who does it',
         keys: 'a subscription key for each server',
         mail: 'the name and login of your mail server',
-        backup: 'the backup server, with Proxmox Backup Server installed',
+        backup: 'the backup server, with Proxmox Backup Server installed; it can also come later',
         qdevice: 'the machine for the QDevice, with Debian and SSH',
         passphrase: 'a passphrase for this deployment, which you choose below',
       },
@@ -1516,7 +1516,8 @@ export const service = {
       confirm: 'End the deployment? Its key and the output of all runs are deleted.',
       running: (hosts: string) =>
         `A script is running on ${hosts}: let it finish first. Only if that server was reinstalled or is gone will it never answer; ending the deployment then stops waiting for it.`,
-      confirmOpen: (steps: string) => `Still open, and by hand from then on:\n${steps}`,
+      confirmOpen: (steps: string) =>
+        `Still open, and by hand from then on:\n${steps}\n\nIs something missing for them, such as the backup server? Leave the deployment open until it is there: then StrataProx does them.`,
       confirmRunning: (hosts: string) =>
         `End the deployment? A script is still marked as running on ${hosts}; StrataProx stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,
       left: (hosts: string) =>

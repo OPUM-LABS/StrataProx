@@ -1,3 +1,5 @@
+import { readJob } from './backupJobs.ts';
+import type { BackupJob } from '../model/schema.ts';
 import { readNotifications, hearersSum } from './notifications.ts';
 import { devicesOf } from './deviceFacts.ts';
 import type { GuestLiveCheck, ServerFacts } from '../model/serverFacts.ts';
@@ -30,6 +32,13 @@ function backupJobs(root: Record<string, Json>) {
   return parseSections(str(cluster.jobs)).filter(
     (j) => j.type === 'vzdump' && j.props.enabled !== '0',
   );
+}
+/** What these jobs do, where the project can hold it; undefined = this file does not tell, or not all. */
+export function readBackupJobs(root: Record<string, Json>): BackupJob[] | undefined {
+  const all = backupJobs(root);
+  if (all === null || oldJobs(root) > 0) return undefined;
+  const jobs = all.map((j) => readJob(j.props, j.id));
+  return jobs.every((j) => j !== null) ? jobs : undefined;
 }
 /** Jobs in the old vzdump.cron: they are there, but not which guests they include. */
 const oldJobs = (root: Record<string, Json>) => num(obj(root.cluster).oldJobs) ?? 0;

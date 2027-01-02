@@ -200,6 +200,10 @@ function changeFiles(
       ...plan.unplanned.map((a) => `- ${M.engine.change.unplanned[a]}`),
       '',
     );
+  // Whoever gets only the files has to see them as well (round 30).
+  const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
+  if (riskier.length > 0)
+    out.push(`## ${c.riskier}`, '', c.riskierText, '', ...riskier.map((f) => `- **${f.title}** ${f.detail}`), ''); // prettier-ignore
   const { facts } = changePicture(change.before, config, plan.items, change, locale, plan.change, servers, change.guests && { before: change.guests, after: guests }); // prettier-ignore
   if (facts.length > 0)
     out.push(

@@ -1,6 +1,7 @@
+import { MovedUnread } from '../moves/MovedUnread.tsx';
 import { WereOn } from './WereOn.tsx';
 import { ArrowRight, ChevronRight, ExternalLink, Printer } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { troubleCommands, type TroubleStep } from '../../engine/guestTrouble.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { dataPools } from '../../engine/poolRepair.ts';
@@ -87,6 +88,10 @@ export function TroubleView({
   /** As last read; one that is out for maintenance is no emergency. */
   const off = all.filter((x) => x.is === 'off' || x.is === 'dead');
   const sheet = useSheet();
+  // Whoever comes for one server sees its answer, not the top of the page (round 31).
+  useEffect(() => {
+    if (node !== undefined) goToElement(window.location.hash, ['[data-lost-server]']);
+  }, [node]);
   const ill = useServices().some(notWell) && guest === undefined;
   const { help } = t.output.docs;
   const entered = useProject((x) => x.config.report.help);
@@ -197,14 +202,20 @@ export function TroubleView({
             </Fold>
           ) : (
             <Fold key={c.title} title={c.title} startsOpen={c.title === lost && node !== undefined}>
-              {c.title === lost && <LostServer node={node} />}
+              {c.title === lost && (
+                <>
+                  <MovedUnread />
+                  <LostServer node={node} />
+                </>
+              )}
               {c.title === lost &&
                 (node !== undefined ? [node] : off.map((x) => x.node)).map((n) => (
                   <WereOn key={n} node={n} />
                 ))}{' '}
               {/* prettier-ignore */}
               {c.title === t.engine.report.failures.dataDisk && <BrokenPools />}
-              <SheetBlocks blocks={c.blocks} />
+              {/* The list of each server is for paper: here one is chosen above. */}
+              <SheetBlocks blocks={c.blocks.filter((b) => b.kind !== 'list' || b.about !== 'servers')} />
             </Fold>
           ),
         )}

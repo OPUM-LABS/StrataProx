@@ -727,6 +727,8 @@ export const SentSchema = z.record(
     count: z.number().int().min(0).max(1_000_000),
     item: z.string().max(200),
     as: z.string().max(200).optional(),
+    /** Under which name its price was kept that day: what is ordered costs what it cost. */
+    paid: z.string().max(200).optional(),
   }),
 );
 export type Sent = z.infer<typeof SentSchema>;
@@ -2399,6 +2401,8 @@ const PlainChangeSchema = z.object({
     .optional(),
   /** The numbers of the Ceph disks of that server then: a disk of another Ceph is none of them. */
   osdsWere: z.array(z.int().min(0)).max(10_000).optional(),
+  /** Its steps that a read has shown as done; the others count because somebody ticked them. */
+  seen: z.array(z.string().max(200)).max(500).optional(),
   /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the
    * target. Cancelling puts it back in its place.
@@ -2411,6 +2415,10 @@ const PlainChangeSchema = z.object({
   waitFor: z.string().trim().max(200).optional(),
   /** What was ordered for it (lib/ordered.ts). */
   sent: SentSchema.optional(),
+  /** Between which two reads the server failed that it replaces. */
+  failed: z.object({ from: isoDate, until: isoDate }).optional(),
+  /** It was ordered for another change, which was cancelled: the order went over to this one. */
+  sentFor: z.string().max(80).optional(),
   /** Minutes until the network safety net puts the old file back (v1.9; default 5). */
   safetyMinutes: z.int().min(1).max(60).optional(),
   /** It was prepared before: cancelled, it is prepared again. */
@@ -2484,6 +2492,8 @@ export const ChangeLogSchema = z.object({
   added: z.array(z.string().max(64)).max(MAX_NODES),
   removed: z.array(z.string().max(64)).max(MAX_NODES),
   replaced: z.object({ kind: RepairSchema.shape.kind, host: z.string().max(64) }).optional(),
+  /** Between which two reads the server that was replaced had failed. */
+  failed: z.object({ from: isoDate, until: isoDate }).optional(),
   /** Of a disk that was replaced: which went out and which came in, as their labels say. */
   disks: z.object({ out: z.array(z.string().max(400)).max(64), in: z.array(z.string().max(400)).max(64) }).optional(), // prettier-ignore
   version: z.object({ from: z.number(), to: z.number() }).optional(),
@@ -2498,14 +2508,20 @@ export const ChangeLogSchema = z.object({
   left: z.int().min(0).optional(),
   /** Ordered for a change that was cancelled, or that waits: it is on its way all the same. */
   sent: SentSchema.optional(),
+  /** The change it was ordered for, where that was an earlier one. */
+  sentFor: z.string().max(80).optional(),
   /** What takes back what was done on the servers, where StrataProx knows it. */
   undo: z.array(z.string().max(300)).max(20).optional(),
+  /** The settings its done steps changed, as the ids of their steps: a read can tell some of them. */
+  about: z.array(z.string().max(120)).max(50).optional(),
   /** The Ceph disks its server had when it began: once all are back, nothing of it is left. */
   osdsWere: z.array(z.int().min(0)).max(10_000).optional(),
   /** Who cancelled it; missing = without a login. */
   by: z.string().max(80).optional(),
   /** The titles of those steps, in the language of that day. */
   steps: z.array(z.string().max(200)).max(200).optional(),
+  /** Steps somebody ticked and no read has shown as done, by title (round 31). */
+  unseen: z.array(z.string().max(200)).max(200).optional(),
   /** The documents were filed before it, and nobody has filed new ones since. */
   unfiled: z.literal(true).optional(),
   /** What the user writes about it. */

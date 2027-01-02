@@ -1,3 +1,4 @@
+import { mayGoFirst } from './secondRepair.ts';
 import { HardDrive, TriangleAlert } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { isUseless } from '../../engine/guestCover.ts';
@@ -29,7 +30,7 @@ export function PoolRepairCard({
   const nodes = useProject((s) => s.change?.before ?? s.config);
   const pools = useMemo(() => dataPools(Object.values(currentReads(servers))), [servers]);
   const T = useT();
-  const { poolRepair: t, kinds, repairText, repairName, repairGoing } = T.projects.change;
+  const { poolRepair: t, paused, kinds, repairText, repairName, repairGoing } = T.projects.change;
   const { states } = T.storage.step.ssdWear;
   const [chosen, setChosen] = useState<string | null>(null);
   const heading = useId();
@@ -86,6 +87,7 @@ export function PoolRepairCard({
           aria-describedby={heading}
           disabled={going !== undefined}
           onClick={() =>
+            mayGoFirst(change, paused) &&
             onStart(() =>
               start(repairName('pool-disk', pool.host, pool.name), {
                 ...{ kind: 'pool-disk', node: at, pool: pool.name },

@@ -150,7 +150,8 @@ export const clusterImport = {
     'The servers use Open vSwitch. The plan works with Linux bridges and spreads the ports itself.',
   twoStorageLinks: (a: string, b: string) =>
     `The shared storage (${a}) and Ceph (${b}) use different ports; the plan shows them on the same ones.`,
-  mtu: (mtu: number) => `Storage network with MTU ${mtu}`,
+  /** `net`: the network of Ceph, or that of the NAS or SAN. */
+  mtu: (net: string, mtu: number) => `${net} with MTU ${mtu}`,
   switches: (n: number) => `${n} switch${n === 1 ? '' : 'es'} seen over LLDP`,
   switchNames: (names: string) => `Switches: ${names}`,
   switchesMore: (names: string) =>

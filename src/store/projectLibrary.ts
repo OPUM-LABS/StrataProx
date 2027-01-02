@@ -535,9 +535,10 @@ export function createProjectLibrary(
       open = 0,
       facts: string[] = [],
       undone: string[] = [],
+      unseen: string[] = [],
     ): LibraryResult {
       // prettier-ignore
-      const before = store.getState().finishChange(beforeName, open, facts, undone);
+      const before = store.getState().finishChange(beforeName, open, facts, undone, unseen);
       if (!before) return { ok: false, error: 'No change is open' };
       return this.keep(before, index.activeId);
     },

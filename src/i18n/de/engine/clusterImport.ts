@@ -144,7 +144,7 @@ export const clusterImport: Translation<typeof en> = {
     'Die Server nutzen Open vSwitch. Der Plan arbeitet mit Linux-Bridges und verteilt die Ports selbst.',
   twoStorageLinks: (a, b) =>
     `Der gemeinsame Storage (${a}) und Ceph (${b}) nutzen verschiedene Ports; der Plan zeigt sie auf denselben.`,
-  mtu: (mtu) => `Storage-Netz mit MTU ${mtu}`,
+  mtu: (net, mtu) => `${net} mit MTU ${mtu}`,
   switches: (n) => `${n} ${n === 1 ? 'Switch' : 'Switches'} über LLDP erkannt`,
   switchNames: (names) => `Switches: ${names}`,
   switchesMore: (names) =>

@@ -35,7 +35,8 @@ function subject(config: ProjectConfig, guests: ProjectData['guests'] | undefine
   const kept = Object.entries(order ?? {}).filter(
     ([k]) => k !== 'delivery' && k !== 'ordered' && k !== 'sent',
   );
-  const parts = kept.length > 0 ? Object.fromEntries(kept) : undefined;
+  // What a cluster that runs is made of is there: a price on a list ends no approval of it (round 31).
+  const parts = kept.length > 0 && !meta.running ? Object.fromEntries(kept) : undefined;
   return {
     config: {
       ...design,

@@ -137,7 +137,7 @@ export interface BomLine {
    */
   ask?: string;
   /** Something about it is not decided: the setting, or a cable on the page of the list. */
-  open?: { step: WizardStep; field: string } | 'cable';
+  open?: { step: WizardStep; field: string; server?: number | undefined } | 'cable';
 }
 
 /** Whether something connects the switch for remote maintenance with the rest. */
@@ -258,7 +258,7 @@ export function billOfMaterials(
       ...{ id, group, count, item, reason },
       ...(key !== id && { key }),
       ...(as !== undefined && { as }),
-      ...{ there: there?.[id] ?? (none || isThereAlready(config, group)), ...rest, ...(per && { perServer: per }) }, // prettier-ignore
+      ...{ there: there?.[id] ?? (none || (isThereAlready(config, group) && !/^windows-/.test(id))), ...rest, ...(per && { perServer: per }) }, // prettier-ignore
       ...(per?.length === n && per.every((c) => c === per[0]) ? { each: per[0]! } : {}),
       ...(model ? { model } : {}),
     });

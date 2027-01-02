@@ -1,3 +1,4 @@
+import { preferredSwitch } from './peerFailure.ts';
 import { uplinksOf } from './switchFailure.ts';
 import { numberOf } from './plainVlans.ts';
 import { planForNode } from './networkGenerator.ts';
@@ -66,11 +67,15 @@ export function cableTables(
   const nth = (c: Plugged) => Number(/(\d+)$/.exec(c.key)?.[1] ?? 1);
   /** Two cables of one device without a bundle on the switch: said, or somebody takes it for forgotten. */
   const spareOf = (f: SwitchFace, c: Plugged): string => {
-    const key = /^((?:pbs|veeam|nas-)[^/]*)(?:\/\d+)?$/.exec(c.key)?.[1];
+    const key = /^((?:pbs|veeam|qdevice|nas-)[^/]*)(?:\/\d+)?$/.exec(c.key)?.[1];
     if (c.of !== 'device' || !key || lags.get(f.id)?.get(c.key) || lagOfDevice(config, c))
       return '';
     const all = new Set(faces.flatMap((x) => x.cables.filter((k) => k.key === key || k.key.startsWith(`${key}/`)).map((k) => k.key))); // prettier-ignore
-    return all.size > 1 ? word.spare : '';
+    if (all.size < 2) return '';
+    // On paper nobody knew which of the two: with one cable between the switches it decides (round 31).
+    const kind = key.startsWith('nas-') ? 'storage' : key === 'qdevice' ? 'qdevice' : 'backup';
+    const first = preferredSwitch(config, plan, kind);
+    return first === null ? word.spare : first === switchIndex(f.id) ? word.spareFirst : word.spareWaits; // prettier-ignore
   };
   const largest = (tagged: readonly number[] = []) =>
     Math.max(1500, ...plan.assignments.flatMap((a) => (a.vlan !== null && tagged.includes(a.vlan) ? [a.mtu] : []))); // prettier-ignore
@@ -128,7 +133,7 @@ export function cableTables(
       const nets = [...(v?.tagged ?? []), ...(untagged > 0 ? [untagged] : [])];
       const mtu = /^(?:nas|san)-/.test(c.key) ? Math.max((c.row ?? usual).mtu, largest(nets)) : (c.row ?? usual).mtu; // prettier-ignore
       return {
-        row: { ...(c.row ?? usual), mtu, ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: word.spare }), cable: real ? '' : [!f.guessed && !port && word.noPort, cableWords(config, c, port ?? null, locale)].filter(Boolean).join('; ') }, // prettier-ignore
+        row: { ...(c.row ?? usual), mtu, ...(v ?? {}), ...(port?.slow && { speed: port.speed }), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }), ...netOf(c), ...(spareOf(f, c) && { spare: spareOf(f, c) }), cable: real ? '' : [!f.guessed && !port && word.noPort, cableWords(config, c, port ?? null, locale)].filter(Boolean).join('; ') }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
         rank: f.guessed && real ? ORDER[c.of] : (port?.number ?? 999),
       };
@@ -187,7 +192,8 @@ function cableWords(
   locale: Locale,
 ): string {
   const w = MESSAGES[locale];
-  const speed = c.speed ?? port?.speed;
+  // In a slower port the cable has to carry no more than that: the order list counts it so as well.
+  const speed = port?.slow ? port.speed : (c.speed ?? port?.speed);
   const mine = c.of === 'server' && c.row ? portCable(config, c.key.split('/')[1]!, c.row.speed, c.row.node) : null; // prettier-ignore
   // A plug goes into the socket that is there: no DAC cable into RJ45, whatever was planned for it.
   const jack = c.of === 'device' && port?.plug === 'rj45' ? 'copper' : undefined;

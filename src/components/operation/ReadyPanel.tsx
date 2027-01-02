@@ -1,3 +1,4 @@
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { paperName } from '../../lib/paperCustomer.ts';
 import { Check, CircleHelp, Clock, Download, Hourglass, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -97,6 +98,9 @@ export function HandoverReady({ onLeave }: { onLeave: () => void }) {
   return <ReadyRows items={toHandOver(useReady())} onLeave={onLeave} />;
 }
 
+/** Downloaded, and nobody has said yet where it is: also after a look at another page. */
+const MADE = new Map<string, string>();
+
 function ReadyRows({
   items,
   onLeave,
@@ -115,7 +119,13 @@ function ReadyRows({
   const listed = useGuestCover() !== null;
 
   const day = (at: string) => new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' });
-  const [made, setMade] = useState<string | null>(null);
+  const { activeId } = useLibraryIndex();
+  const [made, keepMade] = useState<string | null>(() => MADE.get(activeId) ?? null);
+  const setMade = (at: string | null) => {
+    if (at) MADE.set(activeId, at);
+    else MADE.delete(activeId);
+    keepMade(at);
+  };
   const download = () => {
     // It counts once somebody says that it is somewhere else; until then only that it was made.
     setMade(new Date().toISOString());

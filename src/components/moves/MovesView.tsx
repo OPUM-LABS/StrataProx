@@ -1,3 +1,7 @@
+import { toHash } from '../../lib/hashNav.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { guestSpace } from '../../engine/guestSpace.ts';
 import { hiddenIds } from '../../engine/testCopy.ts';
 import { Check, Download, Eraser, Plus, Undo2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -5,6 +9,7 @@ import type { z } from 'zod';
 import {
   downtime,
   HOURS_DEFAULT,
+  isHalfway,
   LIST_COMMAND,
   mergeMoves,
   moveProgress,
@@ -54,6 +59,8 @@ export function MovesView() {
   const m = t.moves;
   const locale = useLocale();
   const config = useProject((s) => s.config);
+  /** As the cluster is: what an open change adds is not there yet. */
+  const runs = useProject((s) => s.change?.before ?? s.config);
   const guests = useProject((s) => s.guests);
   const servers = useProject((s) => s.servers);
   const moves = useProject((s) => s.moves) ?? [];
@@ -129,6 +136,7 @@ export function MovesView() {
     setMoves(() => []);
     updateMigration({ days: undefined });
   };
+  const tb = (x: number) => t.common.num(formatTb(x));
   const p = moveProgress(moves);
   const twice = plannedTwice(moves, guests);
   /** Evenings as they were before they were suggested anew. */
@@ -155,7 +163,10 @@ export function MovesView() {
   const stage = stages.find((x) => x.state === 'now')?.id ?? null;
   /** Everything is planned, and there is nothing to move to yet. */
   const waits = stage === 'connect' && !run;
-  const words = waits ? m.guide.now.wait : stage ? m.guide.now[stage] : m.guide.over;
+  /** Off on the old platform and not here: before anything else, somebody misses it. */
+  const [stands] = moves.filter(isHalfway);
+  const words = stands ? [m.guide.halfway(stands.name), m.guide.halfwayText] : waits ? m.guide.now.wait : stage ? m.guide.now[stage] : m.guide.over; // prettier-ignore
+  const room = guestSpace(runs, guests, servers, moves);
   const SECTION: Record<Stage, string> = {
     ...{ list: 'moves-list', connect: 'moves-first', networks: 'moves-networks' },
     ...{ evenings: 'moves-evenings', test: 'moves-evenings', rest: 'moves-evenings' },
@@ -226,7 +237,7 @@ export function MovesView() {
             title={m.guide.title}
             steps={stages.map((x) => ({ ...x, label: m.guide.stages[x.id] }))}
             now={{ title: words[0]!, text: words[1]! }}
-            {...(stage && !waits && { go: () => goToSection(SECTION[stage]) })}
+            {...(stands ? { go: () => goToElement(toHash({ view: 'moves' }), [`[data-move="${CSS.escape(stands.name)}"]`]) } : stage && !waits && { go: () => goToSection(SECTION[stage]) })} // prettier-ignore
             onStep={(id) => goToSection(SECTION[id as Stage])}
           >
             <Fold title={m.guide.trustTitle} startsOpen={p.over === 0}>
@@ -242,6 +253,25 @@ export function MovesView() {
             told &&
             <Banner tone={told.ok ? 'success' : 'error'} title={told.text} onDismiss={() => setTold(null)} /> // prettier-ignore
           }
+          {room && room.moves.count > 0 && (
+            <Banner
+              tone={room.fits === 'full' ? 'error' : room.fits === 'well' ? 'info' : 'warning'}
+              title={m.space[room.fits](tb(room.comesTb), tb(room.freeTb))}
+            >
+              {/* One sum, with everything that is in it: the numbers have to add up (round 31). */}
+              <p>
+                {room.from === 'servers'
+                  ? m.space.servers(room.id, tb(room.totalTb), tb(room.limitTb), tb(room.usedTb), tb(room.promisedTb)) // prettier-ignore
+                  : m.space.design(tb(room.totalTb), tb(room.limitTb), tb(room.usedTb))}
+              </p>
+              {room.comesTb > room.moves.tb + 0.001 && (
+                <p>{m.space.comes(tb(room.moves.tb), tb(room.comesTb - room.moves.tb))}</p>
+              )}
+              {room.designTb !== null && Math.abs(room.totalTb / room.designTb - 1) > 0.15 && (
+                <p>{m.space.differs(room.id, tb(room.totalTb), tb(room.designTb))}</p>
+              )}
+            </Banner>
+          )}
           {twice.length > 0 && <Banner tone="warning" title={m.list.both(twice.join(', '))} />}
           {emptied && moves.length === 0 && (
             <Banner tone="info" title={m.list.emptied} onDismiss={() => setEmptied(null)}>

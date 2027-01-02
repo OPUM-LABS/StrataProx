@@ -1,3 +1,5 @@
+import { hasService } from '../../lib/service.ts';
+import { ReadNow } from '../service/ReadNow.tsx';
 import { useClusterState, useNow } from './useOperation.ts';
 import { CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -47,10 +49,10 @@ export function Verdict({
   const { counts, due } = verdict;
   const { readAt } = useClusterState();
   const now = useNow();
-  // Of an hour ago, “runs” may be wrong by now: on a phone nobody scrolls to the time (round 29).
-  const old = readAt !== '' && now - Date.parse(readAt) > 3_600_000;
+  // A server can have died a minute after the read: how old it is stands in the headline itself, and
+  // the button beside it looks again (rounds 29 and 30).
+  const at = readAt === '' ? '' : new Date(readAt).toLocaleString(dates, now - Date.parse(readAt) < 12 * 3_600_000 ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }); // prettier-ignore
   const parts = [
-    ...(old ? [t.asOf(new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }))] : []), // prettier-ignore
     ...URGENCIES.filter((u) => counts[u] > 0).map((u) => t.counts[u](counts[u])),
     ...(due > 0 ? [t.due(due)] : []),
     ...(news
@@ -68,9 +70,13 @@ export function Verdict({
     <div role="status" className={`flex items-start gap-3 rounded-md border-l-4 px-4 py-3 ${box}`}>
       <Icon className={`mt-0.5 h-6 w-6 shrink-0 ${className}`} aria-hidden />
       <div className="min-w-0">
-        <p className="text-lg font-semibold">{t.says[verdict.says](alone)}</p>
+        <p className="text-lg font-semibold">
+          {at && `${t.asOf(at)}: `}
+          {t.says[verdict.says](alone)}
+        </p>
         {parts.length > 0 && <p className="text-sm">{parts.join(' · ')}</p>}
       </div>
+      {hasService && readAt !== '' && <ReadNow />}
     </div>
   );
 }

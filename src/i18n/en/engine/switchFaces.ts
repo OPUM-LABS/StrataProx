@@ -6,6 +6,8 @@ export const switchFaces = {
   portAt: (controller: 1 | 2, n: number) => `Port ${n}, controller ${controller}`,
   cable: (n: number) => `cable ${n}`,
   /** A device with two cables of which one is a spare. */
+  spareFirst: 'none (spare), preferred',
+  spareWaits: 'none (spare), waits',
   spare: 'none (spare)',
   noPort: 'NO PORT of this switch fits this cable: settle that in the design first',
   cableIn: {

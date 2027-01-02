@@ -35,7 +35,19 @@ export const verify = {
     `All ports of ${link} go to ${name}. If that switch fails, the whole link is gone`,
   ringsTogether: (name: string) =>
     `Both Corosync links go to ${name}. If that switch fails, the server loses the cluster`,
+  jobs: {
+    theJob: 'the backup job',
+    same: 'The backup jobs are as planned',
+    missing: (name: string) => `Backup job not there: ${name}`,
+    apart: (name: string, what: string) => `Backup job ${name}: ${what}`,
+    time: (real: string, planned: string) => `runs at ${real}, planned at ${planned}`,
+    whom: 'saves other guests than planned',
+    storage: (real: string, planned: string) => `goes to ${real || '–'}, planned to ${planned}`,
+    keep: (real: string, planned: string) => `keeps ${real}, planned ${planned}`,
+  },
   vnets: 'Every VNet is there',
+  vnetsMore: (ids: string) =>
+    `On the servers and not in the design: the VNet ${ids}. Take it out there (Datacenter → SDN → VNets, then “Apply”), or add it to the design`,
   vnetsMissing: (ids: string) =>
     `VNet not there: ${ids}. Create it, then press “Apply” (Datacenter → SDN), or its VMs have no network`,
   bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,

@@ -1,6 +1,6 @@
 import { useOnOldDisks } from './useOnOldDisks.ts';
 import { readGuests } from '../../engine/guestLoad.ts';
-import { stillToCome } from '../../engine/moves.ts';
+import { notHereYet } from '../../engine/moves.ts';
 import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Table2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestDiskGb, guestNotices, guestSystem, guestTotals } from '../../engine/guestList.ts';
@@ -62,7 +62,7 @@ export function GuestList() {
   );
   const num = (x: number) => t.common.num(String(x));
   const moves = useProject((s) => s.moves);
-  const coming = stillToCome(moves ?? [], new Set([...guests, ...(readGuests(config, servers)?.guests ?? [])].map((g) => g.id))).length; // prettier-ignore
+  const coming = notHereYet(moves ?? [], new Set([...guests, ...(readGuests(config, servers)?.guests ?? [])].map((g) => g.id))).length; // prettier-ignore
   // Of a guest that is gone, the project first asks.
   const total = guestTotals(all.filter((r) => r.status !== 'gone').map((r) => r.guest));
   const tools = guests.length >= SEARCH_FROM;

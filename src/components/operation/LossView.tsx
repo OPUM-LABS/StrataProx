@@ -1,3 +1,4 @@
+import { MovedUnread } from '../moves/MovedUnread.tsx';
 import { useEffect } from 'react';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -24,6 +25,7 @@ export function LossView({ guest }: { guest?: number | undefined }) {
   return (
     <OperationPage title={o.loss} intro={o.lossText}>
       <GetBack />
+      <MovedUnread />
       <FormSection id="op-ready" title={t.projects.ready.title} description={t.projects.ready.text}>
         <ReadyPanel />
       </FormSection>

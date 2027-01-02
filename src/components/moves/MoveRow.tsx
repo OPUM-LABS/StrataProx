@@ -1,4 +1,4 @@
-import { standOf } from '../../engine/moves.ts';
+import { isHalfway, standOf } from '../../engine/moves.ts';
 import { Check, CheckCheck, ChevronRight, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { guestNetworks } from '../../engine/guestGuide.ts';
@@ -32,6 +32,9 @@ const parseDisks = (text: string, error: string): ParseResult<number[]> => {
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const parseId = integerParser(100, 999_999_999);
 const parseName = zodParser(MoveSchema.shape.name);
+const macOf = zodParser(MoveSchema.shape.mac);
+const parseMac = (text: string): ParseResult<string> =>
+  macOf(text.trim().toUpperCase().replaceAll('-', ':'));
 const STATE: Record<ReturnType<typeof standOf>, string> = {
   halfway: 'bg-red-500/15 text-red-900 dark:text-red-200',
   planned: 'bg-slate-500/15',
@@ -64,7 +67,8 @@ export function MoveRow({
   const span = useSpan();
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
-  const [open, setOpen] = useState(fresh);
+  // One that stands still on both sides is what somebody comes here for.
+  const [open, setOpen] = useState(fresh || isHalfway(v));
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!fresh) return;
@@ -78,7 +82,7 @@ export function MoveRow({
   const [who, setWho] = useState(v.who);
   const all = stepsOf(v).length;
   const over = stepsOf(v).filter((x) => stepsDone(v).has(x)).length;
-  const hints = moveHints(v, config);
+  const hints = moveHints(v, config, guestNetworks(config, useNetworkPlan()));
   const time = downtime(v, config);
   const gb = sizeGb(v);
   const today = localDay(new Date());
@@ -398,6 +402,19 @@ function How({
                 value={v.vmid ?? 100}
                 parse={parseId}
                 onCommit={(vmid) => onChange({ vmid })}
+                mono
+              />
+            )}
+          </Field>
+          <Field label={m.fields.mac} hint={m.fields.macHint} className="w-56">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={v.mac}
+                parse={parseMac}
+                // Whoever enters it wants to keep it.
+                onCommit={(mac) => onChange({ mac, keepMac: mac !== '' })}
                 mono
               />
             )}

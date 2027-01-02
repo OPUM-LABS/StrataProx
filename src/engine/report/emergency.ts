@@ -1,3 +1,4 @@
+import { movedUnread } from '../moves.ts';
 import { firewallPlan } from '../firewall.ts';
 import { hasTwoControllers } from '../../model/nasControllers.ts';
 import { answerOf } from '../confirm.ts';
@@ -8,7 +9,8 @@ import { plannedOnly } from './state.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { liveGuests } from '../guestCompare.ts';
 import { guestCover } from '../guestCover.ts';
-import { livedOn } from '../deadServer.ts';
+import { livedOn, wereOn } from '../deadServer.ts';
+import { offNow } from '../serverState.ts';
 import { withoutRoom, serverLoss } from '../serverLoss.ts';
 import { dataPools } from '../poolRepair.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -106,10 +108,14 @@ export function first(c: Context): Block[] {
     list([
       ...(isCluster(c) ? [t.servers(plan.derived.survives)] : []),
       ceph ? t.disksCeph : t.disks,
-      ...(plan.derived.hasBackup ? [t.restore] : []),
+      ...(plan.derived.hasBackup ? [noBackupServer(c) ? t.noBackups : t.restore] : []),
     ]),
   ];
 }
+
+/** The backup server of the design is not there yet, so there is no backup of anybody (round 31). */
+const noBackupServer = ({ config, plan, project, running }: Context): boolean =>
+  running && notThere(config, plan, project.servers ?? {}).backupServer;
 
 /** What was entered, and room to write for the rest. */
 export function contacts(c: Context): Block[] {
@@ -152,7 +158,8 @@ export function addresses(c: Context): Block[] {
   const facts = (index: number) => (project.servers ?? {})[String(index)];
   const devices = planDevices(config, plan, locale).filter((d) => d.address);
   /** Nobody looks for one in an emergency that no server uses. */
-  const gone = running ? [...notThere(config, plan, project.servers ?? {}).storages] : [];
+  const missing = running ? notThere(config, plan, project.servers ?? {}) : null;
+  const gone = [...(missing?.storages ?? [])];
   return [
     table(
       t.head,
@@ -173,7 +180,7 @@ export function addresses(c: Context): Block[] {
           table(
             t.othersHead,
             devices.map((d) => [
-              [{ text: d.label, bold: true }, ...(gone.some((id) => d.label.endsWith(` ${id}`)) ? [{ text: ` (${MESSAGES[locale].engine.network.ipPlan.storageNotThere})` }] : [])], // prettier-ignore
+              [{ text: d.label, bold: true }, ...(gone.some((id) => d.label.endsWith(` ${id}`)) || (d.ref.kind === 'pbs' && missing?.backupServer) ? [{ text: ` (${MESSAGES[locale].engine.network.ipPlan.storageNotThere})` }] : [])], // prettier-ignore
               d.ref.kind === 'pbs' ? link(d.address, 8007) : d.address,
             ]),
           ),
@@ -203,27 +210,50 @@ function lostWith(c: Context): string[] {
     const id = `${g.id}${box ? `, ${t.container}` : ''}`;
     return g.name || box ? `${g.name || g.id} (${id})` : id;
   };
-  return allNodes(config).flatMap((n) => {
-    const host = servers[String(n.index)]?.host || n.hostname;
-    // It came with a change, and nobody has read the servers since: what runs on it is not known.
-    if (!servers[String(n.index)] && members.length > 0 && !members.includes(host))
-      return [t.unreadOne(host)];
-    const { stuck, byHand, off } = serverLoss(
-      config,
-      project.guests ?? [],
-      livedOn(config, servers, n.index) ?? [],
-    );
-    const bare = stuck.filter((g) => cover?.find((x) => x.guest.id === g.id)?.worth === 'none');
-    const saved = stuck.filter((g) => !bare.includes(g));
-    const tight = withoutRoom(saved, project.guests ?? [], currentReads(servers), host);
-    const size = (gb: number) => MESSAGES[c.locale].common.num(formatTb(gb / 1000));
-    return [
-      ...(saved.length > 0 ? [[t.stuckWith(host, saved.map(name).join(', ')), ...(tight.length > 0 ? [t.noRoom(tight.map((g) => `${g.name}, ${size(g.gb)}`).join('; '), size(tight[0]!.most))] : [])].join(' ')] : []), // prettier-ignore
-      ...(bare.length > 0 ? [t.stuckBare(host, bare.map(name).join(', '))] : []),
-      ...(byHand.length > 0 ? [t.startWithout(host, byHand.map(name).join(', '))] : []),
-      ...(off.length > 0 ? [t.offWith(host, off.map(name).join(', '))] : []),
-    ];
-  });
+  const seen = new Set(Object.values(currentReads(servers)).flatMap((f) => (f.guests.list ?? []).map((g) => g.id))); // prettier-ignore
+  /** With as many off as the cluster can take, nothing comes back by itself without another one. */
+  const down = offNow(servers);
+  const spent = down.size > 0 && down.size >= c.plan.derived.survives;
+  const since = movedUnread(project.moves ?? [], seen);
+  return [
+    ...(since.length > 0 ? [t.movedSince(since.join(', '))] : []),
+    ...allNodes(config).flatMap((n) => {
+      const host = servers[String(n.index)]?.host || n.hostname;
+      const was = wereOn(config, servers, n.index);
+      const on = (was?.guests ?? []).filter((g) => g.running && g.on && g.on !== host);
+      // What is so now, not what would be: it is off already.
+      const moved = on.length > 0 ? [t.runElsewhere(host, on.map((g) => `${g.name || g.id} → ${g.on}`).join(', '))] : []; // prettier-ignore
+      if (spent && !down.has(host)) return [];
+      // It came with a change, and nobody has read the servers since: what runs on it is not known.
+      if (!servers[String(n.index)] && members.length > 0 && !members.includes(host))
+        return [t.unreadOne(host)];
+      const { again, stuck, byHand, off } = serverLoss(
+        config,
+        project.guests ?? [],
+        livedOn(config, servers, n.index) ?? [],
+      );
+      // No server has a storage for backups: then there is none of anybody.
+      const bare = stuck.filter(
+        (g) =>
+          !c.plan.derived.hasBackup || cover?.find((x) => x.guest.id === g.id)?.worth === 'none',
+      );
+      const saved = stuck.filter((g) => !bare.includes(g));
+      const tight = withoutRoom(saved, project.guests ?? [], currentReads(servers), host);
+      const size = (gb: number) => MESSAGES[c.locale].common.num(formatTb(gb / 1000));
+      /** Pools only this server has: with them goes what lies there, though no guest stops. */
+      const own = dataPools([servers[String(n.index)]].filter((x) => x !== undefined)).map((p) => p.name); // prettier-ignore
+      return [
+        ...moved,
+        // Whoever only has the paper asks where a guest ran, and whether it comes back by itself.
+        ...(again.length > 0 && moved.length === 0 ? [t.againWith(host, again.map((g) => g.name).join(', '))] : []),
+        ...(own.length > 0 && stuck.length === 0 ? [t.poolWith(host, own.join(', '))] : []),
+        ...(saved.length > 0 ? [[t.stuckWith(host, saved.map(name).join(', ')), ...(tight.length > 0 ? [t.noRoom(tight.map((g) => `${g.name}, ${size(g.gb)}`).join('; '), size(tight[0]!.most))] : [])].join(' ')] : []), // prettier-ignore
+        ...(bare.length > 0 ? [t.stuckBare(host, bare.map(name).join(', '))] : []),
+        ...(byHand.length > 0 ? [t.startWithout(host, byHand.map(name).join(', '))] : []),
+        ...(off.length > 0 ? [t.offWith(host, off.map(name).join(', '))] : []),
+      ];
+    }),
+  ];
 }
 
 /** The storage the backups are on, as the servers call it; '' = several, or not told. */
@@ -269,16 +299,27 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
       then === 'gone' && planStorages(config).some((p) => holdsDisks(p) && afterLoss(config, p) === 'reached')
         ? 'some'
         : ({ reached: 'shared', copied: 'replica', gone: 'local', unknown: 'unknown' } as const)[then]; // prettier-ignore
+    const servers = c.project.servers ?? {};
+    const gone = [...offNow(servers)];
+    const change = c.project.change;
+    const dead = change?.repair?.kind === 'server' ? allNodes(change.before).find((n) => n.index === (change.repair as { node: number }).node)?.hostname : undefined; // prettier-ignore
+    // Until it is in again. Switched on with its old configuration it can damage the cluster.
+    const replaced = dead && (gone.includes(dead) || !Object.values(currentReads(servers)).some((x) => x.cluster?.nodes.includes(dead))) ? dead : ''; // prettier-ignore
+    const spent = gone.length > 0 && gone.length >= plan.derived.survives;
     add(f.server, [
+      replaced !== '' && t.replaced(replaced),
+      spent && t.spent(gone.join(', ')),
       t.smoke,
-      look,
-      ha && t.haMoves,
-      ...lostWith(c),
+      replaced ? t.another(look) : look,
+      ha && !spent && t.haMoves,
       // Guests outside of HA stay off until someone acts.
       (!ha || someHa(c) !== null) && t.byHand[place],
       ceph && t.cephBack,
       t.broken(ceph),
     ]);
+    const each = lostWith(c);
+    // Apart, as the page shows it for the one server somebody has chosen.
+    if (each.length > 0) out.push({ ...list(each), about: 'servers' } as Block);
   }
 
   const zfs = hasZfs(config);
@@ -343,6 +384,8 @@ function starts(
   const byId = new Map(lived.map((g) => [g.id, g]));
   for (const g of c.live?.guests ?? []) if (g.running || !byId.has(g.id)) byId.set(g.id, { ...byId.get(g.id), ...g }); // prettier-ignore
   const real = c.live ? [...byId.values()].filter((g) => g.running) : undefined;
+  // Read, and no guest there: those that are only planned start nowhere (round 31).
+  if (c.running && c.live && byId.size === 0) return { auto: [], hand: [], ha: [] };
   const list = real?.length
     ? real.map((g) => ({
         id: g.id,

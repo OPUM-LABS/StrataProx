@@ -207,6 +207,12 @@ export function ServerPorts({
   );
 }
 
+/** The servers this picture is of: one that is plugged in otherwise has its own (round 31). */
+const nodesOf = (view: PortView): number[] => {
+  const hosts = view.hosts.split(', ');
+  return allNodes(view.config).filter((n) => hosts.includes(n.hostname)).map((n) => n.index); // prettier-ignore
+};
+
 /** One picture for those that call their ports alike and plug them in alike. */
 function apart(views: PortView[], at: PortsOf, config: ProjectConfig): PortView[] {
   const nodes = allNodes(config);
@@ -306,7 +312,7 @@ function Front({
   const drawn = useMemo(() => portLanes(config, plan), [config, plan]);
   const { cards } = drawn;
   const runsOn = useRuns(view, drawn);
-  const goesTo = useSwitchPorts(at.nodes);
+  const goesTo = useSwitchPorts(nodesOf(view));
   /** How fast the other end lets a port be; without a cable it carries nothing. */
   const ends = (ref: string) => at.nodes.every((n) => isWithoutCable(config, n, ref)) ? null : goesTo.get(ref)?.gbps; // prettier-ignore
   const [{ places, many }, setChosen] = useState<Chosen>(NONE);
@@ -655,7 +661,7 @@ function ConnectorPick({
 /** The ports of a bond one by one: each has a cable of its own, and one may have none. */
 function EachPort({ at, view, ports }: { at: PortsOf; view: PortView; ports: readonly PlanNic[] }) {
   const s = useT().wizard.serverPorts;
-  const goesTo = useSwitchPorts(at.nodes);
+  const goesTo = useSwitchPorts(nodesOf(view));
   const { noCable } = useProject((x) => x.config.network);
   const isOut = (p: PlanNic) => at.nodes.every((n) => noCable?.[String(n)]?.includes(p.ref));
   return (

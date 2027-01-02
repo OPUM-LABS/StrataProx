@@ -254,6 +254,8 @@ export const storage: Translation<typeof en> = {
       vms === 1
         ? 'Die VM, die noch hierher umzieht, hat keinen Platz'
         : `Die ${vms} VMs, die noch hierher umziehen, haben keinen Platz`,
+    titleTight: (vms) =>
+      `Zu wenig Reserve für ${vms === 1 ? 'die VM, die noch hierher umzieht' : `die ${vms} VMs, die noch hierher umziehen`}`,
     detail: (need, own, good, all) =>
       `Ihre Disks sind ${need} gross, die der Gäste, die schon da sind, ${own}. Der Speicher soll höchstens ${good} halten und hat ${all}. Disks, die nicht voll sind, brauchen weniger, können sich aber füllen. Setz mehr Disks ein, lass einige VMs weg, oder gib ihnen kleinere Disks.`,
   },

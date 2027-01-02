@@ -133,6 +133,9 @@ export const network: Translation<typeof en> = {
   'network.address-outside': {
     label: 'Geräte liegen in ihrem Netz',
     title: 'Gerät liegt ausserhalb seines Netzes',
+    titleRuns: 'Ein Gerät wird über den Router erreicht',
+    detailRuns: (devices) =>
+      `${devices}. Das geht, und es hängt am Router: Fällt er aus, verlieren die Server auch dieses Gerät. Lass die Adresse, wie sie ist, ausser du willst es umziehen.`,
     titleFar: 'Ein Gerät anderswo hat eine Adresse von hier',
     detailFar: (devices) =>
       `${devices}: Das Gerät steht an einem anderen Standort, seine Adresse gehört aber zu einem Netz dieses Clusters. Die Server suchen es hier und finden es nicht. Trag die Adresse ein, die es dort hat.`,
@@ -300,6 +303,15 @@ export const network: Translation<typeof en> = {
     detail: (name) =>
       `Dieses Netz soll darüber mit den anderen verbunden sein, aber kein Kabel geht zu Switch ${name}. Steck dort einen Port davon ein (freien Port anklicken, „Ein weiteres Kabel eines Geräts“), oder sag unter „Geroutet von“ (Netze → Management), dass es nichts tut: Dann erreicht man die Konsolen nur vor Ort.`,
   },
+  'network.plugged-nowhere': {
+    label: 'Alles Eingesteckte ist in einem Netz',
+    title: (n) =>
+      n === 1
+        ? 'Ein Gerät ist eingesteckt, und in keinem Netz'
+        : `${n} Geräte sind eingesteckt, und in keinem Netz`,
+    detail:
+      'Für diese Ports ist kein VLAN gewählt, der Switch gibt ihnen also, was sein Hersteller eingestellt hat. Klick den Port unter Netzwerk → Switches & Kabel an und wähle sein VLAN.',
+  },
   'network.plug-fits': {
     label: 'Jedes Kabel passt in seinen Port',
     title: (n, onlyModules) =>
@@ -382,6 +394,8 @@ export const network: Translation<typeof en> = {
       'Auf diesen Servern wurde das zweite Kabel des Links weggelassen, also nimmt ein Switch alles davon mit. Steck es unter Netzwerk → Server-Ports wieder ein: Klick dort auf den Link, dann auf „Jeder Port für sich“. Oder akzeptier es.',
     alone: (hosts, ha) =>
       `Auf ${hosts} gehen alle Kabel von Corosync dorthin: Mit diesem Switch ${hosts.includes(',') ? 'verlieren diese Server' : 'verliert dieser Server'} den Cluster${ha ? `, und HA startet ${hosts.includes(',') ? 'sie' : 'ihn'} neu` : ''}.`,
+    stops: (sw) =>
+      `Fällt ${sw} aus, haben die übrigen Server keine Mehrheit mehr: Der ganze Cluster steht still, und nichts startet anderswo.`,
     detailApart:
       'Auf diesen Servern gehen alle Kabel des Links an einen Switch, anders als auf den übrigen. Fällt dieser Switch aus, steht dieser Verkehr dort still. Eines der Kabel an einen anderen Switch stecken.',
   },
@@ -441,7 +455,7 @@ export const network: Translation<typeof en> = {
   },
   'network.mlag-without-lacp': {
     label: 'Zwei Switches und die Bonds passen zusammen',
-    title: 'Zwei Switches ohne LACP',
+    title: 'Zwei Switches, die nicht als einer arbeiten',
     detail:
       'Jede Leitung eines Bonds an einen anderen Switch anschliessen: Der Bond nutzt eine auf einmal und wechselt, wenn ein Switch ausfällt. Können die Switches als einer arbeiten (MLAG oder Stacking), würde LACP beide Leitungen gleichzeitig nutzen.',
   },

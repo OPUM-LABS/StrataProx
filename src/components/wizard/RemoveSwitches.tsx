@@ -1,3 +1,4 @@
+import { withWaysKept } from '../../engine/plugIn.ts';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { deviceLabel } from '../../engine/deviceList.ts';
@@ -95,7 +96,7 @@ export function RemoveSwitches({
           icon={<Trash2 className="h-4 w-4" aria-hidden />}
           disabled={chosen.length !== count}
           onClick={() => {
-            change((c) => withoutSwitches(c, chosen));
+            change((c) => withWaysKept(c, withoutSwitches(c, chosen)));
             onClose();
           }}
         >

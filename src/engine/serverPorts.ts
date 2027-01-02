@@ -366,9 +366,10 @@ export interface PortVlan {
 function vmVlans(c: Config): number[] {
   const { stack, sdn } = c.network;
   if (noVlansAtAll(c)) return [];
-  if (stack === 'sdn') return sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => v.tag) : [];
+  const beside = guestVlans(c).map((v) => v.vlan);
+  if (stack === 'sdn') return [...(sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => v.tag) : []), ...beside]; // prettier-ignore
   const main = guestNetwork(c).id;
-  return [...(main === null ? [] : [main]), ...guestVlans(c).map((v) => v.vlan)];
+  return [...(main === null ? [] : [main]), ...beside];
 }
 
 const linkWith = (plan: NetworkPlan, ref: string) =>

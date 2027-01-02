@@ -1,8 +1,8 @@
-import { roomiest } from '../../engine/restoreTest.ts';
+import { moveTargets } from '../../engine/moveTargets.ts';
 import { formatGb } from '../../engine/computeSizing.ts';
-import { ArrowRight, Check, CheckCheck } from 'lucide-react';
+import { ArrowRight, Check, CheckCheck, Undo2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { foundIn, goesAlong, isOldWindows, isWindows, moveCommands, moveHints, stepNow, stepsDone, stepsOf, type CommandPart } from '../../engine/moves.ts'; // prettier-ignore
+import { foundIn, goesAlong, isOldWindows, isWindows, moveCommands, moveHints, stepNow, stepsDone, stepsOf, type CommandPart, isHalfway } from '../../engine/moves.ts'; // prettier-ignore
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -44,13 +44,14 @@ export function MoveWay({
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
-  const room = useMemo(() => roomiest(config, servers, v.memoryGb), [config, servers, v.memoryGb]);
-  /** With one server there is nothing to choose, and without a read nobody knows. */
-  const on = room.freeGb !== null && room.freeGb > 0 && config.cluster.nodeCount > 1 ? m.room(room.host, t.common.num(formatGb(room.freeGb))) : ''; // prettier-ignore
   const source = config.migration.source === 'hyperv' ? 'hyperv' : 'vmware';
   const windows = isWindows(v);
   const old = isOldWindows(v);
-  const moves = useProject((s) => s.moves) ?? [];
+  const all = useProject((s) => s.moves);
+  const moves = useMemo(() => all ?? [], [all]);
+  /** With one server there is nothing to choose, and without a read nobody knows. */
+  const room = useMemo(() => moveTargets(config, servers, moves).get(v.id), [config, servers, moves, v.id]); // prettier-ignore
+  const on = room ? m.room(room.host, t.common.num(formatGb(room.freeGb))) : '';
   const along = goesAlong(v, moves).map((x) => x.name);
   const special = moveHints(v, config);
   const disks = Math.max(1, v.disks.length);
@@ -231,6 +232,19 @@ export function MoveWay({
   );
   return (
     <ol className="flex flex-col gap-2">
+      {/* Off there and not here: whoever starts the old one again has to be able to say so. */}
+      {isHalfway(v) && !returning && (
+        <li className="flex flex-col gap-2 border-l-4 border-amber-500 pl-3">
+          <p className="max-w-3xl text-sm">{h.oldAgain}</p>
+          <Button
+            className="w-fit"
+            icon={<Undo2 className="h-4 w-4" aria-hidden />}
+            onClick={() => onStep('off', false)}
+          >
+            {h.oldRuns}
+          </Button>
+        </li>
+      )}
       {returning && (
         <li className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
           <p className="text-sm font-semibold">{h.goBackNow(v.name)}</p>
@@ -250,7 +264,7 @@ export function MoveWay({
           </div>
         </li>
       )}
-      {v.state === 'back' && (
+      {v.state === 'back' && !isHalfway(v) && (
         <li className="max-w-3xl border-l-4 border-slate-400 pl-3 text-sm">{h.goBackAgain}</li>
       )}
       {steps.map((s, i) => {

@@ -1,3 +1,5 @@
+import { startReads } from '../service/useReading.ts';
+import { ownServers } from '../../lib/connectedServers.ts';
 import { useEffect } from 'react';
 import { useLocale, type Locale } from '../../i18n/index.ts';
 import type { Route } from '../../lib/hashNav.ts';
@@ -37,9 +39,30 @@ function Reads() {
   const { items } = useActivity();
   useEffect(() => {
     for (const { server, project, into, ok } of endedReads(items))
-      if (ok) void take(server, project, into, locale);
+      void (ok ? take(server, project, into, locale) : overAnother(server, project, into));
   }, [items, locale]);
   return null;
+}
+
+/**
+ * The server it went over does not answer: it can be the very one that is down. Another connected one
+ * of the same cluster is asked at once, as at night nobody thinks of pressing twice (round 30).
+ */
+async function overAnother(server: string, project: string, into: Into) {
+  if (into !== 'state') return;
+  try {
+    const { servers } = await serviceState();
+    if (servers.find((s) => s.id === server)?.error?.kind !== 'unreachable') return;
+    if (projectLibrary().getIndex().activeId !== project) return;
+    const { own } = ownServers(servers.filter((s) => !s.machine), projectStore.getState()); // prettier-ignore
+    const first = own.find((s) => s.id === server);
+    if (!first || first.last?.backup) return;
+    // Each that failed has its error, so this comes to an end.
+    const next = own.find((s) => s.id !== server && !s.last?.backup && s.error === null);
+    if (next) await startReads([next.id], into);
+  } catch {
+    // The page says that the last read did not work.
+  }
 }
 
 async function take(server: string, project: string, into: Into, locale: Locale) {

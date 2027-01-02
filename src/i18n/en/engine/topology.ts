@@ -280,11 +280,13 @@ export const topology = {
       backup: 'The backup server is out of reach: backups pause.',
       backupEither: (sw: string, other: string) =>
         `The backup server has ports on both. If it is active on Switch ${other} at that moment, the servers, which use Switch ${sw}, no longer reach it, and backups pause.`,
+      qdeviceEither: (sw: string, other: string) =>
+        `The QDevice has ports on both. If it is active on Switch ${other} at that moment, the servers, which use Switch ${sw}, no longer reach it, and its vote is missing.`,
       qdevice: 'The QDevice is out of reach: its vote is missing until the cable is back.',
       routerVms: (sw: string) =>
         `The router hangs on the other switch: the VMs, which use Switch ${sw}, lose the internet and the other networks.`,
-      routerManagement: (sw: string) =>
-        `The router hangs on the other switch: the web interface and SSH are reached only from devices at Switch ${sw}.`,
+      routerManagement: (sw: string, hosts: string) =>
+        `The router hangs on the other switch: the web interface and SSH${hosts ? ` of ${hosts}` : ''} are reached only from devices at Switch ${sw}.`,
       others: (sw: string, list: string) =>
         `Also without the router, as it hangs on Switch ${sw}: ${list}.`,
       maintenance: (hosts: string) => `the remote maintenance of ${hosts}`,
@@ -316,7 +318,7 @@ export const topology = {
     backupHostOtherSwitch: (letter: string) =>
       `The backup server keeps running over its NIC on Switch ${letter}.`,
     degraded: (link: string, left: number, total: number, together = true) =>
-      `${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : 'as fast as before, but '}no further redundancy.`,
+      `${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : ''}no further redundancy.`,
     meshUnaffected: 'The full mesh does not use the switches: Ceph keeps running.',
     failedNode: 'failed',
     redLegend:
@@ -438,7 +440,7 @@ export const topology = {
       labelBond: (link: string, host: string) => `A ${link} cable on ${host} fails`,
       labelMesh: (a: string, b: string) => `The mesh cable ${a}–${b} fails`,
       bondDegraded: (host: string, link: string, left: number, total: number, together = true) =>
-        `${host}'s ${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : 'as fast as before, but '}no further redundancy.`,
+        `${host}'s ${link} runs on ${left} of ${total} ports: ${together ? 'less bandwidth, ' : ''}no further redundancy.`,
       lacp: 'LACP drops the port from the bond; traffic moves to the other port within seconds.',
       activeBackup: 'active-backup switches to the other port; nothing else changes.',
       changesOver: 'active-backup switches to the other port, and that one is at the other switch.',

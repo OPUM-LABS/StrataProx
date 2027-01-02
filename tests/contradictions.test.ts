@@ -1,3 +1,5 @@
+import { jobsApart } from '../src/engine/jobsApart.ts';
+import { securityConcept } from '../src/engine/securityConcept.ts';
 import { describe, expect, it } from 'vitest';
 import { describedProject } from '../src/engine/asBuilt.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
@@ -26,11 +28,15 @@ import {
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { besideDesign, operationOf, runningState, statesOf } from '../src/lib/operation.ts';
 import { projectCard } from '../src/lib/projectCard.ts';
-import { halfDone, homeFacts } from '../src/lib/projectHome.ts';
+import { halfDone, homeEvents, homeFacts } from '../src/lib/projectHome.ts';
 import { unfinished } from '../src/lib/unfinished.ts';
 import { formatTb } from '../src/engine/cephCapacity.ts';
 import { logLines } from '../src/engine/changeLog.ts';
 import { guestSpace } from '../src/engine/guestSpace.ts';
+import { notHereYet } from '../src/engine/moves.ts';
+import { onTheWay } from '../src/lib/ordered.ts';
+import { offNow } from '../src/engine/serverState.ts';
+import { wereOn } from '../src/engine/deadServer.ts';
 import { repairProof } from '../src/engine/repairProof.ts';
 import { MoveSchema } from '../src/model/schema.ts';
 import { currentReads } from '../src/model/serverFacts.ts';
@@ -59,7 +65,8 @@ const BEGINS = [
   ['two servers fail, and a read'],
   ['a change begins', 'it is finished'],
   ['a Ceph disk is to be replaced', 'its disk is taken out', 'somebody reads all', 'it is cancelled', 'somebody reads all', 'it goes back in', 'somebody reads all'], // prettier-ignore
-  ['VMs of an old platform are put on the list', 'VMs of an old platform are put on the list'],
+  ['VMs of an old platform are put on the list', 'VMs of an old platform are put on the list', 'one of them moves here, and nobody has read it'],
+  ['a change begins', 'the parts for a change are ordered', 'it is cancelled', 'a change begins', 'it is cancelled', 'a change begins', 'it is finished'], // prettier-ignore
 ];
 const MINUTE = 60_000;
 
@@ -110,6 +117,11 @@ class World {
   /** The disks of Ceph, by number: where each is, and whether it is in. */
   osds = new Map([0, 1, 2, 3, 4, 5, 6, 7, 8].map((id) => [id, { host: `pve${Math.floor(id / 3) + 1}`, in: true }])); // prettier-ignore
   nextOsd = 9;
+  /** When the backup job on the servers runs, and whether they have the storage for it. */
+  jobTime = '22:30';
+  store1 = true;
+  /** What was ordered, whatever becomes of the change it was for. */
+  ordered = false;
   log: string[] = [];
   /** Somebody has read all that answers, and nothing happened since. */
   fresh = false;
@@ -155,9 +167,12 @@ class World {
         running: g.running && this.on.get(g.node)!,
       }));
       f.memGib = this.ram.get(host)!;
+      f.backupJobs = structuredClone(IMPORTED.servers[key]!.backupJobs!).map((j) => ({ ...j, schedule: this.jobTime })); // prettier-ignore
+      const disks = IMPORTED.servers[key]!.storages;
+      f.storages = this.store1 ? disks : [...disks.filter((x) => x.type !== 'pbs'), { id: 'local', type: 'dir' }]; // prettier-ignore
       const night = this.nights.get(host);
       f.backups = night ? [{ guest: null, ...night }] : [];
-      f.stored = [{ storage: 'backup1', type: 'pbs', guests: [...this.saved].flatMap(([id, newest]) => (newest ? [{ id, count: 7, newest, verified: null, lastGood: null, damaged: 0 }] : [])) }] as never; // prettier-ignore
+      f.stored = !this.store1 ? [] : [{ storage: 'backup1', type: 'pbs', guests: [...this.saved].flatMap(([id, newest]) => (newest ? [{ id, count: 7, newest, verified: null, lastGood: null, damaged: 0 }] : [])) }] as never; // prettier-ignore
       f.cephCluster = { ...f.cephCluster!, osds: [...this.osds].map(([id, o]) => ({ id, host: o.host, up: this.on.get(o.host)!, in: o.in })) }; // prettier-ignore
       // Ceph says itself how large it is and how full.
       f.live.storageStatus = [{ id: 'ceph_vms', type: 'rbd', active: true, totalBytes: 2e12, usedBytes: this.guests.reduce((n, g) => n + g.diskGb, 0) * 2 ** 30 }] as never; // prettier-ignore
@@ -221,6 +236,24 @@ class World {
         const id = this.pick(openQuestions(s.config).filter((q) => q !== 'oob'))!;
         s.answerQuestion(id, this.random() < 0.5 ? 'yes' : 'no');
       }], // prettier-ignore
+      ['somebody changes the backup job on a server', true, () => {
+        this.jobTime = this.pick(['22:30', '21:15', '02:00'])!;
+        this.fresh = false;
+      }], // prettier-ignore
+      ['the storage for the backups goes, or comes back', true, () => {
+        this.store1 = !this.store1;
+        this.fresh = false;
+      }], // prettier-ignore
+      ['a change of the backup time, ticked and perhaps done', !s.change && !round, () => {
+        s.startChange('Another time');
+        const now = this.store.getState();
+        const jobs = now.config.backup.jobs;
+        if (jobs?.length) now.updateBackup({ jobs: [{ ...jobs[0]!, schedule: '19:00' }, ...jobs.slice(1)] });
+        else now.updateBackup({ schedule: '19:00' });
+        s.setChecklistStep('change.backup.job', true);
+        if (this.random() < 0.5) this.jobTime = '19:00';
+        this.fresh = false;
+      }], // prettier-ignore
       ['a server fails', this.up.length > 1, () => this.off(this.pick(this.up)!)],
       ['two servers fail, and a read', this.up.length === 3 && this.cut.size === 0, () => {
         // Minutes after a read in which all was well: the older one must not win (round 30).
@@ -231,6 +264,18 @@ class World {
         this.read();
       }], // prettier-ignore
       ['VMs of an old platform are put on the list', !s.change, () => s.setMoves((all) => [...all, ...[1, 2].map((k) => MoveSchema.parse({ id: `m${all.length + k}`, name: `old${all.length + k}`, disks: [this.pick([40, 200, 900])!] }))])], // prettier-ignore
+      ['one of them moves here, and nobody has read it', (s.moves ?? []).some((m) => m.state === 'planned'), () => {
+        const one = this.pick((s.moves ?? []).filter((m) => m.state === 'planned'))!;
+        s.setMoves((all) => all.map((m) => (m.id === one.id ? { ...m, state: 'moved', vmid: 7000 + Number(m.id.slice(1)) } : m)));
+      }], // prettier-ignore
+      ['the parts for a change are ordered', !!s.change && !s.change.repair && !this.ordered, () => {
+        s.setOrdered({ servers: { count: 1, item: '1 server' } });
+        this.ordered = true;
+      }], // prettier-ignore
+      ['a VM is to have another storage', true, () => {
+        const g = this.pick(s.guests.filter((x) => !x.draft))!;
+        s.saveGuest({ ...g, storage: g.storage === 'local-zfs' ? 'ceph_vms' : 'local-zfs' });
+      }], // prettier-ignore
       ['a Ceph disk is to be replaced', !s.change && !round && this.up.length === 3, () => s.startRepair('Replace a disk', { kind: 'osd', node: Math.ceil(this.random() * 3) })], // prettier-ignore
       ['its disk is taken out', s.change?.repair?.kind === 'osd' && [...this.osds.values()].every((o) => o.in), () => { // prettier-ignore
         const host = `pve${s.change!.repair!.node}`;
@@ -435,7 +480,7 @@ function contradictions(w: World): string[] {
       same('guests that are not back', { world: w.guests.filter((g) => g.node !== w.home.get(g.id)).map((g) => g.id).sort(), app: strays.sort() }); // prettier-ignore
     }
     // Whom the last night missed, wherever they run now. One that is off since says nothing of it.
-    if (w.inside.length === 3) {
+    if (w.inside.length === 3 && w.store1) {
       const reads = Object.values(p.servers);
       const missed = [...w.missed].filter((id) => w.saved.get(id)! > 0);
       const told = coverOf(guestsRead(reads) ?? [], reads, w.now).filter((c) => c.missed).map((c) => c.guest.id); // prettier-ignore
@@ -445,6 +490,12 @@ function contradictions(w: World): string[] {
   }
   return found;
 }
+
+/** What the security concept says is in place. */
+const securityOf = (c: ReturnType<typeof contextOf>, p: ProjectData): string => {
+  const real = onServers(c.config, c.plan, p.servers);
+  return securityConcept(c.config, c.plan, c.evaluation, 'en', false, [], real).flatMap((r) => r.planned).join(' '); // prettier-ignore
+};
 
 /** What more than one place works out: counts, tasks, failures, backups (the root of round 28). */
 function counted(w: World): string[] {
@@ -498,6 +549,38 @@ function counted(w: World): string[] {
   const accepted = check.findings.some((f) => f.ruleId === 'storage.moves-room' && f.status === 'accepted'); // prettier-ignore
   same('the VMs to move fit', { page: !space || space.moves.count === 0 || space.fits === 'well', check: !roomless && !accepted }); // prettier-ignore
 
+  // How many of the old platform are still to come: the list, the sum, and the papers (round 31).
+  const planned = (p.moves ?? []).filter((m) => m.state === 'planned').length;
+  same('the VMs still to come', { world: planned, list: notHereYet(p.moves ?? [], new Set(p.guests.map((g) => g.id))).length, ...(space && { sum: space.moves.count }) }); // prettier-ignore
+
+  // One order is in one place, or it is counted twice; a change that is finished has used it.
+  const orders = onTheWay(p).length + (p.change?.sent ? 1 : 0) + (p.change?.paused?.change.sent ? 1 : 0); // prettier-ignore
+  if (orders > (w.ordered ? 1 : 0)) found.push(`one order stands in ${orders} places`);
+
+  // Where the disk of a VM is the servers decide, not who wants it elsewhere.
+  for (const g of p.guests)
+    if (g.storageWas !== undefined && paper.project.guests?.find((x) => x.id === g.id)?.storage === g.storage && g.storage !== g.storageWas) // prettier-ignore
+      found.push(`the papers say that ${g.name} lies where somebody wants it`);
+
+  // The emergency sheet promises no more failures than the cluster can take, and says who stays off.
+  const red = JSON.stringify(buildReport({ ...paper.project, config: { ...paper.config, report: { ...paper.config.report, level: 'emergency' } } }, { now }).report.chapters); // prettier-ignore
+  const offs = [...offNow(runs.servers)];
+  const spent = offs.length > 0 && offs.length >= planNetwork(runs.config).derived.survives;
+  same('another failure can be taken', { servers: !spent, sheet: !red.includes('the cluster has no majority. Then') }); // prettier-ignore
+  const E1 = T.engine.report.emergency.cases;
+  for (const host of w.hosts) {
+    if (spent && !offs.includes(host) && red.includes(E1.againWith(host, '').slice(0, 30))) found.push(`the sheet promises HA for ${host} while ${offs.join()} is off`); // prettier-ignore
+  }
+  const dead = p.change?.repair?.kind === 'server' ? w.hosts[p.change.repair.node - 1]! : '';
+  if (dead && offs.includes(dead) && !red.includes(E1.replaced(dead).slice(0, 40))) found.push(`the sheet does not say that ${dead} has to stay off`); // prettier-ignore
+
+  // When it failed: Home names every server that is off and was seen alive before.
+  const events = homeEvents(p).flatMap((e) => (e.kind === 'serverFailed' ? [e.name] : []));
+  for (const host of offs) {
+    const node = w.hosts.indexOf(host) + 1;
+    if (wereOn(runs.config, runs.servers, node) && p.updateRound === undefined && !events.includes(host)) found.push(`Home does not say when ${host} failed`); // prettier-ignore
+  }
+
   // A disk that was taken out for a change that was given up: the page, Home and the papers.
   for (const h of p.history ?? []) {
     if (!h.left || h.replaced?.kind !== 'osd') continue;
@@ -514,11 +597,32 @@ function counted(w: World): string[] {
     if (w.fresh && w.up.length === 3) same('the disk is out', { world: out, app: proof === true });
   }
 
+  // When the backups run: the page for what differs, the papers, and the world (round 30).
+  const apart = jobsApart(runs.config, runs.servers, 'en');
+  const lines = besideDesign(p, 'en').cluster.filter((l) => l.text.startsWith('Backup job ')).length; // prettier-ignore
+  const has = onServers(runs.config, planNetwork(runs.config), runs.servers).plan.derived.hasBackup;
+  const differently = full.includes('The servers do it differently');
+  same('the backup jobs differ', { jobs: (apart ?? []).length > 0, page: lines > 0, ...(has && { paper: differently }) }); // prettier-ignore
+  if (w.fresh && w.up.length === 3 && w.cut.size === 0) {
+    const wanted = (runs.config.backup.jobs?.[0] ?? runs.config.backup).schedule;
+    same('when the backups run', {
+      world: w.jobTime === wanted,
+      app: (apart ?? ['?']).length === 0,
+    });
+    same('there is a storage for the backups', { world: w.store1, app: has });
+  }
+  // Nothing says that backups are made while no server has the storage for them.
+  const notYet = T.engine.report.summary.backups.notYet;
+  same('backups are made', { app: has, overview: !overview.includes(notYet) }); // prettier-ignore
+
+  if (!has && securityOf(paper, p).includes(T.engine.report.security.planned.backup))
+    found.push('the security concept says that backups are made');
+
   // Who would be lost: the case of a loss, and the papers.
   const cover = guestCover(runs.config, runs.servers, w.now, p) ?? [];
   const told = cover.some((c) => c.worth !== 'unknown');
   const sheet = JSON.stringify(buildReport({ ...paper.project, config: { ...paper.config, report: { ...paper.config.report, level: 'overview' } } }, { now }).report.chapters); // prettier-ignore
-  if (told && runs.config.backup.solution !== 'none') {
+  if (told && has && runs.config.backup.solution !== 'none') {
     const well = T.engine.report.summary.backups.read(cover.filter((c) => !needsBackup(c)).length, cover.length); // prettier-ignore
     if (!sheet.includes(well)) found.push(`the overview does not say “${well}” of the backups`);
   }

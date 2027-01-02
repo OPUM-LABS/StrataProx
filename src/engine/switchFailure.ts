@@ -491,6 +491,8 @@ export interface FailureEffect {
   text: string;
   /** Something people use is out of reach, though the guests run on. */
   cuts?: true;
+  /** Nobody misses it as long as all runs, but whoever stands before the failure does. */
+  lacks?: true;
   /** The whole cluster stops with it. */
   all?: true;
   /** Guests are down for a moment: they start again on another server. */
@@ -703,7 +705,8 @@ export function simulateSwitchFailure(
   const bmcs = [...down, ...alone]
     .flatMap((i) => oobOnSwitch(oob, i))
     .map((p) => (p.device === p.port ? p.device : `${p.device} (${p.port})`));
-  if (bmcs.length) add('info', t.oobLost(bmcs.join(', ')));
+  if (bmcs.length)
+    effects.push({ severity: 'info', text: t.oobLost(bmcs.join(', ')), lacks: true });
   // The servers ask a UPS over the network whether there still is power.
   if (config.power.connection === 'network') {
     const deaf = upsRooms(config).flatMap((r) => r.names.filter((name) => reach(deviceSwitches(config, 'ups', 1, undefined, name)) === 'cut')); // prettier-ignore

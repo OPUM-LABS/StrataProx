@@ -333,6 +333,7 @@ export const bom = {
     openOwn: 'Still open',
     money: (currency: string, vat: 'open' | 'with' | 'without') =>
       `${currency || 'your currency (please name it)'}${vat === 'open' ? '' : vat === 'with' ? ', with VAT' : ', without VAT'}`,
+    prices: 'Prices in',
     guide: (money: string) =>
       `Every line says what is needed. The columns for article number and price are for you to fill in: the price of one piece in ${money}.`,
     guidePrices: (money: string) =>

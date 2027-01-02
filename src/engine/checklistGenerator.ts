@@ -77,7 +77,13 @@ import {
   type NodeInfo,
 } from './networkRenderer.ts';
 import { TIME_FILE, timeServers, timeSources } from './timeServers.ts';
-import { cephCapacity, describeHosts, describeLayout, cephRelease } from './cephCapacity.ts';
+import {
+  cephCapacity,
+  describeHosts,
+  describeLayout,
+  cephRelease,
+  formatTb,
+} from './cephCapacity.ts';
 import { describeZfs, otherDisks, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
@@ -1522,13 +1528,9 @@ const STEPS: StepDef[] = [
       const ip = roleIp(x.plan, 'management', x.first) ?? x.first.fqdn;
       return {
         title: t.title,
-        detail: t.detail(x.d.isCluster),
+        detail: `${t.detail(x.d.isCluster)}\n\n${t.fromWindows("if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }", `Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@${ip} "cat >> /root/.ssh/authorized_keys"`)}`, // prettier-ignore
         commands: [
           `ssh-copy-id root@${ip}   ${t.copy}`,
-          // Windows has ssh and no ssh-copy-id.
-          `# ${t.copyWindows}`,
-          `#   if (!(Test-Path ~\\.ssh\\id_ed25519.pub)) { ssh-keygen -t ed25519 }`,
-          `#   Get-Content ~\\.ssh\\id_ed25519.pub | ssh root@${ip} "cat >> /root/.ssh/authorized_keys"`,
           `ssh -o BatchMode=yes root@${ip} hostname   ${t.tryKey}`,
           ...sshLines(t),
         ].join('\n'),
@@ -2567,7 +2569,8 @@ function sizeText(x: Ctx): string {
   const t = x.t['backup.pbs-install'];
   const size = backupSize(x.c);
   if (!size) return t.sizeUnknown;
-  const tb = (n: number) => x.num(n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
+  // With two small VMs it is not 0 TB (round 30).
+  const tb = (n: number) => x.num(n < 1 ? formatTb(n) : `${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} TB`); // prettier-ignore
   return t.size(
     tb(size.diskTb),
     tb(size.storedTb),

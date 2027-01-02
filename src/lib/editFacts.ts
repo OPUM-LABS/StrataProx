@@ -1,3 +1,4 @@
+import { allNodes } from '../engine/networkRenderer.ts';
 import { networkMoves } from '../engine/changedDevices.ts';
 import { changePicture } from '../engine/changePicture.ts';
 import { whatChanged } from '../engine/whatChanged.ts';
@@ -49,19 +50,29 @@ const NAMED = 3;
  * fields: what follows from them, such as the room for the guests, says nothing (round 29).
  */
 export function nameOfEdits(before: ProjectConfig, after: ProjectConfig, t: Messages): string {
-  const as = (config: ProjectConfig) => ({ config, guests: [] }) as unknown as ProjectData;
-  const rows = whatChanged(as(before), as(after), t);
+  // Which document somebody looks at is no edit of the cluster (round 30).
+  const as = (config: ProjectConfig) => ({ config: { ...config, report: before.report }, guests: [] }) as unknown as ProjectData; // prettier-ignore
+  const all = whatChanged(as(before), as(after), t);
+  // A server that comes or goes says more than how many there are (round 30).
+  const hosts = (c: ProjectConfig) => allNodes(c).map((n) => n.hostname);
+  const [had, has] = [hosts(before), hosts(after)];
+  const quick = t.projects.change.quickName;
+  const fewer = has.length < had.length ? had.filter((h) => !has.includes(h)) : [];
+  const more = has.length > had.length ? has.filter((h) => !had.includes(h)) : [];
+  const servers = fewer.length > 0 ? quick['remove-server'](fewer.join(', ')) : more.length > 0 ? quick['add-server'](more.join(', ')) : ''; // prettier-ignore
+  const rows = servers ? all.filter((r) => r.field !== 'cluster.nodeCount') : all;
+  if (servers && rows.length === 0) return servers.slice(0, MAX);
   const [first] = rows;
   if (!first) return t.projects.change.editsName;
   // The unit in a label, `RAM per server (GB)`, belongs behind the number.
   const plain = (label: string) => label.replace(/ \([^()]*\)$/, '');
   const unit = /\((GB|TB|VLAN)\)$/.exec(first.label)?.[1] ?? '';
-  if (rows.length === 1 && first.to && first.to !== '–' && first.to.length <= 30)
+  if (!servers && rows.length === 1 && first.to && first.to !== '–' && first.to.length <= 30)
     return `${plain(first.label)}: ${first.to}${unit && /^[\d.,]+$/.test(first.to) ? ` ${unit}` : ''}`.slice(
       0,
       MAX,
     );
-  const labels = [...new Set(rows.map((r) => plain(r.label)))];
+  const labels = [...new Set([...(servers ? [servers] : []), ...rows.map((r) => plain(r.label))])];
   for (let n = Math.min(NAMED, labels.length); n > 0; n--) {
     const more = labels.length > n ? `, ${t.projects.whatChanged.more(labels.length - n)}` : '';
     const name = labels.slice(0, n).join(', ') + more;

@@ -1,3 +1,4 @@
+import { useReallyDone } from './useReallyDone.ts';
 import { useDraft } from '../../store/useDraft.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import {
@@ -49,6 +50,7 @@ function Row({ routine }: { routine: Routine }) {
   const dates = useDateLocale();
   const locale = useLocale();
   const record = useProject((s) => s.recordRoutine);
+  const reallyDone = useReallyDone();
   const [editing, setEditing] = useState(false);
   /** Recorded here just now, for another day. */
   const [saved, setSaved] = useState<string | null>(null);
@@ -148,7 +150,7 @@ function Row({ routine }: { routine: Routine }) {
         ) : state === 'waits' ? null : (
           <Button
             variant={urgent ? 'primary' : 'secondary'}
-            onClick={() => record(step.key, today, { title: step.title, who: signedInAs() })}
+            onClick={() => reallyDone(step.id) && record(step.key, today, { title: step.title, who: signedInAs() })} // prettier-ignore
           >
             {v.routines.doneToday}
             <span className="sr-only">: {step.title}</span>
@@ -244,6 +246,7 @@ function RecordForm({
   const t = useT().output.operation.task;
   const clear = useT().output.view.routines.clear;
   const record = useProject((s) => s.recordRoutine);
+  const reallyDone = useReallyDone();
   const today = localDay();
   const [day, setDay] = useState(today);
   const [who, setWho] = useState(recordedBy);
@@ -255,7 +258,7 @@ function RecordForm({
       className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!possible) return;
+        if (!possible || (result === 'ok' && !reallyDone(step.id))) return;
         rememberRecordedBy(who.trim());
         record(step.key, day, { title: step.title, who: who.trim(), result, note: note.trim() });
         onSaved(day);

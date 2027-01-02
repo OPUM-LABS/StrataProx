@@ -72,7 +72,7 @@ export const home: Translation<typeof en> = {
     straysBack: 'Sie zurückholen',
     straysStay: 'Sie bleiben, wo sie sind',
     left: (change, n) =>
-      `„${change}“ wurde abgebrochen, und ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht`,
+      `„${change}“ wurde abgebrochen, und ${n === 0 ? 'eine Ceph-Disk ist noch draussen' : `${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht`}`,
     leftText:
       'Mach es von Hand rückgängig, oder lass es absichtlich so. Sag dann auf der Seite „Änderung“, dass es erledigt ist.',
     undone: (change, n) =>
@@ -99,6 +99,9 @@ export const home: Translation<typeof en> = {
     fullest: (id, percent) => `${id} ist zu ${percent} % voll`,
     services: (on, all) => `${on} von ${all} laufen`,
     backupWrong: (n) => (n === 1 ? '1 Punkt stimmt nicht' : `${n} Punkte stimmen nicht`),
+    backupNotYet: 'geplant, noch nicht auf den Servern',
+    backupLacks: (n) =>
+      n === 1 ? '1 Gast hat kein gutes Backup' : `${n} Gäste haben kein gutes Backup`,
     backupWell: 'in Ordnung',
   },
   events: {
@@ -112,11 +115,15 @@ export const home: Translation<typeof en> = {
     changeBegun: (name) => `Änderung begonnen: ${name}`,
     changeHalf: (name) =>
       `Erste von zwei Änderungen abgeschlossen: ${name}. Der alte Server muss noch gehen.`,
+    serverFailed: (host, from, until) =>
+      from === until
+        ? `${host} ist kurz vor dem Lesen um ${until} ausgefallen`
+        : `${host} ist ausgefallen, zwischen dem Lesen um ${from} und dem um ${until}`,
     changeDone: (name) => `Änderung abgeschlossen: ${name}`,
     changeWaits: (name) => `Änderung begonnen, wartet auf eine Reparatur: ${name}`,
     changeLeft: (name, steps) =>
       steps === 0
-        ? `Änderung abgebrochen, bevor etwas geändert war: ${name}`
+        ? `Änderung ohne abgehakten Schritt abgebrochen: ${name}`
         : `Änderung abgebrochen nach ${steps === 1 ? '1 Schritt' : `${steps} Schritten`}: ${name}`,
     task: (title, ok) => (ok ? `Erledigt: ${title}` : `Ging schief: ${title}`),
     restore: (name, ok) =>

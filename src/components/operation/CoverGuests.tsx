@@ -65,7 +65,8 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
     return s ? s.totalBytes! - (s.usedBytes ?? 0) : null;
   }, [servers, way]);
   // The largest stay out until the others fit: a full store would end the backups of everybody.
-  const left = own ?? tooLarge(guests, project, free);
+  const large = tooLarge(guests, project, free);
+  const left = own ?? large;
   const chosen = guests.filter((g) => !left.has(g.id)).map((g) => g.id);
   const host = anyServer(runs, servers);
   /** Of the disks of those chosen; Proxmox VE counts a GB as 2^30 bytes, a storage as 10^9. */
@@ -108,6 +109,11 @@ export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
                     }}
                   />
                   {g.name ? `${g.name} (${g.id})` : g.id}
+                  {large.has(g.id) && left.has(g.id) && free !== null && (
+                    <span className="text-slate-600 dark:text-slate-400">
+                      {t.tooLarge(all.common.num(formatTb(free / 1e12)))}
+                    </span>
+                  )}
                 </label>
               ))}
             </div>

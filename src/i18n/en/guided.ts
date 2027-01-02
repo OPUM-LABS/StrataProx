@@ -240,6 +240,8 @@ export const guided = {
     intro:
       'Its VMs go to the other servers and keep running, containers restart when they move. What cannot move is off as long as you work on it. At the end StrataProx checks the server, and the guests come back.',
     guide: 'The way through the maintenance',
+    did: 'What did you do?',
+    didHint: 'One line for the documents, such as “RAM from 256 to 384 GB”.',
     finished: (host: string) => `The maintenance of ${host} is finished`,
     begin: 'Take it out',
     beforeText: 'While this server is away, the others carry everything. As of the last read:',
@@ -463,6 +465,8 @@ export const guided = {
       notRead: 'The server was not read since its update.',
       unread: (host: string) =>
         `${host} answers, but what it says about itself cannot be used, so StrataProx does not know whether it is well.`,
+      stillOff: (host: string) =>
+        `${host} does not answer yet: switch it on, wait until it has started, and read again.`,
       notReadWork: 'The server was not read since your work.',
       updated: 'No update waits any more.',
       left: (n: number) => (n === 1 ? '1 update still waits.' : `${n} updates still wait.`),

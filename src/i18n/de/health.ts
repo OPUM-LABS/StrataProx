@@ -95,6 +95,8 @@ export const health: Translation<typeof en> = {
       adActivation: 'Über Active Directory aktivieren',
       adminNetwork: 'Nur das Management-Netz zulassen',
       switchLink: 'Ein Kabel zwischen den Switches einstecken',
+      pairSlower:
+        'Zwei langsamere Kabel zwischen den Switches statt des schnellen: Eines darf ausfallen, aber alles dazwischen wird langsamer',
       pairCables: 'Zwei Kabel gleicher Geschwindigkeit zwischen den Switches planen',
       oneWay: 'Das Kabel herausnehmen, das die Schleife macht',
       rackLengths: 'Die Längen herausnehmen, die für ein Rack zu lang sind',
@@ -109,6 +111,7 @@ export const health: Translation<typeof en> = {
       directStorage: 'Die Server für den Speicher direkt miteinander verkabeln',
       oneCable:
         'Das zweite Kabel der Server weglassen, die dafür keinen Port finden: Sie hängen dann an einem Switch',
+      slowerPorts: 'Diese Geräte an langsamere freie Ports stecken: Sie laufen, mit weniger Tempo',
       maintenanceHere: 'Diesen Switch nur für die Fernwartung nehmen',
       countGuests: 'Mit den VMs der Liste rechnen',
       switchSockets: 'Den Switch mit den Anschlüssen der Server bestellen',

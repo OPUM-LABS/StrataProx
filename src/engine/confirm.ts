@@ -1,9 +1,11 @@
+import { isAdmin, whoMay } from './accessState.ts';
+import { networkCidr } from '../lib/ipv4.ts';
 import { hasAdmin } from '../model/people.ts';
 import { channelsOf, withChannels } from './notifications.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
 import { derive, type Derived } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
-import type { ProjectConfig, ReportChapter, RestoreTests } from '../model/schema.ts';
+import type { ProjectConfig, ReportChapter, RestoreTests, TaskLog } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { unreadRules } from './rules/unread.ts';
@@ -231,7 +233,7 @@ const QUESTIONS: Record<QuestionId, Question> = {
       network: {
         ...c.network,
         // On a cluster that runs, the number and the addresses of a new design are nobody's.
-        oob: { ...c.network.oob, placement: a as ProjectConfig['network']['oob']['placement'], ...(c.meta.running && !c.network.oob.addresses && { vlan: null }) }, // prettier-ignore
+        oob: { ...c.network.oob, placement: a as ProjectConfig['network']['oob']['placement'], ...(c.meta.running && !c.network.oob.addresses && { vlan: null, ...(a === 'shared' && { subnet: networkCidr(c.network.addressing.vlans.management.subnet) }) }) }, // prettier-ignore
       },
     }),
     base: 'none',
@@ -251,6 +253,7 @@ const QUESTIONS: Record<QuestionId, Question> = {
     chapters: [],
     applies: (c) =>
       hasCeph(c) || (c.storage.primary !== 'shared-block' && c.storage.primary !== 'shared-file'),
+    setting: { step: 'operations', field: 'security.osdEncryption' },
     set: (c, a) => (hasCeph(c) ? security(c, { osdEncryption: a === 'yes' }) : c),
   },
   syslog: {
@@ -329,6 +332,17 @@ export function openQuestions(config: ProjectConfig): QuestionId[] {
   );
 }
 
+/** Of a cluster built from its design: what no setting of it says, and nobody has confirmed. */
+export function unsaid(config: ProjectConfig): QuestionId[] {
+  const d = derive(config);
+  return QUESTION_IDS.filter((id) => {
+    const q = QUESTIONS[id];
+    // The disks are encrypted where the design says so.
+    if (q.get || id === 'diskEncryption' || !(q.applies?.(config, d) ?? true)) return false;
+    return (config.meta.answers?.[id] ?? 'unknown') === 'unknown';
+  });
+}
+
 /**
  * The config with the answers a read of the servers gives to questions nobody has answered: that
  * every stored backup was checked, and whether the firewall is on. For what the documents say.
@@ -337,8 +351,10 @@ export function withSeenAnswers(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
   tests?: RestoreTests,
+  /** What was done of the routines: whoever installs updates has answered whether anybody does. */
+  log: readonly Pick<TaskLog, 'task' | 'result' | 'day'>[] = [],
 ): ProjectConfig {
-  const open = new Set(openQuestions(config));
+  const open = new Set([...openQuestions(config), ...(config.meta.built ? unsaid(config) : [])]);
   const reads = Object.values(currentReads(servers));
   const seen: Partial<Record<QuestionId, Answer>> = {};
   const stored = reads.flatMap((f) => (f.stored ?? []).filter((s) => s.type === 'pbs').flatMap((s) => s.guests)); // prettier-ignore
@@ -351,14 +367,28 @@ export function withSeenAnswers(
   )
     seen.backupChecked = 'yes';
   if (open.has('restoreTest') && tests?.done.some((x) => x.result === 'ok')) seen.restoreTest = 'yes'; // prettier-ignore
+  // Once is no routine: “every month” stood on the paper of a cluster taken over that day (round 31).
+  const rounds = new Set(log.filter((e) => e.task === 'operate.updates' && e.result === 'ok').map((e) => e.day.slice(0, 7))); // prettier-ignore
+  if (open.has('updates') && rounds.size > 1) seen.updates = 'yes';
+  // Who may do everything the servers tell, and another page of the app has shown it all along.
+  const access = reads.find((f) => f.access)?.access;
+  const others = access && whoMay(access).filter((w) => !w.token && isAdmin(w) && w.id !== 'root@pam');
+  if (open.has('accounts') && others) seen.accounts = others.length > 0 ? 'yes' : 'no';
   const walls = reads.map((f) => f.firewall);
   if (open.has('firewall') && walls.length > 0 && walls.every((w) => w !== undefined)) {
     if (walls.every((w) => w.on && w.running)) seen.firewall = 'yes';
     else if (walls.every((w) => !w.on)) seen.firewall = 'no';
   }
-  return Object.keys(seen).length === 0
-    ? config
-    : { ...config, meta: { ...config.meta, answers: { ...config.meta.answers, ...seen } } };
+  return (Object.entries(seen) as [QuestionId, Answer][]).reduce(
+    (c, [id, a]) => {
+      const q = QUESTIONS[id];
+      // The setting itself stays: a read answers the question, it does not design anything.
+      const answers = { ...c.meta.answers, [id]: a };
+      const unread = q.unread ? { unread: unreadRules(c).filter((x) => x !== q.unread) } : {};
+      return { ...c, meta: { ...c.meta, answers, ...unread } };
+    },
+    config,
+  );
 }
 
 /** By setting: what nobody confirmed there yet, and the answer its present value stands for. */

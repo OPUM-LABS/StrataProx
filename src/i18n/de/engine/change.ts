@@ -78,7 +78,7 @@ export const change: Translation<typeof en> = {
       `Die laufenden Server haben andere Ports, als die Planung sagt: ${ports}. Vergleich den neuen mit ihnen, bevor du ihn verkabelst.`,
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
-      `1. Verkabel ${host} wie unten: seine Zeilen aus dem Switch-Port-Plan.\n2. Installier Proxmox VE: gleiche Version, Name und Adresse gemäss Plan. Die Antworten für eine automatische Installation stehen unten.\n3. Kopier sein Einrichtungsskript darauf (ebenfalls unten), und führ es einmal ohne und einmal mit \`--apply\` aus.\n\nEr tritt dem Cluster leer bei: keine Gäste darauf.`,
+      `1. Verkabel ${host} wie unten: seine Zeilen aus dem Switch-Port-Plan.\n2. Installier Proxmox VE direkt am Server: von einem USB-Stick mit der ISO, am Bildschirm oder über die Fernwartung. Gleiche Version, Name und Adresse gemäss Plan. Die Antworten für eine automatische Installation stehen unten.\n3. Kopier sein Einrichtungsskript darauf (ebenfalls unten), und führ es einmal ohne und einmal mit \`--apply\` aus.\n\nEr tritt dem Cluster leer bei: keine Gäste darauf.`,
     portsTitle: (host) => `Switch-Ports für ${host}`,
     portsFree:
       'Niemand hat eingetragen, welches Kabel in welchem Port des Switches steckt: Nimm für jedes einen freien Port der richtigen Art, schreib auf, welcher es ist, und lass die Kabel, die schon stecken, in Ruhe.',
@@ -431,6 +431,8 @@ export const change: Translation<typeof en> = {
     cephExpected: (what) => `Ceph meldet den Ausfall. Steht da noch etwas anderes? ${what}`,
     cephDuring: (what) =>
       `Ceph ist im Moment nicht gesund. Das ist normal, solange es Daten verschiebt: ${what}`,
+    cephWaits: (what, host) =>
+      `Ceph hat weniger Kopien, als es haben soll, und Warten bringt sie nicht: Sie entstehen, sobald die Disks von ${host} wieder in Ceph sind. Starte bis dahin keinen anderen Server neu. ${what}`,
     cephBad: (what) => `Ceph ist nicht gesund: ${what}`,
     outNow: (host) => `${host} ist aus, weil daran gearbeitet wird.`,
     cephHeld:
@@ -438,7 +440,7 @@ export const change: Translation<typeof en> = {
     cephFollows: (what) =>
       `Ceph fehlen die Disks des Servers, der aus ist: ${what}. Sobald er zurück ist, wird es wieder gesund.`,
     cephFollowsNew: (what) =>
-      `Ceph fehlen noch die Disks des ersetzten Servers: ${what}. Es wird gesund, sobald die offene Änderung sie eingesetzt hat.`,
+      `Ceph fehlen noch die Disks des Servers, der ersetzt wird: ${what}. Es wird gesund, sobald die offene Änderung sie eingesetzt hat.`,
     stillOut: (host) =>
       `${host} ist noch draussen: Seine Gäste sind anderswo, und Ceph soll stillhalten. Beende zuerst seine Wartung.`,
     poolStillIll: (pool) => `Dem Pool ${pool} fehlt noch eine Disk, oder er hat Fehler`,
@@ -480,6 +482,10 @@ export const change: Translation<typeof en> = {
       `Die neue Disk in ${host} trägt noch nicht, was die alte trug: ${disks}`,
     swapNow: (host) =>
       `Beim Lesen war noch keine neue Disk in ${host}. Sobald die alte nicht mehr gebraucht wird, tausch sie aus und lies neu.`,
+    noDisk: (name, host) => `Das letzte Lesen fand in ${host} keine Disk ${name}.`,
+    partition: (name) =>
+      `Gemeint ist der Name der Partition, wie ihn „zpool status“ zeigt, etwa ${/\d$/.test(name) ? `${name}p3` : `${name}3`}.`,
+    isThat: (disk) => `Das ist ${disk}.`,
     onlyNumber: 'Nur die Nummer, etwa 5',
     noOsd: (id) => `Beim letzten Lesen gab es kein osd.${id}.`,
     otherOsd: (id, host) => `osd.${id} ist eine Disk von ${host}, und dort läuft sie.`,
@@ -488,6 +494,11 @@ export const change: Translation<typeof en> = {
     wasThere: (disk, use) =>
       `Diese war schon im Server, als die Reparatur begann, ist also nicht die neue: ${disk} (${use}).`,
     inOther: (serial, host) => `Beim letzten Lesen war ${serial} in ${host}.`,
+    hasLeft: (disk, host) => `Diese steckt nicht mehr in ${host}: ${disk}.`,
+    stillIn: (disk, gone) =>
+      `Diese läuft und steckt noch im Server: ${disk}. Weg ist ${gone}.`,
+    dropped: (disk, host) =>
+      `${disk} steckt noch in ${host}, gehört aber nicht mehr zum Spiegel des Systems: Das System liegt jetzt auf weniger Disks. Schau dir zuerst „zpool status rpool“ an`,
     twice: 'In beiden Feldern steht dieselbe Disk: Eine davon läuft, die andere ist ausgefallen.',
     works: (disk, ill) =>
       `Diese läuft: ${disk}. Dem Pool fehlt schon eine Disk, und Probleme meldet ${ill}.`,
@@ -503,7 +514,8 @@ export const change: Translation<typeof en> = {
           : kind === 'osd'
             ? `Ceph-Disk auf ${host} ersetzt`
             : `Boot-Disk auf ${host} ersetzt`,
-    disks: (out, come) => `Heraus: ${out || 'nicht gelesen'}. Hinein: ${come}`,
+    failed: (from, until) => `Ausgefallen zwischen ${from} und ${until}`,
+    disks: (out, come) => `Heraus: ${out || 'nicht gelesen'}. Hinein: ${come || 'laut letztem Lesen noch keine'}`,
     version: (from, to) => `Proxmox VE ${from} → ${to}`,
     also: (areas) => `Geändert: ${areas}`,
     areas: {
@@ -517,14 +529,18 @@ export const change: Translation<typeof en> = {
     },
     left: (n, settled) =>
       n === 0
-        ? 'Abgebrochen, bevor auf den Servern etwas geändert wurde'
+        ? 'Abgebrochen, ohne dass ein Schritt abgehakt war'
         : settled
           ? `Abgebrochen nach ${n === 1 ? '1 Schritt' : `${n} Schritten`}`
           : n === 1
             ? 'Abgebrochen nach 1 Schritt, der auf den Servern noch gemacht ist'
             : `Abgebrochen nach ${n} Schritten, die auf den Servern noch gemacht sind`,
+    leftOut: (host) =>
+      `Abgebrochen, ohne dass ein Schritt abgehakt war, aber eine Ceph-Disk von ${host} ist nicht mehr in Ceph`,
     settled: (who, day) =>
       `Seither erledigt${day ? `: notiert am ${day}` : ''}${who ? `, darum gekümmert hat sich ${who}` : ''}`,
+    byHand: (steps) => `nicht in diesen Befehlen, nimm es selbst zurück: ${steps}`,
+    unseen: (steps) => `Von Hand abgehakt, kein Lesen hat es gezeigt: ${steps}`,
     open: (n) => (n === 1 ? '1 Schritt war nicht abgehakt' : `${n} Schritte waren nicht abgehakt`),
   },
   firewall: {
@@ -596,6 +612,7 @@ export const change: Translation<typeof en> = {
   },
   repair: {
     onHost: (host) => `# auf ${host}:`,
+    swapNow: '# jetzt die Disk tauschen, und das Nächste erst danach ausführen',
     swap: '# die Disk tauschen, dann:',
     osdOutTitle: (host) => `Die Disk auf ${host} aus Ceph nehmen`,
     osdOutDetail:
@@ -627,7 +644,7 @@ export const change: Translation<typeof en> = {
     osdCreate: '# das neue OSD',
     bootSwapTitle: (host) => `Die Boot-Disk von ${host} tauschen`,
     bootSwapDetail: (host) =>
-      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter. Vergleich die Seriennummer mit dem Etikett, bevor du eine ziehst: Die andere Disk ist die einzige, die noch geht.`,
+      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter. Gib unten den Namen der Partition ein, und StrataProx sagt, welche Disk das ist. Geht die alte Disk noch? Dann führ „zpool offline“ aus den Befehlen aus, bevor du sie ziehst. Vergleich die Seriennummer mit dem Etikett: Danach ist die andere Disk die einzige, die noch da ist.`,
     bootNames: '# die Namen für <HEALTHY-DISK> und <NEW-DISK>: Du findest sie an den Seriennummern',
     bootCopyTitle: 'Das System auf die neue Disk kopieren',
     bootCopyDetail:
@@ -639,6 +656,8 @@ export const change: Translation<typeof en> = {
     bootFind: '# der Name ihrer Partition; eine ausgefallene meldet FAULTED, UNAVAIL oder REMOVED',
     bootOffline: '# nur wenn die alte Disk noch geht: bevor du sie ziehst',
     bootSerial: '# ihre Seriennummer, wie auf dem Etikett: diese ziehen und keine andere',
+    bootOld: '# der ausgefallene Teil des Spiegels: ZFS nennt ihn, niemand muss ihn eingeben',
+    bootNoOld: 'in rpool ist keine Disk ausgefallen, sieh dir zpool status rpool an',
     bootCopy: '# die Partitionstabelle, von der gesunden Disk auf die neue',
     bootGuids: '# neue GUIDs für die neue Disk',
     bootReplace: '# ZFS kopiert die Daten auf die neue Disk',
@@ -693,6 +712,7 @@ export const change: Translation<typeof en> = {
     cephDetail:
       'Seine OSDs sind down; Ceph setzt sie von selbst auf „out“ und erstellt ihre Kopien auf den anderen Servern neu. Sie erst löschen (purge), wenn Ceph wieder HEALTH_OK meldet. Ein Monitor, der auf ihm lief, kommt aus der Monitor-Map und aus ceph.conf.',
     purge: '# für jedes seiner OSDs: aus Ceph, Schlüssel und CRUSH-Map',
+    osdOutStuck: '# sie zählen nicht mehr; die fehlenden Kopien entstehen, sobald der neue Server seine Disks hat',
     monRemove: '# sein Monitor, falls er einen hatte (ceph mon stat)',
     monConf: (host) => `# den Abschnitt [mon.${host}] und seine Adresse in mon_host entfernen`,
     leaveTitle: (host) => `${host} aus dem Cluster entfernen`,
@@ -1035,6 +1055,12 @@ export const change: Translation<typeof en> = {
       'Was ersetzt wird, ist weg. In diesem Plan steht mehr als die Reparatur: Die Planung wurde inzwischen bearbeitet, und diese Schritte betreffen auch andere Server.',
     slower:
       'keiner, aber kein Grund zur Sorglosigkeit: Die Gäste laufen langsamer, während die Daten auf andere Disks kopiert werden, und bis die letzte Kopie gemacht ist, kann ein weiterer Ausfall Daten kosten.',
+    restarts: (n) =>
+      n === 1
+        ? '1 VM muss heruntergefahren und wieder gestartet werden.'
+        : `${n} VMs müssen heruntergefahren und wieder gestartet werden.`,
+    slowerToo:
+      'Gäste laufen ausserdem langsamer, solange die Daten auf andere Disks kopiert werden, und bis die letzte Kopie da ist, kann ein weiterer Ausfall Daten kosten.',
     guestEdits:
       'Auch VMs wurden bearbeitet. Manche Einstellung, etwa Kerne, RAM oder die Art einer Disk, gilt erst, wenn die VM heruntergefahren und neu gestartet wurde.',
     vms: (names) => `Betroffene VMs: ${names}.`,
@@ -1277,7 +1303,7 @@ export const change: Translation<typeof en> = {
   vlans: {
     guestAddTitle: (name) => `Das neue Netz ${name} benutzen`,
     guestAddDetail: (vlan, subnet) =>
-      `Auf den Servern ändert sich nichts: Ihre Bridge trägt schon jedes VLAN. Gib VLAN ${vlan} zuerst sein Gateway auf dem Router oder der Firewall${subnet ? ` (${subnet})` : ''}, und DHCP, falls Gäste Adressen bekommen sollen. Wähl es dann für einen Gast: Hardware → Network Device → VLAN Tag ${vlan}. Sein Netzwerk ist kurz weg.`,
+      `Auf den Servern ändert sich nichts: Ihre Bridge trägt schon jedes VLAN. Gib VLAN ${vlan} zuerst sein Gateway auf dem Router oder der Firewall${subnet ? ` (${subnet})` : ''}, und DHCP, falls Gäste Adressen bekommen sollen. Für eine VM, die hinein soll, wähl das Netz zuerst auf ihrer Seite in StrataProx: Dann hat dieser Plan den Befehl für sie, und die Seite nennt sie nicht abweichend. Von Hand: Hardware → Network Device → VLAN Tag ${vlan}. Sein Netzwerk ist kurz weg.`,
     guestSet: '# oder je Gast, auf seinem Server:',
     guestCt: '# seine übrigen Werte behalten: siehe pct config <CTID>',
     guestRemoveTitle: (name) => `Das Netz ${name} verlassen`,
@@ -1299,12 +1325,13 @@ export const change: Translation<typeof en> = {
       'Die Server bleiben, wie sie sind: Ihre Bridges tragen schon jedes VLAN. Hänge die Netzwerkkarte jedes Gastes von seinem VNet an die Bridge, ein Gast nach dem anderen; sein Netz ist kurz weg. Danach gehen die VNets und die Zone.',
     onVnet: (id) => `# Gäste im VNet ${id}`,
     trunkLine: (sw, host, port, bond, vlans, at = '') =>
-      `# Switch ${sw}, ${at ? `Anschluss ${at}: ` : ''}${port}${bond ? ` (${bond})` : ''} zu ${host}: VLAN ${vlans}`,
+      `# Switch ${sw}, ${at ? `Anschluss ${at}: ` : ''}${port}${bond ? ` (${bond})` : ''} zu ${host}: VLAN ${vlans} getaggt`,
+    targetPorts: 'Port-Plan des Ziels',
     switchAddTitle: 'Die neuen VLANs auf den Switch-Trunks hinzufügen',
     switchAddDetail:
-      'Bevor ein Server oder Gast ein neues VLAN nutzt, es auf jedem Trunk zu den Servern und zwischen den Switches als tagged erlauben. Bei einem LACP-Bond auf seinem Port-Channel, nicht auf den einzelnen Ports. Der Port-Plan des Ziels listet jeden Port mit seinen VLANs.',
+      'Bevor ein Server oder Gast ein neues VLAN nutzt, es auf jedem Trunk zu den Servern und zwischen den Switches als tagged erlauben. Bei einem LACP-Bond auf seinem Port-Channel, nicht auf den einzelnen Ports. Der Port-Plan des Ziels steht unten; der unter „Vorbereiten“ zeigt den Stand vor dieser Änderung.',
     switchAddRouter: (at) =>
-      `Der Port zum Router oder zur Firewall braucht sie auch, sonst kommt daraus nichts aus dem Haus${at ? `: ${at}` : ''}.`,
+      `Der Port zum Router oder zur Firewall braucht sie auch, sonst kommt daraus nichts aus dem Haus${at ? `: ${at}` : ''}. Der Router selbst braucht in jedem neuen Netz eine Adresse, das Gateway seiner VMs, und die Regeln, wer was erreichen darf.`,
     portsTitle: 'Die VLANs dieser Switch-Ports einstellen',
     portsDetail:
       'So, wie die Planung sie jetzt hat. Neben den Servern merkt es nur, was dort eingesteckt ist.',

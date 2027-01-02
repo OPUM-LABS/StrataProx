@@ -163,7 +163,8 @@ export function rebuildFrom(
     .filter((g) => !gone.includes(g))
     .map((g) => {
       const l = found(g);
-      return asThen(l ? takeLiveValues(g, l) : g);
+      // Its networks are those of the new design, not of the cluster that is lost.
+      return asThen(l ? { ...takeLiveValues(g, l), network: g.network, nets: g.nets } : g);
     });
 
   // New servers: nothing is installed, and their cards have other names. On Proxmox VE 9 the

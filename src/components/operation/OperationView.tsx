@@ -1,3 +1,4 @@
+import { goToElement } from '../../lib/focusField.ts';
 import { useRunning } from './useRunning.ts';
 import { AgreedList } from './AgreedList.tsx';
 import { StraysNote } from './StraysNote.tsx';
@@ -124,13 +125,8 @@ function Glance({ day }: { day: Day }) {
       <Tile
         route={{ view: 'loss' }}
         title={t.output.operation.loss}
-        level={
-          day.ready.some((i) => i.id === 'guests' && i.state === 'missing')
-            ? 'bad'
-            : open > 0
-              ? 'warn'
-              : 'good'
-        }
+        // Never red: the sentence on top says that nothing is urgent (round 31).
+        level={open + ofBackups > 0 ? 'warn' : 'good'}
         lines={[
           ofBackups > 0 && g.wrong(ofBackups),
           g.ready(open, total),
@@ -199,7 +195,7 @@ function Tile({
   );
 }
 
-type Open = { text: string; part: Part } | { text: string; route: Route };
+type Open = { text: string; part: Part } | { text: string; route: Route; at?: string };
 
 /** What needs someone now: what the last read found wrong, then the routines that are due. */
 function Today({ day }: { day: Day }) {
@@ -232,7 +228,7 @@ function Today({ day }: { day: Day }) {
   /** Nothing of it is urgent, but it is not finished either. */
   const open: Open[] = [
     // What somebody has begun on the servers and given up, or left undone: as Home says it.
-    ...day.half.flatMap((x): Open[] => (x.kind === 'left' ? [{ text: t.home.open.left(x.change, x.steps), route: { view: 'change' } }] : x.kind === 'undone' ? [{ text: t.home.open.undone(x.change, x.steps.length), route: { view: 'change' } }] : x.kind === 'leaves' ? [{ text: t.projects.change.swapNext(x.host), route: { view: 'change' } }] : [])), // prettier-ignore
+    ...day.half.flatMap((x): Open[] => (x.kind === 'left' ? [{ text: t.home.open.left(x.change, x.steps), route: { view: 'change' }, at: 'change-history' }] : x.kind === 'undone' ? [{ text: t.home.open.undone(x.change, x.steps.length), route: { view: 'change' }, at: 'change-history' }] : x.kind === 'leaves' ? [{ text: t.projects.change.swapNext(x.host), route: { view: 'change' } }] : [])), // prettier-ignore
     ...(!doubt && unknown > 0
       ? [{ text: o.open.unknown(unknown), part: 'op-health' as const }]
       : []),
@@ -326,6 +322,11 @@ function Today({ day }: { day: Day }) {
                 ) : (
                   <a
                     href={toHash(x.route)}
+                    onClick={(e) => {
+                      if (!x.at) return;
+                      e.preventDefault();
+                      goToElement(toHash(x.route), [`[data-section="${x.at}"]`]);
+                    }}
                     className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
                   >
                     {x.text}

@@ -287,8 +287,8 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     if (!was) changes.push({ area: 'guestVlan', op: 'add', vlan: v.vlan, name: v.name });
     else if (!same(was, v)) changes.push({ area: 'guestVlan', op: 'change', vlan: v.vlan, name: v.name }); // prettier-ignore
   }
-  // With SDN the VNets take over.
-  if (a.stack === 'linux')
+  // Where the stack changes to SDN, the VNets take over.
+  if (a.stack === 'linux' || b.stack === 'sdn')
     for (const w of oldVlans)
       if (!newVlans.some((v) => v.vlan === w.vlan))
         changes.push({ area: 'guestVlan', op: 'remove', vlan: w.vlan, name: w.name });

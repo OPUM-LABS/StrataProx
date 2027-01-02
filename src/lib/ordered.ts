@@ -1,6 +1,6 @@
 import { omit } from './omit.ts';
-import type { BomLine } from '../engine/billOfMaterials.ts';
-import type { Sent } from '../model/schema.ts';
+import { priceKey, type BomLine } from '../engine/billOfMaterials.ts';
+import type { Change, ChangeLog, ProjectData, Sent } from '../model/schema.ts';
 
 /**
  * What was ordered, for a new installation and for a change alike (`order.sent`, `change.sent`): each
@@ -26,8 +26,49 @@ export interface Kept {
 /** All of these are ordered: to be kept. */
 export const sentNow = (lines: readonly BomLine[]): Sent =>
   Object.fromEntries(
-    lines.map((l) => [l.id, { count: l.count, item: l.item.slice(0, 200), ...(l.as && { as: l.as.slice(0, 200) }) }]), // prettier-ignore
+    lines.map((l) => [l.id, { count: l.count, item: l.item.slice(0, 200), ...(l.as && { as: l.as.slice(0, 200) }), paid: priceKey(l).slice(0, 200) }]), // prettier-ignore
   );
+
+/** The price of what is ordered stands, also where the design wants more in it since (round 30). */
+export const paidAsSent = (
+  lines: readonly BomLine[],
+  sent: Sent | undefined,
+  prices: Readonly<Record<string, number>> | undefined,
+): BomLine[] =>
+  lines.map((l) => {
+    const was = sent?.[l.id]?.paid;
+    return was && prices?.[was] !== undefined && prices[priceKey(l)] === undefined ? { ...l, paid: was } : l; // prettier-ignore
+  });
+
+/** Somebody has said that it arrived, or was cancelled. */
+export const arrivedKey = (h: Pick<ChangeLog, 'startedAt'>) => `order:${h.startedAt}`.slice(0, 200);
+/**
+ * Ordered for a change that is no more, and on its way still. An order is in one place only: a change
+ * that begins takes the last one over, or one order counted as two (round 31).
+ */
+export const onTheWay = (p: Partial<Pick<ProjectData, 'history' | 'handover'>>): ChangeLog[] =>
+  (p.history ?? []).filter((h) => Object.keys(h.sent ?? {}).length > 0 && !p.handover?.points?.[arrivedKey(h)]?.settled); // prettier-ignore
+
+/** The order an open change goes by: one it took over, only when it needs something of it. */
+export const sentOf = (change: Pick<Change, 'sent' | 'sentFor'>, lines: readonly BomLine[]): Sent | undefined => // prettier-ignore
+  change.sentFor === undefined || lines.some((l) => l.group !== 'own' && change.sent?.[l.id])
+    ? change.sent
+    : undefined;
+
+/** Without the lines of one's own that were ordered for a change that is no more. */
+export function withoutOnTheWay(
+  lines: readonly BomLine[],
+  p: Parameters<typeof onTheWay>[0],
+): BomLine[] {
+  const sent = onTheWay(p).map((h) => h.sent!);
+  return lines.filter((l) => l.group !== 'own' || !sent.some((s) => (s[l.id]?.count ?? 0) >= l.count)); // prettier-ignore
+}
+
+/** What these cost, as far as somebody has entered it. */
+export const costOf = (
+  list: readonly { count: number; paid?: string | undefined }[],
+  prices: Readonly<Record<string, number>> | undefined,
+): number => list.reduce((n, x) => n + x.count * (prices?.[x.paid ?? ''] ?? 0), 0);
 
 export interface OrderState {
   /** Nothing is missing in it. */
@@ -37,7 +78,7 @@ export interface OrderState {
   /** To be ordered still, with the number that is missing. */
   more: BomLine[];
   /** Ordered, and the design needs fewer of it or none. */
-  less: { count: number; item: string }[];
+  less: { id: string; count: number; item: string; paid?: string | undefined }[];
 }
 
 /** Of these lines, as many as are missing in the order; how many go into each server is no longer said. */
@@ -53,17 +94,19 @@ export function orderState(
   ticks: Record<string, boolean> = {},
 ): OrderState {
   const begun = sent !== undefined || ordered !== undefined;
+  /** Of a line whose class or size is open again, what was ordered is still right (round 30). */
+  const same = (l: BomLine, as: string | undefined) => as === undefined || l.as === undefined || as === l.as || (l.open !== undefined && l.as.split(' ').every((w) => w === 'open' || as.split(' ').includes(w))); // prettier-ignore
   const was = (l: BomLine): number => {
     if (!sent) return ordered?.[l.id] ?? 0;
     const s = sent[l.id];
     // Another size, class or tier under the same line: what was ordered is not it.
-    return !s || (s.as !== undefined && l.as !== undefined && s.as !== l.as) ? 0 : s.count;
+    return !s || !same(l, s.as) ? 0 : s.count;
   };
   const more = !begun ? [] : lines.flatMap((l) => (l.count > was(l) ? [{ ...l, count: l.count - was(l) }] : [])); // prettier-ignore
   const less = Object.entries(sent ?? {}).flatMap(([id, s]) => {
     const now = lines.find((l) => l.id === id);
-    const needs = now && (s.as === undefined || now.as === undefined || s.as === now.as) ? now.count : 0; // prettier-ignore
-    return s.count > needs ? [{ count: s.count - needs, item: s.item }] : [];
+    const needs = now && same(now, s.as) ? now.count : 0;
+    return s.count > needs ? [{ id, count: s.count - needs, item: s.item, paid: s.paid }] : [];
   });
   const all = lines.length === 0 || ticks[orderKey(lines)] === true || (begun && more.length === 0);
   return { ordered: all, begun, more: all ? [] : more, less: begun ? less : [] };

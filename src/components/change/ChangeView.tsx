@@ -1,8 +1,10 @@
+import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { OffNote } from './OffNote.tsx';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { useShallow } from 'zustand/react/shallow';
+import { useEffect } from 'react';
 import { healthLines } from '../../engine/changeChecks.ts';
 import { nodeInfo } from '../../engine/networkRenderer.ts';
 import { Redo2 } from 'lucide-react';
@@ -53,10 +55,18 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
   const lacks = useProject(useShallow((s) => (finished ? healthLines(s.config, s.servers, 'en', { daily: true }).flatMap((l) => (l.help === 'osdsMissing' && l.host ? [l.host] : [])) : NONE))); // prettier-ignore
   /** The new server is in; the old one can leave. */
   const next = useProject((s) => lastFinished(s.history)?.then);
+  /** What of a cancelled change is still on the servers, and what takes it back. */
+  const left = useProject((s) => (cancelled ? s.history?.findLast((h) => h.startedAt === cancelled.project.change?.startedAt && h.left !== undefined) : undefined)); // prettier-ignore
   // Only while something waits to be brought back: the whole project is compared.
   const look = useProject((s) => (cancelled ? lookOf(pickProjectData(s)) : ''));
   const load = useProject((s) => s.loadProject);
   const preparing = useProject((s) => s.preparing?.id);
+  const kind = repair?.kind;
+  const at = repair?.node;
+  // A link to one repair shows that card, not the top of a long page (round 31).
+  useEffect(() => {
+    if (kind) goToElement(window.location.hash, [`[data-change-card="${kind}"]`]);
+  }, [kind, at]);
   // What a link names comes before the open change, unless that is its repair already.
   const failed = change && repair && !(change.repair?.kind === repair.kind && change.repair.node === repair.node) ? repair : undefined; // prettier-ignore
   if (preparing) return <PreparedView key={preparing} onEditTarget={onEditTarget} />;
@@ -122,6 +132,12 @@ export function ChangeView({ onEditTarget, onDone, repair, removing }: ChangeVie
             onDismiss={() => news.set({ cancelled: null })}
           >
             <NowOn next={cancelled.next} />
+            {left?.undo && left.undo.length > 0 && (
+              <>
+                <p>{c.history.undoNow}</p>
+                <CodeBlock title={c.history.undo} code={left.undo.join('\n')} />
+              </>
+            )}
             {/* Only while nothing else was changed: it would be lost. */}
             {cancelled.after === look ? (
               <Button

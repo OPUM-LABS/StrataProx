@@ -98,10 +98,10 @@ export function planVlans(
     sdn.vnets.forEach((v, i) =>
       add(v.tag, v.alias || v.id, i === 0 ? VLAN_COLOR.vm : MORE[(i - 1) % MORE.length]!),
     );
-  if (stack === 'linux')
-    (guestVlans ?? []).forEach((v, i) =>
-      add(v.vlan, v.name || `VLAN ${v.vlan}`, MORE[i % MORE.length]!),
-    );
+  const before = stack === 'sdn' ? sdn.vnets.length : 0;
+  (guestVlans ?? []).forEach((v, i) =>
+    add(v.vlan, v.name || `VLAN ${v.vlan}`, MORE[(before + i) % MORE.length]!),
+  );
   (config.network.serverNets ?? []).forEach((n, i) =>
     add(n.vlan, n.name || `VLAN ${n.vlan}`, MORE[(i + 3) % MORE.length]!),
   );

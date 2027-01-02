@@ -1,3 +1,4 @@
+import { offNow } from '../engine/serverState.ts';
 import { guestStatus } from '../engine/guestStatus.ts';
 import { liveGuests } from '../engine/guestCompare.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
@@ -60,7 +61,9 @@ function moreLines(
   const t = MESSAGES[locale].output.operation;
   const all = Object.values(reads).sort((a, b) => a.host.localeCompare(b.host));
   const lines: CheckLine[] = [];
-  const pools = all.filter((f) => f.zfs);
+  // A server that is off answers for none of its pools.
+  const away = [...offNow(reads)].filter((h) => all.find((f) => f.host === h)?.zfs?.some((p) => p.name !== SYSTEM_POOL)); // prettier-ignore
+  const pools = all.filter((f) => f.zfs && !away.includes(f.host));
   const bad = pools.filter((f) => f.zfs!.some((p) => !p.well));
   for (const f of bad) {
     const names = f
@@ -76,7 +79,7 @@ function moreLines(
   // Beside Ceph, ZFS is only on the disks of the system: said so, or it looks like a mistake.
   const system = pools.every((f) => f.zfs!.every((p) => p.name === SYSTEM_POOL));
   if (pools.length > 0 && bad.length === 0)
-    lines.push({ state: 'pass', text: system ? t.zfsSystem : t.zfsOk });
+    lines.push({ state: 'pass', text: system ? t.zfsSystem : away.length > 0 ? t.zfsOkBut(away.join(', ')) : t.zfsOk }); // prettier-ignore
   const told = all.filter((f) => f.firewall);
   const hosts = (list: ServerFacts[]) => list.map((f) => f.host).join(', ');
   const off = told.filter((f) => !f.firewall!.on);
@@ -119,8 +122,9 @@ function serviceLines(state: Running, now: number, locale: Locale): CheckLine[] 
 }
 
 /** Left out on purpose, and somebody has said why: named once, as accepted, and not as broken. */
-const asAccepted =
-  ({ riskAcceptances }: Running, reads: Record<string, ServerFacts>, locale: Locale) =>
+/** A guest without a backup that somebody accepted: every page that looks at backups says so. */
+export const asAccepted =
+  ({ riskAcceptances }: Pick<Running, 'riskAcceptances'>, reads: Record<string, ServerFacts>, locale: Locale) =>
   (line: CheckLine): CheckLine => {
     const said = riskAcceptances?.['live.guest-backup']?.fingerprint;
     if (line.help !== 'uncovered' || line.state !== 'fail' || !said) return line;
@@ -153,7 +157,7 @@ export function operationAt(
     readAt,
     stale: readAt !== '' && now - Date.parse(readAt) > STALE_MS,
     backups: [
-      ...(readAt ? backupLines(state.config, reads, now, locale).map(asAccepted(project, reads, locale)) : []), // prettier-ignore
+      ...(readAt ? backupLines(state.config, reads, now, locale, project.guests).map(asAccepted(project, reads, locale)) : []), // prettier-ignore
       // It has a connection of its own, so its read can be older or newer.
       ...(project.backupServer && now - Date.parse(project.backupServer.collectedAt) <= STALE_MS
         ? backupServerLines(project.backupServer, now, locale)
@@ -205,17 +209,19 @@ export function besideOf(
   // A step that is done is as the change wants it: no deviation, and nothing to take back (round 28).
   const wanted = verifyServers(target, planNetwork(target), servers, locale, project);
   const t = MESSAGES[locale].engine.change.checks;
+  const of = (lines: readonly CheckLine[], there: readonly CheckLine[]) =>
+    lines.map((l): CheckLine => {
+      const field = l.go?.field;
+      const still = l.state !== 'fail' || !field || there.some((w) => w.state === 'fail' && w.go?.field === field); // prettier-ignore
+      return still ? l : { state: 'unknown', text: t.byChange(l.text, project.change!.name) };
+    });
   return {
     ...report,
+    // What is about the whole cluster as well: the time of the backup job (round 31).
+    cluster: of(report.cluster, wanted.cluster),
     servers: report.servers.map((s) => {
       const there = wanted.servers.find((w) => w.node.hostname === s.node.hostname);
-      if (!there) return s;
-      const lines = s.lines.map((l): CheckLine => {
-        const field = l.go?.field;
-        const still = l.state !== 'fail' || !field || there.lines.some((w) => w.state === 'fail' && w.go?.field === field); // prettier-ignore
-        return still ? l : { state: 'unknown', text: t.byChange(l.text, project.change!.name) };
-      });
-      return { ...s, lines };
+      return there ? { ...s, lines: of(s.lines, there.lines) } : s;
     }),
   };
 }

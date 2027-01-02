@@ -1,3 +1,6 @@
+import { omit } from '../../lib/omit.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { guestNetworks } from '../../engine/guestGuide.ts';
 import { reachedByOthers } from '../../engine/serverLoss.ts';
 import { useOnOldDisks } from './useOnOldDisks.ts';
 import { type GuestStatus, planAgain, takeLiveValues } from '../../engine/guestStatus.ts';
@@ -31,6 +34,8 @@ export function GuestNext({
   const t = useT();
   const s = t.guests.status;
   const b = t.guests.builder;
+  const config = useProject((p) => p.config);
+  const plan = useNetworkPlan();
   const removeGuest = useProject((p) => p.removeGuest);
   const { open } = useGuestActions();
   const way = useGuestWay();
@@ -89,11 +94,18 @@ export function GuestNext({
         <span className="flex flex-wrap gap-2">
           {status === 'different' && live && (
             <>
+              {guest.storageWas !== undefined && (
+                <Button onClick={() => onSave(omit(guest, 'storageWas'))}>{s.diskMoved}</Button>
+              )}
               <Button onClick={() => goToSection('guest-commands')}>
                 {s.changeServer(live.node)}
               </Button>
               {!wanted && sameKind(guest, live) && (
-                <Button onClick={() => onSave(takeLiveValues(guest, live))}>{s.takeValues}</Button>
+                <Button
+                  onClick={() => onSave(takeLiveValues(guest, live, guestNetworks(config, plan)))} // prettier-ignore
+                >
+                  {s.takeValues}
+                </Button>
               )}
             </>
           )}

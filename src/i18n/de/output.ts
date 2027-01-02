@@ -206,6 +206,8 @@ export const output: Translation<typeof en> = {
             ? '1 Schritt haben die Skripte ausgelassen'
             : `${n} Schritte haben die Skripte ausgelassen`,
         text: 'Zum Beispiel, weil eine Frage leer blieb. Führ das Skript nochmals aus und beantworte sie, oder erledige den Schritt von Hand und hake ihn ab.',
+        ended:
+          'Die Bereitstellung ist beendet und ihr Schlüssel weg, StrataProx kann sie also nicht mehr machen. Mach sie von Hand, wie sie hier stehen, und hake sie ab.',
         again: 'Skript unter „Server einrichten“ nochmals ausführen',
       },
       todo: {
@@ -340,7 +342,7 @@ export const output: Translation<typeof en> = {
         'NEW-DISK': 'Die neue Disk, ihr Name in /dev/disk/by-id',
         'HEALTHY-DISK': 'Die andere Disk, die noch läuft, ihr Name in /dev/disk/by-id',
         'POOL-ID': 'Die Nummer des alten Pools rpool, wie zpool import sie nennt',
-        'OLD-PARTITION': 'Die ausgefallene Partition, wie zpool status sie nennt',
+        'OLD-PARTITION': 'Die Partition der Disk, die ersetzt wird, wie zpool status sie nennt',
         ID: 'Die Nummer der Ceph-Disk (OSD)',
         POOL: 'Der Pool',
       },
@@ -579,6 +581,7 @@ export const output: Translation<typeof en> = {
       vatIs: { open: 'Nicht gesagt', without: 'Ohne MwSt.', with: 'Mit MwSt.' },
       currency: 'Währung',
       once: 'Einmalig',
+      notNeeded: 'Bestellt und nicht mehr nötig',
       perYear: 'Pro Jahr',
       listWithout: (sum) => `dazu ${sum} pro Jahr für die Subscriptions, Listenpreis ohne MwSt.`,
       netIn: 'Die Subscriptions stehen mit dem Listenpreis darin, ohne MwSt.',
@@ -593,6 +596,19 @@ export const output: Translation<typeof en> = {
     },
     filesAbove:
       'Die Dateien für Excel und Word stehen oben bei der Liste der Änderung; was du hier einträgst, kommt hinein.',
+    asOthers: 'Gleich wie die anderen',
+    asPlanned: 'Wie geplant',
+    aside: {
+      sentFor: (name) => `Bestellt für die Änderung „${name}“ und noch unterwegs:`,
+      cost: (sum) => `Zusammen ${sum}, nach den eingetragenen Preisen.`,
+      title: 'Neben der Planung',
+      disks:
+        'Das letzte Lesen fand diese Disks defekt oder fast abgenutzt. Bestell rechtzeitig Ersatz:',
+      replace: 'Den Ersatz unter „Änderung“ planen',
+      sent: (name, day) =>
+        `Bestellt für die Änderung „${name}“, die am ${day} abgebrochen wurde. Die Bestellung ist damit nicht storniert:`,
+      settled: 'Angekommen oder storniert',
+    },
     nothing: 'Nichts zu bestellen',
     inChange: (name) => `Was „${name}“ braucht`,
     inChangeText: 'Was die Planung mehr hat als der Cluster, der läuft.',
@@ -632,6 +648,8 @@ export const output: Translation<typeof en> = {
     added: (item) => `Hinzugefügt: ${item}`,
     exact: 'Genau dieses, nichts Gleichwertiges',
     document: 'Bestelldokument',
+    documentRest: 'Nur was in der laufenden Bestellung fehlt; die Dateinamen sagen es.',
+    documentSent: 'Alles davon ist bestellt. Diese Dateien enthalten noch einmal die ganze Liste, für deine eigenen Unterlagen: Schick sie nicht ein zweites Mal.',
     documentText:
       'Für den Einkauf oder einen Lieferanten; zum Lesen braucht es kein StrataProx: keine Servernamen oder IP-Adressen, dafür leere Spalten für Artikelnummer und Preis. Alle Felder sind freiwillig.',
     sharedNote: 'Dieselben wie auf der Seite Dokumentation, wie auch die Sprache.',
@@ -679,7 +697,7 @@ export const output: Translation<typeof en> = {
     suggestions: [
       {
         item: 'Garantie und Support',
-        reason: 'so lange, wie du es benutzen willst',
+        reason: 'für alle Server, am nächsten Arbeitstag',
       },
       { item: 'Ersatz-Disk', reason: 'dieselbe wie in den Servern, als Reserve' },
       { item: 'Installation vor Ort', reason: 'Einbau und Verkabelung' },
@@ -698,6 +716,8 @@ export const output: Translation<typeof en> = {
     firewallOn: 'Die Firewall ist an, auf jedem Server.',
     firewallOff: (servers) => `Die Firewall ist aus: ${servers}`,
     firewallStopped: (servers) => `Die Firewall ist eingeschaltet, läuft aber nicht: ${servers}`,
+    zfsOkBut: (hosts) =>
+      `Alle ZFS-Pools der laufenden Server sind online und ohne Fehler. Die von ${hosts} kann niemand lesen, solange er aus ist.`,
     zfsOk: 'Jeder ZFS-Pool ist online und ohne Fehler.',
     guestsAway: (gone, there) =>
       there === 0
@@ -732,6 +752,7 @@ export const output: Translation<typeof en> = {
     calendarText: 'Wie es geht, steht in StrataProx, auf der Seite Betrieb.',
     task: {
       undo: 'Rückgängig',
+      reallyDone: 'Das letzte Lesen sagt etwas anderes. Trotzdem als in Ordnung eintragen?',
       recorded: (day) => `Eingetragen für ${day}.`,
       undoRead:
         'Ein Lesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähl „Aufgabe ändern“.',
@@ -991,8 +1012,7 @@ export const output: Translation<typeof en> = {
           'Zum Ausdrucken und Aufhängen: wo anmelden, was bei welchem Ausfall tun, alles aus- und einschalten.',
       },
       open: (n) => `Der Cluster hat ${n} offene ${n === 1 ? 'Warnung' : 'Warnungen'}`,
-      contentsNote:
-        'Was ein laufender Cluster selten braucht, ist aus: Hardwareliste, Einrichtungsschritte und Skripte.',
+      contentsNote: (names) => `Nicht in diesem Dokument: ${names}. Hak an, was du brauchst.`,
     },
     questions: {
       nav: 'Nicht bestätigt',
@@ -1026,6 +1046,8 @@ export const output: Translation<typeof en> = {
       intro:
         'Hast du alles geprüft und stehst dafür ein? Dann steht das mit deinem Namen in den Dokumenten, statt „ohne Gewähr“.',
       given: (who, on) => `Freigegeben von ${who} am ${on}`,
+      notTheChange: (name) =>
+        `Hier geht es um den Cluster, wie er läuft. Die offene Änderung „${name}“ ist damit nicht freigegeben: Sie gehört erst dazu, wenn sie abgeschlossen ist.`,
       notYet: 'Noch nicht freigegeben',
       ended: (who, on) => `Die Freigabe von ${who} vom ${on} gilt nicht mehr`,
       changed: (what) =>
@@ -1034,8 +1056,8 @@ export const output: Translation<typeof en> = {
       open: (n) => (n === 1 ? '1 Punkt ist noch offen:' : `${n} Punkte sind noch offen:`),
       broken: (n) =>
         n === 1
-          ? 'Auf den Servern stimmt gerade nicht:'
-          : `${n} Dinge stimmen auf den Servern gerade nicht:`,
+          ? 'Beim letzten Lesen stimmte auf den Servern nicht:'
+          : `${n} Dinge stimmten beim letzten Lesen auf den Servern nicht:`,
       openText: 'Du kannst den Plan trotzdem freigeben.',
       name: 'Dein Name',
       company: 'Firma',
@@ -1187,7 +1209,7 @@ export const output: Translation<typeof en> = {
           title: 'Ausserhalb des Clusters aufbewahrt',
           done: 'Rettungsdatei, Passwörter und Notfallblatt sind an einem anderen Ort.',
           open: (done, total) =>
-            `${done} von ${total} sind bestätigt: die Rettungsdatei, die Passwörter, das Notfallblatt auf Papier.`,
+            `${done} von ${total} sind bestätigt. Die Liste unten sagt welche, etwa die Rettungsdatei, die Passwörter und das Notfallblatt auf Papier.`,
         },
         once: {
           title: 'Einmalig, bevor andere damit arbeiten',
@@ -1214,7 +1236,7 @@ export const output: Translation<typeof en> = {
           open: (n) =>
             n === 1
               ? '1 ist offen: Beheb sie, akzeptier sie, oder trag ein, wer sich bis wann darum kümmert.'
-              : `${n} sind offen: Beheb sie, akzeptier sie, oder trag ein, wer sich bis wann darum kümmert.`,
+              : `${n} sind offen: Beheb sie, akzeptier sie, oder trag ein, wer sich bis wann darum kümmert. Was eine andere Zeile dieser Seite nennt, ist hier nicht noch einmal gezählt.`,
         },
         routines: {
           title: 'Routinen',

@@ -579,10 +579,12 @@ export const guests = {
       on: (nodes: string) => `on ${nodes}`,
       hint: 'Missing? In Proxmox VE: storage → ISO Images → Download from URL, then read the servers again.',
       noServers: 'The ISO is chosen once the servers run and have been read.',
+      driversByHand:
+        'The file virtio-win.iso from the Fedora project, where it lies: e.g. local:iso/virtio-win.iso',
       byHand: 'Or type where it is',
       byHandHint:
         'Storage, `:iso/` and the name of the file, e.g. local:iso/windows-server-2025.iso',
-      driversHint: 'The file virtio-win.iso from the Fedora project.',
+      driversHint: 'The file virtio-win.iso from the Fedora project: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso',
       unread:
         'No server has told yet which ISO files there are. Put the file on one: in Proxmox VE click a server, then its storage “local” → ISO Images → Upload or Download from URL. Then read the servers again, and choose it here.',
     },
@@ -633,6 +635,7 @@ export const guests = {
     create: { app: 'Create it now', commands: 'Show the commands' },
     on: (node: string, running: boolean) => `${node}, ${running ? 'running' : 'off'}`,
     changeServer: (host: string) => `Show the command (on ${host})`,
+    diskMoved: 'Its disk is moved',
     takeValues: 'Take over its values',
     inChange: (name: string) =>
       `Changed in “${name}”: the server does not have it yet. The commands for it are below.`,
@@ -706,7 +709,8 @@ export const guests = {
     downNow: (hosts: string) => `without ${hosts}, which is off now`,
     diskFree: (tb: string) => `${tb} left`,
     diskOf: (tb: string) => `${tb} in all; the rest is the reserve for failures and growth`,
-    realComes: (tb: string) => `${tb} more planned`,
+    realComes: (tb: string, now: string) =>
+      `${tb} more planned; the disks of those that are there can grow to ${now}`,
     noRoom: (names: string) =>
       `Fit nowhere as it is now: ${names}. The page of each says what is missing.`,
     realFull: (id: string, percent: number) => `${id} is ${percent} % full, as last read`,
@@ -812,6 +816,8 @@ export const guests = {
       read
         ? `Empty, because the servers did not tell it: ${columns}. ${connected ? 'The connection still reads with an older script.' : 'Read them again with the current script.'}`
         : `Empty, because the servers were not read yet: ${columns}.`,
+    emptyPlanned: (columns: string) =>
+      `Empty, as these guests are only planned and on no server yet: ${columns}.`,
     emptyRenew: 'Set the connection up again',
     emptyRead: 'Read the servers',
     open: 'All details in a table',
@@ -1006,6 +1012,8 @@ export const guests = {
       unread: 'Not found on the servers read so far',
     },
     differences: {
+      storage: (plan: string, was: string) =>
+        `Storage: ${plan || 'the first one'} in the project, ${was || 'the first one'} on the server before. Moving the disk is a step of its own, and no read tells where it lies.`,
       other: (name: string) => `This ID belongs to another guest on the servers: ${name}.`,
       name: (real: string) => `Its name there is ${real}.`,
       cores: (plan: number, real: number) =>

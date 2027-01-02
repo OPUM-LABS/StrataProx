@@ -149,9 +149,7 @@ describe('what the twentieth round of testers found', () => {
   };
   it('a change cancelled after a check only is nowhere said to be done', () => {
     expect(logLines(entry, 'en').join()).toContain('pve4');
-    expect(logLines({ ...entry, left: 0 }, 'en')).toEqual([
-      'Cancelled before anything was changed on the servers',
-    ]);
+    expect(logLines({ ...entry, left: 0 }, 'en')).toEqual(['Cancelled without a ticked step']);
     expect(logLines({ ...entry, left: 2 }, 'en').join()).not.toContain('pve4');
   });
 

@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { useState } from 'react';
 import type { PlanStep } from '../../engine/deploymentPlan.ts';
 import { isProvable } from '../../engine/readTasks.ts';
@@ -153,9 +154,16 @@ function Own({ step, onClose }: { step: PlanStep | undefined; onClose: () => voi
   const o = t.output.operation.task;
   const save = useProject((s) => s.saveTask);
   const remove = useProject((s) => s.deleteTask);
-  const [title, setTitle] = useState(step?.title ?? '');
-  const [text, setText] = useState(step?.detail ?? '');
-  const [commands, setCommands] = useState(step?.commands ?? '');
+  const of = `task ${step?.id ?? 'new'}`;
+  const [title, setTitle, titleDone] = useDraft(`${of} title`, step?.title ?? '');
+  const [text, setText, textDone] = useDraft(`${of} text`, step?.detail ?? '');
+  const [commands, setCommands, commandsDone] = useDraft(`${of} commands`, step?.commands ?? '');
+  const close = () => {
+    titleDone();
+    textDone();
+    commandsDone();
+    onClose();
+  };
   const [every, setEvery] = useState<Interval | null>(step ? (step.every ?? null) : 'month');
   const [start, setStart] = useState(step ? (step.start ?? '') : localDay());
   const [who, setWho] = useState(step?.who ?? '');
@@ -171,7 +179,7 @@ function Own({ step, onClose }: { step: PlanStep | undefined; onClose: () => voi
         // Once, but on no day: it would never come up.
         if (!every && !start) return setError(o.needsDay);
         save({ ...r.data, ...(step ? { id: step.id } : {}) });
-        onClose();
+        close();
       }}
     >
       <Field label={o.title}>
@@ -256,7 +264,7 @@ function Own({ step, onClose }: { step: PlanStep | undefined; onClose: () => voi
         <Button type="submit" variant="primary">
           {o.save}
         </Button>
-        <Button onClick={onClose}>{o.cancel}</Button>
+        <Button onClick={close}>{o.cancel}</Button>
         {step && (
           <Button
             variant="danger"

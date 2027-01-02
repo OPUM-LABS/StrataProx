@@ -1177,7 +1177,7 @@ export const projects = {
     toEnd: 'To “End the deployment”',
     inUseAlready: 'It is in use already',
     inUseConfirm:
-      'Is everything set up, and the cluster in use?\n\nThe steps of the deployment are ticked then, and the design changes only by a change. Nothing happens on the servers.',
+      'Is everything set up, and the cluster in use?\n\nThe steps of the deployment are ticked then, and the design changes only by a change. “What changed” and undo begin anew. Nothing happens on the servers.',
     firstDeploy: 'Once the cluster is set up. Until then, edit the design.',
     editDesign: 'Edit the design',
     kinds: {
@@ -1233,6 +1233,8 @@ export const projects = {
     paused: {
       while: (name: string) =>
         `“${name}” waits meanwhile and goes on where it stands, once the repair is finished or cancelled.`,
+      first: (name: string, server: boolean) =>
+        `“${name}” is open and would wait.${server ? ' Finish it first, if you can: until that server is back the cluster has no reserve, and the steps of this repair expect one that is well.' : ' The steps of this repair expect a cluster that is well.'} Begin this one all the same?`,
       waits: (name: string) => `“${name}” waits`,
       goesOn: 'It goes on by itself where it stands, once this repair is finished or cancelled.',
       goesOnThen: (name: string) =>
@@ -1295,6 +1297,10 @@ export const projects = {
     finish: 'Finish the change',
     finishOut: (host: string) =>
       `${host} is still out for maintenance, and its guests are on other servers.`,
+    finishUnseen:
+      'No read has shown these steps as done. Did you do them, and did the last command show what it should?',
+    finishByHand:
+      'These steps no read can see. Did you do them, and did the last command show what it should?',
     finishConfirm:
       'Finish the change? The target stays your project; the state before is kept as its own project.',
     finishDiffers: 'As last read, the servers are not as planned yet:',
@@ -1314,7 +1320,7 @@ export const projects = {
     cancelSent: (n: number) =>
       `${n === 1 ? '1 line was' : `${n} lines were`} ordered for it, and cancelling does not cancel the order. StrataProx keeps it in the history, and the next change begins with it.`,
     cancelConfirm:
-      'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
+      'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped. Did you run one of its commands already? Then tick that step first, or nobody will know about it.',
     cancelPrepared: 'It stands under the prepared changes again, with what was edited since.',
     cancelDropped: (guests: string) => `Planned since then, and dropped: ${guests}`,
     cancelRestored: (guests: string) => `Changed since then, and put back: ${guests}`,
@@ -1380,6 +1386,10 @@ export const projects = {
       backups: 'Backups',
       health: 'Health',
       target: 'Against the target',
+      notSince: 'The servers were not read since this change began: read them again.',
+      unseen: (steps: string) =>
+        `No read has shown these as done; they count because somebody ticked them: ${steps}. Look yourself whether they are.`,
+      byHand: (steps: string) => `No read can see these, they are ticked by hand: ${steps}.`,
       asTarget: 'Everything that was read is as the target says.',
       earlier: 'Different before this change already',
       ticked: (n: number) => (n === 1 ? 'One step is ticked' : `${n} steps are ticked`),
@@ -1392,8 +1402,11 @@ export const projects = {
       title: 'Finished changes',
       text: 'They also stand in the technical and the complete documentation.',
       note: 'Note',
+      undoNow: 'The steps that were done are still on the servers.',
       undo: 'This takes it back on the servers:',
       settled: 'It is settled',
+      asBefore: 'The last read shows the servers as they were before: nothing of it is left.',
+      notAsBefore: 'The last read shows that it is still done on the servers.',
       putBack: 'The last read shows every disk back in Ceph: nothing of it is left.',
       notBack: 'The last read shows that a disk is still out.',
       notSettled: 'It is not settled after all',

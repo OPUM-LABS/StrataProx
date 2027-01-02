@@ -256,7 +256,8 @@ function others(c: ProjectConfig, role: TrafficRole): { id: number | null; subne
     ).map((r) => addressing.vlans[r]),
     ...(stack === 'sdn'
       ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet }))
-      : (c.network.guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet }))),
+      : []),
+    ...(c.network.guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet })),
     ...(oob.placement === 'none' ? [] : [{ id: oob.vlan, subnet: oob.subnet }]),
     ...(c.network.serverNets ?? []).map((n) => ({ id: n.vlan, subnet: n.subnet })),
   ];
@@ -352,7 +353,8 @@ export function oobCollision(
       ? sdn.zoneType === 'vlan'
         ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet, name: v.alias || v.id }))
         : []
-      : (guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet, name: v.name || `VLAN ${v.vlan}` }))), // prettier-ignore
+      : []),
+    ...(guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet, name: v.name || `VLAN ${v.vlan}` })), // prettier-ignore
   ];
   const other = all.find((n) => n.id === oob.vlan && (!n.subnet || networkCidr(n.subnet) !== networkCidr(oob.subnet))); // prettier-ignore
   if (!other) return null;

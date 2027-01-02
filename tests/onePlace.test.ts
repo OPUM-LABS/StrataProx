@@ -83,6 +83,18 @@ const ONE_PLACE: { what: string; raw: RegExp; ask: string; allowed: string[] }[]
     allowed: ['engine/changeLog.ts', 'engine/putBack.ts'],
   },
   {
+    what: 'whether the backup jobs on the servers are those of the design',
+    raw: /\bf\.backupJobs\b|\)\[0\]\?\.backupJobs/,
+    ask: 'jobsApart (engine/jobsApart.ts)',
+    allowed: ['engine/jobsApart.ts'],
+  },
+  {
+    what: 'the votes of a QDevice nobody reaches',
+    raw: /(?<!function )qdeviceReached\(/,
+    ask: 'qdeviceVotesGone (engine/switchNet.ts)',
+    allowed: ['engine/switchNet.ts', 'engine/switchFailure.ts'],
+  },
+  {
     what: 'the clock of a paper',
     raw: /Date\.now\(\)/,
     ask: 'the `now` of its context (engine/report/context.ts)',

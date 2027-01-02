@@ -60,6 +60,8 @@ export function DocsView() {
   const ui = useLocale();
   const t = useT();
   const d = t.output.docs;
+  /** Named, not counted among what nobody needs: the security concept was one of them (round 31). */
+  const offNames = running ? available.filter((id) => !chapterOn(settings, id, running)).map((id) => chapterTitle(id, running, ui)) : []; // prettier-ignore
   const [done, setDone] = useState<{ action: Action; ok: boolean; report: unknown } | null>(null);
 
   const toggle = (id: ReportChapter, on: boolean) => {
@@ -182,7 +184,7 @@ export function DocsView() {
               <PanelRow
                 bare
                 cols={3}
-                note={`${d.contentsNote}${running && (settings.level === 'design' || settings.level === 'full') ? ` ${d.running.contentsNote}` : ''}${available.includes('costs') ? ` ${d.costsNote}` : ''}`}
+                note={`${d.contentsNote}${offNames.length > 0 && (settings.level === 'design' || settings.level === 'full') ? ` ${d.running.contentsNote(offNames.join(', '))}` : ''}${available.includes('costs') ? ` ${d.costsNote}` : ''}`}
               >
                 {available.map((id) => (
                   <label key={id} className="flex items-center gap-2 text-sm">

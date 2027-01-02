@@ -1,3 +1,4 @@
+import { asAccepted } from '../lib/operation.ts';
 import { disproved } from '../engine/repairProof.ts';
 import { believed } from '../lib/changeNext.ts';
 import { objections } from '../engine/objections.ts';
@@ -131,25 +132,20 @@ function tickChange(change: Change, at: number, locale: Locale): string[] {
   const own = change.repair && servers[String(change.repair.node)];
   if (own && at - Date.parse(own.collectedAt) < JUST_NOW_MS) {
     const not = disproved(plan.change, (k) => isDone(checklistState, k), change, config, currentReads(servers)); // prettier-ignore
-    if (not.length > 0) untickSteps(not.map((s) => s.key));
+    // What comes after the repair was ticked for a state that is not there.
+    if (not.length > 0) untickSteps([...not, ...plan.after].map((s) => s.key));
     ({ checklistState } = projectStore.getState());
   }
   // A tick the servers speak against is no step that is done: what comes after it waits.
   const against = objections([...plan.change, ...plan.after], (k) => isDone(checklistState, k), change, config, servers, locale, guests); // prettier-ignore
   const ticks = believed(checklistState, against);
   const done = (key: string) => isDone(ticks, key);
-  const keys = provenSteps(
-    plan,
-    change,
-    config,
-    servers,
-    (s) => done(s.key),
-    at,
-    locale,
-    guests,
-  ).filter(
-    // One that was unticked by hand stays so.
-    (k) => checklistState[k] === undefined,
+  const proven = (c: Change) => provenSteps(plan, c, config, servers, (s) => done(s.key), at, locale, guests, (reads) => asAccepted(projectStore.getState(), reads, locale)); // prettier-ignore
+  const seen = [...new Set([...(change.seen ?? []), ...proven(change).filter((k) => plan.change.some((s) => s.key === k))])]; // prettier-ignore
+  if (seen.length !== (change.seen?.length ?? 0)) projectStore.setState((s) => (s.change ? { change: { ...s.change, seen } } : {})); // prettier-ignore
+  const keys = proven({ ...change, seen }).filter(
+    // Also one somebody has unticked: a read that came since shows it as done (round 31).
+    (k) => checklistState[k] !== true,
   );
   tickSteps(keys);
   return [...plan.before, ...plan.change, ...plan.after]

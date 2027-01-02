@@ -241,6 +241,8 @@ export const guided: Translation<typeof en> = {
     intro:
       'Seine VMs gehen auf die anderen Server und laufen weiter, Container starten beim Umziehen neu. Was nicht umziehen kann, ist aus, solange du daran arbeitest. Am Schluss prüft StrataProx den Server, und die Gäste kommen zurück.',
     guide: 'Der Weg durch die Wartung',
+    did: 'Was hast du gemacht?',
+    didHint: 'Eine Zeile für die Dokumente, etwa „RAM von 256 auf 384 GB“.',
     finished: (host) => `Die Wartung von ${host} ist abgeschlossen`,
     begin: 'Herausnehmen',
     beforeText: 'Solange dieser Server fehlt, tragen die anderen alles. Stand des letzten Lesens:',
@@ -466,6 +468,8 @@ export const guided: Translation<typeof en> = {
       notRead: 'Der Server wurde seit seinem Update nicht gelesen.',
       unread: (host) =>
         `${host} antwortet, aber was er über sich sagt, ist nicht brauchbar. StrataProx weiss darum nicht, ob er gesund ist.`,
+      stillOff: (host) =>
+        `${host} antwortet noch nicht: Schalte ihn ein, warte, bis er gestartet ist, und lies neu.`,
       notReadWork: 'Der Server wurde seit deiner Arbeit nicht gelesen.',
       updated: 'Kein Update wartet mehr.',
       left: (n) => (n === 1 ? '1 Update wartet noch.' : `${n} Updates warten noch.`),

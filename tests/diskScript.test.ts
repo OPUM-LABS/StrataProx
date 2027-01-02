@@ -297,7 +297,9 @@ describe('when the step is there', () => {
     expect(oldDisks([check], 2)).toEqual([]);
     expect(oldDisks([run(2, { step: 'setup', apply: true }), check], 1)).toEqual(['sdc']);
     expect(oldDisks([run(2, { step: 'disks', apply: true, usedDisks: [] }), check], 1)).toEqual([]);
-    expect(oldDisks([run(2, { step: 'join', apply: true }), check], 1)).toEqual([]);
+    // Joining the cluster changes nothing on them; one that was in it at the check has its own there.
+    expect(oldDisks([run(2, { step: 'join', apply: true }), check], 1)).toEqual(['sdc']);
+    expect(oldDisks([run(1, { usedDisks: ['sdc'], inCluster: true })], 1)).toEqual([]);
     // The cluster script left it alone, as it was not empty: then it can still be cleared.
     expect(oldDisks([run(2, { step: 'join', apply: true }), check], 1, ['3 of 4 (NVMe). Not empty: sdc (X)'])).toEqual(['sdc']); // prettier-ignore
     expect(

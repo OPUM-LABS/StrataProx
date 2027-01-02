@@ -114,10 +114,15 @@ export function LostServer({ node: given }: { node?: number | undefined }) {
   const t = useT().trouble.server;
   const views = useServerViews();
   const [node, setNode] = useState<number | null>(given ?? null);
+  const repair = useProject((s) => s.change?.repair);
   if (views.length < 2) return null;
   const host = views.find((v) => v.node === node)?.host;
+  const replacing = repair?.kind === 'server' ? repair.node : null;
   return (
-    <div className="flex flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-950">
+    <div
+      data-lost-server
+      className="flex flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-950"
+    >
       <label className="flex w-fit max-w-full flex-col gap-1 text-sm font-medium">
         {t.which}
         <select
@@ -135,13 +140,19 @@ export function LostServer({ node: given }: { node?: number | undefined }) {
       </label>
       {node !== null && host && (
         <>
+          {replacing === node && (
+            <p className="border-l-4 border-red-600 pl-3 text-sm font-medium">{t.replaced(host)}</p>
+          )}
           <ServerLoss node={node} commands />
           <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
             <a href={toHash({ view: 'servers', node })} className={link}>
               {t.page(host)}
             </a>
-            <a href={toHash({ view: 'change', repair: { kind: 'server', node } })} className={link}>
-              {t.replace(host)}
+            <a
+              href={toHash(replacing === node ? { view: 'change' } : { view: 'change', repair: { kind: 'server', node } })} // prettier-ignore
+              className={link}
+            >
+              {replacing === node ? t.toChange : t.replace(host)}
             </a>
           </p>
         </>

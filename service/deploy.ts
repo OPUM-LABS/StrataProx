@@ -256,6 +256,20 @@ export function plannedIn(text: string): Planned {
   return { project: parsed.project, cluster, servers, backup, witness: witnessIn(config) };
 }
 
+/**
+ * What the service answers itself; undefined = it asks in the app. Empty where the backup server comes
+ * later: both questions are about it, and the script then leaves that part out.
+ */
+export function answerKnown(
+  tag: string | undefined,
+  carried: { secret?: string | undefined; fingerprint?: string | undefined },
+  later: boolean,
+): string | undefined {
+  const known = tag === PBS_SECRET_TAG ? carried.secret : tag === PBS_FINGERPRINT_TAG ? carried.fingerprint : undefined; // prettier-ignore
+  const about = tag === PBS_SECRET_TAG || tag === PBS_FINGERPRINT_TAG;
+  return about && !known && later ? '' : known;
+}
+
 /** One deployment: the servers of one project, its key and its runs, in a folder of its own. */
 export class ProjectDeployment {
   private readonly dir: string;
@@ -976,7 +990,8 @@ export class ProjectDeployment {
           if (asked) {
             const q = questionIn(asked[1]!.trim());
             const known = q && this.knownAnswer(q);
-            if (q && known) void this.reply(server, run, q, known);
+            // Also an empty one: it means “later”, and was taken for none (round 31).
+            if (q && typeof known === 'string') void this.reply(server, run, q, known);
             else {
               // Sent again after every lost connection, also after a restart: its time runs on.
               if (q && run.asked?.id !== q.id) {
@@ -1038,10 +1053,7 @@ export class ProjectDeployment {
 
   /** An answer the service has itself: what the backup server handed over. */
   private knownAnswer(q: DeployQuestion): string | undefined {
-    if (q.tag === PBS_SECRET_TAG && !this.carried.secret && this.current.backupLater) return '';
-    if (q.tag === PBS_SECRET_TAG) return this.carried.secret;
-    if (q.tag === PBS_FINGERPRINT_TAG) return this.carried.fingerprint;
-    return undefined;
+    return answerKnown(q.tag, this.carried, this.current.backupLater === true);
   }
 
   /** Answers a question itself; asks in the app if that fails. */

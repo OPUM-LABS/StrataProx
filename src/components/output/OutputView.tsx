@@ -588,11 +588,14 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
                   (s) => backupByApp || s.script !== plan.pbsScript?.filename,
                 )}
                 ran={ran}
-                onServers={() => {
-                  // To the server that runs the script, not to the top of the page.
-                  go('node', 'deploy-servers');
-                  goToGuide(`host ${plan.nodes[0]!.hostname}`, 5000);
-                }}
+                // Once it has ended there is nothing there that runs a script (round 30).
+                {...(link.state !== null && {
+                  onServers: () => {
+                    // To the server that runs the script, not to the top of the page.
+                    go('node', 'deploy-servers');
+                    goToGuide(`host ${plan.nodes[0]!.hostname}`, 5000);
+                  },
+                })}
               />
             )}
             <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />

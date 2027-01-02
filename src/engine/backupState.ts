@@ -37,6 +37,8 @@ export function storedLines(
   schedule = '',
   /** When a guest got into its job, by its ID. */
   joined: Readonly<Record<string, string>> = {},
+  /** Whether the other servers reach all disks of a guest: then the one that is off has none of them. */
+  reached: (id: number) => boolean = () => false,
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.backupState;
   const all = coverOf(guests, reads, now, schedule);
@@ -81,9 +83,10 @@ export function storedLines(
   const soon = named(covered.filter(early));
   if (soon.length > 0) lines.push({ state: 'pass', text: t.soon(list(soon)), ...brief(soon, t.many.soon) }); // prettier-ignore
   const bare = covered.filter((c) => c.worth === 'none' && !early(c));
-  const none = named(bare.filter((c) => !off.has(c.guest.node)));
+  const only = (c: GuestCover) => off.has(c.guest.node) && !reached(c.guest.id);
+  const none = named(bare.filter((c) => !only(c)));
   // No job can run there, so nobody is sent to start one.
-  const noneOff = named(bare.filter((c) => off.has(c.guest.node)));
+  const noneOff = named(bare.filter(only));
   if (noneOff.length > 0) lines.push({ state: 'fail', key: 'stored:none-off', text: t.noneOff(list(noneOff)) }); // prettier-ignore
   // A damaged one can be old as well.
   const old = aged(covered.filter((c) => c.days !== null && now / 1000 - c.newest!.newest > OLD_DAYS * DAY)); // prettier-ignore

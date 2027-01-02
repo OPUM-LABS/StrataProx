@@ -751,12 +751,14 @@ export function oldDisks(
   /** What the cluster script says is not complete there: it names those that were not empty. */
   missing: readonly string[] = [],
 ): string[] {
-  const known = runs.find((r) => r.server === server && r.usedDisks)?.usedDisks ?? [];
+  const check = runs.find((r) => r.server === server && r.usedDisks);
+  const known = check?.usedDisks ?? [];
   const named = known.filter((d) => missing.some((m) => new RegExp(`\\b${d}\\b`).test(m)));
   if (named.length > 0) return named;
-  if (isMember(runs, server)) return [];
-  if (runs.some((r) => r.server === server && r.step === 'cluster' && r.apply)) return [];
-  return known;
+  // Joining touches no data disk: only the cluster script uses them, or names those it left out. Until
+  // then they are as they were, and the warning went away too early (round 31).
+  if (runs.some((r) => r.step === 'cluster' && r.apply)) return [];
+  return check?.inCluster ? [] : known;
 }
 
 /**

@@ -28,10 +28,11 @@ function onBridges(c: ProjectConfig): ProjectConfig {
     vnets.find((v) => v.tag === vm.id) ??
     // Guests in the network of the servers have none of their own to take one from.
     (addressing.uses?.vm === 'management' ? undefined : vnets[0]);
-  const guestVlans = vnets
+  const more = vnets
     .filter((v) => v !== main)
-    .map((v): GuestVlan => ({ vlan: v.tag, name: v.alias || v.id, subnet: v.subnet }))
-    .slice(0, MAX_GUEST_VLANS);
+    .map((v): GuestVlan => ({ vlan: v.tag, name: v.alias || v.id, subnet: v.subnet }));
+  const beside = (network.guestVlans ?? []).filter((v) => !vnets.some((x) => x.tag === v.vlan));
+  const guestVlans = [...more, ...beside].slice(0, MAX_GUEST_VLANS);
   const next = { ...network, stack: 'linux' as const, guestVlans };
   if (guestVlans.length === 0) delete (next as Partial<typeof next>).guestVlans;
   if (main) {
@@ -100,7 +101,10 @@ function inSdn(c: ProjectConfig): ProjectConfig {
 export function vmNetworkIds(c: ProjectConfig): Map<number, string> {
   const { stack, sdn, addressing, guestVlans } = c.network;
   if (stack === 'sdn')
-    return new Map(sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => [v.tag, v.id]) : []);
+    return new Map([
+      ...(guestVlans ?? []).map((v) => [v.vlan, guestVlanId(c, v.vlan)] as const),
+      ...(sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => [v.tag, v.id] as const) : []),
+    ]);
   const main = addressing.vlans.vm.id;
   return new Map([
     ...(guestVlans ?? []).map((v) => [v.vlan, guestVlanId(c, v.vlan)] as const),

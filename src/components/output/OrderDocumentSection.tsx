@@ -23,10 +23,16 @@ const parseContact = zodParser(OrderDeliverySchema.shape.contact.unwrap());
 export function OrderDocumentSection({
   lines,
   about,
+  rest = false,
+  sent = false,
 }: {
   lines: (locale: Locale) => BomLine[];
   /** The change it is for; '' = the whole design. */
   about: string;
+  /** Only what an order that is out lacks. */
+  rest?: boolean;
+  /** All of it is ordered: the files are for one's own papers. */
+  sent?: boolean;
 }) {
   const t = useT();
   const o = t.output.order;
@@ -54,7 +60,7 @@ export function OrderDocumentSection({
   const { activeId } = useLibraryIndex();
   const access = useAccess();
   return (
-    <FormSection id="order-document" title={o.document} description={o.documentText}>
+    <FormSection id="order-document" title={o.document} description={rest ? o.documentRest : sent ? o.documentSent : o.documentText}>
       <PanelRow bare note={o.sharedNote}>
         <Field label={o.orders}>
           {(id) => (
@@ -126,7 +132,7 @@ export function OrderDocumentSection({
           onChange={(language) => updateReport({ language })}
         />
       </PanelRow>
-      <OrderDownloads lines={lines} about={about} />
+      <OrderDownloads lines={lines} about={about} rest={rest} />
     </FormSection>
   );
 }

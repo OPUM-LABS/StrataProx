@@ -40,6 +40,8 @@ export const trouble: Translation<typeof en> = {
     empty: 'Der Server gab keine Antwort, die StrataProx versteht.',
     unreachable: (address) =>
       `${address} antwortet nicht. Vielleicht ist genau dieser Server ausgefallen, frag darum einen anderen:`,
+    oneWay: (address) =>
+      `StrataProx ist nur mit einem Server verbunden, ${address}. Fällt genau der aus, sieht es nichts. Verbinde vorher einen zweiten:`,
     over: 'Mit dem Root-Passwort irgendeines Servers nachschauen',
     overKeys:
       'Laut letztem Lesen nimmt kein Server ein Passwort über SSH an, nur einen Schlüssel. Melde dich mit deinem von deinem Computer aus an und nimm die Befehle auf dieser Seite. Oder melde dich an der Weboberfläche eines Servers an, der noch läuft.',
@@ -193,6 +195,9 @@ export const trouble: Translation<typeof en> = {
     noRoom: (guests, most) =>
       `Kein Platz auf den anderen Servern für: ${guests}. Am meisten frei ist dort ${most}.`,
     page: (host) => `Zur Seite von ${host}`,
+    replaced: (host) =>
+      `${host} wird von der offenen Änderung ersetzt: Lass ihn aus und ausgesteckt. Mit seiner alten Konfiguration kann er den Cluster beschädigen.`,
+    toChange: 'Zu den Schritten der Änderung',
     replace: (host) => `${host} ist endgültig kaputt: ersetzen`,
   },
   slow: 'Stoppt er immer wieder, oder ist er langsam?',

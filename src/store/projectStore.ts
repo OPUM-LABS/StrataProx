@@ -1,3 +1,7 @@
+import { failedBetween } from '../engine/deadServer.ts';
+import { withDiskKept } from '../engine/guestStatus.ts';
+import { onTheWay, orderState } from '../lib/ordered.ts';
+import { orderOfChange } from '../lib/orderOfChange.ts';
 import { moveTicks } from '../engine/moves.ts';
 import { undoOf } from '../engine/repairProof.ts';
 import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
@@ -90,7 +94,7 @@ import type {
 import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { changeLog } from '../engine/changeLog.ts';
-import { heldBy } from '../engine/billOfMaterials.ts';
+import { toOrder, heldBy } from '../engine/billOfMaterials.ts';
 import { nextTaskId, withAdjustment, withoutOwnTask, withOwnTask } from '../engine/tasks.ts';
 import { completeTasks } from '../lib/nightly.ts';
 import { newestEntries } from '../lib/routines.ts';
@@ -126,11 +130,15 @@ import {
   gatewayAlong,
   guestVlanId,
   guestsInNewVlan,
+  takenVlans,
+  usedByGuests,
+  withVlansInUse,
   removeGuestVlan,
 } from '../engine/guestVlans.ts';
 import {
   addServerNet,
   changeServerNet,
+  isSubnetFree,
   removeServerNet,
   vlanInstead,
   withSeat,
@@ -363,6 +371,8 @@ export interface ProjectState extends ProjectData {
   forgetServer: (node: number) => void;
   /** Adds a guest, or puts it in the place of guest `replaces`; the list stays in ID order. */
   saveGuest: (guest: Guest, replaces?: number) => void;
+  /** HA for these guests, or for none of them any more. */
+  watchGuests: (ids: readonly number[], on: boolean) => void;
   removeGuest: (id: number) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
   setCephNode: (node: number, layout: OsdLayout | null) => void;
@@ -389,7 +399,7 @@ export interface ProjectState extends ProjectData {
   confirmDesign: (id: string) => void;
 
   setChecklistStep: (stepId: string, done: boolean) => void;
-  /** Ticks steps shown to be done; one that was unticked by hand stays so. */
+  /** Ticks steps a read shows as done. */
   tickSteps: (stepIds: string[]) => void;
   /** The servers say that these are not done: the ticks go, as if nobody had set them. */
   untickSteps: (stepIds: string[]) => void;
@@ -471,7 +481,8 @@ export interface ProjectState extends ProjectData {
   /** Minutes until the network safety net puts the old file back (1–60). */
   setSafetyMinutes: (minutes: number) => void;
   /** Drops the change and puts the project back as it was before it, with its guests. */
-  cancelChange: (steps?: string[]) => void;
+  /** `way`: what takes the ticked steps back, and which settings they were about. */
+  cancelChange: (steps?: string[], way?: { undo: string[]; about: string[] }) => void;
   /** No reminder of the open change until that day; '' = it does not wait. */
   setWait: (until: string, what: string) => void;
   /** Set while the page shows a prepared change instead of the project itself. */
@@ -496,7 +507,8 @@ export interface ProjectState extends ProjectData {
    * (to keep as a variant), or null when no change is open.
    */
   /** `undone`: the titles of steps nobody ticked. */
-  finishChange: (beforeName: string, open?: number, facts?: string[], undone?: string[]) => ProjectData | null; // prettier-ignore
+  /** `unseen`: those somebody ticked and no read has shown. */
+  finishChange: (beforeName: string, open?: number, facts?: string[], undone?: string[], unseen?: string[]) => ProjectData | null; // prettier-ignore
   /** What the user writes about a finished change, by its place in the history. */
   setHistoryNote: (index: number, note: string) => void;
 
@@ -620,29 +632,48 @@ function knownOf(s: Pick<ProjectState, 'servers'>, repair: Repair, before: Confi
   const host = nodeInfo(before, repair.node).hostname;
   const ceph = repair.kind === 'osd' ? Object.values(currentReads(s.servers)).find((f) => f.cephCluster)?.cephCluster : undefined; // prettier-ignore
   const osdsWere = ceph?.osds.flatMap((o) => (o.host === host ? [o.id] : []));
-  return { ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had, disksWere }), ...(osdsWere && { osdsWere }) }; // prettier-ignore
+  const failed = repair.kind === 'server' ? failedBetween(before, s.servers, repair.node) : null;
+  return { ...(failed && { failed }), ...(known && { known: structuredClone(known) }), ...(had.length > 0 && { had, disksWere }), ...(osdsWere && { osdsWere }) }; // prettier-ignore
 }
 
 /**
  * Prices, models and the currency are of the parts, not of the change somebody looked at with them:
  * cancelled, it takes along only its own lines (round 29).
  */
-function orderKept(before: Config, now: Config): Pick<Config, 'order'> | object {
+function orderKept(before: Config, now: Config, sent?: Sent): Pick<Config, 'order'> | object {
   const was = before.order ?? {};
+  // Lines somebody added themselves, and ordered: they are on their way, whatever the design does.
+  const mine = (now.order?.own ?? []).filter((x) => sent?.[x.id] && !was.own?.some((y) => y.id === x.id)); // prettier-ignore
   const is = omit(now.order ?? {}, 'own', 'sent', 'ordered');
   const order = {
     ...is,
     ...was,
     // By the part: what was there before stays as it was.
     ...((is.prices || was.prices) && { prices: { ...is.prices, ...was.prices } }),
+    ...(mine.length > 0 && { own: [...(was.own ?? []), ...mine] }),
     ...((is.models || was.models) && { models: { ...is.models, ...was.models } }),
   };
   return Object.keys(order).length > 0 ? { order } : {};
 }
 /** Ordered for the change that was cancelled last: the next one begins with it. */
-function onItsWay(history: ProjectState['history']): Pick<Change, 'sent'> {
-  const last = history?.at(-1);
-  return last?.left !== undefined && last.sent ? { sent: last.sent } : {};
+function onItsWay(s: Pick<ProjectState, 'history' | 'handover'>): Pick<Change, 'sent' | 'sentFor'> {
+  const last = onTheWay(s).at(-1);
+  return last ? { sent: last.sent, sentFor: last.sentFor ?? last.name } : {};
+}
+/** The history without the order a change has taken over. */
+function handedOn(s: Pick<ProjectState, 'history' | 'handover'>): Pick<ProjectState, 'history'> {
+  const last = onTheWay(s).at(-1);
+  return last ? { history: s.history!.map((h) => (h === last ? omit(h, 'sent', 'sentFor') : h)) } : {}; // prettier-ignore
+}
+
+/** Of an order this change took over: what it did not need is on its way still. */
+function restOfOrder(s: ProjectState): Pick<ChangeLog, 'sent' | 'sentFor'> {
+  const { change, config, servers, guests } = s;
+  if (!change?.sent || change.sentFor === undefined) return {};
+  const lines = toOrder(orderOfChange(change, { config, servers, guests }, 'en'));
+  const { less } = orderState(lines, change);
+  const sent = Object.fromEntries(less.map((x) => [x.id, { ...change.sent![x.id]!, count: x.count }])); // prettier-ignore
+  return less.length > 0 ? { sent, sentFor: change.sentFor } : {};
 }
 
 /** Which disk went out and which came in, for the history. */
@@ -652,7 +683,7 @@ function swapped(
 ): Partial<Pick<ChangeLog, 'disks'>> {
   const swap = swapOf(change, servers[String(change.repair?.node)]);
   const labels = (list: readonly { label: string }[]) => list.slice(0, 64).map((d) => d.label);
-  return swap && swap.in.length > 0 ? { disks: { out: labels(swap.out), in: labels(swap.in) } } : {}; // prettier-ignore
+  return swap && swap.in.length + swap.out.length > 0 ? { disks: { out: labels(swap.out), in: labels(swap.in) } } : {}; // prettier-ignore
 }
 
 /** A size somebody has just emptied to type another one: the servers did not lose their memory. */
@@ -758,8 +789,12 @@ export function createProjectStore(
           was: number | undefined,
           now: number | undefined,
           gateway?: string,
+          /** It came with the open change: no server has it. */
+          fresh = false,
         ) => {
-          const next = was === undefined || now === undefined || was === now || isInUse(get()) ? null : subnetAlong(subnet, was, now); // prettier-ignore
+          const to = was === undefined || now === undefined || was === now || (isInUse(get()) && !fresh) ? null : subnetAlong(subnet, was, now); // prettier-ignore
+          // Another network can have it: then this one keeps its own (round 30).
+          const next = to && isSubnetFree(get().config, to) ? to : null;
           const router = next && gatewayAlong(gateway, was!, now!);
           return next ? { subnet: next, ...(router && { gateway: router }) } : {};
         };
@@ -782,7 +817,7 @@ export function createProjectStore(
         const maySet = (s: ProjectState, to: Config, now: Guest[]): boolean => {
           if (s.guests.length === 0 || (to.network === s.config.network && to.cluster === s.config.cluster)) return true; // prettier-ignore
           const homes = guestHomes(s.servers);
-          const { moved, elsewhere } = guestReach(s.config, to, s.guests, { homes, now });
+          const { moved, elsewhere } = guestReach(s.config, to, s.guests, { homes, now, ...(s.change && { runs: new Set(allNodes(s.change.before).map((n) => n.index)) }) }); // prettier-ignore
           // As long as nothing runs, a VLAN with another number is just another number.
           const real = isInUse(s) ? moved : moved.filter((m) => !m.into?.startsWith('vlan:'));
           return real.length + elsewhere.length === 0 || guard.vms({ moved: real, elsewhere });
@@ -868,7 +903,13 @@ export function createProjectStore(
          * Tasks are about looking after the cluster, not about how it is built: they are no part
          * of an open change, and no edit that has to be explained.
          */
-        const setTasks = (fn: (c: Config) => Config) => setConfig(fn, true);
+        const setTasks = (fn: (c: Config) => Config) => {
+          const { ready, config } = get();
+          const good = ready?.file !== undefined && ready.file >= config.meta.updatedAt;
+          setConfig(fn, true);
+          // The rescue file is about the design: a point of the handover makes it no older (round 31).
+          if (good) set((s) => ({ ready: { ...s.ready, file: s.config.meta.updatedAt } }));
+        };
         /**
          * After new reads or another config: remembers the guests that are there, and updates
          * their load when the design follows it.
@@ -1045,6 +1086,8 @@ export function createProjectStore(
                       c.network.guestVlans?.find((v) => v.vlan === vlan)?.subnet,
                       vlan,
                       patch.vlan,
+                      undefined,
+                      !!(get().change?.before ?? get().asRuns) && !(get().change?.before ?? get().asRuns)!.network.guestVlans?.some((v) => v.vlan === vlan), // prettier-ignore
                     ),
                   }),
                   vlan,
@@ -1163,12 +1206,15 @@ export function createProjectStore(
               const sdn = c.network.sdn;
               if (sdn.vnets.length >= MAX_VNETS) return c;
               const tags = sdn.vnets.map((v) => v.tag);
+              // Also those of the servers, and those VMs are in without a VNet (round 31).
+              const taken = sdn.zoneType === 'vlan' ? new Set([...takenVlans(c), ...usedByGuests(c, get().guests)]) : new Set(tags); // prettier-ignore
               const ids = new Set(sdn.vnets.map((v) => v.id));
               // Next free tag in steps of 10 above the highest one (100, 110, …).
               let tag = tags.length ? Math.max(...tags) + 10 : 100;
+              while (taken.has(tag)) tag += 10;
               if (sdn.zoneType === 'vlan' && tag > 4094) {
                 tag = 2;
-                while (tags.includes(tag)) tag++;
+                while (taken.has(tag)) tag++;
               }
               let id = `vnet${tag}`.slice(0, 8);
               for (let n = 1; ids.has(id); n++) id = `vnet${n}`;
@@ -1185,16 +1231,21 @@ export function createProjectStore(
             const { config, guests } = get();
             const old = config.network.sdn.vnets[index];
             // The suggested ID goes along with the VLAN, as long as nothing else names it.
+            const runs = get().change?.before ?? get().asRuns;
+            const fresh = old !== undefined && runs !== undefined && !runs.network.sdn.vnets.some((v) => v.id === old.id); // prettier-ignore
             const free =
               old !== undefined &&
               patch.tag !== undefined &&
               patch.id === undefined &&
               old.id === `vnet${old.tag}` &&
-              !isInUse(get()) &&
+              (fresh || !isInUse(get())) &&
               JSON.stringify([config, guests]).split(`"${old.id}"`).length === 2 &&
               !config.network.sdn.vnets.some((v) => v.id === `vnet${patch.tag}`);
             const named = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
-            const all = { ...along(old?.subnet, old?.tag, patch.tag, old?.gateway), ...named };
+            const all = {
+              ...along(old?.subnet, old?.tag, patch.tag, old?.gateway, fresh),
+              ...named,
+            };
             const withPatch = (c: Config): Config => ({
               ...c,
               network: {
@@ -1537,6 +1588,14 @@ export function createProjectStore(
             }),
           completeByRead: () => {
             if (get().preparing) return;
+            set((s) => {
+              const here = (c: Config) => withVlansInUse(c, s.guests);
+              const before = s.change && here(s.change.before);
+              // Somebody takes it out with the open change: then it stays out of the target.
+              const config = s.change && before !== s.change.before && JSON.stringify(s.change.before.network.guestVlans) !== JSON.stringify(s.config.network.guestVlans) ? s.config : here(s.config); // prettier-ignore
+              const asRuns = s.asRuns && here(s.asRuns);
+              return { ...(config !== s.config && { config }), ...(asRuns && asRuns !== s.asRuns && { asRuns }), ...(before && before !== s.change!.before && { change: { ...s.change!, before } }) }; // prettier-ignore
+            });
             const next = completeTasks(pickProjectData(get()), now());
             if (!next) return;
             const { taskLog, routinesDone, checklistState } = next;
@@ -1696,11 +1755,15 @@ export function createProjectStore(
               delete servers[String(node)];
               return servers;
             }),
+          watchGuests: (ids, on) => {
+            set((s) => ({ guests: s.guests.map((g) => (ids.includes(g.id) && g.ha !== on ? { ...g, ha: on } : g)) })); // prettier-ignore
+            touchProject();
+          },
           saveGuest: (guest, replaces) => {
             set((s) => ({
               guests: [
                 ...s.guests.filter((g) => g.id !== guest.id && g.id !== replaces),
-                guest,
+                withDiskKept(guest, s.guests.find((g) => g.id === (replaces ?? guest.id))),
               ].sort((a, b) => a.id - b.id),
               // It has another number now, and still belongs where it did.
               ...(replaces !== undefined && replaces !== guest.id && s.services
@@ -1751,8 +1814,9 @@ export function createProjectStore(
                       guests: structuredClone(s.guests),
                       ...(repair ? { repair, ...knownOf(s, repair, s.config) } : {}),
                       ...(then ? { then } : {}),
-                      ...(!repair && onItsWay(s.history)),
+                      ...(!repair && onItsWay(s)),
                     },
+                    ...(!repair && handedOn(s)),
                     config: sameCeph(s.config, cephStays((fromEdits && s.asRuns) || s.config)),
                     asRuns: undefined,
                   },
@@ -1942,7 +2006,7 @@ export function createProjectStore(
                 ? { change: { ...s.change, safetyMinutes: minutes } }
                 : {},
             ),
-          cancelChange: (steps = []) => {
+          cancelChange: (steps = [], way) => {
             set((s) => {
               if (!s.change || s.preparing) return {};
               // The documents' settings are not part of the change.
@@ -1952,24 +2016,29 @@ export function createProjectStore(
                 ...before,
                 meta,
                 report: s.config.report,
-                ...orderKept(before, s.config),
+                ...orderKept(before, s.config, s.change.sent),
               };
               const back = {
                 ...asBefore({ ...pickProjectData(s), config }, s.change),
                 guests: guestsBack(s.guests, s.change.guests).guests,
               };
               const done = doneSteps(s.checklistState);
-              const undo = undoOf(s.change, done, s.servers);
+              const disk = undoOf(s.change, done, s.servers);
+              const undo = disk.length > 0 ? disk : (way?.undo ?? []).slice(0, 20).map((x) => x.slice(0, 300)); // prettier-ignore
               // What was done on the servers is not undone with it: that must not get lost.
               const history =
                 // Also where nothing was done, if it was the change of somebody else: they look for it.
                 tickedSteps(s.checklistState) > 0 ||
                 isOfOther(s.change) ||
+                // A read saw a disk leave, or come: no tick is needed to tell of it (round 31).
+                'disks' in swapped(s.change, s.servers) ||
+                // A disk can be out of Ceph without a tick: the next read then tells (round 30).
+                s.change.repair?.kind === 'osd' ||
                 s.change.sent !== undefined
                   ? {
                       history: [
                         ...(s.history ?? []),
-                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...(s.change.osdsWere && { osdsWere: s.change.osdsWere }), ...(undo.length > 0 && { undo }), ...(s.change.sent && { sent: s.change.sent }), ...(signedInAs() && { by: signedInAs().slice(0, 80) }), ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
+                        { ...changeLog(s.change.repair ? config : s.config, s.change, meta.updatedAt, 0), left: done.length, ...swapped(s.change, s.servers), ...(s.change.osdsWere && { osdsWere: s.change.osdsWere }), ...(undo.length > 0 && { undo }), ...(way?.about.length && { about: way.about.slice(0, 50).map((x) => x.slice(0, 120)) }), ...(s.change.sent && { sent: s.change.sent }), ...(s.change.sent && s.change.sentFor && { sentFor: s.change.sentFor }), ...(signedInAs() && { by: signedInAs().slice(0, 80) }), ...(steps.length > 0 && { steps: steps.slice(0, 200).map((x) => x.slice(0, 200)) }) }, // prettier-ignore
                       ].slice(-MAX_HISTORY),
                     }
                   : {};
@@ -1999,7 +2068,7 @@ export function createProjectStore(
                 i === index ? { ...h, note: note.slice(0, 2000) } : h,
               ),
             })),
-          finishChange: (beforeName, open = 0, facts = [], undone = []) => {
+          finishChange: (beforeName, open = 0, facts = [], undone = [], unseen = []) => {
             const s = get();
             if (!s.change || s.preparing) return null;
             const at = now().toISOString();
@@ -2056,6 +2125,8 @@ export function createProjectStore(
                 {
                   ...changeLog(s.config, s.change, at, open, facts, undone),
                   ...swapped(s.change, s.servers),
+                  ...restOfOrder(s),
+                  ...(unseen.length > 0 && { unseen: unseen.slice(0, 200).map((x) => x.slice(0, 200)) }), // prettier-ignore
                   // What was filed describes the cluster before it.
                   ...(s.recordSigned || isDone(s.checklistState, FILED)
                     ? { unfiled: true as const }

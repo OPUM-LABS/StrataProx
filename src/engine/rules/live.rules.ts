@@ -1,3 +1,4 @@
+import { diskState } from '../measuredWear.ts';
 import { followsMissing } from '../changeChecks.ts';
 import { offNow } from '../serverState.ts';
 import { plannedJobs } from '../../model/backupTargets.ts';
@@ -17,6 +18,13 @@ import { timeOf } from '../memoryTexts.ts';
 import { hearsUps, upsProblem } from '../serverHealth.ts';
 import { worstHealth } from '../verifyServers.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
+
+/** Disks of this pool that report trouble. */
+const wornUnder = (reads: readonly ServerFacts[], pool: string): string[] =>
+  reads.flatMap((f) => {
+    const on = f.diskUse?.find((u) => u.kind === 'zfs' && u.name === pool)?.disks ?? [];
+    return f.disks.filter((d) => on.includes(d.name) && ['failing', 'worn', 'errors'].includes(diskState(d))).map((d) => `${f.host} ${d.name}`); // prettier-ignore
+  });
 
 /**
  * Gaps on the running servers (PLAN.md v1.30), from what the collector read last. A rule
@@ -182,7 +190,7 @@ export const liveRules: Rule[] = [
         title: t.title,
         detail: t.detail,
         items: [
-          ...outside.map((name) => ({ name, note: t.pool })),
+          ...outside.map((name) => ({ name, note: wornUnder(live?.servers ?? [], name).length > 0 ? t.poolWorn(wornUnder(live?.servers ?? [], name).join(', ')) : t.pool })), // prettier-ignore
           ...folders.map((name) => ({ name, note: t.folder })),
         ],
         inputs: { folders: folders.join(','), pools: outside.join(',') },
@@ -736,7 +744,12 @@ export const liveRules: Rule[] = [
         items: found.flatMap((f) =>
           f.ceph
             ? [{ name: x.one(f.host), note: x.otherCeph(f.disks.map(names).join(', ')) }]
-            : f.disks.map((d) => ({ name: `${f.host} ${names(d)}`, note: x.unknown })),
+            : f.disks.map((d) => ({
+                name: `${f.host} ${names(d)}`,
+                note: d.holds?.length
+                  ? x.holds(d.holds.map((h) => x.systems[h] ?? h).join(', '))
+                  : x.unknown,
+              })),
         ),
         inputs: { disks: found.map((f) => `${f.host}:${f.disks.map((d) => d.serial || d.name).join('+')}`).join(';') }, // prettier-ignore
       };

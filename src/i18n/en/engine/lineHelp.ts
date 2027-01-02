@@ -28,7 +28,7 @@ export const lineHelp = {
     },
     offline: {
       means:
-        'The others do not see this server. What ran on it stands still, unless HA has started it elsewhere; the page of the server names it.',
+        'The others do not see this server. Guests under HA start again on the others, the rest stands still; the page of the server says which are which.',
       todo: 'Look at its screen or its remote maintenance, then at power and network cables. If it hangs, switch it off and on again once.',
     },
     offlineOut: {
@@ -99,7 +99,7 @@ export const lineHelp = {
     },
     zfs: {
       means:
-        'A disk of the pool failed or reports errors. How many more it can lose stands on the card under Change: with a mirror or RAIDZ1, none.',
+        'A disk of the pool failed or reports errors. How many more it can lose stands on the card under Change: with a mirror or RAIDZ1 none, with RAIDZ2 one.',
       todo: 'The card for a disk in a ZFS pool, under Change, says which disk it is as far as the read tells, and has the steps. Order the same size, then replace it. Check that the backups are fresh before you begin.',
     },
     firewallOff: {

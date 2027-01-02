@@ -10,7 +10,7 @@ import {
 import type { Guest } from '../model/guests.ts';
 import { hostIdOf } from '../model/serverOrder.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
-import { takenVlans } from './guestVlans.ts';
+import { takenVlans, subnetAlong } from './guestVlans.ts';
 import { mainBridge } from './mainBridge.ts';
 import { moreBridges, removeBridge, subnetFrom } from './moreBridges.ts';
 import { planForNode, planNetwork, type Link, type NetworkPlan } from './networkGenerator.ts';
@@ -58,10 +58,10 @@ function mapLayouts(c: Config, map: (l: PortLink) => PortLink): Config {
   return { ...c, network };
 }
 
-/** A subnet nothing in the design has. */
-function freeSubnet(c: Config, vlan: number): string {
+/** All subnets of the design. */
+function takenSubnets(c: Config): string[] {
   const { addressing, sdn, guestVlans, bridges, oob } = c.network;
-  const taken = [
+  return [
     ...Object.values(addressing.vlans).map((v) => v.subnet),
     ...sdn.vnets.map((v) => v.subnet),
     ...(guestVlans ?? []).map((v) => v.subnet),
@@ -69,6 +69,13 @@ function freeSubnet(c: Config, vlan: number): string {
     ...serverNets(c).map((n) => n.subnet),
     oob.subnet,
   ].filter(Boolean);
+}
+export const isSubnetFree = (c: Config, subnet: string): boolean =>
+  !takenSubnets(c).some((x) => overlaps(x, subnet));
+
+/** A subnet nothing in the design has. */
+function freeSubnet(c: Config, vlan: number): string {
+  const taken = takenSubnets(c);
   const all = [vlan, ...Array.from({ length: 254 }, (_, i) => i + 1)].filter((n) => n < 255);
   return all.map((n) => `10.10.${n}.0/24`).find((s) => !taken.some((x) => overlaps(x, s))) ?? '';
 }
@@ -95,9 +102,12 @@ export const changeServerNet = (
   if (!was) return c;
   if (patch.vlan !== undefined && patch.vlan !== was.vlan && takenVlans(c).has(patch.vlan))
     return c;
+  // Named after its VLAN, its subnet goes along, as that of the VMs' networks does (round 30).
+  const to = patch.vlan !== undefined && patch.subnet === undefined && !c.meta.running ? subnetAlong(was.subnet, was.vlan, patch.vlan) : null; // prettier-ignore
+  const all = to && isSubnetFree(c, to) ? { ...patch, subnet: to } : patch;
   return withNets(
     c,
-    serverNets(c).map((n) => (n.id === id ? { ...n, ...patch } : n)),
+    serverNets(c).map((n) => (n.id === id ? { ...n, ...all } : n)),
   );
 };
 

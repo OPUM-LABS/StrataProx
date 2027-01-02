@@ -1,3 +1,4 @@
+import { newGuest } from '../src/engine/guestList.ts';
 import { withSwitchOwned } from '../src/model/order.ts';
 /// <reference types="node" />
 import { seats } from '../src/engine/serverNets.ts';
@@ -34,6 +35,10 @@ type Edit = (s: S) => unknown;
 const risk = { reason: 'Known', fingerprint: 'x' } as never;
 
 const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
+  watchGuests: {
+    first: (s) => s().saveGuest(newGuest('linux', s().guests)),
+    edit: (s) => s().watchGuests(s().guests.map((g) => g.id), true),
+  },
   acceptRisk: (s) => s().acceptRisk('power.no-ups', risk),
   revokeRisk: {
     first: (s) => s().acceptRisk('power.no-ups', risk),
@@ -184,6 +189,7 @@ const NOT_HERE: Record<string, string> = {
   separateNetwork: 'only where two networks share a VLAN; the networks, as updateVlan',
   setChecklistStep: 'a tick of the deployment',
   setMoves: 'the page of the move, not the design',
+  saveGuest: 'the page of the guests, not the design',
   takeServerSettings: 'only with a backup server that was read; as updateBackup',
 };
 

@@ -1,3 +1,4 @@
+import { mayGoFirst } from './secondRepair.ts';
 import { useDraft } from '../../store/useDraft.ts';
 import { offNow } from '../../engine/serverState.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
@@ -447,7 +448,11 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
           </div>
         )
       }
-      onStart={() => node !== null && begin(() => start(c.repairName(kind, host), { kind, node }))}
+      onStart={() =>
+        node !== null &&
+        mayGoFirst(change, c.paused) &&
+        begin(() => start(c.repairName(kind, host), { kind, node }))
+      }
     >
       {nodes.length > 1 && <ServerSelect value={node} onChange={setNode} />}
       {going && <p className="text-sm font-medium">{c.repairGoing(going.name)}</p>}
@@ -527,15 +532,14 @@ function CommonChanges({
         start(name, { then: { remove: old } });
         return updateCluster({ nodeCount: n + 1 });
       }
-      start(name);
+      // Its name goes along with what is edited further (round 31).
+      start(name, q === 'add-server' ? { named: 'edits' } : {});
       // The edit is made; the plan shows at once.
       if (q === 'add-server') return updateCluster({ nodeCount: n + 1 });
       if (q === 'upgrade') return updateMeta({ pveVersion: 9 });
       if (q === 'qdevice') updateCluster({ qdevice: 'available' });
       const at = QUICK_CHANGE_FIELD[q];
-      // With SDN the networks of the guests are its VNets.
-      const field =
-        q === 'guest-network' && config.network.stack === 'sdn' ? 'network.sdn' : at.field;
+      const field = at.field;
       const { step } = at;
       // Servers that differ have their hardware in a list of its own.
       goToField(step, field, ['cluster.compute.nodes', 'storage.extra']);

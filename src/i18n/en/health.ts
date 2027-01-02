@@ -97,6 +97,8 @@ export const health = {
       adActivation: 'Activate through Active Directory',
       adminNetwork: 'Allow only the management network',
       switchLink: 'Plug in a cable between the switches',
+      pairSlower:
+        'Two slower cables between the switches instead of the fast one: one may fail, but everything between them gets slower',
       pairCables: 'Plan two cables of one speed between the switches',
       oneWay: 'Take the cable out that makes the loop',
       rackLengths: 'Take the lengths out that are too long for a rack',
@@ -111,6 +113,7 @@ export const health = {
       directStorage: 'Cable the servers directly to each other for the storage',
       oneCable:
         'Leave out the second cable of the servers that find no port for it: they then hang on one switch',
+      slowerPorts: 'Plug these devices into slower ports that are free: they work, with less speed',
       maintenanceHere: 'Use this switch for remote maintenance alone',
       countGuests: 'Count with the VMs in the list',
       switchSockets: 'Order the switch with the sockets of the servers',

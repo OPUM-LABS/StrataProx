@@ -74,6 +74,9 @@ export function ApprovalSection() {
             </div>
           </div>
         )}
+        {project.change && !project.preparing && (
+          <p className="text-sm font-medium">{a.notTheChange(project.change.name)}</p>
+        )}
         {mayEdit &&
           (valid ? (
             <Button className="w-fit" onClick={() => approve(null)}>

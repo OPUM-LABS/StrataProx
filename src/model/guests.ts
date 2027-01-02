@@ -162,6 +162,8 @@ export const GuestSchema = z.object({
   swapMb: z.number().min(0).max(1_048_576).optional(),
   /** Storage ID and network ID of the plan; '' = the first one. */
   storage: PlanId,
+  /** Where its disk was when somebody chose another storage for it: no read tells where it is now. */
+  storageWas: PlanId.optional(),
   network: PlanId,
   /** Address with prefix; '' = DHCP. Only cloud images and containers are told it. */
   address: GuestAddressSchema,

@@ -59,6 +59,8 @@ export interface Swap {
   missed: RoleDisk | null;
   /** A new one carries what the old one did. */
   inUse: boolean;
+  /** Of the system, still in the server, and no longer part of its mirror. */
+  dropped: RoleDisk[];
 }
 
 /** What happened to the disks since the repair began; null = nobody can tell. */
@@ -80,6 +82,7 @@ export function swapOf(
     lost: out.filter((d) => d.what !== 'free' && !isOfRepair(repair, d)),
     missed: goodOut && stays ? stays : null,
     inUse: came.some((d) => isOfRepair(repair, d)),
+    dropped: repair.kind === 'boot-disk' && came.length > 0 ? before.filter((d) => d.what === 'system' && now.some((n) => n.serial === d.serial && n.what !== 'system')) : [], // prettier-ignore
   };
 }
 
@@ -97,6 +100,7 @@ export function swapNews(
     wrong: [
       ...s.lost.map((d) => t.lost(d.label, f.host, t.use(d.what, d.of))),
       ...(s.missed ? [t.missed(s.missed.label, f.host, gone)] : []),
+      ...s.dropped.map((d) => t.dropped(d.label, f.host)),
       ...(s.in.length > 0 && !s.inUse ? [t.empty(s.in.map((d) => d.label).join('; '), f.host)] : []), // prettier-ignore
     ],
     next: s.in.length === 0 && s.lost.length === 0 ? t.swapNow(f.host) : '',
@@ -133,7 +137,7 @@ export function diskRulesOf(
     ...{ repair, host, now, was: change.disksWere?.length ? change.disksWere : now },
     others: reads.flatMap((f) => (f.host === host ? [] : f.disks.map((d) => ({ serial: d.serial.trim(), host: f.host })))), // prettier-ignore
     osds: reads.find((f) => f.cephCluster)?.cephCluster?.osds ?? null,
-    poolIll: own?.zfs?.some((p) => p.name === repair.pool && !p.well) ?? false,
+    poolIll: own?.zfs?.some((p) => p.name === (repair.kind === 'boot-disk' ? 'rpool' : repair.pool) && !p.well) ?? false, // prettier-ignore
   };
 }
 
@@ -149,6 +153,15 @@ function meant(text: string, disks: readonly RoleDisk[]): RoleDisk | undefined {
     )
   );
 }
+
+/** The disk a field names, in full: whoever pulls it sees the serial number on its label. */
+export const namedDisk = (blank: string, text: string, rules: DiskRules): string =>
+  ['OLD-DISK', 'OLD-PARTITION', 'HEALTHY-DISK'].includes(blank) && text.trim() !== ''
+    ? ((meant(text, rules.was) ?? meant(text, rules.now))?.label ?? '')
+    : '';
+
+/** A short name such as `sdb3`, and no longer one that could come from somewhere else. */
+const SHORT = /^(?:\/dev\/)?(?:sd[a-z]{1,3}|nvme\d+n\d+)(?:p?\d+)?$/;
 
 type Asked = 'ID' | 'OLD-DISK' | 'NEW-DISK' | 'HEALTHY-DISK' | 'OLD-PARTITION';
 const ASKED: readonly string[] = ['ID', 'OLD-DISK', 'NEW-DISK', 'HEALTHY-DISK', 'OLD-PARTITION'] satisfies Asked[]; // prettier-ignore
@@ -182,12 +195,23 @@ export function againstDisk(
     return other ? t.inOther(other.serial, other.host) : '';
   }
   const disk = meant(text, was) ?? meant(text, now);
-  if (!disk) return '';
+  // Only where its disks were read: then an invented name is known as one (round 30).
+  if (!disk) return was.length > 0 && SHORT.test(text.trim()) ? t.noDisk(text.trim(), host) : '';
+  if (blank === 'OLD-PARTITION' && !/\d$/.test(text.trim().replace(disk.name, ''))) return t.partition(disk.name); // prettier-ignore
   if (!isOfRepair(repair, disk)) return carries(disk);
   const twin = blank === 'OLD-PARTITION' ? given['HEALTHY-DISK'] : blank === 'HEALTHY-DISK' ? given['OLD-PARTITION'] : undefined; // prettier-ignore
   if (twin && (meant(twin, was) ?? meant(twin, now)) === disk) return t.twice;
+  // One of them has left the server already: no other one is the old disk, and that one is not the
+  // healthy one. Round 31: with the wrong name typed, the next command took the last good disk out.
+  const is = (d: RoleDisk) => now.some((n) => n.serial === d.serial);
+  const gone = now.length > 0 ? was.filter((d) => isSerial(d.serial) && isOfRepair(repair, d) && !is(d)) : []; // prettier-ignore
+  if (gone.length > 0 && was.includes(disk) && isSerial(disk.serial)) {
+    const left = gone.map((d) => d.label).join('; ');
+    if (blank === 'HEALTHY-DISK' && gone.includes(disk)) return t.hasLeft(disk.label, host);
+    if (blank !== 'HEALTHY-DISK' && !gone.includes(disk) && !disk.ill) return t.stillIn(disk.label, left); // prettier-ignore
+  }
   const ill = was.filter((d) => d.ill && isOfRepair(repair, d));
-  if (blank === 'OLD-DISK' && rules.poolIll && !disk.ill && ill.length > 0) return t.works(disk.label, ill.map((d) => d.label).join('; ')); // prettier-ignore
+  if (blank !== 'HEALTHY-DISK' && rules.poolIll && !disk.ill && ill.length > 0) return t.works(disk.label, ill.map((d) => d.label).join('; ')); // prettier-ignore
   return '';
 }
 

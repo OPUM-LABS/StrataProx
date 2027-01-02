@@ -1,3 +1,4 @@
+import { withSlowerPorts } from '../../engine/slowerPorts.ts';
 import {
   Cable,
   Check,
@@ -118,6 +119,7 @@ export function SwitchPortsSection() {
   );
   /** What is said about the ports is about these: too few, too slow, or another connector. */
   const short = faces.filter((f) => f.homeless.length > 0);
+  const slower = useMemo(() => (short.length > 0 ? withSlowerPorts(config) : null), [short.length, config]); // prettier-ignore
   const odd = faces.filter((f) => f.ports.some((p) => p.slow || p.misfit));
   const about = short.length > 0 ? short : odd.length > 0 ? odd : faces.slice(0, 1);
   const vlans = useMemo(() => portVlans(config, plan, faces), [config, plan, faces]);
@@ -258,6 +260,7 @@ export function SwitchPortsSection() {
           onSend={(keys, to, port) => send(f, keys, to, port)}
           marked={about.includes(f)}
           alone={apart.includes(f.id) || empty.includes(f)}
+          onSlower={slower ? () => change(() => slower) : null}
           onLink={apart.includes(f.id) ? () => change(withSwitchesLinked) : null}
           onMoved={setMoved}
         />
@@ -350,6 +353,7 @@ function Face({
   marked,
   alone,
   onLink,
+  onSlower,
   vlans,
   colorOf,
   only,
@@ -365,6 +369,8 @@ function Face({
   /** Nothing connects it to the other switches. */
   alone: boolean;
   onLink: (() => void) | null;
+  /** Its cables without a port fit into slower ones that are free. */
+  onSlower: (() => void) | null;
   face: SwitchFace;
   faces: readonly SwitchFace[];
   place: SwitchPlace | null;
@@ -507,7 +513,16 @@ function Face({
         <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <p>
-            {s.noRoom} {face.homeless.map(cableName).join(', ')}
+            {s.noRoom} {face.homeless.map(cableName).join(', ')}{' '}
+            {onSlower && (
+              <Button
+                className="px-2! py-1! text-xs!"
+                icon={<Cable className="h-3.5 w-3.5" aria-hidden />}
+                onClick={onSlower}
+              >
+                {s.slower}
+              </Button>
+            )}
           </p>
         </div>
       )}

@@ -282,6 +282,19 @@ export interface WasThere {
   ran: boolean;
 }
 
+/** Between which two reads a server that is off now has failed; null = it lives, or nobody saw it live. */
+export function failedBetween(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  node: number,
+): { from: string; until: string } | null {
+  const was = wereOn(config, servers, node);
+  if (!was) return null;
+  // The first read that lacks it is not kept: the newest one is the latest it can have been.
+  const until = Object.values(currentReads(servers)).map((f) => f.collectedAt).filter((x) => x > was.readAt).sort()[0]; // prettier-ignore
+  return until ? { from: was.readAt, until } : null;
+}
+
 /**
  * Everybody who was on a server that is off now, also those that high availability has started
  * elsewhere since: “what ran on it?” is the first question of the night (round 29). Null = the

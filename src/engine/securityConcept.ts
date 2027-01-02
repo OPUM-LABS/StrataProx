@@ -1,7 +1,7 @@
 import { directoriesOf, hasAdmin, peopleOf, rolesUsed } from '../model/people.ts';
 import { hearsFailures, targetsOf } from './notifications.ts';
 import { storageTargets } from '../model/backupTargets.ts';
-import { answerOf, openQuestions, questionTopic, type QuestionId } from './confirm.ts';
+import { answerOf, openQuestions, questionTopic, unsaid, type QuestionId } from './confirm.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro, isTwoSites, siteName } from '../model/derive.ts';
@@ -191,6 +191,8 @@ export function securityConcept(
   const p = t.planned;
   const o = t.open;
   const d = plan.derived;
+  /** What the servers have of the backups: a plan saves nothing. */
+  const made = real.plan.derived;
   const { security: s, backup: b, storage, operations } = config;
   const ceph = hasCeph(config);
   const ok = (scenario: FailureScenario) =>
@@ -215,7 +217,9 @@ export function securityConcept(
   const mirrored = isMetro(storage) && storage.sanMirror.witness;
   const fw = firewallPlan(config, plan, locale);
   // Of a running cluster only what was read or confirmed; the rest is named as not confirmed.
-  const asked = new Set(openQuestions(config));
+  const built = config.meta.built === true;
+  // One that StrataProx set up follows its design. What no setting says nobody has confirmed there either.
+  const asked = new Set([...openQuestions(config), ...(built ? unsaid(config) : [])]);
   const running = config.meta.running === true;
   const answer = (id: QuestionId) => (running ? answerOf(config, id) : 'yes');
   const told = (id: QuestionId) => !asked.has(id);
@@ -250,15 +254,15 @@ export function securityConcept(
     },
     encryption: {
       planned: [
-        d.usesPbs && b.encrypt && p.backupsEncrypted,
-        running
+        made.usesPbs && b.encrypt && p.backupsEncrypted,
+        running && !built
           ? has('diskEncryption') && p.dataDisksEncrypted
           : ceph && s.osdEncryption && p.disksEncrypted,
         s.certificate !== 'self-signed' && !found('security.acme-domain') && p.certificate,
       ],
       open: [
         central && o.centralEncryption,
-        running
+        running && !built
           ? lacks('diskEncryption') && (!central || ceph) && o.disksPlain
           : (!central || ceph) && !(ceph && s.osdEncryption && storage.primary === 'ceph')
             ? ceph && s.osdEncryption
@@ -278,11 +282,11 @@ export function securityConcept(
     },
     backup: {
       planned: [
-        d.hasBackup && (without.length > 0 ? p.backupSome(shortList(without)) : p.backup),
-        otherPlace && b.offsiteCopy && p.offsite,
-        otherPlace && !b.offsiteCopy && remote && p.remote,
-        d.usesPbs && has('backupRights') && p.backupRights,
-        d.usesPbs && has('backupChecked') && p.backupVerified,
+        made.hasBackup && (without.length > 0 ? p.backupSome(shortList(without)) : p.backup),
+        made.hasBackup && otherPlace && b.offsiteCopy && p.offsite,
+        made.hasBackup && otherPlace && !b.offsiteCopy && remote && p.remote,
+        made.usesPbs && has('backupRights') && p.backupRights,
+        made.usesPbs && has('backupChecked') && p.backupVerified,
         d.hasBackup &&
           has('restoreTest') &&
           (tested
@@ -290,6 +294,7 @@ export function securityConcept(
             : p.restoreTest(t.every[operations.restoreTestEvery])),
       ],
       open: [
+        d.hasBackup && !made.hasBackup && MESSAGES[locale].engine.report.summary.backups.notYet,
         d.usesPbs && lacks('backupRights') && o.backupRights,
         d.usesPbs && lacks('backupChecked') && o.backupUnchecked,
         d.hasBackup && lacks('restoreTest') && o.noRestoreTest,
@@ -335,7 +340,8 @@ export function securityConcept(
       planned: [
         has('updates') && p.updates(t.every[operations.updateEvery], d.isCluster),
         b.repository === 'enterprise' && (has('updates') ? p.enterprise : p.enterpriseOnly),
-        has('updates') && p.lifecycle,
+        // Of a cluster that runs nobody has said that; whoever answers for the updates did not (round 31).
+        !running && p.lifecycle,
       ],
       open: [lacks('updates') && o.noUpdates],
     },

@@ -15,7 +15,7 @@ import {
 import { kindOf, withMain } from '../model/storageEdit.ts';
 import { derive, isMetro } from '../model/derive.ts';
 import { CEPH_FULL, osdLayout } from './cephCapacity.ts';
-import { mainSpace, plannedDataTb } from './storageCapacity.ts';
+import { dataSaid, mainSpace, plannedDataTb } from './storageCapacity.ts';
 import {
   changedWhereActive,
   fullMeshInEffect,
@@ -133,7 +133,8 @@ const nodes = (c: ProjectConfig) => (c.cluster.deployment === 'cluster' ? c.clus
 
 /** The guests' data: what the target plans, else what the cluster today was planned with. */
 function dataTb(before: ProjectConfig, after: ProjectConfig): number | null {
-  return plannedDataTb(after) ?? plannedDataTb(before);
+  // What nobody has entered the guests themselves say, as the line “Planned data” above it does.
+  return dataSaid(after, plannedDataTb(after) ?? plannedDataTb(before), true)?.tb ?? null;
 }
 
 /**

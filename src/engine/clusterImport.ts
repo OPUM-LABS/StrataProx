@@ -1262,10 +1262,15 @@ class Importer {
     const jumbo = mtu >= 9000;
     network.jumboFramesStorage = jumbo;
     if (storageRole)
-      this.add('found', 'network', t.mtu(mtu), {
-        step: 'network',
-        field: 'network.jumboFramesStorage',
-      });
+      this.add(
+        'found',
+        'network',
+        t.mtu(MESSAGES[this.locale].common.labels.trafficRole[storageRole], mtu),
+        {
+          step: 'network',
+          field: 'network.jumboFramesStorage',
+        },
+      );
     this.ports(
       bridge,
       storageRole ?? 'migration',
@@ -1296,7 +1301,12 @@ class Importer {
     const { config, setup, ref, t } = this;
     const { network } = config;
     const zoneBridge = this.sdn();
-    if (zoneBridge !== null) return zoneBridge;
+    if (zoneBridge !== null) {
+      // VMs on the bridge itself, in a VLAN no VNet has: the switches need that one as well.
+      const used = Object.entries(network.addressing.vlans).flatMap(([role, v]) => (role === 'vm' ? [] : (v.id ?? []))); // prettier-ignore
+      this.furtherVlans(zoneBridge, new Set([...used, ...(network.sdn.zoneType === 'vlan' ? network.sdn.vnets.map((v) => v.tag) : [])])); // prettier-ignore
+      return zoneBridge;
+    }
     network.stack = 'linux';
     const to = { step: 'network', field: 'network.addressing.networks' } as const;
     const nets = [...(setup.guests?.values() ?? [])].flatMap((g) => g.nets.slice(0, 1));
@@ -1327,14 +1337,36 @@ class Importer {
     if (!main && setup.guests === null) this.add('missing', 'network', t.guestNetworkOld, to);
     if (!subnet) this.add('missing', 'network', t.guestSubnet(vlans.vm.subnet), to);
     // Every other VLAN on that bridge is a network of its own, or it would be missing on the switches.
-    const every = [...(setup.guests?.values() ?? [])].flatMap((g) => g.nets);
-    const planned = new Set(
-      Object.entries(vlans).flatMap(([role, v]) => (role === 'vm' ? [] : (v.id ?? []))),
+    const planned = new Set([
+      ...Object.entries(vlans).flatMap(([role, v]) => (role === 'vm' ? [] : (v.id ?? []))),
+      ...(tag === null ? [] : [tag]),
+    ]);
+    const further = this.furtherVlans(bridge, planned);
+    const others = [...all.values()].filter(
+      (n) => key(n) !== key(main!) && !(n.bridge === bridge && n.tag && further.includes(n.tag)),
     );
+    if (others.length > 0)
+      this.add(
+        'unclear',
+        'network',
+        t.guestNetworks(
+          others.map((n) => netLabel(n.bridge, n.tag)).join(', '),
+          netLabel(main!.bridge, main!.tag),
+        ),
+        to,
+      );
+    return bridge;
+  }
+
+  /** Every VLAN guests have on this bridge beside the networks of the plan, as networks of their own. */
+  private furtherVlans(bridge: string, planned: ReadonlySet<number>): number[] {
+    const { config, setup, t } = this;
+    const { network } = config;
+    const every = [...(setup.guests?.values() ?? [])].flatMap((g) => g.nets);
     const further = [
       ...new Set(
         every.flatMap((n) =>
-          n.bridge === bridge && n.tag && n.tag !== tag && !planned.has(n.tag) ? [n.tag] : [],
+          n.bridge === bridge && n.tag && !planned.has(n.tag) ? [n.tag] : [],
         ),
       ),
     ]
@@ -1357,20 +1389,7 @@ class Importer {
         ...{ step: 'network', field: 'network.guestVlans' },
       });
     }
-    const others = [...all.values()].filter(
-      (n) => key(n) !== key(main!) && !(n.bridge === bridge && n.tag && further.includes(n.tag)),
-    );
-    if (others.length > 0)
-      this.add(
-        'unclear',
-        'network',
-        t.guestNetworks(
-          others.map((n) => netLabel(n.bridge, n.tag)).join(', '),
-          netLabel(main!.bridge, main!.tag),
-        ),
-        to,
-      );
-    return bridge;
+    return further;
   }
 
   /** The name of the guests' bridge, and the bridges the plan has no place for. */

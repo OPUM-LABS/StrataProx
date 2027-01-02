@@ -14,7 +14,7 @@ import { networkRows } from '../networks.ts';
 import { withFastStorage } from '../portPlan.ts';
 import { portVlans } from '../portVlans.ts';
 import { isOobCut, routedNetworks } from '../router.ts';
-import { portsBeyond, switchFaces } from '../switchFaces.ts';
+import { cableName, portsBeyond, switchFaces } from '../switchFaces.ts';
 import { peerPairs, reach, tooLongCables } from '../cables.ts';
 import { routerLinks } from '../switchFailure.ts';
 import { switchLoop } from '../switchLoop.ts';
@@ -38,12 +38,13 @@ function guestNetworks(
 ): { vlan: number | null; name: string }[] {
   // prettier-ignore
   const { stack, sdn } = c.network;
+  const beside = guestVlans(c).map((v) => ({ vlan: v.vlan, name: v.name || `VLAN ${v.vlan}` }));
   if (stack === 'sdn')
-    return sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => ({ vlan: v.tag, name: v.alias || v.id })) : []; // prettier-ignore
+    return [...(sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => ({ vlan: v.tag, name: v.alias || v.id })) : []), ...beside]; // prettier-ignore
   const vm = plan.assignments.find((a) => a.role === 'vm');
   return [
     ...(vm?.vlan ? [{ vlan: vm.vlan, name: '' }] : []),
-    ...guestVlans(c).map((v) => ({ vlan: v.vlan, name: v.name || `VLAN ${v.vlan}` })),
+    ...beside,
   ];
 }
 
@@ -308,6 +309,34 @@ export const cablingRules: Rule[] = [
         title: r.title(same.join(', ')),
         detail: r.detail(oob.vlan),
         inputs: { vlan: oob.vlan, with: same.join() },
+      };
+    },
+  },
+  {
+    // It is drawn in a port, and nobody has said in which network: the port stays dead (round 30).
+    id: 'network.plugged-nowhere',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.cables',
+    docs: DOCS.vlan,
+    evaluate: ({ config, t, locale }) => {
+      const own = (config.switchFaces?.own ?? []).filter((o) => !o.far && !o.planned);
+      if (own.length === 0 || !config.network.switch.vlan8021q) return undefined;
+      const plan = planNetwork(config);
+      const faces = switchFaces(config, plan, {}, locale);
+      const at = portVlans(config, plan, faces);
+      const dead = faces.flatMap(
+        (f) =>
+        f.ports.flatMap((p) => (p.cable && own.some((o) => o.id === p.cable!.key) && !at.get(f.id)?.has(p.cable.key) ? [{ name: cableName(p.cable), port: `${f.title}, ${p.label}` }] : [])), // prettier-ignore
+      );
+      if (dead.length === 0) return null;
+      const r = t.network['network.plugged-nowhere'];
+      return {
+        severity: 'info',
+        title: r.title(dead.length),
+        detail: r.detail,
+        items: dead.map((x) => ({ name: x.name || x.port, note: x.name ? x.port : '' })),
+        inputs: { ports: dead.map((x) => x.port).join('|') },
       };
     },
   },

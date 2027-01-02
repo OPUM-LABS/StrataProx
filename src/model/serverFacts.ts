@@ -84,6 +84,8 @@ export const ServerDiskSchema = z.object({
   serial: text(128),
   /** Has partitions, a file system, LVM, ZFS or a mount: not free for Ceph. */
   used: z.boolean(),
+  /** What lies on it, as Linux calls it: `ntfs`, `zfs_member`; missing = nothing, or not read. */
+  holds: z.array(text(32)).max(8).optional(),
   /** Its S.M.A.R.T. data (SSDs since v1.40, hard disks since v2.3); null = it tells nothing, missing = not read. */
   wear: DiskWearSchema.nullable().optional(),
   /** A hard disk that slept: it was not woken up to be asked. */
@@ -468,6 +470,26 @@ export const MemoryPeaksSchema = z.object({
 export type MemoryPeaks = z.infer<typeof MemoryPeaksSchema>;
 export type SwapFacts = z.infer<typeof SwapSchema>;
 
+/** One backup job as `/etc/pve/jobs.cfg` has it: the fields of `BackupJob`, without any remark. */
+const LiveJobSchema = z.object({
+  id: text(64).optional(),
+  schedule: text(128),
+  storage: text(64),
+  all: z.boolean(),
+  guests: z.array(z.number().int().min(0)).max(1000),
+  pool: text(128),
+  node: text(64),
+  retention: z
+    .object({
+      last: z.number(),
+      daily: z.number(),
+      weekly: z.number(),
+      monthly: z.number(),
+      yearly: z.number(),
+    })
+    .nullable(),
+});
+
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
   host: nameText(253),
@@ -541,6 +563,11 @@ export const ServerFactsSchema = z.object({
       hearers: text(64).optional(),
     })
     .optional(),
+  /**
+   * The backup jobs of the cluster that are on: when, whom, where to and how long, and no remarks.
+   * Missing = not read.
+   */
+  backupJobs: z.array(LiveJobSchema).max(200).optional(),
   /** Jobs that copy a guest's ZFS disks to another server; missing = not read. */
   replication: z
     .array(z.object({ guest: z.number().int().min(0), target: nameText() }))

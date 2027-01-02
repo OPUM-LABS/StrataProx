@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { ArrowDown } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -774,6 +775,7 @@ function After({
   const home = useMemo(() => guestsBackHome(round, config, servers), [round, config, servers]);
   /** As last read: Ceph still leaves its data where it is. */
   const still = out && nooutSet(servers);
+  const [did, setDid, didSaved] = useDraft(`maintenance ${round.startedAt}`);
   const finish = () => {
     if (still && !window.confirm(m.nooutStill)) return;
     if (home && home.away.length > 0 && !window.confirm(t.finish.sure(home.away.join(', ')))) return; // prettier-ignore
@@ -786,7 +788,12 @@ function After({
       });
     if (out) {
       const title = m.finished(hostOf(round.order[0]!));
-      record('maintenance', localDay(), { title, who: who.trim() || recordedBy() });
+      record('maintenance', localDay(), {
+        title,
+        who: who.trim() || recordedBy(),
+        note: did.trim(),
+      });
+      didSaved();
       say(title);
     }
     // Finished with guests elsewhere: that is remembered, as when it is given up.
@@ -853,6 +860,20 @@ function After({
               : []),
         ]}
       />
+      {out && (
+        <Field label={m.did} hint={m.didHint}>
+          {(id, hint) => (
+            <input
+              id={id}
+              aria-describedby={hint}
+              value={did}
+              maxLength={300}
+              onChange={(e) => setDid(e.target.value)}
+              className={`${inputClass} max-w-xl`}
+            />
+          )}
+        </Field>
+      )}
       {!out && (
         <Field label={t.finish.who}>
           {(id) => (

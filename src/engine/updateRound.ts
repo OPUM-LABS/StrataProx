@@ -1,3 +1,4 @@
+import { nodeInfo } from './networkRenderer.ts';
 import { doneSteps } from '../lib/pausedChange.ts';
 import { installedRamGb } from './collector.ts';
 import { guestStorageIds } from './guestList.ts';
@@ -596,6 +597,10 @@ export function afterUpdate(
 ): CheckLine[] {
   const t = MESSAGES[locale].guided.updates.after;
   const f = currentReads(servers)[String(node)];
+  const name = nodeInfo(config, node).hostname;
+  // The others were read, and say that it is off: that is what to do something about (round 31).
+  if (offNow(servers).has(name) && Object.values(servers).some((x) => Date.parse(x.collectedAt) > Date.parse(r.since))) // prettier-ignore
+    return [{ state: 'fail', text: t.stillOff(name) }];
   if (!f || !(Date.parse(f.collectedAt) > Date.parse(r.since)))
     return [{ state: 'unknown', text: r.for === 'maintenance' ? t.notReadWork : t.notRead }];
   const lines: CheckLine[] = [];

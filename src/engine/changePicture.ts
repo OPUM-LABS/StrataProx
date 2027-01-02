@@ -106,6 +106,8 @@ export function changePicture(
       ? [{ group: MESSAGES[locale].common.steps.rooms.title, label: name as string, from: roomOf(before, old as Room), to: roomOf(target, room as Room) }] // prettier-ignore
       : [];
   });
+  const said = (c: ProjectConfig) => (c.cluster.haRequired ? MESSAGES[locale].engine.report.yes : MESSAGES[locale].engine.report.no); // prettier-ignore
+  const ha = said(before) === said(target) ? [] : [{ group: t.groups.cluster, label: t.labels.ha, from: said(before), to: said(target) }]; // prettier-ignore
   const mark = same.mark && [{ group: t.groups.storage, label: t.labels.primary, ...same.mark }];
   return {
     before: orderBefore(was.length, moved)
@@ -124,6 +126,8 @@ export function changePicture(
       })),
     after: is.map((n) => ({ host: n.hostname, fate: fate(n.index) })),
     facts: [
+      // What it does stands before what follows from it, such as the room for guests (round 30).
+      ...ha,
       ...(mark ?? []),
       ...moves,
       ...[...new Set([...a.keys(), ...b.keys()])]

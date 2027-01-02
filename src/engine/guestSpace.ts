@@ -2,7 +2,7 @@ import type { Guest } from '../model/guests.ts';
 import type { Move, ProjectConfig } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { guestDataTb, readGuests, serversRun } from './guestLoad.ts';
-import { sizeGb, stillToCome } from './moves.ts';
+import { isOver, sizeGb, stillToCome } from './moves.ts';
 import { mainSpace } from './storageCapacity.ts';
 import { cephFill, cephLimit } from './storageFill.ts';
 
@@ -21,12 +21,21 @@ export interface GuestSpace {
   limitTb: number;
   /** There now: as the servers measure it, else as large as the disks of the guests are. */
   usedTb: number;
-  /** Planned guests, and the VMs of an old platform that have not moved yet. */
+  /** As large as the disks of the guests that are there can get: thin ones fill up by and by. */
+  promisedTb: number;
+  /** Planned guests, the VMs of an old platform that have not moved yet, and those no read has seen. */
   comesTb: number;
-  /** How many of these VMs there are, and how large they are. */
+  /** What the design works out for it, where the servers say how large it is; else null. */
+  designTb: number | null;
+  /** How many of these VMs are not here yet, and how large they are. */
   moves: { count: number; tb: number };
-  /** `over`: it fits, and nothing may fail then. `full`: it does not. */
-  fits: 'well' | 'over' | 'full';
+  /** What may still be given away, up to the limit, before what comes. */
+  freeTb: number;
+  /**
+   * `thin`: as long as the disks do not fill up. `over`: it fits, and nothing may fail then.
+   * `full`: it does not.
+   */
+  fits: 'well' | 'thin' | 'over' | 'full';
 }
 
 const TB = (gb: number) => (gb * 2 ** 30) / 1e12;
@@ -41,30 +50,41 @@ export function guestSpace(
   const there = new Set(live?.guests.map((g) => g.id));
   const coming = stillToCome(moves, new Set([...there, ...guests.map((g) => g.id)]));
   const movesTb = TB(coming.reduce((n, m) => n + sizeGb(m), 0));
-  const of = (x: Omit<GuestSpace, 'fits' | 'moves'>): GuestSpace => {
+  const open = coming.filter((m) => !isOver(m));
+  const of = (x: Omit<GuestSpace, 'fits' | 'moves' | 'freeTb'>): GuestSpace => {
+    // Only with something that comes: a cluster that runs may promise more than it has.
+    const base = x.comesTb > 0 ? Math.max(x.usedTb, x.promisedTb) : x.usedTb;
     const all = x.usedTb + x.comesTb;
-    const fits = all > x.totalTb ? 'full' : all > x.limitTb ? 'over' : 'well';
-    return { ...x, moves: { count: coming.length, tb: movesTb }, fits };
+    const fits = all > x.totalTb ? 'full' : all > x.limitTb ? 'over' : base + x.comesTb > x.limitTb ? 'thin' : 'well'; // prettier-ignore
+    const moves = { count: open.length, tb: TB(open.reduce((n, m) => n + sizeGb(m), 0)) };
+    return { ...x, moves, freeTb: Math.max(0, x.limitTb - base), fits };
   };
   const limit = cephLimit(config);
   const fill = serversRun(config, servers) && limit !== null ? cephFill(servers) : null;
   if (fill && limit !== null) {
     const totalTb = fill.totalBytes / 1e12;
-    const planned = guests
-      .filter((g) => !g.draft && !g.seen && !there.has(g.id))
-      .flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks])
-      .filter((d) => (d.storage || fill.id) === fill.id);
+    const disks = (list: readonly Guest[]) =>
+      TB(
+        list
+          .flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks])
+          .filter((d) => (d.storage || fill.id) === fill.id)
+          .reduce((n, d) => n + d.sizeGb, 0),
+      );
+    const mine = guests.filter((g) => !g.draft);
     return of({
       ...{ from: 'servers', id: fill.id, totalTb, limitTb: limit * totalTb },
       usedTb: fill.share * totalTb,
-      comesTb: movesTb + TB(planned.reduce((n, d) => n + d.sizeGb, 0)),
+      promisedTb: disks(mine.filter((g) => there.has(g.id))),
+      comesTb: movesTb + disks(mine.filter((g) => !g.seen && !there.has(g.id))),
+      designTb: mainSpace(config)?.usableTb || null,
     });
   }
   const space = mainSpace(config);
   if (!space || space.usableTb <= 0) return null;
   const all = guestDataTb(guests, config, live, moves);
+  const usedTb = Math.max(0, all - movesTb);
   return of({
     ...{ from: 'design', id: '', totalTb: space.usableTb, limitTb: space.recommendedTb },
-    ...{ usedTb: Math.max(0, all - movesTb), comesTb: movesTb },
+    ...{ usedTb, promisedTb: usedTb, comesTb: movesTb, designTb: null },
   });
 }

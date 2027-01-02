@@ -9,7 +9,7 @@ import { cableName, switchFaces } from './switchFaces.ts';
 import { peerCables, peerPairs, plainLinks } from './cables.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
-import { reachedFrom, switchPairs, type SwitchPair } from './switchNet.ts';
+import { qdeviceNet, reachedFrom, switchPairs, type SwitchPair } from './switchNet.ts';
 import {
   backupHosts,
   backupSwitches,
@@ -70,6 +70,27 @@ export function otherSwitch(
   if (slow >= NIC_SPEED_GBPS[link.members[0]!.speed]) return null;
   const { length: n } = cables!;
   return { ...words, line: `${n > 1 ? `${n} × ` : ''}${NIC_SPEED_LABEL[cables![0]!.speed!]}` };
+}
+
+/** The switch most servers use for what they ask this device for; null = it does not matter which. */
+export function preferredSwitch(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  device: 'storage' | 'backup' | 'qdevice',
+): number | null {
+  if (switchesActAsOne(config) || networkSwitches(config).length < 2) return null;
+  const roles: TrafficRole[] = device === 'storage' ? ['storage', 'management'] : device === 'backup' ? ['backup', 'management'] : [qdeviceNet(config, plan)?.role ?? 'management']; // prettier-ignore
+  for (const role of roles) {
+    const count = new Map<number, number>();
+    for (const s of serverCablings(config, plan)) {
+      const link = s.plan.assignments.find((x) => x.role === role)?.link;
+      const at = link ? s.cabling[link]?.[0] : undefined;
+      if (at !== undefined) count.set(at, (count.get(at) ?? 0) + 1);
+    }
+    const [most] = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    if (most) return most[0];
+  }
+  return null;
 }
 
 export function peerEffects(
@@ -149,18 +170,30 @@ export function peerEffects(
     if (w === 'cut') add(disks ? 'critical' : 'warning', disks ? t.storage(p.id, word(s)) : t.files(p.id, word(s)), !disks); // prettier-ignore
     if (w === 'either') add('warning', t.either(p.id, word(s), word(s === 0 ? 1 : 0), disks), true);
   }
-  const m = from('management');
   const sends = from('backup', 'management');
   const saves = backupHosts(config).map((h) => way(backupSwitches(config, h), sends));
   if (saves.includes('cut')) add('warning', t.backup, true);
   // As with a NAS: active on the other side, nobody reaches it, and nothing says so.
   else if (saves.includes('either')) add('warning', t.backupEither(word(sends), word(sends === 0 ? 1 : 0)), true); // prettier-ignore
-  if (config.cluster.qdevice === 'available' && way(qdeviceSwitches(config), from('corosync0', 'management')) === 'cut') add('warning', t.qdevice); // prettier-ignore
+  if (config.cluster.qdevice === 'available') {
+    // By the network its address is in, as everywhere else: most often not that of Corosync (round 31).
+    const asks = from(qdeviceNet(config, plan)?.role ?? 'management');
+    const at = way(qdeviceSwitches(config), asks);
+    if (at === 'cut') add('warning', t.qdevice);
+    if (at === 'either')
+      add('warning', t.qdeviceEither(word(asks), word(asks === 0 ? 1 : 0)), true);
+  }
   const router = routerOf(config);
   if (router && isRouterDevice(router)) {
     const at = routerSwitches(config);
     if (way(at, from('vm')) === 'cut') add('critical', t.routerVms(word(from('vm'))));
-    else if (way(at, m) === 'cut') add('warning', t.routerManagement(word(m)), true);
+    else {
+      // Plugged in on the side of the router, a server is reached as before.
+      const ways = new Set(at.map(side));
+      const all = active('management');
+      const cut = all.filter((x) => !ways.has(x.side));
+      if (cut.length > 0) add('warning', t.routerManagement(word(cut[0]!.side), cut.length < all.length ? cut.map((x) => x.host).join(', ') : ''), true); // prettier-ignore
+    }
     // What else is plugged in on the side without the router: cameras, an access point, the remote
     // maintenance of some servers.
     const far = new Set(at.map(side)).size === 1 ? ((1 - side(at[0]!)) as 0 | 1) : null;

@@ -22,6 +22,7 @@ import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { VmIds } from './VmIds.tsx';
+import { HaGuests } from './HaGuests.tsx';
 
 const parseRam = integerParser(0, 10_000_000, { emptyAs: 0 });
 const parseVcpu = integerParser(0, 1_000_000, { emptyAs: 0 });
@@ -113,6 +114,7 @@ export function LoadSection() {
             checked={haRequired}
             onChange={(yes) => update({ haRequired: yes })}
           />
+          {cluster && haRequired && <HaGuests />}
           {(cluster || haRequired) && <Outcomes items={outcomes.ha} />}
         </PanelRow>
         <PanelRow cols={1}>

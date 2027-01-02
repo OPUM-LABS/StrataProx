@@ -1,3 +1,4 @@
+import { parseHash } from '../../lib/routes.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { isUntouched } from '../../lib/emptyProject.ts';
 import { Building2, Check, FolderOpen, History, LayoutGrid, Plus } from 'lucide-react';
@@ -111,7 +112,9 @@ export function ProjectMenu({
                       if (r) onResult(r);
                       close(!making);
                       // The page was about something of the other project, such as a server.
-                      if ((making || r) && r?.ok !== false) onOpened();
+                      // The same where the page is of no project at all, such as Customers (round 30).
+                      const aside = ['customers', 'projects', 'access', 'log'].includes(parseHash(window.location.hash).view); // prettier-ignore
+                      if ((making || r || aside) && r?.ok !== false) onOpened();
                     }}
                     className={`${ITEM} items-start! ${active ? 'font-medium' : ''}`}
                   >

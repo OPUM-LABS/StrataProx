@@ -11,7 +11,8 @@ export function GuestSystem({ guest, live }: { guest: Guest; live: LiveGuest }) 
   const t = useT().guests.os;
   const { name, from, until, template } = guestOs(guest, live, servers);
   const reads = Object.values(currentReads(servers));
-  const asked = reads.some((f) => f.guestSystems);
+  // None of them told one: also a current script finds nothing out where no agent answers (round 31).
+  const asked = reads.some((f) => f.guestSystems || !f.outdated);
   const readAt =
     reads
       .map((f) => f.collectedAt)

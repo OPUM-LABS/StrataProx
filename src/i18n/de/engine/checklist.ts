@@ -157,7 +157,7 @@ export const checklist: Translation<typeof en> = {
     spares:
       '„keine (Reserve)“: Das Gerät hat zwei Kabel, und eines wartet, bis das andere ausfällt. Dafür keine LAG am Switch; im Gerät kommen beide Ports in einen Bond „active-backup“.',
     sparesFirst:
-      'Lass es den Port an dem Switch bevorzugen, den die Server zuerst benutzen: Dann bleibt es erreichbar, wenn das Kabel zwischen den Switches ausfällt.',
+      'Stell im Gerät den Port mit „bevorzugt“ als den ersten (primary) ein: Dann bleibt es erreichbar, wenn das Kabel zwischen den Switches ausfällt.',
     controllers:
       'Das NAS hat zwei Controller: je ein Bond für die beiden Ports eines Controllers, nie einer über beide. Bei den Ports steht, zu welchem Controller sie gehören.',
     noWayOut: (letter) =>
@@ -586,7 +586,7 @@ export const checklist: Translation<typeof en> = {
     detailScript: (store) =>
       `Vom PBS-ISO installieren. Dann in der Weboberfläche (Administration → Storage / Disks, Verzeichnis oder ZFS) die Daten-Disks mit dem Namen ${store} einrichten, auf schnellem, möglichst SSD-basiertem Speicher. Den Rest erledigt das Skript für den Backup-Server. Eine Disk, auf der noch alte Backups sind, nur unter \`/mnt/datastore/${store}\` einhängen und nicht neu einrichten: Das würde sie löschen.`,
     size: (disk, stored, data, rate) =>
-      `Den Datastore für etwa ${disk} TB auslegen: Die aufbewahrten Backups belegen bis zu ${stored} TB für ${data} TB Daten bei ${rate} % Änderung pro Tag, und 20 % bleiben für die Garbage Collection frei (obere Schätzung: ein Backup pro Tag, ohne Kompression gerechnet).`,
+      `Den Datastore für etwa ${disk} auslegen: Die aufbewahrten Backups belegen bis zu ${stored} für ${data} Daten bei ${rate} % Änderung pro Tag, und 20 % bleiben für die Garbage Collection frei (obere Schätzung: ein Backup pro Tag, ohne Kompression gerechnet).`,
     sizeUnknown:
       'Die zu sichernden Daten in der Planung (Schritt Backup) eintragen, um eine Schätzung der Datastore-Grösse zu erhalten.',
   },
@@ -898,7 +898,8 @@ export const checklist: Translation<typeof en> = {
     title: 'SSH nur mit Schlüsseln erlauben (jeder Server)',
     detail: (cluster) =>
       `Zuerst den SSH-Schlüssel jedes Admins auf die Server bringen und testen; erst dann die Passwörter abschalten, mit einer zweiten offenen Sitzung. root bleibt mit Schlüssel erlaubt${cluster ? ', weil sich die Server so untereinander erreichen (Migration, Replikation, Konsolen); die Schlüssel gelten im ganzen Cluster, ein Server genügt also zum Kopieren' : ''}. Klappt eine Anmeldung nicht, nimmt die Konsole des Servers weiterhin das Passwort. Die Knöpfe von StrataProx, die nach dem root-Passwort fragen, gehen dann nicht mehr: Es zeigt stattdessen die Befehle, die du selbst ausführst. Was über eine Verbindung gelesen wird, läuft weiter.`,
-    copyWindows: 'Unter Windows tun diese zwei Zeilen in PowerShell dasselbe:',
+    fromWindows: (key, copy) =>
+      `**Unter Windows** gibt es kein \`ssh-copy-id\`. In seiner PowerShell zuerst \`${key}\`, dann \`${copy}\`. Was unten steht, läuft auf einem Server.`,
     copy: '# vom Computer jedes Admins, mit dem eigenen Schlüssel',
     tryKey: '# muss den Hostnamen zeigen, ohne nach dem root-Passwort zu fragen',
     apply: '# auf jedem Server',
@@ -1005,7 +1006,7 @@ export const checklist: Translation<typeof en> = {
   'migrate.inventory': {
     title: (from) => `${from}: VMs auflisten und Reihenfolge planen`,
     detail: (vms) =>
-      `Eine Zeile pro VM${vms ? ` (${vms} geplant)` : ''}. StrataProx liest die Liste von der alten Plattform, plant die Abende und hat die Befehle für jede VM: VMs & Container → VMs hierher umziehen.
+      `Eine Zeile pro VM${vms ? ` (${vms} geplant)` : ''}. StrataProx liest die Liste von der alten Plattform, plant die Abende und hat die Befehle für jede VM: VMs & Container → VMs herüberholen.
 - **Netzwerkeinstellungen:** jetzt notieren. Der Netzwerkadapter ändert sich, und sie müssen neu eingetragen werden.
 - **Reihenfolge:** zuerst die unwichtigen, Datenbanken zuletzt. VMs, die voneinander abhängen, ziehen am selben Abend um.
 - **Domänencontroller** ziehen nicht um, sondern werden hier neu gebaut.`,
@@ -1075,7 +1076,7 @@ Daran denken:
     title: 'VMware: jede VM fertigstellen',
     detail: (windows, ha, backup) =>
       `Für jede VM, sobald sie hier läuft:
-- Die Netzwerkeinstellungen neu eintragen. Der Adapter hat einen neuen Namen und eine neue MAC-Adresse: DHCP-Reservierungen anpassen.
+- Die Netzwerkeinstellungen neu eintragen. Der Adapter hat einen neuen Namen und eine neue MAC-Adresse: DHCP-Reservierungen anpassen. Hängt etwas an der alten MAC-Adresse, etwa eine Lizenz, muss sie bleiben: Die Liste der VMs nennt diese.
 - Den QEMU Guest Agent installieren.${windows ? '\n- Für Windows im Importfenster (Reiter „Erweitert“) „Prepare for VirtIO-SCSI“ anhaken, damit es sicher startet. Die Disk danach auf VirtIO umstellen.' : ''}${ha ? '\n- Die VM zu HA hinzufügen.' : ''}${backup ? '\n- Prüfen, dass sie im nächsten Backup ist.' : ''}
 - Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert.`,
     agentComment: '# der Agent muss auch in der VM installiert sein',
@@ -1148,7 +1149,7 @@ Daran denken:
     title: 'Hyper-V: jede VM fertigstellen',
     detail: (windows, ha, backup) =>
       `Für jede VM, sobald sie hier läuft:
-- Die Netzwerkeinstellungen neu eintragen. Der Adapter hat einen neuen Namen und eine neue MAC-Adresse: DHCP-Reservierungen anpassen.
+- Die Netzwerkeinstellungen neu eintragen. Der Adapter hat einen neuen Namen und eine neue MAC-Adresse: DHCP-Reservierungen anpassen. Hängt etwas an der alten MAC-Adresse, etwa eine Lizenz, muss sie bleiben: Die Liste der VMs nennt diese.
 - Den QEMU Guest Agent installieren.${windows ? '\n- Windows: die Disk von SATA auf VirtIO umstellen. Vorher eine kleine VirtIO-Disk hinzufügen, damit Windows den Treiber lädt.\n- Windows: die Aktivierung prüfen.' : ''}${ha ? '\n- Die VM zu HA hinzufügen.' : ''}${backup ? '\n- Prüfen, dass sie im nächsten Backup ist.' : ''}
 - Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert, dann ihren Export löschen.`,
   },

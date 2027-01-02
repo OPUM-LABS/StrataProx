@@ -33,6 +33,8 @@ export const trouble = {
     empty: 'The server gave no answer that StrataProx understands.',
     unreachable: (address: string) =>
       `${address} does not answer. It may be the very server that is down, so ask another one:`,
+    oneWay: (address: string) =>
+      `StrataProx is connected to one server only, ${address}. If that is the one that fails, it sees nothing. Connect a second one before that day:`,
     over: 'Look with the root password of any server',
     overKeys:
       'As last read, no server takes a password over SSH, only a key. Sign in with yours from your computer, and use the commands on this page. Or sign in to the web interface of a server that still runs.',
@@ -191,6 +193,10 @@ export const trouble = {
     noRoom: (guests: string, most: string) =>
       `No room on the other servers for: ${guests}. The most that is free there is ${most}.`,
     page: (host: string) => `To the page of ${host}`,
+    /** While a change replaces it. */
+    replaced: (host: string) =>
+      `${host} is being replaced by the change that is open: leave it off and unplugged. With its old configuration it can damage the cluster.`,
+    toChange: 'To the steps of the change',
     replace: (host: string) => `${host} is broken for good: replace it`,
   },
   slow: 'It stops again and again, or is slow?',

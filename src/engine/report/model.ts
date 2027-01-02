@@ -24,7 +24,13 @@ export type Block =
   /** Set apart from the running text. */
   | { kind: 'note'; text: Rich }
   /** `ordered` = steps, one after the other. */
-  | { kind: 'list'; items: Rich[]; ordered?: true }
+  | {
+      kind: 'list';
+      items: Rich[];
+      ordered?: true;
+      /** Of each server: a page that shows the chosen one leaves it out. */
+      about?: 'servers';
+    }
   /**
    * Without `head`, the first column names the row. `small` = many columns, `even` = to fill in,
    * `widths` = proportions of the columns (Word).

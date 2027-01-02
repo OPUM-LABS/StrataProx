@@ -255,7 +255,7 @@ describe('new and removed VLANs and VNets (v1.9 item 4)', () => {
     const before = sample('ceph-3-node');
     const steps = change(before, withVnet(before));
     expect(steps.map((s) => s.id)).toEqual(['change.vlans.switch-add', 'change.vnets']);
-    expect(steps[0]!.commands).toMatch(/: VLAN 300$/m);
+    expect(steps[0]!.commands).toMatch(/: VLAN 300 tagged$/m);
     expect(steps[0]!.commands).toContain('pve1');
     const vnets = steps[1]!.commands!;
     expect(vnets).toContain('pvesh create /cluster/sdn/vnets --vnet vnet300 --zone');
@@ -278,7 +278,7 @@ describe('new and removed VLANs and VNets (v1.9 item 4)', () => {
     );
     expect(lines[at(/subnets\//)]).toMatch(/subnets\/\w+-10\.10\.30\.0-24$/);
     expect(at(/subnets\//)).toBeLessThan(at(/^pvesh delete \/cluster\/sdn\/vnets\/vnet300$/));
-    expect(steps[1]!.commands).toMatch(/: VLAN 300$/m);
+    expect(steps[1]!.commands).toMatch(/: VLAN 300 tagged$/m);
   });
 
   it('creates the zone and every VNet when a cluster moves to SDN', () => {

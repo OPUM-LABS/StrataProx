@@ -1,4 +1,6 @@
-import { onServers } from '../../engine/onServers.ts';
+import { needsBackup } from '../../engine/guestCover.ts';
+import { useGuestCover } from '../operation/useGuestCover.ts';
+import { notThere } from '../../engine/notThere.ts';
 import { withoutBackups } from '../../engine/readiness.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { hasBackup } from '../../model/backupTargets.ts';
@@ -429,6 +431,7 @@ function Facts({ data }: { data: HomeData }) {
   const { readAt } = day.state;
   const read = card.inUse && readAt !== '';
   const wrong = day.state.backups.filter((l) => l.state === 'fail').length;
+  const unsaved = (useGuestCover() ?? []).filter(needsBackup).length;
   const { guests, fullest, services, online } = facts;
   const step = (s: 'servers' | 'cluster' | 'storage' | 'network' | 'backup'): Route => ({
     view: 'wizard',
@@ -468,12 +471,17 @@ function Facts({ data }: { data: HomeData }) {
           (wrong > 0
             ? f.backupWrong(wrong)
             : hasBackup(config) &&
-              day.state.backups.some((l) => l.state === 'pass') &&
-              day.state.backups.every((l) => l.state === 'pass') &&
               // A job into a storage that no server has saves nothing.
-              onServers(config, planNetwork(config), project.servers ?? {}).plan.derived
-                .hasBackup &&
-              (withoutBackups(day.ready) ? t.output.operation.glance.noBackups : f.backupWell)),
+              // Asked of the reads: a cluster StrataProx built says nowhere that it runs (round 31).
+              (notThere(config, planNetwork(config), project.servers ?? {}).backupServer
+                ? f.backupNotYet
+                : withoutBackups(day.ready)
+                  ? t.output.operation.glance.noBackups
+                  : unsaved > 0
+                    ? f.backupLacks(unsaved)
+                    : day.state.backups.some((l) => l.state === 'pass') &&
+                      day.state.backups.every((l) => l.state === 'pass') &&
+                      f.backupWell)),
       ],
     },
     {

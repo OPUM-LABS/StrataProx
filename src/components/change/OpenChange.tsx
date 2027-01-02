@@ -1,5 +1,5 @@
-import { hasService } from '../../lib/service.ts';
-import { openReadWindow } from '../../store/readWindow.ts';
+import { wayBack } from '../../engine/wayBack.ts';
+import { CheckHere } from './CheckHere.tsx';
 import { signedInAs } from '../../lib/recordedBy.ts';
 import { straysOf } from '../../lib/strays.ts';
 import { currentServer } from '../../engine/updateRound.ts';
@@ -12,18 +12,10 @@ import { onlyThere } from '../../lib/onlyThere.ts';
 import { objections } from '../../engine/objections.ts';
 import { GuestsInChange } from './GuestsInChange.tsx';
 import { useGuestWork } from './useGuestWork.ts';
-import {
-  ArrowUp,
-  RefreshCw,
-  CircleCheck,
-  ListPlus,
-  Pencil,
-  TriangleAlert,
-  Undo2,
-} from 'lucide-react';
+import { CircleCheck, ListPlus, Pencil, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { changedSince, guestsBack } from '../../engine/changeGuests.ts';
-import { FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
+import { canBeRead, FRESH_MS, notAsPlanned } from '../../engine/changeChecks.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { changePlanFor, buildChangePlan } from '../../engine/changePlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
@@ -124,8 +116,13 @@ export function OpenChange({
   const blocked = plan.blockers.length > 0;
   /** As the history counts them. */
   const begun = doneSteps(ticks).length;
+  /** Ticked, and no read has shown them as done. */
+  const open = useMemo(() => plan.change.filter((s) => isDone(ticks, s.key) && !change.seen?.includes(s.key)), [plan, ticks, change]); // prettier-ignore
+  const unseen = open.map((s) => s.title);
+  /** A read could have shown these, and has not; the others only a person can look at. */
+  const [late, byHand] = useMemo(() => [open.filter((s) => canBeRead(s.id)).map((s) => s.title), open.filter((s) => !canBeRead(s.id)).map((s) => s.title)], [open]); // prettier-ignore
   /** New critical findings and warnings: the target is less safe than the cluster today. */
-  const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
+  const riskier = plan.rules.added.filter((f) => f.severity !== 'info' && f.ruleId !== 'backup.slow-line'); // prettier-ignore
   const intro = {
     before: change.repair ? c.stages.before.introFailed : c.stages.before.intro,
     change: c.stages.change.intro,
@@ -154,9 +151,11 @@ export function OpenChange({
     const { mine } = notAsPlanned(change, config, servers, guests, locale);
     const left = mine.slice(0, NAMED).map((l) => `• ${l.text}`);
     if (left.length > 0) ask.unshift([c.finishDiffers, ...left, ...(mine.length > NAMED ? [`… (${mine.length})`] : [])].join('\n')); // prettier-ignore
+    if (byHand.length > 0) ask.unshift([c.finishByHand, ...byHand.slice(0, NAMED).map((x) => `• ${x}`)].join('\n')); // prettier-ignore
+    if (late.length > 0) ask.unshift([c.finishUnseen, ...late.slice(0, NAMED).map((x) => `• ${x}`)].join('\n')); // prettier-ignore
     if (out) ask.unshift(c.finishOut(out.name));
     if (!window.confirm(ask.join('\n\n'))) return;
-    const r = projectLibrary().finishChange(name, undone.length, facts, undone);
+    const r = projectLibrary().finishChange(name, undone.length, facts, undone, unseen);
     onFinished(r);
     if (r.ok) {
       const now = pickProjectData(projectStore.getState());
@@ -272,7 +271,8 @@ export function OpenChange({
             ];
             if (!window.confirm(ask.filter(Boolean).join('\n\n'))) return;
             const project = structuredClone(pickProjectData(projectStore.getState()));
-            cancel(plan.change.filter((s) => ticks[s.key] === true).map((s) => s.title));
+            const did = plan.change.filter((s) => ticks[s.key] === true);
+            cancel(did.map((s) => s.title), wayBack(config, change, did, servers, guests, locale)); // prettier-ignore
             const now = pickProjectData(projectStore.getState());
             const of = projectLibrary().getIndex().activeId;
             news({ finished: null, cancelled: { of, project, after: lookOf(now), next: goesOnAfter(change, now, locale) } }); // prettier-ignore
@@ -356,7 +356,12 @@ export function OpenChange({
           </FormSection>
 
           {next.at !== 'target' && plan.change.length > 0 && (
-            <ServerCheck change={change} at={next.at === 'finish' ? 'after' : next.at} />
+            <ServerCheck
+              change={change}
+              unseen={late}
+              byHand={byHand}
+              at={next.at === 'finish' ? 'after' : next.at}
+            />
           )}
 
           {plan.namesFrom && (
@@ -387,19 +392,7 @@ export function OpenChange({
                     <p className="text-sm text-slate-600 dark:text-slate-400">{intro[s.id]}</p>
                   </div>
                 </div>
-                {s.id === 'after' && (
-                  <Button
-                    className="mb-3"
-                    icon={hasService ? <RefreshCw className="h-4 w-4" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />} // prettier-ignore
-                    onClick={() => {
-                      // It says “check”, so it reads; what came of it stands in the box above.
-                      goToSection('change-check');
-                      if (hasService) openReadWindow('state');
-                    }}
-                  >
-                    {t.projects.change.check.title}
-                  </Button>
-                )}
+                {s.id === 'after' && <CheckHere />}
                 <PlanSteps
                   steps={s.steps}
                   level={3}

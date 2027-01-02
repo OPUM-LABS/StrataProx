@@ -507,13 +507,15 @@ describe('every finding with a solution', () => {
     const seen = new Set(Object.values(CASES).flatMap(([, ids]) => ids));
     expect(FIX_IDS.filter((id) => !seen.has(id))).toEqual([
       'managementBoth',
+      'pairSlower',
       'oneCable',
+      'slowerPorts',
       'cablesBack',
       'countGuests',
       'switchSockets',
       'serverModules',
       'modulesAndOut',
-    ]); // tests/networkHave.test.ts, tests/roundNineteen.test.ts, tests/smallerPoints.test.ts
+    ]); // tests/networkHave.test.ts, tests/roundNineteen.test.ts, tests/smallerPoints.test.ts, tests/roundThirtyOne.test.ts
   });
 
   it.each(Object.entries(CASES))('%s is solved', (ruleId, [change, ids]) => {

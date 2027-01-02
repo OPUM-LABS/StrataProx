@@ -1,3 +1,4 @@
+import { jobsApart } from './jobsApart.ts';
 import { plannedHearers } from './notifications.ts';
 import { powers, quorateNow, serverStates, type Known } from './serverState.ts';
 import { netAddress } from './networkGenerator.ts';
@@ -791,7 +792,7 @@ export function verifyServers(
     ...(config.cluster.haRequired ? (['ha'] as const) : []),
     ...(config.network.stack === 'sdn' ? (['sdn'] as const) : []),
     'firewall',
-    ...(hasBackup(config) ? (['backupJob'] as const) : []),
+    ...(hasBackup(config) && jobsApart(config, allReads, locale) === null ? (['backupJob'] as const) : []), // prettier-ignore
     'guests',
   ];
   // The oldest one says how old the result is.
@@ -807,7 +808,14 @@ export function verifyServers(
     if (seen.length > 0 && gone.length > 0)
       add(cluster, null, 'fail', t.vnetsMissing(gone.join(', ')), at);
     else if (seen.length > 0) add(cluster, null, 'pass', t.vnets);
+    // One too many: of a change that was cancelled, or made by hand. “Everything matches” was said of it.
+    const known2 = new Set([...config.network.sdn.vnets.map((v) => v.id), ...base.bridges.map((b) => b.name), ...(config.network.bridges ?? []).map((b) => b.name)]); // prettier-ignore
+    const more = [...new Set(seen.flatMap((f) => f.live.ifaces.filter((i) => i.kind === 'bridge' && /^vnet\d+$/.test(i.name)).map((i) => i.name)))].filter((n) => !known2.has(n)); // prettier-ignore
+    if (more.length > 0) add(cluster, null, 'fail', t.vnetsMore(more.join(', ')), at);
   }
+  const apart = jobsApart(config, allReads, locale);
+  for (const text of apart ?? []) add(cluster, null, 'fail', text, { step: 'backup', field: 'backup.schedule' }); // prettier-ignore
+  if (apart?.length === 0 && hasBackup(config)) add(cluster, null, 'pass', t.jobs.same);
   return { servers: serverChecks, cluster, passing, failing, reasons, notCompared, oldest };
 }
 

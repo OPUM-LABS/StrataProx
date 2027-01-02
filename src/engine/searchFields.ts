@@ -142,6 +142,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     ...cluster,
   },
   {
+    field: 'guests.ha',
+    step: 'cluster',
+    label: (t) => t.wizard.load.watchLabel,
+    words: 'ha high availability hochverfügbarkeit guests vms gäste watch überwachen auswählen',
+    ...cluster,
+  },
+  {
     field: 'order.models.servers',
     step: 'cluster',
     label: (t) => t.wizard.compute.model,

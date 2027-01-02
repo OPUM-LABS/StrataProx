@@ -253,6 +253,8 @@ export const storage = {
       vms === 1
         ? 'The VM that is still to move here does not fit'
         : `The ${vms} VMs that are still to move here do not fit`,
+    titleTight: (vms: number) =>
+      `Too little room for ${vms === 1 ? 'the VM that is' : `the ${vms} VMs that are`} still to move here`,
     detail: (need: string, own: string, good: string, all: string) =>
       `Their disks are ${need}, those of the guests that are there ${own}. The storage should hold ${good} at most, and has ${all}. Disks that are not full need less, but they can fill up. Put in more disks, leave some of the VMs out, or give them smaller disks.`,
   },

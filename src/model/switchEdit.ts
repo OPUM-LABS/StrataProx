@@ -307,7 +307,8 @@ export function switchParts(c: Config, index: number): SwitchPart[] {
     name: !!network.naming.devices?.[key],
     ports: !!face,
     cables: Object.keys(face?.place ?? {}).length > 0,
-    devices: !!switchFaces?.own?.some((o) => o.on === id),
+    // A cable to another switch is none of somebody's devices.
+    devices: !!switchFaces?.own?.some((o) => o.on === id && !o.far),
     uplinks: picks.some((x) => x === pick || x === id),
     abilities: !!network.switch.own?.[id],
     maintenance: network.oob.placement !== 'none' && maintenanceOf(c) === index,

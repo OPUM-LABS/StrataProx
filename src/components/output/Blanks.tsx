@@ -1,6 +1,6 @@
 import { Button } from '../ui/Button.tsx';
 import { useId } from 'react';
-import { againstDisk, type DiskRules } from '../../engine/diskRoles.ts';
+import { againstDisk, namedDisk, type DiskRules } from '../../engine/diskRoles.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { KeptDisk } from '../../engine/checklistGenerator.ts';
 import { exampleDisk, isUnclear, keptDisk, valuesOf, type Blank } from '../../lib/blanks.ts';
@@ -42,6 +42,7 @@ export function Blanks({
             at={`${scope} ${b}`}
             keep={keep}
             against={rules ? againstDisk(b, given[`${scope} ${b}`] ?? '', rules, Object.fromEntries(of.map((x) => [x, given[`${scope} ${x}`] ?? ''])), locale) : ''} // prettier-ignore
+            is={rules ? namedDisk(b, given[`${scope} ${b}`] ?? '', rules) : ''}
             listed={listed}
             planned={planned}
           />
@@ -61,6 +62,7 @@ function OneBlank({
   at,
   keep,
   against,
+  is,
   listed,
   planned,
 }: {
@@ -69,10 +71,13 @@ function OneBlank({
   keep: readonly KeptDisk[];
   /** Why this disk cannot be the one; '' = it may. */
   against: string;
+  /** The disk that was named, in full; '' = not known. */
+  is: string;
   listed: readonly string[];
   planned: number;
 }) {
   const t = useT().output.view.blanks;
+  const { isThat } = useT().engine.change.disks;
   const id = useId();
   const value = useBlanks((s) => s.given[at] ?? '');
   const set = useBlanks((s) => s.set);
@@ -109,6 +114,11 @@ function OneBlank({
       {entered > 0 && entered < planned && (
         <p role="status" className="mt-1 text-[13px] text-amber-800 dark:text-amber-300">
           {t.fewer(entered, planned)}
+        </p>
+      )}
+      {is !== '' && !wrong && (
+        <p role="status" className="mt-1 text-[13px]">
+          {isThat(is)}
         </p>
       )}
       {wrong && (

@@ -16,7 +16,11 @@ export function useLookResult(): LookResult | null {
 }
 
 /** Whether StrataProx can look by itself, and over which connection. */
-export function useLookWay(): { service: boolean; cluster: ServiceServer | undefined } {
-  const { cluster } = useReading('state');
-  return { service: hasService, cluster };
+export function useLookWay(): {
+  service: boolean;
+  cluster: ServiceServer | undefined;
+  others: ServiceServer[];
+} {
+  const { cluster, others } = useReading('state');
+  return { service: hasService, cluster, others };
 }

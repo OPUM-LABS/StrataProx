@@ -3,16 +3,37 @@ import { MAX_GUEST_VLANS, type GuestVlan, type ProjectConfig } from '../model/sc
 import { wasThere } from './guestCompare.ts';
 import { mainBridge } from './mainBridge.ts';
 import { networkRows } from './networks.ts';
-import { planNetwork } from './networkGenerator.ts';
+import { guestNetwork, planNetwork } from './networkGenerator.ts';
+import { networkCidr } from '../lib/ipv4.ts';
 
 /**
- * Further networks for VMs without SDN: a VLAN on the bridge that is there. The servers need no
+ * Further networks for VMs, without SDN or beside its VNets: a VLAN on the bridge that is there. The servers need no
  * change for it, only the switch ports have to let the VLAN through, and each guest gets its tag
  * (a port group, in VMware's words). Pure.
  */
 
 export const guestVlans = (c: ProjectConfig): GuestVlan[] =>
-  c.network.stack === 'linux' ? (c.network.guestVlans ?? []) : [];
+  c.network.guestVlans ?? [];
+
+/**
+ * A cluster that runs has VMs in a VLAN of the bridge that is no network of its design: it becomes
+ * one, as the switches have to let it through. Beside an SDN nothing said so until round 31, and a
+ * new network was offered with that very number. The same config when nothing is missing.
+ */
+export function withVlansInUse(c: ProjectConfig, guests: readonly Guest[]): ProjectConfig {
+  if (!c.meta.running) return c;
+  const there = guests.filter((g) => !g.draft && wasThere(g));
+  const taken = takenVlans(c);
+  if (c.network.stack === 'linux') taken.add(guestNetwork(c).id ?? 0);
+  const more = [...new Set(usedByGuests(c, there))].filter((v) => v >= 1 && v <= 4094 && !taken.has(v)); // prettier-ignore
+  if (more.length === 0) return c;
+  const subnet = (vlan: number) => {
+    const nets = guestsIn(c, vlan, there).flatMap((g) => (g.network === guestVlanId(c, vlan) && /^\d+(?:\.\d+){3}\/\d+$/.test(g.address) ? [networkCidr(g.address)] : [])); // prettier-ignore
+    return nets.every((n) => n === nets[0]) ? (nets[0] ?? '') : '';
+  };
+  const list = [...guestVlans(c), ...more.sort((a, b) => a - b).map((vlan) => ({ vlan, name: '', subnet: subnet(vlan) }))]; // prettier-ignore
+  return withVlans(c, list.slice(0, MAX_GUEST_VLANS));
+}
 
 /** How a guest names it, as the servers do: the bridge and the tag. */
 export const guestVlanId = (c: ProjectConfig, vlan: number): string =>
@@ -25,7 +46,7 @@ export const guestsIn = (c: ProjectConfig, vlan: number, guests: readonly Guest[
 };
 
 /** VLANs guests are in, whether the design has them as a network or not. */
-function usedByGuests(c: ProjectConfig, guests: readonly Guest[]): number[] {
+export function usedByGuests(c: ProjectConfig, guests: readonly Guest[]): number[] {
   const start = `${mainBridge(c)} VLAN `;
   return guests
     .flatMap((g) => [g.network, ...g.nets.map((n) => n.network)])

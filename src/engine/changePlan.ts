@@ -1,3 +1,4 @@
+import { backupJobsOf } from './backupJobs.ts';
 import { plainLinks } from './cables.ts';
 import { switchId } from '../model/switches.ts';
 import { diskToPull } from './repairProof.ts';
@@ -491,6 +492,8 @@ export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair |
 
 /** Where every disk has a name that stays. */
 const BY_ID = '/dev/disk/by-id/';
+/** The part of the system's mirror that has failed or is out, as ZFS itself calls it. */
+const FAILED_PART = "zpool status rpool | awk 'NF > 4 && $1 !~ /^(rpool|mirror)/ && $2 ~ /^(OFFLINE|UNAVAIL|REMOVED|FAULTED)$/ {print $1}'";
 const NETBACK_COPY = '/root/interfaces.strataprox-before';
 
 /**
@@ -1027,9 +1030,15 @@ export function buildChangePlan(
     );
     return { ...made, embed: 'guest-backups' };
   }
+  const told = Object.values(currentReads(reads)).flatMap((f) =>
+    f.guests.list ? [f.guests.list.length] : [],
+  );
+  const noGuests =
+    told.length > 0 && told.every((n) => n === 0) && guests.every((g) => g.draft || !g.seen);
   const beforeSteps = [
     // Of a dead server the guests come first: then this stands after them (repairSteps).
-    ...((!failed && harmless(diff, before, target)) || failed?.kind === 'server' ? [] : [backupStep()]), // prettier-ignore
+    // Nor is there anything to back up where the servers run no guest at all.
+    ...((!failed && (harmless(diff, before, target) || noGuests)) || failed?.kind === 'server' ? [] : [backupStep()]), // prettier-ignore
     step(
       'change.before.health',
       'validate',
@@ -1320,8 +1329,12 @@ export function buildChangePlan(
   /** The servers get their first UPS: their power supplies are plugged over, and it is tried. */
   const newUps = upsForServers(before).length === 0 && upsForServers(target).length > 0;
   const cephGoes = hasCeph(before) && !hasCeph(target) && isCluster(target);
+  // Whoever gets a backup with this change gets it before anything else is touched (round 31).
+  const isJob = (s: PlanStep) => /(?:^|\.)backup\.jobs?$/.test(s.id);
+  const jobsFirst = before.backup.solution === target.backup.solution && !change.repair && backupJobsOf(target).every((j) => !j.storage || planStorages(before).some((p) => p.id === j.storage) || backupJobsOf(before).some((b) => b.storage === j.storage)) ? updates.filter(isJob) : []; // prettier-ignore
   const changeSteps = [
     ...repair,
+    ...jobsFirst,
     ...takenStep(),
     ...(qdeviceEarly ? qdeviceOn : []),
     ...firewall,
@@ -1371,7 +1384,7 @@ export function buildChangePlan(
         }))
       : trunks.remove),
     ...firewallLast,
-    ...updates,
+    ...updates.filter((s) => !jobsFirst.includes(s)),
     ...(newUps ? fromChecklist('validate.power') : []),
     // Whatever still talks over a cable has been switched off or moved by now.
     ...cables.remove,
@@ -2162,19 +2175,12 @@ export function buildChangePlan(
     const adds = lines(old, neu);
     const removes = lines(neu, old);
     const ports = portVlanLines();
+    const first = adds.length > 0 ? step('change.vlans.switch-add', 'prep', x.switchAddTitle, `${x.switchAddDetail} ${x.switchAddRouter(routerAt())}`, adds) : null; // prettier-ignore
+    // The port plan under “Prepare” is that of the cluster as it runs: this one is of the target (round 30).
+    first?.files.push({ name: x.targetPorts, code: cableTablesText(cableTables(target, plan, {}, locale), { ...MESSAGES[locale].engine.checklist['prep.switches'].ports, cable: MESSAGES[locale].engine.checklist['prep.switches'].cable }), download: 'switch-ports-target.txt' }); // prettier-ignore
     return {
       add: [
-        ...(adds.length
-          ? [
-              step(
-                'change.vlans.switch-add',
-                'prep',
-                x.switchAddTitle,
-                `${x.switchAddDetail} ${x.switchAddRouter(routerAt())}`,
-                adds,
-              ),
-            ]
-          : []),
+        ...(first ? [first] : []),
         ...(ports.length
           ? [step('change.vlans.ports', 'prep', x.portsTitle, x.portsDetail, ports)]
           : []),
@@ -2653,7 +2659,7 @@ export function buildChangePlan(
     const lacking = before.meta.running ? [...notThere(before, planned, reads).bridges] : [];
     const ports = before.meta.running ? otherPorts(before, reads, locale) : '';
     const apart = [...(lacking.length > 0 ? [`- ${a.bridgesOnly(lacking.join(', '))}`] : []), ...(ports ? [`- ${a.portsOnly(ports)}`] : [])].join('\n'); // prettier-ignore
-    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), [apart, a.prepareDetail(h)].filter(Boolean).join('\n')); // prettier-ignore
+    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), [apart, a.prepareDetail(h)].filter(Boolean).join('\n\n')); // prettier-ignore
     /** A server that is set up again under its name: its cables hang there, and its ports were read. */
     const again = change.repair?.kind === 'server' && change.repair.node === n.index;
     const cards = again ? dead?.own?.nics.map((c) => c.name) : undefined;
@@ -2802,7 +2808,7 @@ export function buildChangePlan(
     if (r.kind === 'pool-disk')
       return poolSteps(failedPool(), locale).map(
         (s) =>
-        ({ ...step(`change.repair.${h}.pool.${s.id}`, 'storage', s.title, s.detail, s.commands), ...ruled }), // prettier-ignore
+        ({ ...step(`change.repair.${h}.pool.${s.id}`, 'storage', s.title, s.detail, s.id === 'replace' && newLine.length > 0 ? s.commands.flatMap((x, i) => [...(i === 1 ? newLine : []), x.replace('/dev/disk/by-id/<NEW-DISK>', NEW)]) : s.commands), ...ruled }), // prettier-ignore
       );
     if (r.kind === 'boot-disk') {
       const at = (part: string) => `change.repair.${h}.boot${part && `.${part}`}`;
@@ -2814,19 +2820,22 @@ export function buildChangePlan(
             `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
             ...known,
             `zpool offline rpool <OLD-PARTITION>   ${x.bootOffline}`,
-            x.swap,
-            `ls -l /dev/disk/by-id/ | grep -v part   ${x.bootNames}`,
+            x.swapNow,
           ]),
           ...ruled,
         },
         {
           ...step(at('copy'), 'install', x.bootCopyTitle, x.bootCopyDetail, [
             x.onHost(h),
+            // After the swap: in one block with what comes before it, it would run too early.
+            ...(newLine.length + healthyLine.length < 2 ? [`ls -l /dev/disk/by-id/ | grep -v part   ${x.bootNames}`] : []), // prettier-ignore
             ...healthyLine,
             ...newLine,
+            // Never a name somebody types: one that works cannot be taken out like this (round 31).
+            `OLD=$(${FAILED_PART})   ${x.bootOld}`,
             `sgdisk ${HEALTHY} -R ${NEW}   ${x.bootCopy}`,
             `sgdisk -G ${NEW}   ${x.bootGuids}`,
-            `zpool replace -f rpool <OLD-PARTITION> ${NEW}-part3   ${x.bootReplace}`,
+            `zpool replace -f rpool "\${OLD:?${x.bootNoOld}}" ${NEW}-part3   ${x.bootReplace}`,
             `zpool status rpool   ${x.bootResilver}`,
           ]),
           ...ruled,
@@ -2927,7 +2936,7 @@ export function buildChangePlan(
           [
             x.onHost(stays.hostname),
             `ceph osd ls-tree ${h}   ${t.removeServer.osdList}`,
-            `ceph osd out ${osdIds([h])}   ${x.osdOut}`,
+            `ceph osd out ${osdIds([h])}   ${heals ? t.removeServer.osdOut : x.osdOutStuck}`,
             heals ? `ceph -s   ${x.osdRecovered}` : `ceph pg stat   ${x.allActive}`,
             osdIds([h]).startsWith('<')
               ? `ceph osd purge <ID> --yes-i-really-mean-it   ${x.purge}`
@@ -4339,6 +4348,13 @@ export function buildChangePlan(
       [
         ...healthCommands(target, t),
         ...poolCheck(),
+        // Whether a server starts from its new disk no read can see (round 30).
+        ...(change.repair?.kind === 'boot-disk'
+          ? [
+              t.repair.onHost(nodeInfo(before, change.repair.node).hostname),
+              `proxmox-boot-tool status   ${t.repair.bootStatus}`,
+            ]
+          : []),
         ...(isCluster(target) ? [`pvecm nodes   ${t.after.health.nodes}`] : []),
       ],
     ),
@@ -4354,7 +4370,8 @@ export function buildChangePlan(
   const rules = {
     added: is.filter((f) => !wasKeys.has(key(f)) && isWorse(f, was, before, target)),
     // One that only names something else now is no longer reported by nobody: it stands above.
-    resolved: was.filter((f) => !isKeys.has(key(f)) && !is.some((x) => x.ruleId === f.ruleId)),
+    // Nor is one that was only not asked any more: HA is as off as it was (round 31).
+    resolved: was.filter((f) => !isKeys.has(key(f)) && !is.some((x) => x.ruleId === f.ruleId) && (f.ruleId !== 'cluster.ha-off' || target.cluster.haRequired)), // prettier-ignore
   };
 
   const failedNode = change.repair?.kind === 'server' ? allNodes(before).find((n) => n.index === change.repair!.node) : undefined; // prettier-ignore
@@ -4479,15 +4496,20 @@ export function changeOrder(
     const other = old?.is !== undefined && l.is !== undefined && old.is !== l.is;
     // Their RAM stands in a line of its own.
     const its = /^ram-\d+$/.test(l.id) ? order.filter((n, i) => grown.has(n) && l.perServer?.[i]).length : 0; // prettier-ignore
-    const count = l.count - its - (other ? 0 : (old?.count ?? 0));
-    if (count <= 0) return [];
-    const { id, group, item, open, needs, key, as, is } = l;
-    const machine = isMachine(id);
-    const model = l.model ?? (machine ? like.model : /^cpu-/.test(id) ? like.cpu : /^osd-/.test(id) ? like.osd : undefined); // prettier-ignore
+    // A licence the cluster should have, and nobody has said that it has, is still to be bought.
+    const owed = /^windows-/.test(l.id) && old !== undefined && !old.there;
+    const machine = isMachine(l.id);
     // All of it goes into new servers: then it is said how many are in each, as for a new cluster.
     const into = l.perServer?.filter((_, i) => !there.has(order[i]!)) ?? (machine ? order.filter((n) => !there.has(n)).map(() => 1) : []); // prettier-ignore
-    const perServer =
-      into.length > 0 && into.reduce((a, b) => a + b, 0) === count ? into : undefined;
+    // Before any other server gives one away the new one has to have its own (round 31).
+    const first = into.reduce((a, b) => a + b, 0);
+    const count = l.there && owed ? 0 : Math.max(first, l.count - its - (other || owed ? 0 : (old?.count ?? 0))); // prettier-ignore
+    if (count <= 0) return [];
+    const { id, group, item, open, needs, key, as, is } = l;
+    // The model that is in the servers is none of a larger one (round 30).
+    const changed = old !== undefined && (other || old.item !== l.item);
+    const model = (changed && l.model === old.model ? undefined : l.model) ?? (machine ? like.model : /^cpu-/.test(id) ? like.cpu : /^osd-/.test(id) && !changed ? like.osd : undefined); // prettier-ignore
+    const perServer = into.length > 0 && first === count ? into : undefined;
     // A reason that counts is about all of them; what it has to be is true of each.
     const about = machine ? [isHomelab(target) ? '' : t.serverNeeds] : [count === l.count && !l.perServer ? l.reason : '', /^boot$/.test(id) ? l.reason : '', needs ?? '']; // prettier-ignore
     const noClass = group === 'disks' && /^osd-(?!hdd)/.test(id) && !model && !ssdClasses(target).data; // prettier-ignore

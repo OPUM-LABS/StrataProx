@@ -378,6 +378,33 @@ export function withCablesOn(
     const at = face?.ports[port - 1 + was(key) - was(goes[0]!)];
     if (face?.cables.some((x) => x.key === key) && at) next = placeIn(next, face, key, at.number);
   }
+  return withChangedPlaces(next, { from, to, left, right, goes });
+}
+
+/**
+ * What found no port any more on the switch a cable came to goes where that one was, as inside one
+ * switch: until round 31 it was nowhere, though the port it fits had just become free.
+ */
+function withChangedPlaces(
+  c: ProjectConfig,
+  { from, to, left, right, goes }: { from: SwitchId; to: SwitchId; left: SwitchFace; right: SwitchFace; goes: readonly string[] }, // prettier-ignore
+): ProjectConfig {
+  const lost = (x: ProjectConfig) => drawnNow(x).reduce((n, f) => n + f.homeless.length, 0);
+  const free = left.ports.filter((p) => p.cable && goes.includes(p.cable.key));
+  let next = c;
+  for (const cable of drawnNow(c).find((f) => f.id === to)?.homeless ?? []) {
+    if (cable.of !== 'server' || right.homeless.some((h) => h.key === cable.key)) continue;
+    const faces = drawnNow(next);
+    const [a, b] = [to, from].map((id) => faces.find((f) => f.id === id));
+    const port = free.find((p) => p.plug === cable.plug && p.speed === cable.speed) ?? free[0];
+    if (!a || !b || !port) break;
+    const moved = onSwitch(next, a, cable, b);
+    const there = drawnNow(moved).find((f) => f.id === from);
+    const placed = there?.cables.some((x) => x.key === cable.key) ? placeIn(moved, there, cable.key, port.number) : moved; // prettier-ignore
+    if (lost(placed) >= lost(next)) continue;
+    next = placed;
+    free.splice(free.indexOf(port), 1);
+  }
   return next;
 }
 

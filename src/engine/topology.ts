@@ -1,3 +1,4 @@
+import { guestVlans } from './guestVlans.ts';
 import { linkedPairs } from './peerFailure.ts';
 import { simulateReal } from './onServers.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -572,7 +573,7 @@ export function buildTopology(
   /** VLAN tags of an SDN VLAN zone, shown on the lane that carries the guests. */
   const sdnTags =
     network.stack === 'sdn' && network.sdn.zoneType === 'vlan'
-      ? network.sdn.vnets.map((v) => v.tag).join(', ')
+      ? [...network.sdn.vnets.map((v) => v.tag), ...guestVlans(config).map((v) => v.vlan)].join(', ') // prettier-ignore
       : '';
   /** The switches that carry the networks, by number. */
   const slotsOf = networkSwitches(config);

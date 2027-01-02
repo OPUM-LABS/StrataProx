@@ -19,7 +19,7 @@ export const urgencyOf = (l: CheckLine): Urgency => (l.help ? LINE_HELP[l.help] 
 const RANK: Record<Urgency, number> = { now: 0, today: 1, week: 2 };
 /** What cannot wait first; otherwise as they came. */
 export const byUrgency = (lines: readonly CheckLine[]): CheckLine[] =>
-  [...lines].sort((a, b) => RANK[urgencyOf(a)] - RANK[urgencyOf(b)]);
+  [...lines].sort((a, b) => RANK[urgencyOf(a)] - RANK[urgencyOf(b)] || Number(b.help === 'backupFailed') - Number(a.help === 'backupFailed')); // prettier-ignore
 
 /**
  * The one sentence a morning begins with: does the cluster run, and does something need me? Good

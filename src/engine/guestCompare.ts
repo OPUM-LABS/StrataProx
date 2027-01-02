@@ -147,6 +147,7 @@ export function checkGuest(
   if (found.check && found.check.onboot !== guest.onboot) out.push(t.onboot(guest.onboot));
   if (found.check && found.check.ha !== guest.ha) out.push(t.ha(guest.ha));
   if (found.pool !== guest.pool) out.push(t.pool(guest.pool, found.pool));
+  if (guest.storageWas !== undefined && guest.storageWas !== guest.storage) out.push(t.storage(guest.storage, guest.storageWas)); // prettier-ignore
   for (const { wanted, real } of netsApart(guest, found, networks)) out.push(t.network(netName(wanted), netName(real))); // prettier-ignore
   return {
     state: out.length > 0 ? 'different' : 'created',
@@ -167,6 +168,14 @@ export function haMissing(guests: readonly Guest[], live: readonly LiveGuest[]):
     .map((g) => g.name || String(g.id));
 }
 
+/**
+ * A VNet of a VLAN zone and its VLAN on the bridge below are one network: a VM from before the SDN sits
+ * on the bridge and reaches the same ones (round 30).
+ */
+const isOnNetwork = (wanted: GuestNetwork, real: OnBridge): boolean =>
+  (wanted.bridge === real.bridge && wanted.tag === real.tag) ||
+  (wanted.wire !== undefined && wanted.wire.bridge === real.bridge && wanted.wire.tag === real.tag);
+
 export function netsApart(
   guest: Guest,
   live: LiveGuest,
@@ -175,7 +184,7 @@ export function netsApart(
   return [guest.network, ...guest.nets.map((n) => n.network)].flatMap((id, i) => {
     const wanted = id ? networkCalled(networks, id) : null;
     const real = live.check?.nets?.[i];
-    if (!wanted || !real || (wanted.bridge === real.bridge && wanted.tag === real.tag)) return [];
+    if (!wanted || !real || isOnNetwork(wanted, real)) return [];
     return [{ wanted, real }];
   });
 }

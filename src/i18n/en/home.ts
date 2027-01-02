@@ -71,7 +71,7 @@ export const home = {
     straysBack: 'Bring them back',
     straysStay: 'They stay where they are',
     left: (change: string, n: number) =>
-      `“${change}” was cancelled, and ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers`,
+      `“${change}” was cancelled, and ${n === 0 ? 'a Ceph disk is still out' : `${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers`}`,
     leftText:
       'Take it back by hand, or leave it on purpose. Then say on the page “Change” that it is settled.',
     undone: (change: string, n: number) =>
@@ -99,6 +99,9 @@ export const home = {
     fullest: (id: string, percent: number) => `${id} is ${percent} % full`,
     services: (on: number, all: number) => `${on} of ${all} run`,
     backupWrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+    backupNotYet: 'planned, not on the servers yet',
+    backupLacks: (n: number) =>
+      n === 1 ? '1 guest has no good backup' : `${n} guests have no good backup`,
     backupWell: 'in order',
   },
   events: {
@@ -112,11 +115,15 @@ export const home = {
     changeBegun: (name: string) => `Change begun: ${name}`,
     changeHalf: (name: string) =>
       `First of two changes finished: ${name}. The old server still has to leave.`,
+    serverFailed: (host: string, from: string, until: string) =>
+      from === until
+        ? `${host} failed shortly before the read of ${until}`
+        : `${host} failed, between the reads of ${from} and ${until}`,
     changeDone: (name: string) => `Change finished: ${name}`,
     changeWaits: (name: string) => `Change begun, waits for a repair: ${name}`,
     changeLeft: (name: string, steps: number) =>
       steps === 0
-        ? `Change cancelled before anything was changed: ${name}`
+        ? `Change cancelled without a ticked step: ${name}`
         : `Change cancelled after ${steps === 1 ? '1 step' : `${steps} steps`}: ${name}`,
     task: (title: string, ok: boolean) => (ok ? `Done: ${title}` : `Went wrong: ${title}`),
     restore: (name: string, ok: boolean) =>

@@ -1,3 +1,4 @@
+import { asTheyLie } from './guestStatus.ts';
 import { storageFills } from './storageFill.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Guest } from '../model/guests.ts';
@@ -45,7 +46,7 @@ export function serverLoss(
       out.off.push({ id: g.id, name: g.name || String(g.id), type: g.type, on: [] });
       continue;
     }
-    const ids = guests.filter((x) => x.id === g.id).flatMap(guestStorageIds);
+    const ids = asTheyLie(guests.filter((x) => x.id === g.id)).flatMap(guestStorageIds);
     const on = ids.filter((id) => then.get(id) === 'gone');
     const one: LostGuest = { id: g.id, name: g.name || String(g.id), type: g.type, on };
     if (on.length > 0 || usesHardware(g)) out.stuck.push(one);

@@ -140,6 +140,8 @@ export const report = {
       disks: 'Do not pull a disk before its serial number is clear.',
       disksCeph:
         'Do not pull a disk before its serial number is clear, and never a second one while Ceph is still repairing.',
+      noBackups:
+        'There are no backups yet: the backup server of the design is not set up. Whatever is deleted or overwritten is gone.',
       restore:
         'Do not delete backups, and do not restore over a guest that is still there: restore it under a new ID.',
     },
@@ -189,6 +191,13 @@ export const report = {
       },
       unreadOne: (host: string) =>
         `${host}: which guests run on it is not known, as the servers were not read since it joined. Read them in StrataProx and print this sheet again.`,
+      replaced: (host: string) =>
+        `${host} is being replaced by the change that is open: leave it off and unplugged, whatever its screen says. With its old configuration it can damage the cluster. Go on with the steps in StrataProx under “Change”.`,
+      spent: (hosts: string) =>
+        `${hosts} ${hosts.includes(',') ? 'are' : 'is'} off: if another server fails now, the cluster has no majority. Then nothing starts by itself, high availability included. Restart no other server.`,
+      another: (look: string) => `If another server does not answer: ${look}`,
+      runElsewhere: (host: string, guests: string) =>
+        `${host} is off, and these of it run already, as last read: ${guests}.`,
       cephBack: 'Once it is back, wait until `ceph -s` says HEALTH_OK before anything else.',
       broken: (ceph: boolean) =>
         `If it is broken for good, leave it off and unplugged, and replace it with the steps in StrataProx under “Change”. Without StrataProx, on a server that runs: ${ceph ? '`ceph osd ls-tree <OLD>` lists the numbers of its disks, `ceph osd purge <ID> --yes-i-really-mean-it` for each of them, `ceph mon remove <OLD>`, then ' : ''}\`pvecm delnode <OLD>\`. On the new one, with the same version: \`pvecm add <ADDRESS OF A SERVER THAT RUNS>\`${ceph ? ', `pveceph install`, then `pveceph osd create /dev/<DISK>` for each of its disks for Ceph' : ''}.`,
@@ -211,7 +220,7 @@ export const report = {
       bootFind:
         'Find the disk: `zpool status rpool` names it, the inventory has its serial number.',
       bootReplace:
-        'Replace it with the steps in StrataProx under “Change”: the new disk also has to be made bootable. Without StrataProx, with the names from /dev/disk/by-id/: `sgdisk <GOOD-DISK> -R <NEW-DISK>`, `sgdisk -G <NEW-DISK>`, `zpool replace -f rpool <OLD-PARTITION> <NEW-DISK>-part3`. Once `zpool status rpool` says it is through: `proxmox-boot-tool format <NEW-DISK>-part2`, `proxmox-boot-tool init <NEW-DISK>-part2`.',
+        'Replace it with the steps in StrataProx under “Change”: the new disk also has to be made bootable. Without StrataProx, with the names from /dev/disk/by-id/: `sgdisk <GOOD-DISK> -R <NEW-DISK>`, `sgdisk -G <NEW-DISK>`, `zpool replace -f rpool <OLD-PARTITION> <NEW-DISK>-part3` (the old one is never ONLINE). Once `zpool status rpool` says it is through: `proxmox-boot-tool format <NEW-DISK>-part2`, `proxmox-boot-tool init <NEW-DISK>-part2`.',
       peerFind:
         'Nothing reports it. Some servers or the storage do not answer, though every switch and every server is on: look whether the port between the switches is lit at both ends.',
       peerSwap: 'Plug in another cable, into the same ports.',
@@ -254,6 +263,12 @@ export const report = {
         `The other servers have no room for: ${guests}. The most that is free there is ${most}.`,
       stuckBare: (host: string, guests: string) =>
         `Without ${host}, these do not come back, and there is no backup of them: ${guests}. The disks in ${host} are all there is: keep them.`,
+      movedSince: (names: string) =>
+        `Moved here since the servers were read, and not named below: ${names}.`,
+      againWith: (host: string, guests: string) =>
+        `Without ${host}, HA starts these on the others: ${guests}.`,
+      poolWith: (host: string, pools: string) =>
+        `Away as long as ${host} is off: the pool ${pools}.`,
       offWith: (host: string, guests: string) =>
         `On ${host}, and switched off when it was read: ${guests}.`,
       startWithout: (host: string, guests: string) =>
@@ -419,7 +434,7 @@ export const report = {
       'The data is lost today: the backups are planned, but at the last read no server had the storage for them.',
     dataLost: 'The data is lost, because no backups were found.',
     haSome: (on: number, all: number) =>
-      `If a server fails, those of its virtual machines and containers that are under high availability (${on} of ${all}) restart on the other servers on their own. The rest is started by hand.`,
+      `If a server fails, those of its virtual machines and containers that are under high availability (${on} of ${all}) restart on the other servers on their own. The others stand still until somebody acts.`,
     failures: 'What happens in the most common failures, worked out from the design:',
     switchUnknown: 'It is not confirmed that a second switch takes over.',
     bootDiskUnknown: 'It is not confirmed whether a second, mirrored disk takes over.',
@@ -478,9 +493,13 @@ export const report = {
       metro:
         'The data is stored on two central storage systems that mirror each other at all times.',
     },
+    cephLess: (hosts: string) =>
+      `Just now it is one copy less, as ${hosts} is away: until it is back, no other server may fail.`,
     backup: 'Backups are set up to run regularly.',
     backups: {
       planned: 'Backups are planned, to run regularly.',
+      notYet:
+        'Backups are planned, and none are made yet: at the last read no server had the storage for them.',
       unknown: 'There are backup jobs. How the backups are, no read tells.',
       read: (well: number, all: number) =>
         well === all
@@ -541,6 +560,11 @@ export const report = {
       `Not included: power, ${rack ? 'rails, power cables and power strips (nobody has said whether there is a rack), ' : ''}${ups ? 'a UPS (none is planned), ' : ''}${installation ? 'installation by others, ' : ''}${windows ? 'Windows licences that have no price yet, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
     today: (from: string) => `For comparison, per year today: ${from}`,
     moving: {
+      so: (over: number, all: number) =>
+        `${over} of ${all} ${all === 1 ? 'VM has' : 'VMs have'} moved here from the old platform.`,
+      stands: (names: string) =>
+        `Stands still at the moment, off there and not running here yet: ${names}.`,
+      back1: (n: number) => `${n === 1 ? 'One went' : `${n} went`} back to the old platform.`,
       time: (from: number, to: number, line: string) =>
         `Copying takes about ${from} to ${to} hours in all, spread over several evenings. This reckons with a line of ${line} to the old servers.`,
       timeOpen: 'How long it takes is known once the amount of data is.',
@@ -558,6 +582,11 @@ export const report = {
     order: 'Order the parts.',
     orderBy: (day: string) => `Order the parts, for delivery by ${day}.`,
     build: 'Set it up, test each failure listed above and restore a backup.',
+    licencesLater: (what: string) =>
+      `Do not buy these licences yet, as the design still changes: ${what}.`,
+    licencesCheaper: 'Windows Server Datacenter would cost less for this number of VMs: decide on that first.',
+    licences: (what: string) =>
+      `Buy these licences, or say in the project that you own them: ${what}.`,
     move: (vms: number, from: string) =>
       `Move ${vms > 1 ? `the ${vms} VMs` : vms === 1 ? 'the VM' : 'the VMs'} from ${from}, a few at a time. The old system stays until everything runs.`,
     handOver: 'Hand it over with its documentation.',
@@ -579,6 +608,7 @@ export const report = {
       short: 'Short interruption',
       part: 'Partly out of reach',
       /** The others go on; only the guests of that server stand still. */
+      some: 'Some of its guests stop',
       its: 'Its guests stop',
       stop: 'Outage',
       unknown: 'Not confirmed',
@@ -695,6 +725,7 @@ export const report = {
     schedule: 'When',
     jobs: 'Backup jobs',
     jobsHead: ['When', 'What', 'To', 'Kept by the job'],
+    apart: (what: string) => `The servers do it differently from what stands here. ${what}.`,
     daily: (time: string) => `Every day at ${time}`,
     keep: 'Kept',
     last: (c: number) => `the last ${c}`,
@@ -899,6 +930,9 @@ export const report = {
     vms: 'Virtual machines',
     data: 'Data',
     time: 'Time to copy all the data',
+    evenings: 'Time for all of it',
+    eveningsText: (vms: number, from: string, to: string) =>
+      `${from === to ? `About ${from}` : `${from} to ${to}`} hours over all evenings: ${vms === 1 ? 'the VM is' : `each of the ${vms} VMs is`} switched off, copied, set up and tried`,
     timeText: (from: number, to: number, line: string) =>
       `about ${from} to ${to} hours in all with a line of ${line} to the old servers, spread over several evenings; the first virtual machine shows how fast it really goes`,
     open: 'still open',
@@ -939,10 +973,12 @@ export const report = {
     disk: 'Disk',
     storage: 'Storage',
     movesTitle: 'From the old platform',
-    movesText: (n: number, cores: number, memory: string, disk: string, here: number) =>
-      `${n === 1 ? 'One VM moves' : `${n} VMs move`} here, with ${cores} virtual cores, ${memory} of memory and ${disk} of disk space. The sum above is without them; the check of the design counts them.${here > 0 ? ` ${here === 1 ? 'One of them is' : `${here} of them are`} here already, since the last read.` : ''}`,
+    movesText: (n: number, cores: number, memory: string, disk: string, here: number, anew: string) =>
+      `${n === 1 ? 'One VM moves' : `${n} VMs move`} here, with ${cores} virtual cores, ${memory} of memory and ${disk} of disk space. The sum above is without them; the check of the design counts them.${here > 0 ? ` ${here === 1 ? 'One of them is' : `${here} of them are`} here already, since the last read.` : ''}${anew ? ` Not moved but built anew: ${anew}.` : ''}`,
     evening: 'Evening',
     state: 'State',
+    special: 'To think of with these',
+    eveningOn: (n: number, day: string) => `${n} (${day})`,
     moveState: {
       halfway: 'switched off there, not running here yet',
       planned: 'planned',
@@ -1000,7 +1036,7 @@ export const report = {
     calTypes: { user: 'per user', device: 'per device' },
     open: 'still open',
     moves: (vms: number | null) =>
-      `Virtual machines can move to any server, while a licence may change servers only every 90 days. That is why every server is licensed${vms === null ? ', for any number of virtual machines' : ` for ${vms} virtual machines with Windows Server at a time`}.`,
+      `Virtual machines can move to any server, while a licence may change servers only every 90 days. That is why every server has to be licensed${vms === null ? ', for any number of virtual machines' : ` for ${vms} virtual machines with Windows Server at a time`}.`,
     movesByVm:
       'Counted by virtual machine, the licences may move with it inside the cluster, as long as the subscription or Software Assurance lasts.',
     oem: 'OEM and ROK licences belong to the server they were bought with and do not move to a replacement.',
@@ -1037,7 +1073,7 @@ export const report = {
       unchecked: 'not checked yet',
     },
     changeLeft: (name: string, day: string, n: number, steps: string) =>
-      `The change “${name}” was cancelled on ${day}; ${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers${steps ? `: ${steps}` : ''}`,
+      `The change “${name}” was cancelled on ${day}; ${n === 0 ? 'a Ceph disk is still out' : `${n === 1 ? '1 step of it is' : `${n} steps of it are`} still done on the servers`}${steps ? `: ${steps}` : ''}`,
     router: 'Nobody has said yet what leads to the internet and from one network to another',
     changeUndone: (name: string, day: string, steps: string) =>
       `The change “${name}” was finished on ${day} without these steps: ${steps}`,

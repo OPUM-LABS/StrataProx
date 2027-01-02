@@ -15,7 +15,8 @@ import { openReady, readiness, toHandOver } from '../../engine/readiness.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { isDone, isTest } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT, type Locale } from '../../i18n/index.ts';
+import type { ProjectData } from '../../model/schema.ts';
 import { showDay } from '../../lib/days.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { downloadBytes } from '../../lib/download.ts';
@@ -52,6 +53,9 @@ import { TestRuns } from './TestRuns.tsx';
 import { signedScan } from '../../lib/signedScan.ts';
 import { PlanSteps } from './PlanSteps.tsx';
 import type { GoToPlan } from './usePlanTask.ts';
+
+const pointsWith = (_self: unknown, p: ReturnType<typeof describedProject<ProjectData>>, locale: Locale, now: number) => // prettier-ignore
+  openPoints(contextOf(p, locale), now);
 
 /** What a person says is done; everything else is read from the project. */
 /** What was opened, by project, as long as the page stands. */
@@ -106,8 +110,9 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   }, [project, now, self]);
   /** Those of the record that need somebody and a day. */
   const all = useMemo(
-    () => openPoints(contextOf(describedProject(pickProjectData(project)), locale), now),
-    [project, now, locale],
+    // `self` is asked of the service and comes later than the page: without it the point went away (round 31).
+    () => pointsWith(self, describedProject(pickProjectData(project)), locale, now),
+    [project, now, locale, self],
   );
   const points = all.filter((p) => NEEDS_SOMEBODY.has(p.kind));
   /** Of a warning somebody can see to it as well, instead of resolving or accepting it today. */

@@ -42,6 +42,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const guests = useProject((x) => x.guests);
   const restarts = useProject((x) => restartedSince(x.guests, change.guests));
   const e = MESSAGES[locale].engine.change;
+  const stands = interruptionOf({ ...plan, guestEdits: restarts > 0 });
   const network = plan.items.flatMap((i) => (i.kind === 'network' ? [i] : []));
   const storage = plan.items.flatMap((i) => (i.kind === 'storage' ? [i] : []));
   /** Only what is really a step below is announced. */
@@ -56,7 +57,11 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
     <div>
       <p className="mt-3 text-sm">
         <span className="font-semibold">{e.interruption.title}</span>{' '}
-        {e.interruption[interruptionOf({ ...plan, guestEdits: restarts > 0 })]}
+        {restarts > 0 && `${e.interruption.restarts(restarts)} `}
+        {restarts > 0 && ['none', 'guestEdits', 'slower'].includes(stands)
+          ? e.interruption[stands === 'slower' ? 'slowerToo' : 'guestEdits']
+          : e.interruption[stands]}{' '}
+        {/* prettier-ignore */}
         {plan.vms.length > 0 &&
           ` ${e.interruption.vms(plan.vms.slice(0, 8).join(', ') + (plan.vms.length > 8 ? ` … (${plan.vms.length})` : ''))}`}
       </p>

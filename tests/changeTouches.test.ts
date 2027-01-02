@@ -129,6 +129,6 @@ describe('a VM on another network than in the design', () => {
 it('nothing is said about servers nobody has read', () => {
   const c = design();
   const change = { name: 'x', startedAt: '2026-12-30T10:00:00.000Z', before: c };
-  expect(notAsPlanned(change, c, {}, VMS, 'en')).toEqual({ mine: [], earlier: [] });
+  expect(notAsPlanned(change, c, {}, VMS, 'en')).toEqual({ mine: [], earlier: [], unread: true });
   expect(provenSteps(plan(c, c), change, c, {}, () => false, Date.now(), 'en', VMS)).toEqual([]);
 });

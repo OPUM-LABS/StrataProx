@@ -81,6 +81,7 @@ const APPLIES: Record<string, Applies> = {
   'network.switch-vlan': (c) => c.network.switch.own !== undefined,
   'network.slow-switch-ports': (c) => c.switchFaces !== undefined,
   'network.switches-apart': (c) => networkSwitches(c).length > 1,
+  'network.plugged-nowhere': (c) => (c.switchFaces?.own ?? []).length > 0,
   'network.vlan-mixed': (c) => c.network.switch.own !== undefined,
   'network.bridge-port': (c) => (c.network.bridges ?? []).length > 0,
   'corosync.busy-link': cluster,

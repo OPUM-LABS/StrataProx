@@ -1,3 +1,5 @@
+import { selfBackup } from '../../engine/selfBackup.ts';
+import { useActivity } from '../../store/activity.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import { customerOfProject, withPaperCustomer } from '../../lib/paperCustomer.ts';
@@ -24,7 +26,7 @@ function reportOf(
 ): ReportResult {
   // All of it: what a chapter takes from the project is nobody's to remember here. A handover point
   // that was settled stayed on the paper until the page was loaded again (round 24).
-  const inputs = [...Object.entries(pickProjectData(project)).flat(), locale, brand, customer];
+  const inputs = [...Object.entries(pickProjectData(project)).flat(), locale, brand, customer, selfBackup()]; // prettier-ignore
   if (!last || inputs.length !== last.inputs.length || inputs.some((x, i) => x !== last!.inputs[i]))
     last = {
       inputs,
@@ -55,6 +57,8 @@ export function useReport(): ReportResult {
   const brand = useBrand();
   const { activeId } = useLibraryIndex();
   const customer = customerOfProject(activeId, useAccess());
+  // Drawn again once the service has said how it is backed up itself.
+  useActivity();
   return useSyncExternalStore(projectStore.subscribe, () =>
     reportOf(projectStore.getState(), locale, brand, customer),
   );

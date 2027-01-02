@@ -62,7 +62,7 @@ describe('two customers in one browser', () => {
     expect(s().change!.named).toBeUndefined();
     const [a, b] = [sample().config, sample().config];
     b.cluster.nodeCount = 4;
-    expect(nameOfEdits(a, b, t)).toMatch(/: 4$/);
+    expect(nameOfEdits(a, b, t)).toBe('Add pve4');
     b.storage.primary = 'zfs-replication';
     // What was changed, not what follows from it (round 29).
     b.cluster.nodeCount = a.cluster.nodeCount;

@@ -1,3 +1,4 @@
+import { useDraft, useHasDraft } from '../../store/useDraft.ts';
 import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -12,9 +13,10 @@ export function WaitUntil({ change }: { change: Change }) {
   const t = useT().projects.change.wait;
   const dates = useDateLocale();
   const set = useProject((s) => s.setWait);
-  const [asking, setAsking] = useState(false);
+  const typed = useHasDraft('change waits for');
+  const [asking, setAsking] = useState(typed);
   const [day, setDay] = useState(change.waitUntil ?? '');
-  const [what, setWhat] = useState(change.waitFor ?? '');
+  const [what, setWhat, kept] = useDraft('change waits for', change.waitFor ?? '');
   if (!asking)
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -48,6 +50,7 @@ export function WaitUntil({ change }: { change: Change }) {
       onSubmit={(e) => {
         e.preventDefault();
         set(day, what);
+        kept();
         setAsking(false);
       }}
     >
@@ -81,7 +84,14 @@ export function WaitUntil({ change }: { change: Change }) {
       <Button type="submit" variant="primary" disabled={!day}>
         {t.save}
       </Button>
-      <Button onClick={() => setAsking(false)}>{t.cancel}</Button>
+      <Button
+        onClick={() => {
+          kept();
+          setAsking(false);
+        }}
+      >
+        {t.cancel}
+      </Button>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { useDraft } from '../../store/useDraft.ts';
 import { ADDRESS } from '../../lib/mailAddress.ts';
 import { Recipients } from '../operation/Recipients.tsx';
 import { ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
@@ -116,6 +117,7 @@ export function CustomerPanel({
       )}
       <Rename
         key={`${customer.name} ${customer.number}`}
+        id={id}
         name={customer.name}
         number={customer.number ?? ''}
         onSave={(n, number) =>
@@ -264,17 +266,19 @@ function Logo({
 }
 
 function Rename({
+  id,
   name,
   number,
   onSave,
 }: {
+  id: string;
   name: string;
   number: string;
   onSave: (name: string, number: string) => void;
 }) {
   const c = useT().projects.customers;
-  const [draft, setDraft] = useState(name);
-  const [own, setOwn] = useState(number);
+  const [draft, setDraft, savedName] = useDraft(`customer ${id} name`, name);
+  const [own, setOwn, savedNumber] = useDraft(`customer ${id} number`, number);
   const [wanted, wantedNumber] = [draft.trim(), own.trim()];
   return (
     <form
@@ -282,6 +286,8 @@ function Rename({
       onSubmit={(e) => {
         e.preventDefault();
         onSave(wanted, wantedNumber);
+        savedName();
+        savedNumber();
       }}
     >
       <Field label={c.rename} className="w-80 max-w-full">

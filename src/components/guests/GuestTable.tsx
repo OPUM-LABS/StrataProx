@@ -112,6 +112,8 @@ export function GuestTable() {
   /** Columns with nothing in them because no read tells it: a dash alone says nothing. */
   const read = Object.keys(servers).length > 0;
   const connected = useReading('state').cluster !== null;
+  /** None of them is on the servers yet: then no read has anything to tell. */
+  const planned = rows.length > 0 && rows.every((r) => r.row.status === 'planned');
   const empty = columns.filter(
     (c) => FROM_READS.has(c) && table.length > 0 && table.every((r) => r.cells[c].sort === null),
   );
@@ -176,7 +178,7 @@ export function GuestTable() {
         <>
           {empty.length > 0 && (
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <span>{t.emptyWhy(empty.map(nameOf).join(', '), read, connected)}</span>
+              <span>{planned ? t.emptyPlanned(empty.map(nameOf).join(', ')) : t.emptyWhy(empty.map(nameOf).join(', '), read, connected)}</span>{/* prettier-ignore */}
               <button
                 type="button"
                 onClick={() =>

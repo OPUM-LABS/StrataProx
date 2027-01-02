@@ -1,3 +1,4 @@
+import { useReallyDone } from '../operation/useReallyDone.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import { customerNameOf } from '../../lib/paperCustomer.ts';
@@ -73,7 +74,9 @@ export function PlanSteps({
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const record = useProject((s) => s.recordRoutine);
+  const reallyDone = useReallyDone();
   const toggle = (step: PlanStep, done: boolean) => {
+    if (logged && done && !reallyDone(step.id)) return;
     if (logged)
       record(step.key, done ? localDay() : null, { title: step.title, who: signedInAs() });
     // Taken back, a read may still tick it.
@@ -251,7 +254,7 @@ export function StepBody({ step: given }: { step: PlanStep }) {
             code={step.commands}
             // Commands for several servers, one after the other, with looks between them: no script.
             filename={step.listing?.download ?? `${[whose && fileSlug(whose), step.id.replace(/\./g, '-')].filter(Boolean).join('-')}.txt`} // prettier-ignore
-            saved={step.listing ? fileFor('.txt', step.commands ?? '', whose, locale) : fileFor('.txt', `${step.title}\n${t.output.view.noScript}\n\n${step.commands}\n`, whose, locale)} // prettier-ignore
+            saved={step.listing ? fileFor('.txt', step.commands ?? '', whose, locale) : fileFor('.txt', `# ${step.title}\n# ${t.output.view.noScript}\n\n${step.commands}\n`, whose, locale)} // prettier-ignore
           />
         ) : (
           <StepCommands text={step.commands} />
@@ -396,7 +399,7 @@ export function AppSteps({
         <FormSection
           id="plan-left"
           title={byApp.left.title(left.length)}
-          description={byApp.left.text}
+          description={onServers ? byApp.left.text : byApp.left.ended}
           lead={<CircleAlert className="h-5 w-5 text-amber-600 dark:text-amber-400" aria-hidden />}
         >
           <CompactSteps steps={left} byHand={t.output.view.script.byHand} />

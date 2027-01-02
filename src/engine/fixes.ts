@@ -1,3 +1,4 @@
+import { withSlowerPorts } from './slowerPorts.ts';
 import { switchLoop } from './switchLoop.ts';
 import { checkOf } from './designCheck.ts';
 import { linkedPairs } from './peerFailure.ts';
@@ -99,12 +100,14 @@ export const FIX_IDS = [
     'fastStorage',
     'twoNetworks',
     'pairCables',
+    'pairSlower',
     'oneWay',
     'rackLengths',
     'fibre',
     'oneNetwork',
     'directStorage',
     'oneCable',
+    'slowerPorts',
     'cablesBack',
     'maintenanceHere',
     'countGuests',
@@ -432,6 +435,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     );
     return single || reached.size > 1 ? next : null;
   },
+  slowerPorts: (c) => withSlowerPorts(c),
   // The sum itself is written by whoever knows the list (engine/guestLoad.ts).
   countGuests: (c) => withCluster(c, { compute: { ...c.cluster.compute, loadFrom: 'guests' } }),
   /** A switch nothing is plugged into is a good one for remote maintenance. */
@@ -485,14 +489,19 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     if (plain) {
       const loops = (x: ProjectConfig) => switchLoop(x, planNetwork(x)) !== null;
       const second = withSecondLink(c, plain.pair);
-      if (!loops(second)) return second;
-      // No port of that speed is left: two slower ones are a bundle, one of each is a loop.
-      const even = withEvenLink(c, plain.pair);
-      return even && !loops(even) ? even : null;
+      return loops(second) ? null : second;
     }
     const rest = { ...c.network.switch };
     delete rest.pairCables;
     return withNetwork(c, { switch: rest });
+  },
+  /** No port of that speed is left: two slower ones are a bundle, one of each would be a loop. */
+  pairSlower: (c) => {
+    const plain = linkedPairs(c).find((x) => x.cables === 1 && x.pair.every((i) => i < 2) && !peerPairs(c).some((p) => p.toSorted().join() === x.pair.toSorted().join())); // prettier-ignore
+    const loops = (x: ProjectConfig) => switchLoop(x, planNetwork(x)) !== null;
+    if (!plain || !loops(withSecondLink(c, plain.pair))) return null;
+    const even = withEvenLink(c, plain.pair);
+    return even && !loops(even) ? even : null;
   },
   /** Takes out cables between two switches until there is one way, the slowest and the last ones first. */
   oneWay: (c) => {
@@ -517,7 +526,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'network.vm-cut-off': ['fastManagement'],
   'storage.san-one-network': ['twoNetworks'],
   'storage.paths-one-bond': ['oneNetwork'],
-  'network.pair-one-cable': ['pairCables'],
+  'network.pair-one-cable': ['pairCables', 'pairSlower'],
   'network.switch-loop': ['oneWay'],
   'network.cable-too-long': ['fibre', 'rackLengths'],
   'cluster.pve-eol': ['pve9'],
@@ -553,6 +562,7 @@ const FIXES: Record<string, readonly FixId[]> = {
     'serverModules',
     'modulesAndOut',
     'directStorage',
+    'slowerPorts',
     'oneCable',
   ],
   'network.slow-links': ['fasterPorts', 'storagePorts'],

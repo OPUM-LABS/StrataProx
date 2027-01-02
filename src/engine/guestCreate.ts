@@ -214,7 +214,7 @@ storage() { # ID CONTENT GB
   good ${sq(t.storageOk)} "$1" "$free"
   [ "$free" -ge "$3" ] || say ${sq(t.space)} "$3" "$1"
 }
-network() { if [ -d "$ROOT/sys/class/net/$1" ]; then good ${sq(t.networkOk)} "$1"; else bad ${sq(t.network)} "$1"; fi; }
+network() { if [ -d "\${STRATAPROX_SYSNET:-$ROOT/sys/class/net}/$1" ]; then good ${sq(t.networkOk)} "$1"; else bad ${sq(t.network)} "$1"; fi; }
 file() { # an ISO or a container template
   local path
   path=$(pvesm path "$1" 2>/dev/null)

@@ -109,20 +109,24 @@ export function VmNetworkRows() {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const problems = useMemo(() => sdnProblems(config, plan), [config, plan]);
-  if (config.network.stack === 'sdn')
-    return config.network.sdn.vnets.map((v, i) => (
-      <VnetRow
-        key={i}
-        row={`vnet:${i}`}
-        index={i}
-        vnet={v}
-        problems={problems.filter((p) => p.vnet === v.id)}
-      />
-    ));
-  return guestVlans(config).map((v, i) => (
-    // By its place: the number is what somebody may be typing.
-    <VlanRow key={i} row={`vlan:${i}`} network={v} />
-  ));
+  return (
+    <>
+      {config.network.stack === 'sdn' &&
+        config.network.sdn.vnets.map((v, i) => (
+          <VnetRow
+            key={`vnet:${i}`}
+            row={`vnet:${i}`}
+            index={i}
+            vnet={v}
+            problems={problems.filter((p) => p.vnet === v.id)}
+          />
+        ))}
+      {/* By its place: the number is what somebody may be typing. */}
+      {guestVlans(config).map((v, i) => (
+        <VlanRow key={`vlan:${i}`} row={`vlan:${i}`} network={v} />
+      ))}
+    </>
+  );
 }
 
 function VlanRow({ row, network: v }: { row: string; network: GuestVlan }) {

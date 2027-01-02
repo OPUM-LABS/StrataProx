@@ -1,3 +1,4 @@
+import { qdeviceVotesGone } from './switchNet.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
@@ -182,7 +183,9 @@ export function withoutSpareCables(
   // Only all of them together tell whether the rest still has the majority: looked at one by one, two
   // servers out of four seemed to be left to a cluster that in truth stood still (round 24).
   const { expectedVotes, quorum } = plan.derived;
-  const votes = expectedVotes - new Set(cutOff.filter((c) => c.why === 'quorum').map((c) => c.node)).size - lost.servers.length; // prettier-ignore
+  const out = new Set(cutOff.filter((c) => c.why === 'quorum').map((c) => c.node));
+  // A QDevice nobody reaches has no vote either: it was called missing, and counted all the same (round 30).
+  const votes = expectedVotes - out.size - lost.servers.length - qdeviceVotesGone(config, plan, lost.switches, [...out, ...lost.servers]); // prettier-ignore
   const stands = alone.length > 0 && votes < quorum;
   const ha = config.cluster.haRequired && !stands;
   if (stands) {

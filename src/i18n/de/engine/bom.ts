@@ -329,6 +329,7 @@ export const bom: Translation<typeof en> = {
     openOwn: 'Noch offen',
     money: (currency, vat) =>
       `${currency || 'Ihrer Währung (bitte angeben)'}${vat === 'open' ? '' : vat === 'with' ? ', mit MWST' : ', ohne MWST'}`,
+    prices: 'Preise in',
     guide: (money) =>
       `Jede Zeile sagt, was gebraucht wird. Die Spalten für Artikelnummer und Preis sind zum Ausfüllen: der Preis pro Stück in ${money}.`,
     guidePrices: (money) =>

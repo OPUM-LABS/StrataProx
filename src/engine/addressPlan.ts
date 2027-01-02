@@ -119,9 +119,10 @@ export function addressNetworks(
           ...{ network: { vnet: v.alias || v.id }, subnet: v.subnet },
           vlan: sdn.zoneType === 'vlan' ? v.tag : null,
         }))
-      : (guestVlans ?? []).map((v) => ({
-          ...{ network: { vnet: v.name || `VLAN ${v.vlan}` }, vlan: v.vlan, subnet: v.subnet },
-        }))),
+      : []),
+    ...(guestVlans ?? []).map((v) => ({
+      ...{ network: { vnet: v.name || `VLAN ${v.vlan}` }, vlan: v.vlan, subnet: v.subnet },
+    })),
     ...(oob.placement === 'none' ? [] : [{ network: 'oob' as const, vlan: maintenanceVlan(config), subnet: oob.subnet }]), // prettier-ignore
   ];
   return all.flatMap((n) => (n.subnet ? [{ ...n, subnet: networkCidr(n.subnet) }] : []));
@@ -399,7 +400,7 @@ export function addressList(
   for (const v of vnetGateways(config))
     rows.push({
       address: v.gateway,
-      device: t.vnetGateway(v.id),
+      device: t.vnetGateway(v.alias || v.id),
       port: '',
       network: { vnet: v.id },
       vlan: config.network.sdn.zoneType === 'vlan' ? v.tag : null,
@@ -513,14 +514,21 @@ export type SubnetProblem =
   | { code: 'oobDontFit'; subnet: string; ports: number };
 
 /** Of the VMs: the main one, those beside it, and the VNets. */
+/** The network of the VMs that has this subnet too, by its name; '' = the first one of the plan. */
+const guestNetOf = (config: ProjectConfig, subnet: string): string =>
+  [
+    ...(config.network.stack === 'sdn' ? config.network.sdn.vnets.map((v) => ({ name: v.alias || v.id, subnet: v.subnet })) : []), // prettier-ignore
+    ...(config.network.guestVlans ?? []).map((v) => ({ name: v.name || `VLAN ${v.vlan}`, subnet: v.subnet })), // prettier-ignore
+  ]
+    .find((v) => v.subnet && overlaps(v.subnet, subnet))?.name ?? '';
+
 const guestSubnets = (config: ProjectConfig, plan: NetworkPlan): string[] =>
-  (config.network.stack === 'sdn'
-    ? config.network.sdn.vnets.map((v) => v.subnet)
-    : [
-        ...plan.assignments.filter((a) => a.role === 'vm').map((a) => a.subnet),
-        ...(config.network.guestVlans ?? []).map((v) => v.subnet),
-      ]
-  ).filter(Boolean);
+  [
+    ...(config.network.stack === 'sdn'
+      ? config.network.sdn.vnets.map((v) => v.subnet)
+      : plan.assignments.filter((a) => a.role === 'vm').map((a) => a.subnet)),
+    ...(config.network.guestVlans ?? []).map((v) => v.subnet),
+  ].filter(Boolean);
 
 export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): SubnetProblem[] {
   const out: SubnetProblem[] = [];
@@ -547,7 +555,7 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
       const twin = subnet && [...nets, ...own.filter((a) => a.role === 'vm').map((a) => ({ name: a.role, subnet: a.subnet }))].find((n) => overlaps(n.subnet, subnet)); // prettier-ignore
       if (twin) out.push({ code: 'bridgeOverlap', bridge: name, b: twin.name });
       else if (subnet && guestSubnets(config, plan).some((x) => overlaps(x, subnet)))
-        out.push({ code: 'bridgeOverlap', bridge: name, b: 'vm' });
+        out.push(guestNetOf(config, subnet) ? { code: 'netOverlap', a: name, b: guestNetOf(config, subnet) } : { code: 'bridgeOverlap', bridge: name, b: 'vm' }); // prettier-ignore
     }
   if (!config.meta.running)
     (config.network.serverNets ?? []).forEach((n, i, all) => {
@@ -559,7 +567,7 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
       if (twin) out.push({ code: 'bridgeOverlap', bridge: label, b: twin.name });
       else if (same) out.push({ code: 'netOverlap', a: netLabel(same), b: label });
       else if (n.subnet && guestSubnets(config, plan).some((x) => overlaps(x, n.subnet)))
-        out.push({ code: 'bridgeOverlap', bridge: label, b: 'vm' });
+        out.push(guestNetOf(config, n.subnet) ? { code: 'netOverlap', a: label, b: guestNetOf(config, n.subnet) } : { code: 'bridgeOverlap', bridge: label, b: 'vm' }); // prettier-ignore
     });
   // One whose VLAN something else has is on no server.
   for (const n of config.network.serverNets ?? [])

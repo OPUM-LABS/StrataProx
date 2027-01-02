@@ -1,3 +1,6 @@
+import { withoutOnTheWay } from '../../lib/ordered.ts';
+import { serverStates } from '../serverState.ts';
+import { jobsApart } from '../jobsApart.ts';
 import { standOf } from '../moves.ts';
 import { checkOf } from '../designCheck.ts';
 import { switchesActAsOne } from '../../model/derive.ts';
@@ -16,7 +19,7 @@ import { withBootRead } from '../changePlan.ts';
 import { guestCover, needsBackup, wouldBeLost } from '../guestCover.ts';
 import { keptApart, networkLabel } from '../router.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
-import { sizeGb, stillToCome } from '../moves.ts';
+import { downtime, isOver, moveHints, moveProgress, sizeGb, stillToCome } from '../moves.ts';
 import { socketTable } from '../socketTable.ts';
 import { addressFacts } from '../summaryFacts.ts';
 import { upsForServers } from '../../model/ups.ts';
@@ -89,6 +92,7 @@ import {
   isDone,
   type DeploymentPlan,
   type PlanStep,
+  isTest,
 } from '../deploymentPlan.ts';
 import { failuresThatStop } from '../failoverTests.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
@@ -253,7 +257,12 @@ export interface ReportResult {
 
 /** What the writers of the chapters know of a project; `project` as the documents describe it. */
 export function contextOf(project: ExportProject, locale: Locale, now = Date.now()): Context {
-  const config = withSeenAnswers(project.config, project.servers ?? {}, project.restoreTests);
+  const config = withSeenAnswers(
+    project.config,
+    project.servers ?? {},
+    project.restoreTests,
+    project.taskLog,
+  );
   const { level } = config.report;
   const plan = planNetwork(config, undefined, locale);
   let steps: DeploymentPlan | undefined;
@@ -315,6 +324,9 @@ export function buildReport(
     available.push(id);
     if (ctx.on(id)) chapters.push({ id, title: chapterTitle(id, running, locale), blocks });
   }
+  // Whoever decides reads first what it is, then what is wrong with it.
+  if (level === 'page' && chapters[0]?.id === 'state' && chapters.length > 1)
+    chapters.splice(1, 0, chapters.shift()!);
   const footer = M.app.footer;
   const approval = validApproval(project);
   const on = (at: Date) =>
@@ -465,12 +477,17 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
     const { history = [] } = project;
     // What StrataProx itself put into a job was no change of its own, but it was one on the cluster.
     const joined = new Map<string, string[]>();
+    /** When, and not at noon: it stood above changes that came after it (round 31). */
+    const last = new Map<string, string>();
     for (const [id, at] of Object.entries(project.config.backup.joined ?? {})) {
       const g = project.guests?.find((x) => x.id === Number(id));
       const day = at.slice(0, 10);
       joined.set(day, [...(joined.get(day) ?? []), g?.name ? `${g.name} (${id})` : id]);
+      if (at > (last.get(day) ?? '')) last.set(day, at);
     }
-    if (history.length === 0 && joined.size === 0) return [];
+    // A server was taken out for work: what was done to it belongs to what changed (round 30).
+    const works = (project.taskLog ?? []).filter((e) => e.task === 'maintenance');
+    if (history.length === 0 && joined.size === 0 && works.length === 0) return [];
     const t = MESSAGES[locale].engine.report.history;
     const date = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' });
     return [
@@ -479,11 +496,18 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
         t.head,
         [
           ...history.map((h) => ({ at: h.finishedAt, h })),
-          ...[...joined].map(([day, names]) => ({ at: `${day}T12:00:00.000Z`, h: null, names })),
+          ...[...joined].map(([day, names]) => ({
+            at: last.get(day)!.length > 10 ? last.get(day)! : `${day}T12:00:00.000Z`,
+            h: null,
+            title: t.joined,
+            names,
+          })),
+          // Without who did it: this chapter names nobody.
+          ...works.map((e) => ({ at: `${e.day}T12:00:00.000Z`, h: null, title: e.title, names: [e.note.trim()].filter(Boolean) })), // prettier-ignore
         ]
           .sort((a, b) => b.at.localeCompare(a.at))
           .map((x) => {
-            if (x.h === null) return [date.format(new Date(x.at)), [{ text: t.joined, bold: true }], x.names.join(', ')]; // prettier-ignore
+            if (x.h === null) return [date.format(new Date(x.at)), [{ text: x.title, bold: true }], x.names.join(', ') || '–']; // prettier-ignore
             const { h } = x;
             return [
               date.format(new Date(h.finishedAt)),
@@ -571,9 +595,17 @@ function unsavedGuests({ config, project, running, now }: Context): string[] {
 }
 
 /** Of a cluster that runs only what a read shows; before that it is a plan. */
-function backupText({ config, project, locale, running, now }: Context): string {
+function backupText({
+  config,
+  plan,
+  project,
+  locale,
+  running,
+  now,
+}: Pick<Context, 'config' | 'plan' | 'project' | 'locale' | 'running' | 'now'>): string {
   const t = MESSAGES[locale].engine.report.summary.backups;
   if (!running) return t.planned;
+  if (!asOnServers({ config, plan, project, running }).plan.derived.hasBackup) return t.notYet;
   const cover = guestCover(config, project.servers ?? {}, now, project);
   if (!cover?.some((x) => x.worth !== 'unknown')) return t.unknown;
   return t.read(cover.filter((x) => !needsBackup(x)).length, cover.length);
@@ -607,6 +639,7 @@ function summary(c: Context): Block[] {
   const some = someHa(c);
   const d = plan.derived;
   const { storage, cluster } = config;
+  const away = c.running ? serverStates({ ...c.project, config, servers: c.project.servers ?? {} }).flatMap((s) => (['off', 'out', 'dead'].includes(s.is) ? [allNodes(config)[s.node - 1]!.hostname] : [])) : []; // prettier-ignore
   const lines = d.isCluster
     ? [t.cluster(d.nodeCount), t.platform(config.meta.pveVersion)]
     : [t.single, t.platformSingle(config.meta.pveVersion)];
@@ -634,9 +667,14 @@ function summary(c: Context): Block[] {
             : storage.primary === 'shared-block'
               ? t.storage.san
               : t.storage.nas,
-    ...apartNets(c),
+    // Three copies is the plan; with a server away it is one less until it is back.
+    ...(storage.primary === 'ceph' && away.length > 0 ? [t.cephLess(away.join(', '))] : []),
+    // “Not so for these” is about the copies, and stands right behind them.
     ...elsewhere(c),
-    ...(d.hasBackup ? [backupText(c), restoreText(c)] : [c.imported ? r.noBackup : t.noBackup]),
+    ...apartNets(c),
+    ...(d.hasBackup
+      ? [backupText(c), ...(asOnServers(c).plan.derived.hasBackup ? [restoreText(c)] : [])]
+      : [c.imported ? r.noBackup : t.noBackup]),
   );
   return [list(lines)];
 }
@@ -674,7 +712,7 @@ const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
 export const switchTakes = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string[] =>
   networkSwitches(config).flatMap((index) => {
     const { effects } = simulateFailure(config, plan, { kind: 'switch', index }, locale);
-    const texts = [...new Set(effects.filter((e) => e.cuts).map((e) => e.text))];
+    const texts = [...new Set(effects.filter((e) => e.cuts || e.lacks).map((e) => e.text))];
     return texts.length > 0 ? [MESSAGES[locale].engine.report.failures.switchIf(deviceLabel(config, switchKey(index), locale), texts.join(' '))] : []; // prettier-ignore
   });
 
@@ -686,7 +724,7 @@ const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale)
       const management = plan.assignments.find((a) => a.role === 'management')?.link;
       // Also the one that stops no VM can be the one nobody administers the servers without.
       const cut = management !== undefined && s.links[management] === 'down';
-      const texts = [...new Set(s.effects.filter((e) => e.severity === 'critical' || (cut && e.severity === 'warning')).map((e) => e.text))]; // prettier-ignore
+      const texts = [...new Set(s.effects.filter((e) => e.severity === 'critical' || (cut && e.severity === 'warning') || e.cuts || e.lacks).map((e) => e.text))]; // prettier-ignore
       return texts.length > 0 ? [MESSAGES[locale].engine.report.failures.switchIf(deviceLabel(config, switchKey(index), locale), texts.join(' '))] : []; // prettier-ignore
     })
     .join(' ');
@@ -720,7 +758,7 @@ function pageCost({ config, plan, locale, running, project }: Context): Block[] 
   // While a change is open, what was entered is for that one.
   const { change, target } = project;
   const ofChange = running && change && target ? orderOfChange(change, { config: target, servers: project.servers, guests: project.guests ?? [] }, locale) : []; // prettier-ignore
-  const b = ofChange.length > 0 ? budget(target!, ofChange, true) : budget(config, billOfMaterials(config, plan, locale, { prices: false })); // prettier-ignore
+  const b = ofChange.length > 0 ? budget(target!, ofChange, true) : budget(config, withoutOnTheWay(billOfMaterials(config, plan, locale, { prices: false }), project)); // prettier-ignore
   const sum = (n: number) => money(n, b.currency, locale);
   const old = migrates(config) && !running ? (config.migration.oldPerYear ?? 0) : 0;
   const rows: Rich[][] = [
@@ -772,9 +810,14 @@ function pageCost({ config, plan, locale, running, project }: Context): Block[] 
 }
 
 /** The move in three lines, for whoever decides: how long, what stands still, what can go wrong. */
-function pageMove({ config, locale, running }: Context): Block[] {
-  if (running || !migrates(config)) return [];
+function pageMove({ config, project, locale, running }: Context): Block[] {
   const t = MESSAGES[locale].engine.report.page.moving;
+  const moves = project.moves ?? [];
+  const p = moveProgress(moves);
+  // While it is under way, whoever decides asks how far it is and whether something stands still.
+  if (running && moves.length > 0 && p.confirmed < p.all)
+    return [list([t.so(p.over, p.all), ...(p.halfway.length > 0 ? [t.stands(p.halfway.join(', '))] : []), ...(p.back > 0 ? [t.back1(p.back)] : []), t.back])]; // prettier-ignore
+  if (running || !migrates(config)) return [];
   const hours = likelyHours(config);
   const line = config.migration.link.replace('G', ' GbE');
   return [list([hours ? t.time(...hours, line) : t.timeOpen, t.down, t.back, t.risk])];
@@ -782,9 +825,17 @@ function pageMove({ config, locale, running }: Context): Block[] {
 
 /** What has to be decided or done before it stands there. */
 function pageNext({ config, project, plan, locale, running, evaluation }: Context): Block[] {
-  if (running) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.page;
+  if (running) {
+    const n = evaluation.counts.critical + evaluation.counts.warning;
+    const licences = billOfMaterials(config, plan, locale, { prices: false }).filter((l) => /^windows-/.test(l.id) && !l.there).map((l) => `${l.count} × ${l.item}`); // prettier-ignore
+    // The order list says “not yet” for the same reasons: this line must not say “buy” (round 31).
+    const wait = evaluation.counts.critical > 0;
+    const cheaper = evaluation.findings.some((f) => f.ruleId === 'windows.edition' && f.status === 'open'); // prettier-ignore
+    const open = [...(n > 0 ? [t.findings(n)] : []), ...(licences.length > 0 ? [`${(wait ? t.licencesLater : t.licences)(licences.join(', '))}${cheaper ? ` ${t.licencesCheaper}` : ''}`] : [])]; // prettier-ignore
+    return open.length > 0 ? [list(open)] : [];
+  }
   const wanted = toOrder(billOfMaterials(config, plan, locale, { prices: false }));
   // Counted as the order list counts them itself.
   const open = wanted.filter((l) => l.open || l.ask).length + orderGaps(config, locale).length;
@@ -826,7 +877,7 @@ function asOnServers({
   plan,
   project,
   running,
-}: Context): Pick<Context, 'config' | 'plan'> {
+}: Pick<Context, 'config' | 'plan' | 'project' | 'running'>): Pick<Context, 'config' | 'plan'> {
   return running ? onServers(config, plan, project.servers ?? {}) : { config, plan };
 }
 
@@ -867,7 +918,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
     // Those started by hand stay off until someone does it.
     add(
       t.server,
-      some ? 'its' : 'short',
+      some ? 'some' : 'short',
       some ? r.haSome(some.on, some.all) : t.serverHa,
       unknown,
       replica,
@@ -919,6 +970,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       'stop',
       t.switchStop,
       count > 1 && switchReasons(config, plan, locale),
+      count > 1 && c.running && t.switchWorkedOut,
       ...cut,
       ...nowhere,
     );
@@ -1187,7 +1239,14 @@ function backup({
         ? t.testedOn(new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${tested.day}T00:00:00Z`)), tested.name) // prettier-ignore
         : known('restoreTest', t.every[config.operations.restoreTestEvery]),
   ]);
-  const out: Block[] = [table(undefined, rows)];
+  const there = asOnServers({ config, plan, project, running }).plan.derived.hasBackup;
+  // What the servers do stands first, then how it was planned (round 30).
+  const apart = running && there ? (jobsApart(config, project.servers ?? {}, locale) ?? []) : [];
+  const out: Block[] = [
+    ...(there ? [] : [note(M.engine.report.summary.backups.notYet)]),
+    ...(apart.length > 0 ? [note(t.apart(apart.join('. ')))] : []),
+    table(undefined, rows),
+  ];
   // The jobs of an imported cluster, each with its guests.
   if ((usesPbs || plan.derived.onlyStorage) && jobs.length)
     out.push(
@@ -1223,7 +1282,7 @@ function security(c: Context): Block[] {
     ...(framework ? [text(t.frameworkIntro[framework])] : []),
     heading(2, running ? r.securityTitle : t.planTitle),
     table(
-      head(running ? r.securityHead.slice(0, imported ? 4 : 3) : t.planHead),
+      head(running ? r.securityHead : t.planHead),
       securityConcept(
         asRead(config, c.project.servers),
         plan,
@@ -1237,7 +1296,7 @@ function security(c: Context): Block[] {
         [{ text: t.topics[row.topic], bold: true }],
         row.planned.join(' ') || t.nothing,
         row.open.join(' ') || t.nothing,
-        ...(imported ? [row.unknown.join(', ') || t.nothing] : []),
+        ...(running ? [row.unknown.join(', ') || t.nothing] : []),
         ...(framework ? [reference(framework, row.topic, locale)] : []),
       ]),
     ),
@@ -1322,6 +1381,10 @@ function migration({ project, config, locale }: Context): Block[] {
   const t = M.engine.report.migration;
   const tb = migrationTb(config);
   const hours = likelyHours(config);
+  // Copying is the smaller part: each one is switched off, set up and tried as well (round 30).
+  const each = (project.moves ?? []).filter((m) => !m.dc).flatMap((m) => [downtime(m, config)].filter((x) => x !== null)); // prettier-ignore
+  const sum = (i: 0 | 1) => M.common.num(String(Math.round((each.reduce((n, x) => n + x[i], 0) / 60) * 2) / 2)); // prettier-ignore
+  const evenings = each.length > 0 ? t.eveningsText(each.length, sum(0), sum(1)) : '';
   return [
     text(t.intro(SOURCE_NAME[config.migration.source])),
     table(undefined, [
@@ -1330,6 +1393,7 @@ function migration({ project, config, locale }: Context): Block[] {
       ...(hours === null
         ? []
         : [[t.time, t.timeText(...hours, config.migration.link.replace('G', ' GbE'))]]),
+      ...(evenings ? [[t.evenings, evenings] as [string, string]] : []),
     ]),
     ...(fromVmware(config) && config.migration.vsan ? [note(t.vsan)] : []),
     heading(2, t.stepsTitle),
@@ -1345,21 +1409,30 @@ function movesHere({ project, config, plan, locale }: Context): Block[] {
   const live = readGuests(config, project.servers ?? {});
   const taken = new Set([...(project.guests ?? []), ...(live?.guests ?? [])].map((g) => g.id));
   // Those that run here already are among the guests, or will be with the next read.
-  const list = stillToCome(project.moves ?? [], taken);
-  const here = list.filter((m) => m.state === 'moved' || m.state === 'confirmed').length;
-  if (list.length === 0) return [];
+  const vms = stillToCome(project.moves ?? [], taken);
+  const here = vms.filter(isOver).length;
+  const anew = vms.filter((m) => m.dc).map((m) => m.name);
+  const day = (n: number) => config.migration.days?.[n - 1] ?? '';
+  if (vms.length === 0) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;
   const gb = (x: number) => (x > 0 ? M.common.num(formatGb(x)) : '–');
   const networks = guestNetworks(config, plan, locale);
-  const sorted = list.toSorted((a, b) => (a.evening || 999) - (b.evening || 999) || a.name.localeCompare(b.name, locale, { numeric: true })); // prettier-ignore
+  const sorted = vms.toSorted((a, b) => (a.evening || 999) - (b.evening || 999) || a.name.localeCompare(b.name, locale, { numeric: true })); // prettier-ignore
+  // What the page marks at each of them: on paper a licence bound to its card was lost (round 31).
+  const notes = sorted.flatMap((m) => {
+    const about = moveHints(m, config, networks).filter((h) => !['dc', 'network', 'system', 'size'].includes(h)).map((h) => (h === 'mac' && m.mac ? `${M.moves.hints.mac.short} ${m.mac}` : M.moves.hints[h].short)); // prettier-ignore
+    const all = [...about, ...(m.note ? [m.note] : [])];
+    return all.length > 0 && !isOver(m) ? [`${m.name}: ${all.join('; ')}`] : [];
+  });
   return [
     heading(2, t.movesTitle),
     text(
       t.movesText(
-        list.length,
-        ...[list.reduce((n, m) => n + m.cores, 0), gb(list.reduce((n, m) => n + m.memoryGb, 0)), gb(list.reduce((n, m) => n + sizeGb(m), 0))] as const, // prettier-ignore
+        vms.length,
+        ...[vms.reduce((n, m) => n + m.cores, 0), gb(vms.reduce((n, m) => n + m.memoryGb, 0)), M.common.num(formatTb((vms.reduce((n, m) => n + sizeGb(m), 0) * 2 ** 30) / 1e12))] as const, // prettier-ignore
         here,
+        anew.join(', '),
       ),
     ),
     table(
@@ -1371,11 +1444,12 @@ function movesHere({ project, config, plan, locale }: Context): Block[] {
         gb(m.memoryGb),
         gb(sizeGb(m)),
         networkCalled(networks, m.network)?.label ?? (m.oldNetwork || '–'),
-        m.evening || '–',
+        m.evening ? (day(m.evening) ? t.eveningOn(m.evening, showDay(day(m.evening), TEXT_DATES[locale])) : m.evening) : '–', // prettier-ignore
         t.moveState[standOf(m)],
       ]),
       true,
     ),
+    ...(notes.length > 0 ? [heading(3, t.special), list(notes)] : []),
   ];
 }
 
@@ -1576,7 +1650,10 @@ function handover(c: Context): Block[] {
   const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
   // What ends in an outage is no test to pass; whoever signs has to know it all the same.
   const real = asOnServers(c);
-  const untested = failuresThatStop(real.config, real.plan, locale);
+  const listed = new Set(checks.filter(isTest).map((x) => x.title));
+  const untested = failuresThatStop(real.config, real.plan, locale).filter(
+    (x) => ![...listed].some((y) => y.endsWith(x.title)),
+  );
   const licences = config.backup.repository === 'enterprise';
   const given = [
     running ? r.docs : t.given.docs,

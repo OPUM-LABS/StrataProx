@@ -25,7 +25,7 @@ export const lineHelp: Translation<typeof en> = {
     },
     offline: {
       means:
-        'Die anderen sehen diesen Server nicht. Was darauf lief, steht still, ausser HA hat es anderswo gestartet; die Seite des Servers nennt es.',
+        'Die anderen sehen diesen Server nicht. Gäste unter HA starten auf den anderen wieder, der Rest steht still; die Seite des Servers sagt, welche das sind.',
       todo: 'Schau auf seinen Bildschirm oder in seine Fernwartung, dann nach Strom und Netzwerkkabeln. Falls er hängt, schalte ihn einmal aus und wieder ein.',
     },
     offlineOut: {
@@ -97,7 +97,7 @@ export const lineHelp: Translation<typeof en> = {
     },
     zfs: {
       means:
-        'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Wie viele er noch verlieren darf, steht auf der Karte unter Änderung: bei einem Mirror oder RAIDZ1 keine.',
+        'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Wie viele er noch verlieren darf, steht auf der Karte unter Änderung: bei einem Mirror oder RAIDZ1 keine, bei RAIDZ2 eine.',
       todo: 'Die Karte für eine Disk in einem ZFS-Pool, unter Änderung, sagt, welche Disk es ist, soweit das Lesen es verrät, und hat die Schritte. Bestell dieselbe Grösse und ersetz sie. Prüf vorher, ob die Backups frisch sind.',
     },
     firewallOff: {

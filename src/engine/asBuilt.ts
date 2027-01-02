@@ -1,3 +1,4 @@
+import { asTheyLie } from './guestStatus.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import { documentProject } from './report/documentProject.ts';
 
@@ -22,7 +23,11 @@ export const asBuilt = <T extends { config: ProjectConfig } & Deployed>(project:
 /** What the documents describe: the cluster as it runs, without what an open change will bring. */
 export const describedProject = <T extends Parameters<typeof documentProject>[0] & Deployed>(
   project: T,
-): T => asBuilt(documentProject(project));
+): T => {
+  const p = asBuilt(documentProject(project));
+  // Where somebody wants a disk to be is no fact of a cluster that runs.
+  return p.config.meta.running && p.guests?.some((g) => g.storageWas !== undefined) ? { ...p, guests: asTheyLie(p.guests) } : p; // prettier-ignore
+};
 
 /** The plan it was set up from; its steps are not those of a cluster that was imported. */
 export const planOfBuilt = (config: ProjectConfig): ProjectConfig => {

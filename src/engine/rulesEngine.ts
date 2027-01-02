@@ -140,7 +140,7 @@ function portKinds(config: ProjectConfig): PortKind[] {
 /** A check on every kind of server: the worst answer, with the servers it is about. */
 function worstOf(rule: Rule, ctx: RuleContext, kinds: PortKind[]): RuleHit | null | undefined {
   const answers = kinds.map(({ config, d, hosts }) => ({
-    hit: rule.evaluate({ ...ctx, config, d }),
+    hit: rule.evaluate({ ...ctx, config, d, whole: ctx.config }),
     hosts,
   }));
   const hits = answers.flatMap(({ hit, hosts }) => (hit ? [{ hit, hosts }] : []));

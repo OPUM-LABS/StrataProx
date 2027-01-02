@@ -120,7 +120,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ],
     ...['security.acme-domain', 'migration.vsan', 'operations.gpu-iommu', 'backup.veeam'],
     ...['operations.nested-virt', 'live.versions', 'rooms.rack-full'],
-    ...['rooms.between', 'network.plug-fits', 'network.vlan-mixed'],
+    ...['rooms.between', 'network.plug-fits', 'network.plugged-nowhere', 'network.vlan-mixed'],
   ],
   /** Everything works, but slowly. */
   slow: [

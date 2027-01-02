@@ -24,3 +24,9 @@ export function useDraft(field: string, start = ''): [string, (text: string) => 
   );
   return [drafts.get(key) ?? start, set, () => set(start)];
 }
+
+/** Whether something was left typed there: then its form opens by itself. */
+export function useHasDraft(field: string): boolean {
+  const { activeId } = useLibraryIndex();
+  return drafts.has(`${activeId} ${field}`);
+}

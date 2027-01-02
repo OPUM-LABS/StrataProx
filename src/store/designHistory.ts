@@ -42,6 +42,8 @@ interface Edit {
   at: number;
   /** What exactly was changed, to take typing or counting up for one edit. */
   what: string;
+  /** A field was emptied: what is typed into it next belongs to the same edit, however late. */
+  emptied?: true;
   /** Everything before it was discarded with it: undoing brings all of it back. */
   all?: true;
 }
@@ -72,15 +74,19 @@ const KEPT_PROJECTS = 10;
 const AT_ONCE_MS = 50;
 const TYPING_MS = 1500;
 
+/** What a change says of itself, and not of the design: none of it ends the way back (round 30). */
+const OF_ITSELF = { name: '', named: undefined, seen: undefined, waitUntil: undefined, waitFor: undefined, sent: undefined, sentFor: undefined }; // prettier-ignore
 /** Without the time stamp, which every edit changes. */
 /** … and without the names of the project and of the change, which are changed on top of every page. */
 const plain = (key: string, v: unknown): unknown =>
   // What the guests add up to is counted anew by itself, whoever edits them.
   key === 'config.cluster' && v
     ? { ...(v as ProjectConfig['cluster']), compute: { ...(v as ProjectConfig['cluster']).compute, counted: null } } // prettier-ignore
-    : (key === 'config.meta' || key === 'change') && v
-      ? { ...(v as object), ...(key === 'change' ? {} : { updatedAt: '' }), name: '' }
-      : v;
+    : key === 'change' && v
+      ? { ...(v as object), ...OF_ITSELF }
+      : key === 'config.meta' && v
+        ? { ...(v as object), updatedAt: '', name: '' }
+        : v;
 /** A page that is loaded again has the fields in another order. */
 const same = (key: string, a: unknown, b: unknown): boolean =>
   a === b || stable(plain(key, a)) === stable(plain(key, b));
@@ -122,6 +128,15 @@ function places(a: unknown, b: unknown, at: string): string[] {
   );
 }
 
+/** One value of it became nothing, and nothing else changed. */
+function isEmptied(a: unknown, b: unknown): boolean {
+  const none = (v: unknown) => v === null || v === undefined || v === '';
+  const deep = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+  if (!deep(a) || !deep(b)) return none(b) && !none(a) && !deep(a);
+  const other = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => k !== 'updatedAt' && stable(a[k]) !== stable(b[k])); // prettier-ignore
+  return other.length === 1 && isEmptied(a[other[0]!], b[other[0]!]);
+}
+
 /** Two edits as one, in this order; parts that are as at the start are left out. */
 function joined(first: ReadonlyMap<string, Part>, then: ReadonlyMap<string, Part>) {
   const out = new Map(first);
@@ -131,9 +146,15 @@ function joined(first: ReadonlyMap<string, Part>, then: ReadonlyMap<string, Part
   return out;
 }
 
+/** Only who is watched by high availability was changed: that is chosen on a page of the design. */
+function isWatch({ before, after }: Part): boolean {
+  if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) return false; // prettier-ignore
+  const plainly = (list: unknown[]) => stable(list.map((g) => ({ ...(g as object), ha: null })));
+  return plainly(before) === plainly(after);
+}
 /** An edit of the design; the ticks of a deployment that runs meanwhile are none. */
 const isDesign = (parts: ReadonlyMap<string, Part>) =>
-  [...parts.keys()].some((k) => k.startsWith('config.') || k === 'riskAcceptances' || k === 'devices'); // prettier-ignore
+  [...parts].some(([k, p]) => k.startsWith('config.') || k === 'riskAcceptances' || k === 'devices' || (k === 'guests' && isWatch(p))); // prettier-ignore
 
 export function createDesignHistory(
   store: Store,
@@ -259,10 +280,16 @@ export function createDesignHistory(
       last.what = '';
     } else if (page && (reordered || isDesign(parts))) {
       const what = [...parts].flatMap(([k, p]) => places(p.before, p.after, k)).join('|');
-      if (last && last.what === what && at - last.at < TYPING_MS) {
+      const emptied = [...parts].some(([, p]) => isEmptied(p.before, p.after));
+      if (
+        last &&
+        last.what === what &&
+        (at - last.at < TYPING_MS || (last.emptied && last.at > 0))
+      ) {
         last.parts = joined(last.parts, parts);
         last.at = at;
-      } else done.push({ parts, step: page, at, what });
+        if (!emptied) delete last.emptied;
+      } else done.push({ parts, step: page, at, what, ...(emptied && { emptied }) });
       undone = [];
     } else {
       // From another page: what it touched has no way back any more.

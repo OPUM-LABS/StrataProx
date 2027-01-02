@@ -154,6 +154,9 @@ export const network = {
   'network.address-outside': {
     label: 'Devices are in their network',
     title: 'Device is outside its network',
+    titleRuns: 'A device is reached through the router',
+    detailRuns: (devices: string) =>
+      `${devices}. That works, and depends on the router: with it, the servers lose this device too. Leave its address as it is unless you plan to move it.`,
     titleFar: 'A device elsewhere has an address from here',
     detailFar: (devices: string) =>
       `${devices}: it stands at another site, but its address is one of a network of this cluster. The servers look for it here and do not find it. Enter the address it has over there.`,
@@ -325,6 +328,15 @@ export const network = {
     detail: (name: string) =>
       `It is to connect that network with the others, but nothing goes to Switch ${name}. Plug in one of its ports there (click a free port, “One more cable of a device”), or say under “Routed by” (Networks → Management) that nothing does: then one reaches the consoles only on site.`,
   },
+  'network.plugged-nowhere': {
+    label: 'Everything plugged in is in a network',
+    title: (n: number) =>
+      n === 1
+        ? 'A device is plugged in, and in no network'
+        : `${n} devices are plugged in, and in no network`,
+    detail:
+      'No VLAN is chosen for these ports, so the switch gives them what its maker has set. Click the port under Networking → Switches & cables and choose its VLAN.',
+  },
   'network.plug-fits': {
     label: 'Every cable fits its port',
     title: (n: number, onlyModules: boolean) =>
@@ -411,6 +423,8 @@ export const network = {
         'restarts it.',
         hosts.includes(',') ? 'restarts them.' : 'restarts it.',
       ),
+    stops: (sw: string) =>
+      `If ${sw} fails, the servers left have no majority any more: the whole cluster stands still, and nothing starts elsewhere.`,
     detailApart:
       'On these servers all cables of the link go to one switch, unlike on the others. If that switch fails, this traffic stops there. Plug one of the cables into another switch.',
   },
@@ -470,7 +484,7 @@ export const network = {
   },
   'network.mlag-without-lacp': {
     label: 'Two switches and the bonds agree',
-    title: 'Two switches without LACP',
+    title: 'Two switches that do not act as one',
     detail:
       'Connect each link of a bond to a different switch: the bond uses one at a time and changes over when a switch fails. If the switches can act as one (MLAG or stacking), LACP would use both links at once.',
   },

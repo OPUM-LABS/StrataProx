@@ -583,10 +583,12 @@ export const guests: Translation<typeof en> = {
       on: (nodes) => `auf ${nodes}`,
       hint: 'Fehlt es? In Proxmox VE: Speicher → ISO-Images → Von URL herunterladen, dann die Server neu lesen.',
       noServers: 'Das ISO wählst du, sobald die Server laufen und gelesen sind.',
+      driversByHand:
+        'Die Datei virtio-win.iso vom Fedora-Projekt, da wo sie liegt: z. B. local:iso/virtio-win.iso',
       byHand: 'Oder schreib, wo sie liegt',
       byHandHint:
         'Speicher, `:iso/` und der Name der Datei, z. B. local:iso/windows-server-2025.iso',
-      driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt.',
+      driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso',
       unread:
         'Noch kein Server hat gesagt, welche ISO-Dateien es gibt. Leg die Datei auf einen: Klick in Proxmox VE auf einen Server, dann auf seinen Speicher „local“ → ISO-Images → Hochladen oder Von URL herunterladen. Dann lies die Server neu und wähl sie hier.',
     },
@@ -637,6 +639,7 @@ export const guests: Translation<typeof en> = {
     create: { app: 'Jetzt anlegen', commands: 'Befehle zeigen' },
     on: (node, running) => `${node}, ${running ? 'läuft' : 'aus'}`,
     changeServer: (host) => `Den Befehl zeigen (auf ${host})`,
+    diskMoved: 'Die Disk ist verschoben',
     takeValues: 'Werte übernehmen',
     inChange: (name) =>
       `Geändert in „${name}“: Der Server hat es noch nicht. Die Befehle dafür stehen unten.`,
@@ -711,7 +714,8 @@ export const guests: Translation<typeof en> = {
     downNow: (hosts) => `ohne ${hosts}, zurzeit aus`,
     diskFree: (tb) => `${tb} frei`,
     diskOf: (tb) => `${tb} insgesamt; der Rest ist die Reserve für Ausfälle und Wachstum`,
-    realComes: (tb) => `${tb} mehr geplant`,
+    realComes: (tb, now) =>
+      `${tb} mehr geplant; die Disks derer, die da sind, können bis ${now} wachsen`,
     noRoom: (names) =>
       `Haben so, wie es jetzt ist, nirgends Platz: ${names}. Die Seite jeder VM sagt, was fehlt.`,
     realFull: (id, percent) => `${id} ist laut letztem Lesen zu ${percent} % voll`,
@@ -816,6 +820,8 @@ export const guests: Translation<typeof en> = {
       read
         ? `Leer, weil die Server es nicht gesagt haben: ${columns}. ${connected ? 'Die Verbindung liest noch mit einem älteren Skript.' : 'Lies sie mit dem aktuellen Skript neu.'}`
         : `Leer, weil die Server noch nicht gelesen wurden: ${columns}.`,
+    emptyPlanned: (columns) =>
+      `Leer, weil diese Gäste erst geplant und noch auf keinem Server sind: ${columns}.`,
     emptyRenew: 'Die Verbindung neu einrichten',
     emptyRead: 'Die Server lesen',
     open: 'Gäste vergleichen',
@@ -1015,6 +1021,8 @@ export const guests: Translation<typeof en> = {
       unread: 'Auf den bisher gelesenen Servern nicht gefunden',
     },
     differences: {
+      storage: (plan, was) =>
+        `Speicher: ${plan || 'der erste'} im Projekt, bisher ${was || 'der erste'} auf dem Server. Die Disk zu verschieben ist ein eigener Schritt, und kein Lesen sagt, wo sie liegt.`,
       other: (name) => `Diese ID gehört auf den Servern einem anderen Gast: ${name}.`,
       name: (real) => `Dort heisst er ${real}.`,
       cores: (plan, real) => `Kerne: ${plan} im Projekt, ${real} auf dem Server.`,

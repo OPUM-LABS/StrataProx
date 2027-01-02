@@ -25,6 +25,8 @@ export type RuleTexts = Messages['rules'];
 
 export interface RuleContext {
   config: ProjectConfig;
+  /** The servers as they are, where `config` is that of one kind of them (`ports`). */
+  whole?: ProjectConfig;
   /** The cluster as it runs, while the design has a change of it; undefined = nobody knows. */
   before?: ProjectConfig | undefined;
   d: Derived;

@@ -1229,7 +1229,7 @@ function Node({
           <FrontStrip front={n.front} failed={n.failed} shade={diskShade} works={works} disks />
         )}
         {lit && n.light && <Lamp light={n.light} />}
-        {n.ports.map((p) => {
+        {n.ports.map((p, i) => {
           // The name when it fits between its neighbours, else just a port in the lane's colour
           // (the rows of the card name every port anyway).
           const spacing = n.ports.length > 1 ? n.ports[1]!.x - n.ports[0]!.x : n.w;
@@ -1238,7 +1238,7 @@ function Node({
           const w = named ? full : 11;
           return (
             <g
-              key={p.label}
+              key={`${i} ${p.label}`}
               {...(p.link && { 'data-part': portKey(n.id, p.link) })}
               className={`transition-opacity duration-300 ${shade(p, p.link && portKey(n.id, p.link))}`}
             >

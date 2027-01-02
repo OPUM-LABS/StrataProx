@@ -1,4 +1,5 @@
-import { leftToOrder } from '../../lib/orderOfChange.ts';
+import { leftToOrder, orderOfChange } from '../../lib/orderOfChange.ts';
+import { withoutOnTheWay } from '../../lib/ordered.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useAccess } from '../../store/access.ts';
 import {
@@ -54,8 +55,10 @@ export function PassOnCard() {
   const lines = (l: Locale) =>
     change
       ? leftToOrder(change, project, l, true)
-      : billOfMaterials(builtConfig(config, project), network, l, { forSales: true });
+      : withoutOnTheWay(billOfMaterials(builtConfig(config, project), network, l, { forSales: true }), project); // prettier-ignore
   const wanted = toOrder(lines(ui));
+  /** Part of it is ordered: its files say so in their names, or both lists look the same. */
+  const rest = change !== undefined && leftToOrder(change, project, ui).length < orderOfChange(change, project, ui).length; // prettier-ignore
 
   return (
     <FormSection id="plan-pass" title={p.title} description={p.text}>
@@ -95,7 +98,7 @@ export function PassOnCard() {
           {to === 'sales' && (
             <>
               <p className="text-sm">{p.salesText}</p>
-              <OrderDownloads lines={lines} />
+              <OrderDownloads lines={lines} rest={rest} about={change?.name ?? ''} />
               <p className="text-sm">
                 {wanted.some((l) => l.open) &&
                   `${p.salesOpen(wanted.filter((l) => l.open).length)} `}

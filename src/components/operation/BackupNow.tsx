@@ -9,6 +9,7 @@ import { MayRun, RunStep } from '../guided/RunStep.tsx';
 import { RoundJobContext, useRoundJob } from '../guided/roundJob.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { StepText } from '../ui/StepText.tsx';
@@ -40,13 +41,17 @@ export function BackupNow({
   );
   /** Of whom one was just made. */
   const [done, setDone] = useState<number | null>(null);
+  const [made, setMade] = useState<readonly number[]>([]);
   const runs = useMemo(
     () => runningState({ config, servers, change, asRuns }).config,
     [config, servers, change, asRuns],
   );
   const jobs = useRoundJob(
     ['backups'],
-    (job) => setDone(job.guest ?? null),
+    (job) => {
+      setDone(job.guest ?? null);
+      if (job.guest !== undefined) setMade((all) => [...all, job.guest!]);
+    },
     (job) => job.kind === 'backups' && job.step === 'save',
   );
   const running = jobs.job?.kind === 'backups' && jobs.job.step === 'save' && jobs.job.result === null ? jobs.job : null; // prettier-ignore
@@ -55,6 +60,8 @@ export function BackupNow({
     const name = guests.find((g) => g.id === id)?.name;
     return name ? `${name} (${id})` : String(id);
   };
+  /** The next one without a good backup: four of them were four searches in a list (round 31). */
+  const next = cover.find((c) => !made.includes(c.guest.id) && (c.worth === 'none' || c.missed || c.worth === 'damaged')); // prettier-ignore
   const guest = guests.find((g) => g.id === chosen);
   const way = backupNowWay(runs, servers, chosen);
   const node = serverUpdates(runs, servers).find((s) => s.host === guest?.node)?.node;
@@ -75,6 +82,17 @@ export function BackupNow({
       {done !== null && (
         <div role="status">
           <Banner tone="success" title={t.done(called(done))} onDismiss={() => setDone(null)}>
+            {next && (
+              <Button
+                className="mr-2"
+                onClick={() => {
+                  setChosen(next.guest.id);
+                  setDone(null);
+                }}
+              >
+                {t.next(called(next.guest.id))}
+              </Button>
+            )}
             <ReadLine primary />
           </Banner>
         </div>

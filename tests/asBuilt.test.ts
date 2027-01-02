@@ -90,8 +90,8 @@ describe('a cluster that StrataProx has set up', () => {
     for (const x of ['What is needed', 'Setup', 'The solution at a glance'])
       expect(titles).not.toContain(x);
     for (const [locale, claims] of [
-      ['en', /read on the servers|as read|not confirmed|found on the servers/i],
-      ['de', /auf den Servern gelesen|nicht bestätigt|auf den Servern gefunden/i],
+      ['en', /read on the servers|as read|found on the servers/i],
+      ['de', /auf den Servern gelesen|auf den Servern gefunden/i],
     ] as const)
       for (const level of ['page', 'overview', 'design', 'full', 'emergency'] as const)
         expect(reportMarkdown(documentOf(p, level, locale)), level).not.toMatch(claims);

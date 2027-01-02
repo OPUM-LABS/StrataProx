@@ -34,6 +34,9 @@ export const moves: Translation<typeof en> = {
       rest: 'Die anderen',
       last: 'Altes abschalten',
     },
+    halfway: (name) => `Zuerst: ${name} steht still`,
+    halfwayText:
+      'Sie ist auf der alten Plattform aus und läuft hier noch nicht. Mach ihre Schritte fertig, oder starte die alte wieder.',
     now: {
       list: [
         'Als Nächstes: die Liste deiner VMs holen',
@@ -115,7 +118,25 @@ export const moves: Translation<typeof en> = {
     onlyAdmin: 'Wer StrataProx verwaltet, kann sie auch direkt holen lassen.',
   },
   progress: (over, all, confirmed) =>
-    `${over} von ${all} sind umgezogen, ${confirmed} davon bestätigt`,
+    `${over} von ${all} ${over === 1 ? 'ist' : 'sind'} umgezogen, ${confirmed} davon bestätigt`,
+  space: {
+    well: (comes, free) => `Es passt: ${comes} kommen noch, ${free} sind dafür frei`,
+    thin: (comes, free) =>
+      `Es passt nur, solange die Disks nicht voll werden: ${comes} kommen noch, ${free} sind dafür frei`,
+    over: (comes, free) =>
+      `Es passt, aber zu knapp: ${comes} kommen noch, ${free} sind dafür frei. Fällt dann eine Disk oder ein Server aus, finden seine Daten keinen Platz`,
+    full: (comes, free) => `Es passt nicht: ${comes} kommen noch, ${free} sind dafür frei`,
+    servers: (id, total, limit, used, promised) =>
+      `${id} fasst laut den Servern ${total} und soll höchstens ${limit} halten, damit die Daten einer ausgefallenen Disk oder eines Servers noch Platz finden. Die Disks der Gäste, die da sind, können bis ${promised} wachsen; geschrieben sind davon ${used}.`,
+    design: (total, limit, used) =>
+      `Laut Planung fasst der Speicher ${total} und soll höchstens ${limit} halten. Die Disks der Gäste, die da oder geplant sind, brauchen ${used}. Sind die Server gelesen, zählen ihre Zahlen.`,
+    comes: (moves, rest) =>
+      `Es kommen: ${moves} von den VMs unten und ${rest} von Gästen, die geplant sind oder die noch kein Lesen gesehen hat.`,
+    differs: (id, real, design) =>
+      `Laut den Servern fasst ${id} ${real}, die Planung errechnet ${design}. Finde heraus, was stimmt, bevor du etwas umziehst: „ceph df“ auf einem Server und die Disks unter Planung → Speicher.`,
+  },
+  unread: (names) =>
+    `Seit dem letzten Lesen hierher umgezogen und darum unten nicht dabei: ${names}`,
   back: (n) => (n === 1 ? '1 ging zurück' : `${n} gingen zurück`),
   list: {
     title: 'Welche VMs?',
@@ -232,6 +253,9 @@ export const moves: Translation<typeof en> = {
     numbers: 'Nur Zahlen, mit einem Leerschlag dazwischen.',
     networkHint: (old) => (old ? `Sie war in „${old}“.` : 'Wie eine Portgruppe.'),
     networkFirst: 'das erste',
+    mac: 'MAC-Adresse seiner Netzwerkkarte',
+    macHint:
+      'Nur wenn etwas daran hängt, etwa eine Lizenz. Sie steht in den Einstellungen der alten VM.',
     keepMac: 'MAC-Adresse behalten',
     usb: 'Ein USB-Gerät hängt daran',
     dc: 'Ein Domänencontroller',
@@ -296,10 +320,18 @@ export const moves: Translation<typeof en> = {
       short: 'System nicht bekannt',
       text: 'Trag oben in den Angaben ein, welches System darin läuft: Windows braucht mehr Schritte als Linux.',
     },
+    address: {
+      short: 'Adresse aus einem anderen Netz',
+      text: 'Ihre Adresse liegt nicht im Bereich des Netzes, das für sie gewählt ist. Bekommt sie dort die alte Adresse wieder, erreicht sie niemand: Wähl das Netz, zu dem die Adresse gehört, oder plane eine neue Adresse und ein neues Gateway.',
+    },
     size: { short: 'Grösse nicht bekannt', text: 'Ohne ihre Grösse gibt es keine Zeit.' },
   },
-  room: (host, free) => `Nimm ${host}: Dort ist am meisten RAM frei, ${free}.`,
+  room: (host, free) =>
+    `Nimm ${host}: Mit den VMs, die vor ihr an der Reihe sind, ist dort am meisten RAM frei, ${free}.`,
   how: {
+    oldAgain:
+      'Sie ist auf der alten Plattform aus und läuft hier noch nicht. Mach mit dem nächsten Schritt weiter, oder starte dort die alte wieder und sag es hier.',
+    oldRuns: 'Die alte läuft wieder',
     where: 'Wo tippe ich das ein?',
     whereText: (host) =>
       `1. Öffne die Weboberfläche eines Proxmox-VE-Servers${host ? `: https://${host}:8006` : ''}
@@ -457,12 +489,12 @@ ${o.tpm ? '- Gib ihr vor dem Start ein leeres TPM: „Hardware“ → Hinzufüge
       'Du kannst immer zurück. Was hier seit dem Umzug geändert wurde, geht nicht mit: Kopier es vorher hinüber.',
     goBackText: {
       vmware: `1. Schalte die VM hier aus, mit den Befehlen unten.
-2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist.
+2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist. Hängt sie, wird sie nach zwei Minuten hart ausgeschaltet; was darin nicht gespeichert war, ist weg.
 3. Starte die alte in VMware.
 4. Kein Netz dort? Dann fehlen die VMware Tools: Installiere sie über ihr Menü neu, das braucht kein Netz.
 5. Startet sie gar nicht, hol das letzte Backup zurück.`,
       hyperv: `1. Schalte die VM hier aus, mit den Befehlen unten.
-2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist.
+2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist. Hängt sie, wird sie nach zwei Minuten hart ausgeschaltet; was darin nicht gespeichert war, ist weg.
 3. Starte die alte in Hyper-V. Sie hat ihre Adresse noch.
 4. Bei einem Failover-Cluster: Gib ihr die Rolle zurück (Rollen → Rolle konfigurieren → Virtueller Computer). Hatte sie ein Replikat? Schalte auch das wieder ein.
 5. Startet sie gar nicht, hol das letzte Backup zurück.`,

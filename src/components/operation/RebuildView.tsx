@@ -1,3 +1,4 @@
+import { MovedUnread } from '../moves/MovedUnread.tsx';
 import { guestCover } from '../../engine/guestCover.ts';
 import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -177,6 +178,7 @@ export function RebuildView({
           {common.backTo(output.operation.loss)}
         </Button>
       </header>
+      <MovedUnread />
 
       <StepGuide
         title={t.guide}

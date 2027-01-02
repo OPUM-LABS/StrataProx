@@ -107,14 +107,10 @@ export function testId(config: ProjectConfig, servers: Servers, guests: readonly
   return id;
 }
 
-/** The server with the most free RAM, and whether that is enough for the copy. */
-export function roomiest(
-  config: ProjectConfig,
-  servers: Servers,
-  memoryGb: number,
-): { host: string; fits: boolean | null; freeGb: number | null } {
+/** What each server that was read has free; null = it does not say how much it has. */
+export function freeRam(config: ProjectConfig, servers: Servers): { host: string; free: number | null }[] { // prettier-ignore
   const running = (readGuests(config, servers)?.guests ?? []).filter((g) => g.running);
-  const list = Object.values(currentReads(servers)).map((f) => ({
+  return Object.values(currentReads(servers)).map((f) => ({
     host: f.host,
     free:
       f.memGib === null
@@ -122,7 +118,15 @@ export function roomiest(
         : f.memGib * RAM_USABLE -
           running.filter((g) => g.node === f.host).reduce((n, g) => n + g.memoryGb, 0),
   }));
-  const best = list.sort((a, b) => (b.free ?? -Infinity) - (a.free ?? -Infinity))[0];
+}
+
+/** The server with the most free RAM, and whether that is enough for the copy. */
+export function roomiest(
+  config: ProjectConfig,
+  servers: Servers,
+  memoryGb: number,
+): { host: string; fits: boolean | null; freeGb: number | null } {
+  const best = freeRam(config, servers).sort((a, b) => (b.free ?? -Infinity) - (a.free ?? -Infinity))[0];
   if (!best) return { host: '', fits: null, freeGb: null };
   return {
     host: best.host,

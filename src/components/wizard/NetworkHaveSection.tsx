@@ -575,9 +575,10 @@ function OfVms() {
             {/* prettier-ignore */}
           </li>
         )}
-        {onSdn
-          ? sdn.vnets.map((v, i) => <VnetLine key={i} index={i} vnet={v} />)
-          : further.map((v, i) => <VlanLine key={i} index={i} network={v} />)}
+        {onSdn && sdn.vnets.map((v, i) => <VnetLine key={`vnet:${i}`} index={i} vnet={v} />)}
+        {further.map((v, i) => (
+          <VlanLine key={`vlan:${i}`} index={onSdn ? sdn.vnets.length + i : i} network={v} />
+        ))}
       </ul>
       {!full && (
         <Button

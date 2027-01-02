@@ -149,7 +149,7 @@ describe('an imported cluster beside its own design', () => {
 
   it('says what it does not compare', () => {
     expect(verifyServers(design, planNetwork(design), read()).notCompared).toEqual(
-      expect.arrayContaining(['bondMode', 'firewall', 'backupJob']),
+      expect.arrayContaining(['bondMode', 'firewall']),
     );
   });
 });

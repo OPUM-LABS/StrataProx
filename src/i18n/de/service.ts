@@ -38,8 +38,8 @@ export const service: Translation<typeof en> = {
       unsent: (name) => `Die letzte Nachricht kam nicht an: ${name}`,
       today: (n) =>
         n === 1
-          ? 'Das letzte Lesen fand etwas, das heute zu tun ist'
-          : `Das letzte Lesen fand ${n} Dinge, die heute zu tun sind`,
+          ? 'Das letzte Lesen fand etwas, das jemand ansehen muss'
+          : `Das letzte Lesen fand ${n} Dinge, die jemand ansehen muss`,
       toToday: 'Zu „Heute“',
       email: 'E-Mail',
       unsentText: 'StrataProx versucht es nach dem nächsten nächtlichen Lesen wieder.',
@@ -281,7 +281,7 @@ export const service: Translation<typeof en> = {
     script: 'Lesen erlauben',
     checking: 'Wird geprüft …',
     connectText:
-      'StrataProx meldet sich einmal mit dem Root-Passwort an und hinterlässt zwei Dinge auf dem Server: das Sammelskript und einen Schlüssel, der nur das Sammelskript starten kann. Danach liest es ohne Passwort, auch jede Nacht. Das Passwort wird nirgends aufbewahrt. In einem Cluster reicht ein Server.',
+      'StrataProx meldet sich einmal mit dem Root-Passwort an und hinterlässt zwei Dinge auf dem Server: das Sammelskript und einen Schlüssel, der nur das Sammelskript starten kann. Danach liest es ohne Passwort, auch jede Nacht. Das Passwort wird nirgends aufbewahrt. In einem Cluster reicht ein Server, um alle zu lesen; ein zweiter hilft an dem Tag, an dem der erste ausfällt.',
     compareOn: 'Zum Vergleichen auf der Konsole des Servers ausführen:',
     connectGo: 'Verbinden und lesen',
     byHand: 'Oder selbst einen Block auf dem Server ausführen',
@@ -670,7 +670,8 @@ export const service: Translation<typeof en> = {
         switches: 'die Switch-Ports, eingestellt wie im Plan, oder jemanden, der das macht',
         keys: 'einen Subscription-Schlüssel für jeden Server',
         mail: 'Name und Login deines Mailservers',
-        backup: 'den Backup-Server, mit installiertem Proxmox Backup Server',
+        backup:
+          'den Backup-Server, mit installiertem Proxmox Backup Server; er kann auch später kommen',
         qdevice: 'die Maschine für das QDevice, mit Debian und SSH',
         passphrase: 'eine Passphrase für diese Bereitstellung, die du unten wählst',
       },
@@ -1538,7 +1539,8 @@ export const service: Translation<typeof en> = {
       confirm: 'Bereitstellung beenden? Ihr Schlüssel und die Ausgabe aller Läufe werden gelöscht.',
       running: (hosts) =>
         `Auf ${hosts} gilt noch ein Skript als laufend. Wurde der Server neu installiert oder gibt es ihn nicht mehr, antwortet er nie mehr: Das Beenden der Bereitstellung hört auf, auf ihn zu warten.`,
-      confirmOpen: (steps) => `Noch offen, und von da an von Hand:\n${steps}`,
+      confirmOpen: (steps) =>
+        `Noch offen, und von da an von Hand:\n${steps}\n\nFehlt dafür etwas, etwa der Backup-Server? Lass die Bereitstellung offen, bis er da ist: Dann macht StrataProx sie.`,
       confirmRunning: (hosts) =>
         `Bereitstellung beenden? Auf ${hosts} gilt noch ein Skript als laufend; StrataProx verfolgt es nicht mehr, und läuft es dort noch, kann es abbrechen, wenn der Schlüssel entfernt wird. Der Schlüssel und die Ausgabe aller Läufe werden gelöscht.`,
       left: (hosts) =>

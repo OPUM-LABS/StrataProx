@@ -8,6 +8,7 @@ import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { notThere } from './notThere.ts';
 import { networkSwitches } from '../model/switches.ts';
 import type { Guest } from '../model/guests.ts';
+import type { BackupSolution } from '../model/schema.ts';
 
 export interface OnServers {
   config: ProjectConfig;
@@ -27,15 +28,19 @@ export function onServers(
   guests: readonly Guest[] = [],
 ): OnServers {
   if (!config.meta.running) return { config, plan };
-  const { bridges, storages } = notThere(config, plan, servers);
+  const { bridges, storages, backupServer } = notThere(config, plan, servers);
   const whom = Object.fromEntries([...bridges].map((b) => [b, guestsOnBridge(servers, guests, b)]));
   const less = [...bridges].reduce(removeBridge, config);
   // Nor can a storage fail that nobody has set up.
   const real =
-    storages.size === 0
+    storages.size === 0 && !backupServer
       ? less
       : {
           ...less,
+          // A backup server no server knows has saved nothing (round 30).
+          ...(backupServer && {
+            backup: { ...less.backup, solution: withoutPbs(less.backup.solution) },
+          }),
           storage: {
             ...less.storage,
             extra: less.storage.extra.filter((e) => !storages.has(e.id)),
@@ -43,6 +48,12 @@ export function onServers(
         };
   return real === config ? { config, plan } : { config: real, plan: planNetwork(real), whom };
 }
+
+const withoutPbs = (s: BackupSolution) =>
+  (s
+    .split('+')
+    .filter((x) => x !== 'pbs')
+    .join('+') || 'none') as BackupSolution;
 
 /** The guests with a network card on this bridge, as read, else as planned. */
 export function guestsOnBridge(

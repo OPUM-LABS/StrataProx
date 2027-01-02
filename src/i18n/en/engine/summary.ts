@@ -22,6 +22,7 @@ export const summary = {
     windows: 'Windows Server',
     plannedLoad: 'Planned load',
     job: (id: string) => `Backup job ${id}`,
+    ha: 'High availability',
     guestRam: 'Guest RAM',
     vcpuRatio: 'vCPU per core',
     pve: 'Proxmox VE',

@@ -1179,7 +1179,7 @@ export const projects: Translation<typeof en> = {
     toEnd: 'Zu „Bereitstellung beenden“',
     inUseAlready: 'Er ist schon in Betrieb',
     inUseConfirm:
-      'Ist alles eingerichtet und der Cluster in Betrieb?\n\nDie Schritte der Bereitstellung werden dann abgehakt, und die Planung ändert sich nur noch mit einer Änderung. Auf den Servern passiert nichts.',
+      'Ist alles eingerichtet und der Cluster in Betrieb?\n\nDie Schritte der Bereitstellung werden dann abgehakt, und die Planung ändert sich nur noch mit einer Änderung. „Was sich geändert hat“ und das Rückgängigmachen beginnen neu. Auf den Servern passiert nichts.',
     firstDeploy: 'Sobald der Cluster eingerichtet ist. Bis dahin bearbeite die Planung.',
     editDesign: 'Die Planung bearbeiten',
     kinds: {
@@ -1233,6 +1233,8 @@ export const projects: Translation<typeof en> = {
     paused: {
       while: (name) =>
         `„${name}“ wartet so lange und geht dort weiter, wo sie steht, sobald die Reparatur abgeschlossen oder abgebrochen ist.`,
+      first: (name, server) =>
+        `„${name}“ ist offen und würde warten.${server ? ' Bring sie zuerst zu Ende, wenn du kannst: Bis der Server zurück ist, hat der Cluster keine Reserve, und die Schritte dieser Reparatur erwarten einen gesunden.' : ' Die Schritte dieser Reparatur erwarten einen gesunden Cluster.'} Trotzdem jetzt damit beginnen?`,
       waits: (name) => `„${name}“ wartet`,
       goesOn:
         'Sie geht von selbst dort weiter, wo sie steht, sobald diese Reparatur abgeschlossen oder abgebrochen ist.',
@@ -1292,6 +1294,10 @@ export const projects: Translation<typeof en> = {
     finish: 'Änderung abschliessen',
     finishOut: (host) =>
       `${host} ist noch für die Wartung draussen, und seine Gäste sind auf anderen Servern.`,
+    finishUnseen:
+      'Kein Lesen hat gezeigt, dass diese Schritte gemacht sind. Hast du sie gemacht, und hat der letzte Befehl gezeigt, was er soll?',
+    finishByHand:
+      'Diese Schritte kann kein Lesen sehen. Hast du sie gemacht, und hat der letzte Befehl gezeigt, was er soll?',
     finishConfirm:
       'Die Änderung abschliessen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
     finishDiffers: 'Wie zuletzt gelesen, sind die Server noch nicht wie geplant:',
@@ -1310,7 +1316,7 @@ export const projects: Translation<typeof en> = {
     cancelSent: (n) =>
       `${n === 1 ? '1 Zeile ist' : `${n} Zeilen sind`} dafür bestellt, und das Abbrechen storniert keine Bestellung. StrataProx behält sie im Verlauf, und die nächste Änderung beginnt damit.`,
     cancelConfirm:
-      'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
+      'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen. Hast du schon einen seiner Befehle ausgeführt? Dann hak den Schritt zuerst ab, sonst weiss es niemand.',
     cancelPrepared:
       'Sie steht wieder bei den vorbereiteten Änderungen, mit allem, was seither bearbeitet wurde.',
     cancelDropped: (guests) => `Seither geplant, das entfällt: ${guests}`,
@@ -1379,6 +1385,10 @@ export const projects: Translation<typeof en> = {
       backups: 'Backups',
       health: 'Gesundheit',
       target: 'Gegen das Ziel',
+      notSince: 'Seit Beginn dieser Änderung wurden die Server nicht gelesen: Lies sie neu.',
+      unseen: (steps) =>
+        `Kein Lesen hat gezeigt, dass diese gemacht sind; sie gelten, weil jemand sie abgehakt hat: ${steps}. Schau selbst nach.`,
+      byHand: (steps) => `Kein Lesen kann diese sehen, sie sind von Hand abgehakt: ${steps}.`,
       asTarget: 'Alles, was gelesen wurde, ist so, wie das Ziel sagt.',
       earlier: 'Schon vor dieser Änderung anders',
       ticked: (n) => (n === 1 ? 'Ein Schritt ist abgehakt' : `${n} Schritte sind abgehakt`),
@@ -1391,8 +1401,11 @@ export const projects: Translation<typeof en> = {
       title: 'Abgeschlossene Änderungen',
       text: 'Sie stehen auch in der technischen und der vollständigen Dokumentation.',
       note: 'Notiz',
+      undoNow: 'Die gemachten Schritte sind noch auf den Servern.',
       undo: 'Das nimmt es auf den Servern zurück:',
       settled: 'Ist erledigt',
+      asBefore: 'Das letzte Lesen zeigt die Server wie vorher: Davon ist nichts mehr übrig.',
+      notAsBefore: 'Das letzte Lesen zeigt, dass es auf den Servern noch gemacht ist.',
       putBack: 'Das letzte Lesen zeigt jede Disk wieder in Ceph: Davon ist nichts mehr offen.',
       notBack: 'Das letzte Lesen zeigt, dass noch eine Disk draussen ist.',
       notSettled: 'Doch nicht erledigt',

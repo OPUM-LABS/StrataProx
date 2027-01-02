@@ -1,3 +1,5 @@
+import { omit } from '../lib/omit.ts';
+import { networkCalled } from './guestGuide.ts';
 import type { GuestNetwork } from './guestGuide.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -80,10 +82,16 @@ export function markSeen(
 export const planAgain = (guest: Guest): Guest => ({ ...guest, seen: false });
 
 /** What the server says about the guest goes into the project; the rest stays. */
-export function takeLiveValues(guest: Guest, live: LiveGuest): Guest {
+export function takeLiveValues(
+  guest: Guest,
+  live: LiveGuest,
+  /** Those of the design, which have names of their own. */
+  networks: readonly GuestNetwork[] = [],
+): Guest {
   const real = adoptGuest(live);
   return {
-    ...guest,
+    ...omit(guest, 'storageWas'),
+    ...(guest.storageWas !== undefined && { storage: guest.storageWas }),
     name: real.name,
     cores: real.cores,
     memoryGb: real.memoryGb,
@@ -91,6 +99,48 @@ export function takeLiveValues(guest: Guest, live: LiveGuest): Guest {
     // 0 = the server does not say.
     diskGb: live.diskGb > 0 ? real.diskGb : guest.diskGb,
     pool: real.pool,
+    ...netsAsLive(guest, live, networks),
+    // It was offered, and did nothing (round 30).
+    ...(live.check ? { ha: live.check.ha } : {}),
+  };
+}
+
+/**
+ * A guest that is on the servers gets another storage in the project: its disk does not move by that.
+ * Until round 31 it “matched” all the same, and the papers said it lay where nobody had put it.
+ */
+export function withDiskKept(now: Guest, was: Guest | undefined): Guest {
+  if (!was || !wasThere(was) || now.draft) return now;
+  // Somebody has said that it was moved.
+  if (was.storageWas !== undefined && now.storageWas === undefined && now.storage === was.storage) return now; // prettier-ignore
+  const real = was.storageWas ?? was.storage;
+  return now.storage === real ? omit(now, 'storageWas') : { ...now, storageWas: real };
+}
+/** As they lie on the servers now, for whatever speaks of today. */
+export const asTheyLie = (guests: readonly Guest[]): Guest[] =>
+  guests.map((g) => (g.storageWas === undefined ? g : { ...omit(g, 'storageWas'), storage: g.storageWas })); // prettier-ignore
+
+/** The networks as the server has them: by the same names the design gives them. */
+function netsAsLive(
+  guest: Guest,
+  live: LiveGuest,
+  networks: readonly GuestNetwork[],
+): Pick<Guest, 'network' | 'nets'> {
+  const real = live.check?.nets;
+  if (!real?.length) return { network: guest.network, nets: guest.nets };
+  const id = (i: number, was: string): string => {
+    const n = real[i];
+    if (!n) return was;
+    // As it is where the design says the same already.
+    const now = was ? networkCalled(networks, was) : null;
+    const is = (x: GuestNetwork) => (x.bridge === n.bridge && x.tag === n.tag) || (x.wire?.bridge === n.bridge && x.wire.tag === n.tag); // prettier-ignore
+    if (now && is(now)) return was;
+    const known = networks.find(is);
+    return known ? known.id : n.tag === null ? n.bridge : `${n.bridge} VLAN ${n.tag}`;
+  };
+  return {
+    network: id(0, guest.network),
+    nets: guest.nets.map((x, i) => ({ ...x, network: id(i + 1, x.network) })),
   };
 }
 

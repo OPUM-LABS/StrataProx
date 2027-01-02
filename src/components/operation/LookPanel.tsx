@@ -1,3 +1,4 @@
+import { useProject } from '../../store/projectStore.ts';
 import {
   ChevronRight,
   CircleCheck,
@@ -40,11 +41,15 @@ export function LookPanel() {
   const { activeId } = useLibraryIndex();
   const looked = useLook(activeId);
   const result = useLookResult();
-  const way = useLookWay();
+  const way0 = useLookWay();
   const canEdit = useMayEdit();
-  if (!way.service || !canEdit) return null;
-  const { cluster } = way;
-  const ask = () => cluster && void lookNow(activeId, () => lookAt(cluster.id));
+  const { cluster } = way0;
+  const nodes = useProject((s) => s.config.cluster.nodeCount);
+  const ask = async () => {
+    // Over each server StrataProx is connected to, until one of them answers.
+    for (const way of cluster ? [cluster, ...way0.others] : [])
+      if (await lookNow(activeId, () => lookAt(way.id))) return;
+  };
   const said = looked.problem;
   const { kinds } = T.service.reading;
   const why =
@@ -62,6 +67,7 @@ export function LookPanel() {
                 said === 'notFound'
                 ? t.notConnected
                 : T.service.failures[said as ServiceFailure['code']];
+  if (!way0.service || !canEdit) return null;
   const time = result && new Date(result.at).toLocaleTimeString(dates, { timeStyle: 'medium' });
   return (
     <div className="flex flex-col gap-3">
@@ -72,7 +78,7 @@ export function LookPanel() {
             icon={<RefreshCw className="h-4 w-4" aria-hidden />}
             busy={looked.busy}
             disabled={looked.busy}
-            onClick={ask}
+            onClick={() => void ask()}
           >
             {result ? t.again : t.look}
           </Button>
@@ -92,6 +98,18 @@ export function LookPanel() {
           {looked.busy ? t.asks : result ? t.at(time!) : cluster ? t.text : ''}
         </span>
       </div>
+      {isAdmin && cluster && way0.others.length === 0 && nodes > 1 && (
+        <p className="max-w-prose text-sm">
+          {t.oneWay(cluster.address)}{' '}
+          <button
+            type="button"
+            className={`${link} cursor-pointer`}
+            onClick={() => goToPart('connected-servers')}
+          >
+            {T.service.reads.connections}
+          </button>
+        </p>
+      )}
       {why && !looked.busy && (
         <div role="alert" className="text-sm text-red-700 dark:text-red-400">
           <p>

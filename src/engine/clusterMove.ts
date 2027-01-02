@@ -1,3 +1,4 @@
+import { guestVlans } from './guestVlans.ts';
 import { freeSpace } from './guestRoom.ts';
 import type { FitLink } from '../lib/customerFit.ts';
 import { containsIp } from '../lib/ipv4.ts';
@@ -38,13 +39,14 @@ interface Net extends GuestNetwork {
 }
 /** The networks of a cluster with their subnets, as far as the design knows them. */
 function netsIn(config: ProjectConfig, plan: NetworkPlan): Net[] {
-  const { sdn, guestVlans = [], stack } = config.network;
+  const { sdn, stack } = config.network;
+  const beside = guestVlans(config);
   const vm = guestNetwork(config);
   return guestNetworks(config, plan).map((n) => ({
     ...n,
     subnet:
       (stack === 'sdn' ? sdn.vnets.find((v) => v.id === n.id)?.subnet : undefined) ??
-      guestVlans.find((v) => v.vlan === n.tag)?.subnet ??
+      beside.find((v) => v.vlan === n.tag)?.subnet ??
       (n.tag !== null && n.tag === vm.id ? vm.subnet : ''),
   }));
 }

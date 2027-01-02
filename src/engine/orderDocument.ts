@@ -68,6 +68,7 @@ export function orderGaps(config: ProjectConfig, locale: Locale): string[] {
 /** The top of the order as rows for a table: whom it is for, and what is open. */
 export const orderHead = (d: OrderDocument): string[][] => [
   ...d.facts.map(([k, v]) => [k, v]),
+  [MESSAGES[d.locale].engine.bom.document.prices, d.money],
   ...d.open.map((x) => [MESSAGES[d.locale].engine.bom.document.open, x]),
 ];
 

@@ -31,7 +31,7 @@ export function unfinished(p: Of): Unfinished[] {
   return [
     ...strays.map((x) => ({ kind: 'strays', strays: x }) as const),
     ...(host ? [{ kind: 'leaves', host } as const] : []),
-    ...open.flatMap((h) => (h.left ? [{ kind: 'left', entry: { ...h, left: h.left } } as const] : [])), // prettier-ignore
+    ...open.flatMap((h) => (h.left !== undefined ? [{ kind: 'left', entry: { ...h, left: h.left } } as const] : [])), // prettier-ignore
     ...open.flatMap((h) => (isUndone(h) ? [{ kind: 'undone', entry: { ...h, steps: h.steps! } } as const] : [])), // prettier-ignore
   ];
 }

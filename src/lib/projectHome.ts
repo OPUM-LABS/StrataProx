@@ -1,3 +1,6 @@
+import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
+import { currentServer } from '../engine/updateRound.ts';
+import { failedBetween } from '../engine/deadServer.ts';
 import { countStates, isTold } from '../engine/serverState.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { unfinished } from './unfinished.ts';
@@ -200,6 +203,8 @@ export type HomeEvent = {
   | { kind: 'created' | 'deployed' | 'handedOver' }
   | { kind: 'approved' }
   | { kind: 'changeBegun' | 'changeWaits'; name: string }
+  /** A server failed, between two reads; `at` is the later one. */
+  | { kind: 'serverFailed'; name: string; from: string }
   /** `half`: the old server still has to leave, in a change of its own. */
   | { kind: 'changeDone'; name: string; half?: true }
   | { kind: 'changeLeft'; name: string; steps: number }
@@ -216,12 +221,29 @@ export const eventDay = (at: string): string => {
   return localDay(new Date(at));
 };
 
+/** Servers that are off now, and those that were replaced: “when did it fail?” has one answer (round 31). */
+function failures(p: ProjectData): HomeEvent[] {
+  const of = (name: string, f: { from: string; until: string }): HomeEvent => ({ kind: 'serverFailed', at: f.until, from: f.from, name, who: '' }); // prettier-ignore
+  const { config, servers } = runningState(p);
+  const replaced = p.change?.failed && p.change.repair?.kind === 'server' ? { node: p.change.repair.node, failed: p.change.failed, before: p.change.before } : null; // prettier-ignore
+  const out1 = new Set([p.updateRound ? currentServer(p.updateRound) : null, replaced?.node]);
+  return [
+    ...allNodes(config).flatMap((n) => {
+      const f = out1.has(n.index) ? null : failedBetween(config, servers, n.index);
+      return f ? [of(n.hostname, f)] : [];
+    }),
+    ...(replaced ? [of(nodeInfo(replaced.before, replaced.node).hostname, replaced.failed)] : []),
+    ...(p.history ?? []).flatMap((h) => (h.failed && h.replaced ? [of(h.replaced.host, h.failed)] : [])),
+  ];
+}
+
 /** What the project itself remembers, the newest first. */
 export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): HomeEvent[] {
   const { meta } = p.config;
   const out: HomeEvent[] = [
     { kind: 'created', at: meta.createdAt, who: '' },
     ...(p.deployed?.complete ? [{ kind: 'deployed', at: p.deployed.at, who: '' } as const] : []),
+    ...failures(p),
     ...(p.recordSigned
       ? [{ kind: 'handedOver', at: p.handover?.kept?.signedAt ?? p.recordSigned, who: '' } as const]
       : []),
@@ -273,7 +295,8 @@ export const newestFirst = (list: readonly HomeEvent[]): HomeEvent[] =>
     .map((e, i) => ({ e, i, day: eventDay(e.at) }))
     .sort((a, b) => b.day.localeCompare(a.day) || time(b.e) - time(a.e) || b.i - a.i)
     .map((x) => x.e);
-const time = (e: HomeEvent): number => (e.at.length === 10 ? 0 : Date.parse(e.at) || 0);
+/** What was edited is told once for the day: its last time says nothing of the rest. */
+const time = (e: HomeEvent): number => (e.at.length === 10 || e.kind === 'edited' ? 0 : Date.parse(e.at) || 0); // prettier-ignore
 
 // ------------------------------------------------------ who changed what, day by day
 

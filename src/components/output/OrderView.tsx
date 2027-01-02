@@ -1,3 +1,6 @@
+import { OrderAside } from './OrderAside.tsx';
+import { asDesignEdit } from '../../store/useDesignHistory.ts';
+import { withPortsAsPlanned, withPortsAsRead } from '../../engine/portsLikeOthers.ts';
 import { designOnly } from '../../engine/designOnly.ts';
 import { orderGaps } from '../../engine/orderDocument.ts';
 import { orderOfChange, failedDisks } from '../../lib/orderOfChange.ts';
@@ -47,7 +50,7 @@ import {
   type CableKind,
   type NicSpeed,
 } from '../../model/schema.ts';
-import { onlyMissing, orderKey, orderState, sentNow, type OrderState } from '../../lib/ordered.ts';
+import { costOf, onlyMissing, orderKey, orderState, sentNow, sentOf, withoutOnTheWay, type OrderState } from '../../lib/ordered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -59,7 +62,6 @@ import { ORDER_PLACE } from '../../lib/filePlace.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { waitingChanges } from '../../lib/pausedChange.ts';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
-import { OrderDownloads } from './OrderDownloads.tsx';
 import { OrderDocumentSection } from './OrderDocumentSection.tsx';
 
 const parseModel = zodParser(OrderModelSchema);
@@ -75,7 +77,12 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 export function OrderView() {
   const change = useProject((s) => s.change);
   const running = useProject((s) => s.config.meta.running === true);
-  return change && running ? <OrderOfChange change={change} /> : <OrderOfDesign />;
+  return (
+    <>
+      <OrderAside />
+      {change && running ? <OrderOfChange change={change} /> : <OrderOfDesign />}
+    </>
+  );
 }
 
 function OrderOfDesign() {
@@ -85,7 +92,10 @@ function OrderOfDesign() {
   const config = useProject((s) => s.config);
   const reads = useProject((s) => s.servers);
   const plan = useMemo(() => planNetwork(config), [config]);
-  const lines = useMemo(() => billOfMaterials(config, plan, locale), [config, plan, locale]);
+  const history = useProject((s) => s.history);
+  const handover = useProject((s) => s.handover);
+  // What was ordered for a change that is no more stands above, and is not to be ordered again.
+  const lines = useMemo(() => withoutOnTheWay(billOfMaterials(config, plan, locale), { history, handover }), [config, plan, locale, history, handover]); // prettier-ignore
   const ticks = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const wanted = toOrder(lines);
@@ -93,7 +103,7 @@ function OrderOfDesign() {
   return (
     <OrderBody
       lines={lines}
-      linesFor={(l) => billOfMaterials(config, plan, l, { prices: false, forSales: true })}
+      linesFor={(l) => withoutOnTheWay(billOfMaterials(config, plan, l, { prices: false, forSales: true }), { history, handover })} // prettier-ignore
       state={orderState(wanted, config.order ?? {}, ticks)}
       // As it was kept before.
       onUnsay={() => ticks[old] && setStep(old, false)}
@@ -146,7 +156,7 @@ function OrderOfChange({ change }: { change: Change }) {
         lines={lines}
         there={there}
         linesFor={(l) => of(l, true)}
-        state={orderState(toOrder(lines), change)}
+        state={orderState(toOrder(lines), { sent: sentOf(change, toOrder(lines)) })}
         about={change.name}
         say=""
       />
@@ -192,7 +202,9 @@ function OrderBody({
   /** Only what the order lacks, in the words for a dealer. */
   const missingFor = (l: Locale) => onlyMissing(linesFor(l), more);
   // Of what is ordered nothing is to be decided any more.
-  const open = (state.begun ? more : wanted).filter((l) => l.open || l.ask);
+  const open = state.begun
+    ? wanted.flatMap((l) => more.find((m) => m.id === l.id && (m.open || m.ask)) ?? (l.ask ? [l] : [])) // prettier-ignore
+    : wanted.filter((l) => l.open || l.ask);
   /** Of no single line; the rack has a banner of its own. */
   const gaps = about ? [] : orderGaps(config, locale).filter((x) => x !== t.engine.bom.document.gaps.rack); // prettier-ignore
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
@@ -261,8 +273,7 @@ function OrderBody({
               </li>
             ))}
           </ul>
-          <p className="my-2">{o.moreText}</p>
-          <OrderDownloads lines={missingFor} about={about} rest />
+          <p className="mt-2">{o.moreText}</p>
         </Banner>
       )}
       {less.length > 0 && (
@@ -321,8 +332,16 @@ function OrderBody({
       )}
       {groups(rest)}
       <OwnParts prices={prices} />
-      {wanted.length > 0 && prices && <Costs lines={lines} ofChange={about !== ''} />}
-      {wanted.length > 0 && <OrderDocumentSection lines={linesFor} about={about} />}
+      {wanted.length > 0 && prices && <Costs lines={lines} ofChange={about !== ''} less={less} />}
+      {/* One set of files: with an order that is out, they hold only what it lacks (round 31). */}
+      {wanted.length > 0 && (
+        <OrderDocumentSection
+          lines={more.length > 0 ? missingFor : linesFor}
+          about={about}
+          rest={more.length > 0}
+          sent={state.begun && more.length === 0}
+        />
+      )}
       <OrderFiles />
       {wanted.length > 0 && (about || !config.meta.running) && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
@@ -357,7 +376,16 @@ function OrderFiles() {
 }
 
 /** The sum of the prices entered, and what it does not know yet. */
-function Costs({ lines, ofChange }: { lines: BomLine[]; ofChange: boolean }) {
+function Costs({
+  lines,
+  ofChange,
+  less,
+}: {
+  lines: BomLine[];
+  ofChange: boolean;
+  /** Ordered, and not needed any more. */
+  less: OrderState['less'];
+}) {
   const t = useT();
   const locale = useLocale();
   const c = t.output.order.cost;
@@ -368,10 +396,12 @@ function Costs({ lines, ofChange }: { lines: BomLine[]; ofChange: boolean }) {
   const updateReport = useProject((s) => s.updateReport);
   const b = budget(config, lines, ofChange);
   const sum = (n: number) => money(n, b.currency, locale);
+  const extra = Math.round(costOf(less, config.order?.prices) * 100) / 100;
   const without = config.order?.vat === 'with' ? c.listWithout : c.listPrice;
   const rows: [string, string][] = [
     ...b.once.map((g): [string, string] => [names[g.group], sum(g.sum)]),
     ...(b.once.length ? [[c.once, sum(b.onceTotal)] as [string, string]] : []),
+    ...(extra > 0 ? [[c.notNeeded, sum(extra)] as [string, string]] : []),
     ...(b.perYear > 0 ? [[c.perYear, sum(b.perYear)] as [string, string]] : []),
   ];
   return (
@@ -463,7 +493,26 @@ function Words() {
 /** Where something open is decided. */
 function GoTo({ line: { open, item } }: { line: BomLine }) {
   const o = useT().output.order;
+  const servers = useProject((s) => s.servers);
+  const change = useProject((s) => s.changeHardware);
+  /** An answer about the design: its pages can take it back (round 31). */
+  const edit = (fn: Parameters<typeof change>[0]) => asDesignEdit('network', () => change(fn));
   if (!open) return null;
+  // “Is the new one to have the same?” is answered here, and not on a page without the question (round 30).
+  const node = open !== 'cable' && open.field === 'network.nicGroups' ? open.server : undefined;
+  if (node !== undefined)
+    return (
+      <span className="flex flex-wrap gap-2">
+        <Button onClick={() => edit((c) => withPortsAsRead(c, node, servers))}>
+          {o.asOthers}
+          <span className="sr-only">: {item}</span>
+        </Button>
+        <Button onClick={() => edit((c) => withPortsAsPlanned(c, node))}>
+          {o.asPlanned}
+          <span className="sr-only">: {item}</span>
+        </Button>
+      </span>
+    );
   return (
     <Button
       icon={<ArrowRight className="h-4 w-4" aria-hidden />}

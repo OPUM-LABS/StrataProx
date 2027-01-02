@@ -1,3 +1,5 @@
+import { reachedByOthers } from './serverLoss.ts';
+import { jobsApart } from './jobsApart.ts';
 import { diskStep, repairProof } from './repairProof.ts';
 import { changedSince } from './changeGuests.ts';
 import { offNow, powers, quorateNow, serverStates, type Known } from './serverState.ts';
@@ -20,10 +22,10 @@ import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, nodeCompute } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { configForNode } from '../model/nicNames.ts';
-import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
+import type { Change, ProjectConfig, Repair, Vnet } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { storedLines } from './backupState.ts';
-import { osdLayout } from './cephCapacity.ts';
+import { cephCapacity, osdLayout } from './cephCapacity.ts';
 import type { ChangePlan } from './changePlan.ts';
 import type { PlanStep } from './deploymentPlan.ts';
 import { planNetwork } from './networkGenerator.ts';
@@ -42,6 +44,15 @@ import {
  */
 
 type Reads = Record<string, ServerFacts>;
+
+/** Steps of the setup that stand in a change as well, and that `verifyServers` compares. */
+const VERIFIED = ['security.ssh', 'alerts.target', 'repos.time-servers', 'repos.configure', 'features.lldp', 'backup.pbs-connect']; // prettier-ignore
+/** Of these a read tells whether they are done; of every other step only a person can. */
+const READABLE = [/^add\.(?!.*\.(?:security|prepare)$)/, /^remove\./, /^hardware\./, /^net\./, /^osd\./, /^vlans\.(?:switched|guests)$/, /^vnets$/, /^repair\..+\.(?:guests|ceph|leave|back|home)$/, /^repair\..+\.(?:osd|pool)(?:\.|$)/, /^repair\..+\.boot\./, /^upgrade\.pve/, /^ceph\.(?!replicas)/, /^mtu\.check$/, /\.check$/, /(?:^|\.)ha\.resources$/, /(?:^|\.)backup\.jobs?$/]; // prettier-ignore
+export const canBeRead = (id: string): boolean => {
+  const m = id.replace(/^change\./, '');
+  return READABLE.some((r) => r.test(m)) || VERIFIED.some((k) => m === k || m.endsWith(`.${k}`));
+};
 
 /** Health is of this moment: a read older than this proves nothing. */
 export const FRESH_MS = 60 * 60_000;
@@ -74,6 +85,8 @@ export function backupLines(
   reads: Reads,
   clock: number,
   locale: Locale,
+  /** Of the project: they say where the disks are. */
+  planned: readonly Guest[] = [],
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
   const { solution, product = '' } = config.backup;
@@ -144,7 +157,12 @@ export function backupLines(
     lines.push({ ...{ state: 'fail', help: 'testCopy', key: `copy:${g.id}`, host: g.node }, text: testCopy(`${g.name} (${g.id})`, g.node), command: deleteCopy(g) }); // prettier-ignore
   return [
     ...lines,
-    ...storedLines(list, all, now, locale, config.backup.schedule, config.backup.joined),
+    ...storedLines(list, all, now, locale, config.backup.schedule, config.backup.joined, (id) =>
+      reachedByOthers(
+        config,
+        planned.find((g) => g.id === id),
+      ),
+    ), // prettier-ignore,
   ];
 }
 
@@ -307,6 +325,10 @@ export function healthLines(
           : { state: 'fail', help: 'osdsMissing', host, text: t.osdsMissing(host, has, want) },
       );
     const health = worstHealth(all);
+    // Each copy goes on another server: with fewer of them than copies nothing is made by waiting.
+    const hosts = expected.filter((n) => states.get(n.index) === 'on' && osds?.some((o) => o.host === n.hostname)); // prettier-ignore
+    const heals = !osds || hosts.length >= cephCapacity(config).size;
+    const short = (old ? [old] : expected.filter((n) => !hosts.includes(n)).map((n) => n.hostname)).join(', '); // prettier-ignore
     const told = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
     /** Of a change that is open: its own step has set the flag. */
     const byPlan = (planOpen || during !== undefined || replacing > 0) && told.some((p) => p !== NOOUT && PLAN_FLAG.test(p)); // prettier-ignore
@@ -327,7 +349,7 @@ export function healthLines(
       (!during || isOut) &&
       followsMissing(health, problems)
     ) {
-      lines.push({ state: 'unknown', aside: true, text: (missing > 0 ? t.cephFollows : t.cephFollowsNew)(`${health}${what}`) }); // prettier-ignore
+      lines.push({ state: 'unknown', aside: true, text: (missing > 0 && replacing === 0 ? t.cephFollows : t.cephFollowsNew)(`${health}${what}`) }); // prettier-ignore
       // It does not go by itself once the server is back.
       if (told.includes(NOOUT) && !isRound && !planOpen)
         lines.push({ state: 'fail', help: 'noout', text: t.cephNooutLeft });
@@ -345,7 +367,10 @@ export function healthLines(
       // Whether it is only the failed part is for a person to tell.
       lines.push({ state: 'unknown', text: t.cephExpected(`${health}${what}`) });
     else if (during && (lacks.length === 0 || next) && health === 'HEALTH_WARN')
-      lines.push({ state: 'unknown', text: t.cephDuring(`${health}${what}`) });
+      lines.push({
+        state: 'unknown',
+        text: heals ? t.cephDuring(`${health}${what}`) : t.cephWaits(`${health}${what}`, short),
+      });
     else lines.push({ state: 'fail', help: 'ceph', text: t.cephBad(`${health}${what}`) });
   }
   const ha = all.find((f) => f.haProblems)?.haProblems;
@@ -380,6 +405,8 @@ export function provenSteps(
   locale: Locale,
   /** The VMs of the design, which may have to be on another bridge now. */
   vms: readonly Guest[] = [],
+  /** What somebody has accepted is no reason to wait. */
+  accepted: (reads: Reads) => (l: CheckLine) => CheckLine = () => (l) => l,
 ): string[] {
   const reads = readsSince(servers, startOf(change));
   const all = newestFirst(reads);
@@ -486,6 +513,26 @@ export function provenSteps(
       const moved = [...ids, ...idsOf(/^(?:qm|pct) migrate (\d+) /)];
       return back(host) && moved.length > 0 && moved.every((id) => everybody.some((g) => g.id === id && g.node === host)) && runs(idsOf(/^(?:qm|pct) start (\d+)/)); // prettier-ignore
     }
+    // What the page beside it reads as done is done here as well (round 31: “no read has shown it”).
+    if (m === 'vnets') {
+      const [was, is] = [before, target].map((c) => (c.network.stack === 'sdn' ? c.network.sdn.vnets : [])) as [Vnet[], Vnet[]]; // prettier-ignore
+      const seen = all.filter((f) => f.live.ifaces.some((i) => i.kind === 'bridge'));
+      const has = new Set(seen.flatMap((f) => f.live.ifaces.map((i) => i.name)));
+      const gone = was.filter((v) => !is.some((x) => x.id === v.id));
+      // Another number or range of one that stays no read tells.
+      const same = is.every((v) => { const w = was.find((x) => x.id === v.id); return !w || (w.tag === v.tag && w.subnet === v.subnet && w.gateway === v.gateway); }); // prettier-ignore
+      return seen.length > 0 && same && is.every((v) => has.has(v.id)) && !gone.some((v) => has.has(v.id)); // prettier-ignore
+    }
+    if (/(?:^|\.)ha\.resources$/.test(m)) {
+      const wanted = vms.filter((g) => !g.draft && g.ha && guests?.some((l) => l.id === g.id));
+      return wanted.length > 0 && wanted.every((g) => guests!.find((l) => l.id === g.id)?.check?.ha === true); // prettier-ignore
+    }
+    if (nodes.every((n) => reads[String(n.index)])) {
+      const shown = VERIFIED.find((k) => m === k || m.endsWith(`.${k}`));
+      const at = (k: string) => verify.passing.includes(k) || nodes.every((n) => verify.passing.includes(`${k}@${n.index}`)); // prettier-ignore
+      if (shown) return at(shown);
+    }
+    if (/(?:^|\.)backup\.jobs?$/.test(m)) return jobsApart(target, reads, locale)?.length === 0;
     if (diskStep(s.id)) return repairProof(change, target, reads, s.id) === true;
     host = part(/^upgrade\.(pve\S*|.+)$/);
     const upgraded = host && indexOf(host) ? reads[String(indexOf(host))] : undefined;
@@ -517,7 +564,7 @@ export function provenSteps(
   const begun = plan.change.some(done);
   if (!begun) {
     const good: Record<string, () => CheckLine[]> = {
-      'change.before.backup': () => backupLines(before, fresh, now, locale),
+      'change.before.backup': () => backupLines(before, fresh, now, locale, change.guests ?? vms).map(accepted(fresh)), // prettier-ignore
       'change.before.health': () => healthLines(before, fresh, locale, { failed: change.repair }),
     };
     for (const s of plan.before) if (good[s.id] && allPass(good[s.id]!())) out.push(s.key);
@@ -526,16 +573,17 @@ export function provenSteps(
   // Afterwards counts only once every step of the change is done.
   if (plan.change.every((s) => done(s) || out.includes(s.key)))
     for (const s of plan.after) {
-      if (s.id === 'change.after.health' && allPass(healthLines(target, fresh, locale)))
+      // Whether a server starts from its new disk no read tells, and this step asks for it as well.
+      if (s.id === 'change.after.health' && change.repair?.kind !== 'boot-disk' && allPass(healthLines(target, fresh, locale))) // prettier-ignore
         out.push(s.key);
       if (
         s.id === 'change.after.verify' &&
         nodes.every((n) => fresh[String(n.index)]) &&
         // What the page shows as not done is not done: HA that is missing, a VM on another bridge.
+        // What was different before this change is not its matter, and keeps nobody from finishing.
         notAsPlanned(change, target, servers, vms, locale).mine.length === 0 &&
-        [...verify.cluster, ...verify.servers.flatMap((x) => x.lines)].every(
-          (l) => l.state !== 'fail',
-        )
+        // A step no read has seen is not “as the target says”: that one a person ticks.
+        plan.change.every((s) => out.includes(s.key) || change.seen?.includes(s.key))
       )
         out.push(s.key);
     }
@@ -585,9 +633,9 @@ export function notAsPlanned(
   locale: Locale,
   /** The project it belongs to. */
   known: Known = {},
-): { mine: CheckLine[]; earlier: CheckLine[] } {
+): { mine: CheckLine[]; earlier: CheckLine[]; unread?: true } {
   const reads = readsSince(servers, startOf(change));
-  if (Object.keys(reads).length === 0) return { mine: [], earlier: [] };
+  if (Object.keys(reads).length === 0) return { mine: [], earlier: [], unread: true };
   const wrong = (c: ProjectConfig) => {
     const v = verifyServers(c, planNetwork(c), reads, locale, known);
     return [...v.cluster, ...v.servers.flatMap((s) => s.lines.map((l) => ({ ...l, text: `${s.node.hostname}: ${l.text}` })))].filter((l) => l.state === 'fail'); // prettier-ignore
@@ -603,7 +651,7 @@ export function notAsPlanned(
           .map((l) => `${part.hostname}: ${l.text}`)
       : [],
   );
-  const isPart = (text: string) => part !== undefined && text.startsWith(`${part.hostname}: `) && !livedSo.has(text); // prettier-ignore
+  const isPart = (text: string) => part !== undefined && (text.startsWith(`${part.hostname}: `) || (change.repair?.kind === 'server' && new RegExp(`(?<![\\w-])${part.hostname}(?![\\w-])`).test(text))) && !livedSo.has(text); // prettier-ignore
   // Both are asked about the servers of now: that one is off now says nothing of how it was before.
   const off = [...offNow(reads)];
   const isOff = (text: string) => off.length > 0 && text === MESSAGES[locale].engine.verify.offline(nodesOf(change).filter((n) => off.includes(n.hostname)).map((n) => n.hostname).join(', ')); // prettier-ignore
@@ -613,14 +661,18 @@ export function notAsPlanned(
       .filter((x) => !isPart(x) && !isOff(x)),
   );
   const now = wrong(target);
-  const networks = guestNetworks(target, planNetwork(target), locale);
   const live = newestFirst(reads).find((f) => f.guests.list !== null)?.guests.list ?? [];
   const t = MESSAGES[locale].guests.check.differences;
-  const vms = planned.flatMap((g): CheckLine[] => {
-    const there = live.find((x) => x.id === g.id);
-    if (!there || !sameKind(g, there)) return [];
-    return netsApart(g, there, networks).map(({ wanted, real }) => ({ state: 'fail', text: `${g.name || g.id}: ${t.network(netName(wanted), netName(real))}` })); // prettier-ignore
-  });
+  const elsewhere = (c: ProjectConfig, guests: readonly Guest[]) =>
+    guests.flatMap((g): CheckLine[] => {
+      const there = live.find((x) => x.id === g.id);
+      if (!there || !sameKind(g, there)) return [];
+      return netsApart(g, there, guestNetworks(c, planNetwork(c), locale)).map(({ wanted, real }) => ({ state: 'fail', text: `${g.name || g.id}: ${t.network(netName(wanted), netName(real))}` })); // prettier-ignore
+    });
+  // A VM that sat on another network before the change began is not its matter.
+  const before = new Set(elsewhere(change.before, change.guests ?? planned).map((l) => l.text));
+  const all = elsewhere(target, planned);
+  const vms = all.filter((l) => !before.has(l.text));
   // What this change wants of a VM and the server does not have; the rest of them is not its matter.
   const edited = change.guests ? changedSince(planned, change.guests) : new Set<number>();
   for (const g of planned.filter((x) => edited.has(x.id) && !x.draft))
@@ -633,9 +685,10 @@ export function notAsPlanned(
   return {
     mine: [
       ...guestsLost(change, reads, planned, allNodes(target).length, locale),
-      ...vms,
+      // What is about the whole cluster first: behind a row of VMs nobody reads it.
       ...now.filter((l) => !was.has(l.text)),
+      ...vms,
     ],
-    earlier: now.filter((l) => was.has(l.text)),
+    earlier: [...now.filter((l) => was.has(l.text)), ...all.filter((l) => before.has(l.text))],
   };
 }

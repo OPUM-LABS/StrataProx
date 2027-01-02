@@ -6,6 +6,8 @@ export const switchFaces: Translation<typeof en> = {
   port: (n) => `Port ${n}`,
   portAt: (controller, n) => `Port ${n}, Controller ${controller}`,
   cable: (n) => `Kabel ${n}`,
+  spareFirst: 'keine (Reserve), bevorzugt',
+  spareWaits: 'keine (Reserve), wartet',
   spare: 'keine (Reserve)',
   noPort: 'KEIN PORT dieses Switches passt zu diesem Kabel: klär das zuerst in der Planung',
   cableIn: {

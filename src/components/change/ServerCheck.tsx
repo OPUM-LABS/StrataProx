@@ -1,3 +1,4 @@
+import { asAccepted } from '../../lib/operation.ts';
 import { swapNews } from '../../engine/diskRoles.ts';
 import { useShallow } from 'zustand/react/shallow';
 import { useMemo, useState } from 'react';
@@ -23,6 +24,7 @@ import { useDeployment, type DeploymentLink } from '../service/useDeployment.ts'
 import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
+const NONE: readonly string[] = [];
 /** Whoever may not see a deployment can still read the servers. */
 const NO_DEPLOYMENT: DeploymentLink = {
   ...{ state: null, busy: false, error: null },
@@ -34,7 +36,19 @@ const NO_DEPLOYMENT: DeploymentLink = {
  * StrataProx looks for itself: reads the servers, shows whether they are healthy and backed up
  * (before) or as the target says (after), and ticks the steps this proves. It only reads.
  */
-export function ServerCheck({ change, at }: { change: Change; at: ChangeStage }) {
+export function ServerCheck({
+  change,
+  at,
+  unseen = NONE,
+  byHand = NONE,
+}: {
+  change: Change;
+  at: ChangeStage;
+  /** Steps that are ticked and that no read has shown as done, by title. */
+  unseen?: readonly string[];
+  /** Ticked, and nothing a read could ever show. */
+  byHand?: readonly string[];
+}) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const locale = useLocale();
@@ -53,6 +67,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     Object.entries(s.checklistState).some(([k, v]) => v && /^change\.repair\..+\.leave$/.test(k)),
   );
   const guests = useProject((s) => s.guests);
+  const riskAcceptances = useProject((s) => s.riskAcceptances);
   /** One can be off on purpose, for the work on it. The change itself is what is looked at here. */
   const known = useProject(useShallow(({ updateRound, nicRound, history }) => ({ updateRound, nicRound, history }))); // prettier-ignore
   // A read from before the repair may be from before the failure: it would say that all is well.
@@ -74,7 +89,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
     if (!newest) return [];
     if (at === 'target' || at === 'before')
       return [
-        { title: c.backups, lines: backupLines(before, fresh, now, locale) },
+        { title: c.backups, lines: backupLines(before, fresh, now, locale).map(asAccepted({ riskAcceptances }, fresh, locale)) }, // prettier-ignore
         {
           title: c.health,
           lines: healthLines(before, fresh, locale, { failed: repair, known }),
@@ -95,16 +110,45 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
       title: c.health,
       lines: healthLines(config, fresh, locale, { known }),
     };
-    const { mine: wrong, earlier } = notAsPlanned(change, config, fresh, guests, locale, known);
+    const {
+      mine: wrong,
+      earlier,
+      unread,
+    } = notAsPlanned(change, config, fresh, guests, locale, known);
     return [
       health,
       {
         title: c.target,
-        lines: wrong.length > 0 ? wrong : [{ state: 'pass' as const, text: c.asTarget }],
+        // Green only for what was compared: a read from before says nothing, and some steps no read sees.
+        lines: unread
+          ? [{ state: 'unknown' as const, text: c.notSince }]
+          : [
+              ...wrong,
+              ...(unseen.length > 0 ? [{ state: 'unknown' as const, text: c.unseen(unseen.join('; ')) }] : []), // prettier-ignore
+              ...(byHand.length > 0 ? [{ state: 'unknown' as const, aside: true as const, text: c.byHand(byHand.join('; ')) }] : []), // prettier-ignore
+              ...(wrong.length + unseen.length === 0 ? [{ state: 'pass' as const, text: c.asTarget }] : []), // prettier-ignore
+            ],
       },
       ...(earlier.length > 0 ? [{ title: c.earlier, lines: earlier }] : []),
     ];
-  }, [at, before, c, change, config, fresh, guests, locale, newest, now, repair, replaced, known]);
+  }, [
+    at,
+    before,
+    c,
+    change,
+    config,
+    fresh,
+    guests,
+    locale,
+    newest,
+    now,
+    repair,
+    replaced,
+    known,
+    unseen,
+    byHand,
+    riskAcceptances,
+  ]);
 
   return (
     <FormSection

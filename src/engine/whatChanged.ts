@@ -1,3 +1,6 @@
+import { canLacp } from '../model/switches.ts';
+import { switchesActAsOne } from '../model/derive.ts';
+import { backupHosts, backupSwitches, qdeviceSwitches, storageSwitches, switchedStorages } from './switchFailure.ts';
 import { cableName, switchFaces } from './switchFaces.ts';
 import { subscriptionOpen } from './openItems.ts';
 import { plugName } from './plugs.ts';
@@ -94,6 +97,9 @@ function wordsFor(path: Path, v: unknown, t: Messages): string | null {
     const names = t.engine.router.box as Record<string, unknown>;
     return typeof kind === 'string' && typeof names[kind] === 'string' ? names[kind] : null;
   }
+  if ((at === 'network.sdn.vnets' || at === 'network.guestVlans') && Array.isArray(v))
+    return v.map((x) => (isObj(x) ? `${String(x.alias || x.name || x.id || '')} (VLAN ${String(x.tag ?? x.vlan ?? '–')})`.trim() : '')).join(', ') || '–'; // prettier-ignore
+  if (/uplink(?:\.pick)?$/i.test(at)) return v === null ? '–' : typeof v === 'string' ? v.toUpperCase() : null; // prettier-ignore
   if (at === 'storage.extra' && Array.isArray(v))
     return v.map((x) => (isObj(x) ? String(x.id) : '')).join(', ') || '–';
   if (/(?:^|\.)media$/.test(at)) return (t.engine.bom.media as Record<string, string>)[String(v)] ?? null; // prettier-ignore
@@ -139,6 +145,8 @@ export function changedKeys(before: ProjectData, after: ProjectData): string[] {
       ({ path }) =>
         !READ.has(String(path[0])) &&
         path.join('.') !== 'config.report.level' &&
+        // How StrataProx keeps the picture of the switches.
+        path.slice(0, 4).join('.') !== 'config.network.switch.drawn' &&
         !QUIET.has(String(path.at(-1))) &&
         !isGuestSum(path, after),
     ) // prettier-ignore
@@ -297,6 +305,13 @@ function guestEdits(before: ProjectData, after: ProjectData, t: Messages): Chang
   });
 }
 
+/** The switches every device beside the servers is plugged into. */
+const waysOf = (c: ProjectConfig) => [
+  switchedStorages(c).map((p) => [p.id, storageSwitches(c, p)]),
+  c.cluster.qdevice === 'available' ? qdeviceSwitches(c) : [],
+  backupHosts(c).map((h) => [h, backupSwitches(c, h)]),
+];
+
 export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
   const all: { path: Path; a: unknown; b: unknown }[] = [];
   leaves(before, after, [], all);
@@ -320,7 +335,17 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
         for (const r of rows)
           out.set(out.has(r.label) ? `${area} ${out.size} ${r.label}` : r.label, r);
       }
-      if (areas.get(area)) continue;
+      // Where something stands: said device by device, or nothing stands anywhere else (round 31).
+      if (areas.get(area) || path[1] === 'rooms') continue;
+    }
+    // Ticked off and on again it is written down another way, and every cable is where it was.
+    if (/uplink/i.test(path.slice(1).join('.')) && path[0] === 'config' && path[1] !== 'network' && stable(waysOf(before.config)) === stable(waysOf(after.config))) continue; // prettier-ignore
+    // One switch for two things: whether they act as one is what somebody has answered.
+    if (path.join('.') === 'config.network.switch.lacp8023ad' && [0, 1].every((i) => canLacp(before.config, i) === canLacp(after.config, i))) { // prettier-ignore
+      const h = t.netStart.have;
+      const say = (c: ProjectConfig) => (switchesActAsOne(c) ? h.asOneYes : h.asOneNo);
+      if (say(before.config) !== say(after.config)) out.set(h.asOne, { label: h.asOne, field: 'network.have.asOne', from: say(before.config), to: say(after.config) }); // prettier-ignore
+      continue;
     }
     // How StrataProx keeps the picture of the switches: nobody has changed anything there.
     if (path.slice(0, 4).join('.') === 'config.network.switch.drawn') continue;

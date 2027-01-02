@@ -21,7 +21,19 @@ export function IsoPicker({
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm">{Object.keys(servers).length > 0 ? t.unread : t.noServers}</p>
-        {Object.keys(servers).length > 0 && <TypedIso onIso={(iso) => onChange({ iso })} />}
+        {Object.keys(servers).length > 0 && (
+          <>
+            <TypedIso label={t.byHand} hint={t.byHandHint} onIso={(iso) => onChange({ iso })} />
+            {guest.kind === 'windows' && !guest.driverIso && (
+              <TypedIso
+                label={t.drivers}
+                hint={t.driversByHand}
+                onIso={(driverIso) => onChange({ driverIso })}
+              />
+            )}{' '}
+            {/* prettier-ignore */}
+          </>
+        )}
       </div>
     );
   const pick = (
@@ -59,10 +71,19 @@ export function IsoPicker({
       </Field>
     );
   };
+  const noDrivers = guest.kind === 'windows' && !driversOf(guest, servers) && !(choices ?? []).some((c) => isDrivers(c.value)); // prettier-ignore
   return (
     <PanelRow bare cols={2}>
       {pick(t.title, t.hint, guest.iso, false, (iso) => onChange({ iso }))}
+      {noDrivers && (
+        <TypedIso
+          label={t.drivers}
+          hint={t.driversByHand}
+          onIso={(driverIso) => onChange({ driverIso })}
+        />
+      )}
       {guest.kind === 'windows' &&
+        !noDrivers &&
         pick(t.drivers, t.driversHint, driversOf(guest, servers), true, (driverIso) =>
           onChange({ driverIso }),
         )}
@@ -71,12 +92,19 @@ export function IsoPicker({
 }
 
 /** Where the file is, for whoever has put it there and does not want to wait for a read. */
-function TypedIso({ onIso }: { onIso: (iso: string) => void }) {
-  const t = useT().guests.create.iso;
+function TypedIso({
+  label,
+  hint,
+  onIso,
+}: {
+  label: string;
+  hint: string;
+  onIso: (iso: string) => void;
+}) {
   const [text, setText] = useState('');
   const good = ISO_VOLUME.test(text.trim());
   return (
-    <Field label={t.byHand} hint={t.byHandHint} className="max-w-xl">
+    <Field label={label} hint={hint} className="max-w-xl">
       {(id, describedBy) => (
         <input
           id={id}

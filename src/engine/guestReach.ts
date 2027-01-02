@@ -127,10 +127,13 @@ export function guestReach(
   {
     homes = new Map(),
     now = guests,
+    runs,
   }: {
     homes?: ReadonlyMap<number, number>;
     /** The VMs after the edit, when it changes them too: a bridge gets another name. */
     now?: readonly Guest[];
+    /** The servers that run: no VM was ever on one that is only planned. */
+    runs?: ReadonlySet<number>;
   } = {},
 ): GuestReach {
   const out: GuestReach = { moved: [], elsewhere: [] };
@@ -138,7 +141,7 @@ export function guestReach(
   if (guests.length === 0 || before.network.stack !== after.network.stack) return out;
   const [was, is] = [planNetwork(before), planNetwork(after)];
   const nodes = allNodes(after).map((n) => n.index);
-  const servers = allNodes(before).filter((n) => nodes.includes(n.index));
+  const servers = allNodes(before).filter((n) => nodes.includes(n.index) && (!runs || runs.has(n.index)));
   const views = servers.map(({ index, hostname }) => ({
     ...{ index, hostname },
     old: [configForNode(before, index), planForNode(before, index, was)] as const,
@@ -165,8 +168,8 @@ export function guestReach(
     for (const [from, to] of nets) {
       const all = changes(from, to);
       const home = homes.get(guest.id);
-      const runs = home !== undefined && views.some((v) => v.index === home);
-      const here = runs ? all.filter((x) => x.index === home) : all;
+      const known = home !== undefined && views.some((v) => v.index === home);
+      const here = known ? all.filter((x) => x.index === home) : all;
       const list = here.length > 0 ? here : all;
       if (list.length === 0) continue;
       // Without any network is the worst, wherever that is.

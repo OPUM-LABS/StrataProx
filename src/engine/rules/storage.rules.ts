@@ -600,10 +600,10 @@ export const storageRules: Rule[] = [
       if (!space || space.moves.count === 0) return undefined;
       if (space.fits === 'well') return null;
       const r = t.storage['storage.moves-room'];
-      const rest = Math.max(0, space.usedTb + space.comesTb - space.moves.tb);
+      const rest = Math.max(space.usedTb, space.promisedTb) + Math.max(0, space.comesTb - space.moves.tb); // prettier-ignore
       return {
         severity: space.fits === 'full' ? 'critical' : 'warning',
-        title: r.title(space.moves.count),
+        title: (space.fits === 'full' ? r.title : r.titleTight)(space.moves.count),
         detail: r.detail(formatTb(space.moves.tb), formatTb(rest), formatTb(space.limitTb), formatTb(space.totalTb)), // prettier-ignore
         ...(hasCeph(config) && { field: 'storage.ceph.plannedDataTb' }),
         inputs: { vms: space.moves.count, all: Math.round((rest + space.moves.tb) * 10) / 10 },

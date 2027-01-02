@@ -252,7 +252,14 @@ export const wizard: Translation<typeof en> = {
     perCore: (n) => `${n} vCPUs pro Kern`,
     ha: 'VMs auf einem anderen Server neu starten, wenn einer ausfällt (HA)',
     haHint:
-      'Dafür muss der Platz eines Servers frei bleiben: Die Balken oben zeigen, bis wohin. Ohne HA startest du die VMs selbst wieder. HA überwacht die, die du auf ihrer eigenen Seite unter „VMs & Container“ auswählst, und hilft nur, wenn ihre Disks auf einem Speicher liegen, den die anderen Server erreichen.',
+      'Dafür muss der Platz eines Servers frei bleiben: Die Balken oben zeigen, bis wohin. Ohne HA startest du die VMs selbst wieder. HA überwacht die, die du unten auswählst, und hilft nur, wenn ihre Disks auf einem Speicher liegen, den die anderen Server erreichen.',
+    watchLabel: 'Welche Gäste die Hochverfügbarkeit überwacht',
+    watch: {
+      title: (on, all) => `Wen überwacht sie? ${on} von ${all}, die wechseln können`,
+      all: (n) => `Auch die anderen ${n} überwachen`,
+      bound: (names) =>
+        `Diese kann sie anderswo nicht starten, weil kein anderer Server ihre Disks erreicht: ${names}`,
+    },
     vmIds: 'Nummernbereich der VMs (optional)',
     vmIdsHint:
       'Proxmox VE gibt jeder VM und jedem Container eine Nummer, ab 100. Einen eigenen Bereich brauchst du nur bei mehreren Clustern: Dann gibt es keine Nummer doppelt, eine VM kann in einen anderen Cluster umziehen, und Backups kommen sich nie in die Quere. Vorhandene Gäste behalten ihre Nummer.',
@@ -1098,6 +1105,7 @@ export const wizard: Translation<typeof en> = {
     differs: 'Der Switch sagt beim letzten Lesen etwas anderes:',
     differsRow: (cable, there, here) => `${cable} steckt in ${there}, nicht in ${here}`,
     alone: 'Nichts verbindet ihn mit den anderen Switches.',
+    slower: 'Langsamere freie Ports nehmen',
     linkIt: 'Ein Kabel zu ihnen einstecken',
     takeRead: 'Übernehmen, was der Switch sagt',
     moved: (cable, port) => `${cable} ist jetzt in Port ${port}`,
@@ -1605,6 +1613,8 @@ export const wizard: Translation<typeof en> = {
     },
     estimateDetail: (stored, data, rate, points) =>
       `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Das ist das Höchste: ein Backup pro Tag, jede Änderung an einer anderen Stelle, nichts komprimiert. Gewöhnlich trifft die Hälfte der Änderungen wieder dieselben Stellen, und die Kompression spart etwa 30 %; Filme, Bilder und verschlüsselte Daten lassen sich kaum komprimieren.`,
+    leftComing: (n) =>
+      `${n === 1 ? 'Eine VM, die noch hierher umzieht, ist' : `${n} VMs, die noch hierher umziehen, sind`} mitgezählt. Ein Job für alle Gäste nimmt sie von selbst auf; in einen mit einzelnen Gästen trägst du sie ein, sobald sie hier ${n === 1 ? 'läuft' : 'laufen'}.`,
     guestsLeft: (n) => (n === 1 ? '1 Gast ist in keinem Job.' : `${n} Gäste sind in keinem Job.`),
     server: {
       fillOf: (id, percent) => `${id} ist zu ${percent} % voll.`,
@@ -1689,6 +1699,7 @@ ${
         command: (host) => `Als Befehl, auf ${host}`,
         to: (host, storage) => `Von ${host} auf ${storage}.`,
         inPve: 'Oder in Proxmox VE, Schritt für Schritt',
+        next: (guest) => `Als Nächstes: ${guest}`,
         done: (guest) => `Das Backup von ${guest} ist gemacht.`,
       },
       title: 'Backups der VMs und Container',
@@ -1727,6 +1738,7 @@ ${
         readFirst:
           'Die Server können sie also inzwischen in einem Job haben. Lies zuerst die Server: Sonst landen sie in zwei Jobs.',
         which: 'Welche davon sollen ab jetzt gesichert werden?',
+        tooLarge: (free) => `(passt neben den anderen nicht: dort sind ${free} frei)`,
         add: (id, schedule, storage, n) =>
           `Sie kommen in den Job ${id}, der ${n === 1 ? '1 Gast' : `${n} Gäste`} sichert: ${schedule}, auf ${storage}. Die anderen darin bleiben.`,
         make: (schedule, storage) =>

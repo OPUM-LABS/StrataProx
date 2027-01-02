@@ -39,6 +39,9 @@ export const moves = {
       rest: 'Move the others',
       last: 'Switch the old off',
     },
+    halfway: (name: string) => `First: ${name} stands still`,
+    halfwayText:
+      'It is off on the old platform and does not run here yet. Finish its steps, or start the old one again.',
     now: {
       list: [
         'Next: get the list of your VMs',
@@ -118,6 +121,25 @@ export const moves = {
   },
   progress: (over: number, all: number, confirmed: number) =>
     `${over} of ${all} have moved, ${confirmed} of them confirmed`,
+  /** Whether what still comes fits on the storage; the numbers of engine/guestSpace.ts. */
+  space: {
+    well: (comes: string, free: string) => `It fits: ${comes} to come, ${free} free for it`,
+    thin: (comes: string, free: string) =>
+      `It fits only as long as the disks do not fill up: ${comes} to come, ${free} free for it`,
+    over: (comes: string, free: string) =>
+      `It fits, but too tightly: ${comes} to come, ${free} free for it. If a disk or server fails then, its data finds no place`,
+    full: (comes: string, free: string) => `It does not fit: ${comes} to come, ${free} free for it`,
+    servers: (id: string, total: string, limit: string, used: string, promised: string) =>
+      `${id} holds ${total}, as the servers say, and should hold ${limit} at most, so that a failed disk or server still has room. The disks of the guests that are there can grow to ${promised}; ${used} of that is written.`,
+    design: (total: string, limit: string, used: string) =>
+      `By the design the storage holds ${total} and should hold ${limit} at most. The disks of the guests that are there or planned need ${used}. Once the servers are read, their numbers count.`,
+    comes: (moves: string, rest: string) =>
+      `To come: ${moves} of the VMs below, and ${rest} of guests that are planned or that no read has seen yet.`,
+    differs: (id: string, real: string, design: string) =>
+      `The servers say ${id} holds ${real}, the design works out ${design}. Find out which is right before you move anything: “ceph df” on a server, and the disks under Design → Storage.`,
+  },
+  unread: (names: string) =>
+    `Moved here since the last read, and therefore missing below: ${names}`,
   back: (n: number) => (n === 1 ? '1 went back' : `${n} went back`),
   list: {
     title: 'Which VMs?',
@@ -235,6 +257,9 @@ export const moves = {
     numbers: 'Numbers only, with a space between them.',
     networkHint: (old: string) => (old ? `It was in “${old}”.` : 'Like a port group.'),
     networkFirst: 'the first one',
+    mac: 'MAC address of its network card',
+    macHint:
+      'Only if something is tied to it, such as a licence. It stands in the settings of the old VM.',
     keepMac: 'Keep its MAC address',
     usb: 'A USB device hangs on it',
     dc: 'A domain controller',
@@ -299,10 +324,18 @@ export const moves = {
       short: 'system not known',
       text: 'Enter above, in its details, which system runs in it: Windows needs more steps than Linux.',
     },
+    address: {
+      short: 'address of another network',
+      text: 'Its address is not in the range of the network chosen for it. Given back as it was, nobody reaches it there: choose the network its address belongs to, or plan a new address and a new gateway.',
+    },
     size: { short: 'size not known', text: 'Without its size there is no time.' },
   },
-  room: (host: string, free: string) => `Take ${host}: it has the most memory free, ${free}.`,
+  room: (host: string, free: string) =>
+    `Take ${host}: with the VMs whose turn is before this one, it has the most memory free, ${free}.`,
   how: {
+    oldAgain:
+      'It is off on the old platform and does not run here yet. Go on with the next step, or start the old one again there and say so here.',
+    oldRuns: 'The old one runs again',
     where: 'Where do I type this?',
     whereText: (host: string) =>
       `1. Open the web interface of a Proxmox VE server${host ? `: https://${host}:8006` : ''}
@@ -471,12 +504,12 @@ ${o.tpm ? '- Before the start, give it an empty TPM: “Hardware” → Add → 
       'You can always go back. What was changed here since the move does not go along: copy it over first.',
     goBackText: {
       vmware: `1. Switch the VM off here, with the commands below.
-2. **Never run it on both sides:** wait until it is off here.
+2. **Never run it on both sides:** wait until it is off here. One that hangs is switched off hard after two minutes; what was not saved in it is lost.
 3. Start the old one in VMware.
 4. No network there? VMware Tools are missing: install them again in its menu, which needs no network.
 5. If it does not start at all, bring back the last backup.`,
       hyperv: `1. Switch the VM off here, with the commands below.
-2. **Never run it on both sides:** wait until it is off here.
+2. **Never run it on both sides:** wait until it is off here. One that hangs is switched off hard after two minutes; what was not saved in it is lost.
 3. Start the old one in Hyper-V. It still has its address.
 4. In a failover cluster: give it its role back (Roles → Configure Role → Virtual Machine). Did it have a replica? Switch that on again, too.
 5. If it does not start at all, bring back the last backup.`,

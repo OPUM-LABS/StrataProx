@@ -35,7 +35,19 @@ export const verify: Translation<typeof en> = {
     `Alle Ports von ${link} gehen zu ${name}. Fällt dieser Switch aus, ist der ganze Link weg`,
   ringsTogether: (name) =>
     `Beide Corosync-Links gehen zu ${name}. Fällt dieser Switch aus, verliert der Server den Cluster`,
+  jobs: {
+    theJob: 'der Backup-Job',
+    same: 'Die Backup-Jobs sind wie geplant',
+    missing: (name) => `Backup-Job nicht da: ${name}`,
+    apart: (name, what) => `Backup-Job ${name}: ${what}`,
+    time: (real, planned) => `läuft um ${real}, geplant um ${planned}`,
+    whom: 'sichert andere Gäste als geplant',
+    storage: (real, planned) => `geht nach ${real || '–'}, geplant nach ${planned}`,
+    keep: (real, planned) => `behält ${real}, geplant ${planned}`,
+  },
   vnets: 'Jedes VNet ist da',
+  vnetsMore: (ids) =>
+    `Auf den Servern und nicht in der Planung: das VNet ${ids}. Nimm es dort heraus (Rechenzentrum → SDN → VNets, dann „Anwenden“), oder nimm es in die Planung auf`,
   vnetsMissing: (ids) =>
     `VNet nicht da: ${ids}. Leg es an und klick auf „Anwenden“ (Rechenzentrum → SDN), sonst haben seine VMs kein Netz`,
   bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,

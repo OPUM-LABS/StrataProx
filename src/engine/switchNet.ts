@@ -164,6 +164,12 @@ export function cutOffServers(
   ];
 }
 
+/** The network the servers ask the QDevice over: that of its address, or else that of the management. */
+export const qdeviceNet = (config: ProjectConfig, plan: NetworkPlan) => {
+  const address = config.cluster.qdeviceAddress;
+  return plan.assignments.find((a) => a.hostAddressed && address !== '' && containsIp(a.subnet, address)) ?? plan.assignments.find((a) => a.role === 'management'); // prettier-ignore
+};
+
 /**
  * Whether a server that is left still reaches the QDevice: only then its votes count. The votes go
  * over the network its address is in, or else over that of the management, where the way out is.
@@ -179,9 +185,7 @@ export function qdeviceReached(
   // Switches without a cable between them are told apart by a finding of their own.
   const whole = islandsOf(config).length === 1;
   const near = new Set(home.flatMap((i) => [...reachedFrom(pairs, i)]));
-  const address = config.cluster.qdeviceAddress;
-  const own = plan.assignments.find((a) => a.hostAddressed && address !== '' && containsIp(a.subnet, address)); // prettier-ignore
-  const { link } = own ?? plan.assignments.find((a) => a.role === 'management') ?? {};
+  const link = qdeviceNet(config, plan)?.link;
   if (!link) return true;
   return allNodes(config).some((n) => {
     if (lost.includes(n.index)) return false;
@@ -190,6 +194,17 @@ export function qdeviceReached(
     if (!at || at.length === 0) return true;
     return at.some((i) => !down.includes(i) && (!whole || near.has(i)));
   });
+}
+
+/** The votes of the QDevice that are missing when these switches fail and these servers are cut off. */
+export function qdeviceVotesGone(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  down: readonly number[],
+  lost: readonly number[],
+): number {
+  const { hasQDevice, qdeviceVotes } = plan.derived;
+  return hasQDevice && !qdeviceReached(config, plan, { down, lost }) ? qdeviceVotes : 0;
 }
 
 /** The votes of the QDevice that are missing when this room fails. */

@@ -3,7 +3,10 @@ export const csvLine = (cells: readonly (string | number)[]): string =>
   cells
     .map((c) => {
       // A spreadsheet would run a text that begins like a formula.
-      const s = typeof c === 'string' && /^[=+\-@\t\r]/.test(c) ? `'${c}` : String(c);
+      const s =
+        typeof c === 'string' && /^[=+\-@\t\r]/.test(c) && !/^\+\d[\d ()/.-]*$/.test(c)
+          ? `'${c}`
+          : String(c);
       return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     })
     .join(',');

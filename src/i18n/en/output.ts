@@ -204,6 +204,8 @@ export const output = {
             ? '1 step was left out by the scripts'
             : `${n} steps were left out by the scripts`,
         text: 'For example because a question was left empty. Run the script again and answer it, or do the step by hand and tick it.',
+        ended:
+          'The deployment has ended and its key is gone, so StrataProx cannot do them any more. Do them by hand, as they stand here, and tick them.',
         again: 'Run the script again under “Set up the servers”',
       },
       todo: {
@@ -333,7 +335,7 @@ export const output = {
         'NEW-DISK': 'The new disk, its name in /dev/disk/by-id',
         'HEALTHY-DISK': 'The other disk that still works, its name in /dev/disk/by-id',
         'POOL-ID': 'The number of the old pool rpool, as zpool import lists it',
-        'OLD-PARTITION': 'The failed partition, as zpool status calls it',
+        'OLD-PARTITION': 'The partition of the disk to replace, as zpool status calls it',
         ID: 'The number of the Ceph disk (OSD)',
         POOL: 'The pool',
       },
@@ -571,6 +573,7 @@ export const output = {
       vatIs: { open: 'Not said', without: 'Without VAT', with: 'With VAT' },
       currency: 'Currency',
       once: 'Paid once',
+      notNeeded: 'Ordered, and no longer needed',
       perYear: 'Per year',
       listWithout: (sum: string) =>
         `plus ${sum} per year for the subscriptions, list price without VAT`,
@@ -583,6 +586,19 @@ export const output = {
       missing: (n: number, all: number, names: string) =>
         `${n} of ${all} lines have no price yet${names ? `: ${names}` : ''}.`,
       page: 'To the summary on one page',
+    },
+    asOthers: 'The same as the others',
+    asPlanned: 'As designed',
+    aside: {
+      sentFor: (name: string) => `Ordered for the change “${name}”, and still on its way:`,
+      cost: (sum: string) => `Together ${sum}, by the prices entered.`,
+      title: 'Beside the design',
+      disks:
+        'The last read found these disks failing or nearly worn out. Order a replacement in time:',
+      replace: 'Plan the replacement under “Change”',
+      sent: (name: string, day: string) =>
+        `Ordered for the change “${name}”, which was cancelled on ${day}. Cancelling it did not cancel the order:`,
+      settled: 'It has arrived, or is cancelled',
     },
     nothing: 'Nothing to order',
     filesAbove:
@@ -625,6 +641,8 @@ export const output = {
     added: (item: string) => `Added: ${item}`,
     exact: 'Exactly this, no equivalent',
     document: 'Order document',
+    documentRest: 'Only what is missing in the order that is out; the names of the files say so.',
+    documentSent: 'All of it is ordered. These files hold the whole list again, for your own papers: do not send them a second time.',
     documentText:
       'For the sales department or a supplier, who need no StrataProx to read it: no server names or IP addresses, but empty columns for article number and price. All fields are optional.',
     sharedNote: 'The same as on the Documentation page, like the language.',
@@ -672,7 +690,7 @@ export const output = {
     suggestions: [
       {
         item: 'Warranty and support',
-        reason: 'as long as you plan to use it',
+        reason: 'for all servers, next business day',
       },
       { item: 'Spare disk', reason: 'the same as those in the servers, in reserve' },
       { item: 'Installation on site', reason: 'mounting and cabling' },
@@ -692,6 +710,8 @@ export const output = {
     firewallOff: (servers: string) => `The firewall is off: ${servers}`,
     firewallStopped: (servers: string) =>
       `The firewall is switched on, but does not run: ${servers}`,
+    zfsOkBut: (hosts: string) =>
+      `Every ZFS pool of the servers that run is online and without errors. Those of ${hosts} nobody can read while it is off.`,
     zfsOk: 'Every ZFS pool is online and without errors.',
     /** Only the disks Proxmox VE is on have ZFS. */
     guestsAway: (gone: number, there: number) =>
@@ -730,6 +750,7 @@ export const output = {
     calendarText: 'How it is done stands in StrataProx, on the page Operation.',
     task: {
       undo: 'Undo',
+      reallyDone: 'The last read says something else. Record it as in order all the same?',
       recorded: (day: string) => `Recorded for ${day}.`,
       undoRead:
         'A read of the servers recorded it. If the next read shows it again, it comes back; to decide yourself, choose “Change the task”.',
@@ -975,8 +996,7 @@ export const output = {
           'To print and hang up: where to sign in, what to do for each failure, switching everything off and on.',
       } satisfies Record<ReportLevel, string>,
       open: (n: number) => `The cluster has ${n} open ${n === 1 ? 'warning' : 'warnings'}`,
-      contentsNote:
-        'What a running cluster rarely needs is off: hardware list, setup steps and scripts.',
+      contentsNote: (names: string) => `Not in this document: ${names}. Tick what you need.`,
     },
     questions: {
       nav: 'Not confirmed',
@@ -1010,6 +1030,8 @@ export const output = {
       title: 'Checked and approved',
       intro:
         'Have you checked everything, and do you stand for it? Then the documents say so with your name, instead of “without warranty”.',
+      notTheChange: (name: string) =>
+        `This is about the cluster as it runs. It does not approve the open change “${name}”: that is part of it once the change is finished.`,
       notYet: 'Not approved yet',
       given: (who: string, on: string) => `Approved by ${who} on ${on}`,
       ended: (who: string, on: string) => `The approval by ${who} of ${on} no longer counts`,
@@ -1019,8 +1041,8 @@ export const output = {
       open: (n: number) => (n === 1 ? '1 thing is still open:' : `${n} things are still open:`),
       broken: (n: number) =>
         n === 1
-          ? 'Wrong on the servers right now:'
-          : `${n} things are wrong on the servers right now:`,
+          ? 'Wrong on the servers at the last read:'
+          : `${n} things were wrong on the servers at the last read:`,
       openText: 'You can approve the plan all the same.',
       name: 'Your name',
       company: 'Company',
@@ -1167,7 +1189,7 @@ export const output = {
           title: 'Kept outside the cluster',
           done: 'Rescue file, passwords and emergency sheet are at another place.',
           open: (done: number, total: number) =>
-            `${done} of ${total} are confirmed: the rescue file, the passwords, the emergency sheet on paper.`,
+            `${done} of ${total} are confirmed. The list below says which, such as the rescue file, the passwords and the emergency sheet on paper.`,
         },
         once: {
           title: 'Once, before people work on it',
@@ -1194,7 +1216,7 @@ export const output = {
           open: (n: number) =>
             n === 1
               ? '1 is open: resolve it, accept it, or enter who sees to it and until when.'
-              : `${n} are open: resolve them, accept them, or enter who sees to them and until when.`,
+              : `${n} are open: resolve them, accept them, or enter who sees to them and until when. What another line of this page names is not counted again here.`,
         },
         routines: {
           title: 'Routines',

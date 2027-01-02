@@ -5,7 +5,7 @@ import { arr, num, obj, str, type Json } from './json.ts';
 import { readDiskUse } from './diskUse.ts';
 import { osdSpeeds } from './lookNow.ts';
 import { parseSections } from './pveConfig.ts';
-import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
+import { readChecks, readBackupJobs, readSetupFacts, type GuestChecks } from './guestChecks.ts';
 import type {
   LiveGuest,
   ServerDisk,
@@ -185,6 +185,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const diskUse = readDiskUse(root, disks);
   const raid = readRaid(storage.disks, devices);
   const asked = obj(root.operations).timeServers;
+  const backupJobs = readBackupJobs(root);
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -217,6 +218,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     repository: readRepository(str(obj(root.operations).sources)),
     live: readLive(root),
     setup: readSetupFacts(root),
+    ...(backupJobs ? { backupJobs } : {}),
     // Missing in files from before v1.44.
     ...(services ? { services } : {}),
     ...(ups ? { ups } : {}),
@@ -987,6 +989,12 @@ function block(v: Json): BlockDevice {
 const inUse = (d: BlockDevice): boolean =>
   d.fstype !== '' || d.mountpoint !== '' || d.children.length > 0;
 
+/** The file systems on it, without those every boot disk has. */
+const holdsOf = (d: BlockDevice): string[] => {
+  const all = (x: BlockDevice): string[] => [x.fstype, ...x.children.flatMap(all)];
+  return [...new Set(all(d))].filter((x) => /^[\w.-]{2,32}$/.test(x) && !['vfat', 'swap'].includes(x)).slice(0, 8); // prettier-ignore
+};
+
 /** What the running VMs of this server wrote; the list names the guests of the whole cluster. */
 const vmWrites = (guests: Json, host: string): VmWrites[] =>
   arr(guests)
@@ -1027,6 +1035,7 @@ function readDisks(
       model: str(d.raw.model),
       serial: str(d.raw.serial),
       used: inUse(d),
+      ...(holdsOf(d).length > 0 ? { holds: holdsOf(d) } : {}),
       // null for a virtual disk or one behind a RAID controller: it tells nothing.
       ...(told && (obj(told.data).asleep === true ? { asleep: true as const } : { wear: plausible(health, inUse(d)) })), // prettier-ignore
       ...(by ? { writers: by } : {}),

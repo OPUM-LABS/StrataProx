@@ -163,7 +163,7 @@ export const checklist = {
     spares:
       '“none (spare)”: the device has two cables, and one of them waits for the other to fail. No LAG on the switch for it; in the device, both ports go into a bond “active-backup”.',
     sparesFirst:
-      'Let it prefer the port at the switch the servers use first: then it stays within reach when the cable between the switches breaks.',
+      'In the device, set the port marked “preferred” as its primary one: then it stays within reach when the cable between the switches breaks.',
     controllers:
       'The NAS has two controllers: a bond for the two ports of each, never one over both. The ports say which controller they belong to.',
     noWayOut: (letter: string) =>
@@ -590,7 +590,7 @@ export const checklist = {
     detailScript: (store: string) =>
       `Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name ${store}, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/${store}\`, not created anew: that would erase them.`,
     size: (disk: string, stored: string, data: string, rate: string) =>
-      `Size the datastore for about ${disk} TB: the kept backups hold up to ${stored} TB for ${data} TB of data at ${rate} % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).`,
+      `Size the datastore for about ${disk}: the kept backups hold up to ${stored} for ${data} of data at ${rate} % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).`,
     sizeUnknown:
       'Enter the data to back up in the design (Backup step) to get an estimate of the datastore size.',
   },
@@ -905,7 +905,8 @@ export const checklist = {
     title: 'Allow SSH with keys only (every server)',
     detail: (cluster: boolean) =>
       `First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key${cluster ? ', because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough' : ''}. If a login fails, the console of the server still takes the password. The buttons of StrataProx that ask for the root password no longer work then: it shows the commands to run yourself instead. What is read over a connection goes on.`,
-    copyWindows: 'On Windows, in PowerShell, these two lines do the same:',
+    fromWindows: (key: string, copy: string) =>
+      `**From a computer with Windows** there is no \`ssh-copy-id\`. In its PowerShell, first \`${key}\`, then \`${copy}\`. What stands below runs on a server.`,
     copy: '# from the computer of each admin, with their own key',
     tryKey: '# must show the host name without asking for the root password',
     apply: '# on every server',
@@ -963,7 +964,7 @@ export const checklist = {
   'alerts.ceph': {
     title: 'Mail Ceph’s health warnings',
     detail:
-      'The Proxmox VE notifications do not cover Ceph’s own health. Ceph’s alerts module mails a warning when the health changes, checked every 5 minutes. The cluster script sets it up and sends a test mail. The password goes in as a placeholder: replace it when you run the line.',
+      'The Proxmox VE notifications do not cover Ceph’s own health. Ceph’s alerts module mails a warning when the health changes, checked every 5 minutes. On a new cluster its script sets it up; on one that runs, run these lines. The password goes in as a placeholder: replace it when you run the line.',
     sslComment: '# the module speaks SSL only, no STARTTLS',
     testComment: '# mails the current health as a test',
   },

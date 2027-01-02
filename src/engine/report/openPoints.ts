@@ -59,7 +59,8 @@ function notAway({
   return [
     ...all.flatMap((x) => (!ready[x] ? [x] : x === 'file' && old ? ['oldFile' as const] : [])),
     // Without it, whoever has lost StrataProx finds on the sheet a backup to restore that is none.
-    ...(self && self !== 'ok' && self !== 'later' ? ['self' as const] : []),
+    // The first one is still to come: there is none elsewhere either.
+    ...(self && self !== 'ok' ? ['self' as const] : []),
     ...(plan.derived.hasBackup && !ready.rehearsal ? ['rehearsal' as const] : []),
   ];
 }
@@ -146,6 +147,11 @@ export function openPoints(c: Context, now: number): OpenPoint[] {
     add('nobody', s.nobodyHears, { at: { step: 'operations', field: 'notifications.channel' } });
   if (c.running && !c.config.network.router)
     add('missing', t.router, { id: 'router', at: { step: 'network', field: 'network.router' } });
+  // Only a tip in the design check, but for whoever takes it over it decides what a dead server means.
+  const haOff = evaluation.findings.find(
+    (f) => f.ruleId === 'cluster.ha-off' && f.status === 'open',
+  );
+  if (c.running && haOff) add('missing', haOff.title, { id: 'ha-off', at: { step: 'cluster', field: 'cluster.haRequired' } }); // prettier-ignore
   for (const x of notAway(c)) add('missing', x === 'oldFile' ? t.oldFile : x === 'self' || x === 'rehearsal' ? t[x] : t.notAway(t.away[x]), { id: `away:${x === 'oldFile' ? 'file' : x}`, at: x === 'self' ? { view: 'backups' } : { view: 'loss' } }); // prettier-ignore
   for (const x of waiting(c))
     add('missing', t.neverDone(x.title), { id: `never:${x.key}`, at: { view: 'tasks' } });

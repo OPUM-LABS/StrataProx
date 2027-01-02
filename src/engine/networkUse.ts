@@ -41,10 +41,11 @@ export function networksUsed(c: ProjectConfig, locale: Locale): Used[] {
           ...{ key: `vnet:${i}`, name: v.alias || v.id, vlan: onBridge ? v.tag : null },
           subnet: v.subnet,
         }))
-      : guestVlans(c).map((v, i) => ({
-          ...{ key: `vlan:${i}`, name: v.name || `VLAN ${v.vlan}`, vlan: v.vlan },
-          subnet: v.subnet,
-        }))),
+      : []),
+    ...guestVlans(c).map((v, i) => ({
+      ...{ key: `vlan:${i}`, name: v.name || `VLAN ${v.vlan}`, vlan: v.vlan },
+      subnet: v.subnet,
+    })),
     ...serverNets.map((n, i) => ({
       ...{ key: `net:${i}`, name: n.name || `VLAN ${n.vlan}`, vlan: n.vlan, subnet: n.subnet },
     })),

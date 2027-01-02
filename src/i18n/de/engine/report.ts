@@ -140,6 +140,8 @@ export const report: Translation<typeof en> = {
       disks: 'Keine Disk ziehen, bevor ihre Seriennummer klar ist.',
       disksCeph:
         'Keine Disk ziehen, bevor ihre Seriennummer klar ist, und nie eine zweite, solange Ceph noch repariert.',
+      noBackups:
+        'Es gibt noch keine Backups: Der geplante Backup-Server ist nicht eingerichtet. Was gelöscht oder überschrieben wird, ist weg.',
       restore:
         'Keine Backups löschen und nicht über einen Gast wiederherstellen, der noch da ist: Dafür eine neue ID nehmen.',
     },
@@ -191,6 +193,13 @@ export const report: Translation<typeof en> = {
       },
       unreadOne: (host) =>
         `${host}: Welche Gäste darauf laufen, ist nicht bekannt, denn seit seinem Beitritt wurden die Server nicht gelesen. Lies sie in StrataProx und druck dieses Blatt neu.`,
+      replaced: (host) =>
+        `${host} wird von der offenen Änderung ersetzt: Lass ihn aus und ausgesteckt, was auch immer sein Bildschirm zeigt. Mit seiner alten Konfiguration kann er den Cluster beschädigen. Mach mit den Schritten in StrataProx unter „Änderung“ weiter.`,
+      spent: (hosts) =>
+        `${hosts} ${hosts.includes(',') ? 'sind' : 'ist'} aus: Fällt jetzt noch ein Server aus, hat der Cluster keine Mehrheit mehr. Dann startet nichts mehr von selbst, auch nicht mit Hochverfügbarkeit. Starte keinen anderen Server neu.`,
+      another: (look) => `Antwortet ein anderer Server nicht: ${look}`,
+      runElsewhere: (host, guests) =>
+        `${host} ist aus, und diese laufen laut letztem Lesen schon wieder: ${guests}.`,
       cephBack: 'Ist er zurück, zuerst warten, bis `ceph -s` HEALTH_OK meldet.',
       broken: (ceph) =>
         `Ist er endgültig defekt, ausgeschaltet und ohne Strom lassen und mit den Schritten in StrataProx unter „Änderung“ ersetzen. Ohne StrataProx, auf einem laufenden Server: ${ceph ? '`ceph osd ls-tree <ALT>` zeigt die Nummern seiner Disks, `ceph osd purge <ID> --yes-i-really-mean-it` für jede davon, `ceph mon remove <ALT>`, dann ' : ''}\`pvecm delnode <ALT>\`. Auf dem neuen, mit der gleichen Version: \`pvecm add <ADRESSE EINES LAUFENDEN SERVERS>\`${ceph ? ', `pveceph install`, dann `pveceph osd create /dev/<DISK>` für jede seiner Disks für Ceph' : ''}.`,
@@ -214,7 +223,7 @@ export const report: Translation<typeof en> = {
       bootFind:
         'Die Disk finden: `zpool status rpool` nennt sie, `ls -l /dev/disk/by-id/` zeigt ihre Seriennummer.',
       bootReplace:
-        'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden. Ohne StrataProx, mit den Namen aus /dev/disk/by-id/: `sgdisk <GUTE-DISK> -R <NEUE-DISK>`, `sgdisk -G <NEUE-DISK>`, `zpool replace -f rpool <ALTE-PARTITION> <NEUE-DISK>-part3`. Sagt `zpool status rpool`, dass es fertig ist: `proxmox-boot-tool format <NEUE-DISK>-part2`, `proxmox-boot-tool init <NEUE-DISK>-part2`.',
+        'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden. Ohne StrataProx, mit den Namen aus /dev/disk/by-id/: `sgdisk <GUTE-DISK> -R <NEUE-DISK>`, `sgdisk -G <NEUE-DISK>`, `zpool replace -f rpool <ALTE-PARTITION> <NEUE-DISK>-part3` (die alte ist nie ONLINE). Sagt `zpool status rpool`, dass es fertig ist: `proxmox-boot-tool format <NEUE-DISK>-part2`, `proxmox-boot-tool init <NEUE-DISK>-part2`.',
       peerFind:
         'Nichts meldet es. Einige Server oder der Speicher antworten nicht, obwohl jeder Switch und jeder Server läuft: Schau, ob der Port zwischen den Switches an beiden Enden leuchtet.',
       peerSwap: 'Ein anderes Kabel in dieselben Ports stecken.',
@@ -258,6 +267,10 @@ export const report: Translation<typeof en> = {
         `Die anderen Server haben keinen Platz für: ${guests}. Am meisten frei ist dort ${most}.`,
       stuckBare: (host, guests) =>
         `Ohne ${host} kommen diese nicht zurück, und es gibt kein Backup von ihnen: ${guests}. Die Disks in ${host} sind alles, was es gibt: behalte sie.`,
+      movedSince: (names) =>
+        `Seit dem Lesen der Server hierher umgezogen und unten nicht genannt: ${names}.`,
+      againWith: (host, guests) => `Ohne ${host} startet HA diese auf den anderen: ${guests}.`,
+      poolWith: (host, pools) => `Weg, solange ${host} aus ist: der Pool ${pools}.`,
       offWith: (host, guests) => `Auf ${host}, und beim Lesen ausgeschaltet: ${guests}.`,
       startWithout: (host, guests) =>
         `Ohne ${host} muss jemand diese auf einem anderen Server starten: ${guests}.`,
@@ -432,7 +445,7 @@ export const report: Translation<typeof en> = {
       'Die Daten sind heute verloren: Die Backups sind geplant, aber beim letzten Lesen hatte kein Server den Speicher dafür.',
     dataLost: 'Die Daten sind verloren, weil keine Backups gefunden wurden.',
     haSome: (on, all) =>
-      `Fällt ein Server aus, starten seine virtuellen Maschinen und Container mit Hochverfügbarkeit (${on} von ${all}) von selbst auf den anderen Servern neu. Die übrigen werden von Hand gestartet.`,
+      `Fällt ein Server aus, starten seine virtuellen Maschinen und Container mit Hochverfügbarkeit (${on} von ${all}) von selbst auf den anderen Servern neu. Die anderen stehen still, bis jemand eingreift.`,
     failures: 'Was bei den häufigsten Ausfällen passiert, berechnet aus der Planung:',
     switchUnknown: 'Es ist nicht bestätigt, dass ein zweiter Switch übernimmt.',
     bootDiskUnknown: 'Es ist nicht bestätigt, ob eine zweite, gespiegelte Disk übernimmt.',
@@ -492,9 +505,13 @@ export const report: Translation<typeof en> = {
       metro:
         'Die Daten liegen auf zwei zentralen Speichersystemen, die sich ständig gegenseitig spiegeln.',
     },
+    cephLess: (hosts) =>
+      `Im Moment ist es eine Kopie weniger, weil ${hosts} weg ist: Bis er zurück ist, darf kein weiterer Server ausfallen.`,
     backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
     backups: {
       planned: 'Backups sind geplant und laufen dann regelmässig.',
+      notYet:
+        'Backups sind geplant, und noch werden keine gemacht: Beim letzten Lesen hatte kein Server den Speicher dafür.',
       unknown: 'Es gibt Backup-Jobs. Wie es den Backups geht, sagt kein Lesen.',
       read: (well, all) =>
         well === all
@@ -550,6 +567,11 @@ export const report: Translation<typeof en> = {
       `Nicht enthalten: Strom${rack ? ', Schienen, Stromkabel und Steckdosenleisten (ob es ein Rack gibt, hat niemand gesagt)' : ''}${ups ? ', eine USV (keine ist geplant)' : ''}${installation ? ', Installation durch andere' : ''}${windows ? ', Windows-Lizenzen ohne Preis' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
     today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
     moving: {
+      so: (over, all) =>
+        `${over} von ${all} ${all === 1 ? 'VM ist' : 'VMs sind'} von der alten Plattform hierher umgezogen.`,
+      stands: (names) =>
+        `Steht im Moment still, dort aus und hier noch nicht in Betrieb: ${names}.`,
+      back1: (n) => `${n === 1 ? 'Eine ging' : `${n} gingen`} auf die alte Plattform zurück.`,
       time: (from, to, line) =>
         `Das Kopieren dauert insgesamt etwa ${from} bis ${to} Stunden, verteilt auf mehrere Abende. Gerechnet mit einer Leitung von ${line} zu den alten Servern.`,
       timeOpen: 'Wie lange es dauert, ist bekannt, sobald die Datenmenge feststeht.',
@@ -569,6 +591,11 @@ export const report: Translation<typeof en> = {
     order: 'Die Teile bestellen.',
     orderBy: (day) => `Die Teile bestellen, Lieferung bis ${day}.`,
     build: 'Aufbauen, jeden oben genannten Ausfall testen und ein Backup zurückholen.',
+    licencesLater: (what) =>
+      `Diese Lizenzen noch nicht kaufen, die Planung ändert sich noch: ${what}.`,
+    licencesCheaper: 'Windows Server Datacenter wäre für so viele VMs günstiger: Entscheidet das zuerst.',
+    licences: (what) =>
+      `Diese Lizenzen kaufen, oder im Projekt sagen, dass ihr sie besitzt: ${what}.`,
     move: (vms, from) =>
       `${vms > 1 ? `Die ${vms} VMs` : vms === 1 ? 'Die VM' : 'Die VMs'} von ${from} umziehen, immer einige zusammen. Das alte System bleibt, bis alles läuft.`,
     handOver: 'Mit der Dokumentation übergeben.',
@@ -589,6 +616,7 @@ export const report: Translation<typeof en> = {
       none: 'Läuft weiter',
       short: 'Kurzer Unterbruch',
       part: 'Teilweise nicht erreichbar',
+      some: 'Ein Teil seiner Gäste steht still',
       its: 'Seine Gäste stehen still',
       stop: 'Ausfall',
       unknown: 'Nicht bestätigt',
@@ -713,6 +741,7 @@ export const report: Translation<typeof en> = {
     schedule: 'Wann',
     jobs: 'Backup-Jobs',
     jobsHead: ['Wann', 'Was', 'Wohin', 'Vom Job aufbewahrt'],
+    apart: (what) => `Die Server machen es anders, als hier steht. ${what}.`,
     daily: (time) => `Jeden Tag um ${time}`,
     keep: 'Aufbewahrt werden',
     last: (c) => `die letzten ${c}`,
@@ -923,6 +952,9 @@ export const report: Translation<typeof en> = {
     vms: 'Virtuelle Maschinen',
     data: 'Daten',
     time: 'Zeit, um alle Daten zu kopieren',
+    evenings: 'Zeit für alles',
+    eveningsText: (vms, from, to) =>
+      `${from === to ? `Etwa ${from}` : `${from} bis ${to}`} Stunden über alle Abende: ${vms === 1 ? 'Die VM wird' : `Jede der ${vms} VMs wird`} ausgeschaltet, kopiert, eingerichtet und geprüft`,
     timeText: (from, to, line) =>
       `insgesamt etwa ${from} bis ${to} Stunden mit einer Leitung von ${line} zu den alten Servern, verteilt auf mehrere Abende; die erste virtuelle Maschine zeigt, wie schnell es wirklich geht`,
     open: 'noch offen',
@@ -963,10 +995,12 @@ export const report: Translation<typeof en> = {
     disk: 'Disk',
     storage: 'Speicher',
     movesTitle: 'Von der alten Plattform',
-    movesText: (n, cores, memory, disk, here) =>
-      `${n === 1 ? 'Eine VM zieht' : `${n} VMs ziehen`} hierher um, mit ${cores} virtuellen Kernen, ${memory} RAM und ${disk} Speicherplatz. Die Summe oben ist ohne sie; die Prüfung der Planung zählt sie mit.${here > 0 ? ` ${here === 1 ? 'Eine davon ist' : `${here} davon sind`} seit dem letzten Lesen schon hier.` : ''}`,
+    movesText: (n, cores, memory, disk, here, anew) =>
+      `${n === 1 ? 'Eine VM zieht' : `${n} VMs ziehen`} hierher um, mit ${cores} virtuellen Kernen, ${memory} RAM und ${disk} Speicherplatz. Die Summe oben ist ohne sie; die Prüfung der Planung zählt sie mit.${here > 0 ? ` ${here === 1 ? 'Eine davon ist' : `${here} davon sind`} seit dem letzten Lesen schon hier.` : ''}${anew ? ` Nicht umgezogen, sondern neu gebaut: ${anew}.` : ''}`,
     evening: 'Abend',
     state: 'Stand',
+    special: 'Daran denken bei diesen',
+    eveningOn: (n, day) => `${n} (${day})`,
     moveState: {
       halfway: 'dort ausgeschaltet, läuft hier noch nicht',
       planned: 'geplant',
@@ -1024,7 +1058,7 @@ export const report: Translation<typeof en> = {
     calTypes: { user: 'pro Benutzer', device: 'pro Gerät' },
     open: 'noch offen',
     moves: (vms) =>
-      `Virtuelle Maschinen können auf jeden Server umziehen, eine Lizenz darf den Server aber nur alle 90 Tage wechseln. Deshalb ist jeder Server lizenziert${vms === null ? ', für beliebig viele virtuelle Maschinen' : ` für ${vms} virtuelle Maschinen mit Windows Server gleichzeitig`}.`,
+      `Virtuelle Maschinen können auf jeden Server umziehen, eine Lizenz darf den Server aber nur alle 90 Tage wechseln. Deshalb muss jeder Server lizenziert sein${vms === null ? ', für beliebig viele virtuelle Maschinen' : ` für ${vms} virtuelle Maschinen mit Windows Server gleichzeitig`}.`,
     movesByVm:
       'Nach virtueller Maschine gezählt dürfen die Lizenzen mit ihr innerhalb des Clusters umziehen, solange das Abonnement oder die Software Assurance läuft.',
     oem: 'OEM- und ROK-Lizenzen gehören zu dem Server, mit dem sie gekauft wurden, und ziehen nicht auf einen Ersatz um.',
@@ -1061,7 +1095,7 @@ export const report: Translation<typeof en> = {
       unchecked: 'noch nicht geprüft',
     },
     changeLeft: (name, day, n, steps) =>
-      `Die Änderung „${name}“ wurde am ${day} abgebrochen; ${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht${steps ? `: ${steps}` : ''}`,
+      `Die Änderung „${name}“ wurde am ${day} abgebrochen; ${n === 0 ? 'eine Ceph-Disk ist noch draussen' : `${n === 1 ? '1 Schritt davon ist' : `${n} Schritte davon sind`} auf den Servern noch gemacht`}${steps ? `: ${steps}` : ''}`,
     router: 'Noch niemand hat gesagt, was ins Internet und von einem Netz ins andere führt',
     changeUndone: (name, day, steps) =>
       `Die Änderung „${name}“ wurde am ${day} ohne diese Schritte abgeschlossen: ${steps}`,

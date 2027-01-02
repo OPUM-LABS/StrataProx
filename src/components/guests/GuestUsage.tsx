@@ -42,6 +42,8 @@ export function GuestUsage() {
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const moves = useProject((s) => s.moves);
+  /** How full it may get, by the cluster as it is: disks of an open change are not in yet. */
+  const runs = useProject((s) => s.change?.before ?? s.config);
   const updateCompute = useProject((s) => s.updateCompute);
   const { load, run, readAt } = useGuestLoad();
   const num = t.common.num;
@@ -55,7 +57,7 @@ export function GuestUsage() {
     },
   });
   const { vcpus } = s.guestRoom;
-  const space = useMemo(() => guestSpace(config, guests, servers, moves), [config, guests, servers, moves]); // prettier-ignore
+  const space = useMemo(() => guestSpace(runs, guests, servers, moves), [runs, guests, servers, moves]); // prettier-ignore
   const real = space?.from === 'servers' ? space : null;
   const noRoom = guestsWithoutRoom(guests, config, liveCluster(servers, config.cluster.nodeCount));
   const follows = compute.loadFrom === 'guests';
@@ -87,13 +89,14 @@ export function GuestUsage() {
     real && {
       name: u.disk,
       used: u.realFull(real.id, Math.round((real.usedTb / real.totalTb) * 100)),
-      of: real.comesTb > 0 ? u.realComes(num(formatTb(real.comesTb))) : '',
+      of: '',
+      more: real.comesTb > 0 ? u.realComes(num(formatTb(real.comesTb)), num(formatTb(real.promisedTb))) : '', // prettier-ignore
       // With what is planned to come: it has to fit as well.
       share: (real.usedTb + real.comesTb) / real.limitTb,
       tight: 0.9,
       note: u.realLimit(Math.round((real.limitTb / real.totalTb) * 100)),
-      // The number the servers show as well, not its share of the limit.
-      shown: Math.round((real.usedTb / real.totalTb) * 100),
+      // The number the servers show as well, not its share of the limit; with what comes, that too.
+      shown: Math.round(((real.usedTb + real.comesTb) / real.totalTb) * 100),
     },
     !real &&
       space && {
@@ -163,7 +166,7 @@ export function GuestUsage() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                  {[b.of ? u.of(b.used, b.of) : b.used, b.note].filter(Boolean).join(' · ')}
+                  {[b.of ? u.of(b.used, b.of) : b.used, 'more' in b && b.more, b.note].filter(Boolean).join(' · ')}{/* prettier-ignore */}
                 </p>
               </li>
             );

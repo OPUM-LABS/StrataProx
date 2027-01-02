@@ -34,6 +34,7 @@ export function BackupJobs() {
   const t = useT();
   const b = t.backups;
   const { counted, dataTb } = useBackupNeeds();
+  const coming = useProject((s) => (s.moves ?? []).filter((m) => m.state === 'planned' || m.state === 'back').length); // prettier-ignore
   const { backup } = config;
   const jobs = plannedJobs(config);
   return (
@@ -76,6 +77,7 @@ export function BackupJobs() {
           {counted !== null && counted.left > 0 && jobs.every((j) => !storageOfJob(config, j)) && (
             <p className="text-[13px] font-medium text-amber-800 dark:text-amber-300">
               {t.wizard.backup.guestsLeft(counted.left)}
+              {coming > 0 && ` ${t.wizard.backup.leftComing(coming)}`}
             </p>
           )}
         </div>

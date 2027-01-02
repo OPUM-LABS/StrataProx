@@ -3,16 +3,28 @@ import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { SIGNED_OUT } from '../lib/service.ts';
 import { parseHash } from '../lib/routes.ts';
 import { foldsOf } from '../lib/sections.ts';
-import { createDesignHistory } from './designHistory.ts';
+import { createDesignHistory, type DesignPage } from './designHistory.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
 
 const KEPT = `${STORAGE_PREFIX}:undo`;
 
+let elsewhere: DesignPage | null = null;
+/** An edit of the design made on another page, such as an answer on the order list: it goes into the history too. */
+export function asDesignEdit(page: DesignPage, edit: () => void): void {
+  elsewhere = page;
+  try {
+    edit();
+  } finally {
+    elsewhere = null;
+  }
+}
+
 /** The history of the open project in this tab; it outlives loading the page again. */
 export const designHistory = createDesignHistory(
   projectStore,
   () => {
+    if (elsewhere) return elsewhere;
     const route = parseHash(window.location.hash);
     return route.view === 'wizard' ? route.step : route.view === 'health' ? 'health' : null;
   },

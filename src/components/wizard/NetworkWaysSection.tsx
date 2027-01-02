@@ -35,7 +35,8 @@ export function NetworkWaysSection() {
     () => networkWays(config, { riskAcceptances, servers, guests, moves }, locale),
     [config, riskAcceptances, servers, guests, moves, locale],
   );
-  const byHand = !ways.some((w) => w.now);
+  const now = ways.find((w) => w.now);
+  const byHand = !now;
   const several = ways.length > 1;
   return (
     <FormSection
@@ -49,7 +50,7 @@ export function NetworkWaysSection() {
             <li key={w.id} className="flex">
               <Way
                 way={w}
-                suggested={several && i === 0 && w.tone !== 'no'}
+                suggested={several && i === 0 && w.tone !== 'no' && (w.now || !now || (w.tone === 'yes' && now.tone !== 'yes') || now.tone === 'no')} // prettier-ignore
                 servers={config.cluster.nodeCount}
                 switches={networkSwitches(config).length}
                 onChoose={() => change((c) => withNetworkWay(c, w.id) ?? c)}

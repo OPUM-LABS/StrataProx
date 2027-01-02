@@ -51,7 +51,8 @@ export function useNameOfEdits(mayEdit: boolean) {
       const { change, config, nameChange } = projectStore.getState();
       if (!change) return;
       const name = nameOfEdits(change.before, config, T);
-      if (name !== T.projects.change.editsName && name !== change.name) nameChange(name, true);
+      // Also once everything is taken back: the old name would say what is no longer so.
+      if (name !== change.name) nameChange(name, true);
     }, 800);
     return () => clearTimeout(later);
   }, [config, follows, mayEdit, T, locale]);

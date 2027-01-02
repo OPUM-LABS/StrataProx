@@ -233,7 +233,7 @@ describe('the commands of one VM', () => {
   it('switch it off here before the way back', () => {
     const c = moveCommands(move({ vmid: 130 }), vmware, net);
     expect(c.back).toContain('qm set 130 --onboot 0');
-    expect(c.back.split('\n').at(-1)).toBe('qm shutdown 130');
+    expect(c.back.split('\n').at(-1)).toBe('qm shutdown 130 --timeout 120 || qm stop 130');
   });
 
   it('copy to another server before high availability, where every server has its own disks', () => {

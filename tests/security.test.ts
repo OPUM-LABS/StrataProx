@@ -138,12 +138,13 @@ describe('hardening', () => {
       'security.ssh',
     ).commands!.split('\n');
     expect(lines[0]).toContain('ssh-copy-id root@10.10.10.11');
-    // Windows has no ssh-copy-id: what does the same there stands below it, and runs on no server.
-    expect(lines.slice(1, 4).every((l) => l.startsWith('#'))).toBe(true);
-    expect(lines[4]).toContain('BatchMode=yes');
-    expect(lines[5]).toContain('PermitRootLogin prohibit-password');
+    // Windows has no ssh-copy-id: what does the same there stands in the text, not among these.
+    expect(lines.join()).not.toMatch(/Windows|PowerShell|Get-Content/);
+    expect(step(cleanConfig({ security: { sshKeysOnly: true } }), 'security.ssh').detail).toContain('Get-Content'); // prettier-ignore
+    expect(lines[1]).toContain('BatchMode=yes');
+    expect(lines[2]).toContain('PermitRootLogin prohibit-password');
     // A broken file must never be loaded.
-    expect(lines[5]).toMatch(/sshd -t && systemctl reload ssh/);
+    expect(lines[2]).toMatch(/sshd -t && systemctl reload ssh/);
   });
 
   it('sends the logs to the given server', () => {

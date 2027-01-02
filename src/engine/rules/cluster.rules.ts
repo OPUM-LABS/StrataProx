@@ -148,7 +148,8 @@ export const clusterRules: Rule[] = [
       if (!d.isCluster || d.survives === 0 || config.storage.primary === 'local') return undefined;
       if (config.cluster.haRequired) return null;
       const r = t.cluster['cluster.ha-off'];
-      return { severity: 'info', title: r.title, detail: r.detail, inputs: { ha: false } };
+      // On a cluster that runs it decides what stands still tonight: no mere tip (round 31).
+      return { severity: config.meta.running ? 'warning' : 'info', title: r.title, detail: r.detail, inputs: { ha: false } }; // prettier-ignore
     },
   },
   {
